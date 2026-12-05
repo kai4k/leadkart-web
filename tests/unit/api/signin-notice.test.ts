@@ -71,7 +71,7 @@ describe('the allow-list', () => {
 			password_changed: 'Your password was changed. Sign in with your new password.',
 			// the line sign-in's own 403 temporary_password_expired already says
 			temporary_password_expired:
-				'This temporary password has expired. Ask your admin or LeadKart support to reset it again.'
+				'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
 		});
 	});
 

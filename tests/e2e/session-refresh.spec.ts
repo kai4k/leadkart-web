@@ -532,7 +532,7 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		context
 	}) => {
 		const SENTENCE =
-			'This temporary password has expired. Ask your admin or LeadKart support to reset it again.';
+			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.';
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await rejectRefresh('temporary_password_expired');
 		await dropAccessCookie(context);

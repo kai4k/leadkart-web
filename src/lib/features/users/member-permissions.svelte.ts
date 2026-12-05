@@ -77,6 +77,21 @@ export function createMemberPermissions() {
 		},
 		get reactivate() {
 			return may(ACTION.userReactivate);
+		},
+		/**
+		 * The part of bringing a leaver back that needs no target (ADR 0078, re-review 2: it issues a temporary password, so it
+		 * is the reset's authority): from inside the company `users.reactivate` with the Administrator tier and `users.update`;
+		 * as LeadKart staff in a company's scope (Go: `MayReturnMembersIn`) `platform.users.manage`; the company's own
+		 * permission is not enough there. Whose account is the target's rule (rank, owner), Go's last.
+		 */
+		mayReactivateIn(scope: 'own' | 'operator'): boolean {
+			return scope === 'operator'
+				? may(ACTION.userReactivateAsStaff)
+				: may(ACTION.userReactivate) && this.recoverAccounts;
+		},
+		/** Reactivating an owner from outside the company also needs `platform.tenants.ownership`. */
+		get ownership() {
+			return may(ACTION.tenantOwnership);
 		}
 	};
 }

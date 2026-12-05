@@ -55,6 +55,13 @@ export function isEligibleManager(
 	};
 }
 
+/** An owner or a super-admin: LeadKart staff's to act on (an owner also needs `platform.tenants.ownership`). */
+export function holdsOwnerRole(user: UserDto, roles: ReadonlyArray<RoleDto>): boolean {
+	return roles.some(
+		(r) => user.role_ids.includes(r.id) && (r.is_super_admin || r.hierarchy_level <= 0)
+	);
+}
+
 /**
  * May the caller be offered a credential action (change email, reset password) on `user`? Go refuses an owner's and a
  * super-admin's (LeadKart staff's to act on) and any member the caller does not STRICTLY outrank (`staff_authority_required`,
@@ -66,8 +73,7 @@ export function mayRecover(
 	roles: ReadonlyArray<RoleDto>,
 	callerRank: number
 ): boolean {
-	const held = roles.filter((r) => user.role_ids.includes(r.id));
-	if (held.some((r) => r.is_super_admin || r.hierarchy_level <= 0)) return false;
+	if (holdsOwnerRole(user, roles)) return false;
 	const rank = memberRank(user, roles);
 	return rank === null || callerRank < rank;
 }

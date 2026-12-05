@@ -106,8 +106,12 @@ export function createFormSurface<S extends AnyObjectSchema, R = void>(
 	let result = $state<{ value: R } | null>(null);
 	let asking = $state(false);
 	// Open or close: nothing a previous submission produced survives, and what was typed (a password) is dropped on close.
+	// The effects depend on `open` ALONE. `source()` reads every prop, so a caller that rebuilds its props while open (a
+	// refetch hands it a new object, with a new `onOpenChange`) would re-run them and drop a shown one-time result or
+	// reset typed input; the derived boolean only notifies when the value itself changes.
+	const isOpen = $derived(source().open);
 	$effect.pre(() => {
-		const open = source().open;
+		const open = isOpen;
 		untrack(() => {
 			result = null;
 			asking = false;
@@ -115,7 +119,7 @@ export function createFormSurface<S extends AnyObjectSchema, R = void>(
 		});
 	});
 	$effect.pre(() => {
-		if (!source().open) return;
+		if (!isOpen) return;
 		untrack(() => {
 			form.reset(source().initial());
 			seed = JSON.stringify(form.values);

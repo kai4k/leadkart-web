@@ -299,12 +299,43 @@ describe('MemberDetail', () => {
 			expect(buttons()).toContain('Reactivate');
 		});
 
-		it('LeadKart staff inside a company act on anyone with the platform permission (Go says the rest)', async () => {
-			h.roles = [role(R(1), { hierarchy_level: 0 })];
-			leaver({ role_ids: [R(1)] });
-			h.held = ['platform.users.manage'];
-			await open({ scope: 'operator' });
-			expect(buttons()).toContain('Reactivate');
+		// Go (MayReturnMembersIn + MayReactivate): staff act under platform.users.manage; an owner also needs ownership
+		describe('LeadKart staff inside a company', () => {
+			const asStaff = async (held: string[], target: Record<string, unknown>) => {
+				h.roles = [
+					role(R(1), { hierarchy_level: 0 }),
+					role(R(2), { is_super_admin: true, hierarchy_level: 1 }),
+					role(R(4), { hierarchy_level: 20 })
+				];
+				leaver(target);
+				h.held = held;
+				await open({ scope: 'operator' });
+				return buttons();
+			};
+
+			it('need platform.users.manage; the company permission alone is not enough', async () => {
+				expect(await asStaff(['platform.users.manage'], { role_ids: [R(4)] })).toContain(
+					'Reactivate'
+				);
+				expect(await asStaff(['identity.users.reactivate'], { role_ids: [R(4)] })).not.toContain(
+					'Reactivate'
+				);
+			});
+
+			it('need platform.tenants.ownership as well for an owner or a super-admin', async () => {
+				for (const roleId of [R(1), R(2)]) {
+					expect(
+						await asStaff(['platform.users.manage'], { role_ids: [roleId] }),
+						roleId
+					).not.toContain('Reactivate');
+					expect(
+						await asStaff(['platform.users.manage', 'platform.tenants.ownership'], {
+							role_ids: [roleId]
+						}),
+						roleId
+					).toContain('Reactivate');
+				}
+			});
 		});
 
 		it('opens the reset dialog in its reactivate mode and shows the password once', async () => {

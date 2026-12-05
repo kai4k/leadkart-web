@@ -214,6 +214,10 @@ export const ACTION = {
 	userUpdate: [P.identityUsersUpdate, P.platformUsersManage],
 	userDeactivate: [P.identityUsersDeactivate, P.platformUsersManage],
 	userReactivate: [P.identityUsersReactivate, P.platformUsersManage],
+	/** Bringing a member back as LeadKart staff inside a company (an operator scope): the company's own permission is not enough. */
+	userReactivateAsStaff: [P.platformUsersManage],
+	/** Changing who owns a company from outside it (Go: `ownership_authority_required`): reactivating an owner included. */
+	tenantOwnership: [P.platformTenantsOwnership],
 	userOverrides: [P.identityUsersUpdatePermissions, P.platformUsersManage],
 	roleAssign: [P.identityRolesAssign, P.platformRolesManage],
 	roleRevoke: [P.identityRolesRevoke, P.platformRolesManage],

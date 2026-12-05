@@ -81,6 +81,8 @@ export async function listMockCalls(): Promise<
 		'x-tenant-scope-reason': string | null;
 		/** What the BFF sent as the caller's address: exactly one IP on every call. */
 		'x-forwarded-for': string | null;
+		/** Never sent by this app: the BFF forwards an allowlist of headers (`CALLER_HEADERS`). */
+		'x-command-id': string | null;
 		at: number;
 	}>
 > {

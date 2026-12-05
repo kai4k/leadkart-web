@@ -229,4 +229,10 @@
 	bind:open={createDialog.open}
 	onOpenChange={createDialog.onOpenChange}
 	{passwordPolicy}
+	onReturning={may.mayReactivateIn(scope)
+		? () => {
+				createDialog.close();
+				setStatus('inactive');
+			}
+		: undefined}
 />

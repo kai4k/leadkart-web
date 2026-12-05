@@ -596,7 +596,8 @@ test.describe('Team: an admin brings a leaver back', () => {
 			(c) => c.method === 'POST' && c.path === REACTIVATE
 		);
 		expect(call).toHaveLength(1);
-		expect(JSON.stringify(call[0])).not.toMatch(/command-id/i);
+		expect(JSON.parse(call[0]!.body)).toEqual({});
+		expect(call[0]!['x-command-id']).toBeNull();
 	});
 
 	for (const [status, code, said, retryAfter] of [

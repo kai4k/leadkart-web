@@ -19,7 +19,7 @@
 	import { FormDialog } from '#lib/components/form/index.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import { Button, toast } from '#lib/components/ui/index.ts';
-	import { ApiError } from '#lib/api/errors.ts';
+	import { ConflictError } from '#lib/api/errors.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import type { TemporaryPassword } from '../schemas';
 
@@ -55,6 +55,8 @@
 			variant: 'primary' | 'destructive';
 			formId: string;
 			explain: string;
+			/** The conflict that means "already done": nothing was issued; said calmly, and the dialog closes. */
+			settled?: string;
 		}
 	> = {
 		reset: {
@@ -74,7 +76,8 @@
 			variant: 'primary',
 			formId: 'reactivate-member-form',
 			explain:
-				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it.'
+				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it.',
+			settled: 'user_already_active'
 		}
 	};
 	const copy = $derived(COPY[mode]);
@@ -84,15 +87,18 @@
 
 	const schema = z.object({});
 
-	async function onSubmit(): Promise<TemporaryPassword | undefined> {
+	async function onSubmit(): Promise<TemporaryPassword | void> {
 		try {
 			return await mutation.mutateAsync(id);
 		} catch (err) {
-			// brought back meanwhile: nothing was issued, the member is read again; say it calmly and let go
-			if (err instanceof ApiError && err.code === 'user_already_active') {
-				toast.info(codeCopy('user_already_active') ?? 'This member is already active.');
+			// the act was already done meanwhile: nothing was issued and the caller's mutation has read the member again;
+			// say it calmly and let go
+			const { settled } = copy;
+			if (settled && err instanceof ConflictError && err.code === settled) {
+				const line = codeCopy(settled);
+				if (line) toast(line);
 				onOpenChange(false);
-				return undefined;
+				return;
 			}
 			throw err;
 		}
@@ -119,21 +125,18 @@
 	{/snippet}
 </FormDialog>
 
-{#snippet done(result: TemporaryPassword | undefined)}
-	<!-- the surface hands over a result only when the call answered one (a calm "already active" answers none) -->
-	{#if result}
-		<div class="stack stack-relaxed">
-			<OneTimeSecret
-				value={result.temporary_password}
-				copyLabel="Copy temporary password"
-				testId="temporary-password"
-			>
-				Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it
-				works for 24 hours.
-			</OneTimeSecret>
-			<div class="cluster">
-				<Button onclick={() => onOpenChange(false)}>Done</Button>
-			</div>
+{#snippet done(result: TemporaryPassword)}
+	<div class="stack stack-relaxed">
+		<OneTimeSecret
+			value={result.temporary_password}
+			copyLabel="Copy temporary password"
+			testId="temporary-password"
+		>
+			Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it works
+			for 24 hours.
+		</OneTimeSecret>
+		<div class="cluster">
+			<Button onclick={() => onOpenChange(false)}>Done</Button>
 		</div>
-	{/if}
+	</div>
 {/snippet}

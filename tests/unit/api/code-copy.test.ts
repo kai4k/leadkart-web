@@ -91,10 +91,14 @@ describe('the code table', () => {
 	it('re-review 2: reactivation, a returning member and an expired temporary password', () => {
 		expect(codeCopy('user_already_active')).toBe('This member is already active.');
 		expect(codeCopy('user_already_member')).toBe(
-			'This person was a member of your company before. Reactivate them from the member list instead.'
+			'This person is already a member of this company, but inactive, so they cannot be added again.'
 		);
 		expect(codeCopy('temporary_password_expired')).toBe(
-			'This temporary password has expired. Ask your company admin for a new one.'
+			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
+		);
+		// one sentence for the sign-in line, the notice and the change-password form (a member's came from their admin, an owner's from LeadKart)
+		expect(dig(en, 'errors.code.temporary_password_expired')).toBe(
+			dig(en, 'auth.errors.temporaryPasswordExpired')
 		);
 	});
 

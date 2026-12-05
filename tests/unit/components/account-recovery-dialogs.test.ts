@@ -51,7 +51,7 @@ const secret = () => document.querySelector('[data-testid="temporary-password"]'
 
 describe('ResetPasswordDialog', () => {
 	function setup() {
-		const answer = fake(TemporaryPasswordResponse);
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Reset-Value-456' });
 		const mutation = { mutateAsync: vi.fn().mockResolvedValue(answer), reset: vi.fn() };
 		const props = reactiveProps({
 			open: true,
@@ -143,7 +143,7 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 	}
 
 	it('asks first in its own words, then shows the temporary password once, with 24 hours and the phone line', async () => {
-		const answer = fake(TemporaryPasswordResponse);
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
 		const { mutation } = setup(vi.fn().mockResolvedValue(answer));
 		expect(text()).toContain('Reactivate Ravi Kumar');
 		expect(text()).not.toContain('Reset Ravi Kumar');
@@ -168,7 +168,7 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 	});
 
 	it('drops the password when the dialog closes and opens again', async () => {
-		const answer = fake(TemporaryPasswordResponse);
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
 		const { props } = setup(vi.fn().mockResolvedValue(answer));
 		submit('reactivate-member-form');
 		await until(() => expect(text()).toContain(answer.temporary_password));
@@ -222,6 +222,29 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 		expect(h.toast).toHaveBeenCalledExactlyOnceWith('This member is already active.');
 		expect(document.querySelector('[role="alert"]')).toBeNull();
 		expect(secret()).toBeNull();
+	});
+});
+
+// the calm close is the reactivation's own refusal (its COPY row), never the reset's
+describe('ResetPasswordDialog in reset mode', () => {
+	it('409 user_already_active is an ordinary refusal: said in the dialog, which stays open', async () => {
+		const mutation = {
+			mutateAsync: vi.fn().mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: 'user_already_active'
+				})
+			),
+			reset: vi.fn()
+		};
+		component = mount(ResetPasswordDialog, {
+			target,
+			props: reactiveProps({ open: true, onOpenChange, id: 'm-1', name: 'Ravi Kumar', mutation })
+		});
+		flushSync();
+		submit('reset-password-form');
+		await until(() => expect(document.querySelector('[role="alert"]')).not.toBeNull());
+		expect(onOpenChange).not.toHaveBeenCalled();
+		expect(h.toast).not.toHaveBeenCalled();
 	});
 });
 

@@ -5,6 +5,7 @@
 	import { oneShot } from '#lib/utils/one-shot.ts';
 	import { _ } from 'svelte-i18n';
 	import type { z } from 'zod';
+	import { ConflictError } from '#lib/api/errors.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import {
@@ -28,9 +29,15 @@
 		 * caller's own company.
 		 */
 		passwordPolicy?: PolicyRules;
+		/**
+		 * Offered only to a caller who may bring a member back: when the person is an inactive member already (409
+		 * `user_already_member`) the sheet says so and this takes them to the inactive members, where the member pane's own
+		 * Reactivate lives (one flow). Absent: the refusal promises no action.
+		 */
+		onReturning?: () => void;
 	};
 
-	let { open = $bindable(false), onOpenChange, passwordPolicy }: Props = $props();
+	let { open = $bindable(false), onOpenChange, passwordPolicy, onReturning }: Props = $props();
 
 	/** Held by the form surface: dropped on close, on open, and when stale. */
 	type Added = ReturnType<typeof createUserOutcome>;
@@ -47,8 +54,17 @@
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
+	// the last refusal was "this person is an inactive member already"
+	let returning = $state(false);
+
 	async function onSubmit(values: z.output<typeof createUserRequestSchema>): Promise<Added> {
-		return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
+		returning = false;
+		try {
+			return createUserOutcome(await mutation.mutateAsync(oneShot(values)));
+		} catch (err) {
+			returning = err instanceof ConflictError && err.code === 'user_already_member';
+			throw err;
+		}
 	}
 </script>
 
@@ -74,6 +90,13 @@
 	validateOn="blur"
 >
 	{#snippet fields(form)}
+		{#if returning && form.bannerError && onReturning}
+			<div class="cluster">
+				<Button type="button" variant="secondary" onclick={onReturning}
+					>Show inactive members</Button
+				>
+			</div>
+		{/if}
 		<TextField
 			label="Email"
 			name="email"

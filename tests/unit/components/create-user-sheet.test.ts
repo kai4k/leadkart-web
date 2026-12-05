@@ -255,7 +255,7 @@ describe('Add user: the typed password does not outlive the request', () => {
 
 	// re-review 2 (BFF 5l): the answers POST /users gained; each keyed on Go's code, none shows Go's text
 	it.each([
-		[409, 'user_already_member', undefined, 'Reactivate them from the member list'],
+		[409, 'user_already_member', undefined, 'cannot be added again'],
 		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
 		[403, 'impersonation_not_allowed', undefined, 'Not available during an impersonation session'],
 		[429, 'rate_limited', '30', 'Try again in 30 seconds']
@@ -278,6 +278,66 @@ describe('Add user: the typed password does not outlive the request', () => {
 		flushSync();
 		await vi.waitFor(() => expect(document.body.textContent).toContain(line));
 		expect(document.body.textContent).not.toContain('GO TEXT');
+	});
+
+	// review M7 (BFF 5l: "offer Reactivate on that member"): the drawer hands the caller to the inactive list, where the
+	// member pane's own Reactivate lives; only a caller the page says may bring a member back is offered it
+	describe('409 user_already_member', () => {
+		const submit = () => {
+			document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+			flushSync();
+		};
+		const returning = async (extra: Partial<ComponentProps<typeof CreateUserDrawer>> = {}) => {
+			gw.createUser.mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), { error: 'user_already_member' })
+			);
+			mountDrawer(extra);
+			fill('email', 'new@example.com');
+			fill('first_name', 'Aman');
+			fill('last_name', 'Verma');
+			fill('password', 'Aman@2026x');
+			submit();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(document.querySelector('[role="alert"]')).not.toBeNull();
+			});
+		};
+		const show = () =>
+			[...document.querySelectorAll('button')].find(
+				(b) => b.textContent?.trim() === 'Show inactive members'
+			);
+
+		it('offers the inactive list to a caller who may reactivate, and closes the drawer on it', async () => {
+			const onReturning = vi.fn();
+			await returning({ onReturning });
+			show()!.click();
+			expect(onReturning).toHaveBeenCalledOnce();
+		});
+
+		it('promises no action to a caller who may not', async () => {
+			await returning();
+			expect(show()).toBeUndefined();
+			expect(document.body.textContent).not.toContain('Reactivate');
+		});
+
+		it('offers nothing for any other refusal', async () => {
+			gw.createUser.mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: 'person_memberships_changing'
+				})
+			);
+			mountDrawer({ onReturning: vi.fn() });
+			fill('email', 'new@example.com');
+			fill('first_name', 'Aman');
+			fill('last_name', 'Verma');
+			fill('password', 'Aman@2026x');
+			submit();
+			await vi.waitFor(() => {
+				flushSync();
+				expect(document.querySelector('[role="alert"]')).not.toBeNull();
+			});
+			expect(show()).toBeUndefined();
+		});
 	});
 
 	// review PSR-M6: the gateway puts Go's field-less password_breached on `password` (codeOnField); the sheet shows

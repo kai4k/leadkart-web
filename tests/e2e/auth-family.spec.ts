@@ -175,7 +175,7 @@ test.describe('the screens of the family', () => {
 			}
 		];
 		const LINE =
-			'This temporary password has expired. Ask your admin or LeadKart support to reset it again.';
+			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.';
 
 		async function signIn(page: Page) {
 			await page.getByRole('textbox', { name: /email/i }).fill('member@example.com');

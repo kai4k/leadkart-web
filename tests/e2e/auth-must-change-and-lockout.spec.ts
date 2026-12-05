@@ -263,7 +263,7 @@ test.describe('Auth — must_change_password', () => {
 		await page.getByRole('button', { name: /set password & continue/i }).click();
 
 		await expect(page.getByRole('alert')).toContainText(
-			'This temporary password has expired. Ask your company admin for a new one.'
+			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
 		);
 		await expect(page).toHaveURL(/\/must-change-password/);
 	});

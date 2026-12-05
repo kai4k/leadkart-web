@@ -43,13 +43,17 @@ describe("LeadKart staff change a person's sign-in email (the platform person ro
 
 describe('an admin resets a password', () => {
 	it('POSTs an empty body and answers the temporary password (member and person routes)', async () => {
-		const answer = fake(TemporaryPasswordResponse);
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Reset-Value-456' });
 		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(answer)));
 		vi.stubGlobal('fetch', fetchMock);
-		await expect(resetMemberPassword('m1')).resolves.toMatchObject(answer);
+		await expect(resetMemberPassword('m1')).resolves.toMatchObject({
+			temporary_password: 'Tmp-Reset-Value-456'
+		});
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/m1/password-resets');
 		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
-		await expect(resetPersonPassword('p1')).resolves.toMatchObject(answer);
+		await expect(resetPersonPassword('p1')).resolves.toMatchObject({
+			temporary_password: 'Tmp-Reset-Value-456'
+		});
 		expect(fetchMock.mock.calls[1]![0]).toBe('/api/v1/platform/persons/p1/password-resets');
 	});
 
@@ -66,16 +70,19 @@ describe('an admin resets a password', () => {
 // re-review 2 RR2-C1: reactivation answers 201 {temporary_password, must_change_password}, not the member
 describe('an admin reactivates a member', () => {
 	it('POSTs an empty body (no command id: Go ignores one) and answers the temporary password', async () => {
-		const answer = fake(TemporaryPasswordResponse);
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
 		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(answer, 201)));
 		vi.stubGlobal('fetch', fetchMock);
-		await expect(reactivateUser('m1')).resolves.toMatchObject(answer);
+		await expect(reactivateUser('m1')).resolves.toMatchObject({
+			temporary_password: 'Tmp-Secret-Value-123'
+		});
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/m1/reactivate');
 		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
 		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({});
-		expect(JSON.stringify(fetchMock.mock.calls[0]![1].headers ?? {}).toLowerCase()).not.toContain(
-			'command-id'
-		);
+		// the client builds a Headers instance: read it as one (a stringified Headers is always "{}")
+		const sent = new Headers(fetchMock.mock.calls[0]![1].headers);
+		expect(sent.get('content-type')).toBe('application/json');
+		expect(sent.has('x-command-id')).toBe(false);
 	});
 
 	it('refuses an answer that is a member, not a temporary password', async () => {

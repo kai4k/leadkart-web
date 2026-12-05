@@ -67,7 +67,7 @@ const inflight = new Map<string, Promise<RefreshResult>>();
 /** What the refresh bookkeeping is keyed by: the hash of a refresh token, never the token. */
 const hashOf = (token: string): string => createHash('sha256').update(token).digest('hex');
 
-/** Which of the three names the rejection carries. Only a name from the list leaves here, never Go's text. */
+/** Which of the listed names the rejection carries. Only a name from the list leaves here, never Go's text. */
 async function rejectionOf(resp: Response): Promise<RefreshRejection> {
 	const body: unknown = await resp.json().catch(() => null);
 	const reason =
@@ -184,7 +184,7 @@ export type SessionRefresh =
 /**
  * Refresh using the request's cookies. A rejected refresh token ends the
  * session (all auth cookies and the operator scope are cleared, and the
- * sign-in notice says which of Go's four reasons it was); an
+ * sign-in notice says which of Go's reasons it was); an
  * unreachable Go API leaves the cookies alone so the next request can try
  * again. Callers use `reason` to tell "sign the user out" from "try again";
  * why Go refused reaches the browser only as the notice cookie.

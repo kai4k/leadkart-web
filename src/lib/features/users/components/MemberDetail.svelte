@@ -45,7 +45,7 @@
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
-	import { mayRecover, userRoleBadges } from '../view-models';
+	import { holdsOwnerRole, mayRecover, userRoleBadges } from '../view-models';
 	import { attributionName } from '../view-models-lifecycle';
 	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
@@ -108,30 +108,19 @@
 	 * a leaver the caller may bring back (ADR 0078, re-review 2: reactivation issues a fresh temporary password, so it is
 	 * the reset's authority): the Administrator tier with `users.update` as well as `users.reactivate`, strictly above the
 	 * member and never an owner or super-admin, who are LeadKart staff's. LeadKart staff inside a company's scope are the
-	 * exception: they act on anyone with `platform.users.manage`, and Go says the rest (`ownership_authority_required`).
+	 * exception: `platform.users.manage` (the company's own permission is not enough), and for an owner or super-admin
+	 * `platform.tenants.ownership` as well (Go: `MayReturnMembersIn`, `MayReactivate`); Go says the rest.
 	 */
 	const canReactivate = $derived(
 		user?.status === 'inactive' &&
-			may.reactivate &&
-			(scope === 'operator' ||
-				(may.recoverAccounts &&
-					mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY)))
+			may.mayReactivateIn(scope) &&
+			(scope === 'operator'
+				? may.ownership || !holdsOwnerRole(user, roles)
+				: mayRecover(user, roles, session.capabilities?.rank ?? Number.POSITIVE_INFINITY))
 	);
 
 	let deactivating = $state(false);
 	let reactivating = $state(false);
-	// The dialog's props are built from primitives, once: a refetch hands the pane a new member object, and a props
-	// object rebuilt from it would reset the dialog's surface and drop the password it is showing.
-	const memberId = $derived(user?.membership_id ?? '');
-	const memberName = $derived(user ? displayName(user) : '');
-	const reactivateDialog = $derived({
-		open: reactivating,
-		onOpenChange: (o: boolean) => (reactivating = o),
-		id: memberId,
-		name: memberName,
-		mode: 'reactivate' as const,
-		mutation: reactivate
-	});
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
 	let overridesOpen = $state(false);
@@ -392,7 +381,18 @@
 		{/snippet}
 
 		<!-- outside the footer: the member turns active the moment it is read again, and the shown password stays -->
-		<LazyComponent load={loadResetPasswordDialog} when={reactivating} props={reactivateDialog} />
+		<LazyComponent
+			load={loadResetPasswordDialog}
+			when={reactivating}
+			props={{
+				open: reactivating,
+				onOpenChange: (o: boolean) => (reactivating = o),
+				id,
+				name: displayName(member),
+				mode: 'reactivate',
+				mutation: reactivate
+			}}
+		/>
 		<DeactivateUserDialog
 			bind:open={deactivating}
 			user={member}

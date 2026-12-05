@@ -167,14 +167,14 @@ describe.each([
 	});
 
 	// re-review 2 RR2-M7: the forced change cannot be completed after the temporary password's 24 hours
-	it('403 temporary_password_expired -> ask the company admin for a new one, no field blamed', async () => {
+	it('403 temporary_password_expired -> ask whoever gave the temporary password for a new one, no field blamed', async () => {
 		const r = await run(403, 'temporary_password_expired');
 		expect([r.status, r.data.formErrorKey]).toEqual([
 			403,
 			'errors.code.temporary_password_expired'
 		]);
 		expect(at('errors.code.temporary_password_expired')).toBe(
-			'This temporary password has expired. Ask your company admin for a new one.'
+			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
 		);
 		expect(r.data.fieldKeys).toEqual({});
 	});

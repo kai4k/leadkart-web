@@ -275,13 +275,14 @@ describe('too many requests and a busy service count down like the lockout, in t
 		expect(vi.getTimerCount()).toBe(0);
 	});
 
-	it('an expired temporary password is a line on the form that says to ask the company admin', () => {
+	it('an expired temporary password is a line on the form that says to ask whoever gave the password', () => {
 		remount(failure('auth.errors.temporaryPasswordExpired'));
 		expect(target.querySelector('form')).not.toBeNull();
 		const text = target.textContent ?? '';
 		expect(text).toContain(en.auth.errors.temporaryPasswordExpired);
 		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/expired/);
-		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/LeadKart support/);
+		// a member's temporary password came from their admin, an owner's from LeadKart: the line names neither
+		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/whoever gave you/);
 	});
 
 	it('a suspended account is sent to LeadKart support, who can lift it, not to the company admin', () => {
