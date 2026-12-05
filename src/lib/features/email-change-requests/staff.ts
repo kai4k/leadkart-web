@@ -1,7 +1,8 @@
 /**
- * LeadKart staff's email-change queue (the People app, `features/operator/people`) renders the pane itself, with the
- * decisions of its own routes. It reads nothing of the company side (`company.ts`: the member's and their admin's reads
- * and decisions), so that code loads only in the Approvals app, and the pane is not in the barrel, which loads wherever
- * it is read.
+ * What LeadKart staff's email-change queue (the People app, `operator/people` `StaffEmailChanges`) shows of a request,
+ * for its page to hand in: the list row and the pane. Staff decide through their own routes, so the queue never loads
+ * the company side (the members' and their admins' reads and decisions), which the barrel carries for the Approvals
+ * app.
  */
+export { emailChangeRow } from './view-models';
 export { default as EmailChangePane } from './components/EmailChangePane.svelte';

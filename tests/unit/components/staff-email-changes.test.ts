@@ -4,7 +4,7 @@
  * decides it; a request is a link; one asked for by link that is not (or no longer) in the queue says so.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
@@ -55,9 +55,6 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 }));
 // the app's views come from nav.ts by the caller's capabilities; this suite reads the queue
 vi.mock('#lib/features/auth/index.ts', () => ({ session: { capabilities: null } }));
-vi.mock('#lib/features/email-change-requests/components/EmailChangePane.svelte', async () => ({
-	default: (await import('../stubs/Empty.svelte')).default
-}));
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
 }));
@@ -73,8 +70,14 @@ vi.mock('$app/state', async () => {
 });
 
 import { NotFoundError, ValidationError } from '#lib/api/errors.ts';
+import { emailChangeRow } from '#lib/features/email-change-requests/staff.ts';
 import StaffEmailChanges from '#lib/features/operator/people/components/StaffEmailChanges.svelte';
 import { fakeEmailChangeRequest } from '../../support/fake/vitest.ts';
+
+// the page hands in the row and the pane (`email-change-requests/staff.ts`); the pane here only names its request
+const pane = createRawSnippet((args: () => { request: { id: string } }) => ({
+	render: () => `<p data-testid="staff-pane">${args().request.id}</p>`
+}));
 
 const ID = '00000000-0000-4000-8000-000000000042';
 let target: HTMLElement;
@@ -95,7 +98,7 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 const open = (id?: string) => {
-	component = mount(StaffEmailChanges, { target, props: { id } });
+	component = mount(StaffEmailChanges, { target, props: { id, row: emailChangeRow, pane } });
 	flushSync();
 };
 
@@ -150,7 +153,8 @@ describe('StaffEmailChanges', () => {
 			isError: false
 		};
 		open(ID);
-		// the detail (a stub here) fills the pane: none of the empty states
+		// the pane the page handed in shows that request: none of the empty states
+		expect(target.querySelector('[data-testid="staff-pane"]')?.textContent).toBe(ID);
 		expect(target.textContent).not.toContain('Not waiting any more');
 		expect(target.textContent).not.toContain('Looking for the request');
 		expect(target.textContent).not.toContain('Pick a request');

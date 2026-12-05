@@ -6,7 +6,13 @@
 	 * or to the rest. The open request is the route's `[[id]]` (a request is a business record, never a person id), so a
 	 * link and Back work. The pane is fed from the queue; a request it has not loaded (a new one sits on the last page)
 	 * is read by id, and once decided the pane shows the answer.
+	 *
+	 * The email-change pieces it shows (the row and the pane, `email-change-requests/staff.ts`) are handed in by its
+	 * page, as the Team pages hand in the leaver panels: the email-change barrel carries the company side (the members'
+	 * and their admins' reads and decisions, the Approvals app's), which staff's queue never loads.
 	 */
+	import type { Snippet } from 'svelte';
+	import type { StatusRow } from '#lib/components/data/status-row.ts';
 	import { resolve } from '$app/paths';
 	import { ListPane, StatusChips, StatusListRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -17,12 +23,11 @@
 	import { Inbox } from '#lib/icons/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import {
-		emailChangeRow,
-		type EmailChangeApprover,
-		type EmailChangeRequest
-	} from '#lib/features/email-change-requests/index.ts';
-	import { EmailChangePane } from '#lib/features/email-change-requests/staff.ts';
+	import type {
+		EmailChangeApprover,
+		EmailChangeRequest
+	} from '#lib/features/email-change-requests/schemas.ts';
+	import type { EmailChangeDecisions } from '#lib/features/email-change-requests/types.ts';
 	import {
 		approveStaffEmailChangeMutation,
 		denyStaffEmailChangeMutation,
@@ -33,7 +38,16 @@
 	import { appViews } from '#lib/config/nav.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 
-	let { id }: { id?: string } = $props();
+	type Props = {
+		id?: string;
+		/** a request as its list row (`emailChangeRow`) */
+		row: (request: EmailChangeRequest) => StatusRow;
+		/** the open request in the email-change pane, deciding through staff's routes (`EmailChangePane` with `staff`) */
+		pane: Snippet<
+			[{ request: EmailChangeRequest; decisions: EmailChangeDecisions; onGone: () => void }]
+		>;
+	};
+	let { id, row: toRow, pane: emailChangePane }: Props = $props();
 
 	const route = '/(app)/operator/email-change-requests/[[id=uuid]]' as const;
 	const listPath = resolve(route, {});
@@ -71,11 +85,10 @@
 
 {#snippet pane(request: EmailChangeRequest)}
 	{#key request.id}
-		<EmailChangePane
-			{request}
-			staff
-			onGone={selection.close}
-			decisions={{
+		{@render emailChangePane({
+			request,
+			onGone: selection.close,
+			decisions: {
 				approve,
 				deny,
 				onDecided: (answer) => {
@@ -83,8 +96,8 @@
 					// a 204: the caller can no longer read it, nothing left to show
 					if (!answer) selection.close();
 				}
-			}}
-		/>
+			}
+		})}
 	{/key}
 {/snippet}
 
@@ -119,7 +132,7 @@
 				{/snippet}
 				{#snippet row(request)}
 					<StatusListRow
-						row={emailChangeRow(request)}
+						row={toRow(request)}
 						href={resolve(route, { id: request.id })}
 						onclick={selection.linkClick(request.id)}
 						current={request.id === id}

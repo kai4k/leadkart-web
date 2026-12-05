@@ -111,9 +111,12 @@ vi.mock('#lib/features/permission-requests/index.ts', async () => {
 		}
 	};
 });
-vi.mock('#lib/features/email-change-requests/company.ts', async () => {
+vi.mock('#lib/features/email-change-requests/index.ts', async () => {
+	const vm = await import('#lib/features/email-change-requests/view-models.ts');
 	const Empty = (await import('../stubs/Empty.svelte')).default;
 	return {
+		EMAIL_CHANGE_BOXES: vm.EMAIL_CHANGE_BOXES,
+		emailChangeRow: vm.emailChangeRow,
 		EmailChangeDetail: Empty,
 		emailChangeList: (getRole: () => string, enabled: () => boolean) => {
 			if (enabled()) h.emailRolesAsked.push(getRole());
