@@ -212,13 +212,17 @@ export async function deactivateRole(page: Page, name: string): Promise<void> {
 	await dialog.getByRole('button', { name: 'Deactivate role' }).click();
 }
 
-/** Inside a company: deactivate the suite's member (never deleted), from the footer of their pane. */
+/**
+ * Inside a company: deactivate the suite's member (never deleted), from the footer of their pane. The dialog is the
+ * leaver hand-over form (ADR 0077): their work goes to the default choice, their team lead, and the audited reason is
+ * required. It closes only once Go has answered the deactivation.
+ */
 export async function deactivateMember(page: Page, email: string): Promise<void> {
 	const detail = await openMember(page, email);
 	await detail.getByRole('button', { name: 'Deactivate', exact: true }).click();
-	const dialog = page.getByRole('alertdialog');
-	await dialog.getByRole('textbox').fill('live suite cleanup');
-	await dialog.getByRole('button', { name: 'Deactivate' }).click();
+	const dialog = page.getByRole('dialog', { name: /^Deactivate / });
+	await dialog.getByRole('textbox', { name: /^Reason/ }).fill('live suite cleanup');
+	await dialog.getByRole('button', { name: 'Deactivate', exact: true }).click();
 	await expect(dialog).toBeHidden();
 }
 
