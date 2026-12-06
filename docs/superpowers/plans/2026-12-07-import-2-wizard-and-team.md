@@ -12,6 +12,8 @@
 
 **Repos:** web `D:/tmp/lk-import` (branch `feat/import`), Go `D:/tmp/lkgo-import` (branch `feat/import`). Every task names its repo; paths are relative to it. Go tasks 1-6 come before web tasks 7-13.
 
+**Line numbers (pre-flight F24):** every `file:line` in this plan (`login.go:815-830`, `memberships.sql:342-375`, `config.go:224-253/311-319/413-426`, `main.go:590-608`, `app-server-files.test.ts:132/262`, and the rest) is a pre-Plan-1 line; Plan 1 rewrites or extends those regions. Implementers locate each piece of code by its symbol name, never by the line number.
+
 **Plan 1 dependency:** Plan 1 (account states, multi-company) lands before Tasks 2-4, 6, 12 and 13. They consume: `membership.StatusInactive` (switched off, still with the company), `membership.StatusLeft`, wire status values `active | inactive | left`, the dropped one-active-membership rule (a person may hold memberships in several companies), the manager rule "Active or Inactive, never Left" inside `authority.Actor.MayReplaceManager`, the Team app's `status=inactive` filter and its "Activate selected / all" (`POST /api/v1/users/activations`). Tasks 1, 5 and 7-11 do not depend on Plan 1.
 
 ## Global Constraints
@@ -23,9 +25,9 @@
 - One integration event per committed chunk; notifications are one summary per recipient per chunk, never one per record.
 - Kinds (closed list): `suppliers, products, users, leads, customer_accounts`. Log endpoints: `GET /api/v1/imports?kind=` and `GET /api/v1/imports/{importId}`.
 - Permission `identity.users.import`: closed catalogue, admin-tier only (Company Owner, Administrator, Office Administrator, through `tenant.admin`), platform equivalents `platform.users.create` / `platform.users.manage` (LeadKart staff inside operator scope, existing door).
-- Imported members are created `StatusInactive`, person without a usable password; duplicate = the email is already a member (any status) of THIS company; an email of a person in another company is no clash (membership only, warning `person_existed`, on commit answers only).
+- Imported members are created `StatusInactive`, person without a credential (activation issues a temporary password, Plan 1 Task 5); duplicate = the email is already a member (any status) of THIS company; an email of a person in another company is no clash (membership only, existing names kept, credential untouched; warning `person_existed` only when that person is Active in another company, the same meaning as Plan 1's `person_existed`; on commit answers only; pre-flight F7).
 - File types `.xlsx`, `.xls`, `.csv`; parsing in a Web Worker; parser chunk budgeted on its own; no other app's budget grows. English only. No delete UI.
-- Go: modules never write each other's records; migrations are goose files in `migrations/` numbered from `20261207020001` (Plan 1 takes `202612070100xx`); no backfills.
+- Go: modules never write each other's records; migrations are goose files in `migrations/` numbered from `20261207020001` (Plan 1 takes `20261207000001` and `20261207000002`, which sort before these; pre-flight F15); no backfills.
 - Web protected files: `src/routes/api/[...path]/+server.ts` changes only in Task 7 with the reviewed rehash; `(app)/+layout.svelte`, `.dependency-cruiser.cjs`, arch gates and size budgets of existing apps untouched; `scripts/arch/allowlists/phase2-rebuild-pending.json` only shrinks; no visual baselines committed.
 - Commits: `git commit -m "<subject>" -m "<body>" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"`; never `--no-verify`, amend or push.
 
@@ -66,7 +68,7 @@
 | ------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- |
 | `src/lib/features/imports/types.ts`                                                                                                  | `ImportKind`, `ImportField`, `ValueSet`, `SourceTable`, `DraftRow`, `RowVerdict`             |
 | `src/lib/features/imports/read-sheet.ts`, `read-sheet.worker.ts`, `read-file.ts`                                                     | Pure `parseWorkbook(bytes)`; the worker shell; `readSpreadsheet(file)` main-thread client    |
-| `src/lib/features/imports/{columns.ts,values.ts,chunks.ts,csv.ts,templates.ts}`                                                      | Header matching, distinct values, chunking, CSV out, template data                           |
+| `src/lib/features/imports/{columns.ts,values.ts,chunks.ts,templates.ts}`                                                             | Header matching, distinct values, chunking, template data (CSV out: `lib/utils/csv.ts`)      |
 | `src/lib/features/imports/{api.ts,schemas.ts,queries.ts,index.ts,app.ts}`                                                            | Gateway (bulk send, log reads), zod, queries, barrel (no components), app entry (components) |
 | `src/lib/features/imports/{draft.svelte.ts,checker.svelte.ts,runner.svelte.ts,view-models.ts}`                                       | Wizard state, dry-run orchestration, commit sequencing, pure render shapes                   |
 | `src/lib/features/imports/components/{ImportWizard,UploadStep,ColumnsStep,ValuesStep,ReviewStep,DoneStep,PastImports}.svelte`        | The wizard UI                                                                                |
@@ -76,7 +78,7 @@
 | `src/lib/config/nav.ts`, `src/lib/i18n/locales/en.json`                                                                              | `teamImport`, `scopeMembersImport` entries                                                   |
 | `src/routes/api/[...path]/+server.ts`, `src/lib/server/command-id.ts` (create)                                                       | Forward `X-Command-Id` on bulk routes only (protected)                                       |
 | `static/import-templates/team.xlsx`, `scripts/imports/build-templates.mjs`                                                           | The template file and its generator                                                          |
-| `.size-limit.mjs`, `src/service-worker/precache-filter.ts`, `package.json`                                                           | `imports` area + worker budget, worker not precached, the `xlsx` dependency                  |
+| `.size-limit.mjs`, `src/service-worker/{precache-filter,index}.ts`, `package.json`                                                   | `imports` area + worker budget, worker not precached, the `xlsx` dependency                  |
 | `tests/e2e/team-import.spec.ts`, `tests/a11y/routes.spec.ts`, `tests/live/imports.live.spec.ts`, `tests/unit/features/imports/*`     | Tests                                                                                        |
 
 ---
@@ -156,6 +158,7 @@ Repo: Go. Tier: **capable**. Assumes Plan 1 landed (membership statuses, no one-
 - Modify: `internal/identity/domain/person/person.go:95-174,253` (new constructor, `HasCredential`, `MaySignIn`)
 - Create: `internal/identity/domain/membership/imported.go`; modify `membership.go:207-245` (`Snapshot.ImportID`, accessor), `list_filter.go:28-46` (`ImportID`), `repository.go` (two methods)
 - Modify: `internal/identity/domain/person/repository.go` (two methods)
+- Do NOT touch `person.HasUsablePassword`: Plan 1 Task 5 no longer writes it (pre-flight F7: activation issues a password to everyone who is not Active in another company, so a credential-less person needs no predicate).
 - Modify: `internal/identity/adapters/person_repository_pg.go:124`, `membership_repository_pg.go:61-87`, `reporting_history_pg.go:52-80`, `adapters/sql/persons.sql`, `adapters/sql/memberships.sql:342-375`, `adapters/sql/reporting_history.sql`; regenerate `adapters/db`
 - Modify: `internal/identity/app/command/login.go:815-830` (credential-less person)
 - Modify: `internal/identity/app/seed/role_catalog.go` only if `role_catalog_admin_tier_test.go` demands it (admin tier holds it through `tenant.admin`; no explicit grant)
@@ -167,11 +170,12 @@ Repo: Go. Tier: **capable**. Assumes Plan 1 landed (membership statuses, no one-
 - Consumes: Plan 1's `membership.StatusInactive`.
 - Produces:
   - `permission.IdentityPermissions.Users.Import` (`"identity.users.import"`); `func (a authority.Actor) MayImportMembers(tenantID tenant.ID) error` (same branches as `MayCreateMembers`, checking `Users.Import`; `ErrAdminTierOnly` below the tier)
-  - `func person.NewAwaitingActivation(id ID, e email.Address, firstName, lastName string, now time.Time) (*Person, error)` (same name and email invariants as `New`, no password hash, no must-change flag, no domain event); `func (p *Person) HasCredential() bool`; `MaySignIn()` false without a credential
+  - `func person.NewAwaitingActivation(id ID, e email.Address, firstName, lastName string, now time.Time) (*Person, error)` (same name and email invariants as `New`, no password hash, no must-change flag, no domain event; `isActive = true` exactly as `New` sets it, so `authority`'s `NewPersonState(p.IsActive(), p.IsGloballySuspended())` gives `canAct` and an imported, not yet activated member is an eligible reporting manager, as the spec requires; pre-flight F16); `func (p *Person) HasCredential() bool`; `MaySignIn()` false without a credential
   - `type membership.ImportedMember struct { ID ID; PersonID person.ID; TenantID tenant.ID; CreatedBy ID; ImportID string; RoleIDs []role.ID; ReportsTo ID }`; `func membership.NewImported(in ImportedMember, now time.Time) (*Membership, error)` → `StatusInactive`, roles and manager set, no domain event, `ErrInvalid` on zero ids, non-UUID import id, duplicate role, `ReportsTo == ID`; `func (m *Membership) ImportID() string`
   - `membership.ListFilter.ImportID string` (counted by `Narrowed()`)
   - `person.Repository.AddMany(ctx context.Context, ps []*Person) error` (`ErrEmailTaken` on a unique violation); `person.Repository.GetManyByEmail(ctx context.Context, es []email.Address) ([]*Person, error)` (inside a UoW it reads `FOR SHARE`)
   - `membership.Repository.AddMany(ctx context.Context, tenantID tenant.ID, ms []*Membership) error` (rows, role assignments; `ErrAlreadyMember` on `uq_memberships_person_tenant`); `membership.Repository.ListByEmails(ctx context.Context, tenantID tenant.ID, es []email.Address) ([]MemberByEmail, error)` with `type MemberByEmail struct { Email email.Address; Membership *Membership }`
+  - `membership.Repository.ListActiveTenantsForPersons(ctx context.Context, personIDs []person.ID) (map[person.ID][]tenant.ID, error)` (one statement, `person_id = ANY(...)`, `status = 'active'`; tells the import handler which existing persons are Active in another company, so only those get the `person_existed` warning; pre-flight F7)
   - `membership.ReportingHistory.Append` keeps its signature, now one multi-row statement
 
 - [ ] **Step 1: Write the failing tests**
@@ -184,8 +188,8 @@ func TestMayImportMembers(t *testing.T)  // table like the MayCreateMembers test
                                           // operator with platform.users.manage in another tenant ok; member of another tenant → ErrNoAuthority
 // person
 func TestNewAwaitingActivation_NoCredential(t *testing.T) // HasCredential()==false, MaySignIn()==false, PullEvents() empty, names trimmed; blank first name → ErrInvalid
-func TestPerson_HasUsablePassword_NeedsACredential(t *testing.T) // controller ruling: Plan 1's HasUsablePassword(now) becomes p.HasCredential() && !p.TemporaryPasswordExpired(now);
-                                                                  // awaiting-activation person → false, so Plan 1's activation issues a temporary password; Plan 1's own cases unchanged
+func TestNewImported_ManagerEligibleBeforeActivation(t *testing.T) // pre-flight F16: a person from NewAwaitingActivation has IsActive() true; authority.NewPersonState(...) gives canAct true, and maySetManager accepts an imported (Inactive, not yet activated) member as manager
+                                                                   // (Plan 1's activation test TestActivateUsers_ActiveNowhereGetsAPassword already covers the credential-less person getting a temporary password; no HasUsablePassword predicate exists, pre-flight F7)
 // membership
 func TestNewImported_StartsInactiveWithRolesManagerAndImport(t *testing.T) // Status()==StatusInactive, RoleAssignments()=={r1,r2}, ReportsTo()==mgr, ImportID()==imp, no events
 func TestNewImported_Invariants(t *testing.T) // duplicate role, self manager, bad import id → ErrInvalid
@@ -198,7 +202,8 @@ func TestLogin_PersonWithoutCredentialIsInvalidCredentials(t *testing.T) // dumm
 func TestImportWrites_AddManyRoundTrip(t *testing.T)        // 3 credential-less persons + 3 imported memberships (roles, one manager edge): GetByID reads status inactive,
                                                             // import_id, roles, reports_to; persons.password_hash IS NULL
 func TestImportWrites_AddManyIsOneStatementPerTable(t *testing.T) // pgx tracer counts INSERTs: persons 1, tenant_memberships 1, role_assignments 1, reporting_line_history 1 for 300 rows
-func TestImportWrites_ListByEmailsInTenantOnly(t *testing.T) // a member of tenant B with the same email is not returned for tenant A (RLS)
+func TestImportWrites_ListByEmailsInTenantOnly(t *testing.T) // a member of tenant B with the same email is not returned for tenant A. The handler's unit of work is TxScopePlatform, which bypasses RLS, so the isolation comes from the query's explicit `tenant_id = @tenant_id` predicate (pre-flight F16): the test asserts that predicate (a platform-scope read still returns only tenant A's row)
+func TestImportWrites_ListActiveTenantsForPersons(t *testing.T) // pre-flight F7: person Active in B, Inactive in C, Left in D → map has only B; a person with no membership is absent
 func TestImportWrites_AlreadyMemberViolation(t *testing.T)   // AddMany with a person already in the tenant → membership.ErrAlreadyMember, nothing written
 func TestListUsers_ImportIDFilter(t *testing.T)              // ListForTenantPageFiltered with ListFilter{Status: all, ImportID: imp} returns exactly the imported members
 ```
@@ -214,7 +219,7 @@ Up: `ALTER TABLE identity.persons ALTER COLUMN password_hash DROP NOT NULL`; `AL
 
 - [ ] **Step 4: Implement domain, then adapters**
 
-Multi-row writes use `INSERT INTO … SELECT * FROM unnest(@ids::uuid[], @emails::text[], …)` sqlc statements, never `CopyFrom`: COPY FROM is refused on tables with row-level security (every identity tenant table has FORCE RLS). Membership `AddMany` writes rows and role assignments in two statements and drains no events (an imported membership has none). The adapters map an empty `PasswordHash` to SQL NULL and back. `login.go`: when `!p.HasCredential()`, run `h.dummyVerify` and return the same refusal as a wrong password (no timing difference from a real check). `memberships.sql` filtered statement gains `AND (sqlc.narg('import_id')::uuid IS NULL OR m.import_id = sqlc.narg('import_id')::uuid)`.
+Multi-row writes use `INSERT INTO … SELECT * FROM unnest(@ids::uuid[], @emails::text[], …)` sqlc statements, never `CopyFrom`: COPY FROM is refused on tables with row-level security (every identity tenant table has FORCE RLS). Membership `AddMany` writes rows and role assignments in two statements and drains no events (an imported membership has none). The adapters map an empty `PasswordHash` to SQL NULL and back. `login.go`: when `!p.HasCredential()`, run `h.dummyVerify` and return the same refusal as a wrong password (no timing difference from a real check). The `ListByEmails` statement filters on `tenant_id` explicitly (platform scope bypasses RLS). `memberships.sql` filtered statement gains `AND (sqlc.narg('import_id')::uuid IS NULL OR m.import_id = sqlc.narg('import_id')::uuid)`.
 
 - [ ] **Step 5: Regenerate and run**
 
@@ -250,7 +255,7 @@ Repo: Go. Tier: **capable** (invoke the `tdl-discipline` skill first). Assumes P
   - `type ImportEventEnqueuer interface { EnqueueInTx(ctx context.Context, events ...integrationevents.Event) error }` (the `OutboxEnqueuer` adapter already satisfies it)
   - `func NewImportMembersHandler(uow pg.UnitOfWork, persons person.Repository, memberships membership.Repository, roles role.Repository, history membership.ReportingHistory, lock AuthorityLocker, events ImportEventEnqueuer, budget bulkimport.Limiter, now func() time.Time, newPersonID func() person.ID, newMembershipID func() membership.ID, newChunkID func() uuid.UUID) ImportMembersHandler`
   - `func (h ImportMembersHandler) Handle(ctx context.Context, cmd ImportMembersCommand) ([]bulkimport.RowResult, error)` — dry run: results, nil; commit: results with ids, or `*bulkimport.RefusedError`, `bulkimport.ErrConflict`, `*bulkimport.RateLimitedError`, `authority.ErrNoAuthority` / `ErrAdminTierOnly`
-  - Row codes (field → code): `first_name`/`last_name`: `required`, `too_long`, `invalid`; `email`: `required`, `invalid`, `already_member`, `duplicate_in_import`; `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`: `invalid`, `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`, `manager_row_invalid`. Warning: `person_existed` (commit only).
+  - Row codes (field → code): `first_name`/`last_name`: `required`, `too_long`, `invalid`; `email`: `required`, `invalid`, `already_member`, `duplicate_in_import`; `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`: `invalid`, `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`, `manager_row_invalid`. Warning: `person_existed` (commit only, and only for a person Active in another company; pre-flight F7).
   - `integrationevents.MembersImportedV1 { bulkimport.ChunkFacts (embedded); TenantIDClaim uuid.UUID "tenant_id"; MembershipIDs []uuid.UUID "membership_ids"; ManagerReports []ManagerReportCount "manager_reports,omitzero" }`, `ManagerReportCount { ManagerMembershipID uuid.UUID "manager_membership_id"; Count int "count" }`, topic `identity.members_imported.v1`; `MemberImportRefusedV1 { bulkimport.ChunkFacts; TenantIDClaim uuid.UUID "tenant_id" }`, topic `identity.member_import_refused.v1`. Both `TenantScoped`, registered.
   - `func orderByManager(rows []ImportMemberRow) (order []int, cyclic map[int]bool)` (in-chunk, by normalised email; Kahn's algorithm)
 
@@ -263,7 +268,8 @@ func TestImportMembers_CommitCreatesInactiveMembers(t *testing.T)   // ids retur
 func TestImportMembers_RowRules(t *testing.T)                       // table, one bad field per row → exactly that {field:[code]}: blank first name required; "a@" invalid;
                                                                     // role of another tenant unknown_role; owner role by an admin role_not_assignable; same email twice duplicate_in_import (2nd row)
 func TestImportMembers_AlreadyMemberOfThisCompany(t *testing.T)     // existing member (any of active/inactive/left) → email:["already_member"]
-func TestImportMembers_PersonInAnotherCompanyJoins(t *testing.T)    // commit: no new person, membership for the existing person, warnings ["person_existed"]; existing names kept
+func TestImportMembers_PersonInAnotherCompanyJoins(t *testing.T)    // commit: no new person, membership for the existing person, credential untouched; person Active in another company → warnings ["person_existed"]; existing names kept
+func TestImportMembers_PersonActiveNowhereJoinsWithoutWarning(t *testing.T) // pre-flight F7: existing person with only Left/Inactive memberships elsewhere (or none active): joins, no warning, credential untouched (activation issues them a temporary password later)
 func TestImportMembers_DryRunHidesPersonExisted(t *testing.T)       // same input, dry run: ok, no warnings
 func TestImportMembers_ManagerInChunkCreatedFirst(t *testing.T)     // report listed before its manager: commit sets report.ReportsTo == manager's new id; history rows appended
 func TestImportMembers_ManagerFromEarlierChunk(t *testing.T)        // manager email unknown + manager_in_import true: dry run ok; commit → manager_not_found and RefusedError
@@ -286,7 +292,7 @@ Expected: FAIL (undefined).
 
 - [ ] **Step 3: Implement**
 
-Order of `Handle`: `cmd.Actor.MayImportMembers` → `bulkimport.Spend` → normalise every email (`email.Parse`) and decide per-row field rules without I/O → one unit of work (`pg.TxScopePlatform`, as `CreateUserHandler.create`): `LockTenantAuthority`, fresh actor (`freshActor` when `NeedsFreshFacts`), `persons.GetManyByEmail` (row emails plus manager emails), `memberships.ListByEmails`, the tenant's roles once (`roles.ListForTenant`), then per row in `orderByManager` order: build `person.NewAwaitingActivation` or reuse the existing person, `membership.NewImported`, `memberFrom` for authority, `MayAssignRole` per role, manager resolution (existing member by email → `rejectManagerCycle`/`rejectTooDeep` once per distinct existing manager; in-chunk row → its new id, depth = in-chunk depth + that root's existing depth; `manager_in_import` → dry run accepts, commit ignores it), `MayReplaceManager(sub, mgr, nil)`. A failed row poisons its in-chunk reports (`manager_row_invalid`). Dry run: return results, no write. Commit with failures: return `RefusedError` after a second unit of work that only enqueues `MemberImportRefusedV1`. Commit clean: `persons.AddMany` (new persons only), `memberships.AddMany`, `history.Append(changes...)`, enqueue one `MembersImportedV1`, all in the first unit of work; `person.ErrEmailTaken` or `membership.ErrAlreadyMember` → `bulkimport.ErrConflict` (and the refused event). No argon2 work anywhere.
+Order of `Handle`: `cmd.Actor.MayImportMembers` → `bulkimport.Spend` → normalise every email (`email.Parse`) and decide per-row field rules without I/O → one unit of work (`pg.TxScopePlatform`, as `CreateUserHandler.create`): `LockTenantAuthority`, fresh actor (`freshActor` when `NeedsFreshFacts`), `persons.GetManyByEmail` (row emails plus manager emails), `memberships.ListByEmails`, the tenant's roles once (`role.Repository.ListByTenant`; pre-flight F17), `memberships.ListActiveTenantsForPersons` for the existing persons (commit only; decides `person_existed`; pre-flight F7), then per row in `orderByManager` order: build `person.NewAwaitingActivation` or reuse the existing person, `membership.NewImported`, `memberFrom` for authority, `MayAssignRole` per role, manager resolution (existing member by email → `rejectManagerCycle`/`rejectTooDeep` once per distinct existing manager; in-chunk row → its new id, depth = in-chunk depth + that root's existing depth; `manager_in_import` → dry run accepts, commit ignores it), `MayReplaceManager(sub, mgr, nil)`. A failed row poisons its in-chunk reports (`manager_row_invalid`). Dry run: return results, no write. Commit with failures: return `RefusedError` after a second unit of work that only enqueues `MemberImportRefusedV1`. Commit clean: `persons.AddMany` (new persons only), `memberships.AddMany`, `history.Append(changes...)`, enqueue one `MembersImportedV1`, all in the first unit of work; `person.ErrEmailTaken` or `membership.ErrAlreadyMember` → `bulkimport.ErrConflict` (and the refused event). No argon2 work anywhere.
 
 - [ ] **Step 4: Run tests and arch**
 
@@ -315,7 +321,7 @@ Repo: Go. Tier: **standard**. Assumes Plan 1 landed.
 - Modify: `internal/common/config/config.go:224-253` (`BulkImport RouteLimit koanf:"bulk_import"`, comment: per COMPANY, every bulk route together), `:311-319` (default `{PerMinute: 30, Burst: 60}`: a 10,000-row file is 20 dry-run and 20 commit chunks, plus re-checks), `:413-426` (`"bulk_import"`), `validate.go:271-280`
 - Modify: `cmd/api/main.go:590-608` (`bulkImport *httpmw.KeyedLimiter` built once; passed to `NewImportMembersHandler`; later plans pass the same instance), `:947` area (wire the handler with `adapters.NewOutboxEnqueuer()`)
 - Modify: `api/openapi.yaml` (path `/api/v1/users/bulk` with `XCommandId` parameter, 200 `BulkImportAnswer`, 422 `ImportChunkRefusedProblem`, 400/403/409/413/429 `ErrorResponse`; schemas `BulkImportUsersRequest`, `BulkImportUserRow`, `BulkImportAnswer`, `BulkImportRowResult`, `ImportChunkRefusedProblem`; `import_id` query parameter on `GET /api/v1/users`)
-- Modify: `docs/BFF_API_CHANGES.md` (route-gates table row `POST /api/v1/users/bulk` | `identity.users.import` (Owner/Admin tier); operators `platform.users.create` or `platform.users.manage` | allowed (a scoped write, reason required); a numbered entry describing the contract)
+- Modify: `docs/BFF_API_CHANGES.md` (the route-gates table is generated: `go test ./internal/architecture -run TestArch_BFFRouteGateTable -update-route-gates`, never hand-edited; pre-flight F17; the generated row for `POST /api/v1/users/bulk` reads `identity.users.import` (Owner/Admin tier); operators `platform.users.create` or `platform.users.manage` | allowed (a scoped write, reason required); plus a hand-written numbered entry describing the contract)
 - Test: `internal/identity/ports/import_http_test.go`, `cmd/api/team_import_e2e_test.go`
 
 **Interfaces:**
@@ -338,7 +344,7 @@ func TestE2E_UsersBulk_RefusedChunkWritesNothing(t *testing.T)   // 1 of 3 rows 
 func TestE2E_UsersBulk_OperatorScope(t *testing.T)               // operator with platform.users.manage + X-Tenant-Id + X-Tenant-Scope-Reason → 200; without the reason → tenant_scope_reason_required
 func TestE2E_UsersBulk_BelowAdminTier(t *testing.T)              // sales manager → 403
 func TestE2E_UsersBulk_BudgetPerCompany(t *testing.T)            // config Burst 2: third call → 429 import_rate_limited with Retry-After; another company still 200
-func TestE2E_UsersBulk_PersonInAnotherCompany(t *testing.T)      // email of a member of company B: commit 200, warnings ["person_existed"], one person row only
+func TestE2E_UsersBulk_PersonInAnotherCompany(t *testing.T)      // email of an Active member of company B: commit 200, warnings ["person_existed"], one person row only, B's password still signs in to B (pre-flight F7)
 func TestE2E_UsersBulk_FullChunkFitsTheBudget(t *testing.T)      // controller ruling: 500 valid rows (250 under 5 in-chunk managers) — dry run and commit each answer 200
                                                                  // in under 3 s on testcontainers (log both durations); the BFF's upstream timeout is 10 s
 ```
@@ -376,7 +382,7 @@ Repo: Go. Tier: **capable** (invoke `tdl-discipline`). Template: the purchase mo
 
 - Create: `internal/imports/doc.go`; `domain/importlog/{entry.go,repository.go,entry_test.go}`; `app/{app.go,command/record_chunk.go,query/list_imports.go,query/get_import.go}` + tests; `ports/{http.go,dto.go,subscribers/registration.go,subscribers/identity_chunks.go}` + `route_registration_test.go`, `route_spec_test.go`; `adapters/{importlog_repository_pg.go,sql/import_log.sql,db/*}` + `importlog_repository_pg_integration_test.go`
 - Create: `migrations/20261207020002_imports_init.sql`, `migrations/20261207020003_imports_grants.sql` (shape of `20261130060002_purchase_grants.sql`)
-- Modify: `sqlc.yaml` (entry like purchase's at `:185-193`), `cmd/api/main.go` (`AddRoutes`), `cmd/worker/main.go` (subscribers, as purchase at `:94-97,423-426`), `Taskfile.yml:40-52` (arch package list if the module ships `integrationevents`; it ships none), `api/openapi.yaml` (`/api/v1/imports`, `/api/v1/imports/{importId}`, schemas `ImportLogEntry`, `ListImportsResponse`, `ImportKind` enum, `ImportStatus` enum), `docs/BFF_API_CHANGES.md` (two route-gate rows), `docs/adr/00NN-bulk-import.md` (NN = next free number; Plan 1 may take 0079), `CLAUDE.md` (bounded-context line: ten contexts, Imports)
+- Modify: `sqlc.yaml` (entry like purchase's at `:185-193`), `cmd/api/main.go` (`AddRoutes`), `cmd/worker/main.go` (subscribers, as purchase at `:94-97,423-426`), `Taskfile.yml:40-52` (arch package list if the module ships `integrationevents`; it ships none), `api/openapi.yaml` (`/api/v1/imports`, `/api/v1/imports/{importId}`, schemas `ImportLogEntry`, `ListImportsResponse`, `ImportKind` enum, `ImportStatus` enum), `docs/BFF_API_CHANGES.md` (the two route-gate rows come from regenerating the table with `go test ./internal/architecture -run TestArch_BFFRouteGateTable -update-route-gates`, never by hand; pre-flight F17), `docs/adr/00NN-bulk-import.md` (NN = next free number; Plan 1 takes 0079), `CLAUDE.md` (bounded-context map: the map lists nine contexts today without Purchase; add Purchase and Imports and write the new count, eleven; pre-flight F23)
 
 **Interfaces:**
 
@@ -411,7 +417,7 @@ Expected: FAIL.
 
 - [ ] **Step 3: Implement migration, sqlc, domain, app, ports, wiring, spec, ADR**
 
-ADR content: the contract (Task 1), approach B, `last_chunk`, the import log module and why, credential-less persons, `X-Command-Id` through the BFF on bulk routes only, the per-company budget sizing, no `COPY` under RLS, dry run hides `person_existed`.
+ADR content: the contract (Task 1), approach B, `last_chunk` and `file_name` (this plan's two additions to the spec's request body, so the log can name the file and close a run; pre-flight F8), the import log module and why, credential-less persons, `X-Command-Id` through the BFF on bulk routes only, the per-company budget sizing, no `COPY` under RLS, dry run hides `person_existed`.
 
 - [ ] **Step 4: Run**
 
@@ -517,10 +523,10 @@ Repo: web. Tier: **capable**.
 **Files:**
 
 - Modify: `package.json` (dependency above), `package-lock.json`
-- Create: `src/lib/features/imports/types.ts`, `read-sheet.ts`, `read-sheet.worker.ts`, `read-file.ts`, `columns.ts`, `values.ts`, `chunks.ts`, `csv.ts`, `templates.ts`
+- Create: `src/lib/features/imports/types.ts`, `read-sheet.ts`, `read-sheet.worker.ts`, `read-file.ts`, `columns.ts`, `values.ts`, `chunks.ts`, `templates.ts`. No `imports/csv.ts` and no CSV test here (pre-flight F4): the one CSV writer is `src/lib/utils/csv.ts` (`toCsv(header, rows)`, BOM, CRLF, formula-injection guard), created by Plan 1 Task 11 with its own test; `notImportedCsv` (Task 9) and the kind code import `#lib/utils/csv.ts` (utils is a leaf, allowed). Reading CSV stays in `read-sheet.ts`.
 - Modify: `.size-limit.mjs:20-38` (no route area change), `:52-68` (`imports: '<measured, rounded up to 5> kB'` for the wizard's own lazy chunks; add a separate entry `{ name: 'JS: import file reader worker (gzip)', path: 'build/client/_app/immutable/workers/*.js', limit: '125 kB' }`, adjusted to the measured value rounded up), `:94-127` (`plan()`: a manifest entry with `isDynamicEntry` whose `src` starts with `src/lib/features/imports/` is walked as its own area `imports`, and a route's walk does not enter it, like `isNode`)
-- Modify: `src/service-worker/precache-filter.ts:7-13` (`/(?:^|\/)_app\/immutable\/workers\//`: the parser is fetched on an import view only)
-- Test: `tests/unit/features/imports/{read-sheet,columns,values,chunks,csv}.test.ts`, `tests/unit/service-worker/precache.test.ts`
+- Modify: `src/service-worker/precache-filter.ts` and `src/service-worker/index.ts` (pre-flight F6): `isPrecached` filters only `assets` (static files), while `APP_SHELL` adds every `immutable` build path unfiltered (`immutable.map(...)`), so a pattern for `_app/immutable/workers/` in `NOT_PRECACHED` alone would not keep the 123 kB-gzip parser out of the install. Add a second predicate `isPrecachedBuildPath(path)` (false for `/(?:^|\/)_app\/immutable\/workers\//`) used in `index.ts` as `immutable.filter(({ path }) => isPrecachedBuildPath(path)).map(...)`, and add `/(?:^|\/)import-templates\//` to `NOT_PRECACHED` (the static `import-templates/team.xlsx` is a static asset; both are fetched on an import view only)
+- Test: `tests/unit/features/imports/{read-sheet,columns,values,chunks}.test.ts`, `tests/unit/service-worker/precache.test.ts` (project `built`, run after `npm run build`; it asserts on the built `service-worker.js` precache list, not only on the predicates)
 
 **Interfaces:**
 
@@ -533,8 +539,8 @@ Repo: web. Tier: **capable**.
   - `function suggestColumns(fields: readonly ImportField[], headers: readonly string[]): Record<string, number | null>` (normalise: lower case, strip non-alphanumerics; exact label or alias match first, then contains; one header per field, first wins)
   - `function distinctValues(rows: readonly string[][], column: number, split?: RegExp): Array<{ value: string; count: number }>` (case-insensitive, trimmed, blank skipped, by count desc then value)
   - `function chunkRows<T>(rows: readonly T[], encode: (rows: T[]) => string, opts?: { maxRows?: number; maxBytes?: number; groupOf?: (row: T) => string | undefined }): T[][]` (defaults 500 and 960_000 bytes of UTF-8; rows sharing a `groupOf` key are never split; throws `ChunkTooLargeError` for one row or group over `maxBytes`)
-  - `function toCsv(headers: readonly string[], rows: readonly (readonly string[])[]): string` (RFC 4180, CRLF, UTF-8 BOM; a cell starting with `= + - @` TAB or CR is prefixed with `'`)
-  - `const TEMPLATES: Record<'users', { file: string; headers: readonly string[]; example: readonly string[][] }>` (`users`: file `/import-templates/team.xlsx`, headers `First name, Last name, Email, Role, Reports to (email)`)
+  - CSV out: use `toCsv` from `#lib/utils/csv.ts` (Plan 1 Task 11; pre-flight F4), not a second implementation
+  - `const TEMPLATES: Partial<Record<ImportKindKey, { file: string; headers: readonly string[]; example: readonly string[][] }>>` (only `users` today; each later kind adds its entry; `ImportKind.template` is typed per kind, not by indexing the full key set; pre-flight F19) (`users`: file `/import-templates/team.xlsx`, headers `First name, Last name, Email, Role, Reports to (email)`)
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -556,19 +562,17 @@ it('cuts at 500 rows');
 it('cuts before 960,000 bytes');
 it('never splits a group');
 it('throws for one row over the limit');
-// csv.test.ts
-it('quotes commas, quotes and newlines; neutralises formulas'); // '=SUM(A1)' → "'=SUM(A1)"
-// precache.test.ts
-it('does not precache the import worker');
+// precache.test.ts (project `built`; reads the built service-worker.js after `npm run build`)
+it('the precache list contains neither the import worker nor the import templates'); // pre-flight F6
 ```
 
-- [ ] **Step 2: Run to verify they fail** — `npx vitest run --project client tests/unit/features/imports tests/unit/service-worker/precache.test.ts` → FAIL.
+- [ ] **Step 2: Run to verify they fail** — `npx vitest run --project client tests/unit/features/imports`, then `npm run build && npx vitest run --project built tests/unit/service-worker/precache.test.ts` → FAIL.
 - [ ] **Step 3: Implement.** `npm install "xlsx@https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"`; `npm audit --audit-level=high` must stay clean. Only `read-sheet.ts` imports `xlsx`; only `read-sheet.worker.ts` imports `read-sheet.ts`, so the parser never joins a main-thread chunk. `read-sheet.test.ts` pins it: `importsOf(source, file)` (`tests/support/module-graph.ts:162`) over every file in `src/` finds `xlsx` imported by `read-sheet.ts` alone and `./read-sheet` by the worker alone.
 - [ ] **Step 4: Run** — the tests, `npm run check`, `npm run lint`, `npm run lint:dead`, `npm run arch:check`, then `$env:NODE_ENV='production'; npm run build; npm run size; npm run size:critical` (PowerShell) → PASS; record the measured worker and `imports` sizes in the `.size-limit.mjs` comments (rounded up to the next 5 kB). Delete `build`-side test artefacts.
 - [ ] **Step 5: Commit**
 
 ```bash
-git add package.json package-lock.json src/lib/features/imports .size-limit.mjs src/service-worker/precache-filter.ts tests/unit/features/imports tests/unit/service-worker/precache.test.ts
+git add package.json package-lock.json src/lib/features/imports .size-limit.mjs src/service-worker tests/unit/features/imports tests/unit/service-worker/precache.test.ts
 git commit -m "feat(imports): read .xlsx/.xls/.csv in a worker (SheetJS CE 0.20.3), match columns and values, chunk rows, write CSV" -m "Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 ```
 
@@ -588,16 +592,16 @@ Repo: web. Tier: **capable**.
 - Consumes: Task 7 generated schemas and `ImportRefusedError`; Task 8 everything; `api.postJson`, `api.get` (`client.ts:336-376`), `createInfiniteList` (`#lib/hooks`), `useLeaveGuard` (`hooks/use-leave-guard.svelte.ts`).
 - Produces:
   - `types.ts` additions: `interface ValueSet { key: string; label: string; column: string /* field key */; split?: RegExp; skip?: (value: string) => boolean; target: { kind: 'options'; options: () => ReadonlyArray<{ value: string; label: string }> } | { kind: 'search'; picker: () => PickerLike }; required: boolean }`;
-    `interface ImportKind<Row> { key: ImportKindKey; title: string; noun: string; fields: readonly ImportField[]; valueSets: readonly ValueSet[]; template: (typeof TEMPLATES)[ImportKindKey]; recognise(headers: readonly string[]): Record<string, number> | null; toRow(values: Record<string, string>, maps: ValueMaps): Row; order(rows: readonly DraftRow<Row>[]): { order: number[]; groupOf: (row: DraftRow<Row>) => string | undefined }; context(row: DraftRow<Row>, sentEarlier: ReadonlySet<number>, inRequest: ReadonlySet<number>): Row; recheckSet(index: number, rows: readonly DraftRow<Row>[]): number[]; localChecks(rows: readonly DraftRow<Row>[]): Map<number, Record<string, string[]>>; errorCopy: Record<string, string>; send(body: BulkImportRequest<Row>, commandId: string): Promise<BulkImportAnswer> }`;
+    `interface ImportKind<Row> { key: ImportKindKey; title: string; noun: string; fields: readonly ImportField[]; valueSets: readonly ValueSet[]; template: { file: string; headers: readonly string[]; example: readonly string[][] }; recognise(headers: readonly string[]): Record<string, number> | null; toRow(values: Record<string, string>, maps: ValueMaps): Row; order(rows: readonly DraftRow<Row>[]): { order: number[]; groupOf: (row: DraftRow<Row>) => string | undefined }; context(row: DraftRow<Row>, sentEarlier: ReadonlySet<number>, inRequest: ReadonlySet<number>): Row; recheckSet(index: number, rows: readonly DraftRow<Row>[]): number[]; localChecks(rows: readonly DraftRow<Row>[]): Map<number, Record<string, string[]>>; errorCopy: Record<string, string>; send(body: BulkImportBody<Row>, commandId: string): Promise<ChunkAnswer> }` (pre-flight F20: no `afterImport`; the commit invalidation lives in the runner's mutation, see `runner.svelte.ts`); `type BulkImportBody<Row> = { dry_run: boolean; import_id: string; file_name: string; last_chunk: boolean; rows: Row[] }` (the generated `BulkImportUsersRequest` for the users kind; later kinds' generated requests satisfy it structurally); `type ChunkAnswer = { refused: boolean; results: BulkImportRowResult[] }` (what `sendChunk` answers; the generated `BulkImportAnswer` has `results` only); `PickerLike` is the return type of `createDirectoryPicker` (`ReturnType<typeof createDirectoryPicker>`), imported, not redeclared;
     `type ImportKindKey = 'suppliers' | 'products' | 'users' | 'leads' | 'customer_accounts'`;
     `interface DraftRow<Row> { index: number /* source row, 0-based */; source: readonly string[]; values: Record<string, string>; row: Row; verdict: RowVerdict; excluded: boolean; createdId?: string }`;
     `type RowVerdict = { state: 'unchecked' } | { state: 'ready'; warnings: string[] } | { state: 'fix'; errors: Record<string, string[]> } | { state: 'created'; id: string; warnings: string[] }`
-  - `api.ts`: `function sendChunk<Row>(path: '/v1/users/bulk' /* later kinds widen */, body: BulkImportRequest<Row>, commandId: string): Promise<BulkImportAnswer>` (`X-Command-Id` header; an `ImportRefusedError` becomes `{ refused: true, results }`, parsed with the generated row-result schema; answers `{ refused: false, results }` otherwise); `listImportsPage(kind, cursor)`, `getImport(id)`
+  - `api.ts`: `function sendChunk<Row>(path: '/v1/users/bulk' /* later kinds widen */, body: BulkImportBody<Row>, commandId: string): Promise<ChunkAnswer>` (`X-Command-Id` header; an `ImportRefusedError` becomes `{ refused: true, results }`, parsed with the generated row-result schema; answers `{ refused: false, results }` otherwise; pre-flight F20); `listImportsPage(kind, cursor)`, `getImport(id)`
   - `queries.ts`: `pastImportsList(kind: () => ImportKindKey): InfiniteList<ImportLogEntry>`, `importQuery(id: () => string)`
   - `draft.svelte.ts`: `function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row>` with getters `step: 'upload' | 'columns' | 'values' | 'review' | 'done'`, `fileName`, `table`, `columns`, `maps`, `rows` (`$state.raw`), `counts: { all; ready; fix; excluded; created }`, `hasDraft`; actions `load(file: File)`, `setColumn(field, column)`, `next()`, `back()`, `setValue(setKey, source, target)`, `edit(index, field, value)`, `exclude(index, on)`, `reset()`; `importId` minted once with `crypto.randomUUID()`
   - `checker.svelte.ts`: `function createChecker<Row>(draft: ImportDraft<Row>): { checkAll(): Promise<void>; recheck(index: number): void; readonly progress: { done: number; total: number } }` (dry runs in `kind.order` chunks, one request at a time, `manager_in_import` via `kind.context`; `recheck` sends `kind.recheckSet(index)` as one dry run, queued, latest edit wins)
   - `runner.svelte.ts`: `function createRunner<Row>(draft, checker): { approve(): Promise<void>; retry(): Promise<void>; recheckAndContinue(): Promise<void>; readonly state: 'idle' | 'sending' | 'stopped' | 'offline' | 'done'; readonly sent: { chunks: number; of: number } }` (ready, non-excluded rows in kind order; one `commandId` per chunk, kept until that chunk has an answer; `last_chunk` on the final one; refused → rows get their verdicts, state `stopped`; network/timeout/5xx → state `offline`, `retry()` resends the same chunk with the same id; `import_conflict` → `stopped`; `recheckAndContinue` re-dry-runs every row not `created` and returns to Review)
-  - `view-models.ts`: `reviewRows(draft)`, `rowErrorText(kind, verdict): string` (first error copy; generic copy for `required`, `invalid`, `too_long`, `duplicate_in_import`), `doneSummary(draft): { created; joined; skipped; failed }`, `notImportedCsv(draft): string` (`table.headers` + `Error`, rows not `created`, error copy joined with `; `), `pastImportRow(entry, names)`
+  - `view-models.ts`: `reviewRows(draft)`, `rowErrorText(kind, verdict): string` (first error copy; generic copy for `required`, `invalid`, `too_long`, `duplicate_in_import`), `doneSummary(draft): { created; joined; skipped; failed }`, `notImportedCsv(draft): string` (built with `toCsv` from `#lib/utils/csv.ts`, pre-flight F4; `table.headers` + `Error`, rows not `created`, error copy joined with `; `), `pastImportRow(entry, names)`
 
 - [ ] **Step 1: Write the failing tests** (gateway via stubbed `fetch`; state via fake kind `fakeKind()` in the test file)
 
@@ -612,11 +616,12 @@ it('runner: commits chunks in order with last_chunk on the final one');
 it('runner: stops on the first refused chunk; later chunks are not sent');
 it('runner retries a chunk with the same command id'); // first fetch rejects (network) → state offline → retry() → same X-Command-Id header
 it('runner: recheckAndContinue re-dry-runs every row that was not created');
+it("runner: invalidates the kind's list only after the last committed chunk"); // pre-flight F5: createResourceMutation `invalidate`, no `writes`
 it('view-models: notImportedCsv keeps the source columns and adds Error');
 ```
 
 - [ ] **Step 2: Run to verify they fail** — `npx vitest run --project client tests/unit/features/imports` → FAIL.
-- [ ] **Step 3: Implement.** Mutations are not `createResourceMutation`: an import chunk writes no cached resource; after `done` the runner invalidates the users list prefix through the kind (`kind.afterImport?.(queryClient)`), never `await mutate(); await refetch()`.
+- [ ] **Step 3: Implement.** The commit sends each chunk through `createResourceMutation` (web CLAUDE.md hard rule 11; pre-flight F5), modelled on `reactivateUserMutation` (`src/lib/features/users/queries.ts`): `fn` = `sendChunk` for the chunk, no `writes` (a chunk answers per-row results, not a resource to cache), `invalidate` = the kind's list prefix (for users `usersKeys.list()`, `usersKeys.names()`, `usersKeys.membershipSearches()`) returned only for the last committed chunk (`last_chunk` true) and for a `stopped` run, `successToast: ''`, `inlineErrors: true`, `gcTime: 0`. The runner drives it with `mutateAsync` and its own command id per chunk, kept until that chunk has an answer; `kind.afterImport` does not exist. Never `await mutate(); await refetch()`.
 - [ ] **Step 4: Run** — tests, `npm run check`, `npm run lint`, `npm run lint:deps`, `npm run arch:check` → PASS.
 - [ ] **Step 5: Commit**
 
@@ -721,7 +726,7 @@ Repo: web. Tier: **capable**. Assumes Plan 1 landed (Team status chips, Inactive
 - Consumes: Tasks 7-11; `rolesListQuery`, `createDirectoryPicker`, `isUuid`.
 - Produces: `function teamImportKind(scope: 'own' | 'operator'): ImportKind<BulkImportUserRow>` with
   - fields `first_name` ("First name", aliases `first, given name, name`), `last_name` ("Last name", `surname, family name`), `email` ("Email", `e-mail, mail, email address`, editor `email`), `roles` ("Role", `roles, designation role, access`, editor `tags`), `manager` ("Reports to (email)", optional, `reports to, manager, manager email, reporting manager`)
-  - value sets: `roles` (split `/[,;]/`, target options = the company's active roles, required) and `manager` (values that are not an email of a file row or an address, `skip` for emails, target = file rows by name plus `createDirectoryPicker({ status: 'all', keep: m => m.status !== 'left' })`, output an email)
+  - value sets: `roles` (split `/[,;]/`, target options = the company's active roles, required) and `manager` (values that are not an email of a file row or an address, `skip` for emails, target = file rows by name plus `createDirectoryPicker(() => ({ status: 'all', keep: (m) => m.status !== 'left' }))`: it takes a thunk returning the options, not an options object; pre-flight F20; output an email)
   - `recognise` = the template headers exactly (case-insensitive)
   - `order` = `orderTeamRows(rows)`: managers before reports by in-file email (Kahn), each cycle one group at the end (`groupOf` = the cycle's key)
   - `context` = `manager_in_import: true` when the row's manager email is a file row sent in an earlier request and not in this one
@@ -760,7 +765,7 @@ a11y: `tests/a11y/routes.spec.ts` gains `/settings/users/import` at Upload and a
 
 - [ ] **Step 2: Run to verify they fail** — vitest files above → FAIL; `npm run build` then `$env:E2E_MOCK_PORT_BASE=<base>; $env:E2E_APP_PORT_BASE=<base>; npx playwright test tests/e2e/team-import.spec.ts --project=chromium` → FAIL.
 - [ ] **Step 3: Implement**; generate the template with `node scripts/imports/build-templates.mjs`.
-- [ ] **Step 4: Run** — vitest files, `npm run verify`, `npm test`, production build, `npm run size`, `npm run size:critical`, the e2e spec in chromium and firefox, the a11y spec; then remove `test-results/`, `playwright-report/`, `coverage/` and confirm no server of yours is listening → PASS (Team's budget unchanged: the wizard is the `imports` area).
+- [ ] **Step 4: Run** — vitest files, `npm run verify`, `npm test`, production build, `npm run size`, `npm run size:critical`, the e2e spec in chromium and firefox, the a11y spec; then remove `test-results/`, `playwright-report/`, `coverage/` and confirm no server of yours is listening → PASS (Team's budget unchanged: the wizard is the `imports` area; pre-flight F21: Team is `10 kB` at 5.89 after Plan 1's additions and the shared entry `480 kB` at 478.94, limits only ratchet down, so the Team route page, `import-kind.ts` and the `import` filter code stay inside the lazy `imports` area or the measured Team size is confirmed with `npm run size` before the commit; the "Import team" button and the `import` filter are the only additions Team's own chunk may carry).
 - [ ] **Step 5: Commit**
 
 ```bash
