@@ -686,6 +686,10 @@ test.describe('dock', () => {
 			await page.mouse.click(x, y);
 			// the list reached its end: its edge has nothing more (the fade's mark, whatever the arrow's own state)
 			await expect(dockNav(page)).not.toHaveAttribute('data-scroll-forward');
+			// the mark drops within a pixel of the end, while a smooth scroll may still be closing that pixel (Firefox 159
+			// takes some 200 ms more, a fraction of a pixel a frame): where it comes to rest is the place the second press
+			// must not move. The hold runs from that rest, so three still frames later the second press is still a quick one
+			await scrollSettled(page, '[data-dock-list]');
 			const at = await scrolledTo(page);
 			await page.mouse.click(x, y);
 			expect(await appClicks(), 'no app took either press').toEqual([]);
