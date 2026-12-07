@@ -264,6 +264,8 @@ describe('Add user: the typed password does not outlive the request', () => {
 	it.each([
 		[409, 'user_already_member', undefined, 'cannot be added again'],
 		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
+		// owner decision 3 (2026-12-08, BFF 5p): a LeadKart staff address is never added by a company
+		[409, 'staff_email', undefined, 'belongs to LeadKart staff'],
 		[403, 'impersonation_not_allowed', undefined, 'Not available during an impersonation session'],
 		[429, 'rate_limited', '30', 'Try again in 30 seconds']
 	])('%i %s is said in the sheet', async (status, code, retryAfter, line) => {

@@ -116,7 +116,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'The load reads the one-word sign-in notice once and deletes it (a name from a fixed list; no Go call).',
 		'src/lib/server/auth-errors.ts#validationFieldKeys': 'Maps Go field errors to form keys.',
 		'src/lib/server/auth-errors.ts#signInRefusalKey':
-			"The sentence of Go's after-the-password 403s (company or person suspended, temporary password expired).",
+			"The sentence of Go's after-the-password 403s (company or person suspended, temporary password expired, sign-in switched off).",
 		'src/lib/server/cookies.ts#setCompanyChoice':
 			"Parks Go's opaque company-choice token (403 company_choice_required) in the httpOnly picker cookie.",
 		'src/lib/server/cookies.ts#clearAuthCookies':

@@ -285,6 +285,14 @@ describe('too many requests and a busy service count down like the lockout, in t
 		expect(en.auth.errors.temporaryPasswordExpired).toMatch(/whoever gave you/);
 	});
 
+	it('a switched-off sign-in is a line on the form that sends the person to their company admin (review M7)', () => {
+		remount(failure('auth.errors.membershipSwitchedOff'));
+		expect(target.querySelector('form')).not.toBeNull();
+		expect(target.textContent ?? '').toContain(en.auth.errors.membershipSwitchedOff);
+		expect(en.auth.errors.membershipSwitchedOff).toMatch(/switched off/);
+		expect(en.auth.errors.membershipSwitchedOff).toMatch(/company's admin/);
+	});
+
 	it('a suspended account is sent to LeadKart support, who can lift it, not to the company admin', () => {
 		// Go answers account_suspended only for a person LeadKart paused (inactive or globally suspended,
 		// person.MaySignIn); a company admin has no control that lifts it.

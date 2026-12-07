@@ -118,6 +118,13 @@ describe('the code table', () => {
 		expect(codeCopy('person_not_found')).toBeDefined();
 	});
 
+	it('owner decision 3 (2026-12-08): a LeadKart staff address is never added by a company', () => {
+		const line = codeCopy('staff_email');
+		expect(line).toMatch(/LeadKart staff/);
+		// the form says to use another address; it never says who the address belongs to beyond "LeadKart staff"
+		expect(line).toMatch(/different email/i);
+	});
+
 	it('a code Go no longer sends has no copy (ADR 0069: no not_approver, no role_deleted)', () => {
 		for (const gone of ['not_approver', 'role_deleted'])
 			expect(goCodeKey(gone), gone).toBeUndefined();

@@ -124,6 +124,16 @@ describe('signin action', () => {
 			'auth.errors.temporaryPasswordExpired',
 			undefined
 		],
+		// review M7 (BFF_API_CHANGES 5p): the right password, but every membership still current is switched off. The
+		// form's own line (ask the company's admin), never the invalid-credentials one and never a suspended screen.
+		[
+			403,
+			'membership_switched_off',
+			undefined,
+			403,
+			'auth.errors.membershipSwitchedOff',
+			undefined
+		],
 		// a Retry-After on a company refusal is not a wait: nothing is retried
 		[403, 'tenant_suspended', '30', 403, 'auth.errors.tenantSuspended', undefined],
 		// any other 403 stays the status-class line (never the operator-scope sentence)
@@ -225,7 +235,8 @@ describe('signin action', () => {
 			'tenant_suspended',
 			'tenant_not_active',
 			'account_suspended',
-			'temporary_password_expired'
+			'temporary_password_expired',
+			'membership_switched_off'
 		]) {
 			stubFetch(() => Promise.resolve(goError(403, code)));
 			expect(String(asFail(await signin()).data.formErrorKey)).not.toMatch(/^errors\.code\./);

@@ -112,6 +112,8 @@ const CODES = [
 	'user_left',
 	'user_not_left',
 	'user_already_member',
+	// owner decision 3 (2026-12-08, BFF 5p): an address of LeadKart staff is never added, imported or registered by a company
+	'staff_email',
 	// the platform person routes: no such person
 	'person_not_found',
 	// the company routes: no such member (or one of another company)
