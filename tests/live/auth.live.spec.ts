@@ -14,13 +14,13 @@ import {
 	signIn,
 	test
 } from './helpers.ts';
-import { addMember, asOwnPersonInCompany, deactivateMember, hydrated } from './flows.ts';
+import { addMember, asOwnPersonInCompany, switchOffMember, hydrated } from './flows.ts';
 import { inOwnContext } from './session.ts';
 
 /**
  * Sign-in, sign-out and the wrong-password paths against the real Go. The file's own person (a LeadKart staff member
- * who may add and deactivate a company's members, people.ts) only ever signs in with its right password here; every
- * wrong password goes to a member the suite created in Acme Pharma (and deactivates at the end).
+ * who may add and switch off a company's members, people.ts) only ever signs in with its right password here; every
+ * wrong password goes to a member the suite created in Acme Pharma (and switches off at the end).
  */
 const victim = { email: liveEmail('lockout'), first: 'Live', last: 'Lockout' };
 
@@ -44,7 +44,7 @@ test.afterAll(async ({ browser, baseURL }) => {
 	// on another device, which ended the saved session. The cleanup signs in again first.
 	await mintOwnSession(import.meta.filename, baseURL!);
 	await asOwnPersonInCompany(browser, baseURL!, (page) =>
-		cleanup(`member ${victim.email}`, () => deactivateMember(page, victim.email))
+		cleanup(`member ${victim.email}`, () => switchOffMember(page, victim.email))
 	);
 });
 
@@ -75,7 +75,7 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 }) => {
 	// a sign-in of its own (a session apart from the file's saved one), ended by the sign-out below. The ONE place a
 	// file person's password is typed into a page, because the form is what this test is about: the trace of a failure
-	// keeps it, so the person is the file's staff person (a per-run password, deactivated at teardown), never the Super
+	// keeps it, so the person is the file's staff person (a per-run password, switched off at teardown), never the Super
 	// Admin (tests/unit/live/mint.test.ts pins both)
 	const { email, password } = fileCredentials(import.meta.filename);
 	await signIn(page, email, password);

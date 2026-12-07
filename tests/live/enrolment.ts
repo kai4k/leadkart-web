@@ -1,7 +1,7 @@
 /**
  * The live suite's writes at Go for its people (people.ts says who they are): the global setup signs the Super Admin
- * in at Go, deactivates what an earlier run left active, keeps one least-privilege platform role per profile, and
- * enrols one staff person per spec file; the teardown deactivates the run's people. Never deleted (owner rule).
+ * in at Go, switches off what an earlier run left active, keeps one least-privilege platform role per profile, and
+ * enrols one staff person per spec file; the teardown switches off the run's people. Never deleted (owner rule).
  *
  * No Playwright import: plain HTTP through `Api` (api.ts), unit-tested in tests/unit/live/enrolment.test.ts against a
  * model of Go. A refusal names the call and the status, never a body or a password (`answered`).
@@ -32,7 +32,7 @@ const ANY_RUN_STAFF =
 
 /**
  * How old another run must be before its people count as left behind. A younger run may still be going (another
- * machine on the same Go, or a re-run while one runs): deactivating its people would fail it mid-run. A run takes
+ * machine on the same Go, or a re-run while one runs): switching off its people would fail it mid-run. A run takes
  * minutes; two hours is far past any.
  */
 const LEFTOVER_AGE_MS = 2 * 3_600_000;
@@ -97,7 +97,7 @@ export async function signOutOfGo(
 	);
 }
 
-/** A switch-off call Go does not know (404) or allow (405): the contract moved, which cleanup must not hide. */
+/** A switch-off call Go does not know (404 without the `user_not_found` code) or allow (405): the contract moved, which cleanup must not hide. */
 class SwitchOffRouteError extends Error {}
 
 /**
@@ -121,7 +121,7 @@ const switchOff = async (
 	} catch (err) {
 		// duck-typed: an `Error` from another realm (jsdom) is not `instanceof Error`
 		const message = String((err as { message?: unknown } | undefined)?.message ?? err);
-		if (/answered (404|405)/.test(message))
+		if (/answered (405|404(?! user_not_found))/.test(message))
 			throw new SwitchOffRouteError(
 				`${message}: the switch-off route is gone, update the live suite`
 			);
@@ -149,7 +149,7 @@ async function retire(what: string, step: () => Promise<unknown>): Promise<void>
  * `LEFTOVER_AGE_MS` old. One Go refuses is reported and the rest still go (`cleanup`): a leftover must never block
  * every later run's setup. Returns the emails it tried.
  */
-export async function deactivateLeftovers(
+export async function switchOffLeftovers(
 	api: Api,
 	runId: string,
 	options: SetupOptions = {}
@@ -282,9 +282,9 @@ export async function enrolStaff(
 }
 
 /**
- * The global setup's work, signed in as the Super Admin: the earlier runs' leftovers deactivated, one role per profile
+ * The global setup's work, signed in as the Super Admin: the earlier runs' leftovers switched off, one role per profile
  * a spec file uses, then one person per such spec file. `onEnrolled` hears the roster after every person (the setup
- * keeps it in the environment as it grows, so a setup that fails part-way still leaves the teardown who to deactivate).
+ * keeps it in the environment as it grows, so a setup that fails part-way still leaves the teardown who to switch off).
  */
 export async function enrolRoster(
 	connect: Connect,
@@ -293,7 +293,7 @@ export async function enrolRoster(
 	onEnrolled: (roster: StaffRoster) => void,
 	options: SetupOptions = {}
 ): Promise<StaffRoster> {
-	await deactivateLeftovers(admin, runId, options);
+	await switchOffLeftovers(admin, runId, options);
 	const roleIds = new Map<Profile, string>();
 	const roster: StaffRoster = {};
 	for (const [key, who] of Object.entries(FILE_PERSON)) {
@@ -310,7 +310,7 @@ export async function enrolRoster(
 }
 
 /**
- * The teardown's work: the Super Admin signs in at Go, deactivates every person of the run's roster (one that fails is
+ * The teardown's work: the Super Admin signs in at Go, switches off every person of the run's roster (one that fails is
  * reported and the rest still go), and signs out. Never throws for a person: the next run's setup sweeps what is left.
  */
 export async function retireRoster(

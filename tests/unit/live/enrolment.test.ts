@@ -46,6 +46,7 @@ function fakeGo() {
 	const writes: Array<{ method: string; path: string; body: unknown }> = [];
 	const limited = new Map<string, number>(); // `METHOD path` -> how many 429s to answer first
 	const failing = new Set<string>();
+	const absent = new Set<string>(); // `METHOD path` -> a member Go does not know: 404 user_not_found
 	const gone = new Set<string>(); // `METHOD path` -> a route Go no longer has: 404 with no error code
 
 	const ok = (body: unknown, status = 200): ApiAnswer => ({ status, body });
@@ -66,6 +67,8 @@ function fakeGo() {
 				return { status: 429, retryAfterSeconds: 2, body: { error: 'rate_limited' } };
 			}
 			if (failing.has(key)) return refuse(500, 'internal_error');
+			if (absent.has(key.replace(/\/users\/[^/]+\//, '/users/:id/')))
+				return refuse(404, 'user_not_found');
 			if (gone.has(key.replace(/\/users\/[^/]+\//, '/users/:id/')))
 				return { status: 404, body: null };
 			const b = (body ?? {}) as Record<string, string>;
@@ -170,6 +173,7 @@ function fakeGo() {
 		writes,
 		limited,
 		gone,
+		absent,
 		failing,
 		/** The Super Admin's API, signed in. */
 		admin(): Api {
@@ -464,6 +468,15 @@ describe("the global teardown switches off the run's people", () => {
 		expect(warn).toHaveBeenCalled();
 		// the Super Admin's session still ends
 		expect(go.calls.at(-1)).toBe('POST /api/v1/auth/logout');
+	});
+
+	it('a member Go does not know (404 user_not_found) is a warning, not a moved route', async () => {
+		const go = fakeGo();
+		const roster = await enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		go.absent.add('POST /api/v1/users/:id/switch-offs');
+		await expect(retireRoster(go.connect, ADMIN, roster, noSleep)).resolves.toBeUndefined();
+		expect(warn).toHaveBeenCalledTimes(Object.keys(roster).length);
 	});
 
 	it('a switch-off route Go no longer has fails the setup sweep loudly', async () => {

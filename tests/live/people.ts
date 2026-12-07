@@ -3,13 +3,13 @@
  * suite as one person the run brushed that limit by itself. So each spec file is its own LeadKart staff person, with
  * its own allowance and the least privilege its file needs: a member of LeadKart's platform company holding one real
  * platform role (never the super-admin role). The global setup enrols them through Go's public API for this run, and
- * the teardown deactivates them (enrolment.ts; people are never deleted, owner rule: active / inactive only).
+ * the teardown switches them off (enrolment.ts; people are never deleted, owner rule: active / inactive only).
  *
  * Pure (no Playwright import, no I/O): who, the roster and the credentials, unit-tested in tests/unit/live/people.test.ts.
  * Passwords are made here and held in the environment the workers inherit (`LK_LIVE_STAFF`), never in a file the
  * suite writes or a line it logs. A spec file's session is minted outside Playwright (mint.ts), so no file person's
  * password is typed into a traced page, with one exception: auth.live.spec.ts tests the sign-in form itself, as its
- * staff person, so a failed trace of that file keeps that person's per-run password (deactivated at teardown). The
+ * staff person, so a failed trace of that file keeps that person's per-run password (switched off at teardown). The
  * Super Admin's password is never typed into a page.
  */
 import { randomBytes } from 'node:crypto';
@@ -26,10 +26,10 @@ export interface StaffRole {
 /**
  * The roles, by what they let a file do. The platform names are Go's (`internal/identity/domain/permission`); an
  * operator holding `platform.users.manage` or `platform.roles.manage` is exempt from a company's ranks (Go's authority
- * policy, `operatorExempt`), which is how LeadKart staff add and deactivate a company's members and roles.
+ * policy, `operatorExempt`), which is how LeadKart staff add and switch off a company's members and roles.
  */
 export const STAFF_ROLES = {
-	/** Enter a company (the reason dialog), add a member, deactivate it; read the roles the member pane names. */
+	/** Enter a company (the reason dialog), add a member, switch it off; read the roles the member pane names. */
 	members: {
 		name: 'live-staff-members',
 		permissions: ['platform.tenants.view', 'platform.users.manage', 'platform.roles.view']

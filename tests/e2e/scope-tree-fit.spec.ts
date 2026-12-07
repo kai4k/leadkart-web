@@ -43,7 +43,7 @@ async function scopeMocks() {
 			method: 'GET',
 			path: '/api/v1/users',
 			status: 200,
-			body: { users: MEMBERS, has_more: false, status_counts: { active: 30, inactive: 0 } }
+			body: { users: MEMBERS, has_more: false, status_counts: { active: 30, inactive: 0, left: 0 } }
 		},
 		{
 			method: 'GET',

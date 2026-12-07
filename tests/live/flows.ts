@@ -1,7 +1,7 @@
 /**
  * The UI flows more than one live spec drives (enter a company, create a role, add a member, assign a role).
  * Each one is the same sequence of clicks a person makes; none calls the API. Records are named by the caller
- * with `liveName` (helpers.ts) and only ever deactivated, never deleted.
+ * with `liveName` (helpers.ts) and only ever switched off or deactivated, never deleted.
  */
 import {
 	expect,
@@ -216,7 +216,7 @@ export async function deactivateRole(page: Page, name: string): Promise<void> {
  * Inside a company: switch the suite's member off (never deleted; ADR 0079), from the footer of their pane. Nothing is
  * handed over: they only cannot sign in. The reason is required and audited; the dialog closes only once Go answered.
  */
-export async function deactivateMember(page: Page, email: string): Promise<void> {
+export async function switchOffMember(page: Page, email: string): Promise<void> {
 	const detail = await openMember(page, email);
 	await detail.getByRole('button', { name: 'Switch off', exact: true }).click();
 	const dialog = page.getByRole('alertdialog', { name: /^Switch off / });
