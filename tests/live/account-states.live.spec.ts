@@ -7,6 +7,7 @@ import {
 	liveApi,
 	liveEmail,
 	liveName,
+	livePhone,
 	signIn,
 	signedInAsOwnPerson,
 	test
@@ -15,13 +16,13 @@ import {
 	activateInactive,
 	addMember,
 	asOwnPersonInCompany,
-	breathe,
 	assignManager,
 	changeMemberRole,
 	enterCompany,
 	firstSignIn,
 	hydrated,
 	markMemberLeft,
+	membershipIdOf,
 	openMember,
 	reactivateMember,
 	scopeFingerprint,
@@ -58,7 +59,12 @@ const everyone = [cycler, changer, leaver, manager, boss, report, admin];
 /** A company role with a level (20): whoever holds it is senior to a member with no role. */
 const SENIOR_ROLE = 'Sales Manager';
 
-const TEMP_PASSWORD_MIN = 12;
+/**
+ * Go's temporary passwords (credentials.go newTemporaryPassword): at least 16 characters, the first a letter or a digit,
+ * which is what lets the web write them into a CSV with no formula guard (review T14 minor 2).
+ */
+const TEMP_PASSWORD_MIN = 16;
+const TEMP_PASSWORD_FIRST = /^[A-Za-z0-9]/;
 
 test('switch off, then activate: a fresh temporary password signs in and must be changed', async ({
 	page,
@@ -82,6 +88,7 @@ test('switch off, then activate: a fresh temporary password signs in and must be
 	const temporary = passwords.get(cycler.email);
 	expect(temporary, 'a person active nowhere is issued a temporary password').toBeTruthy();
 	expect(temporary!.length).toBeGreaterThanOrEqual(TEMP_PASSWORD_MIN);
+	expect(temporary).toMatch(TEMP_PASSWORD_FIRST);
 	expect(temporary).not.toBe(LIVE_USER_PASSWORD);
 	expectClean(diag);
 
@@ -121,6 +128,8 @@ test('a member who changed their password and is active nowhere gets a new tempo
 	const passwords = await activateInactive(page, [changer.email]);
 	const temporary = passwords.get(changer.email);
 	expect(temporary, 'their own password is not kept: nobody else signs them in').toBeTruthy();
+	expect(temporary!.length).toBeGreaterThanOrEqual(TEMP_PASSWORD_MIN);
+	expect(temporary).toMatch(TEMP_PASSWORD_FIRST);
 	expect(temporary).not.toBe(LIVE_USER_CHOSEN_PASSWORD);
 	expectClean(diag);
 
@@ -155,6 +164,8 @@ test('mark as left from switched off runs the hand-over; reactivate brings them 
 
 	const temporary = await reactivateMember(page, leaver.email);
 	expect(temporary, 'a returning leaver is active nowhere: a new temporary password').toBeTruthy();
+	expect(temporary!.length).toBeGreaterThanOrEqual(TEMP_PASSWORD_MIN);
+	expect(temporary).toMatch(TEMP_PASSWORD_FIRST);
 	const back = await openMember(page, leaver.email);
 	await expect(back.getByRole('button', { name: 'Switch off', exact: true })).toBeVisible();
 
@@ -177,7 +188,6 @@ test('an inactive member can still be chosen as a manager and as a lead owner', 
 	for (const m of [manager, boss, report, admin]) {
 		await addMember(page, { ...m, password: LIVE_USER_PASSWORD });
 	}
-	await breathe(page);
 	// a manager is strictly more senior than their report (Go's rule), so the two managers hold a role with a level
 	for (const [m, role] of [
 		[manager, SENIOR_ROLE],
@@ -188,30 +198,22 @@ test('an inactive member can still be chosen as a manager and as a lead owner', 
 		await expect(page.getByText('Role assigned')).toBeVisible();
 		await roles.getByRole('button', { name: 'Done' }).click();
 	}
-	await breathe(page);
 	await switchOffMember(page, manager.email, 'live suite: switch off');
-	await breathe(page);
 
 	// the switched-off member is offered as a manager, and Go accepts the link
 	await assignManager(page, report.email, manager);
 
 	// the reports of a member move under the switched-off member too (Go's transfer, ADR 0076 L8 and ADR 0079); the
 	// pane offers "Move reports" only to a leaver whose reports the hand-over skipped, so the call goes as the page makes it
-	await breathe(page);
 	await assignManager(page, report.email, boss);
-	await breathe(page);
 	const api = liveApi(page, await scopeFingerprint(page));
-	const idOf = async (email: string) => {
-		const found = await api('GET', `/api/v1/users?status=all&q=${encodeURIComponent(email)}`);
-		expect(found.status).toBe(200);
-		return asRecord(((asRecord(found.body).users as unknown[]) ?? [])[0]).membership_id as string;
-	};
-	const moved = await api('POST', `/api/v1/users/${await idOf(boss.email)}/reports/transfer`, {
-		manager_id: await idOf(manager.email),
-		reason: 'live suite: move reports'
-	});
+	const moved = await api(
+		'POST',
+		`/api/v1/users/${await membershipIdOf(api, boss.email)}/reports/transfer`,
+		{ manager_id: await membershipIdOf(api, manager.email), reason: 'live suite: move reports' }
+	);
 	expect(moved.status).toBe(200);
-	expect(asRecord(moved.body).moved).toEqual([await idOf(report.email)]);
+	expect(asRecord(moved.body).moved).toEqual([await membershipIdOf(api, report.email)]);
 	expect(asRecord(moved.body).skipped ?? []).toEqual([]);
 
 	const under = await openMember(page, report.email);
@@ -225,18 +227,12 @@ test('an inactive member can still be chosen as a manager and as a lead owner', 
 		const own = await outside.newPage();
 		await firstSignIn(own, admin.email, LIVE_USER_PASSWORD, LIVE_USER_CHOSEN_PASSWORD);
 		const asAdmin = liveApi(own, await scopeFingerprint(own, '/settings/users'));
-		const found = await asAdmin(
-			'GET',
-			`/api/v1/users?status=all&q=${encodeURIComponent(manager.email)}`
-		);
-		expect(found.status).toBe(200);
-		const ownerId = asRecord(((asRecord(found.body).users as unknown[]) ?? [])[0])
-			.membership_id as string;
+		const ownerId = await membershipIdOf(asAdmin, manager.email);
 		const created = await asAdmin('POST', '/api/v1/crm/leads', {
 			contact_name: liveName('lead'),
 			city: 'Ludhiana',
 			pincode: '141001',
-			phone_e164: `+919${String(Math.floor(Math.random() * 1e9)).padStart(9, '0')}`
+			phone_e164: livePhone('lead')
 		});
 		expect(created.status, JSON.stringify(created.body)).toBe(201);
 		const assigned = await asAdmin(

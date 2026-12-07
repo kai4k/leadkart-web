@@ -25,7 +25,7 @@ export { sessionState };
 /** Who signs a spec file in: its own LeadKart staff person, or the Super Admin (people.ts `FILE_PERSON`). */
 export { fileCredentials };
 
-export { cleanup, liveEmail, liveName, runId } from './diagnostics.ts';
+export { cleanup, liveEmail, liveName, livePhone, runId, sharedPrefix } from './diagnostics.ts';
 
 /** The headers of a browser context of its own: a client address no other test (or person) shares. */
 export const ownClient = (): { 'x-forwarded-for': string } => ({

@@ -10,8 +10,9 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
+import { asRecord, type Api } from './api.ts';
 import { COMPANY } from './company.ts';
-import { ownClient, signIn, sessionState, test } from './helpers.ts';
+import { ownClient, sharedPrefix, signIn, sessionState, test } from './helpers.ts';
 import { inOwnContext } from './session.ts';
 
 export { COMPANY };
@@ -167,6 +168,26 @@ export async function addMember(
 	return { personExisted };
 }
 
+type MemberChip = 'active' | 'inactive' | 'left';
+
+/**
+ * The company's Members list on the `status` chip, searched for `search` (an email, or the start the run's emails
+ * share). Resolves with the rows that carry it once the list has answered: the rows, or "No member matches".
+ */
+async function searchMembers(page: Page, search: string, status: MemberChip): Promise<Locator> {
+	await page.goto(
+		status === 'active' ? '/operator/scope/members' : `/operator/scope/members?status=${status}`
+	);
+	await hydrated(page);
+	await page.getByRole('searchbox', { name: 'Search team members' }).fill(search);
+	const list = page.getByTestId('team-list');
+	const rows = list.getByRole('button').filter({ hasText: search });
+	await expect(
+		rows.first().or(list.getByRole('heading', { name: 'No member matches' }))
+	).toBeVisible();
+	return rows;
+}
+
 /**
  * Open the person in the company's Members list: found by their email in the search box (the shared company lists
  * more members than one page holds), their row clicked, and the member opens beside the list as page state, not at a
@@ -175,14 +196,9 @@ export async function addMember(
 export async function openMember(
 	page: Page,
 	email: string,
-	status: 'active' | 'inactive' | 'left' = 'active'
+	status: MemberChip = 'active'
 ): Promise<Locator> {
-	await page.goto(
-		status === 'active' ? '/operator/scope/members' : `/operator/scope/members?status=${status}`
-	);
-	await hydrated(page);
-	await page.getByRole('searchbox', { name: 'Search team members' }).fill(email);
-	const row = page.getByTestId('team-list').getByRole('button').filter({ hasText: email });
+	const row = await searchMembers(page, email, status);
 	await expect(row).toBeVisible();
 	await row.click();
 	const detail = page.getByTestId('member-detail');
@@ -247,12 +263,7 @@ export async function switchOffMember(
  * them off when the Active chip lists them, and do nothing when it does not.
  */
 export async function switchOffIfActive(page: Page, email: string): Promise<void> {
-	await page.goto('/operator/scope/members');
-	await hydrated(page);
-	await page.getByRole('searchbox', { name: 'Search team members' }).fill(email);
-	const list = page.getByTestId('team-list');
-	const row = list.getByRole('button').filter({ hasText: email });
-	await expect(row.or(list.getByRole('heading', { name: 'No member matches' }))).toBeVisible();
+	const row = await searchMembers(page, email, 'active');
 	if ((await row.count()) > 0) await switchOffMember(page, email);
 }
 
@@ -275,14 +286,15 @@ export async function markMemberLeft(
 	await expect(dialog).toBeHidden();
 }
 
-/** The one-time password of a result row (`temporary-password`), or null when the person keeps the sign-in they have. */
-async function passwordOf(row: Locator): Promise<string | null> {
-	const secret = row.getByTestId('temporary-password');
-	if ((await secret.count()) === 0) {
-		await expect(row.getByText('Signs in with their existing password')).toBeVisible();
-		return null;
-	}
-	return (await secret.innerText()).trim();
+/**
+ * The one-time password shown in `scope` (`temporary-password`: an activation's result row, the Reactivate dialog), or
+ * null when it says the person keeps the sign-in they have (`keeps-sign-in`). Waits for one of the two.
+ */
+async function passwordOf(scope: Locator): Promise<string | null> {
+	const secret = scope.getByTestId('temporary-password');
+	const kept = scope.getByTestId('keeps-sign-in');
+	await expect(secret.or(kept)).toBeVisible();
+	return (await kept.count()) > 0 ? null : (await secret.innerText()).trim();
 }
 
 /**
@@ -294,15 +306,8 @@ export async function activateInactive(
 	page: Page,
 	emails: string[]
 ): Promise<Map<string, string | null>> {
-	await page.goto('/operator/scope/members?status=inactive');
-	await hydrated(page);
 	// one search narrows the sheet's list to these members: their emails share the run's prefix
-	const common = emails.reduce((a, b) => {
-		let i = 0;
-		while (i < a.length && i < b.length && a[i] === b[i]) i++;
-		return a.slice(0, i);
-	});
-	await page.getByRole('searchbox', { name: 'Search team members' }).fill(common);
+	await searchMembers(page, sharedPrefix(emails), 'inactive');
 	await page.getByRole('button', { name: 'Activate members' }).click();
 	const sheet = page.getByRole('dialog', { name: 'Activate members' });
 	await expect(sheet).toBeVisible();
@@ -334,10 +339,7 @@ export async function reactivateMember(page: Page, email: string): Promise<strin
 	await detail.getByRole('button', { name: 'Reactivate', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: /^Reactivate / });
 	await dialog.getByRole('button', { name: 'Reactivate', exact: true }).click();
-	const secret = dialog.getByTestId('temporary-password');
-	const kept = dialog.getByTestId('keeps-sign-in');
-	await expect(secret.or(kept)).toBeVisible();
-	const password = (await kept.count()) > 0 ? null : (await secret.innerText()).trim();
+	const password = await passwordOf(dialog);
 	await dialog.getByRole('button', { name: 'Done' }).click();
 	await expect(dialog).toBeHidden();
 	return password;
@@ -362,13 +364,15 @@ export async function scopeFingerprint(
 }
 
 /**
- * A pause between two stretches of a long test: Go limits every signed-in member (10 calls a second, burst 60, then
- * 429 "Too many requests"), and one Team page load is a dozen calls. The pages are quiet first (`networkidle`), then
- * the allowance refills for a second and a half.
+ * The membership id of the one member whose email is `email` (any status), read as the company's pages read it. Exactly
+ * one hit, or the test stops here rather than send an undefined id on to a misleading 4xx (review T14 minor 4).
  */
-export async function breathe(page: Page, ms = 1500): Promise<void> {
-	await page.waitForLoadState('networkidle');
-	await page.waitForTimeout(ms);
+export async function membershipIdOf(api: Api, email: string): Promise<string> {
+	const found = await api('GET', `/api/v1/users?status=all&q=${encodeURIComponent(email)}`);
+	expect(found.status).toBe(200);
+	const users = (asRecord(found.body).users as unknown[] | undefined) ?? [];
+	expect(users, `members found for ${email}`).toHaveLength(1);
+	return asRecord(users[0]).membership_id as string;
 }
 
 /** Pick the member whose email is `who.email` in a Combobox that searches the directory (opened, typed into, the hit clicked). */
@@ -439,6 +443,19 @@ export async function firstSignIn(
 	chosen: string
 ): Promise<void> {
 	await signIn(page, email, initial);
+	await changeInitialPassword(page, email, initial, chosen);
+}
+
+/**
+ * On the forced password change (a password an admin set): choose `chosen`, which ends the session ("Your password was
+ * changed"), then sign in with it. Resolves signed in again; a person in several companies is on the picker.
+ */
+export async function changeInitialPassword(
+	page: Page,
+	email: string,
+	initial: string,
+	chosen: string
+): Promise<void> {
 	await page.waitForURL(/\/must-change-password/);
 	await hydrated(page);
 	await page.getByLabel(/current password/i).fill(initial);

@@ -14,6 +14,7 @@ import {
 	activateInactive,
 	addMember,
 	asOwnPersonInCompany,
+	changeInitialPassword,
 	chooseCompany,
 	COMPANY,
 	enterCompany,
@@ -84,17 +85,12 @@ test('one person in two companies chooses one after sign-in', async ({
 	await chooseCompany(traveller1, SECOND_COMPANY);
 
 	// the password was set by an admin: the app makes them choose their own (which ends that session), then they sign in again
-	await traveller1.waitForURL(/\/must-change-password/);
-	await hydrated(traveller1);
-	await traveller1.getByLabel(/current password/i).fill(LIVE_USER_PASSWORD);
-	await traveller1
-		.getByLabel(/new password/i)
-		.first()
-		.fill(LIVE_USER_CHOSEN_PASSWORD);
-	await traveller1.getByLabel(/confirm/i).fill(LIVE_USER_CHOSEN_PASSWORD);
-	await traveller1.getByRole('button', { name: /set password & continue/i }).click();
-	await traveller1.waitForURL(/\/signin/);
-	await signIn(traveller1, traveller.email, LIVE_USER_CHOSEN_PASSWORD);
+	await changeInitialPassword(
+		traveller1,
+		traveller.email,
+		LIVE_USER_PASSWORD,
+		LIVE_USER_CHOSEN_PASSWORD
+	);
 	await chooseCompany(traveller1, SECOND_COMPANY);
 	await traveller1.waitForURL(/\/home$/);
 	await hydrated(traveller1);

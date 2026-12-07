@@ -43,13 +43,16 @@ describe('toCsv', () => {
 	});
 
 	it('a temporary password Go can issue is written byte for byte, never guarded', () => {
-		// Go's first character is a letter or a digit; its symbols (!@#$%&?=+-) come later, where nothing is a formula
-		for (const password of ['Kq7=+-@mZ4!', '8hTn@x=+-#Wa', 'Zp2?%$&vB-+=']) {
+		// Go's (credentials.go newTemporaryPassword): at least 16 characters of one alphabet (no 0 O o 1 l I), the first a
+		// letter or a digit; its symbols (!@#$%&?=+-) come later, where nothing is a formula (review T14 minor 1)
+		const goIssued = /^[A-HJ-NP-Za-km-np-z2-9][A-HJ-NP-Za-km-np-z2-9!@#$%&?=+-]{15,}$/;
+		for (const password of ['Kq7=+-@mZ4!xWe9N', '8hTn@x=+-#Wa3kPd', 'Zp2?%$&vB-+=uR5j']) {
+			expect(password).toMatch(goIssued);
 			expect(firstRow(toCsv(['Password'], [[password]]))).toBe(password);
 		}
-		const row = ['Asha Rao', 'asha@example.in', 'Kq7=+-@mZ4!'];
+		const row = ['Asha Rao', 'asha@example.in', 'Kq7=+-@mZ4!xWe9N'];
 		expect(toCsv(['Name', 'Email', 'Password'], [row])).toBe(
-			`${BOM}Name,Email,Password\r\nAsha Rao,asha@example.in,Kq7=+-@mZ4!\r\n`
+			`${BOM}Name,Email,Password\r\nAsha Rao,asha@example.in,Kq7=+-@mZ4!xWe9N\r\n`
 		);
 	});
 });

@@ -1,6 +1,6 @@
 /**
- * Who signs each live spec file in. Go limits every signed-in member (10 requests a second, burst 60): with the whole
- * suite as one person the run brushed that limit by itself. So each spec file is its own LeadKart staff person, with
+ * Who signs each live spec file in. Go limits every signed-in member (50 requests a second, burst 200; ADR 0079
+ * owner decision 5): one person running the whole suite would still share one allowance. So each spec file is its own LeadKart staff person, with
  * its own allowance and the least privilege its file needs: a member of LeadKart's platform company holding one real
  * platform role (never the super-admin role). The global setup enrols them through Go's public API for this run, and
  * the teardown switches them off (enrolment.ts; people are never deleted, owner rule: active / inactive only).
