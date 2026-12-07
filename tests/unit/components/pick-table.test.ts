@@ -44,6 +44,7 @@ function render(
 	const props = {
 		list: list as never,
 		columns: [{ id: 'name', header: 'Name', accessor: (r: Row) => r.name }] as never,
+		getRowId: ((r: Row) => r.id) as never,
 		resetKey: 'k1',
 		noun: 'people',
 		caption: 'People',

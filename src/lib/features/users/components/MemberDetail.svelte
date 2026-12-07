@@ -35,6 +35,7 @@
 	import { formatDate } from '#lib/utils/format.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
+		activateMembersMutation,
 		directReportsQuery,
 		memberNamesQuery,
 		memberRecovery,
@@ -43,6 +44,7 @@
 		retryHandoverMutation,
 		userDetailQuery
 	} from '../queries';
+	import type { Activation } from '../activation.svelte.ts';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
@@ -64,6 +66,9 @@
 	import TransferReportsDialog from './TransferReportsDialog.svelte';
 
 	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
+	// the activation and its one-time result come in one lazy chunk, fetched on the first Activate
+	const loadActivationResultDialog = () =>
+		import('../activation-surfaces').then((m) => ({ default: m.ActivationResultDialog }));
 
 	type Props = {
 		id: string;
@@ -90,6 +95,13 @@
 	const roles = $derived(rolesQuery.data?.roles ?? []);
 	const reactivate = reactivateUserMutation();
 	const removeManager = removeManagerMutation();
+	// a switched-off member is brought back as an activation of one (ADR 0079): the result shows the password once
+	const activateMutation = activateMembersMutation();
+	let activation = $state.raw<Activation | null>(null);
+	async function activate() {
+		activation ??= (await import('../activation-surfaces')).createActivation(activateMutation);
+		await activation.selected([id]);
+	}
 
 	const user = $derived(detail.data ?? null);
 	const manager = memberNamesQuery(() => (user?.reports_to ? [user.reports_to] : []));
@@ -201,11 +213,16 @@
 	/** what each action does and how it is drawn: keyed config, no switch on the action */
 	const ACTION_VIEW: Record<
 		MemberActionKey,
-		{ icon?: typeof Inbox; run: () => void; disabled?: boolean }
+		{ icon?: typeof Inbox; run: () => void; loading?: boolean }
 	> = {
 		'switch-off': { run: () => (switchingOff = true) },
-		// wired to the activation dialog by the bulk-activation task; until then it is offered, not usable
-		activate: { icon: UserPlus, run: () => {}, disabled: true },
+		activate: {
+			icon: UserPlus,
+			run: () => void activate(),
+			get loading() {
+				return activation?.running ?? false;
+			}
+		},
 		'mark-as-left': { run: () => (leaving = true) },
 		reactivate: { icon: UserPlus, run: () => (reactivating = true) },
 		'hand-over': { icon: Inbox, run: () => (tab = 'work') },
@@ -401,7 +418,7 @@
 			{/if}
 			{#each footerActions(member) as action (action.key)}
 				{@const view = ACTION_VIEW[action.key]}
-				<Button variant={action.variant} disabled={view.disabled} onclick={view.run}>
+				<Button variant={action.variant} loading={view.loading} onclick={view.run}>
 					{#if view.icon}<Icon icon={view.icon} size="sm" />{/if}
 					{action.label}
 				</Button>
@@ -421,6 +438,13 @@
 				mutation: reactivate
 			}}
 		/>
+		{#if activation}
+			<LazyComponent
+				load={loadActivationResultDialog}
+				when={activation.done}
+				props={{ activation, nameOf: () => displayName(member) }}
+			/>
+		{/if}
 		<LazyComponent
 			load={loadSwitchOffDialog}
 			when={switchingOff}

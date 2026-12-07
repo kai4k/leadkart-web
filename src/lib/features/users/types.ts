@@ -22,6 +22,10 @@ export type CreateUserResponse = z.output<typeof createUserResponseSchema>;
 export type MarkUserLeftRequest = z.output<typeof markUserLeftRequestSchema>;
 export type ActivateUsersRequest = z.input<typeof activateUsersRequestSchema>;
 export type ActivateUsersResponse = z.output<typeof activateUsersResponseSchema>;
+/** One member an activation brought back: named by Go, with a temporary password unless they keep their sign-in. */
+export type ActivatedUserDto = ActivateUsersResponse['activated'][number];
+/** A named member an activation left as they were, and why (`code`). */
+export type SkippedUserDto = ActivateUsersResponse['skipped'][number];
 export type AssignUserRoleRequest = z.output<typeof assignUserRoleRequestSchema>;
 export type ReplacePermissionOverridesRequest = z.output<
 	typeof replacePermissionOverridesRequestSchema

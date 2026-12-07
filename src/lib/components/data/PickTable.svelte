@@ -1,4 +1,4 @@
-<script lang="ts" generics="T extends { id: string }">
+<script lang="ts" generics="T extends object">
 	import type { Snippet } from 'svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { Icon, Users } from '#lib/icons/index.ts';
@@ -14,6 +14,8 @@
 	type Props = {
 		list: InfiniteList<T>;
 		columns: DataTableColumn<T>[];
+		/** The row's id: what a tick holds and `onPick` hands back. */
+		getRowId: (row: T) => string;
 		/** Resets the ticked rows when the subject changes. */
 		resetKey: string;
 		/** Plural noun: "leads", "tasks". */
@@ -32,6 +34,7 @@
 	let {
 		list,
 		columns,
+		getRowId,
 		resetKey,
 		noun,
 		caption,
@@ -64,7 +67,7 @@
 	<DataTable
 		{columns}
 		data={list.items}
-		getRowId={(row) => row.id}
+		{getRowId}
 		{noun}
 		{caption}
 		{empty}

@@ -71,6 +71,7 @@
 	<PickTable
 		{list}
 		{columns}
+		getRowId={(row) => row.id}
 		{resetKey}
 		{noun}
 		caption={`${noun} of ${name}`}

@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
 	roles: [] as unknown[],
 	rosterAsked: false,
 	reactivate: vi.fn(),
+	activate: vi.fn(),
 	// the caller: their own membership, rank, (when impersonating) the impersonation context, and Go's super-user flag
 	me: { membershipId: '', rank: 5, impersonating: false, superUser: false }
 }));
@@ -58,6 +59,7 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		mutateAsync: h.reactivate,
 		reset: vi.fn()
 	}),
+	activateMembersMutation: () => ({ mutateAsync: h.activate, reset: vi.fn() }),
 	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	retryHandoverMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
@@ -111,7 +113,11 @@ import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
 import { fake, fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
-import { TemporaryPasswordResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	ActivateUsersResponse,
+	ActivatedUserDto,
+	TemporaryPasswordResponse
+} from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (over: Record<string, unknown> = {}) =>
@@ -418,6 +424,44 @@ describe('MemberDetail', () => {
 				);
 			});
 			expect(h.reactivate).toHaveBeenCalledExactlyOnceWith(U(1));
+		});
+	});
+
+	// ADR 0079: a switched-off member is activated like a bulk activation of one; the result shows the password once
+	it('Activate on a switched-off member activates them and shows the password once', async () => {
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+		h.activate.mockResolvedValue(
+			fake(ActivateUsersResponse, {
+				activated: [
+					fake(ActivatedUserDto, {
+						membership_id: U(1),
+						name: 'Ravi Kumar',
+						temporary_password: 'Tmp-Activate-Value-1',
+						person_existed: false
+					})
+				],
+				skipped: [],
+				remaining: 0,
+				not_allowed: 0
+			})
+		);
+		await open();
+		const activate = [...document.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Activate'
+		)!;
+		expect(activate.disabled).toBe(false);
+		activate.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
+				'Tmp-Activate-Value-1'
+			);
+		});
+		expect(document.body.textContent).toContain('1 member activated');
+		expect(h.activate).toHaveBeenCalledExactlyOnceWith({
+			membership_ids: [U(1)],
+			all_inactive: false
 		});
 	});
 

@@ -527,6 +527,7 @@
 		<PickTable
 			list={pickList}
 			columns={[{ id: 'name', header: 'Name', accessor: (r) => r.name }]}
+			getRowId={(r) => r.id}
 			resetKey="demo"
 			noun="people"
 			caption="People"

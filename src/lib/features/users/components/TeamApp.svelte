@@ -17,6 +17,7 @@
 		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
 		Badge,
 		Button,
@@ -24,7 +25,7 @@
 		EmptyState,
 		StatusPill
 	} from '#lib/components/ui/index.ts';
-	import { Icon, UserPlus, Users } from '#lib/icons/index.ts';
+	import { Icon, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
 	import {
 		createDialogState,
 		createPaneSelection,
@@ -49,6 +50,10 @@
 	} from '../view-models-team';
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
 	import MemberDetail from './MemberDetail.svelte';
+
+	// fetched when first opened: the activation list and its one-time result stay out of the page's own chunks
+	const loadActivateMembersSheet = () =>
+		import('../activation-surfaces').then((m) => ({ default: m.ActivateMembersSheet }));
 
 	type Props = {
 		search: ListSearch;
@@ -80,6 +85,7 @@
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();
 	let filtersOpen = $state(false);
+	let activating = $state(false);
 
 	const params = $derived(teamListParams(filters.filters));
 	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
@@ -133,6 +139,12 @@
 		filters.setFilter('status', value === null ? 'all' : value === 'active' ? undefined : value);
 	}
 
+	// switched-off members to bring back (ADR 0079): offered on the Inactive chip to a caller who may activate here
+	const inactiveCount = $derived(members.meta?.inactive ?? 0);
+	const offerActivation = $derived(
+		params.status === 'inactive' && may.activateIn(scope) && inactiveCount > 0
+	);
+
 	const empty = $derived(
 		hasNarrowing
 			? { title: 'No member matches', description: 'Try a different search or filter.' }
@@ -162,6 +174,11 @@
 						>
 							<Icon icon={Users} size="xs" /> Hierarchy
 						</a>
+					{/if}
+					{#if offerActivation}
+						<Button size="sm" variant="secondary" onclick={() => (activating = true)}>
+							<Icon icon={UserCheck} size="xs" /> Activate members
+						</Button>
 					{/if}
 					{#if may.create}
 						<Button size="sm" onclick={() => createDialog.show()}>
@@ -244,4 +261,16 @@
 				search.value = email;
 			}
 		: undefined}
+/>
+
+<LazyComponent
+	load={loadActivateMembersSheet}
+	when={activating}
+	props={{
+		open: activating,
+		onOpenChange: (o: boolean) => (activating = o),
+		filters: { q, role: params.filters.role },
+		count: inactiveCount,
+		roleNames
+	}}
 />
