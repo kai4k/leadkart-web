@@ -15,6 +15,9 @@ import { newPassword } from './people.ts';
  */
 export const COMPANY = 'Acme Pharma';
 
+/** The second company of multi-company.live.spec.ts: one person works with both (ADR 0079). Provisioned by the global setup. */
+export const SECOND_COMPANY = 'Bravo Pharma';
+
 /** The company's slug: lowercase letters and digits, one hyphen between words (`Acme Pharma` is `acme-pharma`). */
 export const slugOf = (name: string): string =>
 	name

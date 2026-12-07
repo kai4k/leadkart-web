@@ -35,7 +35,7 @@ ownSessionFor(import.meta.filename);
 
 test.beforeAll(async ({ browser, baseURL }) => {
 	await asOwnPersonInCompany(browser, baseURL!, (page) =>
-		addMember(page, { ...victim, password: LIVE_USER_PASSWORD })
+		addMember(page, { ...victim, password: LIVE_USER_PASSWORD }).then(() => undefined)
 	);
 });
 

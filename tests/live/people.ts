@@ -78,7 +78,9 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	permissions: 'roles',
 	roles: 'ownership',
 	scope: 'superadmin',
-	'tenant-settings': 'company-settings'
+	'tenant-settings': 'company-settings',
+	'account-states': 'ownership',
+	'multi-company': 'members'
 };
 
 /** A person the setup enrolled: the password is the one THEY chose at their first sign-in (the setup made it). */
