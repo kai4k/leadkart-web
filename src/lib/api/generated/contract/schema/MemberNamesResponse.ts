@@ -10,7 +10,11 @@ export const MemberNamesResponse = /*#__PURE__*/ z
 	.object({
 		names: z.array(
 			z
-				.object({ id: z.string().uuid(), display_name: z.string(), is_active: z.boolean() })
+				.object({
+					id: z.string().uuid(),
+					display_name: z.string(),
+					status: z.enum(['active', 'inactive', 'left'])
+				})
 				.passthrough()
 		)
 	})

@@ -92,6 +92,18 @@ export interface paths {
 				 *     (24 hours by default). Answered only after the password was verified, like the
 				 *     codes above. The web says "This temporary password has expired. Ask your admin to
 				 *     reset it again."
+				 *
+				 *     `company_choice_required` (ADR 0079): the password was CORRECT and the person is
+				 *     Active in more than one company whose members may sign in now. No session was
+				 *     opened; the attempt count is cleared. The body (`CompanyChoiceRequiredProblem`, the
+				 *     shape of Auth0's `mfa_required`) carries `company_choice_token` (valid 5 minutes, for
+				 *     this person only), its `expires_at`, and `companies` in name order (case-insensitive).
+				 *     Send the token and the chosen `membership_id` to `POST /api/v1/auth/login/company`;
+				 *     `POST /api/v1/auth/login/companies` lists what the token still offers. Answered only
+				 *     after the password was verified, like the codes above: a wrong password never
+				 *     reveals a company. A person Active in one such company signs straight in (`200`).
+				 *     The three extensions are on `ErrorResponse` (every error answer references it);
+				 *     `CompanyChoiceRequiredProblem` is the same body with them required.
 				 */
 				403: {
 					headers: {
@@ -154,6 +166,282 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/auth/login/companies': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * List the companies a company-choice token still offers
+		 * @description ADR 0079. The companies the `company_choice_token` of a `403 company_choice_required`
+		 *     login still offers: those it offered in which the person is still Active and whose
+		 *     company's members may sign in now (a company suspended since drops out), in name order
+		 *     (case-insensitive), and the token's `expires_at`. Reading does not spend the token.
+		 *
+		 *     Limited per PERSON (the person the verified token names), shared with
+		 *     `POST /api/v1/auth/login/company`: 10 in a row, then 10 a minute
+		 *     (`LEADKART_RATE_LIMIT__COMPANY_CHOICE__*`). A token that does not verify is refused
+		 *     before any budget is spent.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['CompanyChoiceListRequest'];
+				};
+			};
+			responses: {
+				/** @description The companies still offered. */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CompanyChoiceListResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `company_choice_expired`: the token is malformed, expired (5 minutes), not a
+				 *     company-choice token, signed by no current key, or stale exactly as the choice
+				 *     refuses it (the person's credential changed, or a session of the person opened since
+				 *     it was issued, whatever sign-out followed: the token already opened its session, or
+				 *     another sign-in or a company switch did). Sign in again.
+				 */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/login/company': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Exchange a company-choice token for a session in the chosen company
+		 * @description ADR 0079. Opens the session a `403 company_choice_required` login deferred, in the
+		 *     company of `membership_id`, exactly as a one-company login would: one device at a time
+		 *     (every other session of the person ends, reason `session_replaced`), and the same
+		 *     `200 LoginResponse`. The person is re-read when the session opens: a password change,
+		 *     reset or sign-out-everywhere since the token was issued (a new security stamp) answers
+		 *     `401 company_choice_expired`, as does a membership no longer Active; a person or company
+		 *     whose sign-in was turned off since answers the login's `403`. The token is used once: the
+		 *     session it opens (or any session of the person opened since it was issued: another
+		 *     sign-in, a company switch) makes it `401 company_choice_expired`, whatever sign-out
+		 *     followed, so a replay never ends the session it opened nor revives after a sign-out.
+		 *
+		 *     Limited per PERSON, shared with `POST /api/v1/auth/login/companies` (see there).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['CompanyChoiceRequest'];
+				};
+			};
+			responses: {
+				/** @description Tokens issued for the chosen company. */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['LoginResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `company_choice_expired`: the token is malformed, expired, not a company-choice
+				 *     token, or stale (the person's credential changed since it was issued, or a session of
+				 *     the person opened since, whatever sign-out followed: the token already opened its
+				 *     session), or the chosen membership is no longer Active. Sign in again.
+				 */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description As the login, after the token verified: `account_suspended`,
+				 *     `temporary_password_expired`, `tenant_suspended`, `tenant_not_active`.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description `validation_failed` with `errors.membership_id: ["not_offered"]`: the token did not
+				 *     offer that membership (or none was sent).
+				 */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/company-switches': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Switch the signed-in session to another company of the caller
+		 * @description ADR 0079. A person Active in several companies moves the signed-in session to another of
+		 *     them (the choices are `companies` in `GET /api/v1/auth/me/capabilities`). Opens a session
+		 *     in the company of `membership_id` exactly as a sign-in there would, one device at a time:
+		 *     every other session of the person ends (reason `company_switched`), and
+		 *     answers the same `200 LoginResponse`. It also uses up any
+		 *     company-choice token offered before it.
+		 *
+		 *     Decided on the session as it is NOW: the access token's session must still be the
+		 *     person's current one and their credential unchanged since it was issued. A token whose
+		 *     session already ended is refused by the sign-in check (`401 session_replaced`); one
+		 *     that ends or changes while the switch waits for the person is `401 stale_token`; nothing
+		 *     opens either way. Only an Active membership of the caller is a
+		 *     target (`422`); the target company's members must be allowed to sign in now (`403`).
+		 *     Refused to an impersonation session (`403 impersonation_not_allowed`) and while a
+		 *     password change is pending (`403 password_change_required`).
+		 *
+		 *     The new session keeps the device label of the session switched from (a switch is the same
+		 *     device); a refresh token of a session a switch ended answers `401 refresh_rejected` with
+		 *     `reason: session_replaced`. A switch to the company the session is already in is refused
+		 *     before anything is spent (`422 already_current`).
+		 *
+		 *     Limited per PERSON with the company-choice budget
+		 *     (`LEADKART_RATE_LIMIT__COMPANY_CHOICE__*`), on top of the global limiter (keyed by
+		 *     member).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SwitchCompanyRequest'];
+				};
+			};
+			responses: {
+				/** @description Tokens issued for the other company. */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['LoginResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `session_replaced`: the session the token names already ended (a sign-in elsewhere,
+				 *     a switch, a sign-out): sign in again. `stale_token` (with the Bearer challenge, as
+				 *     authn's): it ended, or the person's credential changed, while the switch ran: refresh
+				 *     once; a refresh of an ended session is refused.
+				 */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description `impersonation_not_allowed`, `password_change_required`, or as the login:
+				 *     `account_suspended`, `temporary_password_expired`, `tenant_suspended`,
+				 *     `tenant_not_active`.
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description `validation_failed` with `errors.membership_id: ["not_yours"]`: the membership is
+				 *     not an Active membership of the caller (another person's, one they left or were
+				 *     switched off from, or none); `["already_current"]`: the session is already in that
+				 *     company (nothing spent or opened).
+				 */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/auth/refresh': {
 		parameters: {
 			query?: never;
@@ -195,8 +483,8 @@ export interface paths {
 				/**
 				 * @description Refresh rejected (consumed / expired / family revoked / reuse). For a session that
 				 *     ended by time (absolute lifetime or idle timeout) the body carries
-				 *     `reason: session_expired`; for a session a sign-in on another device ended (one
-				 *     device at a time) `reason: session_replaced`; for a member of a suspended company
+				 *     `reason: session_expired`; for a session a sign-in on another device or a company
+				 *     switch ended (one device at a time) `reason: session_replaced`; for a member of a suspended company
 				 *     `reason: tenant_suspended`; for a member of a pending
 				 *     company `reason: tenant_not_active`; for a must-change session whose temporary
 				 *     password expired `reason: temporary_password_expired` (ask an admin to reset it).
@@ -808,7 +1096,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
-				/** @description `email_has_active_membership` — the email already has an active membership in another tenant; `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); nothing was created */
+				/** @description `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -2131,9 +2419,9 @@ export interface paths {
 		 * List members of the caller's tenant, active by default (cursor-paginated)
 		 * @description Requires `identity.users.view` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068).
 		 *
-		 *     `?status=active|inactive|all` (default `active`, so existing callers are unchanged) picks the listing; anything else is 400 `invalid_status_filter`. A deactivated member is listed with `?status=inactive` and can be reactivated from there. The FIRST page (no `cursor`) also carries `status_counts` (`active` and `inactive`, the whole tenant whatever `status` is) for the status chips; later pages omit it.
+		 *     `?status=active|inactive|left|all` (default `active`, so existing callers are unchanged) picks the listing; anything else is 400 `invalid_status_filter`. A membership has three states (ADR 0079): `active`, `inactive` (switched off, still with the company) and `left` (an ex-employee). A member who left is listed with `?status=left` and can be reactivated from there; a switched-off member with `?status=inactive`. The FIRST page (no `cursor`) also carries `status_counts` (`active`, `inactive` and `left`, the whole tenant whatever `status` is) for the status chips; later pages omit it.
 		 *
-		 *     Each inactive row carries its latest `handover` (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (`handover.status` `needs_owner`); a member who never had a handover, and every active row, has none.
+		 *     Each `left` row carries its latest `handover` (ADR 0077), read for the whole page at once, so a list can flag a leaver whose work still waits for an owner (`handover.status` `needs_owner`); a member who never had a handover, and every active or inactive row, has none.
 		 */
 		get: {
 			parameters: {
@@ -2142,11 +2430,11 @@ export interface paths {
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					/** @description Default `active`; but with `reports_to` and no `status`, the default is `all` (direct reports of any status). */
-					status?: 'active' | 'inactive' | 'all';
-					/** @description Only the direct reports of this member (ADR 0076 L8: a leaver's reports, active or inactive). A member of another company matches nobody. */
+					status?: 'active' | 'inactive' | 'left' | 'all';
+					/** @description Only the direct reports of this member (ADR 0076 L8: a leaver's reports, in any status). A member of another company matches nobody. */
 					reports_to?: string;
-					/** @description `none` lists members with no manager; `inactive` lists members whose manager has left (the members list's "reports to an inactive manager" flag, ADR 0076 L8). */
-					manager?: 'none' | 'inactive';
+					/** @description `none` lists members with no manager; `left` lists members whose manager has left the company (the members list's "reports to a member who has left" flag, ADR 0076 L8, ADR 0079); a switched-off manager is still with the company, so their reports are not listed. */
+					manager?: 'none' | 'left';
 					/** @description Only the holders of this role (a role id). */
 					role?: string;
 					/** @description C3-2, the directory search: members whose first and last name, email, designation or department CONTAINS this text, ignoring case (a `%` or `_` typed is a character, not a wildcard). 2 to 100 characters after trim (400 `search_query_too_short` / `search_query_too_long`). Combines with `status`, `reports_to`, `manager`, `role` and the keyset: `has_more` and `next_cursor` describe the narrowed list, `status_counts` stay the whole company's. The search is a filter over the company's own members (Postgres cannot serve a LIKE or trigram operator from an index behind row-level security: those operators are not leakproof), so its cost is bounded by the company's member count, with the person read by primary key. */
@@ -2229,7 +2517,7 @@ export interface paths {
 						'application/json': components['schemas']['ListUsersResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_filter` — `reports_to` or `role` is not a UUID, or `manager` is not `none` or `inactive`; `search_query_too_short`, `search_query_too_long` — `q`; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer */
+				/** @description `invalid_status_filter` — `status` is not active, inactive, left or all; `invalid_filter` — `reports_to` or `role` is not a UUID, or `manager` is not `none` or `left`; `search_query_too_short`, `search_query_too_long` — `q`; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -2254,7 +2542,7 @@ export interface paths {
 		 *     before the ruling: the route answers `403 forbidden` (the permission is not in the caller's
 		 *     `effective_permissions`), and the command, deciding on the caller's stored roles under the tenant
 		 *     lock, answers `403 admin_tier_required` for a stale token. A refused caller learns nothing about the
-		 *     email (no `email_has_active_membership`).
+		 *     email.
 		 *
 		 *     The temporary password is checked against the password policy of the TARGET tenant
 		 *     (the effective tenant: the caller's own, or the one an operator acts in through
@@ -2271,6 +2559,11 @@ export interface paths {
 		 *     set under another company's authority signs in here. Replacing a returning person's
 		 *     credential is refused to an impersonation session (`403 impersonation_not_allowed`;
 		 *     re-review 2 RR2-M1); adding a brand-new person is not.
+		 *
+		 *     **A person active in another company (ADR 0079)** joins with the login they have: the
+		 *     password in this request is not set, nothing of their credential or sessions changes, and
+		 *     the answer carries `person_existed: true`. They switch between their companies with
+		 *     `POST /api/v1/auth/company-switches`.
 		 *
 		 *     Every initial password, a brand-new person's too, must be changed at the first sign-in and
 		 *     expires after `identity.temporary_password_ttl` (24 hours by default; then
@@ -2403,7 +2696,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `email_has_active_membership` — the email already has an active membership in another tenant; `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); nothing was created */
+				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -2439,10 +2732,10 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * Member picker (search active members by name)
+		 * Member picker (search current members by name)
 		 * @description The picker behind reassignment, of leads or of tasks (`for`). The route is open to whoever holds `crm.leads.assign` OR `tasks.work_items.reassign` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068); the permission that is then required is the one of the purpose asked for: `for=leads` (the default) needs `crm.leads.assign`, `for=tasks` needs `tasks.work_items.reassign`, otherwise 403 `forbidden` (an Accounts, Purchase, Dispatch or HR manager hands tasks over but never leads). An unknown `for` is 400 `invalid_search_purpose`. It searches the caller's effective tenant only.
 		 *
-		 *     Returns ACTIVE members whose display name (first name, a space, last name) contains `q`, case-insensitively, best first (by name), at most `limit`, among the members the caller may assign THAT KIND of work to (ADR 0076 W5), by the scope of that module: for leads the whole company for a caller who reads all leads (the Owner, the Administrator tier, platform staff in the company, or `crm.leads.read_all`), the caller and everyone under them in the reporting tree for a holder of `crm.leads.read_team` (a Team Lead, a manager), the caller alone otherwise; for tasks the same three tiers through `tasks.work_items.read_all`, `tasks.work_items.read_team` and own. The bound is part of the search itself, so `limit` and "no match" mean what they say. A hit carries `membership_id`, `display_name` and `designation` only: no email, no phone, no person id. A deactivated or globally suspended person is never offered. `q` is trimmed and measured in characters: under 2 is 400 `search_query_too_short`, over 100 is 400 `search_query_too_long`. An empty match is 200 with `members: []`, which a client shows as "no match" and keeps apart from a failed call.
+		 *     Returns current members (active or switched off, never one who has left; ADR 0079) whose display name (first name, a space, last name) contains `q`, case-insensitively, best first (by name), at most `limit`, among the members the caller may assign THAT KIND of work to (ADR 0076 W5), by the scope of that module: for leads the whole company for a caller who reads all leads (the Owner, the Administrator tier, platform staff in the company, or `crm.leads.read_all`), the caller and everyone under them in the reporting tree for a holder of `crm.leads.read_team` (a Team Lead, a manager), the caller alone otherwise; for tasks the same three tiers through `tasks.work_items.read_all`, `tasks.work_items.read_team` and own. The bound is part of the search itself, so `limit` and "no match" mean what they say. A hit carries `membership_id`, `display_name`, `designation` and `status` (`active` or `inactive`, so a picker can mark a switched-off member) only: no email, no phone, no person id. A deactivated or globally suspended person is never offered. `q` is trimmed and measured in characters: under 2 is 400 `search_query_too_short`, over 100 is 400 `search_query_too_long`. An empty match is 200 with `members: []`, which a client shows as "no match" and keeps apart from a failed call.
 		 */
 		get: {
 			parameters: {
@@ -2561,13 +2854,13 @@ export interface paths {
 		 * Resolve member names for attribution (inactive members included)
 		 * @description ADR 0076 V11, L3. Turns membership ids into display names, so a screen can show "reassigned by Priya Sharma"
 		 *     for any actor stamp on a lead, quotation, order, task or history row. A name resolves for good: a member who
-		 *     has left still has theirs, with `is_active: false`.
+		 *     has left still has theirs, with `status: left`.
 		 *
 		 *     `ids` is a comma-separated list of membership ids (or the parameter repeated), 1 to 100 distinct ids; none is
 		 *     400 `ids_required`, more than 100 is 400 `too_many_ids`, an entry that is not a UUID is 400 `invalid_ids`.
 		 *     The answer lists the members found in the order asked, each once. An id that is unknown, or belongs to another
 		 *     company, is simply absent: the answer never says whether an id exists elsewhere. Nothing but `id`,
-		 *     `display_name` and `is_active` is returned: no email, phone, person id, designation or roles.
+		 *     `display_name` and `status` is returned: no email, phone, person id, designation or roles.
 		 *
 		 *     Readable by any member who can read at least one record that carries an actor stamp, which is "whoever can see
 		 *     the record": it needs ANY of `identity.users.view`, `identity.tenants.view`, `crm.leads.read`,
@@ -3160,7 +3453,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/users/{userId}/deactivate': {
+	'/api/v1/users/{userId}/switch-offs': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -3170,8 +3463,162 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Deactivate a user (reason required), handing their work on
-		 * @description Requires `identity.users.deactivate` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Self-target forbidden (`self_modification_forbidden`). The caller must strictly outrank the target member (`insufficient_rank`; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant's authority lock (ADR 0069).
+		 * Switch a member off (reason required); nothing is handed over
+		 * @description ADR 0079. The member stays with the company (manager link, reports, leads, tasks and reminders stay theirs; they may
+		 *     still be named a manager or an assignee) but cannot sign in to it: their refresh sessions in this company end, their
+		 *     sessions in any other company stay. The way back is activation. Decided like a departure: requires
+		 *     `identity.users.deactivate` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents
+		 *     for platform operators; ADR 0068), self-target forbidden (`self_modification_forbidden`), the caller strictly
+		 *     outranks the member (`insufficient_rank`; owners may act on owners), and the company's last ACTIVE owner is 409
+		 *     `last_owner_protected` (a switched-off owner does not count: they cannot sign in). Their pending email-change
+		 *     request in this company is cancelled; the person's still-valid temporary password ends only when they are active
+		 *     in no other company; the security stamp rotates either way. Idempotent: a switched-off member answers 200 as they are. A member
+		 *     who has left is 409 `user_left` (reactivate them instead). `reason` is required and checked like the departure's.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					userId: components['parameters']['UserId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['SwitchOffUserRequest'];
+				};
+			};
+			responses: {
+				/** @description The updated user (now `inactive`), as `GET /users/{userId}` returns it to this caller */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['UserDto'];
+					};
+				};
+				/** @description The member was switched off; the caller may not read them */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				403: components['responses']['AuthorityForbidden'];
+				404: components['responses']['NotFound'];
+				/** @description `user_left` — this member has left; reactivate them; `last_owner_protected` — the change would leave the tenant without an active owner; `member_roles_inconsistent` — the member's assigned roles cannot be loaded as this tenant's roles; nothing was changed */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/{userId}/departures': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Mark a member as left (reason required), handing their work on
+		 * @description ADR 0079: an Active or a switched-off member leaves the company (status `left`); replaces `POST /users/{userId}/deactivate`. Their pending email-change request in this company is cancelled; the person's still-valid temporary password ends only when they are active in no other company.
+		 *
+		 *     Requires `identity.users.deactivate` (satisfied by `tenant.admin` in the caller's own tenant, or by `platform.*` equivalents for platform operators; ADR 0068). Self-target forbidden (`self_modification_forbidden`). The caller must strictly outrank the target member (`insufficient_rank`; owners may act on owners; super users and exempt platform operators are exempt), decided inside the transaction that holds the tenant's authority lock (ADR 0069).
 		 *
 		 *     **Handover (ADR 0077).** The body may carry `handover`: where the leaver's work and reports go. Absent means the team lead. The deactivation policy decides first (rank, then the last owner: the company's only owner is 409 `last_owner_protected`, never a plan error); the deactivation is never blocked by the plan's outcome. In the same transaction the member's Pending permission requests are cancelled (cause `requester_left`), their direct reports move to `reports_to_membership_id` (default the team lead: the nearest active manager above them, else an active Company Owner; a report that cannot move by the rank rules is skipped and stays), and the plan is stored. Their leads and open tasks then move from the outbox within seconds, to `work.to` = `manager`, `member` (`work.membership_id`) or `auto` (the lightest-loaded of the leaver's teammates who may take that kind; none qualifying means the team lead). "The team lead" for the work is the nearest member up the leaver's chain, else a Company Owner, who holds `crm.leads.manage` and `tasks.work_items.manage`; nobody: the work stays where it is (`needs_owner`). Every receiver must be inside the caller's lead and task scope (ADR 0076 W5: own, team or company, read from the caller's `read_team` / `read_all`), and is checked again, with the permission, when the work moves. A pending reminder the leaver holds on a colleague's lead goes to that lead's owner, as does an open task on a lead someone else owns. Every record carries the reason "Left the company: ..." (cut to 500 characters) and the admin as the assigner. If the receiver cannot take the work when the job runs, it falls back to the team lead, then stays in today's queue under the team lead's custody and the handover reads `needs_owner`. Only the plan's own input is refused, before anything is written: 422 `assignee_not_eligible` (the named member is not an active member other than the leaver, or is outside the caller's scope; `errors["handover.work.membership_id"] = ["lacks_permission"]` when they cannot work leads and tasks), 422 `manager_not_eligible` (the reports' new manager, or there are reports and nobody active above the leaver and no active owner). The answer's `handover` shows the progress (`running` until leads and tasks have both reported, `needs_attention` when a kind has not reported within 15 minutes).
 		 *
@@ -3267,11 +3714,11 @@ export interface paths {
 			};
 			requestBody: {
 				content: {
-					'application/json': components['schemas']['DeactivateUserRequest'];
+					'application/json': components['schemas']['MarkUserLeftRequest'];
 				};
 			};
 			responses: {
-				/** @description The updated user (now inactive), as `GET /users/{userId}` returns it to this caller */
+				/** @description The updated user (now `left`), as `GET /users/{userId}` returns it to this caller */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -3449,7 +3896,7 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Reactivate a deactivated user (fresh temporary password, shown once)
+		 * Reactivate a member who has left (fresh temporary password, shown once)
 		 * @description ADR 0078, re-review 2 RR2-C1. Accounts are admin-managed: a person who regains access to a
 		 *     company gets a credential freshly issued by the admin side. Reactivation answers a random
 		 *     temporary password ONCE, exactly like `POST /users/{userId}/password-resets`
@@ -3460,6 +3907,10 @@ export interface paths {
 		 *     before (their own, or one any company issued) signs in again. Audited without the password
 		 *     (`identity.person_initial_password_issued.v1`, naming the company, the membership and the
 		 *     person who issued it).
+		 *
+		 *     A person active in another company (ADR 0079) keeps their login: the member is active again
+		 *     with `person_existed: true` and no `temporary_password`; nothing of their credential or
+		 *     sessions changes.
 		 *
 		 *     Decided like the reset, before the member is read, an attempt spent or a password hashed,
 		 *     and again inside the transaction that holds the tenant's authority lock: from inside the
@@ -3562,7 +4013,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The temporary password, shown once (`Cache-Control: no-store`); the member is active again */
+				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`), unless `person_existed` */
 				201: {
 					headers: {
 						/** @description Always `no-store`. */
@@ -3570,7 +4021,7 @@ export interface paths {
 						[name: string]: unknown;
 					};
 					content: {
-						'application/json': components['schemas']['TemporaryPasswordResponse'];
+						'application/json': components['schemas']['ReactivateUserResponse'];
 					};
 				};
 				400: components['responses']['BadRequest'];
@@ -3588,7 +4039,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `user_already_active` — the member is active; nothing was issued; `person_active_elsewhere` — the person already has an active membership in another company (a person is active in at most one); `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed */
+				/** @description `user_already_active` — the member is active; nothing was issued; `user_not_left` — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -3597,6 +4048,188 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
+				429: components['responses']['TooManyRequests'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/activations': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Activate switched-off members in bulk (each temporary password shown once)
+		 * @description ADR 0079. Brings switched-off (`inactive`) members back to `active`. The body names exactly one of
+		 *     `membership_ids` (1 to 50 distinct ids) or `all_inactive: true` (every switched-off member of the company,
+		 *     oldest first, 50 a call); both, neither, more than 50 ids, an id twice or one that is not a UUID is 400
+		 *     `invalid_body`. `reason` is optional (checked like a departure's when given; too long is 422).
+		 *
+		 *     Each member is decided like a reactivation (`POST /users/{userId}/reactivate`), before an attempt is spent or
+		 *     a password hashed, and again inside the one transaction that holds the company's authority lock: from inside
+		 *     the company the caller is of the Administrator tier (`admin_tier_required`) holding `identity.users.update` as
+		 *     well as `identity.users.reactivate`, never in an impersonation session (`impersonation_not_allowed`); LeadKart
+		 *     staff act under `X-Tenant-Id` with `platform.users.manage`. A named member the caller may not activate is
+		 *     not an error: it is listed in `skipped` with its `code`: `not_inactive` (already active), `left` (reactivate
+		 *     them instead), `not_found`, `insufficient_rank` (the caller does not outrank them, or their sign-in is LeadKart
+		 *     staff's: an owner, a super-admin member), `forbidden` (the caller themself, or any other refusal) or `changed`
+		 *     (the member changed between the check and the transaction; nothing was written for them, call again). With
+		 *     `all_inactive` the members the caller may not activate are counted in `not_allowed` instead, never in
+		 *     `remaining`, so a client looping until `remaining` is 0 always ends.
+		 *
+		 *     The credential (ADR 0078, 0079): a person active in no other company gets a fresh random temporary password,
+		 *     whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
+		 *     `temporary_password` (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
+		 *     ignored on this route), must be changed at the next sign-in, expires after `identity.temporary_password_ttl`
+		 *     (24 hours by default), and the person's refresh sessions end. A person active in another company keeps their
+		 *     login: `person_existed: true`, no `temporary_password`, nothing of their credential or sessions changes. Each
+		 *     activated member carries `name` and `email`, so the answer alone names everyone it activated.
+		 *
+		 *     All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
+		 *     ACTING person (`rate_limit.user_activation`, one attempt a call however many members it activates; 1 a minute,
+		 *     burst 20, by default): `429` with `Retry-After`. Hashing waits on the Argon2 gate: `503 service_busy`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ActivateUsersRequest'];
+				};
+			};
+			responses: {
+				/** @description What the call did; each temporary password shown once (`Cache-Control: no-store`) */
+				200: {
+					headers: {
+						/** @description Always `no-store`. */
+						'Cache-Control'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ActivateUsersResponse'];
+					};
+				};
+				/** @description `invalid_body` — the body names neither or both, more than 50 ids, an id twice, or an id that is not a UUID */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description `forbidden`, `admin_tier_required` or `impersonation_not_allowed`: the caller may not activate members
+				 *     of this company at all (refusals about one member are `skipped` entries).
+				 */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
 				503: components['responses']['ServiceBusy'];
 			};
@@ -5317,7 +5950,7 @@ export interface paths {
 		/**
 		 * Make a role inactive
 		 * @description Requires `identity.roles.manage` (LeadKart PLATFORM authority only: NO company member satisfies it, not `tenant.admin`, not the Company Owner, not any explicit grant; it is satisfied by `platform.roles.manage` for a platform operator acting on the company, by an impersonation session, and by a LeadKart platform-tenant member who holds it (own tenant); owner ruling 2026-11-25, ADR 0073 addendum). A role is never deleted (ADR 0073): it goes inactive.
-		 *     The decision is exactly what deleting a role used to ask. The caller must hold every permission the role carries (deactivating removes them from every holder) and must be allowed to act on every holder, active or not (answered before `role_in_use`). A role still held by ANY member, active or inactive, is refused with 409 `role_in_use` (a role is deleted only once nobody holds it, owner ruling 2026-11-25): the body carries `holders` (every holder), `holder_names` (display names of up to 5 of them) and `errors.active_holders` (how many are active). A system-default role is 409 `role_system_default`.
+		 *     The decision is exactly what deleting a role used to ask. The caller must hold every permission the role carries (deactivating removes them from every holder) and must be allowed to act on every holder, active or not (answered before `role_in_use`). A role still held by ANY member, active or inactive, is refused with 409 `role_in_use` (a role is deleted only once nobody holds it, owner ruling 2026-11-25): the body carries `holders` (every holder), `holder_names` (display names of up to 5 of them) and `errors.active_holders` (how many are current: active or switched off, a member who left holds nothing). A system-default role is 409 `role_system_default`.
 		 *     An inactive role confers nothing (no permission, no rank), takes no new holder (`role_inactive` on assign), cannot be edited or be a parent, and is hidden from the default list. The assignments of its INACTIVE holders are kept (nothing is deleted); a holder reactivated while the role is inactive receives nothing from it. Idempotent: an inactive role answers 200. Answers the updated role.
 		 */
 		post: {
@@ -11510,11 +12143,11 @@ export interface paths {
 					temperature?: 'hot' | 'warm' | 'cold' | 'dead';
 					assignee?: string;
 					/**
-					 * @description `inactive` is the handover queue (ADR 0076): the leads held by members who have
+					 * @description `left` is the handover queue (ADR 0076): the leads held by members who have
 					 *     left, within the caller's scope (every leaver of the company for an all-scope
 					 *     caller, the leavers of the team for a team lead, none otherwise). Any other value is 400.
 					 */
-					assignee_status?: 'inactive';
+					assignee_status?: 'left';
 					/**
 					 * @description `true` lists only leads with no assignee (the pool, LB-1), filtered in SQL before the
 					 *     keyset page is cut, newest first. A caller without `crm.leads.read_unassigned` (or an
@@ -12148,7 +12781,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `assignee_not_eligible` — the new assignee is unknown, inactive or outside the caller's scope (ADR 0076 W5; a lead the caller cannot see is 404 first); `reason_too_long` — over 1000 bytes; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				/** @description `assignee_not_eligible` — the new assignee is unknown, has left or is outside the caller's scope (ADR 0076 W5, ADR 0079: a switched-off member is still a valid assignee; a lead the caller cannot see is 404 first); `reason_too_long` — over 1000 bytes; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -13629,8 +14262,8 @@ export interface paths {
 		 * Create a manual work item
 		 * @description Creates a new manual task in the caller's tenant. The caller's
 		 *     membership becomes the AssignedByMembershipID; the request body's
-		 *     `assigned_to_membership_id` must reference an active membership in
-		 *     the same tenant (otherwise 422 `assignee_inactive`). Emits
+		 *     `assigned_to_membership_id` must reference a membership still with the company in
+		 *     the same tenant, active or switched off (otherwise, for a member who has left, 422 `assignee_inactive`). Emits
 		 *     `tasks.work_item_created.v1`.
 		 */
 		post: {
@@ -14796,10 +15429,10 @@ export interface paths {
 		 * Reassign a work item
 		 * @description Moves the task to a new membership. The caller must hold
 		 *     `tasks.work_items.reassign`, the task must be inside the caller's scope (else 404
-		 *     `work_item_not_found`, nothing runs), and the new assignee must be an ACTIVE member
-		 *     inside the caller's scope: the caller or their reporting subtree, or any active member
-		 *     for a caller who sees the whole company. Anything else (unknown, inactive, outside the
-		 *     team) is one answer, 422 `assignee_not_eligible` (ADR 0076 W5; it replaces 403
+		 *     `work_item_not_found`, nothing runs), and the new assignee must be a CURRENT member (active or
+		 *     switched off, not one who has left) inside the caller's scope: the caller or their reporting
+		 *     subtree, or any current member for a caller who sees the whole company. Anything else
+		 *     (unknown, has left, outside the team) is one answer, 422 `assignee_not_eligible` (ADR 0076 W5; it replaces 403
 		 *     `reassign_forbidden` and 422 `assignee_inactive`).
 		 */
 		post: {
@@ -14923,7 +15556,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `assignee_not_eligible` — the new assignee is unknown, inactive or outside the caller's scope (ADR 0076 W5) */
+				/** @description `assignee_not_eligible` — the new assignee is unknown, has left or is outside the caller's scope (ADR 0076 W5, ADR 0079) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -32580,8 +33213,8 @@ export interface components {
 			 * @description Refines `error` where a client must react differently to one failure of a code
 			 *     (RFC 9457 extension). Present only on `401 refresh_rejected`: `session_expired`
 			 *     (the session reached its absolute lifetime or sat idle past `Refresh.SlidingTTL`) or
-			 *     `session_replaced` (the person signed in on another device, which ended this
-			 *     session; one device at a time) or
+			 *     `session_replaced` (the person signed in on another device or switched company,
+			 *     which ended this session; one device at a time) or
 			 *     `tenant_suspended` (the person's company is suspended) or `tenant_not_active` (it is
 			 *     pending) or `temporary_password_expired` (a must-change session whose temporary
 			 *     password outlived its lifetime). Absent everywhere else.
@@ -32607,6 +33240,15 @@ export interface components {
 			 * @description Only on `422 product_inactive` of the two `PUT /sales-targets` saves: the product line to remove.
 			 */
 			product_id?: string;
+			/** @description Only on `403 company_choice_required` of the login (ADR 0079): opaque, valid 5 minutes, for this person only; never an access token. */
+			company_choice_token?: string;
+			/**
+			 * Format: date-time
+			 * @description Only on `403 company_choice_required` of the login: UTC expiry of `company_choice_token`.
+			 */
+			expires_at?: string;
+			/** @description Only on `403 company_choice_required` of the login: the companies the person may sign in to now (at least two), by name (case-insensitive). */
+			companies?: components['schemas']['CompanyOptionDto'][];
 			/** @description Field-level errors (RFC 9457 §3.1 extension). Key = JSON field name; value = list of error strings. */
 			errors?: {
 				[key: string]: string[];
@@ -32927,6 +33569,46 @@ export interface components {
 			 */
 			must_change_password: boolean;
 		};
+		/** @description One company a person may sign in to (ADR 0079). */
+		CompanyOptionDto: {
+			/**
+			 * Format: uuid
+			 * @description Send it as `membership_id` to `POST /api/v1/auth/login/company` or `POST /api/v1/auth/company-switches`.
+			 */
+			membership_id: string;
+			/** Format: uuid */
+			tenant_id: string;
+			/** @description The company's display name. */
+			company_name: string;
+		};
+		/** @description The `403 company_choice_required` body of the login (ADR 0079) — `ErrorResponse` with its three company-choice extensions present. */
+		CompanyChoiceRequiredProblem: components['schemas']['ErrorResponse'] & Record<string, never>;
+		CompanyChoiceListRequest: {
+			company_choice_token: string;
+		};
+		CompanyChoiceListResponse: {
+			/** @description The offered companies still open, by name (case-insensitive); may be empty. */
+			companies: components['schemas']['CompanyOptionDto'][];
+			/**
+			 * Format: date-time
+			 * @description UTC expiry of the token.
+			 */
+			expires_at: string;
+		};
+		CompanyChoiceRequest: {
+			company_choice_token: string;
+			/** Format: uuid */
+			membership_id: string;
+			/** @description Optional. When empty, derived from User-Agent → RemoteAddr → "Unknown device". */
+			device_label?: string;
+		};
+		SwitchCompanyRequest: {
+			/**
+			 * Format: uuid
+			 * @description An Active membership of the caller in another company: `membership_id` of an entry of `companies` in the capabilities.
+			 */
+			membership_id: string;
+		};
 		RefreshRequest: {
 			refresh_token: string;
 		};
@@ -32949,6 +33631,16 @@ export interface components {
 			temporary_password: string;
 			/** @description Always true. */
 			must_change_password: boolean;
+		};
+		/**
+		 * @description A reactivation (ADR 0078, 0079). `temporary_password` is shown ONCE (never stored in clear,
+		 *     logged or replayed) and must be changed at the next sign-in; it is absent when
+		 *     `person_existed`: the person is active in another company and keeps their login.
+		 */
+		ReactivateUserResponse: {
+			/** Format: password */
+			temporary_password?: string;
+			person_existed: boolean;
 		};
 		ChangeUserEmailRequest: {
 			/** Format: email */
@@ -33075,6 +33767,15 @@ export interface components {
 			 */
 			tier: 'owner' | 'admin' | 'manager' | 'team_lead' | 'user';
 			password_policy: components['schemas']['PasswordRulesDto'];
+			/**
+			 * @description ADR 0079. Every company the person may sign in to now (an Active membership in a company whose
+			 *     members may sign in), the current one included, in name order (case-insensitive): the choices
+			 *     of `POST /api/v1/auth/company-switches` (the current one, whose `membership_id` is the
+			 *     capabilities' own, is refused there as `already_current`). Read fresh, never cached.
+			 *     Always `[]` for an impersonation session, and `[]` when the list cannot be read (the
+			 *     failure is logged).
+			 */
+			companies: components['schemas']['CompanyOptionDto'][];
 			impersonation?: components['schemas']['ImpersonationContextDto'];
 		};
 		/**
@@ -33158,6 +33859,8 @@ export interface components {
 			person_id: string;
 			/** Format: uuid */
 			membership_id: string;
+			/** @description The owner is a person active in another company, who owns the new company with the login they have; `admin_password` was not set (ADR 0079). */
+			person_existed: boolean;
 		};
 		TenantDto: {
 			/** Format: uuid */
@@ -33305,8 +34008,11 @@ export interface components {
 			email: string;
 			first_name: string;
 			last_name: string;
-			/** @enum {string} */
-			status: 'active' | 'inactive';
+			/**
+			 * @description ADR 0079: active; inactive = switched off, still with the company; left = an ex-employee, their work handed over.
+			 * @enum {string}
+			 */
+			status: 'active' | 'inactive' | 'left';
 			designation?: string;
 			department?: string;
 			status_message?: string;
@@ -33348,6 +34054,11 @@ export interface components {
 			membership_id: string;
 			display_name: string;
 			designation?: string;
+			/**
+			 * @description Inactive = switched off, still with the company. A member who left is never offered.
+			 * @enum {string}
+			 */
+			status: 'active' | 'inactive';
 		};
 		ListUsersResponse: {
 			users: components['schemas']['UserDto'][];
@@ -33356,7 +34067,10 @@ export interface components {
 			/** @description First page only (no cursor). The whole tenant's members per status, whatever `status` filter is in use. */
 			status_counts?: {
 				active: number;
+				/** @description Switched off, still with the company */
 				inactive: number;
+				/** @description Members who left the company */
+				left: number;
 			};
 		};
 		CreateUserRequest: {
@@ -33385,6 +34099,7 @@ export interface components {
 		 *     gets `201` with only `{ "id": "<membership id>" }`.
 		 */
 		CreateUserResponse: components['schemas']['UserDto'] & {
+			/** @description The person is active in another company and keeps their login; the request's password was not set (ADR 0079) */
 			person_existed: boolean;
 		};
 		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
@@ -33396,7 +34111,46 @@ export interface components {
 			/** @description Trimmed, then at most 280 bytes of UTF-8; longer is 422 `user_invalid` with `errors{status_message: ["too_long"]}`. */
 			status_message: string;
 		};
-		DeactivateUserRequest: {
+		SwitchOffUserRequest: {
+			/** @description Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
+			reason: string;
+		};
+		/** @description Exactly one of `membership_ids` or `all_inactive`. */
+		ActivateUsersRequest: {
+			membership_ids?: string[] | null;
+			/** @default false */
+			all_inactive: boolean;
+			/** @description Optional. Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
+			reason?: string;
+		};
+		ActivateUsersResponse: {
+			activated: components['schemas']['ActivatedUserDto'][];
+			/** @description Named members not activated (never filled by `all_inactive`) */
+			skipped: components['schemas']['SkippedUserDto'][];
+			/** @description Switched-off members the caller may activate that this call did not take (`all_inactive`; 0 for named ids) */
+			remaining: number;
+			/** @description Switched-off members the caller may not activate (`all_inactive`; 0 for named ids); never in `remaining` */
+			not_allowed: number;
+		};
+		ActivatedUserDto: {
+			/** Format: uuid */
+			membership_id: string;
+			/** @description The person's first and last name */
+			name: string;
+			/** Format: email */
+			email: string;
+			/** @description Shown once; absent when `person_existed`. Must be changed at the next sign-in */
+			temporary_password?: string;
+			/** @description The person is active in another company and keeps their login */
+			person_existed: boolean;
+		};
+		SkippedUserDto: {
+			/** Format: uuid */
+			membership_id: string;
+			/** @enum {string} */
+			code: 'not_inactive' | 'left' | 'not_found' | 'insufficient_rank' | 'forbidden' | 'changed';
+		};
+		MarkUserLeftRequest: {
 			/** @description Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
 			reason: string;
 			handover?: components['schemas']['HandoverRequestDto'];
@@ -33522,8 +34276,11 @@ export interface components {
 				id: string;
 				/** @description First name, a space, last name */
 				display_name: string;
-				/** @description False for a member who has left; their name still resolves */
-				is_active: boolean;
+				/**
+				 * @description Whatever the status, the name still resolves
+				 * @enum {string}
+				 */
+				status: 'active' | 'inactive' | 'left';
 			}[];
 		};
 		ListReportingHistoryResponse: {
@@ -37997,9 +38754,10 @@ export interface components {
 		 *     runs in front of the whole API, and its key map is capped (a new client is refused while
 		 *     the cap is full). The bucket is the client address (the end client the BFF forwards in
 		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Tenant
-		 *     registration also carries its own tighter per-client limit. The two anonymous credential
-		 *     operations are the exception (owner decision 2026-11-29): login is limited per PERSON and
-		 *     refresh per SESSION, from every address together, and the global per-client limiter skips
+		 *     registration also carries its own tighter per-client limit. The anonymous credential
+		 *     operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+		 *     refresh per SESSION, and the company choice (`/auth/login/companies`, `/auth/login/company`,
+		 *     ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 		 *     them (see those operations). change-password is limited per PERSON too (5 per minute,
 		 *     burst 5, whichever address the requests come from), and an admin's password reset per
 		 *     ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).

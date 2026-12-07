@@ -40,6 +40,27 @@ export function passwordErrorKey(
 }
 
 /**
+ * Go's "the password was right, but this sign-in is off" answers (403; leadkart-go
+ * internal/identity/ports/http.go handleLogin; BFF_API_CHANGES 4p A-2): the company's two and the
+ * person's own (deactivated or globally suspended), each with its sentence. Sign-in's own lines: never
+ * the operator-scope `errors.code.tenant_not_active` ("This tenant is not active. Changes are disabled.").
+ * The company choice and the switch (ADR 0079) answer the same 403s as the login, so both actions read them here.
+ */
+const SIGN_IN_REFUSAL_KEYS: ReadonlyMap<string, string> = new Map([
+	['tenant_suspended', 'auth.errors.tenantSuspended'],
+	['tenant_not_active', 'auth.errors.tenantNotActive'],
+	['account_suspended', 'auth.errors.accountSuspended'],
+	// ADR 0078: the right password, but a temporary one an admin set that outlived its 24 hours. A line on the
+	// form (ask the admin to reset it again), not a suspended screen (SigninForm shows only the three above as one).
+	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
+]);
+
+/** The sentence of one of Go's after-the-password 403 codes, or undefined for any other code. */
+export function signInRefusalKey(code: string | undefined): string | undefined {
+	return code === undefined ? undefined : SIGN_IN_REFUSAL_KEYS.get(code);
+}
+
+/**
  * The i18n key for a failed pre-auth / credential field, by what the schema objected to. The same
  * table serves the sign-in field, so "email too long" is worded once.
  */

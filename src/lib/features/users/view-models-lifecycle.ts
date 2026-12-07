@@ -6,13 +6,13 @@ import type { MemberName, ReportingChange } from './schemas';
 import { displayName } from '#lib/utils/person-name.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 
-/** The ids in Go's `manager=inactive` answer, built once so a row's flag is a lookup, not a scan. */
+/** The ids in Go's `manager=left` answer, built once so a row's flag is a lookup, not a scan. */
 export function stuckIdsOf(stuck: ReadonlyArray<UserDto>): Set<string> {
 	return new Set(stuck.map((u) => u.membership_id));
 }
 
-/** L8's flag: the member is in Go's `manager=inactive` answer ("reports to an inactive manager"). */
-export function reportsToInactiveManagerIn(user: UserDto, stuckIds: ReadonlySet<string>): boolean {
+/** L8's flag: the member is in Go's `manager=left` answer ("reports to a manager who has left"). */
+export function reportsToLeaverIn(user: UserDto, stuckIds: ReadonlySet<string>): boolean {
 	return stuckIds.has(user.membership_id);
 }
 
@@ -24,17 +24,25 @@ export function attributionName(
 	if (!membershipId) return 'Unknown member';
 	const n = names.get(membershipId);
 	if (!n) return 'Unknown member';
-	return n.is_active ? n.display_name : `${n.display_name} (left)`;
+	return n.status === 'left' ? `${n.display_name} (left)` : n.display_name;
 }
 
-/** Every member as a pick-list row, a member who has left read "(left)": the "who did it" filter of an audit trail. */
+/**
+ * Every member as a pick-list row: a member who has left reads "(left)", a switched-off one "· Inactive" (as the
+ * assignee picker says it). The "who did it" filter of an audit trail, the manager and transfer pickers.
+ */
 export function memberFilterOptions(
 	roster: ReadonlyArray<UserDto>
 ): Array<{ value: string; label: string }> {
 	return roster.map((u) => ({
 		value: u.membership_id,
-		label: u.status === 'inactive' ? `${displayName(u)} (left)` : displayName(u)
+		label: memberLabel(u)
 	}));
+}
+
+function memberLabel(u: UserDto): string {
+	if (u.status === 'left') return `${displayName(u)} (left)`;
+	return u.status === 'inactive' ? `${displayName(u)} · Inactive` : displayName(u);
 }
 
 export interface HistoryEntry {
@@ -95,11 +103,12 @@ export function historyEntry(
 }
 
 /**
- * Who a leaver's reports may move under: any ACTIVE member but the leaver (Go decides each report). A predicate over
- * the directory search's hits (the transfer picker's `keep`), never over a whole roster.
+ * Who a leaver's reports may move under: any member still with the company (active or switched off) but the leaver
+ * (Go decides each report; only a member who has left is refused). A predicate over the directory search's hits (the
+ * transfer picker's `keep`), never over a whole roster.
  */
 export function isTransferTarget(leaver: UserDto): (member: UserDto) => boolean {
-	return (u) => u.membership_id !== leaver.membership_id && u.status === 'active';
+	return (u) => u.membership_id !== leaver.membership_id && u.status !== 'left';
 }
 
 /** Why a report stayed where it was, by Go's `skipped[].code`. */

@@ -86,7 +86,7 @@ function open() {
 		open: true,
 		onOpenChange: vi.fn(),
 		user: REPORT,
-		currentManager: { display_name: 'Boss Test', is_active: true },
+		currentManager: { display_name: 'Boss Test', status: 'active' },
 		roleList: [SENIOR, JUNIOR] as never
 	});
 	component = mount(ManagerSelectorDrawer, { target, props });

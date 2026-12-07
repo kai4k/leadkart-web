@@ -64,3 +64,19 @@ export function createFocusReturn(): FocusReturn {
 		}
 	};
 }
+
+/**
+ * An `onCloseAutoFocus` for a surface whose opener is gone (a sheet that closed before its result opened, an action
+ * the result removed): focus goes to the first of `targets` still in the page, so it never falls to `<body>`
+ * (WCAG 2.4.3). None there: the default runs.
+ */
+export function focusOnClose(
+	targets: () => ReadonlyArray<HTMLElement | null | undefined>
+): FocusHook {
+	return (event) => {
+		const target = targets().find((el) => el?.isConnected);
+		if (!target) return;
+		event.preventDefault();
+		target.focus({ preventScroll: true });
+	};
+}

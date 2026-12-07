@@ -15,6 +15,7 @@ const h = vi.hoisted(() => ({
 	roles: [] as unknown[],
 	rosterAsked: false,
 	reactivate: vi.fn(),
+	activate: vi.fn(),
 	// the caller: their own membership, rank, (when impersonating) the impersonation context, and Go's super-user flag
 	me: { membershipId: '', rank: 5, impersonating: false, superUser: false }
 }));
@@ -58,6 +59,7 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		mutateAsync: h.reactivate,
 		reset: vi.fn()
 	}),
+	activateMembersMutation: () => ({ mutateAsync: h.activate, reset: vi.fn() }),
 	removeManagerMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	retryHandoverMutation: () => ({ isPending: false, mutate: vi.fn() })
 }));
@@ -73,10 +75,12 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
-	const { userStatus, displayName } = await import('#lib/features/auth/view-models.ts');
+	const { userStatus, USER_STATUS_OPTIONS, displayName } =
+		await import('#lib/features/auth/view-models.ts');
 	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
 	return {
 		userStatus,
+		USER_STATUS_OPTIONS,
 		displayName,
 		ACTION,
 		isBelowAdminTier,
@@ -98,7 +102,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 const empty = vi.hoisted(() => async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-vi.mock('#lib/features/users/components/DeactivateUserDialog.svelte', empty);
+vi.mock('#lib/features/users/components/MarkAsLeftDialog.svelte', empty);
 vi.mock('#lib/features/users/components/ManagerSelectorDrawer.svelte', empty);
 vi.mock('#lib/features/users/components/PermissionOverridesPanel.svelte', empty);
 vi.mock('#lib/features/users/components/ReportingHistory.svelte', empty);
@@ -109,7 +113,11 @@ import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
 import { fake, fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
-import { TemporaryPasswordResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	ActivateUsersResponse,
+	ActivatedUserDto,
+	TemporaryPasswordResponse
+} from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (over: Record<string, unknown> = {}) =>
@@ -180,17 +188,17 @@ describe('MemberDetail', () => {
 	});
 
 	it('a caller who may only read sees no footer bar at all (RW3-M1)', async () => {
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		await open();
 		expect(footer()).toBeNull();
 	});
 
-	it('offers Deactivate to an active member only with its permission', async () => {
+	it('offers Mark as left to an active member only with its permission', async () => {
 		await open();
-		expect(buttons()).not.toContain('Deactivate');
+		expect(buttons()).not.toContain('Mark as left');
 		h.held = [...ACTION.userDeactivate];
 		await open();
-		expect(buttons()).toContain('Deactivate');
+		expect(buttons()).toContain('Mark as left');
 	});
 
 	// ADR 0078: an admin changes a sign-in email or resets a password; Go decides rank and company per target
@@ -215,7 +223,7 @@ describe('MemberDetail', () => {
 			await open();
 			expect(offered()).toEqual([]);
 			h.me.membershipId = U(99);
-			h.member = member({ status: 'inactive' });
+			h.member = member({ status: 'left' });
 			await open();
 			expect(offered()).toEqual([]);
 		});
@@ -258,7 +266,7 @@ describe('MemberDetail', () => {
 	// tier, `users.update`, strictly above the member, never an owner or super-admin) plus `users.reactivate`
 	describe('reactivation', () => {
 		const leaver = (over: Record<string, unknown> = {}) =>
-			(h.member = member({ status: 'inactive', ...over }));
+			(h.member = member({ status: 'left', ...over }));
 		const role = (id: string, over: Record<string, unknown>) =>
 			fakeRole({ id, is_super_admin: false, ...over });
 		const R = (n: number) => `00000000-0000-4000-8000-00000000020${n}`;
@@ -347,7 +355,7 @@ describe('MemberDetail', () => {
 			});
 		});
 
-		// review N2: "Show inactive members" lands here for a person this caller may not bring back; the pane says why
+		// review N2: "Find them in Team" lands here for a person this caller may not bring back; the pane says why
 		// with the line Go's refusal would have said, and nothing when Reactivate is offered or not the caller's at all
 		describe('why Reactivate is not offered', () => {
 			const why = () =>
@@ -419,12 +427,123 @@ describe('MemberDetail', () => {
 		});
 	});
 
+	// ADR 0079: a switched-off member is activated like a bulk activation of one; the result shows the password once
+	it('Activate on a switched-off member activates them and shows the password once', async () => {
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+		h.activate.mockResolvedValue(
+			fake(ActivateUsersResponse, {
+				activated: [
+					fake(ActivatedUserDto, {
+						membership_id: U(1),
+						name: 'Ravi Kumar',
+						temporary_password: 'Tmp-Activate-Value-1',
+						person_existed: false
+					})
+				],
+				skipped: [],
+				remaining: 0,
+				not_allowed: 0
+			})
+		);
+		await open();
+		const activate = [...document.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Activate'
+		)!;
+		expect(activate.disabled).toBe(false);
+		activate.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
+				'Tmp-Activate-Value-1'
+			);
+		});
+		expect(document.body.textContent).toContain('1 member activated');
+		expect(h.activate).toHaveBeenCalledExactlyOnceWith({
+			membership_ids: [U(1)],
+			all_inactive: false
+		});
+	});
+
+	// review I-2: a second click while the lazy chunk loads must not start a second activation (a second POST whose
+	// answer would replace the first, losing the password the first call issued)
+	it('a double-click on Activate while its chunk loads makes one call and shows its password', async () => {
+		h.activate.mockReset();
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+		h.activate.mockResolvedValue(
+			fake(ActivateUsersResponse, {
+				activated: [
+					fake(ActivatedUserDto, {
+						membership_id: U(1),
+						temporary_password: 'Tmp-Double-Click-1',
+						person_existed: false
+					})
+				],
+				skipped: [],
+				remaining: 0,
+				not_allowed: 0
+			})
+		);
+		await open();
+		const activate = () =>
+			[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Activate')!;
+		activate().click();
+		flushSync();
+		// busy from the first click, while the chunk is still on its way
+		expect(activate().getAttribute('aria-busy')).toBe('true');
+		activate().click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
+				'Tmp-Double-Click-1'
+			);
+		});
+		expect(h.activate).toHaveBeenCalledOnce();
+	});
+
+	// review M-1: the Activate button is gone once the member is active, so focus goes to the pane's heading
+	it('closing the activation result puts focus on the pane heading, never the body', async () => {
+		h.activate.mockReset();
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+		h.activate.mockResolvedValue(
+			fake(ActivateUsersResponse, {
+				activated: [fake(ActivatedUserDto, { membership_id: U(1), person_existed: true })],
+				skipped: [],
+				remaining: 0,
+				not_allowed: 0
+			})
+		);
+		await open();
+		[...document.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === 'Activate')!
+			.click();
+		const done = await vi.waitFor(() => {
+			flushSync();
+			const b = [...document.querySelectorAll('[role="dialog"] button')].find(
+				(x) => x.textContent?.trim() === 'Done'
+			);
+			expect(b).toBeDefined();
+			return b as HTMLButtonElement;
+		});
+		// in the app the member is read again as active and the footer's Activate goes: focus lands on the heading
+		// whatever the footer holds by then
+		done.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[role="dialog"]')).toBeNull();
+			expect(document.activeElement?.tagName).toBe('H2');
+			expect(document.activeElement?.textContent?.trim()).toBe('Ravi Kumar');
+		});
+	});
+
 	it('the Hand over tab: a leaver, in the own app, for a caller who may hand work over', async () => {
 		const handoverPerms = [...ACTION.leadAssign, ...ACTION.leadRead];
 		h.held = handoverPerms;
 		await open();
 		expect(tab('Hand over work')).toBeUndefined();
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		await open({ scope: 'operator' });
 		expect(tab('Hand over work')).toBeUndefined();
 		await open({ handover: undefined });
@@ -440,7 +559,7 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
 		const handover = (status: 'running' | 'needs_owner' | 'needs_attention') =>
 			member({
-				status: 'inactive',
+				status: 'left',
 				handover: fakeUserHandover({
 					id: '44444444-4444-4444-8444-444444444444',
 					status,
@@ -460,7 +579,7 @@ describe('MemberDetail', () => {
 
 	it('a leaver’s work is read only once Hand over work is opened, not on every look at them', async () => {
 		// the panels read the leaver's leads and tasks (two lists, two summaries): a closed tab draws nothing
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
 		await open();
 		expect(document.body.textContent).not.toContain('handover panels');
@@ -471,7 +590,7 @@ describe('MemberDetail', () => {
 	});
 
 	it('"Move reports" only for a leaver with reports, to a caller who may update', async () => {
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		h.held = [...ACTION.userUpdate];
 		await open();
 		expect(buttons()).not.toContain('Move reports');
@@ -494,7 +613,7 @@ describe('MemberDetail', () => {
 	});
 
 	it('the Hand over tab going away (the member reactivated) shows Profile, never a blank pane (RW3-M1)', async () => {
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
 		const { reactiveProps } = await import('../helpers/reactive-props.svelte.ts');
 		const store = reactiveProps({ member: h.member });

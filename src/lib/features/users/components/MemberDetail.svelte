@@ -2,9 +2,10 @@
 	/**
 	 * One member, in the detail pane: who they are, who they report to, their roles and permission overrides,
 	 * their direct reports and the history of their reporting line. The footer carries what the caller may do to
-	 * the member: deactivate; for a leaver, hand over their work (its own tab here, never a page of its own: a
-	 * member's identifier is not in the URL), move their reports, or reactivate (nobody is deleted). Each action
-	 * shows when its Go permission is held; Go's per-target refusal (`insufficient_rank`,
+	 * the member, per state (`memberActions`, ADR 0079): switch off or mark as left; activate a switched-off
+	 * member; for a leaver, reactivate, hand over their work (its own tab here, never a page of its own: a member's
+	 * identifier is not in the URL) or move their reports (nobody is deleted). Each action shows when its Go
+	 * permission is held; Go's per-target refusal (`insufficient_rank`,
 	 * `self_modification_forbidden`) is said by the dialog that asked.
 	 */
 	import type { Snippet } from 'svelte';
@@ -19,20 +20,23 @@
 		DescriptionList,
 		EmptyState,
 		Skeleton,
+		StatusPill,
 		Tabs,
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
-	import { displayName, session, userStatus } from '#lib/features/auth/index.ts';
+	import { displayName, session, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import {
 		AccountRecoveryActions,
 		loadResetPasswordDialog
 	} from '#lib/features/account-recovery/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
+		activateMembersMutation,
 		directReportsQuery,
 		memberNamesQuery,
 		memberRecovery,
@@ -41,19 +45,31 @@
 		retryHandoverMutation,
 		userDetailQuery
 	} from '../queries';
+	import type { Activation } from '../activation.svelte.ts';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
-	import { mayRecover, reactivateRefusal, userRoleBadges } from '../view-models';
+	import {
+		memberActions,
+		mayRecover,
+		reactivateRefusal,
+		userRoleBadges,
+		type MemberActionKey
+	} from '../view-models';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
-	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
+	import MarkAsLeftDialog from './MarkAsLeftDialog.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
 	import PermissionOverridesPanel from './PermissionOverridesPanel.svelte';
 	import ReportingHistory from './ReportingHistory.svelte';
 	import RoleAssignmentDrawer from './RoleAssignmentDrawer.svelte';
 	import TransferReportsDialog from './TransferReportsDialog.svelte';
+
+	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
+	// the activation and its one-time result come in one lazy chunk, fetched on the first Activate
+	const loadActivationResultDialog = () =>
+		import('../activation-surfaces').then((m) => ({ default: m.ActivationResultDialog }));
 
 	type Props = {
 		id: string;
@@ -66,7 +82,7 @@
 		 * this feature, so it cannot import their panels. Without it the member has no handover tab.
 		 */
 		handover?: Snippet<[MemberHandover]>;
-		/** What the member holds today (lead and task counts), drawn into the deactivate dialog's tray. */
+		/** What the member holds today (lead and task counts), drawn into the mark-as-left dialog's tray. */
 		holdings?: Snippet<[MemberHandover]>;
 	};
 	let { id, onOpen, scope = 'own', handover, holdings }: Props = $props();
@@ -80,6 +96,26 @@
 	const roles = $derived(rolesQuery.data?.roles ?? []);
 	const reactivate = reactivateUserMutation();
 	const removeManager = removeManagerMutation();
+	// a switched-off member is brought back as an activation of one (ADR 0079): the result shows the password once
+	const activateMutation = activateMembersMutation();
+	let activation = $state.raw<Activation | null>(null);
+	// the chunk's promise is kept before anything is awaited, so a second click while it loads waits on the same one
+	// activation (whose run refuses a second start) instead of making its own (review I-2)
+	let pending = $state.raw<Promise<Activation> | null>(null);
+	// the pane's heading: where focus goes when the result closes (the member is active by then, Activate is gone)
+	let paneHeading = $state<HTMLElement | null>(null);
+	async function activate() {
+		pending ??= import('../activation-surfaces').then(
+			(m) => m.createActivation(activateMutation),
+			(err: unknown) => {
+				// a chunk that failed to load is asked for again on the next click, never left busy
+				pending = null;
+				throw err;
+			}
+		);
+		activation = await pending;
+		await activation.selected([id]);
+	}
 
 	const user = $derived(detail.data ?? null);
 	const manager = memberNamesQuery(() => (user?.reports_to ? [user.reports_to] : []));
@@ -109,10 +145,10 @@
 	 * a leaver the caller may bring back (ADR 0078, re-review 2: reactivation issues a fresh temporary password, so it is
 	 * the reset's authority). `mayReactivateIn` is who may reactivate in this company at all; `reactivateRefusal` is
 	 * Go's per-target rule (`MayReturnMember`): undefined = not this caller's to do, null = offered, a code = what Go
-	 * would refuse with, said in the pane (the Add member sheet's "Show inactive members" can land here).
+	 * would refuse with, said in the pane (the Add member sheet's "Find them in Team" can land here).
 	 */
 	const reactivation = $derived(
-		user?.status === 'inactive' && may.mayReactivateIn(scope)
+		user?.status === 'left' && may.mayReactivateIn(scope)
 			? reactivateRefusal(user, roles, {
 					scope,
 					callerRank: session.capabilities?.rank ?? Number.POSITIVE_INFINITY,
@@ -124,7 +160,8 @@
 	const canReactivate = $derived(reactivation === null);
 	const reactivateRefusalLine = $derived(reactivation ? codeCopy(reactivation) : undefined);
 
-	let deactivating = $state(false);
+	let leaving = $state(false);
+	let switchingOff = $state(false);
 	let reactivating = $state(false);
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
@@ -138,9 +175,7 @@
 	);
 
 	// a leaver's reports wait for someone to move them: only a caller who may do it is offered it
-	const canMoveReports = $derived(
-		may.update && user?.status === 'inactive' && reportList.length > 0
-	);
+	const canMoveReports = $derived(may.update && user?.status === 'left' && reportList.length > 0);
 
 	function facts(member: NonNullable<typeof user>): DescriptionItem[] {
 		return [
@@ -162,19 +197,52 @@
 		handover !== undefined &&
 			may.handover &&
 			scope === 'own' &&
-			user?.status === 'inactive' &&
+			user?.status === 'left' &&
 			user.handover?.status !== 'done' &&
 			!handoverMoving(user.handover?.status)
 	);
 	// the tab shown: the hand-over tab goes with its offer (a reactivated member is back on Profile)
 	const shownTab = $derived(tab === 'work' && !canHandOver ? 'profile' : tab);
 
+	/** the footer per state; each flag is the caller's permission (and Go's offer for a leaver), the rest is the view model's */
+	function footerActions(member: NonNullable<typeof user>) {
+		return memberActions(
+			member,
+			{
+				switchOff: may.switchOff,
+				markAsLeft: may.deactivate,
+				activate: may.activateIn(scope),
+				reactivate: canReactivate,
+				handOver: canHandOver,
+				moveReports: canMoveReports
+			},
+			scope
+		);
+	}
 	/** the footer is drawn only when it offers something (a caller who may only read gets no empty bar) */
 	function hasActions(member: NonNullable<typeof user>): boolean {
-		return member.status === 'active'
-			? may.deactivate || canRecover
-			: canHandOver || canMoveReports || canReactivate;
+		return footerActions(member).length > 0 || (member.status === 'active' && canRecover);
 	}
+
+	/** what each action does and how it is drawn: keyed config, no switch on the action */
+	const ACTION_VIEW: Record<
+		MemberActionKey,
+		{ icon?: typeof Inbox; run: () => void; loading?: boolean }
+	> = {
+		'switch-off': { run: () => (switchingOff = true) },
+		activate: {
+			icon: UserPlus,
+			run: () => void activate(),
+			get loading() {
+				// busy from the first click: while the chunk loads, then while the call runs
+				return activation ? activation.running : pending !== null;
+			}
+		},
+		'mark-as-left': { run: () => (leaving = true) },
+		reactivate: { icon: UserPlus, run: () => (reactivating = true) },
+		'hand-over': { icon: Inbox, run: () => (tab = 'work') },
+		'move-reports': { icon: Users, run: () => (transferring = true) }
+	};
 </script>
 
 <QueryState
@@ -184,12 +252,15 @@
 	skeleton={detailSkeleton}
 >
 	{#snippet children(member)}
-		{@const status = userStatus(member.status)}
-		<DetailPane testId="member-detail" footer={hasActions(member) ? actions : undefined}>
+		<DetailPane
+			testId="member-detail"
+			footer={hasActions(member) ? actions : undefined}
+			bind:heading={paneHeading}
+		>
 			{#snippet leading()}<Avatar initials={initials(displayName(member))} />{/snippet}
 			{#snippet title()}{displayName(member)}{/snippet}
 			{#snippet meta()}{member.email}{/snippet}
-			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+			{#snippet badge()}<StatusPill value={member.status} options={USER_STATUS_OPTIONS} />{/snippet}
 
 			<Tabs.Root bind:value={() => shownTab, (next) => (tab = next as typeof tab)}>
 				<Tabs.List>
@@ -316,14 +387,14 @@
 							{:else}
 								<ul class="m-0 flex list-none flex-col p-0">
 									{#each reportList as report (report.membership_id)}
-										{@const rs = userStatus(report.status)}
 										<li>
 											<ListRow onclick={() => onOpen(report.membership_id)}>
 												{#snippet title()}{displayName(report)}{/snippet}
 												{#snippet sub()}{report.designation || report.email}{/snippet}
-												{#snippet amount()}<Badge variant={rs.variant} size="sm">
-														{rs.label}
-													</Badge>{/snippet}
+												{#snippet amount()}<StatusPill
+														value={report.status}
+														options={USER_STATUS_OPTIONS}
+													/>{/snippet}
 											</ListRow>
 										</li>
 									{/each}
@@ -356,39 +427,21 @@
 		</DetailPane>
 
 		{#snippet actions()}
-			{#if member.status === 'active'}
-				{#if canRecover}
-					<AccountRecoveryActions
-						id={member.membership_id}
-						name={displayName(member)}
-						email={member.email}
-						target={memberRecovery}
-					/>
-				{/if}
-				{#if may.deactivate}
-					<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
-				{/if}
-			{:else}
-				{#if canHandOver || canMoveReports}
-					<span class="flex flex-wrap gap-2">
-						{#if canHandOver}
-							<Button variant="secondary" onclick={() => (tab = 'work')}>
-								<Icon icon={Inbox} size="sm" /> Hand over work
-							</Button>
-						{/if}
-						{#if canMoveReports}
-							<Button variant="secondary" onclick={() => (transferring = true)}>
-								<Icon icon={Users} size="sm" /> Move reports
-							</Button>
-						{/if}
-					</span>
-				{/if}
-				{#if canReactivate}
-					<Button onclick={() => (reactivating = true)}>
-						<Icon icon={UserPlus} size="sm" /> Reactivate
-					</Button>
-				{/if}
+			{#if member.status === 'active' && canRecover}
+				<AccountRecoveryActions
+					id={member.membership_id}
+					name={displayName(member)}
+					email={member.email}
+					target={memberRecovery}
+				/>
 			{/if}
+			{#each footerActions(member) as action (action.key)}
+				{@const view = ACTION_VIEW[action.key]}
+				<Button variant={action.variant} loading={view.loading} onclick={view.run}>
+					{#if view.icon}<Icon icon={view.icon} size="sm" />{/if}
+					{action.label}
+				</Button>
+			{/each}
 		{/snippet}
 
 		<!-- outside the footer: the member turns active the moment it is read again, and the shown password stays -->
@@ -404,15 +457,35 @@
 				mutation: reactivate
 			}}
 		/>
-		<DeactivateUserDialog
-			bind:open={deactivating}
+		{#if activation}
+			<LazyComponent
+				load={loadActivationResultDialog}
+				when={activation.done}
+				props={{
+					activation,
+					nameOf: () => displayName(member),
+					onCloseAutoFocus: focusOnClose(() => [paneHeading])
+				}}
+			/>
+		{/if}
+		<LazyComponent
+			load={loadSwitchOffDialog}
+			when={switchingOff}
+			props={{
+				open: switchingOff,
+				onOpenChange: (o: boolean) => (switchingOff = o),
+				user: member
+			}}
+		/>
+		<MarkAsLeftDialog
+			bind:open={leaving}
 			user={member}
 			{holdings}
 			mayReadLeads={may.handoverLeads}
 			mayReadTasks={may.handoverTasks}
-			onOpenChange={(o) => (deactivating = o)}
-			onDeactivated={() => {
-				// L8: offered, never required: the deactivation is done and was not held up by it
+			onOpenChange={(o) => (leaving = o)}
+			onLeft={() => {
+				// L8: offered, never required: the departure is done and was not held up by it
 				if (may.update && reportList.length > 0) transferring = true;
 			}}
 		/>

@@ -232,7 +232,7 @@ test.describe('Stock: a medicine', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', is_active: true }] }
+				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', status: 'active' }] }
 			}
 		]);
 		await open(page, `/inventory/medicines/${stockId(P1)}`);
@@ -257,7 +257,7 @@ test.describe('Stock: a medicine', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', is_active: true }] }
+				body: { names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', status: 'active' }] }
 			}
 		]);
 		await open(page, `/inventory/medicines/${stockId(P1)}`);

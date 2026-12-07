@@ -21,7 +21,7 @@ describe('orgLevelParams: what one level of the org tree asks Go', () => {
 	it('the leavers level is the active members whose manager has left (Go decides who has)', () => {
 		expect(orgLevelParams({ kind: 'leavers' })).toEqual({
 			status: 'active',
-			filters: { manager: 'inactive' }
+			filters: { manager: 'left' }
 		});
 	});
 });

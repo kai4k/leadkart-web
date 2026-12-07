@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { CapabilityRoleDto } from './CapabilityRoleDto';
+import { CompanyOptionDto } from './CompanyOptionDto';
 import { ImpersonationContextDto } from './ImpersonationContextDto';
 import { PasswordRulesDto } from './PasswordRulesDto';
 
@@ -27,6 +28,7 @@ export const CapabilitiesDto = /*#__PURE__*/ z
 		rank: z.number().int().gte(0).lte(99),
 		tier: z.enum(['owner', 'admin', 'manager', 'team_lead', 'user']),
 		password_policy: PasswordRulesDto,
+		companies: z.array(CompanyOptionDto),
 		impersonation: ImpersonationContextDto.optional()
 	})
 	.passthrough();

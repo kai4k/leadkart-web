@@ -58,8 +58,18 @@ export function buildUpstreamUrl(base: string, path: string, search: string): UR
 	return url;
 }
 
-/** Endpoints whose whole purpose is to return tokens. The browser can never reach them through the /api proxy (it refuses these paths); only the BFF's own routes and actions call them, via goAuthFetch. */
-const TOKEN_ENDPOINTS = new Set(['v1/auth/login', 'v1/auth/refresh']);
+/**
+ * Endpoints whose whole purpose is to return tokens. The browser can never reach them through the /api proxy (it
+ * refuses these paths); only the BFF's own routes and actions call them (via goAuthFetch, and the company switch via
+ * goFetch). ADR 0079: the company choice after the password (its list reads the choice token) and the switch.
+ */
+const TOKEN_ENDPOINTS = new Set([
+	'v1/auth/login',
+	'v1/auth/refresh',
+	'v1/auth/login/companies',
+	'v1/auth/login/company',
+	'v1/auth/company-switches'
+]);
 export function isTokenEndpoint(path: string): boolean {
 	return TOKEN_ENDPOINTS.has(path);
 }

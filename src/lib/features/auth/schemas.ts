@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import { CapabilitiesDto } from '#lib/api/generated/contract/capabilities.ts';
-import { ChangePasswordRequest, LoginRequest } from '#lib/api/generated/contract/auth.ts';
+import {
+	ChangePasswordRequest,
+	CompanyChoiceListResponse,
+	type CompanyOptionDto,
+	ErrorResponse,
+	LoginRequest,
+	SwitchCompanyRequest
+} from '#lib/api/generated/contract/auth.ts';
 import {
 	ListSessionsResponse,
 	RevokeAllSessionsResponse,
@@ -35,6 +42,28 @@ export const loginRequestSchema = LoginRequest.pick({ email: true, password: tru
 	email: lookupEmailField,
 	password: currentPasswordField()
 });
+
+/**
+ * ADR 0079 (BFF_API_CHANGES 5m part 2): the login's `403 company_choice_required` body, with the two extensions the
+ * BFF needs present: Go's opaque choice token and its expiry. The companies it also lists are read again by the picker
+ * (`/v1/auth/login/companies`), so nothing but the token is kept.
+ */
+export const companyChoiceRequiredSchema = ErrorResponse.pick({
+	company_choice_token: true,
+	expires_at: true
+}).required();
+
+/** `POST /v1/auth/login/companies`: the offered companies still open (may be empty) and the token's expiry. */
+export const companyChoiceListSchema = CompanyChoiceListResponse;
+
+/** The picker's one field (the choice and the switch both post it): one of the caller's memberships. */
+export const companyChoiceFormSchema = SwitchCompanyRequest.pick({ membership_id: true });
+
+/** One company the picker offers: what it shows and what it posts, nothing more reaches the page. */
+export type CompanyOption = Pick<
+	z.output<typeof CompanyOptionDto>,
+	'membership_id' | 'company_name'
+>;
 
 /**
  * Change password (authenticated). Length floor mirrors the generated

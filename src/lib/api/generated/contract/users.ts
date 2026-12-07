@@ -4,6 +4,7 @@
  * Every schema the `users` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
+export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { GrantedOverrideDto } from './schema/GrantedOverrideDto';
 export { UserPermissionOverridesDto } from './schema/UserPermissionOverridesDto';
@@ -19,12 +20,18 @@ export { ReportingChangeDto } from './schema/ReportingChangeDto';
 export { ListReportingHistoryResponse } from './schema/ListReportingHistoryResponse';
 export { UpdateUserProfileRequest } from './schema/UpdateUserProfileRequest';
 export { HandoverPreviewDto } from './schema/HandoverPreviewDto';
+export { SwitchOffUserRequest } from './schema/SwitchOffUserRequest';
 export { HandoverRequestDto } from './schema/HandoverRequestDto';
-export { DeactivateUserRequest } from './schema/DeactivateUserRequest';
-export { TemporaryPasswordResponse } from './schema/TemporaryPasswordResponse';
+export { MarkUserLeftRequest } from './schema/MarkUserLeftRequest';
+export { ReactivateUserResponse } from './schema/ReactivateUserResponse';
+export { ActivateUsersRequest } from './schema/ActivateUsersRequest';
+export { ActivatedUserDto } from './schema/ActivatedUserDto';
+export { SkippedUserDto } from './schema/SkippedUserDto';
+export { ActivateUsersResponse } from './schema/ActivateUsersResponse';
 export { AssignUserRoleRequest } from './schema/AssignUserRoleRequest';
 export { ReplaceUserPermissionOverridesRequest } from './schema/ReplaceUserPermissionOverridesRequest';
 export { AssignUserManagerRequest } from './schema/AssignUserManagerRequest';
+export { TemporaryPasswordResponse } from './schema/TemporaryPasswordResponse';
 export { ChangeUserEmailRequest } from './schema/ChangeUserEmailRequest';
 export { TransferReportsRequest } from './schema/TransferReportsRequest';
 export { TransferReportsResponse } from './schema/TransferReportsResponse';

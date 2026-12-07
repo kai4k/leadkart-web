@@ -14,6 +14,6 @@ export const taskHandover: HandoverConfig<BulkReassignResult, WorkItem> = {
 	},
 	useMutation: reassignTasksMutation,
 	// Go bounds the task search by the tasks scope, not the lead one (a task-only manager may not hold leads.assign)
-	usePicker: () => createMemberPicker('task'),
+	usePicker: () => createMemberPicker('task', { activeOnly: true }),
 	summarise: taskReassignSummary
 };

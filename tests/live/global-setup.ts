@@ -6,7 +6,7 @@ import { liveCredentials, STAFF_ENV } from './people.ts';
 
 /**
  * Before any live spec: prove the real Go stack is up (fail fast with how to start it) and that the credentials are
- * there, then enrol the run's people (people.ts, enrolment.ts): the Super Admin signs in at Go once, deactivates what
+ * there, then enrol the run's people (people.ts, enrolment.ts): the Super Admin signs in at Go once, switches off what
  * an earlier run left active, and adds one LeadKart staff person per spec file with its least-privilege platform role.
  * Each spec file then mints ITS OWN session, at its start, as its own person (`ownSessionFor`, helpers.ts; a plain
  * HTTP sign-in, mint.ts): a session minted here would be minutes old by the time the last file ran, and one person for

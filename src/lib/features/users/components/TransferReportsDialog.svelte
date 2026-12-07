@@ -10,9 +10,10 @@
 	import { createDirectoryPicker } from '../directory-picker.svelte';
 	import { isTransferTarget, reportsTransferSummary } from '../view-models-lifecycle';
 	import type { UserDto } from '../types';
+	import type { MemberName } from '../schemas';
 
 	/**
-	 * TransferReportsDialog: the prompt a leaver who managed people gets (ADR 0076 L8). Deactivation is already
+	 * TransferReportsDialog: the prompt a leaver who managed people gets (ADR 0076 L8). Marking them as left is already
 	 * done and was never blocked by this; the reports keep their link until someone moves them here.
 	 * Defaults to the leaver's own manager (Go's effective manager: no `manager_id` is sent). Each report is
 	 * decided as a single manager change, so some can stay: the dialog names them and why. The new manager is a
@@ -20,10 +21,10 @@
 	 */
 	type Props = {
 		open: boolean;
-		/** The leaver (active or inactive). */
+		/** The leaver (marked as left; an active or switched-off member may be marked too). */
 		user: UserDto | null;
 		/** The leaver's own manager, as the names read has them (`undefined` when none or unknown). */
-		manager?: { display_name: string; is_active: boolean };
+		manager?: { display_name: string; status: MemberName['status'] };
 		onOpenChange: (open: boolean) => void;
 	};
 	let { open = $bindable(false), user, manager, onOpenChange }: Props = $props();
@@ -37,14 +38,16 @@
 	// Go's own list of who reports to the leaver, any status (`GET /users?reports_to=`), read while the dialog is open.
 	const reportsQuery = directReportsQuery(() => (open ? user?.membership_id : undefined));
 	const reports = $derived(reportsQuery.data ?? []);
+	// a switched-off member may take the reports: the search reaches every status, `keep` drops the leavers
 	const picker = createDirectoryPicker(() => ({
+		status: 'all',
 		keep: user ? isTransferTarget(user) : () => false
 	}));
-	// the default is the leaver's own manager when they are active; otherwise Go walks up to the nearest active one
+	// the default is the leaver's own manager while they are with the company; otherwise Go walks up to the nearest one who is
 	const defaultLabel = $derived(
-		user?.reports_to && manager?.is_active
+		user?.reports_to && manager && manager.status !== 'left'
 			? `${manager.display_name} (their manager)`
-			: 'Their nearest active manager (default)'
+			: 'Their nearest current manager (default)'
 	);
 
 	async function onSubmit(values: z.output<typeof schema>): Promise<TransferSummary | void> {

@@ -15,7 +15,7 @@ import {
 	signedOut,
 	changeMemberRole,
 	createRole,
-	deactivateMember,
+	switchOffMember,
 	deactivateRole,
 	enterCompany,
 	findRoleLink,
@@ -152,10 +152,21 @@ test('only LeadKart staff create roles: a company administrator is not offered C
 });
 
 test.afterAll(async ({ browser, baseURL }) => {
-	// Nothing is ever deleted: the suite's members are made inactive, and a role the run left held or active too.
+	// Nothing is ever deleted: the suite's members are switched off, and a role the run left active too. A switched-off
+	// member still holds their roles (ADR 0079), so the holder lets go of the role first, or a run that failed before
+	// "unassign" would leave the role held, and its deactivation refused, run after run.
 	await asOwnPersonInCompany(browser, baseURL!, async (page) => {
+		await cleanup(`role revoke from ${holder.email}`, async () => {
+			const sheet = await openMemberRoles(page, holder.email);
+			const revoke = sheet
+				.getByRole('listitem')
+				.filter({ has: page.getByText(renamed, { exact: true }) })
+				.getByRole('button', { name: 'Revoke' });
+			if ((await revoke.count()) > 0) await revoke.click();
+			await sheet.getByRole('button', { name: 'Done' }).click();
+		});
 		for (const m of [holder, tenantAdmin]) {
-			await cleanup(`member ${m.email}`, () => deactivateMember(page, m.email));
+			await cleanup(`member ${m.email}`, () => switchOffMember(page, m.email));
 		}
 		for (const name of [renamed, roleName]) {
 			await cleanup(`role ${name}`, async () => {

@@ -210,7 +210,7 @@ test.describe('Permission requests — approver flow', () => {
 			method: 'GET',
 			path: '/api/v1/users/names',
 			status: 200,
-			body: { names: [{ id: ANOTHER_MEMBERSHIP, display_name: 'Ravi Kumar', is_active: true }] }
+			body: { names: [{ id: ANOTHER_MEMBERSHIP, display_name: 'Ravi Kumar', status: 'active' }] }
 		});
 	});
 

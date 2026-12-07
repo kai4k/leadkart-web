@@ -7,7 +7,9 @@ import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
 import {
+	reactivateUserResponseSchema,
 	temporaryPasswordSchema,
+	type ReactivateUserAnswer,
 	type TemporaryPassword
 } from '#lib/features/account-recovery/schemas.ts';
 import {
@@ -26,6 +28,7 @@ import {
 	userDtoSchema,
 	searchMembersResponseSchema,
 	transferReportsResponseSchema,
+	activateUsersResponseSchema,
 	memberNamesResponseSchema,
 	reportingHistoryResponseSchema,
 	type MemberName,
@@ -37,7 +40,9 @@ import type {
 	CreateUserResponse,
 	TransferReportsRequest,
 	TransferReportsResult,
-	DeactivateUserRequest,
+	MarkUserLeftRequest,
+	ActivateUsersRequest,
+	ActivateUsersResponse,
 	HandoverPreview,
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
@@ -51,6 +56,7 @@ import type {
 export interface UserStatusCounts {
 	active: number;
 	inactive: number;
+	left: number;
 }
 export interface UsersRead extends AllPages<UserDto> {
 	/** From the first page; absent when Go did not send it. */
@@ -79,7 +85,9 @@ async function readUsersPage(
 	const counts = envelope.status_counts;
 	return {
 		page: toPage(envelope, 'users'),
-		counts: counts ? { active: counts.active, inactive: counts.inactive } : undefined
+		counts: counts
+			? { active: counts.active, inactive: counts.inactive, left: counts.left }
+			: undefined
 	};
 }
 
@@ -150,11 +158,22 @@ export function getHandoverPreview(
 	});
 }
 
-export function deactivateUser(
+/** Mark a member as left (ADR 0079): the hand-over rides the body (ADR 0077). An active or a switched-off member. */
+export function markMemberLeft(
 	membershipId: string,
-	body: DeactivateUserRequest
+	body: MarkUserLeftRequest
 ): Promise<UserDto | null> {
-	return api.postResource(`/v1/users/${seg(membershipId)}/deactivate`, body, userDtoSchema);
+	return api.postResource(`/v1/users/${seg(membershipId)}/departures`, body, userDtoSchema);
+}
+
+/** Switch an active member off (ADR 0079): they cannot sign in until activated; their work stays with them. */
+export function switchOffMember(membershipId: string, reason: string): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/switch-offs`, { reason }, userDtoSchema);
+}
+
+/** Activate switched-off members (chosen ones or all of them): what was activated, skipped and left over. */
+export function activateMembers(req: ActivateUsersRequest): Promise<ActivateUsersResponse> {
+	return api.postJson('/v1/users/activations', req, activateUsersResponseSchema);
 }
 
 /**
@@ -166,12 +185,17 @@ export function retryHandover(membershipId: string): Promise<UserDto | null> {
 }
 
 /**
- * A company admin brings a leaver back (ADR 0078, re-review 2): the credential is issued afresh, so Go answers the
- * temporary password ONCE (`201`, `Cache-Control: no-store`), exactly like a reset, not the member. No command id (Go
- * ignores one on this route). The member is read again by the caller; the password is never stored, logged or replayed.
+ * A company admin brings a member who has left back (ADR 0078, ADR 0079): Go answers `201 {temporary_password?,
+ * person_existed}` (`Cache-Control: no-store`), not the member. A person with no other sign-in gets a fresh temporary
+ * password, shown ONCE; one Active in another company keeps their login (`person_existed`, no password). No command id
+ * (Go ignores one on this route). The member is read again by the caller; the password is never stored, logged or replayed.
  */
-export function reactivateUser(membershipId: string): Promise<TemporaryPassword> {
-	return api.postJson(`/v1/users/${seg(membershipId)}/reactivate`, {}, temporaryPasswordSchema);
+export function reactivateUser(membershipId: string): Promise<ReactivateUserAnswer> {
+	return api.postJson(
+		`/v1/users/${seg(membershipId)}/reactivate`,
+		{},
+		reactivateUserResponseSchema
+	);
 }
 
 export function assignRole(

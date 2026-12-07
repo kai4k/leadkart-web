@@ -4,7 +4,9 @@ import {
 	assignManager,
 	assignRole,
 	createUser,
-	deactivateUser,
+	markMemberLeft,
+	switchOffMember,
+	activateMembers,
 	listAllUsers,
 	listUsersPage,
 	removeManager,
@@ -12,7 +14,8 @@ import {
 	revokeRole,
 	searchMembers
 } from '#lib/features/users/api.ts';
-import { fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
+import { ActivateUsersResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
+import { fake, fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const user = (n: number) =>
@@ -50,11 +53,11 @@ describe("the directory search is Go's (C3-2)", () => {
 			vi
 				.fn()
 				.mockResolvedValue(
-					json({ users: [], has_more: false, status_counts: { active: 40, inactive: 3 } })
+					json({ users: [], has_more: false, status_counts: { active: 40, inactive: 3, left: 1 } })
 				)
 		);
 		const page = await listUsersPage({ page_size: 50 }, undefined, 'active', { q: 'meera' });
-		expect(page.meta).toEqual({ active: 40, inactive: 3 });
+		expect(page.meta).toEqual({ active: 40, inactive: 3, left: 1 });
 	});
 });
 
@@ -122,13 +125,13 @@ describe('users gateway', () => {
 			.fn()
 			.mockImplementation(() =>
 				Promise.resolve(
-					json({ users: [], has_more: false, status_counts: { active: 4, inactive: 2 } })
+					json({ users: [], has_more: false, status_counts: { active: 4, inactive: 2, left: 1 } })
 				)
 			);
 		vi.stubGlobal('fetch', fetchMock);
 		const inactive = await listAllUsers('inactive');
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users?page_size=200&status=inactive');
-		expect(inactive.counts).toEqual({ active: 4, inactive: 2 });
+		expect(inactive.counts).toEqual({ active: 4, inactive: 2, left: 1 });
 		await listAllUsers('all');
 		expect(fetchMock.mock.calls[1]![0]).toBe('/api/v1/users?page_size=200&status=all');
 	});
@@ -141,14 +144,18 @@ describe('users gateway', () => {
 					users: [user(1)],
 					has_more: true,
 					next_cursor: 'n1',
-					status_counts: { active: 4, inactive: 2 }
+					status_counts: { active: 4, inactive: 2, left: 1 }
 				})
 			)
 			.mockResolvedValueOnce(
-				json({ users: [user(2)], has_more: false, status_counts: { active: 99, inactive: 99 } })
+				json({
+					users: [user(2)],
+					has_more: false,
+					status_counts: { active: 99, inactive: 99, left: 99 }
+				})
 			);
 		vi.stubGlobal('fetch', fetchMock);
-		expect((await listAllUsers()).counts).toEqual({ active: 4, inactive: 2 });
+		expect((await listAllUsers()).counts).toEqual({ active: 4, inactive: 2, left: 1 });
 	});
 
 	it('the default read sends no status (Go answers active members) and counts are optional', async () => {
@@ -186,9 +193,45 @@ describe('users gateway', () => {
 		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/search?q=asha&limit=20&for=tasks');
 	});
 
+	it('markMemberLeft posts to departures', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json(user(5)));
+		vi.stubGlobal('fetch', fetchMock);
+		await markMemberLeft(uuid(5), { reason: 'left' });
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/users/${uuid(5)}/departures`);
+		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
+	});
+
+	it('switchOffMember posts the reason to switch-offs', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json(user(5)));
+		vi.stubGlobal('fetch', fetchMock);
+		await switchOffMember(uuid(5), 'on leave');
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/users/${uuid(5)}/switch-offs`);
+		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ reason: 'on leave' });
+	});
+
+	it('switchOffMember answers null on 204', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		expect(await switchOffMember(uuid(5), 'x')).toBeNull();
+	});
+
+	it('activateMembers posts the request to activations and answers the outcome', async () => {
+		const answer = fake(ActivateUsersResponse, { activated: [], skipped: [] });
+		const fetchMock = vi.fn().mockResolvedValue(json(answer));
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(activateMembers({ membership_ids: [uuid(5)], reason: 'back' })).resolves.toEqual(
+			answer
+		);
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/activations');
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+			membership_ids: [uuid(5)],
+			reason: 'back'
+		});
+	});
+
 	// ADR 0074: every member write answers the member as GET returns it, or 204 when the caller cannot read it
 	describe.each([
-		['deactivateUser', () => deactivateUser('m1', { reason: 'left' })],
+		['markMemberLeft', () => markMemberLeft('m1', { reason: 'left' })],
 		['assignRole', () => assignRole('m1', { role_id: uuid(7) })],
 		['revokeRole', () => revokeRole('m1', uuid(7))],
 		[
@@ -224,7 +267,7 @@ describe('users gateway', () => {
 					)
 				)
 		);
-		await expect(deactivateUser('m1', { reason: 'x' })).rejects.toMatchObject({
+		await expect(markMemberLeft('m1', { reason: 'x' })).rejects.toMatchObject({
 			status: 403,
 			code: 'self_modification_forbidden',
 			message: "You can't make this change to your own account."

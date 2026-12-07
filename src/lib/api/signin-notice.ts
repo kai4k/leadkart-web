@@ -27,7 +27,9 @@ export const SIGNIN_NOTICES = [
 	'tenant_not_active',
 	'password_changed',
 	// ADR 0078: a must-change session whose admin-set temporary password outlived its 24 hours (401 refresh_rejected)
-	'temporary_password_expired'
+	'temporary_password_expired',
+	// ADR 0079: the company choice after the password expired or was used (401 company_choice_expired); no session ended
+	'company_choice_expired'
 ] as const;
 export type SigninNotice = (typeof SIGNIN_NOTICES)[number];
 
@@ -44,5 +46,6 @@ export const SIGNIN_NOTICE_KEYS: Record<SigninNotice, string> = {
 	tenant_not_active: 'auth.errors.tenantNotActive',
 	password_changed: 'auth.signin.notice.passwordChanged',
 	// the line the sign-in form itself says for Go's 403 temporary_password_expired
-	temporary_password_expired: 'auth.errors.temporaryPasswordExpired'
+	temporary_password_expired: 'auth.errors.temporaryPasswordExpired',
+	company_choice_expired: 'auth.signin.notice.companyChoiceExpired'
 };

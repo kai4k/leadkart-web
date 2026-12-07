@@ -9,6 +9,7 @@
 	import {
 		Alert,
 		Badge,
+		StatusPill,
 		Button,
 		CopyButton,
 		EmptyState,
@@ -36,7 +37,7 @@
 		canGloballySuspend,
 		canLiftSuspension
 	} from '../view-models';
-	import { P, session, userStatus } from '#lib/features/auth/index.ts';
+	import { P, session, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import type { PersonDto } from '../types';
 	import GlobalSuspendDialog from './GlobalSuspendDialog.svelte';
 
@@ -117,7 +118,6 @@
 						{#each memberships as m (m.membership_id)}
 							{@const name = m.tenant_display_name}
 							{@const slug = m.tenant_slug}
-							{@const status = userStatus(m.status)}
 							<li class="flex items-center gap-3 py-1">
 								<div class="min-w-0 flex-1">
 									{#if name}
@@ -132,7 +132,7 @@
 										{[slug, m.designation, m.department].filter(Boolean).join(' · ')}
 									</p>
 								</div>
-								<Badge variant={status.variant} size="sm">{status.label}</Badge>
+								<StatusPill value={m.status} options={USER_STATUS_OPTIONS} />
 								{#if name && slug}
 									<Button
 										variant="ghost"

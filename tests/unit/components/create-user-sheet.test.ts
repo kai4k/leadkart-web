@@ -253,6 +253,13 @@ describe('Add user: the typed password does not outlive the request', () => {
 		expect(document.body.textContent).toContain('works for 24 hours');
 	});
 
+	it('says a person who signs in to another company keeps that password, never that this one replaces it (Go 5m part 3)', () => {
+		mountDrawer();
+		const text = document.body.textContent ?? '';
+		expect(text).toContain('they keep that password and this one is not used');
+		expect(text).not.toContain('this password replaces the old one');
+	});
+
 	// re-review 2 (BFF 5l): the answers POST /users gained; each keyed on Go's code, none shows Go's text
 	it.each([
 		[409, 'user_already_member', undefined, 'cannot be added again'],
@@ -304,10 +311,10 @@ describe('Add user: the typed password does not outlive the request', () => {
 		};
 		const show = () =>
 			[...document.querySelectorAll('button')].find(
-				(b) => b.textContent?.trim() === 'Show inactive members'
+				(b) => b.textContent?.trim() === 'Find them in Team'
 			);
 
-		it('offers the inactive list to a caller who may reactivate, with the email typed (the page searches by it)', async () => {
+		it('offers the way to the member to a caller who may reactivate, with the email typed (the page searches by it)', async () => {
 			const onReturning = vi.fn();
 			await returning({ onReturning });
 			show()!.click();

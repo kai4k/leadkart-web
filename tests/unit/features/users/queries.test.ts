@@ -17,7 +17,9 @@ const toastMock = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error:
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: toastMock }));
 const gw = vi.hoisted(() => ({
 	createUser: vi.fn(),
-	deactivateUser: vi.fn(),
+	markMemberLeft: vi.fn(),
+	switchOffMember: vi.fn(),
+	activateMembers: vi.fn(),
 	reactivateUser: vi.fn(),
 	assignRole: vi.fn(),
 	revokeRole: vi.fn(),
@@ -49,7 +51,9 @@ import {
 	removeManagerMutation,
 	replacePermissionOverridesMutation,
 	revokeRoleMutation,
-	deactivateUserMutation,
+	markMemberLeftMutation,
+	switchOffMemberMutation,
+	activateMembersMutation,
 	reactivateUserMutation,
 	resolveMemberNames,
 	transferReportsMutation
@@ -79,7 +83,7 @@ describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', ()
 	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
 
 	it.each([
-		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
 		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
 		['revokeRole', () => revokeRoleMutation(), gw.revokeRole, { id: 'm1', roleId: 'r1' }],
 		[
@@ -106,7 +110,7 @@ describe('member writes: the answer is the refetch (ADR 0074), 204 re-reads', ()
 	);
 
 	it.each([
-		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
 		['assignRole', () => assignRoleMutation(), gw.assignRole, { id: 'm1', roleId: 'r1' }],
 		['removeManager', () => removeManagerMutation(), gw.removeManager, 'm1']
 	])('%s answered 204 (null): the detail is invalidated instead', async (_n, make, gwFn, vars) => {
@@ -143,7 +147,8 @@ describe('the "manager left" read is asked again only by a write that can move i
 	});
 
 	it.each([
-		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
+		['switch off', () => switchOffMemberMutation(), gw.switchOffMember, { id: 'm1', reason: 'x' }],
 		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
 		[
 			'transferReports',
@@ -167,8 +172,8 @@ describe('the "manager left" read is asked again only by a write that can move i
 
 describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	it('deactivate: detail + list, errors stay inline', async () => {
-		gw.deactivateUser.mockResolvedValue(null);
-		const m = deactivateUserMutation() as unknown as MutationObserver<
+		gw.markMemberLeft.mockResolvedValue(null);
+		const m = markMemberLeftMutation() as unknown as MutationObserver<
 			void,
 			Error,
 			{ id: string; reason: string }
@@ -181,7 +186,7 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 			['users', 'leaver-reports'],
 			['users', 'detail', 'm1']
 		]);
-		gw.deactivateUser.mockRejectedValue(new Error('no'));
+		gw.markMemberLeft.mockRejectedValue(new Error('no'));
 		await m.mutate({ id: 'm1', reason: 'x' }).catch(() => {});
 		expect(
 			h.qc
@@ -238,13 +243,23 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	});
 });
 
+describe('activate members', () => {
+	it('is quiet and drops its answer like reactivate: the dialog says the outcome', () => {
+		const m = activateMembersMutation() as unknown as {
+			options: { meta?: { skipErrorToast?: boolean }; gcTime?: number };
+		};
+		expect(m.options.meta?.skipErrorToast).toBe(true);
+		expect(m.options.gcTime).toBe(0);
+	});
+});
+
 describe('a status change re-asks the names on screen (RW3-I3: "(left)" follows the member)', () => {
 	type Row = MutationObserver<unknown, Error, never>;
 	const run = (m: unknown, vars: unknown) => (m as Row).mutate(vars as never);
 	const ravi = { first_name: 'Ravi', last_name: 'Kumar', status: 'active' };
 
 	it.each([
-		['deactivate', () => deactivateUserMutation(), gw.deactivateUser, { id: 'm1', reason: 'x' }],
+		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
 		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
 		[
 			'transfer reports',

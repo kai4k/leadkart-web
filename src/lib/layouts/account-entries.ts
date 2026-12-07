@@ -1,5 +1,6 @@
 import { resolve } from '$app/paths';
-import { LogOut, Palette, User, type LucideIcon } from '#lib/icons/index.ts';
+import { ArrowLeftRight, LogOut, Palette, User, type LucideIcon } from '#lib/icons/index.ts';
+import type { Capabilities } from '#lib/features/auth/index.ts';
 import type { ShellContext } from './shell-context.svelte.ts';
 import { signOut } from './sign-out.ts';
 
@@ -16,6 +17,8 @@ interface BaseEntry {
 	labelKey: string;
 	/** reads as destructive: the menu's `danger` variant, the sheet's destructive ink */
 	danger?: boolean;
+	/** shown only when this holds for the caller's capabilities; absent = always */
+	visible?: (caps: Capabilities | null) => boolean;
 }
 export interface LinkEntry extends BaseEntry {
 	href: () => ReturnType<typeof resolve>;
@@ -35,6 +38,14 @@ export const ACCOUNT_ENTRIES: readonly AccountEntry[] = [
 		href: () => resolve('settings/account/security')
 	},
 	{
+		key: 'switchCompany',
+		icon: ArrowLeftRight,
+		labelKey: 'shell.userMenu.switchCompany',
+		href: () => resolve('/(auth)/choose-company'),
+		// one company has nothing to switch to
+		visible: (caps) => (caps?.companies.length ?? 0) > 1
+	},
+	{
 		key: 'lookAndFeel',
 		icon: Palette,
 		labelKey: 'shell.userMenu.lookAndFeel',
@@ -48,3 +59,7 @@ export const ACCOUNT_ENTRIES: readonly AccountEntry[] = [
 		run: () => void signOut()
 	}
 ];
+
+/** The entries this caller sees, in list order. */
+export const visibleAccountEntries = (caps: Capabilities | null): readonly AccountEntry[] =>
+	ACCOUNT_ENTRIES.filter((entry) => entry.visible?.(caps) ?? true);

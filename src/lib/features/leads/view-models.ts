@@ -271,7 +271,7 @@ export function leadListParams(
 		handover: bookIdOf(view, f.handover)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
-	if (view === 'handover') params.assignee_status = 'inactive';
+	if (view === 'handover') params.assignee_status = 'left';
 	if (view === 'unassigned') params.unassigned = true;
 	return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
 }

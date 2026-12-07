@@ -7,6 +7,10 @@
  * Three post-submit branches (per ADR 0053, unchanged):
  *   1. 200 with must_change_password=true → redirect to /must-change-password
  *   2. 200 with must_change_password=false → redirect to /home (or ?next=)
+ *   2b. 403 company_choice_required (ADR 0079: the right password of a person Active in several
+ *      companies; no session yet) → any session cookies already in the browser cleared, Go's
+ *      opaque choice token parked in the httpOnly `lk_company_choice` cookie, redirect to the
+ *      company picker (`/choose-company`, ?next= kept)
  *   3. 423 locked → return fail() with `retryAfterSeconds` so the form
  *      renders a countdown; 429 and 503 service_busy → the same countdown in
  *      their own words; any other 401 → one uniform invalid-credentials
@@ -22,8 +26,13 @@
  */
 import { redirect } from '@sveltejs/kit';
 import { parseRetryAfter } from '#lib/api/errors.ts';
-import { validationFieldKeys } from '#lib/server/auth-errors.ts';
-import { takeSigninNotice } from '#lib/server/cookies.ts';
+import { signInRefusalKey, validationFieldKeys } from '#lib/server/auth-errors.ts';
+import {
+	clearAuthCookies,
+	clearCompanyChoice,
+	setCompanyChoice,
+	takeSigninNotice
+} from '#lib/server/cookies.ts';
 import {
 	callGoForAction,
 	failForm,
@@ -33,31 +42,23 @@ import {
 } from '#lib/server/form-action.ts';
 import { goAuthFetch, readGoError } from '#lib/server/go.ts';
 import { establishSession, tokenPairSchema } from '#lib/server/auth-refresh.ts';
-import { safeRedirectPath } from '#lib/server/redirect.ts';
-import { loginRequestSchema } from '#lib/features/auth/schemas.ts';
+import { landingAfterSignIn, safeRedirectPath, withNext } from '#lib/server/redirect.ts';
+import { companyChoiceRequiredSchema, loginRequestSchema } from '#lib/features/auth/schemas.ts';
 import type { Actions, PageServerLoad } from './$types';
 
 /**
  * Why the person is here again (the session ended, the company cannot sign in, the password was
  * changed): the one-word notice the BFF left when it ended the session. Taken once: the cookie is
  * deleted with this answer, so a reload shows nothing. No call to Go.
+ *
+ * Arriving here also abandons a half-finished company choice ("Use a different account", Back, a
+ * typed URL): the parked token is dropped so a later visit to the picker cannot open that person's
+ * companies (review I-3). The browser sends that cookie only to the picker, so it is dropped always.
  */
-export const load: PageServerLoad = ({ cookies }) => ({ notice: takeSigninNotice(cookies) });
-
-/**
- * Go's "the password was right, but this sign-in is off" answers (403; leadkart-go
- * internal/identity/ports/http.go handleLogin; BFF_API_CHANGES 4p A-2): the company's two and the
- * person's own (deactivated or globally suspended), each with its sentence. Sign-in's own lines: never
- * the operator-scope `errors.code.tenant_not_active` ("This tenant is not active. Changes are disabled.").
- */
-const COMPANY_REFUSAL_KEYS: ReadonlyMap<string, string> = new Map([
-	['tenant_suspended', 'auth.errors.tenantSuspended'],
-	['tenant_not_active', 'auth.errors.tenantNotActive'],
-	['account_suspended', 'auth.errors.accountSuspended'],
-	// ADR 0078: the right password, but a temporary one an admin set that outlived its 24 hours. A line on the
-	// form (ask the admin to reset it again), not a suspended screen (SigninForm shows only the three above as one).
-	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
-]);
+export const load: PageServerLoad = ({ cookies }) => {
+	clearCompanyChoice(cookies);
+	return { notice: takeSigninNotice(cookies) };
+};
 
 /**
  * Go's `attempts_left` on a wrong password (BFF_API_CHANGES 4p A-3): 1..9, present for every address
@@ -117,11 +118,26 @@ export const actions: Actions = {
 						)
 					: failFromStatus(resp, values);
 			}
-			const code = (await readGoError(resp)).error;
+			const body = await readGoError(resp);
+			const code = body.error;
+			// 403 company_choice_required (ADR 0079): the password was right and the person is Active in
+			// more than one company; no session was opened. Only Go's opaque token is kept (httpOnly, the
+			// picker's path only, never in the page or a URL); the picker reads the companies from Go. A session
+			// already in this browser (another person's, or this one's) ends here, as a 200 would have replaced it:
+			// the choice never sits beside it, so that session's "Switch company" can never list these companies.
+			if (resp.status === 403 && code === 'company_choice_required') {
+				const choice = companyChoiceRequiredSchema.safeParse(body);
+				if (!choice.success)
+					return failForm(502, { values, formErrorKey: 'auth.errors.unexpected' });
+				clearAuthCookies(cookies);
+				setCompanyChoice(cookies, choice.data.company_choice_token, choice.data.expires_at);
+				const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
+				throw redirect(303, withNext('/choose-company', next));
+			}
 			// 403 tenant_suspended / tenant_not_active / account_suspended: Go answers these only AFTER
 			// the password was verified, so naming the company's or the person's state tells a stranger
 			// nothing. Not a wrong password, and nothing to retry.
-			const companyRefusal = resp.status === 403 ? COMPANY_REFUSAL_KEYS.get(code ?? '') : undefined;
+			const companyRefusal = resp.status === 403 ? signInRefusalKey(code) : undefined;
 			if (companyRefusal) return failForm(403, { values, formErrorKey: companyRefusal });
 			// 503 service_busy (+ Retry-After): the password-work gate was full. Nothing was done or
 			// counted, and Go answers it on every branch, so it says nothing about the account.
@@ -145,13 +161,7 @@ export const actions: Actions = {
 		establishSession(cookies, tokens);
 
 		const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
-		const target = tokens.must_change_password
-			? next === '/home'
-				? '/must-change-password'
-				: `/must-change-password?next=${encodeURIComponent(next)}`
-			: next;
-
 		// SvelteKit form actions throw redirect() to navigate post-action.
-		throw redirect(303, target);
+		throw redirect(303, landingAfterSignIn(tokens.must_change_password, next));
 	}
 };

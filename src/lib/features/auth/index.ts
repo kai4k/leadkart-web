@@ -18,7 +18,7 @@ export {
 	revokeOtherSessionsMutation
 } from './queries';
 
-export { displayName, initials, userStatus } from './view-models';
+export { displayName, initials, userStatus, USER_STATUS_OPTIONS } from './view-models';
 export { can, canAny, type Tier } from './capabilities';
 export { ACTION, P, isBelowAdminTier, type Permission } from './permissions';
 

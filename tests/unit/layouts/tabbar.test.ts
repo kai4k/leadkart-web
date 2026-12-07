@@ -13,7 +13,7 @@ import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 import { createShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
 import { tabLayout } from '#lib/layouts/tab-bar.ts';
-import { caps, NEW_TENANT_ADMIN, OWNER, persona } from '../../support/go-personas.ts';
+import { caps, companies, NEW_TENANT_ADMIN, OWNER, persona } from '../../support/go-personas.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { signOut } from '#lib/layouts/sign-out.ts';
 import TabBarHost from '../stubs/TabBarHost.svelte';
@@ -337,7 +337,7 @@ describe('More', () => {
 
 describe('the More sheet account rows', () => {
 	it('the sheet renders every account entry, in list order, styled by its own flag', async () => {
-		const { ACCOUNT_ENTRIES } = await import('#lib/layouts/account-entries.ts');
+		const { visibleAccountEntries } = await import('#lib/layouts/account-entries.ts');
 		render({ apps: pick('home', 'settings') });
 		moreButton()!.click();
 		flushSync();
@@ -347,7 +347,7 @@ describe('the More sheet account rows', () => {
 			label: e.textContent?.trim(),
 			danger: e.classList.contains('text-destructive')
 		}));
-		const expected = ACCOUNT_ENTRIES.map((entry) => ({
+		const expected = visibleAccountEntries(CAN_CREATE).map((entry) => ({
 			label: get(_)(entry.labelKey),
 			danger: entry.danger === true
 		}));
@@ -357,6 +357,38 @@ describe('the More sheet account rows', () => {
 			'Look and feel…',
 			'Sign out'
 		]);
+	});
+});
+
+describe('Switch company in the More sheet', () => {
+	const rows = () =>
+		[
+			...document.body.querySelectorAll<HTMLElement>(
+				'[data-slot="sheet-content"] section a, section button'
+			)
+		].map((e) => e.textContent?.trim());
+	const open = async (companies: Capabilities['companies']) => {
+		render({
+			apps: pick('home', 'settings'),
+			caps: caps(['platform.roles.manage'], { companies })
+		});
+		moreButton()!.click();
+		flushSync();
+		await tick();
+	};
+
+	it('lists it, as a link to the picker, for two companies', async () => {
+		await open(companies(2));
+		expect(rows()).toContain('Switch company');
+		const link = [...document.body.querySelectorAll<HTMLAnchorElement>('a')].find(
+			(a) => a.textContent?.trim() === 'Switch company'
+		);
+		expect(link?.getAttribute('href')).toMatch(/\/choose-company$/);
+	});
+
+	it('leaves it out for one company', async () => {
+		await open(companies(1));
+		expect(rows()).not.toContain('Switch company');
 	});
 });
 

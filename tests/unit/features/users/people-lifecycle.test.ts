@@ -10,12 +10,12 @@ import {
 	assignManager,
 	createUser
 } from '#lib/features/users/api.ts';
-import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
+import { createUserRequestSchema, type MemberName } from '#lib/features/users/schemas.ts';
 import {
 	attributionName,
 	historyEntries,
 	memberFilterOptions,
-	reportsToInactiveManagerIn,
+	reportsToLeaverIn,
 	stuckIdsOf
 } from '#lib/features/users/view-models-lifecycle.ts';
 import { fake, fakeMember } from '../../../support/fake/vitest.ts';
@@ -44,12 +44,12 @@ const query = (fetchMock: ReturnType<typeof vi.fn>, call = 0) =>
 	new URL(String(fetchMock.mock.calls[call]![0]), 'http://x').searchParams;
 
 describe('GET /users filters', () => {
-	it('sends manager=inactive and role as Go spells them', async () => {
+	it('sends manager=left and role as Go spells them', async () => {
 		const fetchMock = vi.fn().mockResolvedValue(json({ users: [], has_more: false }));
 		vi.stubGlobal('fetch', fetchMock);
-		await listAllUsers('active', undefined, { manager: 'inactive', role: U(9) });
+		await listAllUsers('active', undefined, { manager: 'left', role: U(9) });
 		const q = query(fetchMock);
-		expect(q.get('manager')).toBe('inactive');
+		expect(q.get('manager')).toBe('left');
 		expect(q.get('role')).toBe(U(9));
 		expect(q.has('reports_to')).toBe(false);
 	});
@@ -77,10 +77,10 @@ describe('stuck reports (the leaver screen)', () => {
 	const b = member(3, { reports_to: U(1) });
 	const c = member(4, { reports_to: U(7) });
 
-	it('the flag is membership of the manager=inactive answer, not a guess from a roster', () => {
+	it('the flag is membership of the manager=left answer, not a guess from a roster', () => {
 		const stuck = stuckIdsOf([a, b] as never[]);
-		expect(reportsToInactiveManagerIn(a as never, stuck)).toBe(true);
-		expect(reportsToInactiveManagerIn(c as never, stuck)).toBe(false);
+		expect(reportsToLeaverIn(a as never, stuck)).toBe(true);
+		expect(reportsToLeaverIn(c as never, stuck)).toBe(false);
 	});
 });
 
@@ -88,11 +88,13 @@ describe('memberFilterOptions (the audit "who did it" picker)', () => {
 	it('lists everyone, a member who has left reads "(left)" and still has a trail', () => {
 		const opts = memberFilterOptions([
 			member(1),
-			member(2, { status: 'inactive', first_name: 'Ravi' })
+			member(2, { status: 'left', first_name: 'Ravi' }),
+			member(3, { status: 'inactive', first_name: 'Sia' })
 		] as never[]);
 		expect(opts).toEqual([
 			{ value: U(1), label: 'First1 Last' },
-			{ value: U(2), label: 'Ravi Last (left)' }
+			{ value: U(2), label: 'Ravi Last (left)' },
+			{ value: U(3), label: 'Sia Last · Inactive' }
 		]);
 	});
 });
@@ -102,8 +104,9 @@ describe('GET /users/names', () => {
 		const fetchMock = vi.fn().mockResolvedValue(
 			json({
 				names: [
-					{ id: U(1), display_name: 'Asha Rao', is_active: true },
-					{ id: U(2), display_name: 'Ravi K', is_active: false }
+					{ id: U(1), display_name: 'Asha Rao', status: 'active' },
+					{ id: U(2), display_name: 'Ravi K', status: 'left' },
+					{ id: U(5), display_name: 'Sia P', status: 'inactive' }
 				]
 			})
 		);
@@ -112,10 +115,12 @@ describe('GET /users/names', () => {
 		expect(fetchMock).toHaveBeenCalledTimes(1);
 		const q = query(fetchMock);
 		expect(q.get('ids')).toBe(`${U(1)},${U(2)}`);
-		expect(names.get(U(2))).toEqual({ id: U(2), display_name: 'Ravi K', is_active: false });
+		expect(names.get(U(2))).toEqual({ id: U(2), display_name: 'Ravi K', status: 'left' });
 		// the one name rule: a member who has left reads "(left)"
 		expect(attributionName(names, U(1))).toBe('Asha Rao');
 		expect(attributionName(names, U(2))).toBe('Ravi K (left)');
+		// attributionName marks only a member who left: a switched-off member is still a plain name
+		expect(attributionName(names, U(5))).toBe('Sia P');
 		// absent from Go's answer (foreign or unknown): never a raw id on screen
 		expect(attributionName(names, U(3))).toBe('Unknown member');
 	});
@@ -165,10 +170,10 @@ describe('GET /users/{id}/reporting-history', () => {
 	});
 
 	it('rows read as who moved whom, with LeadKart support never an operator name', () => {
-		const names = new Map([
-			[U(2), { id: U(2), display_name: 'New Boss', is_active: true }],
-			[U(3), { id: U(3), display_name: 'Old Boss', is_active: false }],
-			[U(4), { id: U(4), display_name: 'HR Hina', is_active: true }]
+		const names = new Map<string, MemberName>([
+			[U(2), { id: U(2), display_name: 'New Boss', status: 'active' }],
+			[U(3), { id: U(3), display_name: 'Old Boss', status: 'left' }],
+			[U(4), { id: U(4), display_name: 'HR Hina', status: 'active' }]
 		]);
 		const rows = historyEntries(
 			[

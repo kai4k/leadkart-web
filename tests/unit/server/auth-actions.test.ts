@@ -232,6 +232,88 @@ describe('signin action', () => {
 		}
 	});
 
+	// ADR 0079 (BFF_API_CHANGES 5m part 2): a right password of a person Active in several companies opens no session;
+	// Go's opaque choice token is parked in its own httpOnly cookie and the person picks the company.
+	describe('company_choice_required', () => {
+		const choice = (overrides: Record<string, unknown> = {}) =>
+			json(403, {
+				type: 'x',
+				title: 't',
+				status: 403,
+				error: 'company_choice_required',
+				company_choice_token: 'choice-tok',
+				expires_at: new Date(Date.now() + 300_000).toISOString(),
+				...overrides
+			});
+		const signinAt = (url: string, cookies = jar()) =>
+			run(signinActions.default, {
+				request: form({ email: 'u@x.co', password: 'pw' }),
+				cookies,
+				url: new URL(url)
+			});
+
+		it('sign-in parks the choice token and redirects to the picker', async () => {
+			stubFetch(() => Promise.resolve(choice()));
+			const cookies = jar();
+			const r = await redirected(signinAt('http://x/signin?next=%2Fleads', cookies));
+			expect([r.status, r.location]).toEqual([303, '/choose-company?next=%2Fleads']);
+			const set = cookies.set.mock.calls as unknown as Array<
+				[string, string, Record<string, unknown>]
+			>;
+			expect(set.map(([n]) => n)).toEqual(['lk_company_choice']);
+			const [, value, opts] = set[0];
+			expect(value).toBe('choice-tok');
+			expect(opts).toMatchObject({
+				httpOnly: true,
+				sameSite: 'strict',
+				path: '/choose-company',
+				secure: false
+			});
+			expect(opts.maxAge).toBeGreaterThan(290);
+			expect(opts.maxAge).toBeLessThanOrEqual(300);
+		});
+
+		it('without ?next= the picker is bare', async () => {
+			stubFetch(() => Promise.resolve(choice()));
+			const r = await redirected(signinAt('http://x/signin'));
+			expect(r.location).toBe('/choose-company');
+		});
+
+		it('a choice answer without its token opens nothing and parks nothing', async () => {
+			stubFetch(() => Promise.resolve(choice({ company_choice_token: undefined })));
+			const cookies = jar();
+			const r = asFail(await signinAt('http://x/signin', cookies));
+			expect([r.status, r.data.formErrorKey]).toEqual([502, 'auth.errors.unexpected']);
+			expect(cookies.set).not.toHaveBeenCalled();
+		});
+
+		it("the right password over another person's session ends that session before parking the choice", async () => {
+			// B is signed in on this browser; A types the right password. A 200 would replace B's cookies, so the
+			// choice does too: B's session never sits beside A's choice, and B's "Switch company" never lists A's companies.
+			stubFetch(() => Promise.resolve(choice()));
+			const cookies = jar({ lk_access: 'b-access', lk_refresh: 'b-refresh', lk_mcp: '1' });
+			await redirected(signinAt('http://x/signin', cookies));
+			expect(cookies.get('lk_access')).toBeUndefined();
+			expect(cookies.get('lk_refresh')).toBeUndefined();
+			expect(cookies.get('lk_mcp')).toBeUndefined();
+			expect(cookies.get('lk_company_choice')).toBe('choice-tok');
+		});
+	});
+
+	it('a sign-in that opens a session drops a parked choice', async () => {
+		stubFetch(() => Promise.resolve(json(200, TOKENS)));
+		const cookies = jar({ lk_company_choice: 'person-a-choice' });
+		await redirected(
+			run(signinActions.default, {
+				request: form({ email: 'u@x.co', password: 'pw' }),
+				cookies,
+				url: new URL('http://x/signin')
+			})
+		);
+		expect(cookies.get('lk_company_choice')).toBeUndefined();
+		expect(cookies.delete).toHaveBeenCalledWith('lk_company_choice', { path: '/choose-company' });
+	});
+
 	it('a successful sign-in clears a stale sign-in notice', async () => {
 		stubFetch(() => Promise.resolve(json(200, TOKENS)));
 		const cookies = jar({ lk_signin_notice: 'session_expired' });

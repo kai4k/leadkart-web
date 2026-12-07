@@ -113,8 +113,16 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{ name: 'identity.users.view', description: 'List + view team members', group: 'identity' },
 	{ name: 'identity.users.create', description: 'Invite new members', group: 'identity' },
 	{ name: 'identity.users.update', description: 'Edit profile / set manager', group: 'identity' },
-	{ name: 'identity.users.deactivate', description: 'Suspend a member', group: 'identity' },
-	{ name: 'identity.users.reactivate', description: 'Lift a member suspension', group: 'identity' },
+	{
+		name: 'identity.users.deactivate',
+		description: 'Switch off or mark a member as left',
+		group: 'identity'
+	},
+	{
+		name: 'identity.users.reactivate',
+		description: 'Activate or reactivate a member',
+		group: 'identity'
+	},
 	{ name: 'identity.users.unlock', description: 'Clear login lockouts', group: 'identity' },
 	{
 		name: 'identity.users.update_permissions',

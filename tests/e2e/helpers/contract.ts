@@ -61,7 +61,7 @@ const SPEC_STATUS_GAPS: ReadonlyArray<{
 		path: '/api/v1/users',
 		statuses: [409],
 		reason:
-			'internal/identity/ports/users_http.go:378 answers 409 email_has_active_membership; the spec documents 201 / 403'
+			'internal/identity/ports/users_http.go:378 answers 409 user_already_member; the spec documents 201 / 403'
 	},
 	{
 		method: 'get',

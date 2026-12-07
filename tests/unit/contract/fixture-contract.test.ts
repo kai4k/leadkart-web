@@ -108,8 +108,8 @@ describe('validateFixture', () => {
 		expect(
 			validateFixture(fx({ method: 'POST', path: stage, status: 204, body: {} }), { strict: true })
 		).not.toBeNull();
-		// `POST /users/{id}/deactivate` documents only 200: a 204 is not an answer Go gives
-		const deactivate = `/api/v1/users/${TEST_MEMBERSHIP_ID}/deactivate`;
+		// `POST /users/{id}/departures` documents only 200: a 204 is not an answer Go gives
+		const deactivate = `/api/v1/users/${TEST_MEMBERSHIP_ID}/departures`;
 		expect(validateFixture(fx({ method: 'POST', path: deactivate, status: 204 }))).not.toBeNull();
 		expect(
 			validateFixture(fx({ method: 'POST', path: deactivate, status: 200, body: fakeUserDto() }))

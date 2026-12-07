@@ -7,6 +7,7 @@
 import type { z } from 'zod';
 import {
 	ChangeUserEmailRequest,
+	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '#lib/api/generated/contract/users.ts';
 import { formEmailField } from '#lib/api/request-schema.ts';
@@ -14,6 +15,13 @@ import { formEmailField } from '#lib/api/request-schema.ts';
 /** The answer of a reset: the temporary password, once; the person must change it at the next sign-in. */
 export const temporaryPasswordSchema = TemporaryPasswordResponse;
 export type TemporaryPassword = z.output<typeof temporaryPasswordSchema>;
+
+/**
+ * The answer of bringing a leaver back (ADR 0079): a fresh temporary password, once, or none when the person is Active
+ * in another company (`person_existed`: they keep the sign-in they have).
+ */
+export const reactivateUserResponseSchema = ReactivateUserResponse;
+export type ReactivateUserAnswer = z.output<typeof reactivateUserResponseSchema>;
 
 /** The form: the new sign-in address (the shared email rule; Go has the last word, `email_taken` / `email_same`). */
 export const changeEmailSchema = ChangeUserEmailRequest.extend({ email: formEmailField });

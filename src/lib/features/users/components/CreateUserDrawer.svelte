@@ -44,9 +44,13 @@
 	type Added = ReturnType<typeof createUserOutcome>;
 
 	const mutation = createUserMutation();
-	// Who the new member may report to: an active member found by Go's directory search as the name is typed, never
-	// the whole company read on open (RW3-M4). Go decides rank and depth (`manager_not_eligible`).
-	const managers = createDirectoryPicker();
+	// Who the new member may report to: a member still with the company (a switched-off one may manage) found by Go's
+	// directory search as the name is typed, never the whole company read on open (RW3-M4). Go decides rank and depth
+	// (`manager_not_eligible`).
+	const managers = createDirectoryPicker(() => ({
+		status: 'all',
+		keep: (m) => m.status !== 'left'
+	}));
 	// the policy of the company the person is added to: the scoped company's (an operator in a tenant scope), else the
 	// caller's own, both as the server provides them
 	const hint = $derived(
@@ -55,7 +59,7 @@
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
-	// the banner on screen says "this person is an inactive member already": read from the line shown now, never from a
+	// the banner on screen says "this person is a member already": read from the line shown now, never from a
 	// flag an earlier refusal left behind
 	const saysReturning = (banner: string | null) =>
 		banner !== null && banner === codeCopy('user_already_member');
@@ -90,7 +94,7 @@
 		{#if onReturning && saysReturning(form.bannerError)}
 			<div class="cluster">
 				<Button type="button" variant="secondary" onclick={() => onReturning(form.values.email)}>
-					Show inactive members
+					Find them in Team
 				</Button>
 			</div>
 		{/if}
@@ -129,7 +133,7 @@
 		/>
 		<p class="caption text-muted-foreground">
 			The user must change this at first sign-in, and it works for 24 hours; after that you reset
-			it. If this email already has a LeadKart account, this password replaces the old one.
+			it. {$_('form.existingSignInNote')}
 		</p>
 		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
 			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->
@@ -165,9 +169,9 @@
 		<Alert variant="success">
 			Member added.
 			{#if success.personExisted === true}
-				This email already had a LeadKart identity; we attached a new tenant membership to it.
+				They already sign in to another company with their own password, and keep it.
 			{:else if success.personExisted === false}
-				A new identity was created.
+				They sign in with the temporary password you set.
 			{/if}
 		</Alert>
 		<div class="cluster mt-4">

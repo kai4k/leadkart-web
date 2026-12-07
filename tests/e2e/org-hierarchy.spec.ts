@@ -51,7 +51,7 @@ const LEAVER = fakeUserDto({
 	email: 'ravi@acme.test',
 	first_name: 'Ravi',
 	last_name: 'Kumar',
-	status: 'inactive',
+	status: 'left',
 	reports_to: BOSS.membership_id
 });
 /** The leaver's pane reads beside their detail (their manager's name, their reporting-line history). */
@@ -153,14 +153,14 @@ test.describe('A leaver who managed people', () => {
 				body: {
 					users: [BOSS, SANA, MEERA],
 					has_more: false,
-					status_counts: { active: 3, inactive: 1 }
+					status_counts: { active: 3, inactive: 0, left: 1 }
 				}
 			},
 			// Go's filters (ADR 0076 G4d): who still reports to a leaver, and a member's direct reports of any status
 			{
 				method: 'GET',
 				path: '/api/v1/users',
-				query: { manager: 'inactive' },
+				query: { manager: 'left' },
 				status: 200,
 				body: { users: [SANA, MEERA], has_more: false }
 			},
@@ -178,12 +178,12 @@ test.describe('A leaver who managed people', () => {
 		await registerMock({
 			method: 'GET',
 			path: '/api/v1/users',
-			query: { status: 'inactive' },
+			query: { status: 'left' },
 			status: 200,
 			body: {
 				users: [LEAVER],
 				has_more: false,
-				status_counts: { active: 3, inactive: 1 }
+				status_counts: { active: 3, inactive: 0, left: 1 }
 			}
 		});
 		await registerMock({
@@ -193,7 +193,7 @@ test.describe('A leaver who managed people', () => {
 			body: LEAVER
 		});
 		await registerMocks(LEAVER_READS);
-		await page.goto('/settings/users?status=inactive');
+		await page.goto('/settings/users?status=left');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		// the leaver opens beside the list; "Move reports" is in its footer (its reports are Go's reports_to answer)
 		await page.getByRole('button', { name: /ravi kumar/i }).click();
@@ -225,20 +225,18 @@ test.describe('A leaver who managed people', () => {
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Left the company' });
 	});
 
-	test('the members under a leaver are flagged from Go’s manager=inactive answer', async ({
-		page
-	}) => {
+	test('the members under a leaver are flagged from Go’s manager=left answer', async ({ page }) => {
 		await signInAsHr(page);
 		await page.goto('/settings/users');
 		await page.waitForSelector('html[data-hydrated="true"]');
-		// Sana and Meera are in Go's manager=inactive list; Bina is not
+		// Sana and Meera are in Go's manager=left list; Bina is not
 		const rows = page.locator('[data-slot="list-row"]');
 		const flagged = rows.filter({ hasText: 'Manager left' });
 		await expect(flagged).toHaveCount(2);
 		await expect(flagged.filter({ hasText: 'Sana Shah' })).toHaveCount(1);
 		await expect(rows.filter({ hasText: 'Bina Boss' })).not.toContainText('Manager left');
 		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/users');
-		expect(asked.some((c) => c.query.includes('manager=inactive'))).toBe(true);
+		expect(asked.some((c) => c.query.includes('manager=left'))).toBe(true);
 	});
 
 	test('the reporting history names who moved whom, and support is never a person', async ({
@@ -279,8 +277,8 @@ test.describe('A leaver who managed people', () => {
 				status: 200,
 				body: {
 					names: [
-						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', is_active: false },
-						{ id: BOSS.membership_id, display_name: 'Bina Boss', is_active: true }
+						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', status: 'left' },
+						{ id: BOSS.membership_id, display_name: 'Bina Boss', status: 'active' }
 					]
 				}
 			}
@@ -332,14 +330,18 @@ test.describe('Leaver handover', () => {
 				method: 'GET',
 				path: '/api/v1/users',
 				status: 200,
-				body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+				body: {
+					users: [LEAVER],
+					has_more: false,
+					status_counts: { active: 3, inactive: 0, left: 1 }
+				}
 			},
 			NO_LEAVER_REPORTS,
 			...LEAVER_READS,
 			// a company admin may hand tasks over too: the leaver holds none
 			...noTasksToHandOver(LEAVER.membership_id)
 		]);
-		await page.goto('/settings/users?status=inactive');
+		await page.goto('/settings/users?status=left');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.getByRole('button', { name: /ravi kumar/i }).click();
 		await page.getByRole('button', { name: 'Hand over work' }).click();
@@ -420,7 +422,13 @@ test.describe('Leaver handover', () => {
 			path: '/api/v1/users/search',
 			status: 200,
 			body: {
-				members: [fakeMemberHit({ membership_id: BOSS.membership_id, display_name: 'Bina Boss' })]
+				members: [
+					fakeMemberHit({
+						membership_id: BOSS.membership_id,
+						display_name: 'Bina Boss',
+						status: 'active'
+					})
+				]
 			}
 		}
 	] as const;
@@ -499,10 +507,14 @@ test.describe('Leaver handover', () => {
 				method: 'GET',
 				path: '/api/v1/users',
 				status: 200,
-				body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+				body: {
+					users: [LEAVER],
+					has_more: false,
+					status_counts: { active: 3, inactive: 0, left: 1 }
+				}
 			}
 		]);
-		await page.goto('/settings/users?status=inactive');
+		await page.goto('/settings/users?status=left');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await page.getByRole('button', { name: /ravi kumar/i }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
@@ -526,7 +538,11 @@ test.describe('Leaver handover', () => {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+					body: {
+						users: [LEAVER],
+						has_more: false,
+						status_counts: { active: 3, inactive: 0, left: 1 }
+					}
 				},
 				NO_LEAVER_REPORTS
 			]);
@@ -537,7 +553,7 @@ test.describe('Leaver handover', () => {
 				body: LEAVER
 			});
 			await registerMocks(LEAVER_READS);
-			await page.goto('/settings/users?status=inactive');
+			await page.goto('/settings/users?status=left');
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /ravi kumar/i }).click();
 			await expect(page.getByTestId('member-detail')).toBeVisible();

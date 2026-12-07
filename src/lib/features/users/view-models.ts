@@ -3,6 +3,7 @@
  * No async, no DOM, no side effects.
  */
 import type { UserDto, RoleDto, CreateUserResponse } from './types';
+import type { SearchMembersResponseDto } from './schemas';
 import { displayName } from '#lib/utils/person-name.ts';
 
 export function userRoleBadges(
@@ -37,8 +38,8 @@ function memberRank(user: UserDto, roles: ReadonlyArray<RoleDto>): number | null
 }
 
 /**
- * Who may be picked as `user`'s manager: Go's `maySetManager` takes an ACTIVE member of the same tenant who is
- * STRICTLY more senior (no lateral or upward link). Offering anyone else is offering a refusal
+ * Who may be picked as `user`'s manager: Go's `maySetManager` takes a member still with the company (active or
+ * switched off, ADR 0079; never one who has left) who is STRICTLY more senior (no lateral or upward link). Offering anyone else is offering a refusal
  * (`manager_not_eligible`). When either rank is unknown the member stays in the list and Go decides. A predicate
  * over the directory search's hits (the manager picker's `keep`), never over a whole roster.
  */
@@ -48,8 +49,7 @@ export function isEligibleManager(
 ): (candidate: UserDto) => boolean {
 	const own = memberRank(user, roles);
 	return (candidate) => {
-		if (candidate.membership_id === user.membership_id || candidate.status !== 'active')
-			return false;
+		if (candidate.membership_id === user.membership_id || candidate.status === 'left') return false;
 		const rank = memberRank(candidate, roles);
 		return own === null || rank === null || rank < own;
 	};
@@ -118,13 +118,18 @@ export function mayRecover(
 	return rank === null || callerRank < rank;
 }
 
-/** The picker's rows: the value POSTed is the membership id, never the name. */
+/** The picker's rows: the value POSTed is the membership id, never the name; a switched-off member says so. */
 export function memberSearchOptions(
-	members: ReadonlyArray<{ membership_id: string; display_name: string; designation?: string }>
+	members: ReadonlyArray<{
+		membership_id: string;
+		display_name: string;
+		designation?: string;
+		status: SearchMembersResponseDto['members'][number]['status'];
+	}>
 ): Array<{ value: string; label: string; description?: string }> {
 	return members.map((m) => ({
 		value: m.membership_id,
-		label: m.display_name,
+		label: m.status === 'inactive' ? `${m.display_name} · Inactive` : m.display_name,
 		description: m.designation
 	}));
 }
@@ -146,4 +151,57 @@ export function createUserOutcome(resp: CreateUserResponse | null): {
 	if ('person_existed' in resp)
 		return { membershipId: resp.membership_id, personExisted: resp.person_existed };
 	return { membershipId: resp.id, personExisted: null };
+}
+
+/** What the caller may do to a member, each already decided (permission, and Go-rule offer) by the pane. */
+export interface MemberActionMay {
+	switchOff: boolean;
+	markAsLeft: boolean;
+	activate: boolean;
+	reactivate: boolean;
+	handOver: boolean;
+	moveReports: boolean;
+}
+
+export type MemberActionKey =
+	'switch-off' | 'activate' | 'mark-as-left' | 'reactivate' | 'hand-over' | 'move-reports';
+
+export interface MemberAction {
+	key: MemberActionKey;
+	label: string;
+	variant: 'primary' | 'secondary' | 'ghost';
+}
+
+const MEMBER_ACTION: Record<MemberActionKey, Omit<MemberAction, 'key'>> = {
+	'switch-off': { label: 'Switch off', variant: 'ghost' },
+	activate: { label: 'Activate', variant: 'primary' },
+	'mark-as-left': { label: 'Mark as left', variant: 'ghost' },
+	reactivate: { label: 'Reactivate', variant: 'primary' },
+	'hand-over': { label: 'Hand over work', variant: 'secondary' },
+	'move-reports': { label: 'Move reports', variant: 'secondary' }
+};
+
+/**
+ * The member pane's footer per state (ADR 0079): Active switches off or leaves; Inactive is activated or leaves; Left is
+ * reactivated, its work handed over (a company's own admin only: an operator's writes outside the identity tree are
+ * Go's 403) and its reports moved. Each action needs its own permission; none held is an empty list.
+ */
+export function memberActions(
+	user: UserDto,
+	may: MemberActionMay,
+	scope: 'own' | 'operator'
+): MemberAction[] {
+	const keys: MemberActionKey[] = [];
+	if (user.status === 'active') {
+		if (may.switchOff) keys.push('switch-off');
+		if (may.markAsLeft) keys.push('mark-as-left');
+	} else if (user.status === 'inactive') {
+		if (may.activate) keys.push('activate');
+		if (may.markAsLeft) keys.push('mark-as-left');
+	} else {
+		if (may.reactivate) keys.push('reactivate');
+		if (may.handOver && scope === 'own') keys.push('hand-over');
+		if (may.moveReports) keys.push('move-reports');
+	}
+	return keys.map((key) => ({ key, ...MEMBER_ACTION[key] }));
 }

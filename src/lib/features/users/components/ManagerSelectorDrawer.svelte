@@ -10,6 +10,7 @@
 	import { optionalReasonField } from '#lib/api/request-schema.ts';
 	import { assignManagerMutation, removeManagerMutation } from '#lib/features/users/queries.ts';
 	import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
+	import type { MemberName } from '#lib/features/users/schemas.ts';
 	import { isEligibleManager } from '#lib/features/users/view-models.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import { ValidationError } from '#lib/api/errors.ts';
@@ -21,7 +22,7 @@
 		open: boolean;
 		user: UserDto | null;
 		/** The manager on record, as the names read has them (`undefined` while unknown). */
-		currentManager?: { display_name: string; is_active: boolean };
+		currentManager?: { display_name: string; status: MemberName['status'] };
 		onOpenChange: (open: boolean) => void;
 	};
 
@@ -29,16 +30,18 @@
 
 	const schema = z.object({ manager: z.string(), reason: optionalReasonField });
 
-	// Only the members Go would accept (active, strictly more senior), from what the directory search answers.
+	// Only the members Go would accept (still with the company, strictly more senior), from what the directory search
+	// answers: a switched-off member may be a manager, so the search reaches every status and `keep` drops the leavers.
 	const picker = createDirectoryPicker(() => ({
+		status: 'all',
 		keep: user ? isEligibleManager(user, roleList) : () => false
 	}));
 	// The manager on record keeps its name in the field even when Go would no longer accept them (they left): the
 	// field shows who it is instead of going blank, and leaving it as it is changes nothing.
 	const currentLabel = $derived(
 		!currentManager
-			? 'Current manager (no longer an active member)'
-			: currentManager.is_active
+			? 'Current manager (no longer with the company)'
+			: currentManager.status !== 'left'
 				? currentManager.display_name
 				: `${currentManager.display_name} (left, can no longer be assigned)`
 	);

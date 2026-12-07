@@ -1,4 +1,4 @@
-<!-- src/lib/features/users/components/DeactivateUserDialog.svelte -->
+<!-- src/lib/features/users/components/MarkAsLeftDialog.svelte -->
 <script lang="ts">
 	import { tick, type Snippet } from 'svelte';
 	import { z } from 'zod';
@@ -12,7 +12,7 @@
 	import { Alert } from '#lib/components/ui/alert/index.ts';
 	import { reasonField } from '#lib/api/request-schema.ts';
 	import {
-		deactivateUserMutation,
+		markMemberLeftMutation,
 		handoverPreviewQuery,
 		memberNamesQuery
 	} from '#lib/features/users/queries.ts';
@@ -22,7 +22,7 @@
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { createMemberPicker } from '../member-picker.svelte';
 	import { createDirectoryPicker } from '../directory-picker.svelte';
-	import { deactivateFieldError } from '../deactivate-errors';
+	import { leaveFieldError } from '../leave-errors';
 	import {
 		autoHint,
 		handoverRequest,
@@ -33,7 +33,8 @@
 	} from '../view-models-handover';
 
 	/**
-	 * Deactivate a member and hand their work on (ADR 0077). The dialog shows what the act settles, asks where
+	 * Mark a member as left and hand their work on (ADR 0077, ADR 0079): an active or a switched-off member. The
+	 * dialog shows what the act settles, asks where
 	 * the work goes (the team lead, a named member, or the lightest-loaded teammate) and who their reports move
 	 * under, then sends it all in the one call: nothing is left to remember afterwards.
 	 */
@@ -42,10 +43,10 @@
 		user: UserDto | null;
 		onOpenChange: (open: boolean) => void;
 		/**
-		 * Called once the member is deactivated (never before, and never blocking it): the page offers
+		 * Called once the member is marked as left (never before, and never blocking it): the page offers
 		 * what comes next, e.g. moving the reports of a leaver whose move was skipped (ADR 0076 L8).
 		 */
-		onDeactivated?: (user: UserDto) => void;
+		onLeft?: (user: UserDto) => void;
 		/**
 		 * What the member holds today, drawn by the route (the leads and tasks features already depend on users, so
 		 * this feature cannot read their counts itself): lines for the tray, each an `<li>`.
@@ -60,7 +61,7 @@
 		open = $bindable(false),
 		user,
 		onOpenChange,
-		onDeactivated,
+		onLeft,
 		holdings,
 		mayReadLeads = false,
 		mayReadTasks = false
@@ -83,7 +84,7 @@
 			message: 'form.errors.handoverMemberRequired'
 		});
 
-	const mutation = deactivateUserMutation();
+	const mutation = markMemberLeftMutation();
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
@@ -98,14 +99,14 @@
 	const managerOption = $derived(managerChoice(preview.data, nameLookup(chainNames.data)));
 	const may = createMemberPermissions();
 
-	// the pickers offer active members only, never the leaver (Go refuses both with 422 anyway)
-	const memberPicker = createMemberPicker('lead');
+	// the pickers offer active members only, never the leaver (Go refuses both with 422 anyway: a receiver must be Active)
+	const memberPicker = createMemberPicker('lead', { activeOnly: true });
 	const managerPicker = createDirectoryPicker(() => ({
 		keep: (m) => m.status === 'active' && m.membership_id !== user?.membership_id
 	}));
 
-	// the member just deactivated, until the dialog has closed and the next surface may open
-	let deactivated: UserDto | null = null;
+	// the member just marked as left, until the dialog has closed and the next surface may open
+	let left: UserDto | null = null;
 
 	async function onSubmit(values: z.output<typeof schema>) {
 		if (!user) return;
@@ -122,29 +123,29 @@
 			});
 		} catch (err) {
 			// Go's refusals of the receiver and of the reports' manager land on their fields (LVR-M13)
-			throw deactivateFieldError(err);
+			throw leaveFieldError(err);
 		}
-		deactivated = member;
+		left = member;
 	}
 
 	// The next surface opens only once this dialog's close has been applied to the DOM (`tick`), so it opens into a
 	// settled page and focus does not fight the one being restored: no timer, no guess about when that is.
 	async function handleOpenChange(next: boolean) {
 		onOpenChange(next);
-		if (next || !deactivated) return;
-		const member = deactivated;
-		deactivated = null;
+		if (next || !left) return;
+		const member = left;
+		left = null;
 		await tick();
-		onDeactivated?.(member);
+		onLeft?.(member);
 	}
 </script>
 
 <FormDialog
 	bind:open
 	onOpenChange={handleOpenChange}
-	title="Deactivate {user ? displayName(user) : 'user'}"
-	description="Deactivated members can't sign in until reactivated. All open sessions are revoked. Their work goes where you choose below."
-	submitLabel="Deactivate"
+	title="Mark {user ? displayName(user) : 'member'} as left"
+	description="A member who has left can't sign in. All open sessions are revoked. Their work goes where you choose below."
+	submitLabel="Mark as left"
 	submitVariant="destructive"
 	{schema}
 	initial={() => ({
@@ -154,11 +155,11 @@
 		reason: ''
 	})}
 	{onSubmit}
-	formId="deactivate-user-form"
+	formId="mark-left-form"
 	errorLines={{
-		403: "You don't have permission to deactivate this member.",
+		403: "You don't have permission to mark this member as left.",
 		404: 'This member could not be found.',
-		409: 'This member cannot be deactivated right now (for example the last active owner).'
+		409: 'This member cannot be marked as left right now (for example the last active owner).'
 	}}
 >
 	{#snippet fields(form)}

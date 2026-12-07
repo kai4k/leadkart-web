@@ -6,7 +6,12 @@
  */
 export { LoginRequest } from './schema/LoginRequest';
 export { LoginResponse } from './schema/LoginResponse';
+export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { CompanyChoiceListRequest } from './schema/CompanyChoiceListRequest';
+export { CompanyChoiceListResponse } from './schema/CompanyChoiceListResponse';
+export { CompanyChoiceRequest } from './schema/CompanyChoiceRequest';
+export { SwitchCompanyRequest } from './schema/SwitchCompanyRequest';
 export { RefreshRequest } from './schema/RefreshRequest';
 export { LogoutRequest } from './schema/LogoutRequest';
 export { ChangePasswordRequest } from './schema/ChangePasswordRequest';

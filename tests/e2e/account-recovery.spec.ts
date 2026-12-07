@@ -9,7 +9,11 @@ import {
 	fakePerson,
 	fakeSearchPersonHit
 } from '../support/fake/playwright.ts';
-import { SearchResponse, TemporaryPasswordResponse } from '../../src/lib/api/generated/openapi-zod';
+import {
+	ReactivateUserResponse,
+	SearchResponse,
+	TemporaryPasswordResponse
+} from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Account recovery without email (ADR 0078). LeadKart sends no email, so an address changes by an approved request
@@ -181,7 +185,7 @@ test.describe('Approvals: Email changes', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', is_active: true }] }
+				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', status: 'active' }] }
 			}
 		]);
 		await open(page, `/approvals/queue/email-changes/${REQUEST_ID}`);
@@ -225,7 +229,7 @@ test.describe('Approvals: Email changes', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', is_active: true }] }
+				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', status: 'active' }] }
 			}
 		]);
 		await open(page, `/approvals/queue/email-changes/${REQUEST_ID}`);
@@ -271,7 +275,7 @@ test.describe('Approvals: Email changes', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', is_active: true }] }
+				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', status: 'active' }] }
 			}
 		]);
 		await open(page, `/approvals/queue/email-changes/${REQUEST_ID}`);
@@ -317,7 +321,7 @@ test.describe('Approvals: Email changes', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', is_active: true }] }
+				body: { names: [{ id: U(7), display_name: 'Ravi Kumar', status: 'active' }] }
 			}
 		]);
 		await open(page, `/approvals/queue/email-changes/${REQUEST_ID}`);
@@ -356,7 +360,11 @@ test.describe('Team: an admin recovers a member’s account', () => {
 				method: 'GET',
 				path: '/api/v1/users',
 				status: 200,
-				body: { users: [meera], has_more: false, status_counts: { active: 1, inactive: 0 } }
+				body: {
+					users: [meera],
+					has_more: false,
+					status_counts: { active: 1, inactive: 0, left: 0 }
+				}
 			},
 			{ method: 'GET', path: `/api/v1/users/${meera.membership_id}`, status: 200, body: meera },
 			...memberReads(meera.membership_id),
@@ -429,7 +437,7 @@ test.describe('Team: an admin recovers a member’s account', () => {
 		for (const [status, code, said] of [
 			[403, 'admin_tier_required', 'Only the Company Owner and Administrators'],
 			[403, 'staff_authority_required', 'Only LeadKart staff can do this for this person'],
-			[403, 'not_allowed_cross_company', 'active in another company too'],
+			[403, 'not_allowed_cross_company', 'also works with another company'],
 			[409, 'person_memberships_changing', 'Try again in a moment'],
 			[409, 'member_roles_inconsistent', 'Try again in a moment']
 		] as const) {
@@ -513,7 +521,7 @@ test.describe('Team: an admin brings a leaver back', () => {
 		email: 'dev@sunrisepharma.in',
 		first_name: 'Dev',
 		last_name: 'Nair',
-		status: 'inactive'
+		status: 'left'
 	});
 	const REACTIVATE = `/api/v1/users/${leaver.membership_id}/reactivate`;
 
@@ -526,7 +534,11 @@ test.describe('Team: an admin brings a leaver back', () => {
 				method: 'GET',
 				path: '/api/v1/users',
 				status: 200,
-				body: { users: [leaver], has_more: false, status_counts: { active: 0, inactive: 1 } }
+				body: {
+					users: [leaver],
+					has_more: false,
+					status_counts: { active: 0, inactive: 0, left: 1 }
+				}
 			},
 			{ method: 'GET', path: `/api/v1/users/${leaver.membership_id}`, status: 200, body: leaver },
 			...memberReads(leaver.membership_id),
@@ -538,7 +550,7 @@ test.describe('Team: an admin brings a leaver back', () => {
 				body: { users: [], has_more: false }
 			}
 		]);
-		await open(page, '/settings/users?status=inactive');
+		await open(page, '/settings/users?status=left');
 		await page.getByRole('button', { name: /Dev Nair/ }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 	}
@@ -559,7 +571,10 @@ test.describe('Team: an admin brings a leaver back', () => {
 				method: 'POST',
 				path: REACTIVATE,
 				status: 201,
-				body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
+				body: fake(ReactivateUserResponse, {
+					temporary_password: 'Calm-Otter-Quartz-7305',
+					person_existed: false
+				}),
 				headers: { 'cache-control': 'no-store' }
 			},
 			// from now on Go reads the member as active
@@ -601,7 +616,7 @@ test.describe('Team: an admin brings a leaver back', () => {
 	});
 
 	for (const [status, code, said, retryAfter] of [
-		[409, 'person_active_elsewhere', 'active in another company', undefined],
+		[409, 'user_not_left', 'This member is switched off. Activate them instead.', undefined],
 		[409, 'person_memberships_changing', 'Try again in a moment', undefined],
 		[403, 'staff_authority_required', 'Only LeadKart staff can do this for this person', undefined],
 		[403, 'admin_tier_required', 'Only the Company Owner and Administrators', undefined],
@@ -659,7 +674,7 @@ test.describe('People (LeadKart staff)', () => {
 		email: 'alice@acme.test',
 		first_name: 'Alice',
 		last_name: 'Anderson',
-		is_active: true,
+		status: 'active',
 		is_globally_suspended: false
 	});
 

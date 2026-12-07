@@ -9,6 +9,7 @@ import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
+import { parkCompanyChoice } from '../e2e/helpers/company-choice';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
@@ -16,6 +17,7 @@ import {
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SearchResponse,
+	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
 import {
@@ -228,6 +230,13 @@ function defineRoutes() {
 
 		test('signin', async ({ page }) => {
 			await page.goto('/signin');
+			await expectClean(page);
+		});
+
+		// ADR 0079: the company picker after the password (a choice parked, two companies)
+		test('choose-company', async ({ page, context }) => {
+			await parkCompanyChoice(context);
+			await page.goto('/choose-company');
 			await expectClean(page);
 		});
 
@@ -523,7 +532,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+					body: {
+						users: [ALICE],
+						has_more: false,
+						status_counts: { active: 1, inactive: 0, left: 0 }
+					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
 				{
@@ -558,7 +571,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+					body: {
+						users: [ALICE],
+						has_more: false,
+						status_counts: { active: 1, inactive: 0, left: 0 }
+					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
 				{
@@ -600,7 +617,7 @@ function defineRoutes() {
 		test('users — a leaver open, the reactivate dialog and the shown password', async ({
 			page
 		}) => {
-			const leaver = { ...ALICE, status: 'inactive' as const };
+			const leaver = { ...ALICE, status: 'left' as const };
 			await signInAsTier(page, {
 				...TENANT_ADMIN,
 				permissions: [
@@ -614,7 +631,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [leaver], has_more: false, status_counts: { active: 0, inactive: 1 } }
+					body: {
+						users: [leaver],
+						has_more: false,
+						status_counts: { active: 0, inactive: 0, left: 1 }
+					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${leaver.membership_id}`, status: 200, body: leaver },
 				{
@@ -628,11 +649,14 @@ function defineRoutes() {
 					method: 'POST',
 					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
 					status: 201,
-					body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
+					body: fake(ReactivateUserResponse, {
+						temporary_password: 'Calm-Otter-Quartz-7305',
+						person_existed: false
+					}),
 					headers: { 'cache-control': 'no-store' }
 				}
 			]);
-			await page.goto('/settings/users?status=inactive');
+			await page.goto('/settings/users?status=left');
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');

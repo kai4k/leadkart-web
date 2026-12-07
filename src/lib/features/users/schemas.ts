@@ -9,11 +9,13 @@
  */
 import { z } from 'zod';
 import {
+	ActivateUsersRequest,
+	ActivateUsersResponse,
 	AssignUserManagerRequest,
 	AssignUserRoleRequest,
 	CreateUserRequest,
 	CreateUserResponse,
-	DeactivateUserRequest,
+	MarkUserLeftRequest,
 	HandoverPreviewDto,
 	ListReportingHistoryResponse,
 	ListUsersResponse,
@@ -37,11 +39,11 @@ export { userDtoSchema };
 
 export const listUsersResponseSchema = ListUsersResponse.extend({ users: z.array(userDtoSchema) });
 
-/** GET /v1/users/search — the member picker: `membership_id`, `display_name`, `designation` only. */
+/** GET /v1/users/search — the member picker: `membership_id`, `display_name`, `designation`, `status` (active or inactive). */
 export const searchMembersResponseSchema = SearchMembersResponse;
 export type SearchMembersResponseDto = z.output<typeof searchMembersResponseSchema>;
 
-/** GET /v1/users/names: `{ id, display_name, is_active }` only, for attribution (a member who left still resolves). */
+/** GET /v1/users/names: `{ id, display_name, status }` only, for attribution (a member who left still resolves). */
 export const memberNamesResponseSchema = MemberNamesResponse;
 export type MemberName = z.output<typeof memberNamesResponseSchema>['names'][number];
 
@@ -65,11 +67,15 @@ const createUserIdOnlySchema = z.object({ id: z.string().uuid() });
 /** The member as GET returns it plus `person_existed`, or `{ id }` (a 204 is `null` before it gets here). */
 export const createUserResponseSchema = z.union([CreateUserResponse, createUserIdOnlySchema]);
 
-export const deactivateUserRequestSchema = DeactivateUserRequest.extend({
+export const markUserLeftRequestSchema = MarkUserLeftRequest.extend({
 	reason: reasonField
 }).strict();
 
-/** GET /v1/users/{id}/handover-previews: what deactivating the member would do (ADR 0077). */
+/** POST /v1/users/activations: the chosen members, or every switched-off one; what was activated, skipped and left. */
+export const activateUsersRequestSchema = ActivateUsersRequest;
+export const activateUsersResponseSchema = ActivateUsersResponse;
+
+/** GET /v1/users/{id}/handover-previews: what marking the member as left would do (ADR 0077). */
 export const handoverPreviewSchema = HandoverPreviewDto;
 
 export const assignUserRoleRequestSchema = AssignUserRoleRequest.strict();

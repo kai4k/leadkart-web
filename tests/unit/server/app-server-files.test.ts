@@ -63,6 +63,8 @@ const UNGUARDED: Record<string, string> = {
 		'The root of the guard chain: it loads the capabilities every section guard reads through parent(), and sends a signed-out user to /signin.',
 	'(auth)/signin/+page.server.ts':
 		'Sign-in: runs before a session exists; Go enforces credentials.',
+	'(auth)/choose-company/+page.server.ts':
+		"Chooses the company after the password or switches it: before a session exists, or with one; Go checks the token and the membership. No page binding in switch mode: Go refuses a membership that is not the caller's (422 not_yours).",
 	'(dev)/+layout.server.ts':
 		'The developer pages (styleguide, table bench): no session and no data to guard; its one statement answers 404 unless vite dev or the e2e build (NODE_ENV=test), so a production server serves none of them.',
 	'auth/logout/+server.ts':
@@ -113,11 +115,61 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/cookies.ts#takeSigninNotice':
 			'The load reads the one-word sign-in notice once and deletes it (a name from a fixed list; no Go call).',
 		'src/lib/server/auth-errors.ts#validationFieldKeys': 'Maps Go field errors to form keys.',
+		'src/lib/server/auth-errors.ts#signInRefusalKey':
+			"The sentence of Go's after-the-password 403s (company or person suspended, temporary password expired).",
+		'src/lib/server/cookies.ts#setCompanyChoice':
+			"Parks Go's opaque company-choice token (403 company_choice_required) in the httpOnly picker cookie.",
+		'src/lib/server/cookies.ts#clearAuthCookies':
+			'403 company_choice_required: a session already in the browser ends (as a 200 would replace it) before the choice is parked, so it never sits beside that session (review I-3).',
+		'src/lib/server/cookies.ts#clearCompanyChoice':
+			'The load drops any parked company choice: arriving at sign-in abandons it (review I-3; no Go call).',
 		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
 		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
 		'src/lib/server/form-action.ts#failFromStatus': 'Form failure helper.',
 		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
-		'src/lib/server/redirect.ts#safeRedirectPath': 'Validates the `next` redirect target.'
+		'src/lib/server/redirect.ts#safeRedirectPath': 'Validates the `next` redirect target.',
+		'src/lib/server/redirect.ts#withNext':
+			'Carries the validated `next` on to the company picker: pure string building.',
+		'src/lib/server/redirect.ts#landingAfterSignIn':
+			'The forced password change first, else `next`: pure, the one landing rule after a login answer.'
+	},
+	'(auth)/choose-company/+page.server.ts': {
+		'src/lib/server/proxy.ts#goAuthFetch':
+			'The two anonymous choice calls: POST /v1/auth/login/companies (the list) and /v1/auth/login/company (the choice).',
+		'src/lib/server/go.ts#goFetch':
+			"The switch: POST /v1/auth/company-switches with the session Bearer, scoped:false (one refresh on Go's challenge).",
+		'src/lib/server/go.ts#readGoError':
+			'Reads the refusal: its code (the 403s) and the membership_id field (422 already_current or not).',
+		'src/lib/server/go-rate-limit.ts#throwGoRateLimited':
+			"The list's 429 (the person's choice budget): the error page says how long to wait.",
+		'src/lib/server/capabilities.ts#loadCapabilities':
+			"Switch mode: the caller's companies and current membership (capabilities `companies`).",
+		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session (switch mode) at all.',
+		'src/lib/server/cookies.ts#readCompanyChoice':
+			'The parked choice token: present means sign-in mode.',
+		'src/lib/server/cookies.ts#clearCompanyChoice':
+			'The token is used once: dropped when Go refuses it (after a choice, establishSession drops it).',
+		'src/lib/server/cookies.ts#setSigninNotice':
+			'The company_choice_expired notice the sign-in page says once (a name from the fixed list).',
+		'src/lib/server/auth-refresh.ts#establishSession':
+			'Writes the session cookies from the login answer (and ends any operator scope and any parked choice), as sign-in does.',
+		'src/lib/server/auth-refresh.ts#tokenPairSchema': 'Validates the login answer.',
+		'src/lib/server/auth-refresh.ts#endSession':
+			'A switch whose 401 survived the one refresh: the session is over (cookies cleared, notice set).',
+		'src/lib/server/auth-refresh.ts#assertRefreshReachable':
+			'Switch mode without an access cookie: an unreachable refresh is a 503, not a sign-in bounce.',
+		'src/lib/server/auth-errors.ts#signInRefusalKey':
+			"The login's after-the-password 403s in sign-in's words.",
+		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
+		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
+		'src/lib/server/form-action.ts#failFromStatus': 'Form failure helper.',
+		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
+		'src/lib/server/form-action.ts#goFailureKey':
+			'Any other 403 (impersonation_not_allowed, password_change_required) in its own words.',
+		'src/lib/server/redirect.ts#safeRedirectPath': 'Validates the `next` redirect target.',
+		'src/lib/server/redirect.ts#withNext': 'Carries `next` on to sign-in again: pure.',
+		'src/lib/server/redirect.ts#landingAfterSignIn':
+			'The forced password change first, else `next`: pure, the one landing rule after a login answer.'
 	},
 	// No server function at all: the gate reads Kit's `dev` and NODE_ENV, nothing else.
 	'(dev)/+layout.server.ts': {},
@@ -192,7 +244,13 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 	},
 	'(auth)/signin/+page.server.ts': {
 		'src/lib/api/errors.ts': 'Error code constants and classes: no I/O.',
-		'src/lib/features/auth/schemas.ts': 'Zod schemas of the login form and answer: no I/O.'
+		'src/lib/features/auth/schemas.ts':
+			'Zod schemas of the login form and answer, and the 403 company-choice body: no I/O.'
+	},
+	'(auth)/choose-company/+page.server.ts': {
+		'src/lib/api/errors.ts': 'parseRetryAfter only (the 429 countdown): no I/O.',
+		'src/lib/features/auth/schemas.ts':
+			'Zod schemas of the picker field and the company list answer: no I/O.'
 	},
 	'api/[...path]/+server.ts': {
 		'src/lib/api/errors.ts': 'Error code constants: no I/O.',
@@ -247,7 +305,41 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// new reset), never the suspended screen. Go answers it only after the password verified, so it says nothing
 	// about an account to a stranger. Go call unchanged (the one login via goAuthFetch); cookies unchanged
 	// (establishSession on success, takeSigninNotice in the load); no new import, nothing logged. Re-read in full.
-	'(auth)/signin/+page.server.ts': 'c59be2492924c0b99ba6383d',
+	// Company choice review (2026-12-07, ADR 0079, BFF_API_CHANGES 5m part 2): one more Go answer handled, 403
+	// company_choice_required: the body is parsed (companyChoiceRequiredSchema: token + expires_at required, else 502
+	// unexpected and nothing set) and ONE cookie is set, lk_company_choice (setCompanyChoice: Go's opaque token only,
+	// httpOnly, Secure in prod, SameSite=Strict, Path=/choose-company, maxAge to its expiry within 1..300 s), then 303
+	// to /choose-company with the validated next (withNext). The refusal table moved to auth-errors.ts
+	// (signInRefusalKey, same four codes); the landing rule to redirect.ts (landingAfterSignIn, same targets). Go call
+	// unchanged (the one login via goAuthFetch); other cookies unchanged (establishSession on success, takeSigninNotice
+	// in the load); local imports unchanged (errors.ts, schemas.ts); the refused body is read once before the 403
+	// branches; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
+	// Company choice fix round (2026-12-07, review I-3): a parked choice no longer outlives the sign-in it belonged
+	// to. The load now also calls clearCompanyChoice (one cookie DELETE, lk_company_choice at Path=/choose-company,
+	// on every visit: the browser never sends that cookie here, so it cannot be tested first; no Go call, nothing
+	// read). The 403 company_choice_required branch now calls clearAuthCookies before setCompanyChoice: the access,
+	// refresh (both paths), CSRF and forced-change cookies of a session already in the browser are deleted, as a 200
+	// would have replaced them, so that session's "Switch company" can never list the parked person's companies. Go
+	// call unchanged (the one login via goAuthFetch); establishSession (now also dropping a parked choice) on success;
+	// takeSigninNotice in the load; local imports unchanged; nothing logged. Re-read in full after prettier; hash
+	// computed from the file (sha256, CRLF normalised).
+	'(auth)/signin/+page.server.ts': 'cd67ba5adb566f18630d7794',
+	// New (2026-12-07, ADR 0079, BFF_API_CHANGES 5m parts 2 and 3), read in full. Go calls: load, sign-in mode POST
+	// /v1/auth/login/companies (goAuthFetch, the parked token in the body); load, switch mode GET capabilities
+	// (loadCapabilities); action, sign-in mode POST /v1/auth/login/company (goAuthFetch, token + membership_id);
+	// action, switch mode POST /v1/auth/company-switches (goFetch, session Bearer, scoped:false). Cookies: reads
+	// lk_company_choice and the access cookie; writes the session only through establishSession (clears the operator
+	// scope) on a 200 login answer, clearCompanyChoice after a choice and on 401, setSigninNotice
+	// ('company_choice_expired') on 401 in sign-in mode, endSession('session_expired') on a switch 401 that survived
+	// goFetch's one refresh. The token never reaches the page data or a URL (only {membership_id, company_name}).
+	// Nothing logged. Hash computed from the file (sha256, CRLF normalised).
+	// Company choice fix round (2026-12-07, review I-3/M-7/M-11): the explicit clearCompanyChoice after a 200 is gone
+	// (establishSession now drops the parked choice itself; clearCompanyChoice stays for the 401 path); two comments
+	// added: the load's no-JS double list call (M-11) and why switch mode has no page binding (M-7: Go refuses a
+	// membership that is not the caller's, 422 not_yours). Go calls unchanged (the same four); cookies unchanged
+	// otherwise; imports unchanged; nothing logged. Re-read in full after prettier; hash computed from the file
+	// (sha256, CRLF normalised).
+	'(auth)/choose-company/+page.server.ts': 'd3731feaa19221d69bfed645',
 	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
 	// pins with them. Each was read in full before it went: forgot-password made one Go call
 	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST

@@ -3,7 +3,7 @@ import {
 	listUsersResponseSchema,
 	createUserRequestSchema,
 	createUserResponseSchema,
-	deactivateUserRequestSchema,
+	markUserLeftRequestSchema,
 	assignUserRoleRequestSchema,
 	replacePermissionOverridesRequestSchema,
 	assignManagerRequestSchema
@@ -54,12 +54,12 @@ describe('createUserResponseSchema (the generated CreateUserResponse, or `{ id }
 	});
 });
 
-describe('deactivateUserRequestSchema', () => {
+describe('markUserLeftRequestSchema', () => {
 	it('rejects empty reason', () => {
-		expect(() => deactivateUserRequestSchema.parse({ reason: '' })).toThrow();
+		expect(() => markUserLeftRequestSchema.parse({ reason: '' })).toThrow();
 	});
 	it('rejects extras (.strict)', () => {
-		expect(() => deactivateUserRequestSchema.parse({ reason: 'x', extra: 1 })).toThrow();
+		expect(() => markUserLeftRequestSchema.parse({ reason: 'x', extra: 1 })).toThrow();
 	});
 });
 

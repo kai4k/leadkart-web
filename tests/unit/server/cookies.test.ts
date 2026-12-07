@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+	COMPANY_CHOICE_COOKIE,
 	clearAuthCookies,
+	clearCompanyChoice,
 	clearSigninNotice,
+	readCompanyChoice,
+	setCompanyChoice,
 	setAuthCookies,
 	setMustChangePassword,
 	setSigninNotice,
@@ -81,6 +85,60 @@ describe('auth cookies', () => {
 		const c = fakeCookies();
 		setAuthCookies(c.jar, 'acc', 'ref', { keepCsrf: true });
 		expect(c.sets.find((s) => s.name === 'lk_csrf')).toBeDefined();
+	});
+});
+
+describe('the company-choice cookie (ADR 0079)', () => {
+	const inSeconds = (s: number) => new Date(Date.now() + s * 1000).toISOString();
+
+	it("holds Go's opaque token only, httpOnly, Strict, on the picker's path, until it expires", () => {
+		const c = fakeCookies();
+		setCompanyChoice(c.jar, 'opaque-tok', inSeconds(240));
+		expect(c.sets).toHaveLength(1);
+		const [set] = c.sets;
+		expect([set.name, set.value]).toEqual([COMPANY_CHOICE_COOKIE, 'opaque-tok']);
+		expect(set.opts).toMatchObject({
+			httpOnly: true,
+			sameSite: 'strict',
+			path: '/choose-company',
+			secure: false
+		});
+		expect(set.opts.maxAge).toBeGreaterThanOrEqual(239);
+		expect(set.opts.maxAge).toBeLessThanOrEqual(240);
+	});
+
+	it.each([
+		['already expired', -30, 1],
+		['beyond five minutes', 3_600, 300]
+	])('a lifetime %s is clamped to 1..300 seconds', (_l, seconds, maxAge) => {
+		const c = fakeCookies();
+		setCompanyChoice(c.jar, 't', inSeconds(seconds));
+		expect(c.sets[0].opts.maxAge).toBe(maxAge);
+	});
+
+	it('is Secure in production', () => {
+		prod.on = true;
+		const c = fakeCookies();
+		setCompanyChoice(c.jar, 't', inSeconds(60));
+		expect(c.sets[0].opts.secure).toBe(true);
+	});
+
+	it('read: the token, or null when there is none', () => {
+		expect(readCompanyChoice(fakeCookies({ lk_company_choice: 'tok' }).jar)).toBe('tok');
+		expect(readCompanyChoice(fakeCookies().jar)).toBeNull();
+		expect(readCompanyChoice(fakeCookies({ lk_company_choice: '' }).jar)).toBeNull();
+	});
+
+	it('is cleared on its own path, and with the session cookies', () => {
+		const own = fakeCookies();
+		clearCompanyChoice(own.jar);
+		expect(own.deletes).toEqual([{ name: 'lk_company_choice', opts: { path: '/choose-company' } }]);
+		const all = fakeCookies();
+		clearAuthCookies(all.jar);
+		expect(all.deletes).toContainEqual({
+			name: 'lk_company_choice',
+			opts: { path: '/choose-company' }
+		});
 	});
 });
 

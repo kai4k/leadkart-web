@@ -17,15 +17,23 @@
 		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
-	import { Icon, UserPlus, Users } from '#lib/icons/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
+	import {
+		Badge,
+		Button,
+		buttonVariants,
+		EmptyState,
+		StatusPill
+	} from '#lib/components/ui/index.ts';
+	import { Icon, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
 	import {
 		createDialogState,
 		createPaneSelection,
 		createUrlFilters,
 		type ListSearch
 	} from '#lib/hooks/index.ts';
-	import { userStatus } from '#lib/features/auth/index.ts';
+	import { USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
@@ -34,7 +42,7 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
-	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
+	import { reportsToLeaverIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
 		memberRow,
 		roleNamesById,
@@ -44,6 +52,10 @@
 	import CreateUserDrawer from './CreateUserDrawer.svelte';
 	import MemberDetail from './MemberDetail.svelte';
 
+	// fetched when first opened: the activation list and its one-time result stay out of the page's own chunks
+	const loadActivateMembersSheet = () =>
+		import('../activation-surfaces').then((m) => ({ default: m.ActivateMembersSheet }));
+
 	type Props = {
 		search: ListSearch;
 		scope?: 'own' | 'operator';
@@ -51,7 +63,7 @@
 		passwordPolicy?: PolicyRules;
 		/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
 		handover?: Snippet<[MemberHandover]>;
-		/** What a member holds today (lead and task counts), for the deactivate dialog's tray. */
+		/** What a member holds today (lead and task counts), for the mark-as-left dialog's tray. */
 		holdings?: Snippet<[MemberHandover]>;
 		/**
 		 * The area's section nav when the app is one section of a wider area (the company scope tree): it is the
@@ -74,6 +86,11 @@
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();
 	let filtersOpen = $state(false);
+	let activating = $state(false);
+	// where focus goes when the activation result closes (its opener, the sheet, closed first): Activate members, or
+	// the list's heading once nobody is left to activate and the button has gone
+	let activateButton = $state<HTMLElement | null>(null);
+	let listHeading = $state<HTMLElement | null>(null);
 
 	const params = $derived(teamListParams(filters.filters));
 	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
@@ -86,7 +103,7 @@
 	const roles = $derived(rolesQuery.data?.roles ?? []);
 	// built once per catalogue: a row looks its roles up, it does not scan the catalogue per role
 	const roleNames = $derived(roleNamesById(roles));
-	// who still reports to a leaver (Go's `manager=inactive`): the "Manager left" flag on a row
+	// who still reports to a leaver (Go's `manager=left`): the "Manager left" flag on a row
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
 
@@ -99,7 +116,8 @@
 	const statusOptions = $derived([
 		// the counts ride the list's first page (the whole company's, whatever the filters): one read for the screen
 		{ value: 'active', label: 'Active', count: members.meta?.active },
-		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive }
+		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive },
+		{ value: 'left', label: 'Left', count: members.meta?.left }
 	]);
 
 	// the filter bar's fields: its chips read these labels (a role's name, never its id in the URL)
@@ -110,7 +128,7 @@
 			type: 'select',
 			options: [
 				{ value: 'none', label: 'No manager' },
-				{ value: 'inactive', label: 'Manager has left' }
+				{ value: 'left', label: 'Manager has left' }
 			]
 		},
 		{
@@ -125,6 +143,12 @@
 	function setStatus(value: string | null) {
 		filters.setFilter('status', value === null ? 'all' : value === 'active' ? undefined : value);
 	}
+
+	// switched-off members to bring back (ADR 0079): offered on the Inactive chip to a caller who may activate here
+	const inactiveCount = $derived(members.meta?.inactive ?? 0);
+	const offerActivation = $derived(
+		params.status === 'inactive' && may.activateIn(scope) && inactiveCount > 0
+	);
 
 	const empty = $derived(
 		hasNarrowing
@@ -146,6 +170,7 @@
 				testId="team-list"
 				rowKey={(m) => m.membership_id}
 				{empty}
+				bind:heading={listHeading}
 			>
 				{#snippet action()}
 					{#if scope === 'own'}
@@ -155,6 +180,16 @@
 						>
 							<Icon icon={Users} size="xs" /> Hierarchy
 						</a>
+					{/if}
+					{#if offerActivation}
+						<Button
+							size="sm"
+							variant="secondary"
+							bind:ref={activateButton}
+							onclick={() => (activating = true)}
+						>
+							<Icon icon={UserCheck} size="xs" /> Activate members
+						</Button>
 					{/if}
 					{#if may.create}
 						<Button size="sm" onclick={() => createDialog.show()}>
@@ -184,7 +219,6 @@
 				{/snippet}
 				{#snippet row(member)}
 					{@const r = memberRow(member, roleNames)}
-					{@const s = userStatus(member.status)}
 					<ListRow onclick={() => selection.open(r.id)} current={r.id === selection.id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
@@ -194,10 +228,10 @@
 								{#if r.workWaiting}
 									<Badge variant="warning" size="sm">Work waiting</Badge>
 								{/if}
-								{#if reportsToInactiveManagerIn(member, stuckIds)}
+								{#if reportsToLeaverIn(member, stuckIds)}
 									<Badge variant="warning" size="sm">Manager left</Badge>
 								{/if}
-								<Badge variant={s.variant} size="sm">{s.label}</Badge>
+								<StatusPill value={member.status} options={USER_STATUS_OPTIONS} />
 							</span>
 						{/snippet}
 					</ListRow>
@@ -231,11 +265,24 @@
 	{passwordPolicy}
 	onReturning={may.mayReactivateIn(scope)
 		? (email: string) => {
-				// Go names no member: the inactive members, searched by the email typed, with no role or reporting-line
+				// Go names no member: every member, searched by the email typed, with no role or reporting-line
 				// filter left to hide them (one navigation); the member pane says why when Reactivate is not this caller's
 				createDialog.close();
-				filters.setMany({ status: 'inactive' }, { clearOthers: true });
+				filters.setMany({ status: 'all' }, { clearOthers: true });
 				search.value = email;
 			}
 		: undefined}
+/>
+
+<LazyComponent
+	load={loadActivateMembersSheet}
+	when={activating}
+	props={{
+		open: activating,
+		onOpenChange: (o: boolean) => (activating = o),
+		filters: { q, role: params.filters.role },
+		count: inactiveCount,
+		roleNames,
+		onResultCloseAutoFocus: focusOnClose(() => [activateButton, listHeading])
+	}}
 />

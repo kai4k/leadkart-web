@@ -58,7 +58,11 @@ describe('createMemberPicker', () => {
 	});
 
 	it('hands what is typed to the search and reads the answer as options', () => {
-		const asha = fakeMemberHit({ display_name: 'Asha Rao', designation: 'Manager' });
+		const asha = fakeMemberHit({
+			display_name: 'Asha Rao',
+			designation: 'Manager',
+			status: 'active'
+		});
 		h.result = { data: { members: [asha] }, isFetching: true, isError: false };
 		const picker = createMemberPicker();
 		picker.setQuery('as');
@@ -68,6 +72,26 @@ describe('createMemberPicker', () => {
 		]);
 		expect(picker.loading).toBe(true);
 		expect(picker.failed).toBe(false);
+	});
+
+	it('a picker option of an inactive member says so', () => {
+		const on = fakeMemberHit({
+			display_name: 'Asha Rao',
+			designation: 'Manager',
+			status: 'active'
+		});
+		const off = fakeMemberHit({ display_name: 'Ravi K', designation: 'Rep', status: 'inactive' });
+		h.result = { data: { members: [on, off] }, isFetching: false, isError: false };
+		const picker = createMemberPicker();
+		expect(picker.options.map((o) => o.label)).toEqual(['Asha Rao', 'Ravi K · Inactive']);
+	});
+
+	it('a hand-over picker offers active members only', () => {
+		const on = fakeMemberHit({ display_name: 'Asha Rao', status: 'active' });
+		const off = fakeMemberHit({ display_name: 'Ravi K', status: 'inactive' });
+		h.result = { data: { members: [on, off] }, isFetching: false, isError: false };
+		const picker = createMemberPicker('lead', { activeOnly: true });
+		expect(picker.options.map((o) => o.label)).toEqual(['Asha Rao']);
 	});
 
 	it('offers nothing before an answer, reports a failed search, and says what to do next', () => {
@@ -91,7 +115,7 @@ describe('createDirectoryPicker', () => {
 
 	it('shows a member who left as "(left)" and keeps only what the form may offer', () => {
 		const stayer = fakeMember({ status: 'active', first_name: 'Asha', last_name: 'Rao' });
-		const leaver = fakeMember({ status: 'inactive', first_name: 'Ravi', last_name: 'Kumar' });
+		const leaver = fakeMember({ status: 'left', first_name: 'Ravi', last_name: 'Kumar' });
 		h.result = { data: [stayer, leaver], isFetching: false, isError: false };
 
 		const everyone = createDirectoryPicker();

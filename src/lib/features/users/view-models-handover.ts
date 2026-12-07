@@ -1,10 +1,10 @@
 /**
- * Pure shapes for the leaver handover (ADR 0077): the request the deactivate dialog sends, the lines of
+ * Pure shapes for the leaver handover (ADR 0077): the request the mark-as-left dialog sends, the lines of
  * its counts tray and its choices, the rows of the Handover tray on a leaver's page, and how often a running
  * hand-over is read again. No async, no DOM, no side effects.
  */
 import { plural } from '#lib/utils/format.ts';
-import type { DeactivateUserRequest, HandoverPreview, UserDto } from './types';
+import type { MarkUserLeftRequest, HandoverPreview, UserDto } from './types';
 
 export type WorkTo = 'manager' | 'member' | 'auto';
 
@@ -17,7 +17,7 @@ export interface HandoverChoice {
 }
 
 /** The body's `handover`: absent fields mean the team lead (Go's default), so nothing is sent for them. */
-export function handoverRequest(choice: HandoverChoice): DeactivateUserRequest['handover'] {
+export function handoverRequest(choice: HandoverChoice): MarkUserLeftRequest['handover'] {
 	return {
 		work: {
 			to: choice.workTo,

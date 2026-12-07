@@ -7,7 +7,7 @@ import { handoverPreviewRead, holdingsReads, memberReads } from '../e2e/helpers/
 import { settleForScan } from '../e2e/helpers/settle';
 
 /**
- * The deactivate dialog (ADR 0077) and a leaver's handover tray, with the dialog's every part drawn: the counts
+ * The mark-as-left dialog (ADR 0077) and a leaver's handover tray, with the dialog's every part drawn: the counts
  * tray, the radio group, the picker of a named receiver and the reports' manager. axe at WCAG 2.2 AA.
  */
 const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice'];
@@ -18,7 +18,8 @@ const LEAVER = fakeUserDto({
 	tenant_id: TEST_TENANT_ID,
 	email: 'alice@acme.test',
 	first_name: 'Alice',
-	last_name: 'Anderson'
+	last_name: 'Anderson',
+	status: 'active'
 });
 
 test.beforeEach(async ({ page }) => {
@@ -49,12 +50,12 @@ test.beforeEach(async ({ page }) => {
 	]);
 });
 
-test('the deactivate dialog has no blocking a11y violation, with every field drawn', async ({
+test('the mark-as-left dialog has no blocking a11y violation, with every field drawn', async ({
 	page
 }) => {
 	await page.goto('/settings/users');
 	await page.getByRole('button', { name: /Alice Anderson/ }).click();
-	await page.getByRole('button', { name: /^deactivate$/i }).click();
+	await page.getByRole('button', { name: 'Mark as left' }).click();
 	await page.getByRole('radio', { name: /someone else/i }).check();
 	await expect(page.getByTestId('handover-counts')).toBeVisible();
 	await settleForScan(page);

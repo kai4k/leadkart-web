@@ -12,7 +12,7 @@ import {
 export interface NamedMember {
 	membership_id: string;
 	display_name: string;
-	is_active?: boolean;
+	status?: 'active' | 'inactive' | 'left';
 }
 
 /** A leaver who holds no open task: what the Hand over tab's tasks panel reads (a caller who may hand tasks over). */
@@ -91,11 +91,11 @@ export function holdingsReads(membershipId: string, holds: { leads: number; task
 	];
 }
 
-/** Who still reports to a leaver (the Team list's `GET /users?manager=inactive`, its "Manager left" flags): nobody. */
+/** Who still reports to a leaver (the Team list's `GET /users?manager=left`, its "Manager left" flags): nobody. */
 export const NO_LEAVER_REPORTS = {
 	method: 'GET' as const,
 	path: '/api/v1/users',
-	query: { manager: 'inactive' },
+	query: { manager: 'left' },
 	status: 200,
 	body: { users: [], has_more: false }
 };
@@ -110,7 +110,7 @@ export function memberReads(membershipId: string, named: readonly NamedMember[] 
 				names: named.map((m) => ({
 					id: m.membership_id,
 					display_name: m.display_name,
-					is_active: m.is_active ?? true
+					status: m.status ?? 'active'
 				}))
 			}
 		},

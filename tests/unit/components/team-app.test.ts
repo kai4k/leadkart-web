@@ -18,7 +18,7 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 		return {
 			query: {},
 			// the chips' counts ride the list's first page: there is no counts query (RW3-M3)
-			meta: { active: 3, inactive: 1 },
+			meta: { active: 3, inactive: 1, left: 0 },
 			sentinelRef: null,
 			rootRef: null,
 			get items() {
@@ -45,10 +45,11 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
-	const { userStatus } = await import('#lib/features/auth/view-models.ts');
+	const { userStatus, USER_STATUS_OPTIONS } = await import('#lib/features/auth/view-models.ts');
 	const { ACTION } = await import('#lib/features/auth/permissions.ts');
 	return {
 		userStatus,
+		USER_STATUS_OPTIONS,
 		ACTION,
 		session: {
 			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
@@ -116,7 +117,7 @@ function open(props: { nav?: Snippet; scope?: 'own' | 'operator' } = {}, query =
 }
 
 beforeEach(() => {
-	h.items = [member(0), member(1, { status: 'inactive' }), member(2)];
+	h.items = [member(0), member(1, { status: 'left' }), member(2)];
 	h.stuck = [];
 	h.asked = [];
 	h.held = [];
@@ -142,12 +143,10 @@ describe('TeamApp', () => {
 		expect(row.textContent).toContain('Medical Rep · Sales');
 		expect(row.textContent).toContain('Sales Manager');
 		expect(row.textContent).toContain('Active');
-		expect(document.querySelectorAll('[data-slot="list-row"]')[1]!.textContent).toContain(
-			'Inactive'
-		);
+		expect(document.querySelectorAll('[data-slot="list-row"]')[1]!.textContent).toContain('Left');
 	});
 
-	it('flags a member whose manager has left, from the answer of manager=inactive', () => {
+	it('flags a member whose manager has left, from the answer of manager=left', () => {
 		h.stuck = [member(2, { reports_to: U(1) })];
 		open();
 		const rows = [...document.querySelectorAll('[data-slot="list-row"]')];
@@ -180,7 +179,7 @@ describe('TeamApp', () => {
 		const chips = [
 			...document.querySelectorAll('[role="group"][aria-label="Filter members by status"] button')
 		].map((b) => b.textContent?.replace(/\s+/g, ' ').trim());
-		expect(chips).toEqual(['All', 'Active 3', 'Inactive 1']);
+		expect(chips).toEqual(['All', 'Active 3', 'Inactive 1', 'Left 0']);
 	});
 
 	it('the search is asked of Go (?q=) from two characters, not applied to the rows loaded', () => {
@@ -281,13 +280,13 @@ describe('TeamApp', () => {
 			)!
 			.click();
 		flushSync();
-		expect(nav.page.url.search).toContain('status=inactive');
+		expect(nav.page.url.search).toContain('status=left');
 		expect(document.querySelector('[aria-current="true"]')?.textContent).toContain('Kiran Rao');
 	});
 
 	// review N2/N3: Go names no member with `user_already_member`, so the way out of the Add member sheet puts the person
 	// in view: the inactive members, searched by the email typed, with no role or reporting-line filter left to hide them
-	it('"Show inactive members" lists the inactive members by the typed email, with no other filter left on', () => {
+	it('"Find them in Team" lists every member by the typed email, with no other filter left on', () => {
 		h.held = [...ACTION.userReactivateAsStaff];
 		open({ scope: 'operator' }, '?role=11111111-1111-4111-8111-111111111111&line=none');
 		search.value = 'someone else';
@@ -297,12 +296,12 @@ describe('TeamApp', () => {
 		returning!('back@sunrisepharma.in');
 		flushSync();
 		const url = nav.page.url.searchParams;
-		expect(url.get('status')).toBe('inactive');
+		expect(url.get('status')).toBe('all');
 		expect(url.get('role')).toBeNull();
 		expect(url.get('line')).toBeNull();
 		expect(search.value).toBe('back@sunrisepharma.in');
 		expect(h.asked.at(-1)).toMatchObject({
-			status: 'inactive',
+			status: 'all',
 			filters: { role: undefined, manager: undefined, q: 'back@sunrisepharma.in' }
 		});
 	});

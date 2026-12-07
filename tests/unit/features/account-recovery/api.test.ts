@@ -1,6 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fake, fakeMember, fakePerson } from '../../../support/fake/vitest.ts';
-import { TemporaryPasswordResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	ReactivateUserResponse,
+	TemporaryPasswordResponse
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
 import { changeMemberEmail, reactivateUser, resetMemberPassword } from '#lib/features/users/api.ts';
 import { changePersonEmail, resetPersonPassword } from '#lib/features/operator/people/api.ts';
 import { changeEmailSchema } from '#lib/features/account-recovery/schemas.ts';
@@ -67,10 +70,13 @@ describe('an admin resets a password', () => {
 	});
 });
 
-// re-review 2 RR2-C1: reactivation answers 201 {temporary_password, must_change_password}, not the member
+// re-review 2 RR2-C1: reactivation answers 201 {temporary_password?, person_existed}, not the member
 describe('an admin reactivates a member', () => {
 	it('POSTs an empty body (no command id: Go ignores one) and answers the temporary password', async () => {
-		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
+		const answer = fake(ReactivateUserResponse, {
+			temporary_password: 'Tmp-Secret-Value-123',
+			person_existed: false
+		});
 		const fetchMock = vi.fn().mockImplementation(() => Promise.resolve(json(answer, 201)));
 		vi.stubGlobal('fetch', fetchMock);
 		await expect(reactivateUser('m1')).resolves.toMatchObject({
@@ -83,6 +89,15 @@ describe('an admin reactivates a member', () => {
 		const sent = new Headers(fetchMock.mock.calls[0]![1].headers);
 		expect(sent.get('content-type')).toBe('application/json');
 		expect(sent.has('x-command-id')).toBe(false);
+	});
+
+	it('a person Active in another company comes back with no temporary password', async () => {
+		const answer = fake(ReactivateUserResponse, { person_existed: true });
+		delete (answer as { temporary_password?: string }).temporary_password;
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(answer, 201)));
+		const res = await reactivateUser('m1');
+		expect(res.person_existed).toBe(true);
+		expect(res.temporary_password).toBeUndefined();
 	});
 
 	it('refuses an answer that is a member, not a temporary password', async () => {

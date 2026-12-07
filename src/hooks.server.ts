@@ -7,6 +7,7 @@
  * The refresh itself lives in `#lib/server/auth-refresh.ts` (single
  * implementation, single-flight).
  */
+import type { RequestEvent } from '@sveltejs/kit';
 import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
 import { waitLocale } from 'svelte-i18n';
 import { initI18n } from '#lib/i18n/index.ts';
@@ -14,7 +15,7 @@ import { addServerMessages } from '#lib/server/i18n.ts';
 import { htmlShellHandle } from '#lib/server/html-shell.ts';
 import { refreshSession } from '#lib/server/auth-refresh.ts';
 import { isProd, validateConfig } from '#lib/server/config.ts';
-import { ACCESS_COOKIE, REFRESH_COOKIE } from '#lib/server/cookies.ts';
+import { ACCESS_COOKIE, readCompanyChoice, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 import { probeNotFoundHandle } from '#lib/server/probe-paths.ts';
 import { applySecurityHeaders } from '#lib/server/security-headers.ts';
 
@@ -39,16 +40,26 @@ export const init: ServerInit = async () => {
  * static assets and signed-out visitors carry no refresh cookie, and a
  * request that still has its access cookie is skipped, so this does nothing
  * for them.
+ *
+ * The company picker (`/choose-company`) is a pre-login page only while a company choice is parked
+ * (its cookie rides on that path alone): a refresh cookie left by an earlier session must not be
+ * refreshed there, or a refused refresh would end "the session" and drop the choice with it (pre-flight
+ * F22). Without a parked choice it is "Switch company" of a signed-in person, refreshed like any page.
  */
 // Pre-login / session-ending pages: refreshing here would rotate a refresh
 // token the page is about to discard, orphaning its token family.
 const NO_REFRESH_PREFIXES = ['/auth/', '/signin'];
+const COMPANY_PICKER = '/choose-company';
+
+const preLogin = (event: RequestEvent): boolean =>
+	NO_REFRESH_PREFIXES.some((prefix) => event.url.pathname.startsWith(prefix)) ||
+	(event.url.pathname.startsWith(COMPANY_PICKER) && readCompanyChoice(event.cookies) !== null);
 
 const sessionRefresh: Handle = async ({ event, resolve }) => {
 	if (
 		!event.cookies.get(ACCESS_COOKIE()) &&
 		event.cookies.get(REFRESH_COOKIE) &&
-		!NO_REFRESH_PREFIXES.some((prefix) => event.url.pathname.startsWith(prefix))
+		!preLogin(event)
 	) {
 		const outcome = await refreshSession(event.cookies);
 		// Loads tell "Go is down" (503) from "signed out" (redirect) by this.

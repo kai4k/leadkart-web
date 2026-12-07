@@ -86,7 +86,7 @@ test.describe('Tenant user management — positive', () => {
 		await expect(page.getByRole('heading', { name: /add team member/i })).toBeVisible();
 	});
 
-	test('deactivate: Go answers the member as GET returns it -> success toast and dialog closes', async ({
+	test('mark as left: Go answers the member as GET returns it -> success toast and dialog closes', async ({
 		page
 	}) => {
 		await signInAsTenantAdmin(page);
@@ -125,23 +125,23 @@ test.describe('Tenant user management — positive', () => {
 			},
 			{
 				method: 'POST',
-				path: `/api/v1/users/${OTHER_USER.membership_id}/deactivate`,
+				path: `/api/v1/users/${OTHER_USER.membership_id}/departures`,
 				status: 200,
-				body: { ...OTHER_USER, status: 'inactive' }
+				body: { ...OTHER_USER, status: 'left' }
 			}
 		]);
 		await page.goto('/settings/users');
-		// the member opens beside the list; its footer carries Deactivate
+		// the member opens beside the list; its footer carries Mark as left
 		await page.getByRole('button', { name: /Alice Anderson/ }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
-		await page.getByRole('button', { name: /^deactivate$/i }).click();
+		await page.getByRole('button', { name: /^mark as left$/i }).click();
 		await page.getByLabel(/reason/i).fill('Left the company');
 		// the deactivation is a form dialog (it asks where their work goes)
 		await page
 			.getByRole('dialog')
-			.getByRole('button', { name: /^deactivate$/i })
+			.getByRole('button', { name: /^mark as left$/i })
 			.click();
-		await expect(page.getByText(/member deactivated/i)).toBeVisible({ timeout: 5000 });
+		await expect(page.getByText(/member marked as left/i)).toBeVisible({ timeout: 5000 });
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 
@@ -251,7 +251,7 @@ test.describe('Tenant user management — negative', () => {
 				path: '/api/v1/users',
 				status: 409,
 				body: {
-					error: 'email_has_active_membership',
+					error: 'user_already_member',
 					message: 'A membership already exists for this email in this tenant'
 				}
 			}
@@ -270,10 +270,8 @@ test.describe('Tenant user management — negative', () => {
 		await page.getByLabel(/initial password/i).fill('Sup3rSecret!');
 		await page.getByRole('button', { name: /create user/i }).click();
 
-		// Error banner: the fixed line of the code (errors.code.email_has_active_membership), never Go's own text
-		await expect(
-			page.getByText(/active in another company\. It must be deactivated there/i).first()
-		).toBeVisible({
+		// Error banner: the fixed line of the code (errors.code.user_already_member), never Go's own text
+		await expect(page.getByText(/already a member of this company/i).first()).toBeVisible({
 			timeout: 5000
 		});
 		await expect(page.getByText(/membership.*exists/i)).toHaveCount(0);

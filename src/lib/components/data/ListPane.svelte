@@ -28,8 +28,25 @@
 		/** search and filters */
 		toolbar?: Snippet;
 		testId: string;
+		/**
+		 * The heading element (focusable from script only): where an action puts focus back when the control that
+		 * started it is gone (WCAG 2.4.3).
+		 */
+		heading?: HTMLElement | null;
 	};
-	let { list, row, rowKey, app, title, noun, empty, action, toolbar, testId }: Props = $props();
+	let {
+		list,
+		row,
+		rowKey,
+		app,
+		title,
+		noun,
+		empty,
+		action,
+		toolbar,
+		testId,
+		heading = $bindable(null)
+	}: Props = $props();
 </script>
 
 <!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
@@ -38,7 +55,13 @@
 	<header class="bg-card border-border flex shrink-0 flex-col gap-2 border-b p-3">
 		<div class="flex items-center gap-2">
 			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />
-			<h2 class="h6 min-w-0 flex-1 truncate">{title}</h2>
+			<h2
+				bind:this={heading}
+				tabindex="-1"
+				class="h6 focus-visible:ring-ring min-w-0 flex-1 truncate outline-none focus-visible:ring-2"
+			>
+				{title}
+			</h2>
 			{#if action}{@render action()}{/if}
 		</div>
 		{#if toolbar}{@render toolbar()}{/if}

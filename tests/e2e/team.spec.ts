@@ -41,7 +41,7 @@ const PERMISSIONS = [
 	'identity.users.update',
 	'identity.roles.view'
 ];
-const COUNTS = { active: 3, inactive: 1 };
+const COUNTS = { active: 3, inactive: 0, left: 1 };
 
 async function open(page: Page, path: string) {
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
@@ -100,14 +100,14 @@ test.describe('Team: the list', () => {
 				body: { users: [member(1)], has_more: false, status_counts: COUNTS }
 			}
 		]);
-		await open(page, `/settings/users?status=inactive&line=none&role=${U(90)}`);
+		await open(page, `/settings/users?status=left&line=none&role=${U(90)}`);
 		await expect(page.getByRole('button', { name: /Ravi Sharma/ })).toBeVisible();
-		// the list's own read (beside it, the "Manager left" flags read `manager=inactive` in no fixed order)
+		// the list's own read (beside it, the "Manager left" flags read `manager=left` in no fixed order)
 		const asked = (await listMockCalls()).filter(
 			(c) => c.path === '/api/v1/users' && c.query.includes('role=')
 		);
 		const query = new URLSearchParams(asked.at(-1)!.query);
-		expect(query.get('status')).toBe('inactive');
+		expect(query.get('status')).toBe('left');
 		expect(query.get('manager')).toBe('none');
 		expect(query.get('role')).toBe(U(90));
 	});
@@ -244,8 +244,8 @@ test.describe('Team: closing a record keeps the filter chosen meanwhile (FA-I1)'
 			.click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 		// the filter changes under the open record: the record stays
-		await page.getByRole('radio', { name: /Inactive/ }).click();
-		await expect(page).toHaveURL(/status=inactive/);
+		await page.getByRole('radio', { name: /Left/ }).click();
+		await expect(page).toHaveURL(/status=left/);
 		await expect(page.getByTestId('member-detail')).toBeVisible();
 		// narrow to one pane: the record is a sheet over the list; Escape closes it
 		await page.setViewportSize({ width: 500, height: 800 });
@@ -253,6 +253,6 @@ test.describe('Team: closing a record keeps the filter chosen meanwhile (FA-I1)'
 		await expect(sheet).toBeVisible();
 		await page.keyboard.press('Escape');
 		await expect(sheet).toHaveCount(0);
-		await expect(page).toHaveURL(/status=inactive/);
+		await expect(page).toHaveURL(/status=left/);
 	});
 });

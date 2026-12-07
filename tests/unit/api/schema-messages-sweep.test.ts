@@ -27,10 +27,7 @@ import {
 } from '#lib/features/inventory/schemas.ts';
 import { createRoleRequestSchema, updateRoleRequestSchema } from '#lib/features/roles/schemas.ts';
 import { updateTenantProfileSchema } from '#lib/features/tenant/schemas.ts';
-import {
-	createUserRequestSchema,
-	deactivateUserRequestSchema
-} from '#lib/features/users/schemas.ts';
+import { createUserRequestSchema, markUserLeftRequestSchema } from '#lib/features/users/schemas.ts';
 import {
 	registerTenantRequestSchema,
 	suspendTenantRequestSchema
@@ -118,7 +115,7 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 			{ email: 'nope', first_name: long(500), last_name: long(500), password: long(5000) }
 		]
 	],
-	['deactivateUser', deactivateUserRequestSchema, [{ reason: '' }, { reason: long(600) }]],
+	['markMemberLeft', markUserLeftRequestSchema, [{ reason: '' }, { reason: long(600) }]],
 	[
 		'registerTenant',
 		registerTenantRequestSchema,

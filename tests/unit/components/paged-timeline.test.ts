@@ -31,9 +31,9 @@ const row = (over: Partial<AssignmentRow> = {}): AssignmentRow =>
 		...over
 	});
 const names = new Map([
-	[U(10), { id: U(10), display_name: 'Ravi Kumar', is_active: false }],
-	[U(11), { id: U(11), display_name: 'Asha Rao', is_active: true }],
-	[U(12), { id: U(12), display_name: 'Bina Boss', is_active: true }]
+	[U(10), { id: U(10), display_name: 'Ravi Kumar', status: 'left' }],
+	[U(11), { id: U(11), display_name: 'Asha Rao', status: 'active' }],
+	[U(12), { id: U(12), display_name: 'Bina Boss', status: 'active' }]
 ]);
 
 function render(

@@ -9,8 +9,8 @@ import { sessionStates } from './state.ts';
 /**
  * After the last live spec: every session a spec file saved is signed out (its refresh token revoked at Go), and only
  * then do its cookies leave the disk. The file is gitignored, but until the token is revoked it is a live credential
- * for as long as Go honours it. Then the run's staff people are deactivated (never deleted). A step that did not work
- * is reported and never fails the run; the next run's setup deactivates any person left active.
+ * for as long as Go honours it. Then the run's staff people are switched off (never deleted). A step that did not work
+ * is reported and never fails the run; the next run's setup switches off any person left active.
  */
 export default async function globalTeardown(config: FullConfig): Promise<void> {
 	for (const file of sessionStates()) {
@@ -19,7 +19,7 @@ export default async function globalTeardown(config: FullConfig): Promise<void> 
 		);
 	}
 	const apiUrl = process.env.LIVE_GO_API_URL ?? 'http://localhost:8080';
-	await cleanup("the run's LeadKart staff people (the next run's setup deactivates them)", () =>
+	await cleanup("the run's LeadKart staff people (the next run's setup switches them off)", () =>
 		retireRoster((token) => goApi(apiUrl, token), liveCredentials(), readRoster())
 	);
 }

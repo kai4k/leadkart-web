@@ -15,7 +15,7 @@ import {
 	asOwnPersonInCompany,
 	changeMemberRole,
 	createRole,
-	deactivateMember,
+	switchOffMember,
 	deactivateRole,
 	dockApps,
 	dockNav,
@@ -57,7 +57,7 @@ test.afterAll(async ({ browser, baseURL }) => {
 			await sheet.getByRole('button', { name: 'Done' }).click();
 		});
 		await cleanup(`role ${role}`, () => deactivateRole(page, role));
-		await cleanup(`member ${member.email}`, () => deactivateMember(page, member.email));
+		await cleanup(`member ${member.email}`, () => switchOffMember(page, member.email));
 	});
 });
 

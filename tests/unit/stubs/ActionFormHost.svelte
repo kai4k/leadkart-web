@@ -9,6 +9,7 @@
 		disallowedReason,
 		guardLeave = false,
 		scoped = true,
+		submitLabel = 'Save changes',
 		onResult
 	}: {
 		result?: ActionFormResult | null;
@@ -16,6 +17,8 @@
 		disallowedReason?: string;
 		guardLeave?: boolean;
 		scoped?: boolean;
+		/** `null`: the fields carry their own submit buttons (no footer button). */
+		submitLabel?: string | null;
 		onResult?: (r: ActionResult) => void;
 	} = $props();
 </script>
@@ -24,7 +27,7 @@
 	id="host"
 	action="?/save"
 	{result}
-	submitLabel="Save changes"
+	submitLabel={submitLabel ?? undefined}
 	successMessage="Saved."
 	{allowed}
 	{disallowedReason}

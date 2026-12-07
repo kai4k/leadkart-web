@@ -28,7 +28,8 @@ import { TEAM_PAGE_SIZE } from './view-models-team';
 import { handoverPollDelay } from './view-models-handover';
 import type {
 	CreateUserRequest,
-	DeactivateUserRequest,
+	MarkUserLeftRequest,
+	ActivateUsersRequest,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -56,7 +57,7 @@ export const usersKeys = {
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
-	/** What deactivating a member would do (ADR 0077): read while the deactivate dialog is open. */
+	/** What marking a member as left would do (ADR 0077): read while the mark-as-left dialog is open. */
 	handoverPreview: (id: string) => [...usersKeys.all, 'handover-preview', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
@@ -131,13 +132,13 @@ export function membersList(
 }
 
 /**
- * The members still reporting to a leaver (`GET /users?manager=inactive`): the Team list's "Manager
- * inactive" flag and its "Move reports" counts. Go decides who has left.
+ * The members still reporting to a leaver (`GET /users?manager=left`): the Team list's "Manager
+ * has left" flag and its "Move reports" counts. Go decides who has left.
  */
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
 		queryKey: usersKeys.leaverReports(),
-		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'inactive' }),
+		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'left' }),
 		enabled: enabled(),
 		select: (r) => r.items
 	}));
@@ -314,9 +315,9 @@ export function createUserMutation() {
 // A member write answers the member as GET returns it (ADR 0074) or 204 (`null`): `writes` puts the answer
 // into the member's detail, which is re-read only on a 204. The lists that show the member stay in `invalidate`.
 
-export function deactivateUserMutation() {
+export function markMemberLeftMutation() {
 	return createResourceMutation({
-		fn: ({ id, ...body }: { id: string } & DeactivateUserRequest) => api.deactivateUser(id, body),
+		fn: ({ id, ...body }: { id: string } & MarkUserLeftRequest) => api.markMemberLeft(id, body),
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		// `names()`: the attribution names carry the status ("(left)"), cached per id until marked stale here
 		invalidate: () => [
@@ -325,8 +326,43 @@ export function deactivateUserMutation() {
 			usersKeys.names(),
 			usersKeys.leaverReports()
 		],
-		successToast: 'Member deactivated',
+		successToast: 'Member marked as left',
 		inlineErrors: true
+	});
+}
+
+export function switchOffMemberMutation() {
+	return createResourceMutation({
+		fn: ({ id, reason }: { id: string; reason: string }) => api.switchOffMember(id, reason),
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
+		successToast: 'Member switched off',
+		inlineErrors: true
+	});
+}
+
+/**
+ * Activate switched-off members (ADR 0079). The answer is the outcome per member, not a member, so nothing is written:
+ * lists, details, names and searches are read again. The result dialog says it, so no toast.
+ */
+export function activateMembersMutation() {
+	return createResourceMutation({
+		fn: (req: ActivateUsersRequest) => api.activateMembers(req),
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.details(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
+		successToast: '',
+		inlineErrors: true,
+		gcTime: 0
 	});
 }
 
