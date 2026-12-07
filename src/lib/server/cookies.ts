@@ -140,7 +140,10 @@ export function readCompanyChoice(cookies: Cookies): string | null {
 	return cookies.get(COMPANY_CHOICE_COOKIE) || null;
 }
 
-/** The token is used once: dropped after the choice, when Go refuses it, and with the session cookies. */
+/**
+ * The token is used once: dropped after the choice, when Go refuses it, when any session opens, on
+ * every arrival at the sign-in page (the choice is abandoned), and with the session cookies.
+ */
 export function clearCompanyChoice(cookies: Cookies): void {
 	cookies.delete(COMPANY_CHOICE_COOKIE, { path: COMPANY_CHOICE_PATH });
 }

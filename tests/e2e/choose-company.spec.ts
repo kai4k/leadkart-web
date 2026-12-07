@@ -1,5 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { effectivePermissions, tierOfRank } from '../support/go-personas';
+import { CompanyOptionDto, ErrorResponse } from '../../src/lib/api/generated/contract/auth.ts';
+import { fake } from '../support/fake/playwright.ts';
 import {
 	ACME,
 	BETA,
@@ -23,6 +25,13 @@ import { appOrigin } from './helpers/worker-ports';
  */
 
 const SESSION = { tier: 'tenant-admin' as const, membership_id: BETA.membership_id };
+
+/** Another person's company (person A), whose choice is left parked in the browser. */
+const GAMMA = fake(
+	CompanyOptionDto,
+	{ company_name: 'Gamma Chem' },
+	{ seed: 'company-choice:gamma' }
+);
 
 /** The tenant admin `signInAsTier` described, with these companies told (the current one included). */
 const capabilitiesWithCompanies = (companies: (typeof ACME)[]): MockFixture => ({
@@ -177,12 +186,7 @@ test.describe('the company picker', () => {
 				method: 'POST',
 				path: '/api/v1/auth/login/companies',
 				status: 401,
-				body: {
-					type: 'https://leadkart.api/errors/company_choice_expired',
-					title: 'Unauthorized',
-					status: 401,
-					error: 'company_choice_expired'
-				}
+				body: fake(ErrorResponse, { status: 401, error: 'company_choice_expired' })
 			}
 		]);
 		await page.goto('/choose-company');
@@ -191,6 +195,58 @@ test.describe('the company picker', () => {
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 		expect(await callsTo('/api/v1/auth/refresh')).toEqual([]);
 		await expectCookiesGone(context, ['lk_company_choice']);
+	});
+});
+
+test.describe('a parked choice never outlives its sign-in', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('"Use a different account" forgets it: a later visit cannot open that person', async ({
+		page,
+		context
+	}) => {
+		await parkCompanyChoice(context, [GAMMA]);
+		await page.goto('/choose-company');
+		await expect(page.getByRole('button', { name: 'Gamma Chem' })).toBeVisible();
+		await page.getByRole('link', { name: 'Use a different account' }).click();
+		await page.waitForURL(/\/signin$/);
+		await expectCookiesGone(context, ['lk_company_choice']);
+		// someone else at the same desk: no session and no choice, so the picker sends them to sign in
+		await page.goto('/choose-company');
+		await page.waitForURL(/\/signin$/);
+		await expect(page.getByRole('button', { name: 'Gamma Chem' })).toHaveCount(0);
+		expect(await callsTo('/api/v1/auth/login/companies')).toHaveLength(1);
+	});
+
+	test('after another person signs in, their Switch company lists only their companies', async ({
+		page,
+		context
+	}) => {
+		await parkCompanyChoice(context, [GAMMA]);
+		await signInAsTier(page, { tier: 'tenant-admin' });
+		await expectCookiesGone(context, ['lk_company_choice']);
+		await registerMocks([capabilitiesWithCompanies([ACME, BETA])]);
+		await page.goto('/choose-company');
+		await expect(page.getByText('Open another company. You stay signed in.')).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Beta Labs' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Gamma Chem' })).toHaveCount(0);
+		expect(await callsTo('/api/v1/auth/login/companies')).toEqual([]);
+	});
+
+	test('the right password over a signed-in session ends that session before the choice', async ({
+		page,
+		context
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin' });
+		await registerMocks([companyChoiceRequired([GAMMA]), companyList([GAMMA])]);
+		await signInWithPassword(page);
+		await page.waitForURL(/\/choose-company$/);
+		await expect(
+			page.getByText('You work with more than one company on LeadKart. Choose the one to open.')
+		).toBeVisible();
+		await expectCookiesGone(context, ['lk_access', 'lk_refresh']);
 	});
 });
 

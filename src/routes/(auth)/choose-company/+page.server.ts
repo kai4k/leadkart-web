@@ -74,6 +74,11 @@ function choiceExpired(cookies: Cookies, url: URL): never {
 	redirect(303, withNext('/signin', nextOf(url)));
 }
 
+/**
+ * Sign-in mode asks Go for the list on every load. Without JavaScript a refused choice re-runs this load after the
+ * action, so it spends two of the person's 10-a-minute choice attempts instead of one (review M-11): accepted, the
+ * picker still shows the refusal, and a person retrying that fast meets Go's countdown either way.
+ */
 export const load: PageServerLoad = async ({ cookies, url, locals }): Promise<Picker> => {
 	const token = readCompanyChoice(cookies);
 	if (token !== null) {
@@ -107,6 +112,11 @@ export const load: PageServerLoad = async ({ cookies, url, locals }): Promise<Pi
 	};
 };
 
+/**
+ * No page binding (`authoriseSelfService`) in switch mode, unlike the other self-service actions (review M-7): the
+ * only input is a membership id, and Go refuses one that is not the caller's (422 `not_yours`); goFetch answers 503
+ * while a renewal is pending. In sign-in mode there is no session to bind to.
+ */
 export const actions: Actions = {
 	default: async ({ request, cookies, url }) => {
 		const formData = await request.formData();
@@ -136,9 +146,9 @@ export const actions: Actions = {
 		if (resp.ok) {
 			const tokens = tokenPairSchema.safeParse(await resp.json().catch(() => null));
 			if (!tokens.success) return failForm(502, { formErrorKey: 'auth.errors.unexpected' });
-			// the same cookies as a sign-in (the operator scope ends with the old session); the token is used once
+			// the same cookies as a sign-in (the operator scope ends with the old session); establishSession also
+			// forgets the parked token, which is used once
 			establishSession(cookies, tokens.data);
-			clearCompanyChoice(cookies);
 			redirect(303, landingAfterSignIn(tokens.data.must_change_password, nextOf(url)));
 		}
 

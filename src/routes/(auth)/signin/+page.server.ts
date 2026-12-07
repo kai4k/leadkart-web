@@ -8,8 +8,9 @@
  *   1. 200 with must_change_password=true → redirect to /must-change-password
  *   2. 200 with must_change_password=false → redirect to /home (or ?next=)
  *   2b. 403 company_choice_required (ADR 0079: the right password of a person Active in several
- *      companies; no session yet) → Go's opaque choice token parked in the httpOnly
- *      `lk_company_choice` cookie, redirect to the company picker (`/choose-company`, ?next= kept)
+ *      companies; no session yet) → any session cookies already in the browser cleared, Go's
+ *      opaque choice token parked in the httpOnly `lk_company_choice` cookie, redirect to the
+ *      company picker (`/choose-company`, ?next= kept)
  *   3. 423 locked → return fail() with `retryAfterSeconds` so the form
  *      renders a countdown; 429 and 503 service_busy → the same countdown in
  *      their own words; any other 401 → one uniform invalid-credentials
@@ -26,7 +27,12 @@
 import { redirect } from '@sveltejs/kit';
 import { parseRetryAfter } from '#lib/api/errors.ts';
 import { signInRefusalKey, validationFieldKeys } from '#lib/server/auth-errors.ts';
-import { setCompanyChoice, takeSigninNotice } from '#lib/server/cookies.ts';
+import {
+	clearAuthCookies,
+	clearCompanyChoice,
+	setCompanyChoice,
+	takeSigninNotice
+} from '#lib/server/cookies.ts';
 import {
 	callGoForAction,
 	failForm,
@@ -44,8 +50,15 @@ import type { Actions, PageServerLoad } from './$types';
  * Why the person is here again (the session ended, the company cannot sign in, the password was
  * changed): the one-word notice the BFF left when it ended the session. Taken once: the cookie is
  * deleted with this answer, so a reload shows nothing. No call to Go.
+ *
+ * Arriving here also abandons a half-finished company choice ("Use a different account", Back, a
+ * typed URL): the parked token is dropped so a later visit to the picker cannot open that person's
+ * companies (review I-3). The browser sends that cookie only to the picker, so it is dropped always.
  */
-export const load: PageServerLoad = ({ cookies }) => ({ notice: takeSigninNotice(cookies) });
+export const load: PageServerLoad = ({ cookies }) => {
+	clearCompanyChoice(cookies);
+	return { notice: takeSigninNotice(cookies) };
+};
 
 /**
  * Go's `attempts_left` on a wrong password (BFF_API_CHANGES 4p A-3): 1..9, present for every address
@@ -109,11 +122,14 @@ export const actions: Actions = {
 			const code = body.error;
 			// 403 company_choice_required (ADR 0079): the password was right and the person is Active in
 			// more than one company; no session was opened. Only Go's opaque token is kept (httpOnly, the
-			// picker's path only, never in the page or a URL); the picker reads the companies from Go.
+			// picker's path only, never in the page or a URL); the picker reads the companies from Go. A session
+			// already in this browser (another person's, or this one's) ends here, as a 200 would have replaced it:
+			// the choice never sits beside it, so that session's "Switch company" can never list these companies.
 			if (resp.status === 403 && code === 'company_choice_required') {
 				const choice = companyChoiceRequiredSchema.safeParse(body);
 				if (!choice.success)
 					return failForm(502, { values, formErrorKey: 'auth.errors.unexpected' });
+				clearAuthCookies(cookies);
 				setCompanyChoice(cookies, choice.data.company_choice_token, choice.data.expires_at);
 				const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
 				throw redirect(303, withNext('/choose-company', next));

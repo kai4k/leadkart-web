@@ -8,9 +8,10 @@
 
 	let { children } = $props();
 
-	// Every arrival at an auth page means no session (or a new one is about to
-	// start): the previous user's cached queries, offline pages and data must go,
-	// including when the session was ended by a server redirect.
+	// Every arrival at an auth page means no session, or one about to change
+	// company (the company picker's switch mode), or a new one about to start:
+	// the previous user's (or company's) cached queries, offline pages and data
+	// must go, including when the session was ended by a server redirect.
 	onMount(() => {
 		clearUserBrowserState();
 	});

@@ -286,6 +286,32 @@ describe('signin action', () => {
 			expect([r.status, r.data.formErrorKey]).toEqual([502, 'auth.errors.unexpected']);
 			expect(cookies.set).not.toHaveBeenCalled();
 		});
+
+		it("the right password over another person's session ends that session before parking the choice", async () => {
+			// B is signed in on this browser; A types the right password. A 200 would replace B's cookies, so the
+			// choice does too: B's session never sits beside A's choice, and B's "Switch company" never lists A's companies.
+			stubFetch(() => Promise.resolve(choice()));
+			const cookies = jar({ lk_access: 'b-access', lk_refresh: 'b-refresh', lk_mcp: '1' });
+			await redirected(signinAt('http://x/signin', cookies));
+			expect(cookies.get('lk_access')).toBeUndefined();
+			expect(cookies.get('lk_refresh')).toBeUndefined();
+			expect(cookies.get('lk_mcp')).toBeUndefined();
+			expect(cookies.get('lk_company_choice')).toBe('choice-tok');
+		});
+	});
+
+	it('a sign-in that opens a session drops a parked choice', async () => {
+		stubFetch(() => Promise.resolve(json(200, TOKENS)));
+		const cookies = jar({ lk_company_choice: 'person-a-choice' });
+		await redirected(
+			run(signinActions.default, {
+				request: form({ email: 'u@x.co', password: 'pw' }),
+				cookies,
+				url: new URL('http://x/signin')
+			})
+		);
+		expect(cookies.get('lk_company_choice')).toBeUndefined();
+		expect(cookies.delete).toHaveBeenCalledWith('lk_company_choice', { path: '/choose-company' });
 	});
 
 	it('a successful sign-in clears a stale sign-in notice', async () => {

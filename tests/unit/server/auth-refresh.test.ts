@@ -546,6 +546,13 @@ describe('establishSession', () => {
 		expect(j.deletes).toContain('lk_signin_notice');
 		expect(j.sets.map((s) => s.name)).not.toContain('lk_signin_notice');
 	});
+
+	it('any session that opens drops a parked company choice (it belonged to the last sign-in)', () => {
+		const j = statefulJar({ lk_company_choice: 'person-a-choice' });
+		establishSession(j.api, { access_token: 'a', refresh_token: 'r' });
+		expect(j.store.has('lk_company_choice')).toBe(false);
+		expect(j.deletes).toContain('lk_company_choice');
+	});
 });
 
 describe('mustChangePassword', () => {
