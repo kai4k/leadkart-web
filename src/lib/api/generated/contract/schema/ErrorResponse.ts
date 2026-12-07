@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { CompanyOptionDto } from './CompanyOptionDto';
 
 export const ErrorResponse = /*#__PURE__*/ z
 	.object({
@@ -23,6 +24,9 @@ export const ErrorResponse = /*#__PURE__*/ z
 		membership_id: z.string().uuid().optional(),
 		period: z.string().optional(),
 		product_id: z.string().uuid().optional(),
+		company_choice_token: z.string().optional(),
+		expires_at: z.string().datetime({ offset: true }).optional(),
+		companies: z.array(CompanyOptionDto).optional(),
 		errors: z.record(z.string(), z.array(z.string())).optional()
 	})
 	.passthrough();

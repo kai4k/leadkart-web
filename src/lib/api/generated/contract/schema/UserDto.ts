@@ -16,7 +16,7 @@ export const UserDto = /*#__PURE__*/ z
 		email: z.string(),
 		first_name: z.string(),
 		last_name: z.string(),
-		status: z.enum(['active', 'inactive']),
+		status: z.enum(['active', 'inactive', 'left']),
 		designation: z.string().optional(),
 		department: z.string().optional(),
 		status_message: z.string().optional(),

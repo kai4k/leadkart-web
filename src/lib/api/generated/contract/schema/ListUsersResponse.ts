@@ -13,7 +13,7 @@ export const ListUsersResponse = /*#__PURE__*/ z
 		has_more: z.boolean(),
 		next_cursor: z.string().optional(),
 		status_counts: z
-			.object({ active: z.number().int(), inactive: z.number().int() })
+			.object({ active: z.number().int(), inactive: z.number().int(), left: z.number().int() })
 			.passthrough()
 			.optional()
 	})

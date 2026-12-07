@@ -4,6 +4,7 @@
  * Every schema the `roles` operations of leadkart-go/api/openapi.yaml reach: a feature imports its contract here.
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
+export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { RoleDto } from './schema/RoleDto';
 export { StatusCounts } from './schema/StatusCounts';
