@@ -30,6 +30,7 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
+	import PickTable from '#lib/components/data/PickTable.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
 	import TransferResult from '#lib/components/data/TransferResult.svelte';
@@ -191,6 +192,26 @@
 	};
 	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
 	let handoverOpen = $state(false);
+	// PickTable: a fake one-page list, acting on what is ticked or on all
+	let picked = $state('Nothing picked yet');
+	const pickRows = [
+		{ id: 'p1', name: 'Asha Verma' },
+		{ id: 'p2', name: 'Ravi Nair' },
+		{ id: 'p3', name: 'Karan Thakur' }
+	];
+	const pickList = {
+		query: { error: null, refetch: () => {}, fetchNextPage: () => {} },
+		meta: undefined,
+		sentinelRef: null,
+		rootRef: null,
+		items: pickRows,
+		state: 'ready',
+		error: null,
+		isFetching: false,
+		isFetchingNextPage: false,
+		hasNextPage: false,
+		truncated: false
+	} as unknown as InfiniteList<(typeof pickRows)[number]>;
 	const demoHandover: HandoverConfig<{ moved: number }, { id: string; name: string }> = {
 		noun: { one: 'lead', other: 'leads' },
 		formId: 'styleguide-handover',
@@ -522,6 +543,28 @@
 		selection={{ kind: 'member', membershipId: 'm-leaver', name: 'Karan Thakur' }}
 		rows={[]}
 	/>
+
+	{@render row(
+		'PickTable',
+		'A table whose rows are ticked, with one action on the ticked rows and one on all of them (the hand-over panel, the activation list).'
+	)}
+	<div class="stack stack-tight">
+		<PickTable
+			list={pickList}
+			columns={[{ id: 'name', header: 'Name', accessor: (r) => r.name }]}
+			resetKey="demo"
+			noun="people"
+			caption="People"
+			rowLabel={(r) => r.name}
+			mayAct
+			selectedLabel={(count) => `Activate selected (${count})`}
+			allLabel="Activate all"
+			onPick={(ids) => (picked = ids.length ? `Picked ${ids.join(', ')}` : 'Picked all')}
+		>
+			{#snippet empty()}<EmptyState title="Nobody here" />{/snippet}
+		</PickTable>
+		<p class="text-meta text-muted-foreground">{picked}</p>
+	</div>
 
 	{@render row('ActionFooter', 'End-aligned, and spread (a destructive action at the start).')}
 	<div class="stack stack-tight">

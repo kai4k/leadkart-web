@@ -1,11 +1,11 @@
 <script lang="ts" generics="T extends { id: string }">
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
-	import { Badge, Button, Card, EmptyState } from '#lib/components/ui/index.ts';
-	import { Inbox, Icon, Users } from '#lib/icons/index.ts';
-	import { createBulkSelection, createDialogState, type InfiniteList } from '#lib/hooks/index.ts';
+	import { Badge, Card, EmptyState } from '#lib/components/ui/index.ts';
+	import { Inbox } from '#lib/icons/index.ts';
+	import { createDialogState, type InfiniteList } from '#lib/hooks/index.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
-	import { DataTable } from '#lib/components/data/data-table/index.ts';
+	import PickTable from '#lib/components/data/PickTable.svelte';
 
 	/**
 	 * HandoverPanel: what a leaver holds (leads, tasks) with what is waiting and the two ways out: reassign the
@@ -32,7 +32,6 @@
 	let { list, columns, resetKey, noun, name, rowLabel, waiting, mayAssign, dialog }: Props =
 		$props();
 
-	const selection = createBulkSelection<{ id: string }>(() => resetKey);
 	const dialogState = createDialogState();
 	/** Kept after the dialog closes, so its text does not flip while it fades out. */
 	let moving = $state<string[]>([]);
@@ -68,32 +67,20 @@
 		</Card.Root>
 	{/if}
 
-	{#if mayAssign}
-		<div class="cluster">
-			<Button disabled={selection.count === 0} onclick={() => reassign([...selection.selected])}>
-				<Icon icon={Users} size="sm" />
-				{$_('common.transfer.reassignSelected', {
-					values: { nouns: noun, count: selection.count }
-				})}
-			</Button>
-			<!-- named by the work it moves: the leads and the tasks panels sit on one tab -->
-			<Button variant="secondary" onclick={() => reassign([])}>
-				{$_('common.transfer.reassignAll', { values: { nouns: noun } })}
-			</Button>
-		</div>
-	{/if}
-
-	<DataTable
+	<!-- named by the work it moves: the leads and the tasks panels sit on one tab -->
+	<PickTable
+		{list}
 		{columns}
-		data={list.items}
-		getRowId={(row) => row.id}
+		{resetKey}
 		{noun}
 		caption={`${noun} of ${name}`}
+		{rowLabel}
 		{empty}
-		selection={mayAssign
-			? { mode: 'multi', state: selection, rowLabel: (row) => `Select ${rowLabel(row)}` }
-			: undefined}
-		pagination={{ mode: 'cursor', list }}
+		mayAct={mayAssign}
+		selectedLabel={(count) =>
+			$_('common.transfer.reassignSelected', { values: { nouns: noun, count } })}
+		allLabel={$_('common.transfer.reassignAll', { values: { nouns: noun } })}
+		onPick={reassign}
 	/>
 </div>
 
