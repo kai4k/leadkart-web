@@ -305,6 +305,7 @@
 			"trigger": "{who}, user menu",
 			"signedInAs": "Signed in as",
 			"account": "Account & Security",
+			"switchCompany": "Switch company",
 			"lookAndFeel": "Look and feel…",
 			"signOut": "Sign out"
 		},

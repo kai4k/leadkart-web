@@ -24,7 +24,7 @@
  */
 import type { Capabilities } from '../../src/lib/features/auth/capabilities.ts';
 import { P } from '../../src/lib/features/auth/permissions.ts';
-import { CapabilitiesDto } from '../../src/lib/api/generated/openapi-zod.ts';
+import { CapabilitiesDto, CompanyOptionDto } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake } from './fake/index.ts';
 import {
 	PERMISSION_CATALOGUE,
@@ -425,11 +425,17 @@ export function caps(
 			rank: 99,
 			tier: 'user',
 			must_change_password: false,
+			// one company unless a test is about several (Switch company shows from two)
+			companies: [],
 			...overrides
 		},
 		{ seed: 'persona-capabilities' }
 	);
 }
+
+/** `n` companies of one person (distinct, from the contract): `caps([], { companies: companies(2) })`. */
+export const companies = (n: number): Capabilities['companies'] =>
+	Array.from({ length: n }, (_, i) => fake(CompanyOptionDto, {}, { seed: `person-company:${i}` }));
 
 /** What the JWT holds for a caller with these roles, extra grants and flags. */
 export interface PersonaInput {

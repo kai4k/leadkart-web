@@ -9,7 +9,7 @@ import { _ } from 'svelte-i18n';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installMatchMedia } from '../helpers/match-media.ts';
 import { openDialog, shown, until } from '../helpers/wait.ts';
-import { caps, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
+import { caps, companies, OWNER, SALES_EXECUTIVE } from '../../support/go-personas.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 import { createShellContext } from '#lib/layouts/shell-context.svelte.ts';
 
@@ -439,20 +439,42 @@ describe('search, bell and user', () => {
 	});
 
 	it('the menu renders every account entry, in list order, styled by its own flag', async () => {
-		const { ACCOUNT_ENTRIES } = await import('#lib/layouts/account-entries.ts');
+		const { visibleAccountEntries } = await import('#lib/layouts/account-entries.ts');
 		await render();
 		await openUserMenu();
 		const rendered = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((e) => ({
 			label: e.textContent?.trim(),
 			variant: e.getAttribute('data-variant')
 		}));
-		const expected = ACCOUNT_ENTRIES.map((entry) => ({
+		const expected = visibleAccountEntries(OWNER).map((entry) => ({
 			label: get(_)(entry.labelKey),
 			variant: entry.danger ? 'destructive' : 'default'
 		}));
 		expect(rendered).toEqual(expected);
 		expect(expected.map((e) => e.label)).toEqual([
 			'Account & Security',
+			'Look and feel…',
+			'Sign out'
+		]);
+	});
+
+	const menuLabels = () =>
+		[...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].map((e) =>
+			e.textContent?.trim()
+		);
+
+	it('the menu has no Switch company for one company', async () => {
+		await render({ caps: caps([], { companies: companies(1) }) });
+		await openUserMenu();
+		expect(menuLabels()).not.toContain('Switch company');
+	});
+
+	it('the menu lists Switch company right after Account for two companies', async () => {
+		await render({ caps: caps([], { companies: companies(2) }) });
+		await openUserMenu();
+		expect(menuLabels()).toEqual([
+			'Account & Security',
+			'Switch company',
 			'Look and feel…',
 			'Sign out'
 		]);

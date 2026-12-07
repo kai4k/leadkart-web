@@ -10,7 +10,7 @@ import {
 } from './helpers/company-choice';
 import { expectCookiesGone } from './helpers/cookies';
 import { fakeCapabilitiesResponse, fakeLoginResponse } from './helpers/fake-jwt';
-import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
+import { listMockCalls, registerMocks, resetMock, type MockFixture } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { landOnHome, registerSessionMocks, signInAsTier } from './helpers/sign-in';
 import { appOrigin } from './helpers/worker-ports';
@@ -23,6 +23,26 @@ import { appOrigin } from './helpers/worker-ports';
  */
 
 const SESSION = { tier: 'tenant-admin' as const, membership_id: BETA.membership_id };
+
+/** The tenant admin `signInAsTier` described, with these companies told (the current one included). */
+const capabilitiesWithCompanies = (companies: (typeof ACME)[]): MockFixture => ({
+	method: 'GET',
+	path: '/api/v1/auth/me/capabilities',
+	status: 200,
+	body: {
+		...fakeCapabilitiesResponse({
+			permissions: ['tenant.admin'],
+			effective_permissions: effectivePermissions({
+				permissions: ['tenant.admin'],
+				isPlatform: false,
+				isSuperUser: false
+			}),
+			rank: 5,
+			tier: tierOfRank(5)
+		}),
+		companies
+	}
+});
 
 async function signInWithPassword(page: Page) {
 	await page.goto('/signin');
@@ -109,25 +129,7 @@ test.describe('the company picker', () => {
 		const before = (await context.cookies()).find((c) => c.name === 'lk_access')?.value;
 		// the person works with two companies (capabilities `companies`, the current one included)
 		await registerMocks([
-			{
-				method: 'GET',
-				path: '/api/v1/auth/me/capabilities',
-				status: 200,
-				body: {
-					// the same caller signInAsTier described, only the companies told
-					...fakeCapabilitiesResponse({
-						permissions: ['tenant.admin'],
-						effective_permissions: effectivePermissions({
-							permissions: ['tenant.admin'],
-							isPlatform: false,
-							isSuperUser: false
-						}),
-						rank: 5,
-						tier: tierOfRank(5)
-					}),
-					companies: [ACME, BETA]
-				}
-			},
+			capabilitiesWithCompanies([ACME, BETA]),
 			{
 				method: 'POST',
 				path: '/api/v1/auth/company-switches',
@@ -189,5 +191,32 @@ test.describe('the company picker', () => {
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
 		expect(await callsTo('/api/v1/auth/refresh')).toEqual([]);
 		await expectCookiesGone(context, ['lk_company_choice']);
+	});
+});
+
+test.describe('Switch company in the user menu', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('two companies: the menu lists it and it opens the picker', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin' });
+		await registerMocks([capabilitiesWithCompanies([ACME, BETA])]);
+		await page.reload();
+		await landOnHome(page);
+		await page.getByRole('button', { name: /user menu/i }).click();
+		await page.getByRole('menuitem', { name: 'Switch company' }).click();
+		await page.waitForURL(/\/choose-company$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'Choose a company' })).toBeVisible();
+	});
+
+	test('one company: the menu does not list it', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin' });
+		await registerMocks([capabilitiesWithCompanies([ACME])]);
+		await page.reload();
+		await landOnHome(page);
+		await page.getByRole('button', { name: /user menu/i }).click();
+		await expect(page.getByRole('menuitem', { name: 'Account & Security' })).toBeVisible();
+		await expect(page.getByRole('menuitem', { name: 'Switch company' })).toHaveCount(0);
 	});
 });

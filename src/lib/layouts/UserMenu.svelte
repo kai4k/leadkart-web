@@ -6,7 +6,7 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { getPreferences, type Preferences } from '#lib/features/preferences/index.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
-	import { ACCOUNT_ENTRIES, isLinkEntry, type AccountEntry } from './account-entries.ts';
+	import { visibleAccountEntries, isLinkEntry, type AccountEntry } from './account-entries.ts';
 
 	/**
 	 * UserMenu: the user pill (monogram + first name) and its menu. Composes the `Dropdown` primitive
@@ -33,8 +33,9 @@
 		{ value: 'side', label: 'customizer.dock.side' }
 	] as const;
 	// the entries read in list order: the links sit above the quick settings, the actions below them
-	const LINKS = ACCOUNT_ENTRIES.filter(isLinkEntry);
-	const ACTIONS = ACCOUNT_ENTRIES.filter((entry) => !isLinkEntry(entry));
+	const entries = $derived(visibleAccountEntries(session.capabilities));
+	const LINKS = $derived(entries.filter(isLinkEntry));
+	const ACTIONS = $derived(entries.filter((entry) => !isLinkEntry(entry)));
 
 	/** The email's local part: "ravi.kumar@acme.test" -> "ravi.kumar". */
 	const local = $derived(session.principal?.email?.split('@')[0] ?? '');

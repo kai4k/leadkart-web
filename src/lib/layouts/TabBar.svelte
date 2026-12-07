@@ -28,7 +28,7 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { getShellBottomSlot } from './shell-bottom-slot.svelte.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
-	import { ACCOUNT_ENTRIES, isLinkEntry, type ActionEntry } from './account-entries.ts';
+	import { visibleAccountEntries, isLinkEntry, type ActionEntry } from './account-entries.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import NewMenu from './NewMenu.svelte';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
@@ -209,7 +209,7 @@
 							<span class="text-foreground font-medium">{email}</span>
 						</p>
 					{/if}
-					{#each ACCOUNT_ENTRIES as entry (entry.key)}
+					{#each visibleAccountEntries(caps ?? null) as entry (entry.key)}
 						{#if isLinkEntry(entry)}
 							<a
 								href={entry.href()}
