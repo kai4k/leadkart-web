@@ -29,6 +29,7 @@ import { handoverPollDelay } from './view-models-handover';
 import type {
 	CreateUserRequest,
 	MarkUserLeftRequest,
+	ActivateUsersRequest,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -327,6 +328,41 @@ export function markMemberLeftMutation() {
 		],
 		successToast: 'Member marked as left',
 		inlineErrors: true
+	});
+}
+
+export function switchOffMemberMutation() {
+	return createResourceMutation({
+		fn: ({ id, reason }: { id: string; reason: string }) => api.switchOffMember(id, reason),
+		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
+		successToast: 'Member switched off',
+		inlineErrors: true
+	});
+}
+
+/**
+ * Activate switched-off members (ADR 0079). The answer is the outcome per member, not a member, so nothing is written:
+ * lists, details, names and searches are read again. The result dialog says it, so no toast.
+ */
+export function activateMembersMutation() {
+	return createResourceMutation({
+		fn: (req: ActivateUsersRequest) => api.activateMembers(req),
+		invalidate: () => [
+			usersKeys.list(),
+			usersKeys.details(),
+			usersKeys.membershipSearches(),
+			usersKeys.names(),
+			usersKeys.leaverReports()
+		],
+		successToast: '',
+		inlineErrors: true,
+		gcTime: 0
 	});
 }
 

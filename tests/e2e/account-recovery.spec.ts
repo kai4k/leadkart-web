@@ -616,7 +616,7 @@ test.describe('Team: an admin brings a leaver back', () => {
 	});
 
 	for (const [status, code, said, retryAfter] of [
-		[409, 'user_not_left', 'switched off, not gone', undefined],
+		[409, 'user_not_left', 'This member is switched off. Activate them instead.', undefined],
 		[409, 'person_memberships_changing', 'Try again in a moment', undefined],
 		[403, 'staff_authority_required', 'Only LeadKart staff can do this for this person', undefined],
 		[403, 'admin_tier_required', 'Only the Company Owner and Administrators', undefined],

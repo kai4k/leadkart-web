@@ -18,6 +18,8 @@ vi.mock('#lib/components/ui/index.ts', () => ({ toast: toastMock }));
 const gw = vi.hoisted(() => ({
 	createUser: vi.fn(),
 	markMemberLeft: vi.fn(),
+	switchOffMember: vi.fn(),
+	activateMembers: vi.fn(),
 	reactivateUser: vi.fn(),
 	assignRole: vi.fn(),
 	revokeRole: vi.fn(),
@@ -50,6 +52,8 @@ import {
 	replacePermissionOverridesMutation,
 	revokeRoleMutation,
 	markMemberLeftMutation,
+	switchOffMemberMutation,
+	activateMembersMutation,
 	reactivateUserMutation,
 	resolveMemberNames,
 	transferReportsMutation
@@ -144,6 +148,7 @@ describe('the "manager left" read is asked again only by a write that can move i
 
 	it.each([
 		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
+		['switch off', () => switchOffMemberMutation(), gw.switchOffMember, { id: 'm1', reason: 'x' }],
 		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
 		[
 			'transferReports',
@@ -231,6 +236,16 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 
 	it('reactivate: no toast says the password, the failure is the dialog’s, and the answer is not kept', () => {
 		const m = reactivateUserMutation() as unknown as {
+			options: { meta?: { skipErrorToast?: boolean }; gcTime?: number };
+		};
+		expect(m.options.meta?.skipErrorToast).toBe(true);
+		expect(m.options.gcTime).toBe(0);
+	});
+});
+
+describe('activate members', () => {
+	it('is quiet and drops its answer like reactivate: the dialog says the outcome', () => {
+		const m = activateMembersMutation() as unknown as {
 			options: { meta?: { skipErrorToast?: boolean }; gcTime?: number };
 		};
 		expect(m.options.meta?.skipErrorToast).toBe(true);

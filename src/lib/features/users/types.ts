@@ -4,6 +4,8 @@ import type {
 	createUserRequestSchema,
 	createUserResponseSchema,
 	markUserLeftRequestSchema,
+	activateUsersRequestSchema,
+	activateUsersResponseSchema,
 	assignUserRoleRequestSchema,
 	replacePermissionOverridesRequestSchema,
 	assignManagerRequestSchema,
@@ -18,6 +20,8 @@ export type ListUsersResponse = z.output<typeof listUsersResponseSchema>;
 export type CreateUserRequest = z.output<typeof createUserRequestSchema>;
 export type CreateUserResponse = z.output<typeof createUserResponseSchema>;
 export type MarkUserLeftRequest = z.output<typeof markUserLeftRequestSchema>;
+export type ActivateUsersRequest = z.input<typeof activateUsersRequestSchema>;
+export type ActivateUsersResponse = z.output<typeof activateUsersResponseSchema>;
 export type AssignUserRoleRequest = z.output<typeof assignUserRoleRequestSchema>;
 export type ReplacePermissionOverridesRequest = z.output<
 	typeof replacePermissionOverridesRequestSchema

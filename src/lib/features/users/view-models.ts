@@ -151,3 +151,56 @@ export function createUserOutcome(resp: CreateUserResponse | null): {
 		return { membershipId: resp.membership_id, personExisted: resp.person_existed };
 	return { membershipId: resp.id, personExisted: null };
 }
+
+/** What the caller may do to a member, each already decided (permission, and Go-rule offer) by the pane. */
+export interface MemberActionMay {
+	switchOff: boolean;
+	markAsLeft: boolean;
+	activate: boolean;
+	reactivate: boolean;
+	handOver: boolean;
+	moveReports: boolean;
+}
+
+export type MemberActionKey =
+	'switch-off' | 'activate' | 'mark-as-left' | 'reactivate' | 'hand-over' | 'move-reports';
+
+export interface MemberAction {
+	key: MemberActionKey;
+	label: string;
+	variant: 'primary' | 'secondary' | 'ghost';
+}
+
+const MEMBER_ACTION: Record<MemberActionKey, Omit<MemberAction, 'key'>> = {
+	'switch-off': { label: 'Switch off', variant: 'ghost' },
+	activate: { label: 'Activate', variant: 'primary' },
+	'mark-as-left': { label: 'Mark as left', variant: 'ghost' },
+	reactivate: { label: 'Reactivate', variant: 'primary' },
+	'hand-over': { label: 'Hand over work', variant: 'secondary' },
+	'move-reports': { label: 'Move reports', variant: 'secondary' }
+};
+
+/**
+ * The member pane's footer per state (ADR 0079): Active switches off or leaves; Inactive is activated or leaves; Left is
+ * reactivated, its work handed over (a company's own admin only: an operator's writes outside the identity tree are
+ * Go's 403) and its reports moved. Each action needs its own permission; none held is an empty list.
+ */
+export function memberActions(
+	user: UserDto,
+	may: MemberActionMay,
+	scope: 'own' | 'operator'
+): MemberAction[] {
+	const keys: MemberActionKey[] = [];
+	if (user.status === 'active') {
+		if (may.switchOff) keys.push('switch-off');
+		if (may.markAsLeft) keys.push('mark-as-left');
+	} else if (user.status === 'inactive') {
+		if (may.activate) keys.push('activate');
+		if (may.markAsLeft) keys.push('mark-as-left');
+	} else {
+		if (may.reactivate) keys.push('reactivate');
+		if (may.handOver && scope === 'own') keys.push('hand-over');
+		if (may.moveReports) keys.push('move-reports');
+	}
+	return keys.map((key) => ({ key, ...MEMBER_ACTION[key] }));
+}

@@ -2,9 +2,10 @@
 	/**
 	 * One member, in the detail pane: who they are, who they report to, their roles and permission overrides,
 	 * their direct reports and the history of their reporting line. The footer carries what the caller may do to
-	 * the member: mark as left; for a leaver, hand over their work (its own tab here, never a page of its own: a
-	 * member's identifier is not in the URL), move their reports, or reactivate (nobody is deleted). Each action
-	 * shows when its Go permission is held; Go's per-target refusal (`insufficient_rank`,
+	 * the member, per state (`memberActions`, ADR 0079): switch off or mark as left; activate a switched-off
+	 * member; for a leaver, reactivate, hand over their work (its own tab here, never a page of its own: a member's
+	 * identifier is not in the URL) or move their reports (nobody is deleted). Each action shows when its Go
+	 * permission is held; Go's per-target refusal (`insufficient_rank`,
 	 * `self_modification_forbidden`) is said by the dialog that asked.
 	 */
 	import type { Snippet } from 'svelte';
@@ -46,7 +47,13 @@
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import type { MemberHandover } from '../types';
-	import { mayRecover, reactivateRefusal, userRoleBadges } from '../view-models';
+	import {
+		memberActions,
+		mayRecover,
+		reactivateRefusal,
+		userRoleBadges,
+		type MemberActionKey
+	} from '../view-models';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
 	import MarkAsLeftDialog from './MarkAsLeftDialog.svelte';
@@ -55,6 +62,8 @@
 	import ReportingHistory from './ReportingHistory.svelte';
 	import RoleAssignmentDrawer from './RoleAssignmentDrawer.svelte';
 	import TransferReportsDialog from './TransferReportsDialog.svelte';
+
+	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
 
 	type Props = {
 		id: string;
@@ -126,6 +135,7 @@
 	const reactivateRefusalLine = $derived(reactivation ? codeCopy(reactivation) : undefined);
 
 	let leaving = $state(false);
+	let switchingOff = $state(false);
 	let reactivating = $state(false);
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
@@ -168,12 +178,39 @@
 	// the tab shown: the hand-over tab goes with its offer (a reactivated member is back on Profile)
 	const shownTab = $derived(tab === 'work' && !canHandOver ? 'profile' : tab);
 
+	/** the footer per state; each flag is the caller's permission (and Go's offer for a leaver), the rest is the view model's */
+	function footerActions(member: NonNullable<typeof user>) {
+		return memberActions(
+			member,
+			{
+				switchOff: may.switchOff,
+				markAsLeft: may.deactivate,
+				activate: may.activateIn(scope),
+				reactivate: canReactivate,
+				handOver: canHandOver,
+				moveReports: canMoveReports
+			},
+			scope
+		);
+	}
 	/** the footer is drawn only when it offers something (a caller who may only read gets no empty bar) */
 	function hasActions(member: NonNullable<typeof user>): boolean {
-		return member.status !== 'left'
-			? may.deactivate || canRecover
-			: canHandOver || canMoveReports || canReactivate;
+		return footerActions(member).length > 0 || (member.status === 'active' && canRecover);
 	}
+
+	/** what each action does and how it is drawn: keyed config, no switch on the action */
+	const ACTION_VIEW: Record<
+		MemberActionKey,
+		{ icon?: typeof Inbox; run: () => void; disabled?: boolean }
+	> = {
+		'switch-off': { run: () => (switchingOff = true) },
+		// wired to the activation dialog by the bulk-activation task; until then it is offered, not usable
+		activate: { icon: UserPlus, run: () => {}, disabled: true },
+		'mark-as-left': { run: () => (leaving = true) },
+		reactivate: { icon: UserPlus, run: () => (reactivating = true) },
+		'hand-over': { icon: Inbox, run: () => (tab = 'work') },
+		'move-reports': { icon: Users, run: () => (transferring = true) }
+	};
 </script>
 
 <QueryState
@@ -354,39 +391,21 @@
 		</DetailPane>
 
 		{#snippet actions()}
-			{#if member.status !== 'left'}
-				{#if canRecover}
-					<AccountRecoveryActions
-						id={member.membership_id}
-						name={displayName(member)}
-						email={member.email}
-						target={memberRecovery}
-					/>
-				{/if}
-				{#if may.deactivate}
-					<Button variant="ghost" onclick={() => (leaving = true)}>Mark as left</Button>
-				{/if}
-			{:else}
-				{#if canHandOver || canMoveReports}
-					<span class="flex flex-wrap gap-2">
-						{#if canHandOver}
-							<Button variant="secondary" onclick={() => (tab = 'work')}>
-								<Icon icon={Inbox} size="sm" /> Hand over work
-							</Button>
-						{/if}
-						{#if canMoveReports}
-							<Button variant="secondary" onclick={() => (transferring = true)}>
-								<Icon icon={Users} size="sm" /> Move reports
-							</Button>
-						{/if}
-					</span>
-				{/if}
-				{#if canReactivate}
-					<Button onclick={() => (reactivating = true)}>
-						<Icon icon={UserPlus} size="sm" /> Reactivate
-					</Button>
-				{/if}
+			{#if member.status === 'active' && canRecover}
+				<AccountRecoveryActions
+					id={member.membership_id}
+					name={displayName(member)}
+					email={member.email}
+					target={memberRecovery}
+				/>
 			{/if}
+			{#each footerActions(member) as action (action.key)}
+				{@const view = ACTION_VIEW[action.key]}
+				<Button variant={action.variant} disabled={view.disabled} onclick={view.run}>
+					{#if view.icon}<Icon icon={view.icon} size="sm" />{/if}
+					{action.label}
+				</Button>
+			{/each}
 		{/snippet}
 
 		<!-- outside the footer: the member turns active the moment it is read again, and the shown password stays -->
@@ -400,6 +419,15 @@
 				name: displayName(member),
 				mode: 'reactivate',
 				mutation: reactivate
+			}}
+		/>
+		<LazyComponent
+			load={loadSwitchOffDialog}
+			when={switchingOff}
+			props={{
+				open: switchingOff,
+				onOpenChange: (o: boolean) => (switchingOff = o),
+				user: member
 			}}
 		/>
 		<MarkAsLeftDialog

@@ -67,6 +67,14 @@ export function createMemberPermissions() {
 		get deactivate() {
 			return may(ACTION.userDeactivate);
 		},
+		/** Switch a member off: the same permission as marking them as left (`identity.users.deactivate`). */
+		get switchOff() {
+			return this.deactivate;
+		},
+		/** Activate switched-off members in this company: who may bring a member back here at all (the target's rule is Go's). */
+		activateIn(scope: 'own' | 'operator'): boolean {
+			return this.mayReactivateIn(scope);
+		},
 		/**
 		 * The deactivate dialog's "Someone else" names a receiver through the assignee search (`GET /v1/users/search`),
 		 * which needs `crm.leads.assign` and is bounded by the caller's lead scope: offered only to a caller who may

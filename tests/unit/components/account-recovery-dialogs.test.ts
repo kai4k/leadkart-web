@@ -7,7 +7,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { fake } from '../../support/fake/vitest.ts';
-import { TemporaryPasswordResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	ReactivateUserResponse,
+	TemporaryPasswordResponse
+} from '../../../src/lib/api/generated/openapi-zod.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { releaseLeaveGuards } from '#lib/hooks/use-leave-guard.svelte.ts';
 import ResetPasswordDialog from '#lib/features/account-recovery/components/ResetPasswordDialog.svelte';
@@ -167,6 +170,16 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 		expect(h.toast).not.toHaveBeenCalled();
 	});
 
+	it('a person who keeps their sign-in is told so, and no password is shown', async () => {
+		const answer = fake(ReactivateUserResponse, { person_existed: true });
+		delete (answer as { temporary_password?: string }).temporary_password;
+		setup(vi.fn().mockResolvedValue(answer));
+		submit('reactivate-member-form');
+		await until(() => expect(text()).toContain('is back'));
+		expect(text()).toContain('Ravi Kumar is back. They sign in with their existing password.');
+		expect(secret()).toBeNull();
+	});
+
 	it('drops the password when the dialog closes and opens again', async () => {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
 		const { props } = setup(vi.fn().mockResolvedValue(answer));
@@ -181,7 +194,7 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 
 	// Go's refusals, each said in its own line from the code (never Go's text); the dialog stays open and shows no password
 	it.each([
-		[409, 'user_not_left', undefined, 'switched off, not gone'],
+		[409, 'user_not_left', undefined, 'This member is switched off. Activate them instead.'],
 		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
 		[403, 'staff_authority_required', undefined, 'Only LeadKart staff can do this for this person'],
 		[403, 'admin_tier_required', undefined, 'Only the Company Owner and Administrators'],

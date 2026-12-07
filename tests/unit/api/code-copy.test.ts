@@ -86,9 +86,7 @@ describe('the code table', () => {
 	it('re-review 2: reactivation, a returning member and an expired temporary password', () => {
 		expect(codeCopy('user_already_active')).toBe('This member is already active.');
 		expect(codeCopy('user_left')).toBe('This member has left. Reactivate them instead.');
-		expect(codeCopy('user_not_left')).toBe(
-			'This member is switched off, not gone. Activate them instead.'
-		);
+		expect(codeCopy('user_not_left')).toBe('This member is switched off. Activate them instead.');
 		expect(codeCopy('user_already_member')).toBe(
 			'This person is already a member of this company (switched off or left), so they cannot be added again.'
 		);

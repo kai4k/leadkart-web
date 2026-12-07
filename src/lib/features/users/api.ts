@@ -28,6 +28,7 @@ import {
 	userDtoSchema,
 	searchMembersResponseSchema,
 	transferReportsResponseSchema,
+	activateUsersResponseSchema,
 	memberNamesResponseSchema,
 	reportingHistoryResponseSchema,
 	type MemberName,
@@ -40,6 +41,8 @@ import type {
 	TransferReportsRequest,
 	TransferReportsResult,
 	MarkUserLeftRequest,
+	ActivateUsersRequest,
+	ActivateUsersResponse,
 	HandoverPreview,
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
@@ -161,6 +164,16 @@ export function markMemberLeft(
 	body: MarkUserLeftRequest
 ): Promise<UserDto | null> {
 	return api.postResource(`/v1/users/${seg(membershipId)}/departures`, body, userDtoSchema);
+}
+
+/** Switch an active member off (ADR 0079): they cannot sign in until activated; their work stays with them. */
+export function switchOffMember(membershipId: string, reason: string): Promise<UserDto | null> {
+	return api.postResource(`/v1/users/${seg(membershipId)}/switch-offs`, { reason }, userDtoSchema);
+}
+
+/** Activate switched-off members (chosen ones or all of them): what was activated, skipped and left over. */
+export function activateMembers(req: ActivateUsersRequest): Promise<ActivateUsersResponse> {
+	return api.postJson('/v1/users/activations', req, activateUsersResponseSchema);
 }
 
 /**

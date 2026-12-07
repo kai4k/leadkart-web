@@ -79,7 +79,7 @@
 			variant: 'primary',
 			formId: 'reactivate-member-form',
 			explain:
-				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it. A person who already signs in to another company keeps that sign-in instead: no password is issued.',
+				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it. A person who already has a sign-in keeps it instead: no password is issued.',
 			settled: 'user_already_active'
 		}
 	};
@@ -140,10 +140,9 @@
 				works for 24 hours.
 			</OneTimeSecret>
 		{:else}
-			<!-- a person Active in another company comes back with the sign-in they have: nothing was issued -->
+			<!-- the person keeps the sign-in they have (another company, ADR 0079): nothing was issued -->
 			<Alert variant="success" data-testid="keeps-sign-in">
-				{name} is back. They already sign in to another company, so they keep their own password: nothing
-				was issued.
+				{name} is back. They sign in with their existing password.
 			</Alert>
 		{/if}
 		<div class="cluster">

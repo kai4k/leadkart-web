@@ -6,7 +6,9 @@ import {
 	canRevokeRole,
 	isEligibleManager,
 	mayRecover,
-	reactivateRefusal
+	reactivateRefusal,
+	memberActions,
+	type MemberActionMay
 } from '#lib/features/users/view-models.ts';
 import type { UserDto, RoleDto } from '#lib/features/users/types.ts';
 import { fakeMember, fakeRole } from '../../../support/fake/vitest.ts';
@@ -191,5 +193,52 @@ describe('createUserOutcome: what the "Member added" panel can say', () => {
 	});
 	it('204: nothing to show, and nothing claimed', () => {
 		expect(createUserOutcome(null)).toEqual({ membershipId: null, personExisted: null });
+	});
+});
+
+describe('memberActions: the footer per state', () => {
+	const all: MemberActionMay = {
+		switchOff: true,
+		markAsLeft: true,
+		activate: true,
+		reactivate: true,
+		handOver: true,
+		moveReports: true
+	};
+	const none: MemberActionMay = {
+		switchOff: false,
+		markAsLeft: false,
+		activate: false,
+		reactivate: false,
+		handOver: false,
+		moveReports: false
+	};
+	const as = (status: UserDto['status']) => ({ ...u, status }) as UserDto;
+	const keys = (user: UserDto, may: MemberActionMay, scope: 'own' | 'operator' = 'own') =>
+		memberActions(user, may, scope).map((a) => a.key);
+
+	it('an active member: Switch off, Mark as left', () => {
+		expect(keys(as('active'), all)).toEqual(['switch-off', 'mark-as-left']);
+	});
+	it('an inactive member: Activate (primary), Mark as left', () => {
+		const list = memberActions(as('inactive'), all, 'own');
+		expect(list.map((a) => a.key)).toEqual(['activate', 'mark-as-left']);
+		expect(list[0]).toMatchObject({ label: 'Activate', variant: 'primary' });
+	});
+	it('a left member: Reactivate (primary), Hand over work, Move reports', () => {
+		const list = memberActions(as('left'), all, 'own');
+		expect(list.map((a) => a.key)).toEqual(['reactivate', 'hand-over', 'move-reports']);
+		expect(list[0]).toMatchObject({ label: 'Reactivate', variant: 'primary' });
+	});
+	it('no permission: nothing', () => {
+		for (const s of ['active', 'inactive', 'left'] as const) expect(keys(as(s), none)).toEqual([]);
+	});
+	it('each action needs its own permission', () => {
+		expect(keys(as('active'), { ...none, markAsLeft: true })).toEqual(['mark-as-left']);
+		expect(keys(as('active'), { ...none, switchOff: true })).toEqual(['switch-off']);
+		expect(keys(as('left'), { ...none, moveReports: true })).toEqual(['move-reports']);
+	});
+	it('an operator inside a company is not offered the hand-over', () => {
+		expect(keys(as('left'), all, 'operator')).toEqual(['reactivate', 'move-reports']);
 	});
 });

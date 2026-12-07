@@ -9,6 +9,8 @@
  */
 import { z } from 'zod';
 import {
+	ActivateUsersRequest,
+	ActivateUsersResponse,
 	AssignUserManagerRequest,
 	AssignUserRoleRequest,
 	CreateUserRequest,
@@ -68,6 +70,10 @@ export const createUserResponseSchema = z.union([CreateUserResponse, createUserI
 export const markUserLeftRequestSchema = MarkUserLeftRequest.extend({
 	reason: reasonField
 }).strict();
+
+/** POST /v1/users/activations: the chosen members, or every switched-off one; what was activated, skipped and left. */
+export const activateUsersRequestSchema = ActivateUsersRequest;
+export const activateUsersResponseSchema = ActivateUsersResponse;
 
 /** GET /v1/users/{id}/handover-previews: what deactivating the member would do (ADR 0077). */
 export const handoverPreviewSchema = HandoverPreviewDto;

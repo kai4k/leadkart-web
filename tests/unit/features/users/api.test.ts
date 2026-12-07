@@ -5,6 +5,8 @@ import {
 	assignRole,
 	createUser,
 	markMemberLeft,
+	switchOffMember,
+	activateMembers,
 	listAllUsers,
 	listUsersPage,
 	removeManager,
@@ -196,6 +198,34 @@ describe('users gateway', () => {
 		await markMemberLeft(uuid(5), { reason: 'left' });
 		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/users/${uuid(5)}/departures`);
 		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
+	});
+
+	it('switchOffMember posts the reason to switch-offs', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json(user(5)));
+		vi.stubGlobal('fetch', fetchMock);
+		await switchOffMember(uuid(5), 'on leave');
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/users/${uuid(5)}/switch-offs`);
+		expect(fetchMock.mock.calls[0]![1].method).toBe('POST');
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({ reason: 'on leave' });
+	});
+
+	it('switchOffMember answers null on 204', async () => {
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(null, { status: 204 })));
+		expect(await switchOffMember(uuid(5), 'x')).toBeNull();
+	});
+
+	it('activateMembers posts the request to activations and answers the outcome', async () => {
+		const answer = { activated: [], skipped: [], remaining: 0, not_allowed: 0 };
+		const fetchMock = vi.fn().mockResolvedValue(json(answer));
+		vi.stubGlobal('fetch', fetchMock);
+		await expect(activateMembers({ membership_ids: [uuid(5)], reason: 'back' })).resolves.toEqual(
+			answer
+		);
+		expect(fetchMock.mock.calls[0]![0]).toBe('/api/v1/users/activations');
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual({
+			membership_ids: [uuid(5)],
+			reason: 'back'
+		});
 	});
 
 	// ADR 0074: every member write answers the member as GET returns it, or 204 when the caller cannot read it
