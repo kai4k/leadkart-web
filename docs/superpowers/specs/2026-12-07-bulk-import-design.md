@@ -107,6 +107,7 @@ Contract shared by all:
 **Suppliers.** As single create: a `manufacturer` needs both licences. Duplicate check: same GSTIN, else same name, in this company.
 
 **Products / batches / opening stock (MARG).**
+
 - One product per item code (SKU = MARG item code); the batch export adds batches under it.
 - GST: the matched slab's company rate entry (`gst_rate_id`). HSN must be 4, 6 or 8 digits.
 - Batch: batch number, expiry month (MARG's expiry date → `YYYY-MM`), MRP, purchase rate, quantity → `initial_quantity` (one opening `inbound` movement), manufacturer name and licence from the matched supplier. **Manufacture date optional** (Go change, below).
@@ -114,12 +115,14 @@ Contract shared by all:
 - Duplicate: same SKU, or same batch number under the same product.
 
 **Team members.**
+
 - Row: first name, last name, email, role(s), reporting manager (email of a member or of another row; Active or Inactive, never Left).
 - Created **Inactive**, no password usable until activation. Managers inside the file are created before their reports (the server orders the chunk; a cycle is a row error).
 - Duplicate: the email already belongs to a member of **this** company. An email known in another company is not a clash: the existing person gets a membership here (`person_existed`).
 - **Activate selected / Activate all** on the Team page (works for any Inactive member, not only imported ones): one bulk call returns a temporary password per activated person, shown once and offered as a one-time download; forced change at first sign-in (existing flow); never stored readable. A person who already had a LeadKart login (`person_existed`) gets **no** new password (my call): resetting it would lock them out of their other companies; the download lists them as "signs in with their existing password", and the company appears in their company picker.
 
 **Leads.**
+
 - Row: contact name, phone (+91 and 10 digits; spaces, dashes and a leading 0 or 91 are normalised before the check), pincode, city, district, state, business type, medicine system, stage, temperature, owner.
 - `source` gains `imported`. Owner defaults to the importer when the column is empty; an owner may be Active or Inactive, never Left.
 - **Missing pincode** (common in IndiaMART / TradeIndia exports): such rows are grouped by city in the review ("86 rows in Jaipur have no pincode"); the company enters a pincode per group or per row (my call). Until filled, those rows are "needs a fix" and are not approved.
