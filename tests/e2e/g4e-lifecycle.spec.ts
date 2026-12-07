@@ -44,7 +44,7 @@ const LEAVER = fakeUserDto({
 	email: 'ravi@acme.test',
 	first_name: 'Ravi',
 	last_name: 'Kumar',
-	status: 'inactive',
+	status: 'left',
 	reports_to: BOSS.membership_id
 });
 
@@ -68,11 +68,15 @@ const ONE_OPEN = fake(
 	{ seed: 'g4e:leaver-open-tasks' }
 );
 /** The new owner the member picker finds. */
-const BOSS_HIT = fakeMemberHit({ membership_id: BOSS.membership_id, display_name: 'Bina Boss' });
+const BOSS_HIT = fakeMemberHit({
+	membership_id: BOSS.membership_id,
+	display_name: 'Bina Boss',
+	status: 'active'
+});
 
 /**
  * A leaver's work is a tab of the member beside the Team list (never a page, never a member id in the address):
- * pick the leaver in the inactive list, then "Hand over work".
+ * pick the leaver in the Left list, then "Hand over work".
  */
 async function openHandover(page: Page) {
 	await registerMocks([
@@ -81,14 +85,14 @@ async function openHandover(page: Page) {
 			method: 'GET',
 			path: '/api/v1/users',
 			status: 200,
-			body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 1 } }
+			body: { users: [LEAVER], has_more: false, status_counts: { active: 3, inactive: 0, left: 1 } }
 		},
 		NO_LEAVER_REPORTS,
 		...memberReads(LEAVER.membership_id, [
 			{ membership_id: BOSS.membership_id, display_name: 'Bina Boss' }
 		])
 	]);
-	await page.goto('/settings/users?status=inactive');
+	await page.goto('/settings/users?status=left');
 	await page.waitForSelector('html[data-hydrated="true"]');
 	await page.getByRole('button', { name: /ravi kumar/i }).click();
 	await page.getByRole('button', { name: 'Hand over work' }).click();
@@ -271,8 +275,8 @@ test.describe('G4e: a lead’s histories', () => {
 				status: 200,
 				body: {
 					names: [
-						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', is_active: false },
-						{ id: BOSS.membership_id, display_name: 'Bina Boss', is_active: true }
+						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', status: 'left' },
+						{ id: BOSS.membership_id, display_name: 'Bina Boss', status: 'active' }
 					]
 				}
 			}
@@ -329,7 +333,7 @@ test.describe('G4e: a lead’s histories', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: BOSS.membership_id, display_name: 'Bina Boss', is_active: true }] }
+				body: { names: [{ id: BOSS.membership_id, display_name: 'Bina Boss', status: 'active' }] }
 			}
 		]);
 		await page.goto(`/leads/${LEAD_ID}?tab=activity`);
@@ -379,8 +383,8 @@ test.describe('G4e: a lead’s histories', () => {
 				status: 200,
 				body: {
 					names: [
-						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', is_active: false },
-						{ id: BOSS.membership_id, display_name: 'Bina Boss', is_active: true }
+						{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', status: 'left' },
+						{ id: BOSS.membership_id, display_name: 'Bina Boss', status: 'active' }
 					]
 				}
 			},
@@ -498,7 +502,7 @@ test.describe('G4e: Home and the company feed', () => {
 				path: '/api/v1/users/names',
 				status: 200,
 				body: {
-					names: [{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', is_active: false }]
+					names: [{ id: LEAVER.membership_id, display_name: 'Ravi Kumar', status: 'left' }]
 				}
 			}
 		]);

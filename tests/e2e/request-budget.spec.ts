@@ -71,7 +71,7 @@ test.beforeEach(async ({ page }) => {
 			method: 'GET',
 			path: '/api/v1/users',
 			status: 200,
-			body: { users: MEMBERS, has_more: false, status_counts: { active: 3, inactive: 0 } }
+			body: { users: MEMBERS, has_more: false, status_counts: { active: 3, inactive: 0, left: 0 } }
 		},
 		{
 			method: 'GET',
@@ -98,7 +98,7 @@ test.describe('a page load asks Go for each thing once', () => {
 		// the list, and the "manager left" flags: two reads, never a third (counts ride the list)
 		expect(count(calls, 'GET /users?page_size=200')).toBe(1);
 		expect(
-			calls.filter((c) => c.startsWith('GET /users?') && c.includes('manager=inactive'))
+			calls.filter((c) => c.startsWith('GET /users?') && c.includes('manager=left'))
 		).toHaveLength(1);
 		// the roles the rows name: once, though the pane and the detail both want them
 		expect(count(calls, 'GET /roles')).toBe(1);

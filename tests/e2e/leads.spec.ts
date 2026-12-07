@@ -49,7 +49,7 @@ const names = {
 	method: 'GET' as const,
 	path: '/api/v1/users/names',
 	status: 200,
-	body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', is_active: true }] }
+	body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
 };
 const empty = { items: [], has_more: false };
 
@@ -653,7 +653,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			{
 				...names,
 				body: {
-					names: [...names.body.names, { id: OTHER, display_name: 'Asha Rao', is_active: true }]
+					names: [...names.body.names, { id: OTHER, display_name: 'Asha Rao', status: 'active' }]
 				}
 			}
 		]);

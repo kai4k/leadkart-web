@@ -166,7 +166,9 @@ test.describe('security headers + CSP', () => {
 				path: '/api/v1/users/names',
 				status: 200,
 				body: {
-					names: [{ id: LEAD.assignee_membership_id!, display_name: 'Neha Verma', is_active: true }]
+					names: [
+						{ id: LEAD.assignee_membership_id!, display_name: 'Neha Verma', status: 'active' }
+					]
 				}
 			}
 		]);

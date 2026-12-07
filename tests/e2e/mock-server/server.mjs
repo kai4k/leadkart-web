@@ -30,7 +30,7 @@ const calls = [];
 /** @type {Array<{method:string,path:string}>} Calls no fixture answered: a test that triggers one fails (helpers/test.ts). */
 const unregistered = [];
 
-/** A fixture's `query` ({ manager: 'inactive' }) holds when every named parameter has exactly that value. */
+/** A fixture's `query` ({ manager: 'left' }) holds when every named parameter has exactly that value. */
 function queryHolds(f, searchParams) {
 	return Object.entries(f.query ?? {}).every(([k, v]) => searchParams.get(k) === v);
 }
@@ -39,7 +39,7 @@ function findFixture(method, pathname, searchParams) {
 	// Last-match-wins: tests can override the sign-in helper's defaults
 	// by registering the same path again. Scan reverse so the most recent
 	// fixture for a given (method, path) takes effect. A fixture that names a `query` (the directory's
-	// `?manager=inactive`, `?reports_to=`) is the more specific answer, so it wins over one that names none.
+	// `?manager=left`, `?reports_to=`) is the more specific answer, so it wins over one that names none.
 	for (const specific of [true, false]) {
 		for (let i = fixtures.length - 1; i >= 0; i--) {
 			const f = fixtures[i];

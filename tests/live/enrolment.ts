@@ -97,11 +97,54 @@ export async function signOutOfGo(
 	);
 }
 
-const deactivate = (api: Api, membershipId: string, reason: string, opts: Required<RetryOptions>) =>
-	answered(api, 'POST', `/api/v1/users/${membershipId}/deactivate`, { reason }, opts);
+/** A switch-off call Go does not know (404) or allow (405): the contract moved, which cleanup must not hide. */
+class SwitchOffRouteError extends Error {}
 
 /**
- * Deactivate every ACTIVE staff person an earlier run left (a crash, a teardown that did not run): members of the
+ * Switch a staff person off (`POST /v1/users/{id}/switch-offs`, ADR 0079): reversible, no hand-over, the natural end of
+ * a run. Never `/departures` (that marks them as left and hands their work over).
+ */
+const switchOff = async (
+	api: Api,
+	membershipId: string,
+	reason: string,
+	opts: Required<RetryOptions>
+) => {
+	try {
+		return await answered(
+			api,
+			'POST',
+			`/api/v1/users/${membershipId}/switch-offs`,
+			{ reason },
+			opts
+		);
+	} catch (err) {
+		// duck-typed: an `Error` from another realm (jsdom) is not `instanceof Error`
+		const message = String((err as { message?: unknown } | undefined)?.message ?? err);
+		if (/answered (404|405)/.test(message))
+			throw new SwitchOffRouteError(
+				`${message}: the switch-off route is gone, update the live suite`
+			);
+		throw err;
+	}
+};
+
+/** `cleanup` (a refusal is reported, the rest still go), except a moved route, which fails the run. */
+async function retire(what: string, step: () => Promise<unknown>): Promise<void> {
+	let moved: SwitchOffRouteError | undefined;
+	await cleanup(what, async () => {
+		try {
+			await step();
+		} catch (err) {
+			if (err instanceof SwitchOffRouteError) moved = err;
+			throw err;
+		}
+	});
+	if (moved) throw moved;
+}
+
+/**
+ * Switch off every ACTIVE staff person an earlier run left (a crash, a teardown that did not run): members of the
  * caller's company (the platform company) whose email is a suite staff email of another run at least
  * `LEFTOVER_AGE_MS` old. One Go refuses is reported and the rest still go (`cleanup`): a leftover must never block
  * every later run's setup. Returns the emails it tried.
@@ -135,8 +178,8 @@ export async function deactivateLeftovers(
 			page.has_more === true && typeof page.next_cursor === 'string' ? page.next_cursor : undefined;
 	} while (cursor);
 	for (const person of left) {
-		await cleanup(`the leftover staff person ${person.email}`, () =>
-			deactivate(api, person.id, 'live suite: left active by an earlier run', opts)
+		await retire(`the leftover staff person ${person.email}`, () =>
+			switchOff(api, person.id, 'live suite: left active by an earlier run', opts)
 		);
 	}
 	return left.map((p) => p.email);
@@ -283,8 +326,8 @@ export async function retireRoster(
 	try {
 		const admin = connect(session.access);
 		for (const [key, person] of people) {
-			await cleanup(`the ${key} staff person ${person.email}`, () =>
-				deactivate(admin, person.membershipId, 'live suite: end of run', opts)
+			await retire(`the ${key} staff person ${person.email}`, () =>
+				switchOff(admin, person.membershipId, 'live suite: end of run', opts)
 			);
 		}
 	} finally {

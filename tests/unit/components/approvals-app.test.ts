@@ -70,7 +70,7 @@ vi.mock('#lib/features/users/index.ts', () => ({
 		h.namesAsked.push(getIds());
 		return {
 			data: new Map([
-				['00000000-0000-4000-8000-000000000005', { display_name: 'Ravi Kumar', is_active: true }]
+				['00000000-0000-4000-8000-000000000005', { display_name: 'Ravi Kumar', status: 'active' }]
 			])
 		};
 	},

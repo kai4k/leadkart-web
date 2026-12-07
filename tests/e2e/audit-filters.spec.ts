@@ -25,7 +25,7 @@ const RAVI = fakeUserDto({
 	email: 'ravi@acme.test',
 	first_name: 'Ravi',
 	last_name: 'Kumar',
-	status: 'inactive'
+	status: 'left'
 });
 
 const event = (n: number, action: string) =>
@@ -60,7 +60,7 @@ test.describe('Company activity filters', () => {
 				method: 'GET',
 				path: '/api/v1/users/names',
 				status: 200,
-				body: { names: [{ id: RAVI.membership_id, display_name: 'Ravi Kumar', is_active: false }] }
+				body: { names: [{ id: RAVI.membership_id, display_name: 'Ravi Kumar', status: 'left' }] }
 			}
 		]);
 		await page.goto('/operator/scope/activity');

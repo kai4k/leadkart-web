@@ -14,7 +14,8 @@ import {
 	revokeRole,
 	searchMembers
 } from '#lib/features/users/api.ts';
-import { fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
+import { ActivateUsersResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
+import { fake, fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const user = (n: number) =>
@@ -215,7 +216,7 @@ describe('users gateway', () => {
 	});
 
 	it('activateMembers posts the request to activations and answers the outcome', async () => {
-		const answer = { activated: [], skipped: [], remaining: 0, not_allowed: 0 };
+		const answer = fake(ActivateUsersResponse, { activated: [], skipped: [] });
 		const fetchMock = vi.fn().mockResolvedValue(json(answer));
 		vi.stubGlobal('fetch', fetchMock);
 		await expect(activateMembers({ membership_ids: [uuid(5)], reason: 'back' })).resolves.toEqual(

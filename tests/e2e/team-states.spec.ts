@@ -84,7 +84,7 @@ test.describe('Team: a member by state', () => {
 		]);
 		const pane = page.getByTestId('member-detail');
 		await pane.getByRole('button', { name: 'Switch off' }).click();
-		const dialog = page.getByRole('dialog');
+		const dialog = page.getByRole('alertdialog');
 		await expect(dialog).toContainText('Switch off Dev Nair?');
 		await expect(dialog).toContainText(
 			"They can't sign in until you activate them. Their leads, tasks and reports stay with them."

@@ -6,7 +6,7 @@ import { fakeRole } from '../../support/fake/vitest.ts';
 
 /**
  * The live suite's writes for its people: the setup enrols one staff person per spec file through Go's public API, the
- * teardown deactivates them, and the next run sweeps what a crashed run left active. Go is modelled below: its
+ * teardown switches them off, and the next run sweeps what a crashed run left active. Go is modelled below: its
  * people, roles and sessions, with the rules the suite relies on.
  */
 
@@ -26,7 +26,7 @@ interface Member {
 	status: 'active' | 'inactive';
 	mustChange: boolean;
 	roles: string[];
-	deactivatedFor?: string;
+	switchedOffFor?: string;
 }
 /** Go's role, from the contract: a test names only the fields the suite reads (id, name, level, flags, permissions). */
 type Role = ReturnType<typeof fakeRole>;
@@ -46,6 +46,7 @@ function fakeGo() {
 	const writes: Array<{ method: string; path: string; body: unknown }> = [];
 	const limited = new Map<string, number>(); // `METHOD path` -> how many 429s to answer first
 	const failing = new Set<string>();
+	const gone = new Set<string>(); // `METHOD path` -> a route Go no longer has: 404 with no error code
 
 	const ok = (body: unknown, status = 200): ApiAnswer => ({ status, body });
 	const refuse = (status: number, error: string): ApiAnswer => ({ status, body: { error } });
@@ -65,6 +66,8 @@ function fakeGo() {
 				return { status: 429, retryAfterSeconds: 2, body: { error: 'rate_limited' } };
 			}
 			if (failing.has(key)) return refuse(500, 'internal_error');
+			if (gone.has(key.replace(/\/users\/[^/]+\//, '/users/:id/')))
+				return { status: 404, body: null };
 			const b = (body ?? {}) as Record<string, string>;
 			const caller = who(token);
 			if (key === 'POST /api/v1/auth/login') {
@@ -119,14 +122,14 @@ function fakeGo() {
 				members.push(m);
 				return ok({ membership_id: m.id, email: m.email, person_existed: false }, 201);
 			}
-			const user = /^\/api\/v1\/users\/([^/]+)\/(roles|deactivate)$/.exec(path);
+			const user = /^\/api\/v1\/users\/([^/]+)\/(roles|switch-offs)$/.exec(path);
 			if (user && method === 'POST') {
 				const m = members.find((x) => x.id === user[1]);
 				if (!m) return refuse(404, 'user_not_found');
 				if (user[2] === 'roles') m.roles.push((body as { role_id: string }).role_id);
 				else {
 					m.status = 'inactive';
-					m.deactivatedFor = b.reason;
+					m.switchedOffFor = b.reason;
 				}
 				return ok({ membership_id: m.id, status: m.status });
 			}
@@ -166,6 +169,7 @@ function fakeGo() {
 		calls,
 		writes,
 		limited,
+		gone,
 		failing,
 		/** The Super Admin's API, signed in. */
 		admin(): Api {
@@ -187,9 +191,9 @@ const left = (run: string, what: string, status: 'active' | 'inactive' = 'active
 	roles: []
 });
 
-/** The membership ids the sweep deactivated. */
-const deactivatedIds = (go: ReturnType<typeof fakeGo>) =>
-	go.writes.filter((w) => w.path.endsWith('/deactivate')).map((w) => w.path.split('/')[4]);
+/** The membership ids the sweep switched off. */
+const switchedOffIds = (go: ReturnType<typeof fakeGo>) =>
+	go.writes.filter((w) => w.path.endsWith('/switch-offs')).map((w) => w.path.split('/')[4]);
 
 const staffFiles = () =>
 	Object.entries(FILE_PERSON)
@@ -251,7 +255,7 @@ describe('the global setup enrols one staff person per spec file', () => {
 		expect(leaks).toEqual([]);
 	});
 
-	it('first deactivates the active staff people an earlier run left, and nobody else', async () => {
+	it('first switches off the active staff people an earlier run left, and nobody else', async () => {
 		const go = fakeGo();
 		go.members.push(
 			left('live-20261128090000', 'staff-auth'),
@@ -263,7 +267,7 @@ describe('the global setup enrols one staff person per spec file', () => {
 		);
 		await enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep);
 
-		expect(deactivatedIds(go).sort()).toEqual(
+		expect(switchedOffIds(go).sort()).toEqual(
 			[
 				'left-live-20261127090000-staff-tenant-settings',
 				'left-live-20261128090000-staff-auth',
@@ -273,12 +277,12 @@ describe('the global setup enrols one staff person per spec file', () => {
 		expect(go.member(`${RUN}-staff-earlier-try@leadkart.local`)!.status).toBe('active');
 		expect(go.member('live-20261128090000-holder@leadkart.local')!.status).toBe('active');
 		expect(go.member(ADMIN.email)!.status).toBe('active');
-		expect(go.members.find((m) => m.id.includes('staff-roles'))!.deactivatedFor).toMatch(
+		expect(go.members.find((m) => m.id.includes('staff-roles'))!.switchedOffFor).toMatch(
 			/earlier run/
 		);
 		// the sweep runs before any role changes (nobody active holds one while its permissions are put back)
 		expect(
-			go.calls.indexOf('POST /api/v1/users/left-live-20261128090000-staff-auth/deactivate')
+			go.calls.indexOf('POST /api/v1/users/left-live-20261128090000-staff-auth/switch-offs')
 		).toBeLessThan(go.calls.indexOf('GET /api/v1/roles'));
 	});
 
@@ -289,7 +293,7 @@ describe('the global setup enrols one staff person per spec file', () => {
 			...noSleep,
 			now: () => RUN_STARTS + 3 * HOUR
 		});
-		expect(deactivatedIds(go)).not.toContain(`left-${RUN}-staff-earlier-try`);
+		expect(switchedOffIds(go)).not.toContain(`left-${RUN}-staff-earlier-try`);
 	});
 
 	// another machine, or a re-run while one is still going, shares the same Go: its people are in use
@@ -300,7 +304,7 @@ describe('the global setup enrols one staff person per spec file', () => {
 			left('live-20261129081400', 'staff-roles') // 2 hours and 1 minute before
 		);
 		await enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep);
-		expect(deactivatedIds(go)).toEqual(['left-live-20261129081400-staff-roles']);
+		expect(switchedOffIds(go)).toEqual(['left-live-20261129081400-staff-roles']);
 		expect(go.member('live-20261129093000-staff-auth@leadkart.local')!.status).toBe('active');
 	});
 
@@ -311,7 +315,7 @@ describe('the global setup enrols one staff person per spec file', () => {
 			left('live-20261128090000', 'staff-auth'),
 			left('live-20261128090000', 'staff-roles')
 		);
-		go.failing.add('POST /api/v1/users/left-live-20261128090000-staff-auth/deactivate');
+		go.failing.add('POST /api/v1/users/left-live-20261128090000-staff-auth/switch-offs');
 		const roster = await enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep);
 
 		expect(Object.keys(roster).sort()).toEqual(staffFiles().sort());
@@ -415,19 +419,19 @@ describe('the roles are kept across runs, one per profile', () => {
 	});
 });
 
-describe("the global teardown deactivates the run's people", () => {
+describe("the global teardown switches off the run's people", () => {
 	it('every one, then signs the Super Admin out; one that fails is reported and the rest still go', async () => {
 		const go = fakeGo();
 		const roster = await enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep);
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
 		const first = Object.values(roster)[0]!;
-		go.failing.add(`POST /api/v1/users/${first.membershipId}/deactivate`);
+		go.failing.add(`POST /api/v1/users/${first.membershipId}/switch-offs`);
 
 		await retireRoster(go.connect, ADMIN, roster, noSleep);
 
 		for (const person of Object.values(roster).slice(1)) {
 			expect(go.member(person.email)!.status).toBe('inactive');
-			expect(go.member(person.email)!.deactivatedFor).toBe('live suite: end of run');
+			expect(go.member(person.email)!.switchedOffFor).toBe('live suite: end of run');
 		}
 		expect(go.member(first.email)!.status).toBe('active');
 		expect(warn).toHaveBeenCalledTimes(1);
@@ -446,5 +450,29 @@ describe("the global teardown deactivates the run's people", () => {
 		const go = fakeGo();
 		await retireRoster(go.connect, ADMIN, {}, noSleep);
 		expect(go.calls).toEqual([]);
+	});
+
+	it('a switch-off route Go no longer has fails the teardown loudly, never a silent warning', async () => {
+		const go = fakeGo();
+		const roster = await enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep);
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		go.gone.add('POST /api/v1/users/:id/switch-offs');
+
+		await expect(retireRoster(go.connect, ADMIN, roster, noSleep)).rejects.toThrow(
+			/switch-offs answered 404.*route is gone/
+		);
+		expect(warn).toHaveBeenCalled();
+		// the Super Admin's session still ends
+		expect(go.calls.at(-1)).toBe('POST /api/v1/auth/logout');
+	});
+
+	it('a switch-off route Go no longer has fails the setup sweep loudly', async () => {
+		const go = fakeGo();
+		vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+		go.members.push(left('live-20261128090000', 'staff-auth'));
+		go.gone.add('POST /api/v1/users/:id/switch-offs');
+		await expect(
+			enrolRoster(go.connect, go.admin(), RUN, () => undefined, noSleep)
+		).rejects.toThrow(/route is gone/);
 	});
 });
