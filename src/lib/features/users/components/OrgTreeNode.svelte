@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * One level of the org tree, read lazily: the members of the level are keyset-paged by Go (`GET /users` with
-	 * `manager=none`, `reports_to=` or `manager=inactive`) and a member's own level is read only when the member is
+	 * `manager=none`, `reports_to=` or `manager=left`) and a member's own level is read only when the member is
 	 * expanded, so the tree never holds the company. Names of a leaver's former reports come from the cached names
 	 * query. A member opens in the pane beside the tree through `onOpen` (never a link: no member id in the URL).
 	 * Recursive by design: an expanded member renders its own level with this component.
@@ -9,9 +9,9 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 	import { ListRow } from '#lib/components/data/index.ts';
-	import { Alert, Badge, Button, Skeleton } from '#lib/components/ui/index.ts';
+	import { Alert, Button, Skeleton, StatusPill } from '#lib/components/ui/index.ts';
 	import { ChevronRight, Icon } from '#lib/icons/index.ts';
-	import { displayName, userStatus } from '#lib/features/auth/index.ts';
+	import { displayName, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import { memberNamesQuery, membersList } from '../queries';
 	import { orgLevelParams, type OrgLevel } from '../view-models-hierarchy';
 	import { attributionName } from '../view-models-lifecycle';
@@ -73,7 +73,6 @@
 	<ul class="m-0 flex list-none flex-col gap-1 p-0">
 		{#each list.items as member (member.membership_id)}
 			{@const open = expanded.has(member.membership_id)}
-			{@const s = userStatus(member.status)}
 			{@const name = displayName(member)}
 			<li class="min-w-0">
 				<div class="flex items-center gap-1">
@@ -99,7 +98,10 @@
 							{#snippet sub()}{level.kind === 'leavers'
 									? `Reports to ${attributionName(managerNames, member.reports_to)}`
 									: member.designation || member.email}{/snippet}
-							{#snippet amount()}<Badge variant={s.variant} size="sm">{s.label}</Badge>{/snippet}
+							{#snippet amount()}<StatusPill
+									value={member.status}
+									options={USER_STATUS_OPTIONS}
+								/>{/snippet}
 						</ListRow>
 					</div>
 				</div>

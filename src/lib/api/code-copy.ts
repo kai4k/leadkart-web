@@ -92,8 +92,6 @@ const CODES = [
 	'invalid_email',
 	'invalid_slug',
 	'email_already_taken',
-	'email_has_active_membership',
-	'person_active_elsewhere',
 	'concurrency_conflict',
 	'platform_tenant_undeletable',
 	// Permission requests
@@ -110,6 +108,9 @@ const CODES = [
 	// re-review 2: reactivation answers a temporary password (409 an active member), a returning member is reactivated
 	// (an admin-set password past its 24 hours, 403 temporary_password_expired, is in SHARED_KEYS below)
 	'user_already_active',
+	// ADR 0079: a switch-off or departure of a member who has left (409), and a reactivation of one only switched off (409)
+	'user_left',
+	'user_not_left',
 	'user_already_member',
 	// the platform person routes: no such person
 	'person_not_found',

@@ -37,8 +37,8 @@ function memberRank(user: UserDto, roles: ReadonlyArray<RoleDto>): number | null
 }
 
 /**
- * Who may be picked as `user`'s manager: Go's `maySetManager` takes an ACTIVE member of the same tenant who is
- * STRICTLY more senior (no lateral or upward link). Offering anyone else is offering a refusal
+ * Who may be picked as `user`'s manager: Go's `maySetManager` takes a member still with the company (active or
+ * switched off, ADR 0079; never one who has left) who is STRICTLY more senior (no lateral or upward link). Offering anyone else is offering a refusal
  * (`manager_not_eligible`). When either rank is unknown the member stays in the list and Go decides. A predicate
  * over the directory search's hits (the manager picker's `keep`), never over a whole roster.
  */
@@ -48,8 +48,7 @@ export function isEligibleManager(
 ): (candidate: UserDto) => boolean {
 	const own = memberRank(user, roles);
 	return (candidate) => {
-		if (candidate.membership_id === user.membership_id || candidate.status !== 'active')
-			return false;
+		if (candidate.membership_id === user.membership_id || candidate.status === 'left') return false;
 		const rank = memberRank(candidate, roles);
 		return own === null || rank === null || rank < own;
 	};
@@ -118,13 +117,18 @@ export function mayRecover(
 	return rank === null || callerRank < rank;
 }
 
-/** The picker's rows: the value POSTed is the membership id, never the name. */
+/** The picker's rows: the value POSTed is the membership id, never the name; a switched-off member says so. */
 export function memberSearchOptions(
-	members: ReadonlyArray<{ membership_id: string; display_name: string; designation?: string }>
+	members: ReadonlyArray<{
+		membership_id: string;
+		display_name: string;
+		designation?: string;
+		status: 'active' | 'inactive';
+	}>
 ): Array<{ value: string; label: string; description?: string }> {
 	return members.map((m) => ({
 		value: m.membership_id,
-		label: m.display_name,
+		label: m.status === 'inactive' ? `${m.display_name} · Inactive` : m.display_name,
 		description: m.designation
 	}));
 }

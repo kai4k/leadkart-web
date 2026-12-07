@@ -22,7 +22,7 @@ vi.mock('#lib/features/auth/index.ts', async () => ({
 	session: { canAny: () => perms.mayAssign }
 }));
 const perms = vi.hoisted(() => ({ mayAssign: true }));
-const gw = vi.hoisted(() => ({ deactivateUser: vi.fn() }));
+const gw = vi.hoisted(() => ({ markMemberLeft: vi.fn() }));
 vi.mock('#lib/features/users/api.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	...gw
@@ -34,7 +34,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 
 import { ApiError } from '#lib/api/errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
-import DeactivateUserDialog from '#lib/features/users/components/DeactivateUserDialog.svelte';
+import MarkAsLeftDialog from '#lib/features/users/components/MarkAsLeftDialog.svelte';
 import { quiet, shown, until } from '../helpers/wait.ts';
 import type { UserDto } from '#lib/features/users/types.ts';
 
@@ -42,7 +42,7 @@ const LEAVER = { membership_id: 'm-leaver', first_name: 'Leaver', status: 'activ
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-const onDeactivated = vi.fn();
+const onLeft = vi.fn();
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -58,27 +58,27 @@ afterEach(() => {
 });
 
 async function deactivate() {
-	component = mount(DeactivateUserDialog, {
+	component = mount(MarkAsLeftDialog, {
 		target,
-		props: { open: true, user: LEAVER, onOpenChange: vi.fn(), onDeactivated }
+		props: { open: true, user: LEAVER, onOpenChange: vi.fn(), onLeft }
 	});
 	const box = await shown<HTMLTextAreaElement>('textarea[name="reason"]');
 	box.value = 'Resigned';
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
 	[...document.querySelectorAll<HTMLButtonElement>('[data-slot="dialog-footer"] button')]
-		.find((b) => b.textContent?.trim() === 'Deactivate')!
+		.find((b) => b.textContent?.trim() === 'Mark as left')!
 		.click();
 	flushSync();
 }
 
-describe('DeactivateUserDialog -> the leaver prompt', () => {
+describe('MarkAsLeftDialog -> the leaver prompt', () => {
 	it('tells the page once the member is deactivated, with that member', async () => {
-		gw.deactivateUser.mockResolvedValue({ ...LEAVER, status: 'inactive' });
+		gw.markMemberLeft.mockResolvedValue({ ...LEAVER, status: 'left' });
 		await deactivate();
-		await vi.waitFor(() => expect(onDeactivated).toHaveBeenCalledTimes(1));
-		expect(onDeactivated).toHaveBeenCalledWith(LEAVER);
-		expect(gw.deactivateUser).toHaveBeenCalledWith('m-leaver', {
+		await vi.waitFor(() => expect(onLeft).toHaveBeenCalledTimes(1));
+		expect(onLeft).toHaveBeenCalledWith(LEAVER);
+		expect(gw.markMemberLeft).toHaveBeenCalledWith('m-leaver', {
 			reason: 'Resigned',
 			handover: { work: { to: 'manager' } }
 		});
@@ -87,7 +87,7 @@ describe('DeactivateUserDialog -> the leaver prompt', () => {
 	it('offers "Someone else" only to a caller who may search the receiver (LVR-I9)', () => {
 		const offered = () => (document.body.textContent ?? '').includes('Someone else');
 		perms.mayAssign = true;
-		component = mount(DeactivateUserDialog, {
+		component = mount(MarkAsLeftDialog, {
 			target,
 			props: { open: true, user: LEAVER, onOpenChange: vi.fn() }
 		});
@@ -95,7 +95,7 @@ describe('DeactivateUserDialog -> the leaver prompt', () => {
 		expect(offered()).toBe(true);
 		unmount(component);
 		perms.mayAssign = false;
-		component = mount(DeactivateUserDialog, {
+		component = mount(MarkAsLeftDialog, {
 			target,
 			props: { open: true, user: LEAVER, onOpenChange: vi.fn() }
 		});
@@ -105,12 +105,12 @@ describe('DeactivateUserDialog -> the leaver prompt', () => {
 	});
 
 	it('a refused deactivation offers nothing', async () => {
-		gw.deactivateUser.mockRejectedValue(
+		gw.markMemberLeft.mockRejectedValue(
 			ApiError.fromResponse(new Response(null, { status: 403 }), { error: 'insufficient_rank' })
 		);
 		await deactivate();
-		await until(() => expect(gw.deactivateUser).toHaveBeenCalledTimes(1));
+		await until(() => expect(gw.markMemberLeft).toHaveBeenCalledTimes(1));
 		await quiet();
-		expect(onDeactivated).not.toHaveBeenCalled();
+		expect(onLeft).not.toHaveBeenCalled();
 	});
 });

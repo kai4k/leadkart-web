@@ -118,8 +118,8 @@ describe('the list', () => {
 
 	it('asks for the handover queue and the pool with their own parameters', async () => {
 		const m = stub(json({ items: [], has_more: false }));
-		await listLeads({ assignee_status: 'inactive' });
-		expect(call(m).url.searchParams.get('assignee_status')).toBe('inactive');
+		await listLeads({ assignee_status: 'left' });
+		expect(call(m).url.searchParams.get('assignee_status')).toBe('left');
 	});
 
 	it('answers the page envelope with the cursor Go gave', async () => {

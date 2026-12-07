@@ -474,18 +474,18 @@
 			"invalid_email": "That email address is not valid. Check it and try again.",
 			"invalid_slug": "That address is not valid. Use 3 to 63 lowercase letters, digits and single dashes, starting and ending with a letter or digit.",
 			"email_already_taken": "That email address is already in use.",
-			"email_has_active_membership": "This email is active in another company. It must be deactivated there before it can be added here.",
-			"person_active_elsewhere": "This person is active in another company. They must be deactivated there before they can be reactivated here.",
 			"tenant_version_conflict": "Someone else saved these company settings after you opened them. Their changes are now on the form and yours are kept; the fields that moved say so. Check them, then save again.",
 			"concurrency_conflict": "Someone else changed this at the same time. Reload the page and try again.",
 			"platform_tenant_undeletable": "The platform's own company can't be suspended.",
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
 			"permission_request_not_pending": "This request has already been decided or withdrawn.",
 			"permission_request_invalid": "The request could not be accepted. Check the reason and try again.",
-			"not_allowed_cross_company": "This person is active in another company too, so LeadKart support makes this change.",
+			"not_allowed_cross_company": "This person also works with another company. Contact LeadKart support to change this.",
 			"staff_authority_required": "Only LeadKart staff can do this for this person. Ask LeadKart support.",
 			"user_already_active": "This member is already active.",
-			"user_already_member": "This person is already a member of this company, but inactive, so they cannot be added again.",
+			"user_left": "This member has left. Reactivate them instead.",
+			"user_not_left": "This member is switched off, not gone. Activate them instead.",
+			"user_already_member": "This person is already a member of this company (switched off or left), so they cannot be added again.",
 			"person_not_found": "This person is no longer available.",
 			"user_not_found": "This member is no longer available to you.",
 			"user_inactive": "This member is no longer active. Reactivate them first.",
@@ -1006,7 +1006,7 @@
 			"active": { "label": "Active", "hint": "Open for business" },
 			"suspended": { "label": "Suspended", "hint": "Needs an operator" },
 			"people": { "label": "People", "hint": "Across all companies" },
-			"members": { "label": "Active members", "hint": "Not deactivated" }
+			"members": { "label": "Active members", "hint": "Not switched off" }
 		}
 	},
 	"purchase": {

@@ -81,17 +81,30 @@ describe('transferReportsRequestSchema', () => {
 describe('view model', () => {
 	const roster = [
 		member('boss'),
-		member('leaver', { status: 'inactive', reports_to: 'boss' }),
+		member('leaver', { status: 'left', reports_to: 'boss' }),
 		member('r1', { reports_to: 'leaver' }),
 		member('r2', { reports_to: 'leaver' }),
 		member('x')
 	];
 
-	it('flags exactly the members Go lists under manager=inactive (no guess from a roster)', () => {
+	it('flags exactly the members Go lists under manager=left (no guess from a roster)', () => {
 		const stuck = stuckIdsOf([roster[2]!]);
 		expect(reportsToInactiveManagerIn(roster[2]!, stuck)).toBe(true);
 		expect(reportsToInactiveManagerIn(roster[1]!, stuck)).toBe(false);
 		expect(reportsToInactiveManagerIn(roster[4]!, stuck)).toBe(false);
+	});
+
+	it('isTransferTarget accepts an inactive member, never a leaver', () => {
+		const pool = [
+			member('on'),
+			member('off', { status: 'inactive' }),
+			member('gone', { status: 'left' }),
+			member('leaver', { status: 'left' })
+		];
+		expect(pool.filter(isTransferTarget(pool[3]!)).map((u) => u.membership_id)).toEqual([
+			'on',
+			'off'
+		]);
 	});
 
 	it('offers every active member except the leaver as the new manager', () => {

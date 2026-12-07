@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { displayName, userStatus } from '#lib/features/auth/view-models.ts';
+import { displayName, userStatus, USER_STATUS_OPTIONS } from '#lib/features/auth/view-models.ts';
 import type { UserDto } from '#lib/features/auth/types.ts';
 import { fakeMember } from '../../../support/fake/vitest.ts';
 
@@ -31,10 +31,16 @@ describe('displayName', () => {
 });
 
 describe('userStatus', () => {
-	it('active → success', () => {
+	it('userStatus names the three states', () => {
 		expect(userStatus('active')).toEqual({ label: 'Active', variant: 'success' });
+		expect(userStatus('inactive')).toEqual({ label: 'Inactive', variant: 'warning' });
+		expect(userStatus('left')).toEqual({ label: 'Left', variant: 'neutral' });
 	});
-	it('inactive → neutral', () => {
-		expect(userStatus('inactive')).toEqual({ label: 'Inactive', variant: 'neutral' });
+	it('USER_STATUS_OPTIONS is the same map as pill options', () => {
+		expect(USER_STATUS_OPTIONS).toEqual([
+			{ value: 'active', label: 'Active', variant: 'success' },
+			{ value: 'inactive', label: 'Inactive', variant: 'warning' },
+			{ value: 'left', label: 'Left', variant: 'neutral' }
+		]);
 	});
 });

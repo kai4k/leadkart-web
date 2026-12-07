@@ -185,7 +185,7 @@ const press = (label: string) =>
 	[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === label)!;
 
 describe('ManagerSelectorDrawer', () => {
-	// Go's maySetManager: an ACTIVE member STRICTLY more senior (a lower level) than the subordinate.
+	// Go's maySetManager: a member still with the company STRICTLY more senior (a lower level) than the subordinate.
 	const levels = [
 		{ id: 'r-user', hierarchy_level: 50 },
 		{ id: 'r-lead', hierarchy_level: 25 },
@@ -195,12 +195,15 @@ describe('ManagerSelectorDrawer', () => {
 		fakeUser(1, { reports_to: 'm2', role_ids: ['r-user'] }),
 		fakeUser(2, { role_ids: ['r-manager'] }),
 		fakeUser(3, { role_ids: ['r-lead'] }),
-		fakeUser(4, { status: 'inactive', role_ids: ['r-manager'] }),
+		fakeUser(4, { status: 'left', role_ids: ['r-manager'] }),
 		fakeUser(5, { role_ids: ['r-user'] }), // a peer: Go refuses a lateral link
 		fakeUser(6) // no role: the least senior rank
 	];
 	// User1's manager on record, as the names read has them
-	const M2 = { display_name: 'User2 Test', is_active: true };
+	const M2: { display_name: string; status: 'active' | 'inactive' | 'left' } = {
+		display_name: 'User2 Test',
+		status: 'active'
+	};
 	function open(user = users[0]!, currentManager = user === users[0] ? M2 : undefined) {
 		const props = reactiveProps<ComponentProps<typeof ManagerSelectorDrawer>>({
 			open: true,
@@ -236,7 +239,7 @@ describe('ManagerSelectorDrawer', () => {
 	it('offers only the ACTIVE members more senior than the user, from what the search answers', async () => {
 		open();
 		await searchCombobox(field(), 'User');
-		// not m4 (inactive), not m5 (a peer), not m6 (no role), not the user
+		// not m4 (left), not m5 (a peer), not m6 (no role), not the user
 		await vi.waitFor(() => expect(comboboxOptions()).toEqual(['User2 Test', 'User3 Test']));
 	});
 
@@ -248,7 +251,7 @@ describe('ManagerSelectorDrawer', () => {
 
 	it('a manager no longer known stays visible, and saving without a change sends nothing', async () => {
 		open(fakeUser(7, { reports_to: 'gone', role_ids: ['r-user'] }) as never);
-		expect(field().textContent).toContain('Current manager (no longer an active member)');
+		expect(field().textContent).toContain('Current manager (no longer with the company)');
 		save();
 		await quiet();
 		expect(gw.assignManager).not.toHaveBeenCalled();
@@ -258,7 +261,7 @@ describe('ManagerSelectorDrawer', () => {
 	it('a current manager who left is named, not dropped', () => {
 		open(fakeUser(8, { reports_to: 'm4', role_ids: ['r-user'] }) as never, {
 			display_name: 'User4 Test',
-			is_active: false
+			status: 'left'
 		});
 		expect(field().textContent).toContain('User4 Test (left, can no longer be assigned)');
 	});

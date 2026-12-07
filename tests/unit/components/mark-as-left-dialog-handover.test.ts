@@ -1,5 +1,5 @@
 /**
- * DeactivateUserDialog's handover choices (ADR 0077): the tray of what the act settles, the team lead named, the
+ * MarkAsLeftDialog's handover choices (ADR 0077): the tray of what the act settles, the team lead named, the
  * auto choice off when nobody can take the work, the reports' new manager asked only when they have reports, a
  * named receiver required, and Go's refusal of the receiver or of the reports' manager landing on its own field.
  */
@@ -55,7 +55,7 @@ vi.mock('#lib/features/users/directory-picker.svelte.ts', () => ({
 vi.mock('#lib/features/users/directory-picker.svelte', () => ({
 	createDirectoryPicker: picker.make
 }));
-const gw = vi.hoisted(() => ({ deactivateUser: vi.fn() }));
+const gw = vi.hoisted(() => ({ markMemberLeft: vi.fn() }));
 vi.mock('#lib/features/users/api.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	...gw
@@ -67,7 +67,7 @@ vi.mock('#lib/features/users/api', async (importOriginal) => ({
 
 import { ValidationError } from '#lib/api/errors.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
-import DeactivateUserDialog from '#lib/features/users/components/DeactivateUserDialog.svelte';
+import MarkAsLeftDialog from '#lib/features/users/components/MarkAsLeftDialog.svelte';
 import type { UserDto } from '#lib/features/users/types.ts';
 import { comboboxTrigger, pickComboboxOption, searchCombobox } from '../helpers/combobox.ts';
 import { quiet } from '../helpers/wait.ts';
@@ -97,7 +97,7 @@ afterEach(() => {
 
 const text = () => document.body.textContent ?? '';
 function open() {
-	component = mount(DeactivateUserDialog, {
+	component = mount(MarkAsLeftDialog, {
 		target,
 		props: { open: true, user: LEAVER, onOpenChange: vi.fn() }
 	});
@@ -112,7 +112,7 @@ function reasonAndSubmit(reason = 'Resigned') {
 	box.value = reason;
 	box.dispatchEvent(new Event('input', { bubbles: true }));
 	flushSync();
-	document.querySelector<HTMLFormElement>('#deactivate-user-form')!.requestSubmit();
+	document.querySelector<HTMLFormElement>('#mark-left-form')!.requestSubmit();
 	flushSync();
 }
 
@@ -159,26 +159,26 @@ describe('a named receiver', () => {
 		expect(text()).toContain('New owner of their leads and tasks');
 		reasonAndSubmit();
 		await quiet();
-		expect(gw.deactivateUser).not.toHaveBeenCalled();
+		expect(gw.markMemberLeft).not.toHaveBeenCalled();
 	});
 
 	it("goes to Go as the work's member", async () => {
-		gw.deactivateUser.mockResolvedValue({ ...LEAVER, status: 'inactive' });
+		gw.markMemberLeft.mockResolvedValue({ ...LEAVER, status: 'left' });
 		open();
 		radio('Someone else').click();
 		flushSync();
 		await searchCombobox(comboboxTrigger(), 'as');
 		await pickComboboxOption('Asha Rao');
 		reasonAndSubmit();
-		await vi.waitFor(() => expect(gw.deactivateUser).toHaveBeenCalledOnce());
-		expect(gw.deactivateUser).toHaveBeenCalledWith('m-leaver', {
+		await vi.waitFor(() => expect(gw.markMemberLeft).toHaveBeenCalledOnce());
+		expect(gw.markMemberLeft).toHaveBeenCalledWith('m-leaver', {
 			reason: 'Resigned',
 			handover: { work: { to: 'member', membership_id: 'm-new' } }
 		});
 	});
 
 	it("Go's refusal of the receiver lands on the receiver's field", async () => {
-		gw.deactivateUser.mockRejectedValue(
+		gw.markMemberLeft.mockRejectedValue(
 			new ValidationError({ 'handover.work.membership_id': 'cannot work leads' }, 422)
 		);
 		open();
@@ -187,7 +187,7 @@ describe('a named receiver', () => {
 		await searchCombobox(comboboxTrigger(), 'as');
 		await pickComboboxOption('Asha Rao');
 		reasonAndSubmit();
-		await vi.waitFor(() => expect(gw.deactivateUser).toHaveBeenCalledOnce());
+		await vi.waitFor(() => expect(gw.markMemberLeft).toHaveBeenCalledOnce());
 		// the refusal is read from the field's own copy, not a toast or the banner
 		await vi.waitFor(() => expect(text()).toContain(en.form.errors.handoverMemberLacksPermission));
 	});

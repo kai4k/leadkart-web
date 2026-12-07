@@ -2,7 +2,7 @@
 	/**
 	 * One member, in the detail pane: who they are, who they report to, their roles and permission overrides,
 	 * their direct reports and the history of their reporting line. The footer carries what the caller may do to
-	 * the member: deactivate; for a leaver, hand over their work (its own tab here, never a page of its own: a
+	 * the member: mark as left; for a leaver, hand over their work (its own tab here, never a page of its own: a
 	 * member's identifier is not in the URL), move their reports, or reactivate (nobody is deleted). Each action
 	 * shows when its Go permission is held; Go's per-target refusal (`insufficient_rank`,
 	 * `self_modification_forbidden`) is said by the dialog that asked.
@@ -19,11 +19,12 @@
 		DescriptionList,
 		EmptyState,
 		Skeleton,
+		StatusPill,
 		Tabs,
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { Edit, Icon, Inbox, Lock, Shield, UserPlus, Users } from '#lib/icons/index.ts';
-	import { displayName, session, userStatus } from '#lib/features/auth/index.ts';
+	import { displayName, session, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import {
 		AccountRecoveryActions,
 		loadResetPasswordDialog
@@ -48,7 +49,7 @@
 	import { mayRecover, reactivateRefusal, userRoleBadges } from '../view-models';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { attributionName } from '../view-models-lifecycle';
-	import DeactivateUserDialog from './DeactivateUserDialog.svelte';
+	import MarkAsLeftDialog from './MarkAsLeftDialog.svelte';
 	import ManagerSelectorDrawer from './ManagerSelectorDrawer.svelte';
 	import PermissionOverridesPanel from './PermissionOverridesPanel.svelte';
 	import ReportingHistory from './ReportingHistory.svelte';
@@ -66,7 +67,7 @@
 		 * this feature, so it cannot import their panels. Without it the member has no handover tab.
 		 */
 		handover?: Snippet<[MemberHandover]>;
-		/** What the member holds today (lead and task counts), drawn into the deactivate dialog's tray. */
+		/** What the member holds today (lead and task counts), drawn into the mark-as-left dialog's tray. */
 		holdings?: Snippet<[MemberHandover]>;
 	};
 	let { id, onOpen, scope = 'own', handover, holdings }: Props = $props();
@@ -112,7 +113,7 @@
 	 * would refuse with, said in the pane (the Add member sheet's "Show inactive members" can land here).
 	 */
 	const reactivation = $derived(
-		user?.status === 'inactive' && may.mayReactivateIn(scope)
+		user?.status === 'left' && may.mayReactivateIn(scope)
 			? reactivateRefusal(user, roles, {
 					scope,
 					callerRank: session.capabilities?.rank ?? Number.POSITIVE_INFINITY,
@@ -124,7 +125,7 @@
 	const canReactivate = $derived(reactivation === null);
 	const reactivateRefusalLine = $derived(reactivation ? codeCopy(reactivation) : undefined);
 
-	let deactivating = $state(false);
+	let leaving = $state(false);
 	let reactivating = $state(false);
 	let rolesOpen = $state(false);
 	let managerOpen = $state(false);
@@ -138,9 +139,7 @@
 	);
 
 	// a leaver's reports wait for someone to move them: only a caller who may do it is offered it
-	const canMoveReports = $derived(
-		may.update && user?.status === 'inactive' && reportList.length > 0
-	);
+	const canMoveReports = $derived(may.update && user?.status === 'left' && reportList.length > 0);
 
 	function facts(member: NonNullable<typeof user>): DescriptionItem[] {
 		return [
@@ -162,7 +161,7 @@
 		handover !== undefined &&
 			may.handover &&
 			scope === 'own' &&
-			user?.status === 'inactive' &&
+			user?.status === 'left' &&
 			user.handover?.status !== 'done' &&
 			!handoverMoving(user.handover?.status)
 	);
@@ -171,7 +170,7 @@
 
 	/** the footer is drawn only when it offers something (a caller who may only read gets no empty bar) */
 	function hasActions(member: NonNullable<typeof user>): boolean {
-		return member.status === 'active'
+		return member.status !== 'left'
 			? may.deactivate || canRecover
 			: canHandOver || canMoveReports || canReactivate;
 	}
@@ -184,12 +183,11 @@
 	skeleton={detailSkeleton}
 >
 	{#snippet children(member)}
-		{@const status = userStatus(member.status)}
 		<DetailPane testId="member-detail" footer={hasActions(member) ? actions : undefined}>
 			{#snippet leading()}<Avatar initials={initials(displayName(member))} />{/snippet}
 			{#snippet title()}{displayName(member)}{/snippet}
 			{#snippet meta()}{member.email}{/snippet}
-			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+			{#snippet badge()}<StatusPill value={member.status} options={USER_STATUS_OPTIONS} />{/snippet}
 
 			<Tabs.Root bind:value={() => shownTab, (next) => (tab = next as typeof tab)}>
 				<Tabs.List>
@@ -316,14 +314,14 @@
 							{:else}
 								<ul class="m-0 flex list-none flex-col p-0">
 									{#each reportList as report (report.membership_id)}
-										{@const rs = userStatus(report.status)}
 										<li>
 											<ListRow onclick={() => onOpen(report.membership_id)}>
 												{#snippet title()}{displayName(report)}{/snippet}
 												{#snippet sub()}{report.designation || report.email}{/snippet}
-												{#snippet amount()}<Badge variant={rs.variant} size="sm">
-														{rs.label}
-													</Badge>{/snippet}
+												{#snippet amount()}<StatusPill
+														value={report.status}
+														options={USER_STATUS_OPTIONS}
+													/>{/snippet}
 											</ListRow>
 										</li>
 									{/each}
@@ -356,7 +354,7 @@
 		</DetailPane>
 
 		{#snippet actions()}
-			{#if member.status === 'active'}
+			{#if member.status !== 'left'}
 				{#if canRecover}
 					<AccountRecoveryActions
 						id={member.membership_id}
@@ -366,7 +364,7 @@
 					/>
 				{/if}
 				{#if may.deactivate}
-					<Button variant="ghost" onclick={() => (deactivating = true)}>Deactivate</Button>
+					<Button variant="ghost" onclick={() => (leaving = true)}>Mark as left</Button>
 				{/if}
 			{:else}
 				{#if canHandOver || canMoveReports}
@@ -404,15 +402,15 @@
 				mutation: reactivate
 			}}
 		/>
-		<DeactivateUserDialog
-			bind:open={deactivating}
+		<MarkAsLeftDialog
+			bind:open={leaving}
 			user={member}
 			{holdings}
 			mayReadLeads={may.handoverLeads}
 			mayReadTasks={may.handoverTasks}
-			onOpenChange={(o) => (deactivating = o)}
-			onDeactivated={() => {
-				// L8: offered, never required: the deactivation is done and was not held up by it
+			onOpenChange={(o) => (leaving = o)}
+			onLeft={() => {
+				// L8: offered, never required: the departure is done and was not held up by it
 				if (may.update && reportList.length > 0) transferring = true;
 			}}
 		/>

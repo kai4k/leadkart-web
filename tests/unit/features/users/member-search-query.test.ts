@@ -34,7 +34,7 @@ describe('memberSearchOptions', () => {
 	it('the option value is the membership_id, the label the display name, the description the designation', () => {
 		expect(
 			memberSearchOptions([
-				{ membership_id: 'm-9', display_name: 'Asha Verma', designation: 'Sales' }
+				{ membership_id: 'm-9', display_name: 'Asha Verma', designation: 'Sales', status: 'active' }
 			])
 		).toEqual([{ value: 'm-9', label: 'Asha Verma', description: 'Sales' }]);
 	});

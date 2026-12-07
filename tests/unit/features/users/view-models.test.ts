@@ -130,7 +130,7 @@ describe("isEligibleManager (Go's maySetManager: active, strictly more senior)",
 		member('lead', ['lead']),
 		member('user', ['user']),
 		member('peer', ['user']),
-		member('gone', ['admin'], { status: 'inactive' }),
+		member('gone', ['admin'], { status: 'left' }),
 		member('none', []),
 		member('boss', ['owner'])
 	];

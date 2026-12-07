@@ -135,9 +135,9 @@ describe('the views of the section nav', () => {
 describe('the list query', () => {
 	const me = U(9);
 
-	it('maps each view to Go filters: mine is my assignee, the queue is assignee_status=inactive', () => {
+	it('maps each view to Go filters: mine is my assignee, the queue is assignee_status=left', () => {
 		expect(leadListParams('mine', {}, me)).toEqual({ assignee: me });
-		expect(leadListParams('handover', {}, me)).toEqual({ assignee_status: 'inactive' });
+		expect(leadListParams('handover', {}, me)).toEqual({ assignee_status: 'left' });
 		expect(leadListParams('unassigned', {}, me)).toEqual({ unassigned: true });
 		expect(leadListParams('all', {}, me)).toEqual({});
 	});
@@ -151,7 +151,7 @@ describe('the list query', () => {
 			assignee: U(4)
 		});
 		expect(leadListParams('handover', {}, me, { owner: U(4) })).toEqual({
-			assignee_status: 'inactive',
+			assignee_status: 'left',
 			assignee: U(4)
 		});
 	});
@@ -160,7 +160,7 @@ describe('the list query', () => {
 		const id = '0191d8a0-7b3c-7e55-9c2a-5d1f3e4a6b70';
 		expect(leadListParams('all', { handover: id.toUpperCase() }, me)).toEqual({ handover: id });
 		expect(leadListParams('handover', { handover: id }, me)).toEqual({
-			assignee_status: 'inactive',
+			assignee_status: 'left',
 			handover: id
 		});
 		// Go answers unassigned=true&handover= with 400 invalid_filter; a hand-edited link is read as absent

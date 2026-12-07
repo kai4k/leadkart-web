@@ -44,9 +44,13 @@
 	type Added = ReturnType<typeof createUserOutcome>;
 
 	const mutation = createUserMutation();
-	// Who the new member may report to: an active member found by Go's directory search as the name is typed, never
-	// the whole company read on open (RW3-M4). Go decides rank and depth (`manager_not_eligible`).
-	const managers = createDirectoryPicker();
+	// Who the new member may report to: a member still with the company (a switched-off one may manage) found by Go's
+	// directory search as the name is typed, never the whole company read on open (RW3-M4). Go decides rank and depth
+	// (`manager_not_eligible`).
+	const managers = createDirectoryPicker(() => ({
+		status: 'all',
+		keep: (m) => m.status !== 'left'
+	}));
 	// the policy of the company the person is added to: the scoped company's (an operator in a tenant scope), else the
 	// caller's own, both as the server provides them
 	const hint = $derived(
@@ -165,9 +169,9 @@
 		<Alert variant="success">
 			Member added.
 			{#if success.personExisted === true}
-				This email already had a LeadKart identity; we attached a new tenant membership to it.
+				They already sign in to another company with their own password, and keep it.
 			{:else if success.personExisted === false}
-				A new identity was created.
+				They sign in with the temporary password you set.
 			{/if}
 		</Alert>
 		<div class="cluster mt-4">

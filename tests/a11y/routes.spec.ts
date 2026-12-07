@@ -16,6 +16,7 @@ import {
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SearchResponse,
+	ReactivateUserResponse,
 	TemporaryPasswordResponse
 } from '../../src/lib/api/generated/openapi-zod';
 import {
@@ -523,7 +524,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+					body: {
+						users: [ALICE],
+						has_more: false,
+						status_counts: { active: 1, inactive: 0, left: 0 }
+					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
 				{
@@ -558,7 +563,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [ALICE], has_more: false, status_counts: { active: 1, inactive: 0 } }
+					body: {
+						users: [ALICE],
+						has_more: false,
+						status_counts: { active: 1, inactive: 0, left: 0 }
+					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${ALICE.membership_id}`, status: 200, body: ALICE },
 				{
@@ -600,7 +609,7 @@ function defineRoutes() {
 		test('users — a leaver open, the reactivate dialog and the shown password', async ({
 			page
 		}) => {
-			const leaver = { ...ALICE, status: 'inactive' as const };
+			const leaver = { ...ALICE, status: 'left' as const };
 			await signInAsTier(page, {
 				...TENANT_ADMIN,
 				permissions: [
@@ -614,7 +623,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/users',
 					status: 200,
-					body: { users: [leaver], has_more: false, status_counts: { active: 0, inactive: 1 } }
+					body: {
+						users: [leaver],
+						has_more: false,
+						status_counts: { active: 0, inactive: 0, left: 1 }
+					}
 				},
 				{ method: 'GET', path: `/api/v1/users/${leaver.membership_id}`, status: 200, body: leaver },
 				{
@@ -628,11 +641,14 @@ function defineRoutes() {
 					method: 'POST',
 					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
 					status: 201,
-					body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
+					body: fake(ReactivateUserResponse, {
+						temporary_password: 'Calm-Otter-Quartz-7305',
+						person_existed: false
+					}),
 					headers: { 'cache-control': 'no-store' }
 				}
 			]);
-			await page.goto('/settings/users?status=inactive');
+			await page.goto('/settings/users?status=left');
 			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');

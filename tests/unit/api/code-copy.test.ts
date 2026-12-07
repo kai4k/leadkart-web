@@ -31,7 +31,6 @@ describe('the code table', () => {
 	it('covers every code the web can receive that used to fall back to generic copy', () => {
 		for (const code of [
 			'email_already_taken',
-			'email_has_active_membership',
 			'permission_request_pending_exists',
 			'permission_request_not_pending',
 			'platform_tenant_undeletable',
@@ -39,7 +38,6 @@ describe('the code table', () => {
 			'role_hierarchy_self_reference',
 			'role_hierarchy_edge_already_exists',
 			'concurrency_conflict',
-			'person_active_elsewhere',
 			'scope_changed',
 			'scope_invalid',
 			// ADR 0076 P3: the BFF (and Go) refuse entering a company without a usable reason
@@ -80,18 +78,19 @@ describe('the code table', () => {
 		expect(codeCopy('tenant_scope_reason_required')).toBe(
 			'Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.'
 		);
-		expect(codeCopy('email_has_active_membership')).toBe(
-			'This email is active in another company. It must be deactivated there before it can be added here.'
-		);
-		expect(codeCopy('person_active_elsewhere')).toBe(
-			'This person is active in another company. They must be deactivated there before they can be reactivated here.'
-		);
+		// ADR 0079: a person may be Active in several companies, so these two refusals are gone
+		expect(goCodeKey('email_has_active_membership')).toBeUndefined();
+		expect(goCodeKey('person_active_elsewhere')).toBeUndefined();
 	});
 
 	it('re-review 2: reactivation, a returning member and an expired temporary password', () => {
 		expect(codeCopy('user_already_active')).toBe('This member is already active.');
+		expect(codeCopy('user_left')).toBe('This member has left. Reactivate them instead.');
+		expect(codeCopy('user_not_left')).toBe(
+			'This member is switched off, not gone. Activate them instead.'
+		);
 		expect(codeCopy('user_already_member')).toBe(
-			'This person is already a member of this company, but inactive, so they cannot be added again.'
+			'This person is already a member of this company (switched off or left), so they cannot be added again.'
 		);
 		expect(codeCopy('temporary_password_expired')).toBe(
 			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.'
@@ -108,7 +107,7 @@ describe('the code table', () => {
 			'Only LeadKart staff can do this for this person. Ask LeadKart support.'
 		);
 		expect(codeCopy('not_allowed_cross_company')).toBe(
-			'This person is active in another company too, so LeadKart support makes this change.'
+			'This person also works with another company. Contact LeadKart support to change this.'
 		);
 		expect(codeCopy('admin_tier_required')).toBe(
 			'Only the Company Owner and Administrators can do this.'

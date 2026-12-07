@@ -14,7 +14,7 @@ export const leadBookHandover: HandoverConfig<BulkAssignResult, HandoverLead> = 
 		404: 'These leads could not be found.'
 	},
 	useMutation: bookAssignMutation,
-	usePicker: () => createMemberPicker('lead'),
+	usePicker: () => createMemberPicker('lead', { activeOnly: true }),
 	summarise: bulkAssignSummary
 };
 
@@ -26,6 +26,6 @@ export const leadHandover: HandoverConfig<BulkAssignResult, HandoverLead> = {
 		404: 'These leads could not be found.'
 	},
 	useMutation: bulkAssignMutation,
-	usePicker: () => createMemberPicker('lead'),
+	usePicker: () => createMemberPicker('lead', { activeOnly: true }),
 	summarise: bulkAssignSummary
 };

@@ -181,7 +181,7 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 
 	// Go's refusals, each said in its own line from the code (never Go's text); the dialog stays open and shows no password
 	it.each([
-		[409, 'person_active_elsewhere', undefined, 'active in another company'],
+		[409, 'user_not_left', undefined, 'switched off, not gone'],
 		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
 		[403, 'staff_authority_required', undefined, 'Only LeadKart staff can do this for this person'],
 		[403, 'admin_tier_required', undefined, 'Only the Company Owner and Administrators'],

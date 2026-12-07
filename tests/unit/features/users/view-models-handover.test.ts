@@ -14,7 +14,7 @@ import {
 	managerChoice,
 	nameLookup
 } from '#lib/features/users/view-models-handover.ts';
-import { deactivateFieldError } from '#lib/features/users/deactivate-errors.ts';
+import { leaveFieldError } from '#lib/features/users/leave-errors.ts';
 import type { HandoverPreview } from '#lib/features/users/types.ts';
 import { permissionRequestStateOf } from '#lib/features/permission-requests/view-models.ts';
 import {
@@ -133,22 +133,22 @@ describe("Go's deactivation 422s on the dialog's fields (LVR-M13)", () => {
 			422
 		);
 		receiver.code = 'assignee_not_eligible';
-		const mapped = deactivateFieldError(receiver) as ValidationError;
+		const mapped = leaveFieldError(receiver) as ValidationError;
 		expect(mapped.fields).toEqual({ work_member: 'form.errors.handoverMemberLacksPermission' });
 		expect(mapped.code).toBe('assignee_not_eligible');
 
 		const manager = new ValidationError({}, 422);
 		manager.code = 'manager_not_eligible';
-		expect((deactivateFieldError(manager) as ValidationError).fields).toEqual({
+		expect((leaveFieldError(manager) as ValidationError).fields).toEqual({
 			reports_to: 'form.errors.handoverReportsToNotEligible'
 		});
 	});
 
 	it('leaves any other failure as it came', () => {
 		const other = new ValidationError({ reason: 'required' }, 422);
-		expect(deactivateFieldError(other)).toBe(other);
+		expect(leaveFieldError(other)).toBe(other);
 		const plain = new Error('boom');
-		expect(deactivateFieldError(plain)).toBe(plain);
+		expect(leaveFieldError(plain)).toBe(plain);
 	});
 });
 

@@ -6,7 +6,7 @@
 	 * the caller hands in the mutation that knows which.
 	 *
 	 * Bringing a leaver back (`/v1/users/{id}/reactivate`, re-review 2) is the same act on the wire: a fresh temporary
-	 * password, shown once. It is `mode="reactivate"` of this dialog, never a second copy: only the words differ (`COPY`).
+	 * password, shown once (none for a person Active in another company: `person_existed`, they keep their sign-in). It is `mode="reactivate"` of this dialog, never a second copy: only the words differ (`COPY`).
 	 * If the member was already brought back meanwhile (409 `user_already_active`) nothing was issued: a neutral toast,
 	 * the dialog closes, and the caller's mutation has re-read the member.
 	 *
@@ -18,10 +18,13 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { FormDialog } from '#lib/components/form/index.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
-	import { Button, toast } from '#lib/components/ui/index.ts';
+	import { Alert, Button, toast } from '#lib/components/ui/index.ts';
 	import { ConflictError } from '#lib/api/errors.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import type { TemporaryPassword } from '../schemas';
+	import type { ReactivateUserAnswer, TemporaryPassword } from '../schemas';
+
+	/** What either act answers: a reset's password, or a reactivation's (none when the person keeps their sign-in). */
+	type Answer = TemporaryPassword | ReactivateUserAnswer;
 
 	type Mode = 'reset' | 'reactivate';
 	type Props = {
@@ -34,7 +37,7 @@
 		/** `reset` a forgotten password (default); `reactivate` a leaver, who comes back with a fresh one. */
 		mode?: Mode;
 		/** The caller's mutation (it knows the routes): `mutateAsync` answers the password, `reset` detaches. */
-		mutation: { mutateAsync: (id: string) => Promise<TemporaryPassword>; reset: () => void };
+		mutation: { mutateAsync: (id: string) => Promise<Answer>; reset: () => void };
 	};
 	let {
 		open = $bindable(false),
@@ -76,7 +79,7 @@
 			variant: 'primary',
 			formId: 'reactivate-member-form',
 			explain:
-				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it.',
+				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it. A person who already signs in to another company keeps that sign-in instead: no password is issued.',
 			settled: 'user_already_active'
 		}
 	};
@@ -87,7 +90,7 @@
 
 	const schema = z.object({});
 
-	async function onSubmit(): Promise<TemporaryPassword | void> {
+	async function onSubmit(): Promise<Answer | void> {
 		try {
 			return await mutation.mutateAsync(id);
 		} catch (err) {
@@ -125,16 +128,24 @@
 	{/snippet}
 </FormDialog>
 
-{#snippet done(result: TemporaryPassword)}
+{#snippet done(result: Answer)}
 	<div class="stack stack-relaxed">
-		<OneTimeSecret
-			value={result.temporary_password}
-			copyLabel="Copy temporary password"
-			testId="temporary-password"
-		>
-			Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it works
-			for 24 hours.
-		</OneTimeSecret>
+		{#if result.temporary_password}
+			<OneTimeSecret
+				value={result.temporary_password}
+				copyLabel="Copy temporary password"
+				testId="temporary-password"
+			>
+				Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it
+				works for 24 hours.
+			</OneTimeSecret>
+		{:else}
+			<!-- a person Active in another company comes back with the sign-in they have: nothing was issued -->
+			<Alert variant="success" data-testid="keeps-sign-in">
+				{name} is back. They already sign in to another company, so they keep their own password: nothing
+				was issued.
+			</Alert>
+		{/if}
 		<div class="cluster">
 			<Button onclick={() => onOpenChange(false)}>Done</Button>
 		</div>

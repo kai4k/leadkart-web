@@ -166,7 +166,7 @@ export const LEAD_OWNER_NAMES = {
 	method: 'GET' as const,
 	path: '/api/v1/users/names',
 	status: 200,
-	body: { names: [{ id: LEAD_OWNER, display_name: 'Neha Verma', is_active: true }] }
+	body: { names: [{ id: LEAD_OWNER, display_name: 'Neha Verma', status: 'active' }] }
 };
 
 export async function setPrefs(page: Page, extra: Record<string, string>) {

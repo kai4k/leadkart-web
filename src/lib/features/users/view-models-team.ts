@@ -10,16 +10,16 @@ import { handoverWaits } from './view-models-handover';
 /** What the URL holds for the members list (every value a string; `teamListParams` reads them). */
 export type TeamUrlFilters = {
 	status?: string;
-	/** `none` = no manager, `inactive` = reports to a member who has left (Go's `manager=`). */
+	/** `none` = no manager, `left` = reports to a member who has left (Go's `manager=`). */
 	line?: string;
 	role?: string;
 };
 
 /** The statuses `GET /users` lists (Go's `?status=`). */
-export const TEAM_STATUSES: readonly UserStatusFilter[] = ['active', 'inactive', 'all'];
+export const TEAM_STATUSES: readonly UserStatusFilter[] = ['active', 'inactive', 'left', 'all'];
 
 /** The reporting-line filter Go accepts: members with no manager, or whose manager has left. */
-export const TEAM_LINES = ['none', 'inactive'] as const;
+export const TEAM_LINES = ['none', 'left'] as const;
 export type TeamLine = (typeof TEAM_LINES)[number];
 
 /** The most members a page of the directory holds: a company is read in one page, then as the list scrolls. */

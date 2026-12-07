@@ -73,10 +73,12 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
-	const { userStatus, displayName } = await import('#lib/features/auth/view-models.ts');
+	const { userStatus, USER_STATUS_OPTIONS, displayName } =
+		await import('#lib/features/auth/view-models.ts');
 	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
 	return {
 		userStatus,
+		USER_STATUS_OPTIONS,
 		displayName,
 		ACTION,
 		isBelowAdminTier,
@@ -98,7 +100,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 const empty = vi.hoisted(() => async () => ({
 	default: (await import('../stubs/Empty.svelte')).default
 }));
-vi.mock('#lib/features/users/components/DeactivateUserDialog.svelte', empty);
+vi.mock('#lib/features/users/components/MarkAsLeftDialog.svelte', empty);
 vi.mock('#lib/features/users/components/ManagerSelectorDrawer.svelte', empty);
 vi.mock('#lib/features/users/components/PermissionOverridesPanel.svelte', empty);
 vi.mock('#lib/features/users/components/ReportingHistory.svelte', empty);
@@ -180,17 +182,17 @@ describe('MemberDetail', () => {
 	});
 
 	it('a caller who may only read sees no footer bar at all (RW3-M1)', async () => {
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		await open();
 		expect(footer()).toBeNull();
 	});
 
-	it('offers Deactivate to an active member only with its permission', async () => {
+	it('offers Mark as left to an active member only with its permission', async () => {
 		await open();
-		expect(buttons()).not.toContain('Deactivate');
+		expect(buttons()).not.toContain('Mark as left');
 		h.held = [...ACTION.userDeactivate];
 		await open();
-		expect(buttons()).toContain('Deactivate');
+		expect(buttons()).toContain('Mark as left');
 	});
 
 	// ADR 0078: an admin changes a sign-in email or resets a password; Go decides rank and company per target
@@ -215,7 +217,7 @@ describe('MemberDetail', () => {
 			await open();
 			expect(offered()).toEqual([]);
 			h.me.membershipId = U(99);
-			h.member = member({ status: 'inactive' });
+			h.member = member({ status: 'left' });
 			await open();
 			expect(offered()).toEqual([]);
 		});
@@ -258,7 +260,7 @@ describe('MemberDetail', () => {
 	// tier, `users.update`, strictly above the member, never an owner or super-admin) plus `users.reactivate`
 	describe('reactivation', () => {
 		const leaver = (over: Record<string, unknown> = {}) =>
-			(h.member = member({ status: 'inactive', ...over }));
+			(h.member = member({ status: 'left', ...over }));
 		const role = (id: string, over: Record<string, unknown>) =>
 			fakeRole({ id, is_super_admin: false, ...over });
 		const R = (n: number) => `00000000-0000-4000-8000-00000000020${n}`;
@@ -424,7 +426,7 @@ describe('MemberDetail', () => {
 		h.held = handoverPerms;
 		await open();
 		expect(tab('Hand over work')).toBeUndefined();
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		await open({ scope: 'operator' });
 		expect(tab('Hand over work')).toBeUndefined();
 		await open({ handover: undefined });
@@ -440,7 +442,7 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
 		const handover = (status: 'running' | 'needs_owner' | 'needs_attention') =>
 			member({
-				status: 'inactive',
+				status: 'left',
 				handover: fakeUserHandover({
 					id: '44444444-4444-4444-8444-444444444444',
 					status,
@@ -460,7 +462,7 @@ describe('MemberDetail', () => {
 
 	it('a leaver’s work is read only once Hand over work is opened, not on every look at them', async () => {
 		// the panels read the leaver's leads and tasks (two lists, two summaries): a closed tab draws nothing
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
 		await open();
 		expect(document.body.textContent).not.toContain('handover panels');
@@ -471,7 +473,7 @@ describe('MemberDetail', () => {
 	});
 
 	it('"Move reports" only for a leaver with reports, to a caller who may update', async () => {
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		h.held = [...ACTION.userUpdate];
 		await open();
 		expect(buttons()).not.toContain('Move reports');
@@ -494,7 +496,7 @@ describe('MemberDetail', () => {
 	});
 
 	it('the Hand over tab going away (the member reactivated) shows Profile, never a blank pane (RW3-M1)', async () => {
-		h.member = member({ status: 'inactive' });
+		h.member = member({ status: 'left' });
 		h.held = [...ACTION.leadAssign, ...ACTION.leadRead];
 		const { reactiveProps } = await import('../helpers/reactive-props.svelte.ts');
 		const store = reactiveProps({ member: h.member });

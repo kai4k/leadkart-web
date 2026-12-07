@@ -77,9 +77,9 @@ describe('ReportingHistory', () => {
 			has_more: false
 		};
 		h.names = new Map([
-			[U(2), { id: U(2), display_name: 'New Boss', is_active: true }],
-			[U(3), { id: U(3), display_name: 'Old Boss', is_active: false }],
-			[U(4), { id: U(4), display_name: 'HR Hina', is_active: true }]
+			[U(2), { id: U(2), display_name: 'New Boss', status: 'active' }],
+			[U(3), { id: U(3), display_name: 'Old Boss', status: 'left' }],
+			[U(4), { id: U(4), display_name: 'HR Hina', status: 'active' }]
 		]);
 		open();
 		const text = document.body.textContent ?? '';

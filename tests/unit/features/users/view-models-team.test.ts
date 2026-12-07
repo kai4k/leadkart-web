@@ -30,10 +30,19 @@ describe('teamListParams', () => {
 	});
 
 	it('reads the status, the reporting line and the role Go accepts', () => {
-		expect(teamListParams({ status: 'inactive', line: 'inactive', role: ROLE })).toEqual({
+		expect(teamListParams({ status: 'inactive', line: 'left', role: ROLE })).toEqual({
 			status: 'inactive',
-			filters: { manager: 'inactive', role: ROLE }
+			filters: { manager: 'left', role: ROLE }
 		});
+	});
+
+	it('teamListParams reads status=left and line=left', () => {
+		expect(teamListParams({ status: 'left', line: 'left' })).toMatchObject({
+			status: 'left',
+			filters: { manager: 'left' }
+		});
+		// the old spelling of a leaver's reports is a value Go refuses now: read as absent
+		expect(teamListParams({ line: 'inactive' }).filters.manager).toBeUndefined();
 	});
 
 	it('reads a value Go would refuse as absent, never as a 400', () => {
@@ -73,7 +82,7 @@ describe('memberRow', () => {
 	it('flags a leaver whose work still waits for an owner, and no one else (ADR 0077)', () => {
 		const handover = (status: 'running' | 'done' | 'needs_owner' | 'needs_attention') =>
 			member({
-				status: 'inactive',
+				status: 'left',
 				handover: fakeUserHandover({
 					id: '44444444-4444-4444-8444-444444444444',
 					status,

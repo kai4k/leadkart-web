@@ -6,7 +6,7 @@
  *
  *   const confirm = createDialogState<UserDto>();
  *   <Button onclick={() => confirm.show(user)}>…
- *   <DeactivateUserDialog bind:open={confirm.open} user={confirm.target} onOpenChange={confirm.onOpenChange} />
+ *   <MarkAsLeftDialog bind:open={confirm.open} user={confirm.target} onOpenChange={confirm.onOpenChange} />
  *
  * Closing clears the target, so a dialog never renders the previous record when it opens for a new one.
  */

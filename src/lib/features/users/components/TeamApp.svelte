@@ -17,7 +17,13 @@
 		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { Badge, Button, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
+	import {
+		Badge,
+		Button,
+		buttonVariants,
+		EmptyState,
+		StatusPill
+	} from '#lib/components/ui/index.ts';
 	import { Icon, UserPlus, Users } from '#lib/icons/index.ts';
 	import {
 		createDialogState,
@@ -25,7 +31,7 @@
 		createUrlFilters,
 		type ListSearch
 	} from '#lib/hooks/index.ts';
-	import { userStatus } from '#lib/features/auth/index.ts';
+	import { USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
@@ -86,7 +92,7 @@
 	const roles = $derived(rolesQuery.data?.roles ?? []);
 	// built once per catalogue: a row looks its roles up, it does not scan the catalogue per role
 	const roleNames = $derived(roleNamesById(roles));
-	// who still reports to a leaver (Go's `manager=inactive`): the "Manager left" flag on a row
+	// who still reports to a leaver (Go's `manager=left`): the "Manager left" flag on a row
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
 
@@ -99,7 +105,8 @@
 	const statusOptions = $derived([
 		// the counts ride the list's first page (the whole company's, whatever the filters): one read for the screen
 		{ value: 'active', label: 'Active', count: members.meta?.active },
-		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive }
+		{ value: 'inactive', label: 'Inactive', count: members.meta?.inactive },
+		{ value: 'left', label: 'Left', count: members.meta?.left }
 	]);
 
 	// the filter bar's fields: its chips read these labels (a role's name, never its id in the URL)
@@ -110,7 +117,7 @@
 			type: 'select',
 			options: [
 				{ value: 'none', label: 'No manager' },
-				{ value: 'inactive', label: 'Manager has left' }
+				{ value: 'left', label: 'Manager has left' }
 			]
 		},
 		{
@@ -184,7 +191,6 @@
 				{/snippet}
 				{#snippet row(member)}
 					{@const r = memberRow(member, roleNames)}
-					{@const s = userStatus(member.status)}
 					<ListRow onclick={() => selection.open(r.id)} current={r.id === selection.id}>
 						{#snippet title()}{r.title}{/snippet}
 						{#snippet sub()}{r.sub}{/snippet}
@@ -197,7 +203,7 @@
 								{#if reportsToInactiveManagerIn(member, stuckIds)}
 									<Badge variant="warning" size="sm">Manager left</Badge>
 								{/if}
-								<Badge variant={s.variant} size="sm">{s.label}</Badge>
+								<StatusPill value={member.status} options={USER_STATUS_OPTIONS} />
 							</span>
 						{/snippet}
 					</ListRow>
@@ -231,10 +237,10 @@
 	{passwordPolicy}
 	onReturning={may.mayReactivateIn(scope)
 		? (email: string) => {
-				// Go names no member: the inactive members, searched by the email typed, with no role or reporting-line
+				// Go names no member: every member, searched by the email typed, with no role or reporting-line
 				// filter left to hide them (one navigation); the member pane says why when Reactivate is not this caller's
 				createDialog.close();
-				filters.setMany({ status: 'inactive' }, { clearOthers: true });
+				filters.setMany({ status: 'all' }, { clearOthers: true });
 				search.value = email;
 			}
 		: undefined}

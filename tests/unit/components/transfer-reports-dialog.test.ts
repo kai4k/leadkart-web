@@ -73,7 +73,7 @@ const transferred = (
 
 const BOSS = member('00000000-0000-4000-8000-0000000000b0', 'Boss');
 const LEAVER = member('00000000-0000-4000-8000-0000000000a0', 'Leaver', {
-	status: 'inactive',
+	status: 'left',
 	reports_to: BOSS.membership_id
 });
 const R1 = member('00000000-0000-4000-8000-0000000000c1', 'Ravi', {
@@ -110,7 +110,7 @@ function open(extra: Partial<ComponentProps<typeof TransferReportsDialog>> = {})
 		open: true,
 		onOpenChange,
 		user: LEAVER,
-		manager: { display_name: 'Boss Test', is_active: true },
+		manager: { display_name: 'Boss Test', status: 'active' },
 		...extra
 	});
 	component = mount(TransferReportsDialog, { target, props });
@@ -135,9 +135,9 @@ describe('TransferReportsDialog', () => {
 		expect(field().textContent).toContain('Boss Test (their manager)');
 	});
 
-	it('a leaver whose own manager left defaults to Go`s nearest active manager', () => {
-		open({ manager: { display_name: 'Boss Test', is_active: false } });
-		expect(field().textContent).toContain('Their nearest active manager (default)');
+	it('a leaver whose own manager left defaults to Go`s nearest current manager', () => {
+		open({ manager: { display_name: 'Boss Test', status: 'left' } });
+		expect(field().textContent).toContain('Their nearest current manager (default)');
 	});
 
 	it('the new manager is a typeahead over the directory: active members, never the leaver (RW3-M4)', async () => {

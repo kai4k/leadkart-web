@@ -56,6 +56,7 @@
 		roles: [],
 		rank: 1,
 		tier: 'owner',
+		companies: [],
 		must_change_password: false,
 		password_policy: {
 			min_length: 8,

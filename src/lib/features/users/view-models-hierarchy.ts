@@ -21,7 +21,7 @@ export function orgLevelParams(level: OrgLevel): {
 		case 'roots':
 			return { status: 'active', filters: { manager: 'none' } };
 		case 'leavers':
-			return { status: 'active', filters: { manager: 'inactive' } };
+			return { status: 'active', filters: { manager: 'left' } };
 		case 'reports':
 			return { status: 'active', filters: { reports_to: level.managerId } };
 	}

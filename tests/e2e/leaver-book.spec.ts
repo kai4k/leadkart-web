@@ -26,13 +26,15 @@ const names = {
 	method: 'GET' as const,
 	path: '/api/v1/users/names',
 	status: 200,
-	body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', is_active: true }] }
+	body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
 };
 const search = {
 	method: 'GET' as const,
 	path: '/api/v1/users/search',
 	status: 200,
-	body: { members: [fakeMemberHit({ membership_id: NEW_REP, display_name: 'Asha Rao' })] }
+	body: {
+		members: [fakeMemberHit({ membership_id: NEW_REP, display_name: 'Asha Rao', status: 'active' })]
+	}
 };
 const leadsOfTheBook = {
 	method: 'GET' as const,
@@ -136,7 +138,7 @@ test.describe('Team: work waiting', () => {
 				email: `leaver${n}@sunrisepharma.in`,
 				first_name: ['Ravi', 'Kiran'][n]!,
 				last_name: 'Sharma',
-				status: 'inactive',
+				status: 'left',
 				handover: fakeUserHandover({
 					status,
 					requests_cancelled: 0,
@@ -158,7 +160,7 @@ test.describe('Team: work waiting', () => {
 				body: {
 					users: [waiting, finished],
 					has_more: false,
-					status_counts: { active: 3, inactive: 2 }
+					status_counts: { active: 3, inactive: 0, left: 2 }
 				}
 			},
 			...memberReads(waiting.membership_id)
@@ -172,7 +174,7 @@ test.describe('Team: work waiting', () => {
 				'identity.roles.view'
 			]
 		});
-		await page.goto('/settings/users?status=inactive');
+		await page.goto('/settings/users?status=left');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		const rows = page.getByRole('button', { name: /Sharma/ });
 		await expect(rows).toHaveCount(2);

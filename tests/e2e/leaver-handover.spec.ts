@@ -62,15 +62,15 @@ test.describe('Leaver handover', () => {
 			...holdingsReads(LEAVER.membership_id, { leads: 40, tasks: 3 }),
 			{
 				method: 'POST',
-				path: `/api/v1/users/${LEAVER.membership_id}/deactivate`,
+				path: `/api/v1/users/${LEAVER.membership_id}/departures`,
 				status: 200,
-				body: { ...LEAVER, status: 'inactive' }
+				body: { ...LEAVER, status: 'left' }
 			}
 		]);
 		await page.goto('/settings/users');
 		await page.getByRole('button', { name: /Alice Anderson/ }).click();
 		await expect(page.getByTestId('member-detail')).toBeVisible();
-		await page.getByRole('button', { name: /^deactivate$/i }).click();
+		await page.getByRole('button', { name: /^mark as left$/i }).click();
 
 		const tray = page.getByTestId('handover-counts');
 		await expect(tray).toContainText('2 people report to them');
@@ -84,12 +84,12 @@ test.describe('Leaver handover', () => {
 		await page.getByLabel(/reason/i).fill('Left the company');
 		await page
 			.getByRole('dialog')
-			.getByRole('button', { name: /^deactivate$/i })
+			.getByRole('button', { name: /^mark as left$/i })
 			.click();
-		await expect(page.getByText(/member deactivated/i)).toBeVisible({ timeout: 5000 });
+		await expect(page.getByText(/member marked as left/i)).toBeVisible({ timeout: 5000 });
 
 		const post = (await listMockCalls()).find(
-			(c) => c.method === 'POST' && c.path.endsWith('/deactivate')
+			(c) => c.method === 'POST' && c.path.endsWith('/departures')
 		);
 		expect(JSON.parse(post?.body ?? '{}')).toEqual({
 			reason: 'Left the company',
@@ -124,7 +124,7 @@ test.describe('Leaver handover', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await page.goto('/settings/users');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
-			await page.getByRole('button', { name: /^deactivate$/i }).click();
+			await page.getByRole('button', { name: /^mark as left$/i }).click();
 			await page.getByRole('radio', { name: /someone else/i }).check();
 			const dialog = page.getByRole('dialog');
 			await expect(dialog.getByTestId('handover-counts')).toBeVisible();
@@ -135,7 +135,7 @@ test.describe('Leaver handover', () => {
 			expect(box!.y).toBeGreaterThanOrEqual(0);
 			expect(box!.x + box!.width).toBeLessThanOrEqual(screen.width);
 			expect(box!.y + box!.height).toBeLessThanOrEqual(screen.height);
-			await expect(dialog.getByRole('button', { name: /^deactivate$/i })).toBeInViewport();
+			await expect(dialog.getByRole('button', { name: /^mark as left$/i })).toBeInViewport();
 			const sideways = await page.evaluate(
 				() => document.documentElement.scrollWidth > document.documentElement.clientWidth
 			);
@@ -147,7 +147,7 @@ test.describe('Leaver handover', () => {
 		await signIn(page);
 		const leaver = {
 			...LEAVER,
-			status: 'inactive' as const,
+			status: 'left' as const,
 			handover: fakeUserHandover({
 				status: 'running',
 				requests_cancelled: 1,
@@ -172,7 +172,7 @@ test.describe('Leaver handover', () => {
 			},
 			...memberReads(LEAVER.membership_id)
 		]);
-		await page.goto('/settings/users?status=inactive');
+		await page.goto('/settings/users?status=left');
 		await page.getByRole('button', { name: /Alice Anderson/ }).click();
 		const tray = page.getByTestId('handover-tray');
 		await expect(tray.getByTestId('handover-row-leads')).toContainText('40 moved');
@@ -187,7 +187,7 @@ test.describe('Leaver handover', () => {
 		await signIn(page);
 		const stuck = {
 			...LEAVER,
-			status: 'inactive' as const,
+			status: 'left' as const,
 			handover: fakeUserHandover({
 				status: 'needs_attention',
 				requests_cancelled: 0,
@@ -222,7 +222,7 @@ test.describe('Leaver handover', () => {
 			},
 			...memberReads(LEAVER.membership_id)
 		]);
-		await page.goto('/settings/users?status=inactive');
+		await page.goto('/settings/users?status=left');
 		await page.getByRole('button', { name: /Alice Anderson/ }).click();
 		const tray = page.getByTestId('handover-tray');
 		await expect(tray.getByTestId('handover-row-tasks')).toContainText('Did not finish');

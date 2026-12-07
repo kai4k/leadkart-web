@@ -12,7 +12,7 @@ const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}
 const name = (n: number, active = true) => ({
 	id: U(n),
 	display_name: `Member ${n}`,
-	is_active: active
+	status: active ? ('active' as const) : ('left' as const)
 });
 
 function stubNames(known: number[]) {

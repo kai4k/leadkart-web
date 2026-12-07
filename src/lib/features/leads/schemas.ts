@@ -53,8 +53,8 @@ export interface ListLeadsParams {
 	temperature?: LeadTemperature;
 	/** The leads one member holds, inside the caller's scope (outside it is 403). */
 	assignee?: string;
-	/** `inactive`: the handover queue, the leads of members who left. */
-	assignee_status?: 'inactive';
+	/** `left`: the handover queue, the leads of members who left. */
+	assignee_status?: 'left';
 	/** The pool, leads nobody holds yet (empty for a caller whose scope lacks the pool; not combinable with `assignee`). */
 	unassigned?: boolean;
 	/** Where the lead came from. */

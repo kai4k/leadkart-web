@@ -83,7 +83,7 @@ const fixtures = [
 		'GET',
 		'/api/v1/users/names',
 		200,
-		{ names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', is_active: true }] }
+		{ names: [{ id: ACTOR_ID, display_name: 'Suresh Yadav', status: 'active' }] }
 	]
 ] as const;
 
