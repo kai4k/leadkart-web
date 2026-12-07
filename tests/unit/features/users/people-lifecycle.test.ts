@@ -15,7 +15,7 @@ import {
 	attributionName,
 	historyEntries,
 	memberFilterOptions,
-	reportsToInactiveManagerIn,
+	reportsToLeaverIn,
 	stuckIdsOf
 } from '#lib/features/users/view-models-lifecycle.ts';
 import { fake, fakeMember } from '../../../support/fake/vitest.ts';
@@ -79,8 +79,8 @@ describe('stuck reports (the leaver screen)', () => {
 
 	it('the flag is membership of the manager=left answer, not a guess from a roster', () => {
 		const stuck = stuckIdsOf([a, b] as never[]);
-		expect(reportsToInactiveManagerIn(a as never, stuck)).toBe(true);
-		expect(reportsToInactiveManagerIn(c as never, stuck)).toBe(false);
+		expect(reportsToLeaverIn(a as never, stuck)).toBe(true);
+		expect(reportsToLeaverIn(c as never, stuck)).toBe(false);
 	});
 });
 

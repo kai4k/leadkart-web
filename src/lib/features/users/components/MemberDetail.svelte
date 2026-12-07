@@ -119,7 +119,7 @@
 	 * a leaver the caller may bring back (ADR 0078, re-review 2: reactivation issues a fresh temporary password, so it is
 	 * the reset's authority). `mayReactivateIn` is who may reactivate in this company at all; `reactivateRefusal` is
 	 * Go's per-target rule (`MayReturnMember`): undefined = not this caller's to do, null = offered, a code = what Go
-	 * would refuse with, said in the pane (the Add member sheet's "Show inactive members" can land here).
+	 * would refuse with, said in the pane (the Add member sheet's "Find them in Team" can land here).
 	 */
 	const reactivation = $derived(
 		user?.status === 'left' && may.mayReactivateIn(scope)

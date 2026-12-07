@@ -286,7 +286,7 @@ describe('TeamApp', () => {
 
 	// review N2/N3: Go names no member with `user_already_member`, so the way out of the Add member sheet puts the person
 	// in view: the inactive members, searched by the email typed, with no role or reporting-line filter left to hide them
-	it('"Show inactive members" lists every member by the typed email, with no other filter left on', () => {
+	it('"Find them in Team" lists every member by the typed email, with no other filter left on', () => {
 		h.held = [...ACTION.userReactivateAsStaff];
 		open({ scope: 'operator' }, '?role=11111111-1111-4111-8111-111111111111&line=none');
 		search.value = 'someone else';

@@ -40,7 +40,7 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
-	import { reportsToInactiveManagerIn, stuckIdsOf } from '../view-models-lifecycle';
+	import { reportsToLeaverIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
 		memberRow,
 		roleNamesById,
@@ -57,7 +57,7 @@
 		passwordPolicy?: PolicyRules;
 		/** A leaver's leads and tasks, drawn by the page (see `MemberDetail`). */
 		handover?: Snippet<[MemberHandover]>;
-		/** What a member holds today (lead and task counts), for the deactivate dialog's tray. */
+		/** What a member holds today (lead and task counts), for the mark-as-left dialog's tray. */
 		holdings?: Snippet<[MemberHandover]>;
 		/**
 		 * The area's section nav when the app is one section of a wider area (the company scope tree): it is the
@@ -200,7 +200,7 @@
 								{#if r.workWaiting}
 									<Badge variant="warning" size="sm">Work waiting</Badge>
 								{/if}
-								{#if reportsToInactiveManagerIn(member, stuckIds)}
+								{#if reportsToLeaverIn(member, stuckIds)}
 									<Badge variant="warning" size="sm">Manager left</Badge>
 								{/if}
 								<StatusPill value={member.status} options={USER_STATUS_OPTIONS} />

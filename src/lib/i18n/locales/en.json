@@ -599,6 +599,7 @@
 		}
 	},
 	"form": {
+		"existingSignInNote": "If they already sign in to another LeadKart company, they keep that password and this one is not used; otherwise it replaces any old one.",
 		"required": "This field is required.",
 		"invalid": "Check this value.",
 		"tooLong": "This is too long.",
@@ -1227,11 +1228,11 @@
 			"notFound": "This tenant is no longer available.",
 			"conflict": "This tenant is already suspended."
 		},
-		"deactivateUser": {
-			"failed": "Could not deactivate this user. Please try again.",
-			"forbidden": "You don't have permission to deactivate users.",
-			"notFound": "This user is no longer available.",
-			"conflict": "This user is already deactivated."
+		"switchOff": {
+			"failed": "Could not switch this member off. Please try again.",
+			"forbidden": "You don't have permission to switch this member off.",
+			"notFound": "This member is no longer available.",
+			"conflict": "This member cannot be switched off right now (for example the last active owner)."
 		},
 		"markFailed": {
 			"failed": "Could not mark this consignment as failed. Please try again.",

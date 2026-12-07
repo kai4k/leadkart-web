@@ -74,7 +74,7 @@
 		reactivate: {
 			title: (who) => `Reactivate ${who}`,
 			description:
-				'They come back with a temporary password, shown once. Tell it to them by phone.',
+				'They come back with a temporary password, shown once, unless they already sign in to another company. Tell it to them by phone.',
 			submit: 'Reactivate',
 			variant: 'primary',
 			formId: 'reactivate-member-form',
@@ -130,7 +130,7 @@
 
 {#snippet done(result: Answer)}
 	<div class="stack stack-relaxed">
-		{#if result.temporary_password}
+		{#if result.temporary_password && !('person_existed' in result && result.person_existed)}
 			<OneTimeSecret
 				value={result.temporary_password}
 				copyLabel="Copy temporary password"

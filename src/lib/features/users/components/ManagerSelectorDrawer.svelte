@@ -10,6 +10,7 @@
 	import { optionalReasonField } from '#lib/api/request-schema.ts';
 	import { assignManagerMutation, removeManagerMutation } from '#lib/features/users/queries.ts';
 	import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
+	import type { MemberName } from '#lib/features/users/schemas.ts';
 	import { isEligibleManager } from '#lib/features/users/view-models.ts';
 	import { displayName } from '#lib/features/auth/index.ts';
 	import { ValidationError } from '#lib/api/errors.ts';
@@ -21,7 +22,7 @@
 		open: boolean;
 		user: UserDto | null;
 		/** The manager on record, as the names read has them (`undefined` while unknown). */
-		currentManager?: { display_name: string; status: 'active' | 'inactive' | 'left' };
+		currentManager?: { display_name: string; status: MemberName['status'] };
 		onOpenChange: (open: boolean) => void;
 	};
 

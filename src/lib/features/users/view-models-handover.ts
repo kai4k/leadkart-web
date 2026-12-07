@@ -1,5 +1,5 @@
 /**
- * Pure shapes for the leaver handover (ADR 0077): the request the deactivate dialog sends, the lines of
+ * Pure shapes for the leaver handover (ADR 0077): the request the mark-as-left dialog sends, the lines of
  * its counts tray and its choices, the rows of the Handover tray on a leaver's page, and how often a running
  * hand-over is read again. No async, no DOM, no side effects.
  */

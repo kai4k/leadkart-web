@@ -76,7 +76,7 @@ export function createMemberPermissions() {
 			return this.mayReactivateIn(scope);
 		},
 		/**
-		 * The deactivate dialog's "Someone else" names a receiver through the assignee search (`GET /v1/users/search`),
+		 * The mark-as-left dialog's "Someone else" names a receiver through the assignee search (`GET /v1/users/search`),
 		 * which needs `crm.leads.assign` and is bounded by the caller's lead scope: offered only to a caller who may
 		 * search (LVR-I9; Go checks the receiver's permissions and the caller's write scope again).
 		 */

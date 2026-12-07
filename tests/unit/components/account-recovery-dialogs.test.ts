@@ -180,6 +180,23 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 		expect(secret()).toBeNull();
 	});
 
+	it('never shows a password for a person who keeps their sign-in, even if one were sent', async () => {
+		const answer = fake(ReactivateUserResponse, {
+			person_existed: true,
+			temporary_password: 'Stray-Secret-123'
+		});
+		setup(vi.fn().mockResolvedValue(answer));
+		submit('reactivate-member-form');
+		await until(() => expect(text()).toContain('is back'));
+		expect(secret()).toBeNull();
+		expect(text()).not.toContain('Stray-Secret-123');
+	});
+
+	it('says before the answer that a person already signed in elsewhere gets no password', () => {
+		setup(vi.fn());
+		expect(text()).toContain('unless they already sign in to another company');
+	});
+
 	it('drops the password when the dialog closes and opens again', async () => {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
 		const { props } = setup(vi.fn().mockResolvedValue(answer));

@@ -10,9 +10,10 @@
 	import { createDirectoryPicker } from '../directory-picker.svelte';
 	import { isTransferTarget, reportsTransferSummary } from '../view-models-lifecycle';
 	import type { UserDto } from '../types';
+	import type { MemberName } from '../schemas';
 
 	/**
-	 * TransferReportsDialog: the prompt a leaver who managed people gets (ADR 0076 L8). Deactivation is already
+	 * TransferReportsDialog: the prompt a leaver who managed people gets (ADR 0076 L8). Marking them as left is already
 	 * done and was never blocked by this; the reports keep their link until someone moves them here.
 	 * Defaults to the leaver's own manager (Go's effective manager: no `manager_id` is sent). Each report is
 	 * decided as a single manager change, so some can stay: the dialog names them and why. The new manager is a
@@ -23,7 +24,7 @@
 		/** The leaver (marked as left; an active or switched-off member may be marked too). */
 		user: UserDto | null;
 		/** The leaver's own manager, as the names read has them (`undefined` when none or unknown). */
-		manager?: { display_name: string; status: 'active' | 'inactive' | 'left' };
+		manager?: { display_name: string; status: MemberName['status'] };
 		onOpenChange: (open: boolean) => void;
 	};
 	let { open = $bindable(false), user, manager, onOpenChange }: Props = $props();

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { transferReports } from '#lib/features/users/api.ts';
 import { transferReportsRequestSchema } from '#lib/features/users/schemas.ts';
 import {
-	reportsToInactiveManagerIn,
+	reportsToLeaverIn,
 	reportsTransferSummary,
 	stuckIdsOf,
 	isTransferTarget
@@ -89,9 +89,9 @@ describe('view model', () => {
 
 	it('flags exactly the members Go lists under manager=left (no guess from a roster)', () => {
 		const stuck = stuckIdsOf([roster[2]!]);
-		expect(reportsToInactiveManagerIn(roster[2]!, stuck)).toBe(true);
-		expect(reportsToInactiveManagerIn(roster[1]!, stuck)).toBe(false);
-		expect(reportsToInactiveManagerIn(roster[4]!, stuck)).toBe(false);
+		expect(reportsToLeaverIn(roster[2]!, stuck)).toBe(true);
+		expect(reportsToLeaverIn(roster[1]!, stuck)).toBe(false);
+		expect(reportsToLeaverIn(roster[4]!, stuck)).toBe(false);
 	});
 
 	it('isTransferTarget accepts an inactive member, never a leaver', () => {

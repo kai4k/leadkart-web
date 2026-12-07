@@ -18,7 +18,8 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
-	import type { InfiniteList, InfiniteListState } from '#lib/hooks/index.ts';
+	import type { InfiniteListState } from '#lib/hooks/index.ts';
+	import { staticList } from '../static-list';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import SectionFrame from '#lib/layouts/SectionFrame.svelte';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
@@ -59,23 +60,7 @@
 	type Row = (typeof rows)[number];
 	const listState = $derived((page.url.searchParams.get('state') ?? 'ready') as InfiniteListState);
 	// a static list in the state asked for: the pane's states without a query (nothing is fetched)
-	const demoList = $derived<InfiniteList<Row>>({
-		query: {
-			error: listState === 'error' ? new Error('demo') : null,
-			refetch: async () => undefined,
-			fetchNextPage: async () => undefined
-		} as unknown as InfiniteList<Row>['query'],
-		meta: undefined,
-		sentinelRef: null,
-		rootRef: null,
-		items: listState === 'ready' ? rows : [],
-		state: listState,
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	});
+	const demoList = $derived(staticList<Row>(rows, listState));
 	const settingsSections = [
 		{ href: '/styleguide/layout?section=settings', label: 'Profile' },
 		{ href: '/styleguide/layout?section=settings&tab=security', label: 'Security' },

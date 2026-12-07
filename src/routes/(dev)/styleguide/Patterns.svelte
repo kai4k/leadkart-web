@@ -23,7 +23,8 @@
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
-	import { createUrlFilters, type InfiniteList } from '#lib/hooks/index.ts';
+	import { createUrlFilters } from '#lib/hooks/index.ts';
+	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField } from '#lib/components/form/index.ts';
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
@@ -110,22 +111,8 @@
 
 	// static stand-ins for a keyset-paged list in each of its states (no query behind them)
 	type DemoRow = { id: string; title: string };
-	const pagedStates = (['pending', 'error', 'empty', 'ready'] as const).map(
-		(state) =>
-			({
-				state,
-				items: state === 'ready' ? [{ id: '1', title: 'Callback: Sharma Medical Hall' }] : [],
-				hasNextPage: false,
-				isFetchingNextPage: false,
-				truncated: false,
-				sentinelRef: null,
-				rootRef: null,
-				query: {
-					error: state === 'error' ? new Error('offline') : null,
-					refetch: () => Promise.resolve(),
-					fetchNextPage: () => Promise.resolve()
-				}
-			}) as unknown as InfiniteList<DemoRow>
+	const pagedStates = (['pending', 'error', 'empty', 'ready'] as const).map((state) =>
+		staticList<DemoRow>([{ id: '1', title: 'Callback: Sharma Medical Hall' }], state)
 	);
 	// OwnerField: a static picker (no search behind it) and a value
 	let ownerValue = $state('');
@@ -199,19 +186,7 @@
 		{ id: 'p2', name: 'Ravi Nair' },
 		{ id: 'p3', name: 'Karan Thakur' }
 	];
-	const pickList = {
-		query: { error: null, refetch: () => {}, fetchNextPage: () => {} },
-		meta: undefined,
-		sentinelRef: null,
-		rootRef: null,
-		items: pickRows,
-		state: 'ready',
-		error: null,
-		isFetching: false,
-		isFetchingNextPage: false,
-		hasNextPage: false,
-		truncated: false
-	} as unknown as InfiniteList<(typeof pickRows)[number]>;
+	const pickList = staticList(pickRows);
 	const demoHandover: HandoverConfig<{ moved: number }, { id: string; name: string }> = {
 		noun: { one: 'lead', other: 'leads' },
 		formId: 'styleguide-handover',

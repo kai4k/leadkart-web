@@ -3,6 +3,7 @@
  * No async, no DOM, no side effects.
  */
 import type { UserDto, RoleDto, CreateUserResponse } from './types';
+import type { SearchMembersResponseDto } from './schemas';
 import { displayName } from '#lib/utils/person-name.ts';
 
 export function userRoleBadges(
@@ -123,7 +124,7 @@ export function memberSearchOptions(
 		membership_id: string;
 		display_name: string;
 		designation?: string;
-		status: 'active' | 'inactive';
+		status: SearchMembersResponseDto['members'][number]['status'];
 	}>
 ): Array<{ value: string; label: string; description?: string }> {
 	return members.map((m) => ({

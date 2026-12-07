@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * What a member holds today, as lines for the deactivate dialog's tray (ADR 0077): their leads and their open
+	 * What a member holds today, as lines for the mark-as-left dialog's tray (ADR 0077): their leads and their open
 	 * tasks, each read in the caller's scope and only for a caller who may read and reassign it. Composed here, in
 	 * the routes, because the leads and tasks features already depend on users; the lines are the users view model's.
 	 */

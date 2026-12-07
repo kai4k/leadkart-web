@@ -11,8 +11,8 @@ export function stuckIdsOf(stuck: ReadonlyArray<UserDto>): Set<string> {
 	return new Set(stuck.map((u) => u.membership_id));
 }
 
-/** L8's flag: the member is in Go's `manager=left` answer ("reports to an inactive manager"). */
-export function reportsToInactiveManagerIn(user: UserDto, stuckIds: ReadonlySet<string>): boolean {
+/** L8's flag: the member is in Go's `manager=left` answer ("reports to a manager who has left"). */
+export function reportsToLeaverIn(user: UserDto, stuckIds: ReadonlySet<string>): boolean {
 	return stuckIds.has(user.membership_id);
 }
 

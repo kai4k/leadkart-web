@@ -59,7 +59,7 @@
 	// The component outlives the surface: detach the observer(s) when it opens or closes, so a late failure toasts.
 	useResetOnChange(() => open, mutation);
 
-	// the banner on screen says "this person is an inactive member already": read from the line shown now, never from a
+	// the banner on screen says "this person is a member already": read from the line shown now, never from a
 	// flag an earlier refusal left behind
 	const saysReturning = (banner: string | null) =>
 		banner !== null && banner === codeCopy('user_already_member');
@@ -94,7 +94,7 @@
 		{#if onReturning && saysReturning(form.bannerError)}
 			<div class="cluster">
 				<Button type="button" variant="secondary" onclick={() => onReturning(form.values.email)}>
-					Show inactive members
+					Find them in Team
 				</Button>
 			</div>
 		{/if}
@@ -133,7 +133,7 @@
 		/>
 		<p class="caption text-muted-foreground">
 			The user must change this at first sign-in, and it works for 24 hours; after that you reset
-			it. If this email already has a LeadKart account, this password replaces the old one.
+			it. {$_('form.existingSignInNote')}
 		</p>
 		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
 			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->

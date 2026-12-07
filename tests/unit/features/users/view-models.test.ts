@@ -114,7 +114,7 @@ describe('reactivateRefusal (the code Go would answer a reactivation of this lea
 	});
 });
 
-describe("isEligibleManager (Go's maySetManager: active, strictly more senior)", () => {
+describe("isEligibleManager (Go's maySetManager: still with the company, strictly more senior)", () => {
 	const level = (id: string, hierarchy_level: number): RoleDto => ({
 		...role,
 		id,
@@ -143,6 +143,12 @@ describe("isEligibleManager (Go's maySetManager: active, strictly more senior)",
 	it('offers only active members with a lower level number, never the member', () => {
 		expect(ids(roster[2]!)).toEqual(['admin', 'lead', 'boss']);
 		expect(ids(roster[1]!)).toEqual(['admin', 'boss']);
+	});
+
+	it('a switched-off member is offered (ADR 0079); one who has left is not', () => {
+		const off = member('off', ['admin'], { status: 'inactive' });
+		expect(isEligibleManager(roster[2]!, roles)(off)).toBe(true);
+		expect(isEligibleManager(roster[2]!, roles)(roster[4]!)).toBe(false);
 	});
 
 	it('the most senior of several roles is the rank', () => {

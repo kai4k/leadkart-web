@@ -109,6 +109,10 @@ describe('CreateTenantDrawer is a FormSheet', () => {
 		expect(document.body.textContent).toContain('works for 24 hours');
 	});
 
+	it('says an owner who signs in to another company keeps that password (Go 5m part 3)', () => {
+		expect(document.body.textContent).toContain('they keep that password and this one is not used');
+	});
+
 	it('after the save settles and the sheet closes, the mutation cache holds nothing equal to the typed password', async () => {
 		gw.registerTenant.mockResolvedValue({ tenant_id: 't-1' });
 		fillAll();

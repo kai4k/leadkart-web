@@ -34,7 +34,12 @@ const list = {
 };
 
 function render(
-	over: { resetKey?: string; mayAct?: boolean; onPick?: (ids: string[]) => void } = {}
+	over: {
+		resetKey?: string;
+		mayAct?: boolean;
+		busy?: boolean;
+		onPick?: (ids: string[]) => void;
+	} = {}
 ) {
 	const props = {
 		list: list as never,
@@ -100,6 +105,17 @@ describe('PickTable', () => {
 		host.setKey('k2');
 		flushSync();
 		expect(button('Activate selected (0)')?.disabled).toBe(true);
+	});
+
+	it('busy disables both buttons, even with a row ticked, and picks nothing', () => {
+		const onPick = vi.fn();
+		render({ busy: true, onPick });
+		tickRow('Asha');
+		flushSync();
+		expect(button('Activate selected (1)')?.disabled).toBe(true);
+		expect(button('Activate all')?.disabled).toBe(true);
+		button('Activate all')!.click();
+		expect(onPick).not.toHaveBeenCalled();
 	});
 
 	it('mayAct false shows no buttons and no checkboxes', () => {

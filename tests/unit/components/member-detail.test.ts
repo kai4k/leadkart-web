@@ -349,7 +349,7 @@ describe('MemberDetail', () => {
 			});
 		});
 
-		// review N2: "Show inactive members" lands here for a person this caller may not bring back; the pane says why
+		// review N2: "Find them in Team" lands here for a person this caller may not bring back; the pane says why
 		// with the line Go's refusal would have said, and nothing when Reactivate is offered or not the caller's at all
 		describe('why Reactivate is not offered', () => {
 			const why = () =>

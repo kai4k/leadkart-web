@@ -75,7 +75,7 @@ export const markUserLeftRequestSchema = MarkUserLeftRequest.extend({
 export const activateUsersRequestSchema = ActivateUsersRequest;
 export const activateUsersResponseSchema = ActivateUsersResponse;
 
-/** GET /v1/users/{id}/handover-previews: what deactivating the member would do (ADR 0077). */
+/** GET /v1/users/{id}/handover-previews: what marking the member as left would do (ADR 0077). */
 export const handoverPreviewSchema = HandoverPreviewDto;
 
 export const assignUserRoleRequestSchema = AssignUserRoleRequest.strict();

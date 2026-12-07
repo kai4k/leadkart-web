@@ -126,8 +126,8 @@
 			error={form.errors.admin_password}
 		/>
 		<p class="caption text-muted-foreground">
-			It must be changed at first sign-in and works for 24 hours; after that it is reset again. If
-			this email already has a LeadKart account, this password replaces the old one.
+			It must be changed at first sign-in and works for 24 hours; after that it is reset again.
+			{$_('form.existingSignInNote')}
 		</p>
 	{/snippet}
 </FormSheet>

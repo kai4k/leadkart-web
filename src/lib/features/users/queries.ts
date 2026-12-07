@@ -57,7 +57,7 @@ export const usersKeys = {
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
 	detail: (id: string) => [...usersKeys.all, 'detail', id] as const,
-	/** What deactivating a member would do (ADR 0077): read while the deactivate dialog is open. */
+	/** What marking a member as left would do (ADR 0077): read while the mark-as-left dialog is open. */
 	handoverPreview: (id: string) => [...usersKeys.all, 'handover-preview', id] as const,
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
