@@ -41,4 +41,15 @@ describe('toCsv', () => {
 		);
 		expect(csv).toBe(`${BOM}Name,Email\r\nAsha,asha@example.in\r\nRavi,ravi@example.in\r\n`);
 	});
+
+	it('a temporary password Go can issue is written byte for byte, never guarded', () => {
+		// Go's first character is a letter or a digit; its symbols (!@#$%&?=+-) come later, where nothing is a formula
+		for (const password of ['Kq7=+-@mZ4!', '8hTn@x=+-#Wa', 'Zp2?%$&vB-+=']) {
+			expect(firstRow(toCsv(['Password'], [[password]]))).toBe(password);
+		}
+		const row = ['Asha Rao', 'asha@example.in', 'Kq7=+-@mZ4!'];
+		expect(toCsv(['Name', 'Email', 'Password'], [row])).toBe(
+			`${BOM}Name,Email,Password\r\nAsha Rao,asha@example.in,Kq7=+-@mZ4!\r\n`
+		);
+	});
 });

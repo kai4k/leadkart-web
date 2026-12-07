@@ -11,6 +11,7 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { Button, Dialog } from '#lib/components/ui/index.ts';
+	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
 	import { Icon, RotateCcw } from '#lib/icons/index.ts';
 	import * as RadioGroup from '#lib/components/ui/radio-group/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
@@ -42,11 +43,7 @@
 	<Dialog.Content
 		title={$_('customizer.title')}
 		size="lg"
-		onCloseAutoFocus={(e) => {
-			if (!returnFocusTo?.isConnected) return;
-			e.preventDefault();
-			returnFocusTo.focus();
-		}}
+		onCloseAutoFocus={focusOnClose(() => [returnFocusTo])}
 	>
 		<Dialog.Body>
 			<div class="flex flex-col gap-8">
