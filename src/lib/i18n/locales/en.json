@@ -378,6 +378,8 @@
 			"purchase_order_overdue": "Purchase order late",
 			"purchase_bill_due": "Supplier bill due",
 			"email_change": "Sign-in email",
+			"members_imported": "New people in your team",
+			"member_signed_in_elsewhere": "Signed in elsewhere",
 			"other": "Notice"
 		}
 	},

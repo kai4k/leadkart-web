@@ -44,6 +44,7 @@
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToLeaverIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
+		MEMBER_PANE,
 		memberRow,
 		roleNamesById,
 		teamListParams,
@@ -81,7 +82,7 @@
 	});
 
 	// the open member: a history entry whose state holds the id, never the URL (Back closes it)
-	const selection = createPaneSelection('member');
+	const selection = createPaneSelection(MEMBER_PANE);
 
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();

@@ -61,29 +61,47 @@ const SKIP_REASON: Readonly<Record<SkippedUserDto['code'], string>> = {
 	changed: 'Changed while activating: try again'
 };
 
+/** What one activation run did, as Go answered it. */
+export interface ActivationOutcome {
+	activated: number;
+	skipped: readonly SkippedUserDto[];
+	/** Switched-off members above what the caller may activate (Go's `not_allowed`). */
+	notAllowed: number;
+	/** Switched-off members the run left for later (Go's `remaining` when it stopped early; review M6). */
+	remaining: number;
+}
+
+/** What leaving asks while an activation runs or its passwords are on screen (review I2). */
+export const ACTIVATION_LEAVE_GUARD =
+	'Members are being activated, or their temporary passwords are not saved yet. If you leave, the passwords cannot be shown again. Leave anyway?';
+
+/** A skipped member nobody can name: never their membership id (review M5). */
+const UNNAMED = 'A member';
+
 /**
- * What the run did, as the ONE shared bulk-result summary: the count activated, each skipped member with why, and how
- * many switched-off members are above what the caller may activate (Go's `not_allowed`: an "all" run leaves them
- * alone and names none). A skipped member is named as the caller already holds them (`nameOf`), else by their
- * membership id.
+ * What the run did, as the ONE shared bulk-result summary: the count activated, each skipped member with why, how many
+ * still wait when the run stopped early, and how many switched-off members are above what the caller may activate
+ * (Go's `not_allowed`: an "all" run leaves them alone and names none). A skipped member is named as Go named them,
+ * else as the caller already holds them (`nameOf`), else "A member".
  */
 export function activationSummary(
-	activated: number,
-	skipped: readonly SkippedUserDto[],
-	notAllowed: number,
+	run: ActivationOutcome,
 	nameOf: (membershipId: string) => string | undefined
 ): TransferSummary {
+	const goNames = new Map(
+		run.skipped.flatMap((s): [string, string][] => (s.name ? [[s.membership_id, s.name]] : []))
+	);
 	const summary = transferSummary(
-		{ assigned: activated, skipped: [...skipped], remaining: 0 },
+		{ assigned: run.activated, skipped: [...run.skipped], remaining: run.remaining },
 		{ one: 'member', other: 'members' },
 		(s) => s.membership_id,
-		(id) => nameOf(id) ?? id,
+		(id) => goNames.get(id) ?? nameOf(id) ?? UNNAMED,
 		{ verb: 'activated', why: SKIP_REASON, fallbackWhy: 'Not activated' }
 	);
-	if (notAllowed <= 0) return summary;
+	if (run.notAllowed <= 0) return summary;
 	const outside =
-		notAllowed === 1
+		run.notAllowed === 1
 			? '1 switched-off member is outside what you may activate'
-			: `${notAllowed} switched-off members are outside what you may activate`;
+			: `${run.notAllowed} switched-off members are outside what you may activate`;
 	return { ...summary, message: `${summary.message}, ${outside}`, variant: 'warning' };
 }

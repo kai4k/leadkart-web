@@ -50,7 +50,8 @@
 		status?: string;
 		sentinelRef?: HTMLElement | null;
 		rootRef?: HTMLElement | null;
-		onOpen: (row: InboxRow) => void;
+		/** A row was opened (its click: a link's may be taken over to open a record as page state). */
+		onOpen: (row: InboxRow, event: MouseEvent) => void;
 		onDismiss: (row: InboxRow) => void;
 		onMarkAllRead: () => void;
 		onMore?: () => void;
@@ -139,7 +140,7 @@
 					<ul class="stack stack-tight">
 						{#each group.rows as row (row.id)}
 							<li>
-								<ListRow href={row.href ?? undefined} onclick={() => onOpen(row)}>
+								<ListRow href={row.href ?? undefined} onclick={(event) => onOpen(row, event)}>
 									{#snippet leading()}
 										<span
 											class="material-clay-sm text-foreground relative inline-grid size-9 place-items-center rounded-full"

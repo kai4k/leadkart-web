@@ -31,7 +31,7 @@
 
 	type Props = {
 		activation: Activation;
-		/** A skipped member's name as the caller already holds it; else the membership id is shown. */
+		/** A skipped member's name as the caller already holds it, where Go sent none; else "A member". */
 		nameOf?: (membershipId: string) => string | undefined;
 		/**
 		 * Where focus goes when the result closes: its opener is gone by then (the sheet closed first, or the
@@ -44,7 +44,15 @@
 	const rows = $derived(activationRows(activation.activated));
 	const issued = $derived(rows.some((r) => r.temporaryPassword));
 	const summary = $derived(
-		activationSummary(rows.length, activation.skipped, activation.notAllowed, nameOf)
+		activationSummary(
+			{
+				activated: rows.length,
+				skipped: activation.skipped,
+				notAllowed: activation.notAllowed,
+				remaining: activation.remaining
+			},
+			nameOf
+		)
 	);
 
 	const columns: DataTableColumn<ActivatedRow>[] = [
@@ -72,7 +80,7 @@
 			<CopyButton value={row.temporaryPassword} label={`Copy ${row.name}'s temporary password`} />
 		</span>
 	{:else}
-		<span class="text-muted-foreground">{KEEPS_SIGN_IN}</span>
+		<span class="text-muted-foreground" data-testid="keeps-sign-in">{KEEPS_SIGN_IN}</span>
 	{/if}
 {/snippet}
 

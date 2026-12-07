@@ -1,12 +1,10 @@
 <script lang="ts">
 	import { Button, Command } from '#lib/components/ui/index.ts';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
 	import { createEnterScope, EnterScopeDialog, PERSON_PANE } from '#lib/features/operator/index.ts';
-	import { paneEntryState } from '#lib/hooks/index.ts';
+	import { gotoPaneEntry } from '#lib/hooks/index.ts';
 	import { searchReady } from '#lib/utils/search-text.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
@@ -62,15 +60,12 @@
 		if (enter.start(tenant)) onOpenChange(false);
 	}
 
-	// A person opens in the People app as HISTORY STATE, never as an id in the URL (rule 10). `goto` is invisible to the
-	// leave guard, so unsaved input is asked about first; declining leaves the palette and the page as they are.
+	// A person opens in the People app as HISTORY STATE, never as an id in the URL (rule 10); unsaved input is asked
+	// about first, and declining leaves the palette and the page as they are (`gotoPaneEntry`).
 	async function openPerson(person: SearchPersonHit) {
-		if (!confirmLeave()) return;
-		onOpenChange(false);
-		// not-a-guard: the person came from a directory search the platform operator is already allowed to run
-		await goto(resolve('/(app)/operator/persons'), {
-			state: paneEntryState(PERSON_PANE, person.id)
-		});
+		await gotoPaneEntry(resolve('/(app)/operator/persons'), PERSON_PANE, person.id, () =>
+			onOpenChange(false)
+		);
 	}
 </script>
 

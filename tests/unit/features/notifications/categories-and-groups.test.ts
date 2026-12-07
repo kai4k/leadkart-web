@@ -135,6 +135,32 @@ describe('the category table', () => {
 		expect(href('work_item', ID)).toBeNull();
 	});
 
+	// owner decision 4 (2026-12-08): a person still in the company signed in to another one; the notice opens that
+	// member in Team as page state, never with the id in the URL (rule 10)
+	it('opens the member who signed in elsewhere in Team, the id as page state only', () => {
+		const n = {
+			...notice(),
+			category: 'member_signed_in_elsewhere',
+			target: { kind: 'team_member', id: ID }
+		} as never;
+		const entry = categoryEntry('member_signed_in_elsewhere');
+		expect(entry.labelKey).toBe('notifications.category.member_signed_in_elsewhere');
+		expect(entry.href(n)).toBe('/settings/users');
+		expect(entry.pane(n)).toEqual({ key: 'member', id: ID });
+		// no pane for anything but a UUID, and none for a kind that is a page or a record with a path
+		for (const id of ['../../x', 'not-a-uuid', undefined])
+			expect(
+				entry.pane({ ...notice(), target: { kind: 'team_member', id } } as never),
+				String(id)
+			).toBeNull();
+		expect(
+			categoryEntry('lead_assigned').pane({
+				...notice(),
+				target: { kind: 'lead', id: ID }
+			} as never)
+		).toBeNull();
+	});
+
 	it('opens nothing for a notice with no target, and nothing for a kind this build does not know', () => {
 		for (const category of ['work_item_assigned', 'work_item_overdue', 'reminder'] as const)
 			expect(

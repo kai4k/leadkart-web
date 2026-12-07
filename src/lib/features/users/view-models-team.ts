@@ -7,6 +7,12 @@ import { isUuid } from '#lib/utils/uuid.ts';
 import type { RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
 import { handoverWaits } from './view-models-handover';
 
+/**
+ * The pane key of a member in Team and the hierarchy: the open member lives in `page.state` under it, never in the URL
+ * (rule 10). A link from elsewhere (an inbox notice) opens a member with `paneEntryState(MEMBER_PANE, id)`.
+ */
+export const MEMBER_PANE = 'member';
+
 /** What the URL holds for the members list (every value a string; `teamListParams` reads them). */
 export type TeamUrlFilters = {
 	status?: string;

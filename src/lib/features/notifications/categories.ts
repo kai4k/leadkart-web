@@ -6,7 +6,9 @@
  * Where a notice opens is Go's structured `target` ({ kind, id? }, INB-C2), mapped to this app's route by
  * `TARGET_LINKS`, the one table of kinds: Go never names this app's routes and the web never parses Go's source keys.
  * A kind with a record carries its id (a UUID, validated: it comes from the wire and is written into a path); a page
- * kind carries none. Never a person, member or company id (CLAUDE.md rule 10): Go sends none.
+ * kind carries none. The one person-like id Go sends is a member's (`team_member`, owner decision 4 of 2026-12-08): it
+ * never goes into a path (CLAUDE.md rule 10); `pane` hands it to Team as page state (`paneEntryState`), and the row
+ * links to the Team list.
  *
  * A category this build has never heard of (Go ships one before the web does) is not an error: `categoryEntry`
  * answers the generic entry, so the notice still reads, with no link. A target kind this build does not know opens
@@ -25,6 +27,7 @@ import {
 	FileText,
 	Inbox,
 	ListTodo,
+	LogIn,
 	Mail,
 	PackageCheck,
 	Receipt,
@@ -34,8 +37,10 @@ import {
 	TriangleAlert,
 	UserCheck,
 	UserPlus,
+	Users,
 	type LucideIcon
 } from '#lib/icons/index.ts';
+import { MEMBER_PANE } from '#lib/features/users/index.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { KnownCategory, NotificationDto } from './schemas.ts';
 
@@ -45,6 +50,14 @@ export interface CategoryEntry {
 	labelKey: string;
 	/** The page the notice opens, or null when this build has no page for it. */
 	href: (n: NotificationDto) => string | null;
+	/** The record the page opens as page state (a member in Team), or null: never in the URL. */
+	pane: (n: NotificationDto) => NoticePane | null;
+}
+
+/** A record a notice opens in a state app's pane (`paneEntryState(key, id)`). */
+export interface NoticePane {
+	key: string;
+	id: string;
 }
 
 type Target = NonNullable<NotificationDto['target']>;
@@ -114,6 +127,8 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		purchase_order: (t) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: recordId(t) }),
 		purchase_bill: (t) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: recordId(t) }),
 		team: () => resolve('/(app)/settings/users'),
+		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
+		team_member: () => resolve('/(app)/settings/users'),
 		// the member's own sign-in email changed, or their request was not approved: Account, under Security (no id)
 		account: () => resolve('/(app)/settings/account/security'),
 		// a sign-in email change waiting for its decider (ADR 0078): a company approver's queue, or LeadKart staff's
@@ -139,11 +154,20 @@ const targetHref = (n: NotificationDto): string | null => {
 	return TARGET_LINKS[t.kind](t, n);
 };
 
+/** The member a `team_member` notice opens in Team, only when Go sent a UUID. */
+const targetPane = (n: NotificationDto): NoticePane | null => {
+	const t = n.target;
+	if (t?.kind !== 'team_member') return null;
+	const id = recordId(t);
+	return id ? { key: MEMBER_PANE, id } : null;
+};
+
 /** Every category opens the page its target names; only the icon and the name differ. */
 const entry = (icon: LucideIcon, labelKey: string): CategoryEntry => ({
 	icon,
 	labelKey,
-	href: targetHref
+	href: targetHref,
+	pane: targetPane
 });
 
 export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
@@ -165,14 +189,17 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	cheque_bounced: entry(Ban, 'notifications.category.cheque_bounced'),
 	purchase_order_overdue: entry(ShoppingBag, 'notifications.category.purchase_order_overdue'),
 	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due'),
-	email_change: entry(Mail, 'notifications.category.email_change')
+	email_change: entry(Mail, 'notifications.category.email_change'),
+	members_imported: entry(Users, 'notifications.category.members_imported'),
+	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */
 const GENERIC: CategoryEntry = {
 	icon: Bell,
 	labelKey: 'notifications.category.other',
-	href: () => null
+	href: () => null,
+	pane: () => null
 };
 
 export function categoryEntry(category: string): CategoryEntry {

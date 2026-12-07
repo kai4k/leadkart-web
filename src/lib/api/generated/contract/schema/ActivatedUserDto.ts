@@ -11,7 +11,7 @@ export const ActivatedUserDto = /*#__PURE__*/ z
 		membership_id: z.string().uuid(),
 		name: z.string(),
 		email: z.string().email(),
-		temporary_password: z.string().optional(),
+		temporary_password: z.string().min(16).optional(),
 		person_existed: z.boolean()
 	})
 	.passthrough();

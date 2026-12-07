@@ -31,6 +31,7 @@ import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { ResolvedPathname } from '$app/types';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
+import { confirmLeave } from './use-leave-guard.svelte';
 import { URL_TAB_PARAM } from './use-url-tab.svelte';
 
 /** What `page.state.pane` holds (declared on `App.PageState` in `src/app.d.ts`). */
@@ -78,6 +79,42 @@ export interface PathPane {
  */
 export function paneEntryState(key: string, id: string): App.PageState {
 	return { pane: { key, id, depth: 0 } };
+}
+
+/**
+ * Open a record of a STATE app from elsewhere (the command palette's person hit, an inbox notice about a member): to
+ * `path` with the record as `paneEntryState(key, id)`, never its id in the URL. `goto` is invisible to the leave
+ * guard, so unsaved input is asked about first (`confirmLeave`); declining stays put and answers false. `onGo` runs
+ * once the user has agreed, before the navigation (a palette closes itself).
+ */
+export async function gotoPaneEntry(
+	path: ResolvedPathname,
+	key: string,
+	id: string,
+	onGo?: () => void
+): Promise<boolean> {
+	if (!confirmLeave()) return false;
+	onGo?.();
+	// not-a-guard: the record was offered by a read the caller may already make
+	await goto(path, { state: paneEntryState(key, id) });
+	return true;
+}
+
+/**
+ * The click of a real link to a state app's list (`<a href={path}>`) that opens one record there: a plain click goes
+ * through [gotoPaneEntry]; a modified click is the browser's (a new tab opens the list, since the record travels in
+ * history state only).
+ */
+export function paneEntryClick(
+	path: ResolvedPathname,
+	key: string,
+	id: string
+): (event: MouseEvent) => void {
+	return (event) => {
+		if (!plainClick(event)) return;
+		event.preventDefault();
+		void gotoPaneEntry(path, key, id);
+	};
 }
 
 /** The params the open record owns, never the list: its tab (`useUrlTab`). */

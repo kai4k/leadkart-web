@@ -81,7 +81,9 @@ export { createDraft, type Draft } from './use-draft.svelte';
 
 export {
 	createPaneSelection,
+	gotoPaneEntry,
 	listQuery,
+	paneEntryClick,
 	paneEntryState,
 	type PaneSelection,
 	type PaneState,

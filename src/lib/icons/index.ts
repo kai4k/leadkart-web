@@ -77,6 +77,7 @@ export {
 	ListTodo,
 	Loader2,
 	Lock,
+	LogIn,
 	LogOut,
 	Menu,
 	Minus,

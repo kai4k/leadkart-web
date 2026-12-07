@@ -102,6 +102,13 @@ export interface paths {
 				 *     `POST /api/v1/auth/login/companies` lists what the token still offers. Answered only
 				 *     after the password was verified, like the codes above: a wrong password never
 				 *     reveals a company. A person Active in one such company signs straight in (`200`).
+				 *
+				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT but the
+				 *     person has no Active membership and at least one switched-off (Inactive) one: their
+				 *     company switched their sign-in off. Answered only after the password was verified,
+				 *     like the codes above; the attempt is not counted and clears the count (a lockout still
+				 *     answers `423`). The web says their sign-in is switched off and to ask their company's
+				 *     admin. A person who only left companies stays `401 invalid_credentials`.
 				 *     The three extensions are on `ErrorResponse` (every error answer references it);
 				 *     `CompanyChoiceRequiredProblem` is the same body with them required.
 				 */
@@ -361,7 +368,7 @@ export interface paths {
 		 *     The new session keeps the device label of the session switched from (a switch is the same
 		 *     device); a refresh token of a session a switch ended answers `401 refresh_rejected` with
 		 *     `reason: session_replaced`. A switch to the company the session is already in is refused
-		 *     before anything is spent (`422 already_current`).
+		 *     before anything is spent (`422 validation_failed` with `errors.membership_id: ["already_current"]`).
 		 *
 		 *     Limited per PERSON with the company-choice budget
 		 *     (`LEADKART_RATE_LIMIT__COMPANY_CHOICE__*`), on top of the global limiter (keyed by
@@ -1044,7 +1051,8 @@ export interface paths {
 		 *     set consults, ADR 0068 D13 addendum: `Welcome@123`, `Pharma@123`, `P@ssw0rd1!`, a run
 		 *     such as `Abcdefg1!`) is `422 password_breached`. Nothing is created on either.
 		 *
-		 *     When `admin_email` belongs to an existing person active in no company, that person
+		 *     When `admin_email` belongs to an existing person current in no other company (Active or
+		 *     switched off; owner decision 2 of 2026-12-08), that person
 		 *     becomes the owner and `admin_password` REPLACES their credential (ADR 0078, re-review
 		 *     OOS-1), as `POST /api/v1/users` does for a returning person: must change it at the next
 		 *     sign-in, it expires after `identity.temporary_password_ttl`, any pending temporary password
@@ -1096,7 +1104,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
-				/** @description `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); nothing was created */
+				/** @description `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); `staff_email` — `admin_email` belongs to LeadKart staff (a current member of the platform tenant), which a company never attaches (owner decision 3 of 2026-12-08); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -2437,6 +2445,8 @@ export interface paths {
 					manager?: 'none' | 'left';
 					/** @description Only the holders of this role (a role id). */
 					role?: string;
+					/** @description Only the members one bulk import created (the `import_id` its chunks carried); a value that is not a UUID is 400 `invalid_filter`. Inactive members are listed with `status=inactive` (an import creates them switched off). */
+					import_id?: string;
 					/** @description C3-2, the directory search: members whose first and last name, email, designation or department CONTAINS this text, ignoring case (a `%` or `_` typed is a character, not a wildcard). 2 to 100 characters after trim (400 `search_query_too_short` / `search_query_too_long`). Combines with `status`, `reports_to`, `manager`, `role` and the keyset: `has_more` and `next_cursor` describe the narrowed list, `status_counts` stay the whole company's. The search is a filter over the company's own members (Postgres cannot serve a LIKE or trigram operator from an index behind row-level security: those operators are not leakproof), so its cost is bounded by the company's member count, with the person read by primary key. */
 					q?: string;
 				};
@@ -2550,7 +2560,7 @@ export interface paths {
 		 *     created on a violation.
 		 *
 		 *     **A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-		 *     person active in no company, the new membership attaches that person and the password in
+		 *     person current in no other company (Active or switched off), or one with no login yet, the new membership attaches that person and the password in
 		 *     this request REPLACES their credential, in the same transaction: they must change it at the
 		 *     next sign-in (`must_change_password`), it expires after `identity.temporary_password_ttl`
 		 *     (24 hours by default; then `403 temporary_password_expired`), any pending temporary password
@@ -2560,10 +2570,13 @@ export interface paths {
 		 *     credential is refused to an impersonation session (`403 impersonation_not_allowed`;
 		 *     re-review 2 RR2-M1); adding a brand-new person is not.
 		 *
-		 *     **A person active in another company (ADR 0079)** joins with the login they have: the
+		 *     **A person current (Active or switched off) in another company (ADR 0079, owner decision 2 of 2026-12-08)** who holds a login joins with it: the
 		 *     password in this request is not set, nothing of their credential or sessions changes, and
 		 *     the answer carries `person_existed: true`. They switch between their companies with
-		 *     `POST /api/v1/auth/company-switches`.
+		 *     `POST /api/v1/auth/company-switches`. Adding them is never refused for being current
+		 *     elsewhere (owner decision 1): marking them as left is the other company's job, and it is told
+		 *     when they sign in here (`member_signed_in_elsewhere`). An address of LeadKart staff (a current
+		 *     member of the platform tenant) is never added by a company: `409 staff_email`.
 		 *
 		 *     Every initial password, a brand-new person's too, must be changed at the first sign-in and
 		 *     expires after `identity.temporary_password_ttl` (24 hours by default; then
@@ -2696,7 +2709,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); nothing was created */
+				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); `staff_email` — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart's own tenant adds its staff as ever); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -3908,7 +3921,7 @@ export interface paths {
 		 *     (`identity.person_initial_password_issued.v1`, naming the company, the membership and the
 		 *     person who issued it).
 		 *
-		 *     A person active in another company (ADR 0079) keeps their login: the member is active again
+		 *     A person current (Active or switched off) in another company who holds a login (ADR 0079, owner decision 2) keeps it: the member is active again
 		 *     with `person_existed: true` and no `temporary_password`; nothing of their credential or
 		 *     sessions changes.
 		 *
@@ -3922,7 +3935,7 @@ export interface paths {
 		 *     `platform.users.manage` (an owner also needs `platform.tenants.ownership`,
 		 *     `ownership_authority_required`), and only a super user for a member of the platform
 		 *     tenant. An impersonation session is refused (`impersonation_not_allowed`). Limited on the
-		 *     reset's budget per ACTING person (1 every 5 minutes, burst 5, by default): `429` with
+		 *     reset's budget per ACTING person (2 a minute, burst 20, by default): `429` with
 		 *     `Retry-After`.
 		 */
 		post: {
@@ -4086,17 +4099,17 @@ export interface paths {
 		 *     `all_inactive` the members the caller may not activate are counted in `not_allowed` instead, never in
 		 *     `remaining`, so a client looping until `remaining` is 0 always ends.
 		 *
-		 *     The credential (ADR 0078, 0079): a person active in no other company gets a fresh random temporary password,
+		 *     The credential (ADR 0078, 0079): a person current in no other company (Active or switched off), or with no login yet, gets a fresh random temporary password,
 		 *     whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
 		 *     `temporary_password` (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
 		 *     ignored on this route), must be changed at the next sign-in, expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default), and the person's refresh sessions end. A person active in another company keeps their
-		 *     login: `person_existed: true`, no `temporary_password`, nothing of their credential or sessions changes. Each
+		 *     (24 hours by default), and the person's refresh sessions end. A person current (Active or switched off) in another company who
+		 *     holds a login keeps it (owner decision 2 of 2026-12-08): `person_existed: true`, no `temporary_password`, nothing of their credential or sessions changes. Each
 		 *     activated member carries `name` and `email`, so the answer alone names everyone it activated.
 		 *
 		 *     All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
-		 *     ACTING person (`rate_limit.user_activation`, one attempt a call however many members it activates; 1 a minute,
-		 *     burst 20, by default): `429` with `Retry-After`. Hashing waits on the Argon2 gate: `503 service_busy`.
+		 *     ACTING person (`rate_limit.user_activation`, one attempt a call however many members it activates; 5 a minute,
+		 *     burst 40, by default): `429` with `Retry-After`. Hashing waits on the Argon2 gate: `503 service_busy`.
 		 */
 		post: {
 			parameters: {
@@ -4232,6 +4245,211 @@ export interface paths {
 				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
 				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/users/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import team members in chunks (dry run, then an all-or-nothing commit)
+		 * @description Bulk import plan 2026-12-07. The browser parses the file and sends it in chunks of 1 to 500 rows, each under
+		 *     the 1 MiB body limit, first as a dry run (`dry_run: true`: the verdict of every row, nothing written, always
+		 *     200) and then for real. The body is exactly one JSON chunk: an unknown member anywhere, rows included, is
+		 *     400 `import_request_invalid`, as is a missing `import_id` (a UUID the browser mints once per import and sends on
+		 *     every chunk), a blank or over-255-character `file_name`, or zero or more than 500 `rows` (the failing request
+		 *     fields are named in `errors`). A body over 1 MiB is 413 `import_chunk_too_large`.
+		 *
+		 *     Each row is judged by the rules of one added member (`POST /users`): `first_name` and `last_name` (valid
+		 *     names), `email` (an address, once in the import), `role_ids` (at least one, roles of the company the caller may
+		 *     assign) and an optional manager, `manager_email` (a row of this chunk or a member of the company who is Active or
+		 *     switched off, never one who left; a cycle, the member themself or a tree deeper than 64 levels is refused).
+		 *     `manager_in_import: true` says the manager is a row of the same import in another chunk: a dry run accepts the
+		 *     address on its word, a commit ignores the flag (that chunk committed first, so the manager is a member by
+		 *     then, or the row fails). Managers are created before their reports inside a chunk.
+		 *
+		 *     Imported members are created switched off (`status: inactive`), their person without a credential: activation
+		 *     (`POST /users/activations`) issues the temporary password. An email already a member of THIS company, in any
+		 *     status, is `already_member`; the email of a person in another company is no clash: they join with the login they
+		 *     have there (existing names kept, credential untouched), and a commit answers the warning `person_existed` when
+		 *     that person holds a login and is current (Active or switched off) in another company. A dry run never answers `person_existed` (it would let a file probe
+		 *     which addresses are people), and judges every person the company does not hold as a fresh one.
+		 *
+		 *     A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
+		 *     history and one `identity.members_imported.v1` event), or nothing is written and the answer is 422
+		 *     `import_chunk_refused` carrying the per-row `results`. A commit the company changed under (the same email added
+		 *     by hand between the dry run and the commit) is 409 `import_conflict`, nothing written; check the file again.
+		 *
+		 *     `X-Command-Id` is required on a commit: without it the answer is 400 `import_command_id_required`
+		 *     (`errors: {"X-Command-Id": ["required"]}`), nothing judged or written; a dry run may omit it. It makes a chunk
+		 *     retried after a lost answer replay the stored 200 (`X-Idempotent-Replay: true`), nothing created twice, and a
+		 *     refused chunk retried under it count once in the import log. A body over 1 MiB is 413 `import_chunk_too_large`
+		 *     with or without the header. Every chunk, dry run or commit, spends one token of the COMPANY's bulk import budget
+		 *     (`rate_limit.bulk_import`, every bulk route together; 30 a minute, burst 60, by default): 429
+		 *     `import_rate_limited` with `Retry-After`.
+		 *
+		 *     Row fields and codes (`results[].errors` maps a row field to its codes): any field `required`, `too_long`,
+		 *     `invalid` (a name or address that is not valid; `manager_email` too); `email`: `duplicate_in_import`,
+		 *     `already_member`, `staff_email` (an address of LeadKart staff, never imported by a company; owner decision 3
+		 *     of 2026-12-08, dry run included); `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`:
+		 *     `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`,
+		 *     `manager_row_invalid` (the manager's own row fails). `warnings`: `person_existed`.
+		 *
+		 *     Admin tier only (Company Owner, Administrator, Office Administrator, through `tenant.admin`):
+		 *     `identity.users.import` cannot be held, requested or conferred below it (`admin_tier_required`, 403). LeadKart
+		 *     staff import into a company from inside its operator scope with `platform.users.create` or
+		 *     `platform.users.manage` (`X-Tenant-Id` and `X-Tenant-Scope-Reason`; `400 tenant_scope_reason_required` without
+		 *     the reason); the new members then record no creator, and the operator is named in the history.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
+					 *     without it, 400 `import_command_id_required`. A dry run may omit it. Reuse the id only to retry the same
+					 *     attempt; mint a new one for the next chunk.
+					 */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportUsersRequest'];
+				};
+			};
+			responses: {
+				/** @description The verdict of every row, in row order; on a commit each created row carries its membership `id` */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkImportAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name` or `rows`), `import_command_id_required` (a commit without `X-Command-Id`; `errors` names the header) or `tenant_scope_reason_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `identity.users.import`) or `admin_tier_required` (below the Administrator tier), `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB (with or without `X-Command-Id`); send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_refused`: a commit with at least one failing row; nothing was written. The body is an ErrorResponse that also carries the verdict of every row (`results`, see `ImportChunkRefusedProblem`; every 4xx names ErrorResponse by `$ref`, so the extra member is documented there). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
 			};
 		};
 		delete?: never;
@@ -4780,7 +4998,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `manager_not_eligible` — the manager is not an active member of this tenant more senior than the member, or the link would close a reporting cycle; `reason_too_long` / `reason_invalid_characters`; otherwise validation (`user_invalid`) */
+				/** @description `manager_not_eligible` — the manager is not a member of this tenant still with the company (active or switched off) more senior than the member, or the link would close a reporting cycle; `reason_too_long` / `reason_invalid_characters`; otherwise validation (`user_invalid`) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -4932,12 +5150,13 @@ export interface paths {
 		 *     (`self_modification_forbidden`), and strictly outranks the target (`insufficient_rank`). A
 		 *     company owner's or a super-admin member's sign-in is LeadKart staff's
 		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`),
-		 *     and so is that of a person ACTIVE in another company too (`not_allowed_cross_company`).
+		 *     and so is that of a person CURRENT (Active or switched off) in another company too
+		 *     (`not_allowed_cross_company`; owner decision 2 of 2026-12-08: a shared login is the person's or staff's).
 		 *     An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
 		 *     `X-Tenant-Id` (`tenant_scope_not_supported`). The target must be an active member
 		 *     (`user_inactive`).
 		 *
-		 *     Limited per ACTING person (1 every 5 minutes, burst 5, by default): `429` with `Retry-After`.
+		 *     Limited per ACTING person (2 a minute, burst 20, by default): `429` with `Retry-After`.
 		 */
 		post: {
 			parameters: {
@@ -5043,7 +5262,7 @@ export interface paths {
 				 * @description `forbidden` (no `identity.users.update`, or not a valid acting member), `admin_tier_required`
 				 *     (below the Administrator tier), `insufficient_rank`, `self_modification_forbidden`,
 				 *     `staff_authority_required` (an owner's or a super-admin member's sign-in),
-				 *     `not_allowed_cross_company` (the person is active in another company too),
+				 *     `not_allowed_cross_company` (the person is current, Active or switched off, in another company too),
 				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -5094,8 +5313,8 @@ export interface paths {
 		 *     Decided like the password reset (Administrator tier, same company, `identity.users.update`,
 		 *     strictly outranks, never self, never an impersonation session or a foreign `X-Tenant-Id`; an
 		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`;
-		 *     a person active in another company too: `not_allowed_cross_company`). Limited per ACTING
-		 *     person (`rate_limit.email_change`, 1 a minute, burst 5, by default): `429` with `Retry-After`.
+		 *     a person current, Active or switched off, in another company too: `not_allowed_cross_company`). Limited per ACTING
+		 *     person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429` with `Retry-After`.
 		 */
 		put: {
 			parameters: {
@@ -5267,7 +5486,7 @@ export interface paths {
 		 *     lock. `{userId}` may be active or inactive.
 		 *
 		 *     `manager_id` is the member the reports move under; omitted, it is the leaver's effective manager (the nearest
-		 *     ACTIVE member above them, else the company's Company Owner). The new manager must be an active member other than
+		 *     ACTIVE member above them, else the company's Company Owner). The new manager must be a member still with the company (active or switched off, never one who has left) other than
 		 *     `{userId}` (else the whole call is `422 manager_not_eligible` and nothing moves). Each direct report is then decided
 		 *     exactly as a single `PUT /users/{userId}/manager` would be: the caller must outrank the report, the new manager must be
 		 *     strictly more senior than the report, no cycle, no tree deeper than 64 levels, and no authority over the departed
@@ -5398,7 +5617,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `reason_required` (422 like every bulk transfer, ADR 0076 W2); `manager_not_eligible` — the new manager is unknown, inactive, or the leaver; or nobody active is above the leaver and the company has no active Company Owner; `reason_too_long` (over 500 characters) / `reason_invalid_characters`. Each moved report appends a reporting-line history row with the `reason` and one shared `batch_id`. */
+				/** @description `reason_required` (422 like every bulk transfer, ADR 0076 W2); `manager_not_eligible` — the new manager is unknown, has left, or is the leaver; or nobody active is above the leaver and the company has no active Company Owner; `reason_too_long` (over 500 characters) / `reason_invalid_characters`. Each moved report appends a reporting-line history row with the `reason` and one shared `batch_id`. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -9031,7 +9250,7 @@ export interface paths {
 		 *     `impersonation_not_allowed`) and never under a foreign `X-Tenant-Id`. The deciders are told
 		 *     in their inbox (category `approval_requested`).
 		 *
-		 *     Limited per ACTING person (`rate_limit.email_change`, 1 a minute, burst 5, by default): `429`
+		 *     Limited per ACTING person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429`
 		 *     with `Retry-After`. The whole request is validated (reason, same address) before the address
 		 *     is looked up, so an invalid request never answers `email_taken`. The new address must be
 		 *     free (409 `email_taken`) and differ from the current one (422 `email_same`). One pending request per person: a pending one of the caller in this company is
@@ -24767,7 +24986,9 @@ export interface paths {
 						| 'cheque_bounced'
 						| 'purchase_order_overdue'
 						| 'purchase_bill_due'
-						| 'email_change';
+						| 'email_change'
+						| 'members_imported'
+						| 'member_signed_in_elsewhere';
 				};
 				header?: never;
 				path?: never;
@@ -33160,6 +33381,274 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/imports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List the company's past imports of one kind
+		 * @description The import log (bulk import plan 2026-12-07, ADR 0080): one line per import of the company, newest first,
+		 *     keyset-paginated (`cursor`, `page_size`) on the start time. A line is written only by the chunk events of the
+		 *     module that owns the kind: a committed chunk adds the records it created (`created_count`), a refused chunk adds
+		 *     the rows that failed (`failed_count`) and stops the import, the last committed chunk finishes it; a commit after
+		 *     a refusal ("Re-check and continue") runs it again. Each chunk counts once, a refused chunk retried under the
+		 *     same `X-Command-Id` included. A `running` import no chunk has reached for 30 minutes reads `stopped` (the tab
+		 *     that drove it is gone). Lines are never deleted.
+		 *
+		 *     `kind` is required (400 `invalid_filter` without it or for a value outside `ImportKind`); a kind whose import is
+		 *     not built yet is 400 `import_kind_unavailable`; reading a kind needs that kind's import permission (today
+		 *     `users`: `identity.users.import`), else 403 `forbidden`. The route admits a caller holding the import permission
+		 *     of any kind. LeadKart staff read a company's log inside its operator scope (`X-Tenant-Id`) through the platform
+		 *     equivalents (`platform.users.create`, `platform.users.manage`).
+		 *
+		 *     An import LeadKart staff ran reads `by_support: true` with no `actor_membership_id`; `operator_person_id` (the
+		 *     staff person) is answered to a platform operator only, never to the company (ADR 0076).
+		 */
+		get: {
+			parameters: {
+				query: {
+					kind: components['schemas']['ImportKind'];
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of the company's imports of the kind, newest first */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListImportsResponse'];
+					};
+				};
+				/** @description `invalid_filter` (`kind` missing or not an import kind), `import_kind_unavailable` (that kind's import is not built yet), `invalid_cursor`, `invalid_page_size` (not a positive integer) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `forbidden`: the caller may not read imports of that kind */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/{importId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read one import of the company
+		 * @description One line of the import log (see `GET /imports`). Another company's import, and an import of a kind the caller
+		 *     may not read, are both 404 `import_not_found`: neither is the caller's to see.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					importId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The import */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ImportLogEntry'];
+					};
+				};
+				/** @description `invalid_import_id`: `importId` is not a UUID */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -33446,6 +33935,57 @@ export interface components {
 			/** Format: date-time */
 			changed_at: string;
 		};
+		/**
+		 * @description What an import creates (the closed list of bulk import kinds).
+		 * @enum {string}
+		 */
+		ImportKind: 'suppliers' | 'products' | 'users' | 'leads' | 'customer_accounts';
+		/**
+		 * @description `running` until the last chunk commits (`done`); `stopped` after a refused chunk, or when no chunk reached a running import for 30 minutes.
+		 * @enum {string}
+		 */
+		ImportStatus: 'running' | 'done' | 'stopped';
+		ImportLogEntry: {
+			/**
+			 * Format: uuid
+			 * @description The import id the browser minted (the `import_id` of every chunk; `GET /users?import_id=` lists what it created).
+			 */
+			id: string;
+			kind: components['schemas']['ImportKind'];
+			file_name: string;
+			/**
+			 * Format: uuid
+			 * @description The member of the company who ran it; absent when LeadKart staff did.
+			 */
+			actor_membership_id?: string;
+			/** @description True when LeadKart staff ran it inside the operator scope. */
+			by_support: boolean;
+			/**
+			 * Format: uuid
+			 * @description The LeadKart staff person who ran it; answered to a platform operator only, never to the company (ADR 0076).
+			 */
+			operator_person_id?: string;
+			/**
+			 * Format: date-time
+			 * @description The earliest chunk recorded.
+			 */
+			started_at: string;
+			/**
+			 * Format: date-time
+			 * @description The newest chunk recorded.
+			 */
+			updated_at: string;
+			/** @description Records the committed chunks created. */
+			created_count: number;
+			/** @description Rows the refused chunks failed (each refused chunk once). */
+			failed_count: number;
+			status: components['schemas']['ImportStatus'];
+		};
+		ListImportsResponse: {
+			imports: components['schemas']['ImportLogEntry'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
 		ListCompanySettingsHistoryResponse: {
 			items: components['schemas']['CompanySettingsHistoryEntry'][];
 			has_more: boolean;
@@ -33627,7 +34167,10 @@ export interface components {
 		 *     logged or replayed); the person must change it at the next sign-in.
 		 */
 		TemporaryPasswordResponse: {
-			/** Format: password */
+			/**
+			 * Format: password
+			 * @description Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078)
+			 */
 			temporary_password: string;
 			/** @description Always true. */
 			must_change_password: boolean;
@@ -33635,10 +34178,13 @@ export interface components {
 		/**
 		 * @description A reactivation (ADR 0078, 0079). `temporary_password` is shown ONCE (never stored in clear,
 		 *     logged or replayed) and must be changed at the next sign-in; it is absent when
-		 *     `person_existed`: the person is active in another company and keeps their login.
+		 *     `person_existed`: the person holds a login and is current (Active or switched off) in another company, and keeps it.
 		 */
 		ReactivateUserResponse: {
-			/** Format: password */
+			/**
+			 * Format: password
+			 * @description Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078)
+			 */
 			temporary_password?: string;
 			person_existed: boolean;
 		};
@@ -33771,7 +34317,7 @@ export interface components {
 			 * @description ADR 0079. Every company the person may sign in to now (an Active membership in a company whose
 			 *     members may sign in), the current one included, in name order (case-insensitive): the choices
 			 *     of `POST /api/v1/auth/company-switches` (the current one, whose `membership_id` is the
-			 *     capabilities' own, is refused there as `already_current`). Read fresh, never cached.
+			 *     capabilities' own, is refused there: `422 validation_failed`, `errors.membership_id: ["already_current"]`). Read fresh, never cached.
 			 *     Always `[]` for an impersonation session, and `[]` when the list cannot be read (the
 			 *     failure is logged).
 			 */
@@ -33859,7 +34405,7 @@ export interface components {
 			person_id: string;
 			/** Format: uuid */
 			membership_id: string;
-			/** @description The owner is a person active in another company, who owns the new company with the login they have; `admin_password` was not set (ADR 0079). */
+			/** @description The owner is a person current (Active or switched off) in another company who holds a login, and owns the new company with it; `admin_password` was not set (ADR 0079). */
 			person_existed: boolean;
 		};
 		TenantDto: {
@@ -34099,7 +34645,7 @@ export interface components {
 		 *     gets `201` with only `{ "id": "<membership id>" }`.
 		 */
 		CreateUserResponse: components['schemas']['UserDto'] & {
-			/** @description The person is active in another company and keeps their login; the request's password was not set (ADR 0079) */
+			/** @description The person holds a login and is current (Active or switched off) in another company, and keeps it; the request's password was not set (ADR 0079, owner decision 2 of 2026-12-08) */
 			person_existed: boolean;
 		};
 		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
@@ -34114,6 +34660,55 @@ export interface components {
 		SwitchOffUserRequest: {
 			/** @description Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
 			reason: string;
+		};
+		BulkImportUsersRequest: {
+			/** @description Verdicts only: nothing is written and the answer is always 200. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Minted by the browser once per import, the same on every chunk.
+			 */
+			import_id: string;
+			/** @description The file the rows came from (trimmed; no control or invisible characters). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			rows: components['schemas']['BulkImportUserRow'][];
+		};
+		BulkImportUserRow: {
+			first_name: string;
+			last_name: string;
+			/** @description A sign-in address; once in the import, not already a member of the company. */
+			email: string;
+			/** @description At least one role of the company the caller may assign. */
+			role_ids: string[];
+			/** @description The manager's address: a row of this chunk, or a member of the company; empty for none. */
+			manager_email?: string;
+			/** @description The manager is a row of the same import in another chunk. */
+			manager_in_import?: boolean;
+		};
+		BulkImportAnswer: {
+			results: components['schemas']['BulkImportRowResult'][];
+		};
+		BulkImportRowResult: {
+			/** @description The row's place in the chunk's `rows`, from 0. */
+			index: number;
+			ok: boolean;
+			/**
+			 * Format: uuid
+			 * @description The created record's id (a committed chunk only).
+			 */
+			id?: string;
+			/** @description Row field to its codes, in the order they were found. */
+			errors?: {
+				[key: string]: string[];
+			};
+			/** @description `person_existed` (a commit only). */
+			warnings?: string[];
+		};
+		/** @description The 422 of a refused commit; an ErrorResponse that also carries the verdict of every row. */
+		ImportChunkRefusedProblem: components['schemas']['ErrorResponse'] & {
+			results: components['schemas']['BulkImportRowResult'][];
 		};
 		/** @description Exactly one of `membership_ids` or `all_inactive`. */
 		ActivateUsersRequest: {
@@ -34139,14 +34734,21 @@ export interface components {
 			name: string;
 			/** Format: email */
 			email: string;
-			/** @description Shown once; absent when `person_existed`. Must be changed at the next sign-in */
+			/** @description Shown once; absent when `person_existed`. Must be changed at the next sign-in. Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078) */
 			temporary_password?: string;
-			/** @description The person is active in another company and keeps their login */
+			/** @description The person holds a login and is current (Active or switched off) in another company, and keeps it */
 			person_existed: boolean;
 		};
 		SkippedUserDto: {
 			/** Format: uuid */
 			membership_id: string;
+			/** @description The person's first and last name; absent only for `not_found` (review M5) */
+			name?: string;
+			/**
+			 * Format: email
+			 * @description The person's sign-in email; absent only for `not_found`
+			 */
+			email?: string;
 			/** @enum {string} */
 			code: 'not_inactive' | 'left' | 'not_found' | 'insufficient_rank' | 'forbidden' | 'changed';
 		};
@@ -37426,7 +38028,9 @@ export interface components {
 				| 'cheque_bounced'
 				| 'purchase_order_overdue'
 				| 'purchase_bill_due'
-				| 'email_change';
+				| 'email_change'
+				| 'members_imported'
+				| 'member_signed_in_elsewhere';
 			title: string;
 			body?: string;
 			/** @enum {string} */
@@ -37439,11 +38043,14 @@ export interface components {
 			/**
 			 * @description INB-C2: the record or page the notification is about, so the web maps `kind` to its own route and never
 			 *     parses `source_entity_id` (several carry a date or a tier for the dedup window). `id` is the record's id
-			 *     (a UUID) and is present only for a record whose id may stand in a URL; the page-only kinds (`leads`,
+			 *     (a UUID) and is present for a record whose id may stand in a URL (and for `team_member`, below); the page-only kinds (`leads`,
 			 *     `tasks`, `targets`, `team`, `permission_requests`, `account`: the member's own sign-in email and
 			 *     email-change requests, ADR 0078) and anything that would name a person or a member carry
 			 *     none. `email_change_request` (a request waiting for a company approver) and
 			 *     `staff_email_change_request` (one waiting for LeadKart staff) carry the request's id.
+			 *     `team_member` (a person still in this company who signed in to another one, category
+			 *     `member_signed_in_elsewhere`, owner decision 4 of 2026-12-08) carries the member's membership id:
+			 *     the one member id sent, which the web opens as page state in Team and never writes into a URL.
 			 *     Absent for a notice with no page (a manual one, or a source this list does not know yet).
 			 */
 			target?: {
@@ -37468,7 +38075,8 @@ export interface components {
 					| 'permission_requests'
 					| 'account'
 					| 'email_change_request'
-					| 'staff_email_change_request';
+					| 'staff_email_change_request'
+					| 'team_member';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -38750,17 +39358,20 @@ export interface components {
 		};
 		/**
 		 * @description Rate limit exceeded; `Retry-After` carries the whole seconds to wait (rounded up).
-		 *     EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-		 *     runs in front of the whole API, and its key map is capped (a new client is refused while
-		 *     the cap is full). The bucket is the client address (the end client the BFF forwards in
-		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Tenant
+		 *     EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+		 *     key map is capped (a new client is refused while the cap is full). A signed-in request is
+		 *     counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+		 *     so normal use never meets it), and one client address holding many member tokens meets a
+		 *     ceiling of ten members' worth. An anonymous request is counted per client address (10
+		 *     requests/s, burst 60): the end client the BFF forwards in `X-Forwarded-For`, never the BFF;
+		 *     IPv6 clients share a bucket per /64. Tenant
 		 *     registration also carries its own tighter per-client limit. The anonymous credential
 		 *     operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 		 *     refresh per SESSION, and the company choice (`/auth/login/companies`, `/auth/login/company`,
 		 *     ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 		 *     them (see those operations). change-password is limited per PERSON too (5 per minute,
 		 *     burst 5, whichever address the requests come from), and an admin's password reset per
-		 *     ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+		 *     ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		 */
 		TooManyRequests: {
 			headers: {

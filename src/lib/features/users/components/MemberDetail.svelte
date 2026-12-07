@@ -46,6 +46,7 @@
 		userDetailQuery
 	} from '../queries';
 	import type { Activation } from '../activation.svelte.ts';
+	import { useActivationLeaveGuard } from '../activation-guard.svelte.ts';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
@@ -99,6 +100,8 @@
 	// a switched-off member is brought back as an activation of one (ADR 0079): the result shows the password once
 	const activateMutation = activateMembersMutation();
 	let activation = $state.raw<Activation | null>(null);
+	// leaving mid-run, or with the password on screen not yet saved, asks first (review I2)
+	useActivationLeaveGuard(() => activation);
 	// the chunk's promise is kept before anything is awaited, so a second click while it loads waits on the same one
 	// activation (whose run refuses a second start) instead of making its own (review I-2)
 	let pending = $state.raw<Promise<Activation> | null>(null);

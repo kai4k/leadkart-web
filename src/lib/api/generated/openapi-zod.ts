@@ -65,6 +65,10 @@ import { ActivateUsersRequest } from './contract/schema/ActivateUsersRequest';
 import { ActivatedUserDto } from './contract/schema/ActivatedUserDto';
 import { SkippedUserDto } from './contract/schema/SkippedUserDto';
 import { ActivateUsersResponse } from './contract/schema/ActivateUsersResponse';
+import { BulkImportUserRow } from './contract/schema/BulkImportUserRow';
+import { BulkImportUsersRequest } from './contract/schema/BulkImportUsersRequest';
+import { BulkImportRowResult } from './contract/schema/BulkImportRowResult';
+import { BulkImportAnswer } from './contract/schema/BulkImportAnswer';
 import { AssignUserRoleRequest } from './contract/schema/AssignUserRoleRequest';
 import { ReplaceUserPermissionOverridesRequest } from './contract/schema/ReplaceUserPermissionOverridesRequest';
 import { AssignUserManagerRequest } from './contract/schema/AssignUserManagerRequest';
@@ -350,7 +354,12 @@ import { PurchaseChallanReceipt } from './contract/schema/PurchaseChallanReceipt
 import { PurchaseChallan } from './contract/schema/PurchaseChallan';
 import { PurchaseChallanReceiptRequest } from './contract/schema/PurchaseChallanReceiptRequest';
 import { PurchaseSummary } from './contract/schema/PurchaseSummary';
+import { ImportKind } from './contract/schema/ImportKind';
+import { ImportStatus } from './contract/schema/ImportStatus';
+import { ImportLogEntry } from './contract/schema/ImportLogEntry';
+import { ListImportsResponse } from './contract/schema/ListImportsResponse';
 import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceRequiredProblem';
+import { ImportChunkRefusedProblem } from './contract/schema/ImportChunkRefusedProblem';
 
 export {
 	LoginRequest,
@@ -411,6 +420,10 @@ export {
 	ActivatedUserDto,
 	SkippedUserDto,
 	ActivateUsersResponse,
+	BulkImportUserRow,
+	BulkImportUsersRequest,
+	BulkImportRowResult,
+	BulkImportAnswer,
 	AssignUserRoleRequest,
 	ReplaceUserPermissionOverridesRequest,
 	AssignUserManagerRequest,
@@ -696,7 +709,12 @@ export {
 	PurchaseChallan,
 	PurchaseChallanReceiptRequest,
 	PurchaseSummary,
-	CompanyChoiceRequiredProblem
+	ImportKind,
+	ImportStatus,
+	ImportLogEntry,
+	ListImportsResponse,
+	CompanyChoiceRequiredProblem,
+	ImportChunkRefusedProblem
 };
 
 export const schemas = {
@@ -758,6 +776,10 @@ export const schemas = {
 	ActivatedUserDto,
 	SkippedUserDto,
 	ActivateUsersResponse,
+	BulkImportUserRow,
+	BulkImportUsersRequest,
+	BulkImportRowResult,
+	BulkImportAnswer,
 	AssignUserRoleRequest,
 	ReplaceUserPermissionOverridesRequest,
 	AssignUserManagerRequest,
@@ -1043,7 +1065,12 @@ export const schemas = {
 	PurchaseChallan,
 	PurchaseChallanReceiptRequest,
 	PurchaseSummary,
-	CompanyChoiceRequiredProblem
+	ImportKind,
+	ImportStatus,
+	ImportLogEntry,
+	ListImportsResponse,
+	CompanyChoiceRequiredProblem,
+	ImportChunkRefusedProblem
 };
 
 /** One operation in api/openapi.yaml. `path` uses `:param` segments; `response` is the main 2xx schema (z.void() for 204). */
@@ -1116,17 +1143,20 @@ admin to reset it again.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -1168,7 +1198,7 @@ password change is pending (&#x60;403 password_change_required&#x60;).
 The new session keeps the device label of the session switched from (a switch is the same
 device); a refresh token of a session a switch ended answers &#x60;401 refresh_rejected&#x60; with
 &#x60;reason: session_replaced&#x60;. A switch to the company the session is already in is refused
-before anything is spent (&#x60;422 already_current&#x60;).
+before anything is spent (&#x60;422 validation_failed&#x60; with &#x60;errors.membership_id: [&quot;already_current&quot;]&#x60;).
 
 Limited per PERSON with the company-choice budget
 (&#x60;LEADKART_RATE_LIMIT__COMPANY_CHOICE__*&#x60;), on top of the global limiter (keyed by
@@ -1218,17 +1248,20 @@ company (nothing spent or opened).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -1326,6 +1359,13 @@ Send the token and the chosen &#x60;membership_id&#x60; to &#x60;POST /api/v1/au
 &#x60;POST /api/v1/auth/login/companies&#x60; lists what the token still offers. Answered only
 after the password was verified, like the codes above: a wrong password never
 reveals a company. A person Active in one such company signs straight in (&#x60;200&#x60;).
+
+&#x60;membership_switched_off&#x60; (review M7, 2026-12-08): the password was CORRECT but the
+person has no Active membership and at least one switched-off (Inactive) one: their
+company switched their sign-in off. Answered only after the password was verified,
+like the codes above; the attempt is not counted and clears the count (a lockout still
+answers &#x60;423&#x60;). The web says their sign-in is switched off and to ask their company&#x27;s
+admin. A person who only left companies stays &#x60;401 invalid_credentials&#x60;.
 The three extensions are on &#x60;ErrorResponse&#x60; (every error answer references it);
 &#x60;CompanyChoiceRequiredProblem&#x60; is the same body with them required.
 `,
@@ -1422,17 +1462,20 @@ another sign-in or a company switch did). Sign in again.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -1501,17 +1544,20 @@ offer that membership (or none was sent).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -1557,17 +1603,20 @@ account, unknown email, locked account) answers this the same way.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -1608,17 +1657,20 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -1657,17 +1709,20 @@ ADR 0078), so no anonymous party is told anything about a tenant&#x27;s settings
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -1705,17 +1760,20 @@ allowlist, so &#x60;password_change_required&#x60; does not apply.)
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -1773,17 +1831,20 @@ allowlist, so &#x60;password_change_required&#x60; does not apply.)
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -1832,17 +1893,20 @@ password expired &#x60;reason: temporary_password_expired&#x60; (ask an admin to
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -1866,17 +1930,20 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -1919,17 +1986,20 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -1973,17 +2043,20 @@ that is already revoked is 204, not 404.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2112,17 +2185,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -2203,17 +2279,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -2277,17 +2356,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -2353,17 +2435,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -2430,17 +2515,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2527,17 +2615,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2601,17 +2692,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2675,17 +2769,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2751,17 +2848,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2835,17 +2935,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -2922,17 +3025,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3012,17 +3118,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3082,17 +3191,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3162,17 +3274,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3250,17 +3365,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3333,17 +3451,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3494,17 +3615,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -3592,17 +3716,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3665,17 +3792,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3752,17 +3882,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -3841,17 +3974,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -3930,17 +4066,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -4026,17 +4165,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -4114,17 +4256,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -4205,17 +4350,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -4296,17 +4444,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -4381,17 +4532,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -4484,17 +4638,20 @@ exempt: the path is authoritative there, with or without the header.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -4576,17 +4733,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -4667,17 +4827,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -4752,17 +4915,20 @@ The answer is its own envelope (ADR 0074 section 4), not a lead; the count field
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -4824,17 +4990,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -4938,17 +5107,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5034,17 +5206,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -5119,17 +5294,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -5212,17 +5390,20 @@ exempt: the path is authoritative there, with or without the header.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5311,17 +5492,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5384,17 +5568,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5468,17 +5655,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5557,17 +5747,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5646,17 +5839,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5730,17 +5926,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -5763,7 +5962,7 @@ decide any request. Any member may ask; never an impersonation session (403
 &#x60;impersonation_not_allowed&#x60;) and never under a foreign &#x60;X-Tenant-Id&#x60;. The deciders are told
 in their inbox (category &#x60;approval_requested&#x60;).
 
-Limited per ACTING person (&#x60;rate_limit.email_change&#x60;, 1 a minute, burst 5, by default): &#x60;429&#x60;
+Limited per ACTING person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): &#x60;429&#x60;
 with &#x60;Retry-After&#x60;. The whole request is validated (reason, same address) before the address
 is looked up, so an invalid request never answers &#x60;email_taken&#x60;. The new address must be
 free (409 &#x60;email_taken&#x60;) and differ from the current one (422 &#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
@@ -5815,17 +6014,20 @@ with &#x60;errors.reason&#x60;; control and invisible characters are refused wit
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -5884,17 +6086,20 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -5944,17 +6149,20 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6027,17 +6235,20 @@ authority again (403).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6093,17 +6304,20 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6172,17 +6386,20 @@ eligibility and check order as approve. The requester is told in their inbox.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6254,6 +6471,169 @@ return, never a scan of the invoices.
 	},
 	{
 		method: 'get',
+		path: '/api/v1/imports',
+		alias: 'getApiv1imports',
+		description: `The import log (bulk import plan 2026-12-07, ADR 0080): one line per import of the company, newest first,
+keyset-paginated (&#x60;cursor&#x60;, &#x60;page_size&#x60;) on the start time. A line is written only by the chunk events of the
+module that owns the kind: a committed chunk adds the records it created (&#x60;created_count&#x60;), a refused chunk adds
+the rows that failed (&#x60;failed_count&#x60;) and stops the import, the last committed chunk finishes it; a commit after
+a refusal (&quot;Re-check and continue&quot;) runs it again. Each chunk counts once, a refused chunk retried under the
+same &#x60;X-Command-Id&#x60; included. A &#x60;running&#x60; import no chunk has reached for 30 minutes reads &#x60;stopped&#x60; (the tab
+that drove it is gone). Lines are never deleted.
+
+&#x60;kind&#x60; is required (400 &#x60;invalid_filter&#x60; without it or for a value outside &#x60;ImportKind&#x60;); a kind whose import is
+not built yet is 400 &#x60;import_kind_unavailable&#x60;; reading a kind needs that kind&#x27;s import permission (today
+&#x60;users&#x60;: &#x60;identity.users.import&#x60;), else 403 &#x60;forbidden&#x60;. The route admits a caller holding the import permission
+of any kind. LeadKart staff read a company&#x27;s log inside its operator scope (&#x60;X-Tenant-Id&#x60;) through the platform
+equivalents (&#x60;platform.users.create&#x60;, &#x60;platform.users.manage&#x60;).
+
+An import LeadKart staff ran reads &#x60;by_support: true&#x60; with no &#x60;actor_membership_id&#x60;; &#x60;operator_person_id&#x60; (the
+staff person) is answered to a platform operator only, never to the company (ADR 0076).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'kind',
+				type: 'Query',
+				schema: z.enum(['suppliers', 'products', 'users', 'leads', 'customer_accounts'])
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListImportsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_filter&#x60; (&#x60;kind&#x60; missing or not an import kind), &#x60;import_kind_unavailable&#x60; (that kind&#x27;s import is not built yet), &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60; (not a positive integer)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60;: the caller may not read imports of that kind`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/imports/:importId',
+		alias: 'getApiv1importsImportId',
+		description: `One line of the import log (see &#x60;GET /imports&#x60;). Another company&#x27;s import, and an import of a kind the caller
+may not read, are both 404 &#x60;import_not_found&#x60;: neither is the caller&#x27;s to see.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'importId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ImportLogEntry,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_import_id&#x60;: &#x60;importId&#x60; is not a UUID`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;import_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/inventory/batches/:batchId',
 		alias: 'getApiv1inventorybatchesBatchId',
 		description: `Requires &#x60;inventory.stock.read&#x60; OR &#x60;inventory.stock.manage&#x60;.
@@ -6308,17 +6688,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6415,17 +6798,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6509,17 +6895,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6581,17 +6970,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6668,17 +7060,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6793,17 +7188,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6865,17 +7263,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -6956,17 +7357,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7055,17 +7459,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7144,17 +7551,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7220,17 +7630,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7296,17 +7709,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7397,17 +7813,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -7475,17 +7894,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7546,7 +7968,9 @@ INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed
 						'cheque_bounced',
 						'purchase_order_overdue',
 						'purchase_bill_due',
-						'email_change'
+						'email_change',
+						'members_imported',
+						'member_signed_in_elsewhere'
 					])
 					.optional()
 			}
@@ -7578,17 +8002,20 @@ response&#x27;s description.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -7653,17 +8080,20 @@ response&#x27;s description.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7723,17 +8153,20 @@ response&#x27;s description.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -7773,17 +8206,20 @@ response&#x27;s description.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -7821,17 +8257,20 @@ response&#x27;s description.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -7912,17 +8351,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -7981,17 +8423,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8063,17 +8508,20 @@ settled that balance while the request waited, the decision closes the request (
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8132,17 +8580,20 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8211,17 +8662,20 @@ ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8309,17 +8763,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8419,17 +8876,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8514,17 +8974,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8592,17 +9055,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8695,17 +9161,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8798,17 +9267,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8895,17 +9367,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -8996,17 +9471,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9096,17 +9574,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9193,17 +9674,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9289,17 +9773,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9386,17 +9873,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9484,17 +9974,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9712,17 +10205,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -9866,17 +10362,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10019,17 +10518,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10117,17 +10619,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10215,17 +10720,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10311,17 +10819,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10404,17 +10915,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10531,17 +11045,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10604,17 +11121,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10693,17 +11213,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10783,17 +11306,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10895,17 +11421,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -10972,17 +11501,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11086,17 +11618,20 @@ exempt: the path is authoritative there, with or without the header.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11163,17 +11698,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11248,17 +11786,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11337,17 +11878,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11414,17 +11958,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11512,17 +12059,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11601,17 +12151,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11685,17 +12238,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11784,17 +12340,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -11899,17 +12458,20 @@ exempt: the path is authoritative there, with or without the header.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12011,17 +12573,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12084,17 +12649,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12185,17 +12753,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12284,17 +12855,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12373,17 +12947,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12470,17 +13047,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12536,17 +13116,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12639,17 +13222,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12716,17 +13302,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -12797,17 +13386,20 @@ Text a person types that other people read is refused when it holds control char
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -12872,17 +13464,20 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -12933,17 +13528,20 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13045,17 +13643,20 @@ request at all get 404 &#x60;permission_request_not_found&#x60;.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13116,17 +13717,20 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13198,17 +13802,20 @@ request get 404.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13281,17 +13888,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13348,17 +13958,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13408,17 +14021,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13472,17 +14088,20 @@ user&#x27;s only (&#x60;insufficient_rank&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13543,17 +14162,20 @@ is told in their inbox.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13624,17 +14246,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13663,17 +14288,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13722,17 +14350,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13791,17 +14422,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13855,17 +14489,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -13983,17 +14620,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14063,17 +14703,20 @@ caller&#x27;s own tenant only) and the header selected a different tenant
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14119,17 +14762,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14175,17 +14821,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14250,17 +14899,20 @@ per acting person (&#x60;rate_limit.email_change&#x60;): &#x60;429&#x60; with &#
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14341,17 +14993,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14413,17 +15068,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14469,17 +15127,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14535,17 +15196,20 @@ person like the company route.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -14631,17 +15295,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14682,17 +15349,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14755,17 +15425,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14820,17 +15493,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14885,17 +15561,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -14962,17 +15641,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -15036,17 +15718,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -15116,17 +15801,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -15202,17 +15890,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15282,17 +15973,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15352,17 +16046,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15435,17 +16132,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15524,17 +16224,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15604,17 +16307,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15674,17 +16380,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15759,17 +16468,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15851,17 +16563,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -15936,17 +16651,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16006,17 +16724,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16071,17 +16792,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16159,17 +16883,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16244,17 +16971,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16314,17 +17044,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16408,17 +17141,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16495,17 +17231,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16575,17 +17314,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16650,17 +17392,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16720,17 +17465,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16810,17 +17558,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16900,17 +17651,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -16980,17 +17734,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17060,17 +17817,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17140,17 +17900,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17195,17 +17958,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17278,17 +18044,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17374,17 +18143,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17444,17 +18216,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17534,17 +18309,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17624,17 +18402,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17709,17 +18490,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17799,17 +18583,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17887,17 +18674,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -17952,17 +18742,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18042,17 +18835,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18117,17 +18913,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18187,17 +18986,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18282,17 +19084,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18371,17 +19176,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18440,17 +19248,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18525,17 +19336,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18610,17 +19424,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18680,17 +19497,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18770,17 +19590,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18850,17 +19673,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -18930,17 +19756,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -19010,17 +19839,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -19065,17 +19897,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -19133,17 +19968,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19223,17 +20061,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19288,17 +20129,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19399,17 +20243,20 @@ junior to the holder; lines already broken do not count).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19482,17 +20329,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19600,17 +20450,20 @@ senior than the child), or a cycle / cross-tenant refusal.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19702,17 +20555,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19798,17 +20654,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19894,17 +20753,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -19975,17 +20837,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -20089,17 +20954,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20177,17 +21045,20 @@ may write but not read it (&#x60;orders.orders.read&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20260,17 +21131,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20368,17 +21242,20 @@ it to this caller (ADR 0074), or &#x60;204&#x60; when the caller may write but n
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20431,17 +21308,20 @@ category the caller may not see is 403 &#x60;search_category_forbidden&#x60; (th
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -20520,17 +21400,20 @@ exempt: the path is authoritative there, with or without the header.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20660,17 +21543,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20736,17 +21622,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20829,17 +21718,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -20918,17 +21810,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21003,17 +21898,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21095,17 +21993,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21174,17 +22075,20 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21256,17 +22160,20 @@ caller&#x27;s scope). The answer is its own envelope (ADR 0074 section 4), not a
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -21340,17 +22247,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -21413,17 +22323,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -21481,17 +22394,20 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21516,7 +22432,8 @@ upper-case letter, a lower-case letter, a digit and a symbol): &#x60;422 passwor
 set consults, ADR 0068 D13 addendum: &#x60;Welcome@123&#x60;, &#x60;Pharma@123&#x60;, &#x60;P@ssw0rd1!&#x60;, a run
 such as &#x60;Abcdefg1!&#x60;) is &#x60;422 password_breached&#x60;. Nothing is created on either.
 
-When &#x60;admin_email&#x60; belongs to an existing person active in no company, that person
+When &#x60;admin_email&#x60; belongs to an existing person current in no other company (Active or
+switched off; owner decision 2 of 2026-12-08), that person
 becomes the owner and &#x60;admin_password&#x60; REPLACES their credential (ADR 0078, re-review
 OOS-1), as &#x60;POST /api/v1/users&#x60; does for a returning person: must change it at the next
 sign-in, it expires after &#x60;identity.temporary_password_ttl&#x60;, any pending temporary password
@@ -21565,7 +22482,7 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			},
 			{
 				status: 409,
-				description: `&#x60;person_memberships_changing&#x60; — the owner&#x27;s memberships changed while the company was registered (retry); nothing was created`,
+				description: `&#x60;person_memberships_changing&#x60; — the owner&#x27;s memberships changed while the company was registered (retry); &#x60;staff_email&#x60; — &#x60;admin_email&#x60; belongs to LeadKart staff (a current member of the platform tenant), which a company never attaches (owner decision 3 of 2026-12-08); nothing was created`,
 				schema: ErrorResponse
 			},
 			{
@@ -21585,17 +22502,20 @@ password). &#x60;tenant_invalid&#x60; (company names) or
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -21663,17 +22583,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21745,17 +22668,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21836,17 +22762,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -21923,17 +22852,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22008,17 +22940,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22095,17 +23030,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22182,17 +23120,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22277,17 +23218,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22366,17 +23310,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22430,6 +23377,11 @@ Each &#x60;left&#x60; row carries its latest &#x60;handover&#x60; (ADR 0077), re
 				schema: z.string().uuid().optional()
 			},
 			{
+				name: 'import_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
 				name: 'q',
 				type: 'Query',
 				schema: z.string().min(2).max(100).optional()
@@ -22460,17 +23412,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22497,7 +23452,7 @@ The temporary password is checked against the password policy of the TARGET tena
 created on a violation.
 
 **A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-person active in no company, the new membership attaches that person and the password in
+person current in no other company (Active or switched off), or one with no login yet, the new membership attaches that person and the password in
 this request REPLACES their credential, in the same transaction: they must change it at the
 next sign-in (&#x60;must_change_password&#x60;), it expires after &#x60;identity.temporary_password_ttl&#x60;
 (24 hours by default; then &#x60;403 temporary_password_expired&#x60;), any pending temporary password
@@ -22507,10 +23462,13 @@ set under another company&#x27;s authority signs in here. Replacing a returning 
 credential is refused to an impersonation session (&#x60;403 impersonation_not_allowed&#x60;;
 re-review 2 RR2-M1); adding a brand-new person is not.
 
-**A person active in another company (ADR 0079)** joins with the login they have: the
+**A person current (Active or switched off) in another company (ADR 0079, owner decision 2 of 2026-12-08)** who holds a login joins with it: the
 password in this request is not set, nothing of their credential or sessions changes, and
 the answer carries &#x60;person_existed: true&#x60;. They switch between their companies with
-&#x60;POST /api/v1/auth/company-switches&#x60;.
+&#x60;POST /api/v1/auth/company-switches&#x60;. Adding them is never refused for being current
+elsewhere (owner decision 1): marking them as left is the other company&#x27;s job, and it is told
+when they sign in here (&#x60;member_signed_in_elsewhere&#x60;). An address of LeadKart staff (a current
+member of the platform tenant) is never added by a company: &#x60;409 staff_email&#x60;.
 
 Every initial password, a brand-new person&#x27;s too, must be changed at the first sign-in and
 expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default; then
@@ -22558,7 +23516,7 @@ Text a person types that other people read is refused when it holds control char
 			},
 			{
 				status: 409,
-				description: `&#x60;user_already_member&#x60; — the person is an inactive member of this company: reactivate them; &#x60;person_memberships_changing&#x60; — the person&#x27;s memberships changed while being added (retry); nothing was created`,
+				description: `&#x60;user_already_member&#x60; — the person is an inactive member of this company: reactivate them; &#x60;person_memberships_changing&#x60; — the person&#x27;s memberships changed while being added (retry); &#x60;staff_email&#x60; — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart&#x27;s own tenant adds its staff as ever); nothing was created`,
 				schema: ErrorResponse
 			},
 			{
@@ -22569,17 +23527,20 @@ Text a person types that other people read is refused when it holds control char
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -22651,17 +23612,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22750,17 +23714,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22780,8 +23747,8 @@ session of the person ends, the person&#x27;s pending email-change request (if a
 Decided like the password reset (Administrator tier, same company, &#x60;identity.users.update&#x60;,
 strictly outranks, never self, never an impersonation session or a foreign &#x60;X-Tenant-Id&#x60;; an
 owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s: &#x60;staff_authority_required&#x60;;
-a person active in another company too: &#x60;not_allowed_cross_company&#x60;). Limited per ACTING
-person (&#x60;rate_limit.email_change&#x60;, 1 a minute, burst 5, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
+a person current, Active or switched off, in another company too: &#x60;not_allowed_cross_company&#x60;). Limited per ACTING
+person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -22839,17 +23806,20 @@ person (&#x60;rate_limit.email_change&#x60;, 1 a minute, burst 5, by default): &
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22910,17 +23880,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -22994,17 +23967,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23081,23 +24057,26 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			},
 			{
 				status: 422,
-				description: `&#x60;manager_not_eligible&#x60; — the manager is not an active member of this tenant more senior than the member, or the link would close a reporting cycle; &#x60;reason_too_long&#x60; / &#x60;reason_invalid_characters&#x60;; otherwise validation (&#x60;user_invalid&#x60;)`,
+				description: `&#x60;manager_not_eligible&#x60; — the manager is not a member of this tenant still with the company (active or switched off) more senior than the member, or the link would close a reporting cycle; &#x60;reason_too_long&#x60; / &#x60;reason_invalid_characters&#x60;; otherwise validation (&#x60;user_invalid&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23168,17 +24147,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23209,12 +24191,13 @@ the caller is of the Administrator tier (&#x60;admin_tier_required&#x60;), holds
 (&#x60;self_modification_forbidden&#x60;), and strictly outranks the target (&#x60;insufficient_rank&#x60;). A
 company owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s
 (&#x60;staff_authority_required&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;),
-and so is that of a person ACTIVE in another company too (&#x60;not_allowed_cross_company&#x60;).
+and so is that of a person CURRENT (Active or switched off) in another company too
+(&#x60;not_allowed_cross_company&#x60;; owner decision 2 of 2026-12-08: a shared login is the person&#x27;s or staff&#x27;s).
 An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;), and so is a foreign
 &#x60;X-Tenant-Id&#x60; (&#x60;tenant_scope_not_supported&#x60;). The target must be an active member
 (&#x60;user_inactive&#x60;).
 
-Limited per ACTING person (1 every 5 minutes, burst 5, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
+Limited per ACTING person (2 a minute, burst 20, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -23246,7 +24229,7 @@ Limited per ACTING person (1 every 5 minutes, burst 5, by default): &#x60;429&#x
 				description: `&#x60;forbidden&#x60; (no &#x60;identity.users.update&#x60;, or not a valid acting member), &#x60;admin_tier_required&#x60;
 (below the Administrator tier), &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
 &#x60;staff_authority_required&#x60; (an owner&#x27;s or a super-admin member&#x27;s sign-in),
-&#x60;not_allowed_cross_company&#x60; (the person is active in another company too),
+&#x60;not_allowed_cross_company&#x60; (the person is current, Active or switched off, in another company too),
 &#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -23264,17 +24247,20 @@ Limited per ACTING person (1 every 5 minutes, burst 5, by default): &#x60;429&#x
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -23375,17 +24361,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23468,17 +24457,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23499,7 +24491,7 @@ before (their own, or one any company issued) signs in again. Audited without th
 (&#x60;identity.person_initial_password_issued.v1&#x60;, naming the company, the membership and the
 person who issued it).
 
-A person active in another company (ADR 0079) keeps their login: the member is active again
+A person current (Active or switched off) in another company who holds a login (ADR 0079, owner decision 2) keeps it: the member is active again
 with &#x60;person_existed: true&#x60; and no &#x60;temporary_password&#x60;; nothing of their credential or
 sessions changes.
 
@@ -23513,7 +24505,7 @@ owner&#x27;s or a super-admin member&#x27;s reactivation is LeadKart staff&#x27;
 &#x60;platform.users.manage&#x60; (an owner also needs &#x60;platform.tenants.ownership&#x60;,
 &#x60;ownership_authority_required&#x60;), and only a super user for a member of the platform
 tenant. An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;). Limited on the
-reset&#x27;s budget per ACTING person (1 every 5 minutes, burst 5, by default): &#x60;429&#x60; with
+reset&#x27;s budget per ACTING person (2 a minute, burst 20, by default): &#x60;429&#x60; with
 &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
@@ -23562,17 +24554,20 @@ reset&#x27;s budget per ACTING person (1 every 5 minutes, burst 5, by default): 
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -23659,17 +24654,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23685,7 +24683,7 @@ reporting tree includes inactive members). This call moves them in one transacti
 lock. &#x60;{userId}&#x60; may be active or inactive.
 
 &#x60;manager_id&#x60; is the member the reports move under; omitted, it is the leaver&#x27;s effective manager (the nearest
-ACTIVE member above them, else the company&#x27;s Company Owner). The new manager must be an active member other than
+ACTIVE member above them, else the company&#x27;s Company Owner). The new manager must be a member still with the company (active or switched off, never one who has left) other than
 &#x60;{userId}&#x60; (else the whole call is &#x60;422 manager_not_eligible&#x60; and nothing moves). Each direct report is then decided
 exactly as a single &#x60;PUT /users/{userId}/manager&#x60; would be: the caller must outrank the report, the new manager must be
 strictly more senior than the report, no cycle, no tree deeper than 64 levels, and no authority over the departed
@@ -23758,23 +24756,26 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			},
 			{
 				status: 422,
-				description: `&#x60;reason_required&#x60; (422 like every bulk transfer, ADR 0076 W2); &#x60;manager_not_eligible&#x60; — the new manager is unknown, inactive, or the leaver; or nobody active is above the leaver and the company has no active Company Owner; &#x60;reason_too_long&#x60; (over 500 characters) / &#x60;reason_invalid_characters&#x60;. Each moved report appends a reporting-line history row with the &#x60;reason&#x60; and one shared &#x60;batch_id&#x60;.`,
+				description: `&#x60;reason_required&#x60; (422 like every bulk transfer, ADR 0076 W2); &#x60;manager_not_eligible&#x60; — the new manager is unknown, has left, or is the leaver; or nobody active is above the leaver and the company has no active Company Owner; &#x60;reason_too_long&#x60; (over 500 characters) / &#x60;reason_invalid_characters&#x60;. Each moved report appends a reporting-line history row with the &#x60;reason&#x60; and one shared &#x60;batch_id&#x60;.`,
 				schema: ErrorResponse
 			},
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23855,17 +24856,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -23941,17 +24945,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -24041,17 +25048,20 @@ tier or above (&#x60;grant_exceeds_authority&#x60;).
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -24078,17 +25088,17 @@ staff&#x27;s: an owner, a super-admin member), &#x60;forbidden&#x60; (the caller
 &#x60;all_inactive&#x60; the members the caller may not activate are counted in &#x60;not_allowed&#x60; instead, never in
 &#x60;remaining&#x60;, so a client looping until &#x60;remaining&#x60; is 0 always ends.
 
-The credential (ADR 0078, 0079): a person active in no other company gets a fresh random temporary password,
+The credential (ADR 0078, 0079): a person current in no other company (Active or switched off), or with no login yet, gets a fresh random temporary password,
 whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
 &#x60;temporary_password&#x60; (&#x60;Cache-Control: no-store&#x60;, never stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is
 ignored on this route), must be changed at the next sign-in, expires after &#x60;identity.temporary_password_ttl&#x60;
-(24 hours by default), and the person&#x27;s refresh sessions end. A person active in another company keeps their
-login: &#x60;person_existed: true&#x60;, no &#x60;temporary_password&#x60;, nothing of their credential or sessions changes. Each
+(24 hours by default), and the person&#x27;s refresh sessions end. A person current (Active or switched off) in another company who
+holds a login keeps it (owner decision 2 of 2026-12-08): &#x60;person_existed: true&#x60;, no &#x60;temporary_password&#x60;, nothing of their credential or sessions changes. Each
 activated member carries &#x60;name&#x60; and &#x60;email&#x60;, so the answer alone names everyone it activated.
 
 All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
-ACTING person (&#x60;rate_limit.user_activation&#x60;, one attempt a call however many members it activates; 1 a minute,
-burst 20, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;. Hashing waits on the Argon2 gate: &#x60;503 service_busy&#x60;.
+ACTING person (&#x60;rate_limit.user_activation&#x60;, one attempt a call however many members it activates; 5 a minute,
+burst 40, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;. Hashing waits on the Argon2 gate: &#x60;503 service_busy&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -24135,17 +25145,20 @@ of this company at all (refusals about one member are &#x60;skipped&#x60; entrie
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			},
@@ -24159,6 +25172,125 @@ timeout) instead of failing, so a burst from one office address is served; only 
 wait that runs out, or the line that is full, answers this. Nothing was done and
 nothing was counted; retry after &#x60;Retry-After&#x60; seconds. Every login branch (real
 account, unknown email, locked account) answers this the same way.
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/users/bulk',
+		alias: 'postApiv1usersbulk',
+		description: `Bulk import plan 2026-12-07. The browser parses the file and sends it in chunks of 1 to 500 rows, each under
+the 1 MiB body limit, first as a dry run (&#x60;dry_run: true&#x60;: the verdict of every row, nothing written, always
+200) and then for real. The body is exactly one JSON chunk: an unknown member anywhere, rows included, is
+400 &#x60;import_request_invalid&#x60;, as is a missing &#x60;import_id&#x60; (a UUID the browser mints once per import and sends on
+every chunk), a blank or over-255-character &#x60;file_name&#x60;, or zero or more than 500 &#x60;rows&#x60; (the failing request
+fields are named in &#x60;errors&#x60;). A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
+
+Each row is judged by the rules of one added member (&#x60;POST /users&#x60;): &#x60;first_name&#x60; and &#x60;last_name&#x60; (valid
+names), &#x60;email&#x60; (an address, once in the import), &#x60;role_ids&#x60; (at least one, roles of the company the caller may
+assign) and an optional manager, &#x60;manager_email&#x60; (a row of this chunk or a member of the company who is Active or
+switched off, never one who left; a cycle, the member themself or a tree deeper than 64 levels is refused).
+&#x60;manager_in_import: true&#x60; says the manager is a row of the same import in another chunk: a dry run accepts the
+address on its word, a commit ignores the flag (that chunk committed first, so the manager is a member by
+then, or the row fails). Managers are created before their reports inside a chunk.
+
+Imported members are created switched off (&#x60;status: inactive&#x60;), their person without a credential: activation
+(&#x60;POST /users/activations&#x60;) issues the temporary password. An email already a member of THIS company, in any
+status, is &#x60;already_member&#x60;; the email of a person in another company is no clash: they join with the login they
+have there (existing names kept, credential untouched), and a commit answers the warning &#x60;person_existed&#x60; when
+that person holds a login and is current (Active or switched off) in another company. A dry run never answers &#x60;person_existed&#x60; (it would let a file probe
+which addresses are people), and judges every person the company does not hold as a fresh one.
+
+A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
+history and one &#x60;identity.members_imported.v1&#x60; event), or nothing is written and the answer is 422
+&#x60;import_chunk_refused&#x60; carrying the per-row &#x60;results&#x60;. A commit the company changed under (the same email added
+by hand between the dry run and the commit) is 409 &#x60;import_conflict&#x60;, nothing written; check the file again.
+
+&#x60;X-Command-Id&#x60; is required on a commit: without it the answer is 400 &#x60;import_command_id_required&#x60;
+(&#x60;errors: {&quot;X-Command-Id&quot;: [&quot;required&quot;]}&#x60;), nothing judged or written; a dry run may omit it. It makes a chunk
+retried after a lost answer replay the stored 200 (&#x60;X-Idempotent-Replay: true&#x60;), nothing created twice, and a
+refused chunk retried under it count once in the import log. A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;
+with or without the header. Every chunk, dry run or commit, spends one token of the COMPANY&#x27;s bulk import budget
+(&#x60;rate_limit.bulk_import&#x60;, every bulk route together; 30 a minute, burst 60, by default): 429
+&#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;.
+
+Row fields and codes (&#x60;results[].errors&#x60; maps a row field to its codes): any field &#x60;required&#x60;, &#x60;too_long&#x60;,
+&#x60;invalid&#x60; (a name or address that is not valid; &#x60;manager_email&#x60; too); &#x60;email&#x60;: &#x60;duplicate_in_import&#x60;,
+&#x60;already_member&#x60;, &#x60;staff_email&#x60; (an address of LeadKart staff, never imported by a company; owner decision 3
+of 2026-12-08, dry run included); &#x60;role_ids&#x60;: &#x60;required&#x60;, &#x60;unknown_role&#x60;, &#x60;role_not_assignable&#x60;; &#x60;manager_email&#x60;:
+&#x60;manager_not_found&#x60;, &#x60;manager_left&#x60;, &#x60;manager_is_self&#x60;, &#x60;manager_cycle&#x60;, &#x60;manager_not_eligible&#x60;,
+&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;warnings&#x60;: &#x60;person_existed&#x60;.
+
+Admin tier only (Company Owner, Administrator, Office Administrator, through &#x60;tenant.admin&#x60;):
+&#x60;identity.users.import&#x60; cannot be held, requested or conferred below it (&#x60;admin_tier_required&#x60;, 403). LeadKart
+staff import into a company from inside its operator scope with &#x60;platform.users.create&#x60; or
+&#x60;platform.users.manage&#x60; (&#x60;X-Tenant-Id&#x60; and &#x60;X-Tenant-Scope-Reason&#x60;; &#x60;400 tenant_scope_reason_required&#x60; without
+the reason); the new members then record no creator, and the operator is named in the history.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportUsersRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkImportAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60; or &#x60;rows&#x60;), &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;; &#x60;errors&#x60; names the header) or &#x60;tenant_scope_reason_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no &#x60;identity.users.import&#x60;) or &#x60;admin_tier_required&#x60; (below the Administrator tier), &#x60;impersonation_not_allowed&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: the company changed under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB (with or without &#x60;X-Command-Id&#x60;); send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;import_chunk_refused&#x60;: a commit with at least one failing row; nothing was written. The body is an ErrorResponse that also carries the verdict of every row (&#x60;results&#x60;, see &#x60;ImportChunkRefusedProblem&#x60;; every 4xx names ErrorResponse by &#x60;$ref&#x60;, so the extra member is documented there).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -24222,17 +25354,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
@@ -24294,17 +25429,20 @@ be used to probe which tenants exist.
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-runs in front of the whole API, and its key map is capped (a new client is refused while
-the cap is full). The bucket is the client address (the end client the BFF forwards in
-&#x60;X-Forwarded-For&#x60;, never the BFF; IPv6 clients share a bucket per /64). Tenant
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
 registration also carries its own tighter per-client limit. The anonymous credential
 operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
 ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 them (see those operations). change-password is limited per PERSON too (5 per minute,
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
 				schema: ErrorResponse
 			}
