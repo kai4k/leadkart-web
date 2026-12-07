@@ -51,9 +51,24 @@ export function e2eServerEnv(origin: string, goApi: string): Record<string, stri
  */
 export type FixedClock = 'running' | 'frozen' | 'off';
 
+/**
+ * Firefox 159 (Playwright 1.65.2's build) kills a page's content process (SIGSEGV; the test sees "Page crashed") when
+ * the page's own world reads an element's `ariaLabelledByElements` after Playwright's utility world has read it.
+ * Playwright reads it to name an element (a `getByRole` with a name, `toHaveAccessibleName`, `ariaSnapshot`); axe 4.14
+ * reads it in the page's world on every scan, so a scan after a named locator crashed every time (form-surfaces' and
+ * operator-scope-reason's axe checks; a page script reading the property after a named locator crashes the same way,
+ * with no axe). Neither tool alone does it, nor Chromium or WebKit. So in Firefox the page's world has no such
+ * property, as in a browser without element reflection, and axe resolves the `aria-labelledby` attribute itself, the
+ * only way the app links a label (it never sets the property). Playwright names elements as before.
+ */
+function withoutLabelledByReflection(): void {
+	delete (Element.prototype as { ariaLabelledByElements?: unknown }).ariaLabelledByElements;
+}
+
 export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: WorkerServers }>({
 	fixedClock: ['running', { option: true }],
-	context: async ({ context, fixedClock }, use) => {
+	context: async ({ context, fixedClock, browserName }, use) => {
+		if (browserName === 'firefox') await context.addInitScript(withoutLabelledByReflection);
 		if (fixedClock !== 'off') {
 			await context.clock.install({ time: FAKE_NOW });
 			if (fixedClock === 'frozen') await context.clock.setFixedTime(FAKE_NOW);

@@ -17,17 +17,27 @@ export async function animationsEnded(page: Page): Promise<void> {
 /**
  * A scroller has stopped moving (a focus brings its control into view, smoothly where the page asks for it): its
  * scroll position is the same across three frames in a row. The shell's screen unless another is named.
+ *
+ * One promise that watches frame by frame until then (the test's timeout bounds it). Not `waitForFunction`: it takes
+ * the promise a predicate returns as truthy at once and never polls again, so a "same three frames later?" asked
+ * there was asked once and its `false` ignored (a smooth scroll still closing its last pixel passed as settled).
  */
 export async function scrollSettled(page: Page, scroller = '[data-shell="screen"]'): Promise<void> {
-	await page.waitForFunction(
+	await page.evaluate(
 		(selector) =>
-			new Promise<boolean>((done) => {
+			new Promise<void>((done) => {
 				const sc = document.querySelector(selector);
 				const at = () => `${sc?.scrollTop},${sc?.scrollLeft}`;
-				const first = at();
-				requestAnimationFrame(() =>
-					requestAnimationFrame(() => requestAnimationFrame(() => done(at() === first)))
-				);
+				let last = at();
+				let still = 0;
+				const frame = () => {
+					const now = at();
+					still = now === last ? still + 1 : 0;
+					last = now;
+					if (still >= 3) done();
+					else requestAnimationFrame(frame);
+				};
+				requestAnimationFrame(frame);
 			}),
 		scroller
 	);
