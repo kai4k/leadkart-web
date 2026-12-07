@@ -34,8 +34,23 @@
 		footer?: Snippet;
 		footerNote?: Snippet;
 		testId?: string;
+		/**
+		 * The heading element (focusable from script only): where an action puts focus back when the control that
+		 * started it is gone (WCAG 2.4.3), e.g. the footer action a result removed.
+		 */
+		heading?: HTMLElement | null;
 	};
-	let { title, meta, leading, badge, children, footer, footerNote, testId }: Props = $props();
+	let {
+		title,
+		meta,
+		leading,
+		badge,
+		children,
+		footer,
+		footerNote,
+		testId,
+		heading = $bindable(null)
+	}: Props = $props();
 	// the body scrolls: a record with no control in it (read-only facts) is still scrolled by keyboard, so while it
 	// scrolls and holds nothing to Tab to, the body takes focus itself, as a region named by the record (WCAG 2.1.1;
 	// axe scrollable-region-focusable). A record that fits, or has a control, adds no tab stop.
@@ -64,7 +79,14 @@
 		<header class="flex items-start gap-3">
 			{#if leading}<span class="shrink-0">{@render leading()}</span>{/if}
 			<div class="min-w-0 flex-1">
-				<h2 id={titleId} class="h5 truncate">{@render title()}</h2>
+				<h2
+					id={titleId}
+					bind:this={heading}
+					tabindex="-1"
+					class="h5 focus-visible:ring-ring truncate outline-none focus-visible:ring-2"
+				>
+					{@render title()}
+				</h2>
 				{#if meta}<div class="text-muted-foreground text-meta">{@render meta()}</div>{/if}
 			</div>
 			{#if badge}<div class="flex shrink-0 items-center gap-2">{@render badge()}</div>{/if}

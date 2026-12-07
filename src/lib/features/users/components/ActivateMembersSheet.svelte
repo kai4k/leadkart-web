@@ -28,8 +28,10 @@
 		/** Every switched-off member of the company: what "Activate all" takes. */
 		count: number;
 		roleNames: ReadonlyMap<string, string>;
+		/** Where focus goes when the result closes (the sheet, its opener, closed before it opened). */
+		onResultCloseAutoFocus?: (event: Event) => void;
 	};
-	let { open, onOpenChange, filters, count, roleNames }: Props = $props();
+	let { open, onOpenChange, filters, count, roleNames, onResultCloseAutoFocus }: Props = $props();
 
 	const list = membersList(() => ({ status: 'inactive', filters }));
 	const activation = createActivation(activateMembersMutation());
@@ -110,5 +112,9 @@
 
 <!-- opened once the sheet has closed: one overlay at a time -->
 {#if !open}
-	<ActivationResultDialog {activation} nameOf={(id) => shown.get(id)} />
+	<ActivationResultDialog
+		{activation}
+		nameOf={(id) => shown.get(id)}
+		onCloseAutoFocus={onResultCloseAutoFocus}
+	/>
 {/if}

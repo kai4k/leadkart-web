@@ -49,11 +49,15 @@ export function createActivation(mutation: {
 		done = false;
 	}
 
-	/** One call; what it did is added to the run. */
+	/**
+	 * One call; what it did is added to the run. Go may skip a member again on a later call (or activate one it skipped
+	 * before): each member is listed once, with what the latest call said about them.
+	 */
 	async function call(req: ActivateUsersRequest): Promise<ActivateUsersResponse> {
 		const answer = await mutation.mutateAsync(req);
+		const latest = [...answer.activated, ...answer.skipped].map((member) => member.membership_id);
 		activated = [...activated, ...answer.activated];
-		skipped = [...skipped, ...answer.skipped];
+		skipped = [...skipped.filter((s) => !latest.includes(s.membership_id)), ...answer.skipped];
 		notAllowed = answer.not_allowed;
 		return answer;
 	}

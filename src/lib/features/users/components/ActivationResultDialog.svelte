@@ -33,12 +33,19 @@
 		activation: Activation;
 		/** A skipped member's name as the caller already holds it; else the membership id is shown. */
 		nameOf?: (membershipId: string) => string | undefined;
+		/**
+		 * Where focus goes when the result closes: its opener is gone by then (the sheet closed first, or the
+		 * member's Activate went with the activation), so the caller names a place (`focusOnClose`).
+		 */
+		onCloseAutoFocus?: (event: Event) => void;
 	};
-	let { activation, nameOf = () => undefined }: Props = $props();
+	let { activation, nameOf = () => undefined, onCloseAutoFocus }: Props = $props();
 
 	const rows = $derived(activationRows(activation.activated));
 	const issued = $derived(rows.some((r) => r.temporaryPassword));
-	const summary = $derived(activationSummary(rows.length, activation.skipped, nameOf));
+	const summary = $derived(
+		activationSummary(rows.length, activation.skipped, activation.notAllowed, nameOf)
+	);
 
 	const columns: DataTableColumn<ActivatedRow>[] = [
 		{ id: 'name', header: 'Name', accessor: (r) => r.name, primary: true },
@@ -77,7 +84,12 @@
 		}
 	}
 >
-	<Dialog.Content size="lg" title={activationTitle(rows.length)} interactOutsideBehavior="ignore">
+	<Dialog.Content
+		size="lg"
+		title={activationTitle(rows.length)}
+		interactOutsideBehavior="ignore"
+		{onCloseAutoFocus}
+	>
 		<Dialog.Body>
 			<div class="stack stack-relaxed">
 				{#if activation.error}

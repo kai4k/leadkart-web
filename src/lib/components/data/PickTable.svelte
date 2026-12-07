@@ -47,6 +47,8 @@
 		busy = false
 	}: Props = $props();
 
+	// keyed by `getRowId`, not by the rows' type: createBulkSelection's item type must carry an `id`, which a row of
+	// any shape (`T extends object`) need not; only ids are stored, and nothing here calls its item-taking helpers
 	const selection = createBulkSelection<{ id: string }>(() => resetKey);
 </script>
 

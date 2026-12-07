@@ -187,6 +187,21 @@ test.describe('Team: activate switched-off members', () => {
 		await expect(page.locator('body')).not.toContainText(ASHA_PASSWORD);
 	});
 
+	// review M-1: the sheet that opened the result closed before it, so bits-ui has nothing to return focus to
+	test('closing the result puts focus back on Activate members, never the body', async ({
+		page
+	}) => {
+		await openInactive(page);
+		await registerMocks([answer({ activated: [activated.asha] })]);
+		const sheet = await openSheet(page);
+		await sheet.getByRole('checkbox', { name: 'Select Asha Verma' }).check();
+		await sheet.getByRole('button', { name: 'Activate selected (1)' }).click();
+		const result = page.getByRole('dialog', { name: '1 member activated' });
+		await result.getByRole('button', { name: 'Done' }).click();
+		await expect(result).toBeHidden();
+		await expect(page.getByRole('button', { name: 'Activate members' })).toBeFocused();
+	});
+
 	test('the result dialog has no serious or critical accessibility violations', async ({
 		page
 	}) => {

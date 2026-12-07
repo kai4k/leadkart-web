@@ -62,19 +62,28 @@ const SKIP_REASON: Readonly<Record<SkippedUserDto['code'], string>> = {
 };
 
 /**
- * What the run did, as the ONE shared bulk-result summary: the count activated and each skipped member with why. A
- * skipped member is named as the caller already holds them (`nameOf`), else by their membership id.
+ * What the run did, as the ONE shared bulk-result summary: the count activated, each skipped member with why, and how
+ * many switched-off members are above what the caller may activate (Go's `not_allowed`: an "all" run leaves them
+ * alone and names none). A skipped member is named as the caller already holds them (`nameOf`), else by their
+ * membership id.
  */
 export function activationSummary(
 	activated: number,
 	skipped: readonly SkippedUserDto[],
+	notAllowed: number,
 	nameOf: (membershipId: string) => string | undefined
 ): TransferSummary {
-	return transferSummary(
+	const summary = transferSummary(
 		{ assigned: activated, skipped: [...skipped], remaining: 0 },
 		{ one: 'member', other: 'members' },
 		(s) => s.membership_id,
 		(id) => nameOf(id) ?? id,
 		{ verb: 'activated', why: SKIP_REASON, fallbackWhy: 'Not activated' }
 	);
+	if (notAllowed <= 0) return summary;
+	const outside =
+		notAllowed === 1
+			? '1 switched-off member is outside what you may activate'
+			: `${notAllowed} switched-off members are outside what you may activate`;
+	return { ...summary, message: `${summary.message}, ${outside}`, variant: 'warning' };
 }

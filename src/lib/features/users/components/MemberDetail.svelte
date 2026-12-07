@@ -31,6 +31,7 @@
 		loadResetPasswordDialog
 	} from '#lib/features/account-recovery/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { initials } from '#lib/utils/person-name.ts';
@@ -98,8 +99,21 @@
 	// a switched-off member is brought back as an activation of one (ADR 0079): the result shows the password once
 	const activateMutation = activateMembersMutation();
 	let activation = $state.raw<Activation | null>(null);
+	// the chunk's promise is kept before anything is awaited, so a second click while it loads waits on the same one
+	// activation (whose run refuses a second start) instead of making its own (review I-2)
+	let pending = $state.raw<Promise<Activation> | null>(null);
+	// the pane's heading: where focus goes when the result closes (the member is active by then, Activate is gone)
+	let paneHeading = $state<HTMLElement | null>(null);
 	async function activate() {
-		activation ??= (await import('../activation-surfaces')).createActivation(activateMutation);
+		pending ??= import('../activation-surfaces').then(
+			(m) => m.createActivation(activateMutation),
+			(err: unknown) => {
+				// a chunk that failed to load is asked for again on the next click, never left busy
+				pending = null;
+				throw err;
+			}
+		);
+		activation = await pending;
 		await activation.selected([id]);
 	}
 
@@ -220,7 +234,8 @@
 			icon: UserPlus,
 			run: () => void activate(),
 			get loading() {
-				return activation?.running ?? false;
+				// busy from the first click: while the chunk loads, then while the call runs
+				return activation ? activation.running : pending !== null;
 			}
 		},
 		'mark-as-left': { run: () => (leaving = true) },
@@ -237,7 +252,11 @@
 	skeleton={detailSkeleton}
 >
 	{#snippet children(member)}
-		<DetailPane testId="member-detail" footer={hasActions(member) ? actions : undefined}>
+		<DetailPane
+			testId="member-detail"
+			footer={hasActions(member) ? actions : undefined}
+			bind:heading={paneHeading}
+		>
 			{#snippet leading()}<Avatar initials={initials(displayName(member))} />{/snippet}
 			{#snippet title()}{displayName(member)}{/snippet}
 			{#snippet meta()}{member.email}{/snippet}
@@ -442,7 +461,11 @@
 			<LazyComponent
 				load={loadActivationResultDialog}
 				when={activation.done}
-				props={{ activation, nameOf: () => displayName(member) }}
+				props={{
+					activation,
+					nameOf: () => displayName(member),
+					onCloseAutoFocus: focusOnClose(() => [paneHeading])
+				}}
 			/>
 		{/if}
 		<LazyComponent

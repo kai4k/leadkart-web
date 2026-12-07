@@ -90,15 +90,26 @@ describe('activation wording', () => {
 		const id = (i: number) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`;
 		const skipped = codes.map(([code], i) => fake(SkippedUserDto, { membership_id: id(i), code }));
 		const names = new Map([[id(0), 'Asha Verma']]);
-		const summary = activationSummary(2, skipped, (id) => names.get(id));
+		const summary = activationSummary(2, skipped, 0, (id) => names.get(id));
 		expect(summary.skipped).toEqual(
 			codes.map(([, why], i) => ({ name: i === 0 ? 'Asha Verma' : id(i), why }))
 		);
 		expect(summary.message).toBe('2 members activated, 6 skipped');
 		expect(summary.variant).toBe('warning');
-		expect(activationSummary(1, [], () => undefined)).toMatchObject({
+		expect(activationSummary(1, [], 0, () => undefined)).toMatchObject({
 			message: '1 member activated',
 			variant: 'success'
 		});
+	});
+
+	// review M-2: "Activate all" leaves alone the switched-off members above the caller; the result says how many
+	it('says how many switched-off members are outside what the caller may activate', () => {
+		expect(activationSummary(9, [], 3, () => undefined)).toMatchObject({
+			message: '9 members activated, 3 switched-off members are outside what you may activate',
+			variant: 'warning'
+		});
+		expect(activationSummary(0, [], 1, () => undefined).message).toBe(
+			'0 members activated, 1 switched-off member is outside what you may activate'
+		);
 	});
 });

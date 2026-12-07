@@ -1,6 +1,6 @@
 import { resolve } from '$app/paths';
 import { ArrowLeftRight, LogOut, Palette, User, type LucideIcon } from '#lib/icons/index.ts';
-import type { Capabilities } from '#lib/features/auth/capabilities.ts';
+import type { Capabilities } from '#lib/features/auth/index.ts';
 import type { ShellContext } from './shell-context.svelte.ts';
 import { signOut } from './sign-out.ts';
 

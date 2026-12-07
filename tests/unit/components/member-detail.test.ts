@@ -465,6 +465,79 @@ describe('MemberDetail', () => {
 		});
 	});
 
+	// review I-2: a second click while the lazy chunk loads must not start a second activation (a second POST whose
+	// answer would replace the first, losing the password the first call issued)
+	it('a double-click on Activate while its chunk loads makes one call and shows its password', async () => {
+		h.activate.mockReset();
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+		h.activate.mockResolvedValue(
+			fake(ActivateUsersResponse, {
+				activated: [
+					fake(ActivatedUserDto, {
+						membership_id: U(1),
+						temporary_password: 'Tmp-Double-Click-1',
+						person_existed: false
+					})
+				],
+				skipped: [],
+				remaining: 0,
+				not_allowed: 0
+			})
+		);
+		await open();
+		const activate = () =>
+			[...document.querySelectorAll('button')].find((b) => b.textContent?.trim() === 'Activate')!;
+		activate().click();
+		flushSync();
+		// busy from the first click, while the chunk is still on its way
+		expect(activate().getAttribute('aria-busy')).toBe('true');
+		activate().click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[data-testid="temporary-password"]')?.textContent).toBe(
+				'Tmp-Double-Click-1'
+			);
+		});
+		expect(h.activate).toHaveBeenCalledOnce();
+	});
+
+	// review M-1: the Activate button is gone once the member is active, so focus goes to the pane's heading
+	it('closing the activation result puts focus on the pane heading, never the body', async () => {
+		h.activate.mockReset();
+		h.member = member({ status: 'inactive' });
+		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
+		h.activate.mockResolvedValue(
+			fake(ActivateUsersResponse, {
+				activated: [fake(ActivatedUserDto, { membership_id: U(1), person_existed: true })],
+				skipped: [],
+				remaining: 0,
+				not_allowed: 0
+			})
+		);
+		await open();
+		[...document.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === 'Activate')!
+			.click();
+		const done = await vi.waitFor(() => {
+			flushSync();
+			const b = [...document.querySelectorAll('[role="dialog"] button')].find(
+				(x) => x.textContent?.trim() === 'Done'
+			);
+			expect(b).toBeDefined();
+			return b as HTMLButtonElement;
+		});
+		// in the app the member is read again as active and the footer's Activate goes: focus lands on the heading
+		// whatever the footer holds by then
+		done.click();
+		await vi.waitFor(() => {
+			flushSync();
+			expect(document.querySelector('[role="dialog"]')).toBeNull();
+			expect(document.activeElement?.tagName).toBe('H2');
+			expect(document.activeElement?.textContent?.trim()).toBe('Ravi Kumar');
+		});
+	});
+
 	it('the Hand over tab: a leaver, in the own app, for a caller who may hand work over', async () => {
 		const handoverPerms = [...ACTION.leadAssign, ...ACTION.leadRead];
 		h.held = handoverPerms;

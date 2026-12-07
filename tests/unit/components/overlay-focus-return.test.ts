@@ -152,3 +152,44 @@ describe('createFocusReturn', () => {
 		expect(document.activeElement).toBe(a);
 	});
 });
+
+/**
+ * A surface whose opener is gone (a sheet that closed before its result opened, an action the result removed): the
+ * caller names where focus goes instead, first choice first, so it never falls to `<body>` (WCAG 2.4.3; review M-1).
+ */
+describe('focusOnClose', () => {
+	const closeEvent = () => new Event('autofocus', { cancelable: true });
+	const load = async () => (await import('#lib/components/ui/overlay-focus.ts')).focusOnClose;
+	const setup = () => {
+		document.body.innerHTML =
+			'<button id="first">first</button><h2 id="heading" tabindex="-1">Team</h2>';
+		return {
+			first: document.getElementById('first') as HTMLElement,
+			heading: document.getElementById('heading') as HTMLElement
+		};
+	};
+
+	it('focuses the first target still in the page and keeps the default out', async () => {
+		const { first, heading } = setup();
+		const focusOnClose = await load();
+		const event = closeEvent();
+		focusOnClose(() => [first, heading])(event);
+		expect(event.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(first);
+	});
+
+	it('falls back to the next target when the first has left the page (or was never drawn)', async () => {
+		const { first, heading } = setup();
+		const focusOnClose = await load();
+		first.remove();
+		focusOnClose(() => [null, first, heading])(closeEvent());
+		expect(document.activeElement).toBe(heading);
+	});
+
+	it('none left: the default runs', async () => {
+		const focusOnClose = await load();
+		const event = closeEvent();
+		focusOnClose(() => [null, undefined])(event);
+		expect(event.defaultPrevented).toBe(false);
+	});
+});

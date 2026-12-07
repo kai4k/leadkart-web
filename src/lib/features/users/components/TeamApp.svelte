@@ -18,6 +18,7 @@
 	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
 	import {
 		Badge,
 		Button,
@@ -86,6 +87,10 @@
 	const createDialog = createDialogState();
 	let filtersOpen = $state(false);
 	let activating = $state(false);
+	// where focus goes when the activation result closes (its opener, the sheet, closed first): Activate members, or
+	// the list's heading once nobody is left to activate and the button has gone
+	let activateButton = $state<HTMLElement | null>(null);
+	let listHeading = $state<HTMLElement | null>(null);
 
 	const params = $derived(teamListParams(filters.filters));
 	// the search is Go's (`?q=`, 2 to 100 characters): it reaches every member, and a page of hits pages like any list
@@ -165,6 +170,7 @@
 				testId="team-list"
 				rowKey={(m) => m.membership_id}
 				{empty}
+				bind:heading={listHeading}
 			>
 				{#snippet action()}
 					{#if scope === 'own'}
@@ -176,7 +182,12 @@
 						</a>
 					{/if}
 					{#if offerActivation}
-						<Button size="sm" variant="secondary" onclick={() => (activating = true)}>
+						<Button
+							size="sm"
+							variant="secondary"
+							bind:ref={activateButton}
+							onclick={() => (activating = true)}
+						>
 							<Icon icon={UserCheck} size="xs" /> Activate members
 						</Button>
 					{/if}
@@ -271,6 +282,7 @@
 		onOpenChange: (o: boolean) => (activating = o),
 		filters: { q, role: params.filters.role },
 		count: inactiveCount,
-		roleNames
+		roleNames,
+		onResultCloseAutoFocus: focusOnClose(() => [activateButton, listHeading])
 	}}
 />

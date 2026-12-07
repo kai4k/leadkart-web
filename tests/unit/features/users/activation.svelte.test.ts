@@ -9,7 +9,8 @@ import { QueryClient } from '@tanstack/svelte-query';
 import { fake } from '../../../support/fake/vitest.ts';
 import {
 	ActivateUsersResponse,
-	ActivatedUserDto
+	ActivatedUserDto,
+	SkippedUserDto
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { createActivation } from '#lib/features/users/activation.svelte.ts';
@@ -99,6 +100,26 @@ describe('createActivation', () => {
 		expect(a.activated[99].temporary_password).toBe('Tmp-99');
 		expect(a.error).toBe(failure);
 		expect(a.running).toBe(false);
+	});
+
+	// review M-3: Go may skip the same member again on the next call of a run; the result lists each member once, with
+	// the last word Go said about them (and not at all once a later call activated them)
+	it('lists a member Go skipped on several calls of one run once, with the last reason', async () => {
+		const skip = (n: number, code: 'changed' | 'forbidden') =>
+			fake(SkippedUserDto, { membership_id: uuid(n), code });
+		const m = fakeMutation(
+			answer({
+				activated: people(1),
+				skipped: [skip(1, 'changed'), skip(2, 'changed')],
+				remaining: 2
+			}),
+			answer({ activated: people(1, 1), skipped: [skip(1, 'forbidden')], remaining: 1 }),
+			answer({ activated: [fake(ActivatedUserDto, { membership_id: uuid(2) })], remaining: 0 })
+		);
+		const a = createActivation(m);
+		await a.all();
+		expect(m.mutateAsync).toHaveBeenCalledTimes(3);
+		expect(a.skipped.map((s) => [s.membership_id, s.code])).toEqual([[uuid(1), 'forbidden']]);
 	});
 
 	it('stops when a call activates nobody', async () => {
