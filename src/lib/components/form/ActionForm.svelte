@@ -74,7 +74,11 @@
 		action?: string;
 		/** The page's `form` prop. */
 		result: ActionFormResult | null | undefined;
-		submitLabel: string;
+		/**
+		 * The footer's submit button. Omitted when the form's own controls submit it (a picker whose every choice is a
+		 * submit button with a name and value, `CompanyPicker`): then no footer button is drawn.
+		 */
+		submitLabel?: string;
 		/** The line shown after a saved result; a form that redirects on success passes none. */
 		successMessage?: string;
 		/** From the capabilities the server already provides; false shows `disallowedReason` instead of the button. */
@@ -334,20 +338,24 @@
 		error={banner}
 		success={successMessage === undefined ? undefined : result?.success ? successMessage : null}
 	/>
-	<ActionFooter>
-		{#if allowed}
-			{@render secondary?.()}
-			<Button
-				type="submit"
-				loading={submitting}
-				disabled={submitDisabled}
-				class={wide ? 'w-full' : undefined}
-				size={wide ? 'lg' : 'md'}
-			>
-				{submitLabel}
-			</Button>
-		{:else if disallowedReason}
-			<p id="{id}-readonly" class="caption text-muted-foreground">{disallowedReason}</p>
-		{/if}
-	</ActionFooter>
+	{#if submitLabel !== undefined || secondary || (!allowed && disallowedReason)}
+		<ActionFooter>
+			{#if allowed}
+				{@render secondary?.()}
+				{#if submitLabel !== undefined}
+					<Button
+						type="submit"
+						loading={submitting}
+						disabled={submitDisabled}
+						class={wide ? 'w-full' : undefined}
+						size={wide ? 'lg' : 'md'}
+					>
+						{submitLabel}
+					</Button>
+				{/if}
+			{:else if disallowedReason}
+				<p id="{id}-readonly" class="caption text-muted-foreground">{disallowedReason}</p>
+			{/if}
+		</ActionFooter>
+	{/if}
 </form>

@@ -16,7 +16,8 @@
  * /auth/refresh, a path with no route, so the browser never sent it.
  *
  * lk_signin_notice is not a session cookie: a short-lived name telling the sign-in page why the
- * session ended (see `setSigninNotice`).
+ * session ended (see `setSigninNotice`). lk_company_choice is not one either: Go's company-choice
+ * token between the password and the session, for the picker only (see `setCompanyChoice`).
  *
  * Per ADR: docs/superpowers/specs/2026-05-20-bff-cookie-auth-adr.md
  */
@@ -106,6 +107,42 @@ export function clearAuthCookies(cookies: Cookies): void {
 	cookies.delete(REFRESH_COOKIE, { path: LEGACY_REFRESH_PATH });
 	cookies.delete(CSRF_COOKIE, { path: '/' });
 	cookies.delete(MCP_COOKIE, { path: '/' });
+	clearCompanyChoice(cookies);
+}
+
+/**
+ * The company choice between the password and the session (ADR 0079, BFF_API_CHANGES 5m part 2): Go's
+ * `company_choice_token`, opaque, single-use, five minutes, never a Bearer token. It holds that token and nothing else
+ * (the company names are read from Go on every picker load), httpOnly (no script reads it), and only the picker
+ * receives it.
+ */
+export const COMPANY_CHOICE_COOKIE = 'lk_company_choice';
+const COMPANY_CHOICE_PATH = '/choose-company';
+/** Go's lifetime of a choice token: the cookie never outlives it. */
+const COMPANY_CHOICE_MAX_AGE = 300;
+
+export function setCompanyChoice(cookies: Cookies, token: string, expiresAt: string): void {
+	const left = Math.floor((Date.parse(expiresAt) - Date.now()) / 1000);
+	const maxAge = Number.isFinite(left)
+		? Math.min(COMPANY_CHOICE_MAX_AGE, Math.max(1, left))
+		: COMPANY_CHOICE_MAX_AGE;
+	cookies.set(COMPANY_CHOICE_COOKIE, token, {
+		path: COMPANY_CHOICE_PATH,
+		httpOnly: true,
+		secure: isProd(),
+		sameSite: 'strict',
+		maxAge
+	});
+}
+
+/** The parked choice token, or null when none is parked. */
+export function readCompanyChoice(cookies: Cookies): string | null {
+	return cookies.get(COMPANY_CHOICE_COOKIE) || null;
+}
+
+/** The token is used once: dropped after the choice, when Go refuses it, and with the session cookies. */
+export function clearCompanyChoice(cookies: Cookies): void {
+	cookies.delete(COMPANY_CHOICE_COOKIE, { path: COMPANY_CHOICE_PATH });
 }
 
 /** Long enough for the redirect to the sign-in page; a notice nobody read does not greet a later visit. */

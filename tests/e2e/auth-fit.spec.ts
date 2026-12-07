@@ -1,4 +1,5 @@
-import { expect, test, type Page } from './helpers/test';
+import { expect, test, type BrowserContext, type Page } from './helpers/test';
+import { parkCompanyChoice } from './helpers/company-choice';
 import { resetMock } from './helpers/mock';
 import { FIT_SCREENS } from './helpers/screens';
 
@@ -7,11 +8,19 @@ import { FIT_SCREENS } from './helpers/screens';
  * document scroll and its whole card is inside the viewport; below that, vertical scroll is fine but nothing
  * scrolls sideways, nothing is clipped, and every control can be reached by scrolling.
  *
- * Every page that sits in `AuthShell` and needs no token is covered. (`/must-change-password` is a signed-in page on
+ * Every page that sits in `AuthShell` and needs no token is covered, and the company picker (ADR 0079) with a choice
+ * parked (two companies, as after the password). (`/must-change-password` is a signed-in page on
  * the app shell, not this frame.) The animations are off so the card is measured where it rests.
  */
 
-const ROUTES = [{ name: 'signin', path: '/signin' }] as const;
+const ROUTES: ReadonlyArray<{
+	name: string;
+	path: string;
+	setup?: (context: BrowserContext) => Promise<void>;
+}> = [
+	{ name: 'signin', path: '/signin' },
+	{ name: 'choose-company', path: '/choose-company', setup: parkCompanyChoice }
+];
 
 /** Below the promise: widths and heights the frame still has to survive, with vertical scroll allowed. */
 const BELOW = [
@@ -22,9 +31,10 @@ const BELOW = [
 	{ name: '360 x 640', width: 360, height: 640 }
 ] as const;
 
-async function open(page: Page, path: string) {
+async function open(page: Page, route: (typeof ROUTES)[number]) {
+	await route.setup?.(page.context());
 	await page.emulateMedia({ reducedMotion: 'reduce' });
-	await page.goto(path);
+	await page.goto(route.path);
 	await expect(page.locator('.lk-auth-card')).toBeVisible();
 }
 
@@ -37,7 +47,7 @@ for (const route of ROUTES) {
 		for (const screen of FIT_SCREENS) {
 			test(`${screen.name}: no document scroll, the whole card is in view`, async ({ page }) => {
 				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await open(page, route.path);
+				await open(page, route);
 				const m = await page.evaluate(() => {
 					const root = document.scrollingElement!;
 					const r = document.querySelector('.lk-auth-card')!.getBoundingClientRect();
@@ -67,7 +77,7 @@ for (const route of ROUTES) {
 				page
 			}) => {
 				await page.setViewportSize({ width: screen.width, height: screen.height });
-				await open(page, route.path);
+				await open(page, route);
 				const m = await page.evaluate(() => {
 					const root = document.scrollingElement!;
 					const card = document.querySelector('.lk-auth-card')!.getBoundingClientRect();

@@ -42,7 +42,9 @@
 	const LINE_NOTICES: ReadonlySet<SigninNotice> = new Set([
 		'password_changed',
 		'session_replaced',
-		'temporary_password_expired'
+		'temporary_password_expired',
+		// ADR 0079: the company choice after the password ran out (or was used): sign in again
+		'company_choice_expired'
 	]);
 	let dismissed = $state(false);
 

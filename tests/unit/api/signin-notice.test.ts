@@ -17,7 +17,7 @@ const at = (key: string): unknown =>
 	key.split('.').reduce<unknown>((v, k) => (v as Record<string, unknown> | undefined)?.[k], en);
 
 describe('the allow-list', () => {
-	it('is exactly the six names, on the sign-in path', () => {
+	it('is exactly the seven names, on the sign-in path', () => {
 		expect([...SIGNIN_NOTICES]).toEqual([
 			'session_expired',
 			'session_replaced',
@@ -25,7 +25,9 @@ describe('the allow-list', () => {
 			'tenant_not_active',
 			'password_changed',
 			// ADR 0078 (re-review 2): a must-change session whose temporary password outlived its 24 hours
-			'temporary_password_expired'
+			'temporary_password_expired',
+			// ADR 0079: the company choice after the password expired or was already used
+			'company_choice_expired'
 		]);
 		expect(SIGNIN_NOTICE_COOKIE).toBe('lk_signin_notice');
 		expect(SIGNIN_NOTICE_PATH).toBe('/signin');

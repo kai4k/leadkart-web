@@ -9,6 +9,7 @@ import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
+import { parkCompanyChoice } from '../e2e/helpers/company-choice';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
@@ -229,6 +230,13 @@ function defineRoutes() {
 
 		test('signin', async ({ page }) => {
 			await page.goto('/signin');
+			await expectClean(page);
+		});
+
+		// ADR 0079: the company picker after the password (a choice parked, two companies)
+		test('choose-company', async ({ page, context }) => {
+			await parkCompanyChoice(context);
+			await page.goto('/choose-company');
 			await expectClean(page);
 		});
 

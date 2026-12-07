@@ -61,6 +61,31 @@ export interface SignInOpts {
 }
 
 export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> {
+	await registerSessionMocks(page, opts);
+	await page.goto('/signin');
+	await page.getByRole('textbox', { name: /email/i }).fill(opts.email ?? 'test@example.com');
+	await page.getByRole('textbox', { name: /password/i }).fill('Test1234!');
+	await page.getByRole('button', { name: /sign in/i }).click();
+	await landOnHome(page);
+}
+
+/**
+ * The landing has rendered and hydrated: Home's heading is there (every Home has one). WebKit can read /home in the URL
+ * while the landing still loads, and a spec's own navigation right after the sign-in would be cut by it. (The sign-in
+ * lands by a client-side navigation, so the hydration marker alone is already set by the sign-in page; a wait for an
+ * idle network would fire the app's idle-time imports a spec's next `goto` then aborts.)
+ */
+export async function landOnHome(page: Page): Promise<void> {
+	await page.waitForURL(/\/home$/);
+	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+	await page.getByRole('heading', { level: 1, name: HOME_GREETING }).waitFor();
+}
+
+/**
+ * Everything Go answers for a signed-in session of `opts` (the login, the capabilities, Home's reads, the shell's
+ * reads), registered without driving the form: a spec that signs in another way (the company picker) uses this.
+ */
+export async function registerSessionMocks(page: Page, opts: SignInOpts): Promise<void> {
 	const tenantId = opts.tenant_id ?? TEST_TENANT_ID;
 	const tenantSlug = opts.tenant_slug ?? TEST_TENANT_SLUG;
 	const membershipId = opts.membership_id ?? TEST_MEMBERSHIP_ID;
@@ -225,16 +250,4 @@ export async function signInAsTier(page: Page, opts: SignInOpts): Promise<void> 
 				]
 			: [])
 	]);
-
-	await page.goto('/signin');
-	await page.getByRole('textbox', { name: /email/i }).fill(email);
-	await page.getByRole('textbox', { name: /password/i }).fill('Test1234!');
-	await page.getByRole('button', { name: /sign in/i }).click();
-	await page.waitForURL(/\/home$/);
-	// The landing has rendered and hydrated: Home's heading is there (every Home has one). WebKit can read /home in
-	// the URL while the landing still loads, and a spec's own navigation right after the sign-in would be cut by it.
-	// (The sign-in lands by a client-side navigation, so the hydration marker alone is already set by the sign-in
-	// page; a wait for an idle network would fire the app's idle-time imports a spec's next `goto` then aborts.)
-	await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
-	await page.getByRole('heading', { level: 1, name: HOME_GREETING }).waitFor();
 }

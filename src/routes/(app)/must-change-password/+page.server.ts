@@ -13,7 +13,7 @@
 import { redirect } from '@sveltejs/kit';
 import { changePasswordViaGo } from '#lib/server/auth-errors.ts';
 import { authoriseSelfService, failForm } from '#lib/server/form-action.ts';
-import { safeRedirectPath } from '#lib/server/redirect.ts';
+import { safeRedirectPath, withNext } from '#lib/server/redirect.ts';
 import type { Actions } from './$types';
 
 export const actions: Actions = {
@@ -32,6 +32,6 @@ export const actions: Actions = {
 
 		// The session is over (cookies cleared, notice set): sign in again, then on to where they were going.
 		const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
-		throw redirect(303, next === '/home' ? '/signin' : `/signin?next=${encodeURIComponent(next)}`);
+		throw redirect(303, withNext('/signin', next));
 	}
 };

@@ -65,6 +65,20 @@ const submitBtn = () => target.querySelector<HTMLButtonElement>('button[type="su
 const alerts = () => [...target.querySelectorAll<HTMLElement>('[role="alert"]')];
 const statuses = () => [...target.querySelectorAll<HTMLElement>('[role="status"]')];
 
+describe('ActionForm: the footer', () => {
+	it('draws the submit button from submitLabel', async () => {
+		await render();
+		expect(submitBtn()?.textContent?.trim()).toBe('Save changes');
+		expect(target.querySelector('[data-slot="action-footer"]')).not.toBeNull();
+	});
+
+	it('without a submitLabel (the fields submit it themselves) draws no footer at all', async () => {
+		await render({ submitLabel: null });
+		expect(submitBtn()).toBeNull();
+		expect(target.querySelector('[data-slot="action-footer"]')).toBeNull();
+	});
+});
+
 describe('ActionForm: what the action returned', () => {
 	it('a failure: one destructive alert with the translated banner key, the field with its translated key', async () => {
 		await render({

@@ -39,6 +39,22 @@ export function safeRedirectPath(
 	return path;
 }
 
+/**
+ * `path`, carrying a (validated) `next` on as `?next=`, unless `next` is the default landing (`/home`): the step in
+ * between (the forced password change, the company picker, sign-in again) sends the person on to where they were going.
+ */
+export function withNext(path: string, next: string): string {
+	return next === '/home' ? path : `${path}?next=${encodeURIComponent(next)}`;
+}
+
+/**
+ * Where a session Go just opened lands (sign-in, the company choice, a company switch): the forced password change
+ * first when the login answer says so, else `next`.
+ */
+export function landingAfterSignIn(mustChangePassword: boolean | undefined, next: string): string {
+	return mustChangePassword === true ? withNext('/must-change-password', next) : next;
+}
+
 /** The first path segments that are endpoints, not pages: the BFF proxy, the auth endpoints and the app's own files. */
 const NOT_PAGES: ReadonlySet<string> = new Set(['api', 'auth', '_app']);
 

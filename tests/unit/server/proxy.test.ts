@@ -48,6 +48,17 @@ describe('token handling', () => {
 		expect(isTokenEndpoint('v1/auth/me/capabilities')).toBe(false);
 	});
 
+	// ADR 0079: the company picker's calls answer a session (or the choice token); only the BFF's picker action makes them
+	it('the browser can never reach the company token endpoints', () => {
+		for (const path of [
+			'v1/auth/login/companies',
+			'v1/auth/login/company',
+			'v1/auth/company-switches'
+		]) {
+			expect(isTokenEndpoint(path), path).toBe(true);
+		}
+	});
+
 	it('scrubs token fields from the impersonation-start response only', () => {
 		expect(scrubsTokens('POST', 'v1/platform/impersonation/sessions')).toBe(true);
 		expect(scrubsTokens('GET', 'v1/platform/impersonation/sessions')).toBe(false);

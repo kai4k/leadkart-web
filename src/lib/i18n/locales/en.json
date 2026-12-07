@@ -36,7 +36,8 @@
 			"notice": {
 				"sessionExpired": "Your session ended. Sign in again.",
 				"sessionReplaced": "You were signed out because you signed in on another device.",
-				"passwordChanged": "Your password was changed. Sign in with your new password."
+				"passwordChanged": "Your password was changed. Sign in with your new password.",
+				"companyChoiceExpired": "Choosing a company took too long. Sign in again."
 			}
 		},
 		"suspended": {
@@ -78,7 +79,19 @@
 			"emailTooLong": "Email is too long.",
 			"passwordRequired": "Password is required.",
 			"passwordTooLong": "Password is too long.",
-			"currentPasswordRequired": "Enter your current password."
+			"currentPasswordRequired": "Enter your current password.",
+			"companyNotAvailable": "That company is no longer available. Choose another.",
+			"companyAlreadyCurrent": "You are already working in that company."
+		},
+		"chooseCompany": {
+			"title": "Choose a company",
+			"subtitle": "You work with more than one company on LeadKart. Choose the one to open.",
+			"switchSubtitle": "Open another company. You stay signed in.",
+			"current": "Current",
+			"otherAccount": "Use a different account",
+			"back": "Back",
+			"none": "None of your companies can be opened right now.",
+			"noneHint": "Ask your company admin, or sign in again later."
 		},
 		"mustChange": {
 			"title": "Set a new password",
