@@ -9,7 +9,6 @@
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
-		EditableCell,
 		filterAccept,
 		IdChip,
 		LinkedRecords,
@@ -24,6 +23,7 @@
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { staticList } from './static-list';

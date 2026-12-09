@@ -90,6 +90,15 @@ describe('EditableCell', () => {
 		expect(onSave).toHaveBeenCalledExactlyOnceWith('b@example.test');
 	});
 
+	it('closes without saving when nothing changed', async () => {
+		const { onSave } = render();
+		await open();
+		key(field()!, 'Enter');
+		await new Promise((r) => setTimeout(r, 50));
+		expect(onSave).not.toHaveBeenCalled();
+		expect(field()).toBeNull();
+	});
+
 	it('names the cell for assistive tech', () => {
 		render();
 		expect(cell().getAttribute('aria-label')).toBe('Edit email, row 17');

@@ -33,7 +33,7 @@
 	}
 	function save() {
 		open = false;
-		onSave(draft);
+		if (draft !== value) onSave(draft);
 	}
 	function onkeydown(event: KeyboardEvent) {
 		// Enter saves from a field; on a button (Save, Cancel) it is that button's own press
@@ -63,10 +63,10 @@
 	{#if error}
 		<span id="{id}-error" class="sr-only">{error}</span>
 	{/if}
-	<Popover.Content align="start" class="w-80" {onkeydown}>
+	<Popover.Content align="start" class="w-80" aria-label={label} {onkeydown}>
 		{@render editor({ value: draft, set: (v) => (draft = v) })}
 		{#if error}
-			<p class="text-destructive text-(length:--text-meta)" role="alert">{error}</p>
+			<p class="text-destructive text-meta">{error}</p>
 		{/if}
 		<div class="flex justify-end gap-2">
 			<Popover.Close class={buttonVariants({ variant: 'ghost', size: 'sm' })}>
