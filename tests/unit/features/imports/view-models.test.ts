@@ -73,6 +73,9 @@ describe('reviewRows', () => {
 			{ index: 2, rowLabel: 'Row 5', status: 'excluded', error: '' },
 			{ index: 3, rowLabel: 'Row 6', status: 'unchecked', error: '' }
 		]);
+		// no check running (one failed): a row waiting is not checked, not "Checking"
+		expect(reviewRows(draft, false)[3]!.status).toBe('not_checked');
+		expect(reviewRows(draft, false)[1]!.fieldErrors).toEqual({ name: 'Name is not valid.' });
 	});
 });
 

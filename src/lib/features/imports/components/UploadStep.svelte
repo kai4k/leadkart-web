@@ -18,8 +18,15 @@
 		/** Reads `file` into the draft (rejects with `ReadFileError` when it gives no table). */
 		load: (file: File) => Promise<void>;
 		onNext: () => void;
+		/** This step opens a new import the person started (Discard, Import another file): focus goes to the file. */
+		focusFile?: boolean;
 	};
-	let { draft, load, onNext }: Props = $props();
+	let { draft, load, onNext, focusFile = false }: Props = $props();
+
+	/** The drop zone's own button takes focus: the control that started a new import has just gone. */
+	function focusDropZone(el: HTMLElement): void {
+		if (focusFile) el.querySelector<HTMLButtonElement>('button')?.focus();
+	}
 
 	let file = $state<File | null>(null);
 	let error = $state<string | null>(null);
@@ -42,7 +49,7 @@
 
 <div class="flex min-h-0 flex-1 flex-col gap-(--space-fit-md)">
 	<div class="stack min-h-0 flex-1 overflow-y-auto">
-		<div class="stack stack-tight">
+		<div class="stack stack-tight" {@attach focusDropZone}>
 			<FileDropZone
 				bind:value={() => file, (next) => void pick(next as File | null)}
 				label="File"
@@ -52,15 +59,9 @@
 				hint="Excel or CSV, up to 20,000 rows"
 				{error}
 			/>
-			<!-- eslint-disable svelte/no-navigation-without-resolve -- a static file (the kind's template), not a route -->
-			<a
-				href={draft.kind.template.file}
-				download
-				class="text-primary-text focus-visible:ring-ring body-sm self-start rounded outline-none hover:underline focus-visible:ring-2"
-			>
+			<Button variant="link" size="sm" class="self-start" href={draft.kind.template.file} download>
 				Download the template
-			</a>
-			<!-- eslint-enable svelte/no-navigation-without-resolve -->
+			</Button>
 		</div>
 		<PastImports kind={draft.kind.key} />
 	</div>

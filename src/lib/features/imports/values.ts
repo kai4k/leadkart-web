@@ -1,3 +1,5 @@
+import type { SourceTable, ValueSet } from './types.ts';
+
 /**
  * The distinct values of one column (roles, areas…), each with how many rows carry it, for the person to map to what
  * the company has. Values are compared trimmed and case-insensitive; the first spelling seen names one.
@@ -27,4 +29,39 @@ export function distinctValues(
 /** How a source value is matched (and a `ValueMaps` entry keyed): trimmed, lower case. */
 export function valueKey(value: string): string {
 	return value.trim().toLowerCase();
+}
+
+/**
+ * The distinct values of one value set in a file: the cells under its field's column (`columns[set.column]`), cut by
+ * its `split`, without the values its `skip` leaves out. None when the field has no column.
+ */
+export function sourceValues(
+	table: Pick<SourceTable, 'rows'> | undefined,
+	columns: Readonly<Record<string, number | null>>,
+	set: Pick<ValueSet, 'column' | 'split' | 'skip'>
+): Array<{ value: string; count: number }> {
+	const column = columns[set.column];
+	if (column == null || !table) return [];
+	return distinctValues(table.rows, column, set.split).filter(({ value }) => !set.skip?.(value));
+}
+
+/**
+ * The targets whose label is one of `values` (trimmed, case-insensitive), by the value's key: "area manager" in the
+ * file pre-selects the company's "Area Manager". A label two targets share matches the first.
+ */
+export function matchByLabel(
+	options: ReadonlyArray<{ value: string; label: string }>,
+	values: ReadonlyArray<{ value: string }>
+): Record<string, string> {
+	const byLabel = new Map<string, string>();
+	for (const option of options) {
+		const key = valueKey(option.label);
+		if (!byLabel.has(key)) byLabel.set(key, option.value);
+	}
+	const matched: Record<string, string> = {};
+	for (const { value } of values) {
+		const target = byLabel.get(valueKey(value));
+		if (target) matched[valueKey(value)] = target;
+	}
+	return matched;
 }

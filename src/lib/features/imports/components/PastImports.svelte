@@ -10,15 +10,19 @@
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { pastImportsList } from '../queries.ts';
 	import type { ImportKindKey, ImportLogEntry } from '../types.ts';
-	import { pastImportRow, type PastImportRow } from '../view-models.ts';
+	import {
+		actorIds,
+		PAST_IMPORT_STATUS_OPTIONS,
+		pastImportRow,
+		type PastImportRow
+	} from '../view-models.ts';
 
 	let { kind }: { kind: ImportKindKey } = $props();
 
 	const headingId = $props.id();
 	const list = pastImportsList(() => kind);
-	const names = memberNamesQuery(() =>
-		list.items.flatMap((entry) => (entry.actor_membership_id ? [entry.actor_membership_id] : []))
-	);
+	const names = memberNamesQuery(() => actorIds(list.items));
+	const statusOptions = [...PAST_IMPORT_STATUS_OPTIONS];
 	// each line as the table shows it, by id (the table walks the log's own entries: it pages the list)
 	const nameOf = (id: string) => attributionName(names.data ?? new Map(), id);
 	const views = $derived(
@@ -44,10 +48,7 @@
 
 {#snippet statusCell(entry: ImportLogEntry)}
 	{@const row = view(entry)}
-	<StatusPill
-		value={row.status.label}
-		options={[{ value: row.status.label, label: row.status.label, variant: row.status.variant }]}
-	/>
+	<StatusPill value={row.state} options={statusOptions} />
 {/snippet}
 
 {#snippet empty()}

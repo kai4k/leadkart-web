@@ -13,11 +13,11 @@
 	import { TagInput, TextField } from '#lib/components/form/index.ts';
 	import { Alert, Button, EmptyState, Progress, StatusPill } from '#lib/components/ui/index.ts';
 	import type { Checker } from '../checker.svelte.ts';
+	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import {
-		countText,
 		ofText,
-		REVIEW_STATUS,
+		REVIEW_STATUS_OPTIONS,
 		reviewRows,
 		reviewSummary,
 		tags,
@@ -38,7 +38,10 @@
 	let filter = $state<Filter | null>(null);
 
 	const fields = $derived(Object.fromEntries(draft.kind.fields.map((f) => [f.key, f])));
-	const rows = $derived(reviewRows(draft));
+	// one list for every row's pill; the Result column sorts and reads by its label
+	const statusOptions = [...REVIEW_STATUS_OPTIONS];
+	const statusLabel = Object.fromEntries(statusOptions.map((o) => [o.value, o.label]));
+	const rows = $derived(reviewRows(draft, checker.busy));
 	const shown = $derived(filter === null ? rows : rows.filter((row) => row.status === filter));
 	const progress = $derived(checker.progress);
 	const checking = $derived(checker.busy && progress.done < progress.total);
@@ -55,7 +58,7 @@
 		{
 			id: 'result',
 			header: 'Result',
-			accessor: (row) => REVIEW_STATUS[row.status].label,
+			accessor: (row) => statusLabel[row.status],
 			cell: resultCell
 		}
 	]);
@@ -63,13 +66,6 @@
 	function edit(row: ReviewRow, field: string, value: string): void {
 		draft.edit(row.index, field, value);
 		checker.recheck(row.index);
-	}
-	function leaveOut(row: ReviewRow, on: boolean): void {
-		draft.exclude(row.index, on);
-		// a row put back that was never checked, or a row whose repeat was the one left out, waits for Go
-		if (draft.rows.some((r) => r.verdict.state === 'unchecked' && !r.excluded)) {
-			checker.recheck(row.index);
-		}
 	}
 </script>
 
@@ -102,9 +98,8 @@
 {/snippet}
 
 {#snippet resultCell(row: ReviewRow)}
-	{@const status = REVIEW_STATUS[row.status]}
 	<div class="stack stack-tight">
-		<StatusPill value={status.label} options={[{ value: status.label, ...status }]} />
+		<StatusPill value={row.status} options={statusOptions} />
 		{#if row.error}<p class="body-sm text-destructive">{row.error}</p>{/if}
 	</div>
 {/snippet}
@@ -116,7 +111,7 @@
 			variant="ghost"
 			size="sm"
 			aria-label="{excluded ? 'Put back' : 'Leave out'} {row.rowLabel.toLowerCase()}"
-			onclick={() => leaveOut(row, !excluded)}
+			onclick={() => checker.exclude(row.index, !excluded)}
 		>
 			{excluded ? 'Put back' : 'Leave out'}
 		</Button>
@@ -129,9 +124,11 @@
 
 <div class="flex min-h-0 flex-1 flex-col gap-(--space-fit-sm)">
 	<div class="flex shrink-0 flex-wrap items-center justify-between gap-(--space-fit-sm)">
-		<p class="body-sm text-muted-foreground tabular-nums" aria-live="polite">
+		<p class="body-sm text-muted-foreground tabular-nums">
 			{reviewSummary(draft.counts)}
 		</p>
+		<!-- said once a check settles, not at every batch of verdicts (a 20,000-row file lands in 40) -->
+		<p class="sr-only" aria-live="polite">{checker.busy ? '' : reviewSummary(draft.counts)}</p>
 		<StatusChips
 			label="Show rows"
 			options={[
@@ -181,7 +178,7 @@
 			<Button variant="secondary" onclick={draft.back}>Back</Button>
 		{/if}
 		<Button disabled={checker.busy || ready === 0} onclick={onApprove}>
-			Approve {countText(ready)}
+			Approve {formatCount(ready)}
 		</Button>
 	</ActionFooter>
 </div>

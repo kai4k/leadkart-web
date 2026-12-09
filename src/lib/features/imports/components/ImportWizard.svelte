@@ -20,9 +20,10 @@
 	};
 	let { kind, back, onDone, afterLinks }: Props = $props();
 
+	// the imports started here: each is a new flow (a new kind, as a page that swaps it, is one too)
 	let run = $state(0);
 </script>
 
-{#key run}
-	<ImportFlow {kind} {back} {onDone} {afterLinks} onRestart={() => run++} />
+{#key `${kind.key}:${run}`}
+	<ImportFlow {kind} {back} {onDone} {afterLinks} restarted={run > 0} onRestart={() => run++} />
 {/key}

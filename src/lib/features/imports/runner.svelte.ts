@@ -39,6 +39,8 @@ export interface Runner {
 	readonly sent: { chunks: number; of: number };
 	/** What stopped the run or took it offline; undefined after a refused chunk (its rows say why). */
 	readonly failure: unknown;
+	/** While `stopped`: the rows of the chunk that stopped it (sent, and not imported); none otherwise. */
+	readonly refused: readonly number[];
 }
 
 /** What an import of each kind changes in the cache: the kind's lists. A kind joins when it imports. */
@@ -66,6 +68,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 	let chunks = $state(0);
 	let of = $state(0);
 	let failure = $state.raw<unknown>();
+	let refused = $state.raw<readonly number[]>([]);
 	// the run's import and chunks, and the request waiting for an answer
 	let source: ImportSource<Row> | undefined;
 	let plan: DraftRow<Row>[][] = [];
@@ -89,12 +92,14 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 		chunks = 0;
 		of = 0;
 		failure = undefined;
+		refused = [];
 		state = 'idle';
 	}
 
 	async function run(): Promise<void> {
 		state = 'sending';
 		failure = undefined;
+		refused = [];
 		for (let rows = plan[chunks]; rows && source; rows = plan[chunks]) {
 			// the rows created so far, by this run's earlier chunks too, were sent before this request
 			pending ??= {
@@ -115,6 +120,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 					return;
 				}
 				pending = undefined;
+				refused = rows.map((row) => row.index);
 				state = 'stopped';
 				return;
 			}
@@ -123,6 +129,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 			pending = undefined;
 			draft.setVerdicts(verdictsOf(rows, answer.results, !answer.refused));
 			if (answer.refused) {
+				refused = rows.map((row) => row.index);
 				state = 'stopped';
 				return;
 			}
@@ -140,6 +147,9 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 		},
 		get failure() {
 			return failure;
+		},
+		get refused() {
+			return refused;
 		},
 
 		async approve() {

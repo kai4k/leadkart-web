@@ -93,6 +93,42 @@ describe('createImportDraft', () => {
 		]);
 	});
 
+	it("a value written as a target label is matched once; the person's choice stands", async () => {
+		let options = [{ value: 't9', label: 'Something else' }];
+		const { kind } = fakeKind();
+		const sets = kind.valueSets.map((set) => ({
+			...set,
+			target: { kind: 'options' as const, options: () => options }
+		}));
+		const draft = await loaded(
+			{ ...kind, valueSets: sets },
+			{
+				sheet: 'Sheet1',
+				headers: ['Name', 'Boss', 'Tag'],
+				rows: [
+					['a', '', ' Tag ONE '],
+					['b', '', 'two']
+				],
+				rowNumbers: [2, 3]
+			}
+		);
+
+		draft.matchValues();
+		expect(draft.maps).toEqual({}); // the list has no such label (yet)
+
+		options = [
+			{ value: 't1', label: 'tag one' },
+			{ value: 't2', label: 'Two' }
+		];
+		draft.setValue('tags', 'two', ''); // the person left \two\ unmatched
+		draft.matchValues();
+		expect(draft.maps.tags).toEqual({ 'tag one': 't1' });
+
+		draft.setValue('tags', 'Tag ONE', 't2');
+		draft.matchValues();
+		expect(draft.maps.tags).toEqual({ 'tag one': 't2' });
+	});
+
 	it('a row left out is counted apart and put back', async () => {
 		const { kind } = fakeKind({ valueSets: [] });
 		const draft = await loaded(kind, tableOf(people(3)));

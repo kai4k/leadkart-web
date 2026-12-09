@@ -134,6 +134,25 @@ describe('createChecker', () => {
 		await until(() => expect(draft.rows[2]!.verdict.state).toBe('ready'));
 	});
 
+	it('leaving a row out rechecks the repeat it leaves alone; putting a checked row back sends nothing', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const draft = await reviewing(kind, ['Asha', 'Ravi', 'asha']);
+		const checker = createChecker(draft);
+		await checker.checkAll();
+		send.mockClear();
+
+		checker.exclude(0, true); // row 2 is no longer a repeat
+		await until(() => expect(send).toHaveBeenCalledTimes(1));
+		expect(namesOf(send.mock.calls[0]![0])).toEqual(['asha']);
+		await until(() => expect(checker.busy).toBe(false));
+		send.mockClear();
+
+		checker.exclude(1, true);
+		checker.exclude(1, false);
+		expect(send).not.toHaveBeenCalled();
+		expect(draft.rows[1]!.excluded).toBe(false);
+	});
+
 	it('a recheck that lands after a commit leaves the row created', async () => {
 		const { kind, send } = fakeKind({ valueSets: [] });
 		const draft = await reviewing(kind, ['Asha', 'Ravi']);

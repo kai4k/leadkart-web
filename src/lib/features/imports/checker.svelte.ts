@@ -16,6 +16,11 @@ export interface Checker {
 	/** Every row that can be sent and is not created yet. */
 	checkAll(): Promise<void>;
 	recheck(index: number): void;
+	/**
+	 * Leaves row `index` out (or puts it back) and rechecks what that leaves waiting: a row put back that was never
+	 * checked, or a row whose repeat was the one left out.
+	 */
+	exclude(index: number, on: boolean): void;
 	/** Rows answered of the rows `checkAll` sends. */
 	readonly progress: { done: number; total: number };
 	/** Why the last dry run failed (its rows stay unchecked); cleared by the next one that lands. */
@@ -85,6 +90,22 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 		}
 	}
 
+	function recheck(index: number): void {
+		if (waiting) {
+			waiting.push(index);
+			return;
+		}
+		const asked = [index];
+		waiting = asked;
+		enqueue(async () => {
+			waiting = undefined;
+			const indices = recheckIndices(draft.kind, draft.rows, asked);
+			await dryRun(indices.map((i) => draft.rows[i]).filter(sendable));
+		}).catch(() => {
+			// kept in `failure`; the rows stay unchecked and the next edit or check sends them again
+		});
+	}
+
 	return {
 		get progress() {
 			return { done, total };
@@ -105,20 +126,13 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 			});
 		},
 
-		recheck(index) {
-			if (waiting) {
-				waiting.push(index);
-				return;
+		recheck,
+
+		exclude(index, on) {
+			draft.exclude(index, on);
+			if (draft.rows.some((row) => row.verdict.state === 'unchecked' && sendable(row))) {
+				recheck(index);
 			}
-			const asked = [index];
-			waiting = asked;
-			enqueue(async () => {
-				waiting = undefined;
-				const indices = recheckIndices(draft.kind, draft.rows, asked);
-				await dryRun(indices.map((i) => draft.rows[i]).filter(sendable));
-			}).catch(() => {
-				// kept in `failure`; the rows stay unchecked and the next edit or check sends them again
-			});
 		}
 	};
 }

@@ -30,8 +30,10 @@
 		afterLinks?: Snippet<[{ importId: string }]>;
 		/** Start another import (a fresh flow). */
 		onRestart: () => void;
+		/** This flow was started by the person from a former one (focus goes to the file). */
+		restarted?: boolean;
 	};
-	let { kind, back, onDone, afterLinks, onRestart }: Props = $props();
+	let { kind, back, onDone, afterLinks, onRestart, restarted = false }: Props = $props();
 
 	const STEPS = [
 		{ key: 'upload', label: 'Upload' },
@@ -94,7 +96,7 @@
 		</Stepper.Root>
 
 		{#if draft.step === 'upload'}
-			<UploadStep {draft} {load} onNext={next} />
+			<UploadStep {draft} {load} onNext={next} focusFile={restarted} />
 		{:else if draft.step === 'columns'}
 			<ColumnsStep {draft} onNext={next} />
 		{:else if draft.step === 'values'}

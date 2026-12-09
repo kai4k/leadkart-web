@@ -8,7 +8,7 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
-import { formatMoney } from '#lib/utils/format.ts';
+import { formatCount, formatMoney } from '#lib/utils/format.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
@@ -128,9 +128,6 @@ export const daysBetween = (from: string, to: string): number =>
 	Math.round((utcDay(to) - utcDay(from)) / MS_PER_DAY);
 
 // ── Products ────────────────────────────────────────────────────────
-
-const count = new Intl.NumberFormat('en-IN');
-const formatCount = (n: number): string => count.format(n);
 
 export interface ProductStatusVm {
 	label: string;

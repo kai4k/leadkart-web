@@ -11,7 +11,7 @@ import { suggestColumns } from './columns.ts';
 import { readSpreadsheet } from './read-file.ts';
 import { applyLocalChecks, buildRows, type RowEdits } from './rows.ts';
 import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
-import { valueKey } from './values.ts';
+import { matchByLabel, sourceValues, valueKey } from './values.ts';
 
 type ImportStep = 'upload' | 'columns' | 'values' | 'review' | 'done';
 
@@ -47,8 +47,14 @@ export interface ImportDraft<Row> {
 	setColumn(field: string, column: number | null): void;
 	next(): void;
 	back(): void;
-	/** Maps one source value of a value set to its target; an empty target unmaps it. */
+	/** Maps one source value of a value set to its target; an empty target unmaps it. The person's choice stands. */
 	setValue(setKey: string, source: string, target: string): void;
+	/**
+	 * Pre-selects the target of every source value of a list-backed value set whose text is a target's label (trimmed,
+	 * case-insensitive), unless the value is matched already or the person chose for it. Reads the lists as they are
+	 * now: call it again once they load.
+	 */
+	matchValues(): void;
 	edit(index: number, field: string, value: string): void;
 	exclude(index: number, on: boolean): void;
 	/**
@@ -72,6 +78,8 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 	let rows = $state.raw<DraftRow<Row>[]>([]);
 	// the person's edits by row, kept across a rebuild of the rows; the rows the local checks flagged last
 	let edits: RowEdits = {};
+	// the values the person matched or unmatched themself (`set:value`): never pre-selected over
+	let chosen: Record<string, true> = {};
 	let flagged = $state.raw<ReadonlySet<number>>(NONE);
 	let reading: AbortController | undefined;
 
@@ -124,6 +132,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		maps = {};
 		rows = [];
 		edits = {};
+		chosen = {};
 		flagged = NONE;
 	}
 
@@ -206,10 +215,25 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		},
 
 		setValue(setKey, source, target) {
+			chosen = { ...chosen, [`${setKey}:${valueKey(source)}`]: true };
 			const set = { ...maps[setKey] };
 			if (target) set[valueKey(source)] = target;
 			else delete set[valueKey(source)];
 			maps = { ...maps, [setKey]: set };
+		},
+
+		matchValues() {
+			let next: Record<string, Record<string, string>> | undefined;
+			for (const set of kind.valueSets) {
+				if (set.target.kind !== 'options') continue;
+				const found = matchByLabel(set.target.options(), sourceValues(table, columns, set));
+				for (const [key, target] of Object.entries(found)) {
+					if (chosen[`${set.key}:${key}`] || maps[set.key]?.[key]) continue;
+					next ??= { ...maps };
+					next[set.key] = { ...next[set.key], [key]: target };
+				}
+			}
+			if (next) maps = next;
 		},
 
 		edit(index, field, value) {

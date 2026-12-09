@@ -68,6 +68,19 @@ const header = (label: string) =>
 const sortButton = (label: string) => header(label)!.querySelector<HTMLButtonElement>('button')!;
 
 describe('DataTable core', () => {
+	it('hands a cell snippet its column id: one snippet serves the columns built from a list', () => {
+		const byColumn = createRawSnippet<[Person, string]>((row, column) => ({
+			render: () => `<span data-testid="cell">${column()}:${row().id}</span>`
+		}));
+		render({
+			columns: ['role', 'age'].map((id) => ({ id, header: id, cell: byColumn })),
+			data: [PEOPLE[0]]
+		});
+		expect(
+			[...target.querySelectorAll('[data-testid="cell"]')].map((el) => el.textContent)
+		).toEqual(['role:p-1', 'age:p-1']);
+	});
+
 	it('renders the headers and one tr per row', () => {
 		render({});
 		const heads = [...target.querySelectorAll('thead th')].map((th) => th.textContent?.trim());

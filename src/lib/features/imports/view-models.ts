@@ -2,7 +2,7 @@
  * What the wizard shows of an import: the Review rows (named by their sheet row, "Row 7"), a row's error as a
  * sentence, the Done counts, the file of rows not imported, and a line of the import log. Pure.
  */
-import { formatDateTime } from '#lib/utils/format.ts';
+import { formatCount, formatDateTime } from '#lib/utils/format.ts';
 import { toCsv } from '#lib/utils/csv.ts';
 import type {
 	DraftRow,
@@ -11,9 +11,10 @@ import type {
 	ReadFailure,
 	RowVerdict,
 	SourceTable,
+	ValueMaps,
 	ValueSet
 } from './types.ts';
-import { distinctValues, valueKey } from './values.ts';
+import { sourceValues, valueKey } from './values.ts';
 
 /** The part of a draft the view models read. */
 export interface DraftView<Row> {
@@ -60,7 +61,8 @@ function rowNumber<Row>(draft: DraftView<Row>, row: DraftRow<Row>): number {
 	return draft.table?.rowNumbers[row.index] ?? row.index + 1;
 }
 
-type ReviewStatus = 'unchecked' | 'ready' | 'fix' | 'created' | 'excluded';
+/** `unchecked` while a check runs; `not_checked` when none runs (a dry run failed: the rows wait for another). */
+type ReviewStatus = 'unchecked' | 'not_checked' | 'ready' | 'fix' | 'created' | 'excluded';
 
 export interface ReviewRow {
 	index: number;
@@ -84,11 +86,16 @@ function fieldErrorsOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<
 	return errors;
 }
 
-export function reviewRows<Row>(draft: DraftView<Row>): ReviewRow[] {
+/** Every row of the import as Review shows it; `checking`: a dry run is running or queued. */
+export function reviewRows<Row>(draft: DraftView<Row>, checking = true): ReviewRow[] {
 	return draft.rows.map((row) => {
 		const { verdict } = row;
 		const status: ReviewStatus =
-			row.excluded && verdict.state !== 'created' ? 'excluded' : verdict.state;
+			row.excluded && verdict.state !== 'created'
+				? 'excluded'
+				: verdict.state === 'unchecked' && !checking
+					? 'not_checked'
+					: verdict.state;
 		const fix = status === 'fix';
 		return {
 			index: row.index,
@@ -102,24 +109,19 @@ export function reviewRows<Row>(draft: DraftView<Row>): ReviewRow[] {
 	});
 }
 
-/** How each Review status reads in the Result column. */
-export const REVIEW_STATUS: Record<
-	ReviewStatus,
-	{ label: string; variant: 'neutral' | 'info' | 'success' | 'danger' }
-> = {
-	unchecked: { label: 'Checking', variant: 'info' },
-	ready: { label: 'Ready', variant: 'success' },
-	fix: { label: 'Needs a fix', variant: 'danger' },
-	created: { label: 'Imported', variant: 'success' },
-	excluded: { label: 'Left out', variant: 'neutral' }
-};
-
-const count = new Intl.NumberFormat('en-IN');
-
-/** A count as the wizard writes it: "2,400". */
-export function countText(n: number): string {
-	return count.format(n);
-}
+/** How each Review status reads in the Result column (the pill's options, one list for every row). */
+export const REVIEW_STATUS_OPTIONS: ReadonlyArray<{
+	value: ReviewStatus;
+	label: string;
+	variant: 'neutral' | 'info' | 'success' | 'danger';
+}> = [
+	{ value: 'unchecked', label: 'Checking', variant: 'info' },
+	{ value: 'not_checked', label: 'Not checked', variant: 'neutral' },
+	{ value: 'ready', label: 'Ready', variant: 'success' },
+	{ value: 'fix', label: 'Needs a fix', variant: 'danger' },
+	{ value: 'created', label: 'Imported', variant: 'success' },
+	{ value: 'excluded', label: 'Left out', variant: 'neutral' }
+];
 
 /** A tags field's text ("MR, Area Manager") as its tags, and back. */
 export const tags = {
@@ -133,18 +135,18 @@ export const tags = {
 
 /** "1 row", "2,400 rows". */
 function rowsText(n: number): string {
-	return `${count.format(n)} ${n === 1 ? 'row' : 'rows'}`;
+	return `${formatCount(n)} ${n === 1 ? 'row' : 'rows'}`;
 }
 
 /** The Review toolbar: "2,400 rows · 2,390 ready · 10 need a fix". */
 export function reviewSummary(counts: { all: number; ready: number; fix: number }): string {
-	const fix = `${count.format(counts.fix)} ${counts.fix === 1 ? 'needs' : 'need'} a fix`;
-	return `${rowsText(counts.all)} · ${count.format(counts.ready)} ready · ${fix}`;
+	const fix = `${formatCount(counts.fix)} ${counts.fix === 1 ? 'needs' : 'need'} a fix`;
+	return `${rowsText(counts.all)} · ${formatCount(counts.ready)} ready · ${fix}`;
 }
 
 /** "1,000 of 2,400": the part of a whole done so far. */
 export function ofText(done: number, total: number): string {
-	return `${count.format(done)} of ${count.format(total)}`;
+	return `${formatCount(done)} of ${formatCount(total)}`;
 }
 
 /** Why a file gave no table, as the Upload step says it. */
@@ -157,7 +159,7 @@ export const READ_FAILURE_COPY: Record<ReadFailure, string> = {
 /** "The import stopped at chunk 3: <reason>. Rows before it were imported." */
 export function stoppedText(chunk: number, reason: string): string {
 	const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
-	return `The import stopped at chunk ${count.format(chunk)}: ${sentence} Rows before it were imported.`;
+	return `The import stopped at chunk ${formatCount(chunk)}: ${sentence} Rows before it were imported.`;
 }
 
 /** The file of rows not imported: the picked file's name without its extension, then `-not-imported.csv`. */
@@ -165,32 +167,29 @@ export function notImportedFileName(fileName: string): string {
 	return `${fileName.replace(/\.[^.]*$/, '') || 'import'}-not-imported.csv`;
 }
 
-/**
- * The distinct values of one value set in the file (the cells under its field's column, cut by `split`, without the
- * values `skip` leaves out), each with how many rows carry it and the target it maps to now.
- */
+/** Each distinct value of one value set in the file, with how many rows carry it and the target it maps to now. */
 export function valueRows<Row>(
 	draft: DraftView<Row> & {
 		readonly columns: Readonly<Record<string, number | null>>;
-		readonly maps: Readonly<Record<string, Readonly<Record<string, string>>>>;
+		readonly maps: ValueMaps;
 	},
 	set: ValueSet
 ): Array<{ value: string; key: string; rows: string; target: string }> {
-	const column = draft.columns[set.column];
-	if (column == null || !draft.table) return [];
-	return distinctValues(draft.table.rows, column, set.split)
-		.filter(({ value }) => !set.skip?.(value))
-		.map(({ value, count: n }) => {
-			const key = valueKey(value);
-			return { value, key, rows: rowsText(n), target: draft.maps[set.key]?.[key] ?? '' };
-		});
+	return sourceValues(draft.table, draft.columns, set).map(({ value, count: n }) => {
+		const key = valueKey(value);
+		return { value, key, rows: rowsText(n), target: draft.maps[set.key]?.[key] ?? '' };
+	});
 }
 
 /**
  * The Done counts: created, joined (created, the person already had an account elsewhere), left out by the person,
- * and the rest (not imported). They add up to every row.
+ * and the rest (not imported); they add up to every row. While a run is stopped, `refused` are the rows of the chunk
+ * that stopped it: only they count as not imported (the rows not sent yet go on after the re-check).
  */
-export function doneSummary<Row>(draft: DraftView<Row>): {
+export function doneSummary<Row>(
+	draft: DraftView<Row>,
+	refused?: readonly number[]
+): {
 	created: number;
 	joined: number;
 	skipped: number;
@@ -204,6 +203,7 @@ export function doneSummary<Row>(draft: DraftView<Row>): {
 		} else if (row.excluded) summary.skipped++;
 		else summary.failed++;
 	}
+	if (refused) summary.failed = refused.length;
 	return summary;
 }
 
@@ -223,14 +223,27 @@ export function notImportedCsv<Row>(draft: DraftView<Row>): string {
 	return toCsv(['Row', ...(draft.table?.headers ?? []), 'Error'], rows);
 }
 
-const STATUS: Record<
+/** How each import of the log ended (the pill's options, one list for every line). */
+export const PAST_IMPORT_STATUS_OPTIONS: ReadonlyArray<{
+	value: ImportLogEntry['status'];
+	label: string;
+	variant: 'success' | 'warning' | 'danger';
+}> = [
+	{ value: 'running', label: 'Running', variant: 'warning' },
+	{ value: 'done', label: 'Done', variant: 'success' },
+	{ value: 'stopped', label: 'Stopped', variant: 'danger' }
+];
+const STATUS = Object.fromEntries(PAST_IMPORT_STATUS_OPTIONS.map((o) => [o.value, o])) as Record<
 	ImportLogEntry['status'],
-	{ label: string; variant: 'success' | 'warning' | 'danger' }
-> = {
-	running: { label: 'Running', variant: 'warning' },
-	done: { label: 'Done', variant: 'success' },
-	stopped: { label: 'Stopped', variant: 'danger' }
-};
+	(typeof PAST_IMPORT_STATUS_OPTIONS)[number]
+>;
+
+/** The members whose names the log's lines need (an import by LeadKart support names nobody). */
+export function actorIds(entries: readonly ImportLogEntry[]): string[] {
+	return entries.flatMap((entry) =>
+		!entry.by_support && entry.actor_membership_id ? [entry.actor_membership_id] : []
+	);
+}
 
 export interface PastImportRow {
 	id: string;
@@ -240,6 +253,8 @@ export interface PastImportRow {
 	by: string;
 	created: number;
 	failed: number;
+	/** How it ended: the pill's value (`PAST_IMPORT_STATUS_OPTIONS`), with its label and variant. */
+	state: ImportLogEntry['status'];
 	status: { label: string; variant: 'success' | 'warning' | 'danger' };
 }
 
@@ -256,6 +271,7 @@ export function pastImportRow(
 		by: entry.by_support ? 'LeadKart support' : names(entry.actor_membership_id ?? ''),
 		created: entry.created_count,
 		failed: entry.failed_count,
-		status: STATUS[entry.status]
+		state: entry.status,
+		status: { label: STATUS[entry.status].label, variant: STATUS[entry.status].variant }
 	};
 }

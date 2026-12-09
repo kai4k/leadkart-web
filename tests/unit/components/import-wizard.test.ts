@@ -38,13 +38,20 @@ vi.mock('#lib/features/imports/queries.ts', () => ({
 }));
 vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 
-import { ConflictError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError } from '#lib/api/errors.ts';
 import { ImportWizard } from '#lib/features/imports/app.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
-import type { BulkImportBody, SourceTable } from '#lib/features/imports/types.ts';
+import type { BulkImportBody, ChunkAnswer, SourceTable } from '#lib/features/imports/types.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
-import { deferred, fakeKind, judge, tableOf, type FakeRow } from '../features/imports/fake-kind.ts';
-import { quiet, shown, until } from '../helpers/wait.ts';
+import {
+	deferred,
+	fakeKind,
+	HEADERS,
+	judge,
+	tableOf,
+	type FakeRow
+} from '../features/imports/fake-kind.ts';
+import { openDialog, quiet, shown, until } from '../helpers/wait.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -132,7 +139,9 @@ const selectLabelled = (label: string) =>
 async function reviewing(kind: ReturnType<typeof fakeKind>['kind'], people: readonly string[]) {
 	await pick(tableOf(people));
 	await press('Check rows');
-	await until(() => expect(text()).toContain(`${people.length} rows`));
+	await until(() =>
+		expect(text()).toContain(`${people.length} ${people.length === 1 ? 'row' : 'rows'} ·`)
+	);
 }
 
 describe('ImportWizard', () => {
@@ -288,5 +297,107 @@ describe('ImportWizard', () => {
 		expect(csv).toContain('Row,Name,Boss,Tag,Error');
 		expect(csv).toContain('bad-b');
 		expect(csv).toContain('Name is not valid.');
+	});
+
+	describe('one import per flow', () => {
+		const upload = () => until(() => expect(text()).toContain('Excel or CSV, up to 20,000 rows'));
+
+		it('Discard starts a fresh import: back to Upload with the file focused, and a new import id', async () => {
+			const { kind, send } = fakeKind();
+			render(kind);
+			await reviewing(kind, ['a', 'b']);
+			const first = dryRuns(send)[0]!.import_id;
+
+			await press('Cancel import');
+			const dialog = await openDialog('Discard this import?');
+			expect(dialog.textContent).toContain('Nothing has been saved.');
+			[...dialog.querySelectorAll('button')]
+				.find((b) => b.textContent?.trim() === 'Discard')!
+				.click();
+			flushSync();
+
+			await upload();
+			await until(() =>
+				expect(document.activeElement?.textContent).toContain('Excel or CSV, up to 20,000 rows')
+			);
+			send.mockClear();
+			await reviewing(kind, ['c']);
+			expect(dryRuns(send)[0]!.import_id).not.toBe(first);
+		});
+
+		it('Import another file after Done starts a fresh import with a new import id', async () => {
+			const { kind, send } = fakeKind();
+			const { onDone } = render(kind);
+			await reviewing(kind, ['a']);
+			await press('Approve 1');
+			await until(() => expect(onDone).toHaveBeenCalledOnce());
+			const first = commits(send)[0]!.import_id;
+
+			await press('Import another file');
+
+			await upload();
+			send.mockClear();
+			await reviewing(kind, ['b']);
+			expect(dryRuns(send)[0]!.import_id).not.toBe(first);
+		});
+
+		it('Cancel import is locked while a chunk is out and while it is unanswered; Try again resends it as it was', async () => {
+			const { kind, send } = fakeKind();
+			const { onDone } = render(kind);
+			await reviewing(kind, ['a', 'b']);
+			const chunk = deferred<ChunkAnswer>();
+			send.mockImplementationOnce(() => chunk.promise);
+
+			await press('Approve 2');
+			await until(() => expect(text()).toContain('Importing…'));
+			expect((await button('Cancel import')).disabled).toBe(true);
+
+			chunk.reject(new NetworkError(new TypeError('Failed to fetch')));
+			await until(() => expect(text()).toContain('Connection lost while importing.'));
+			expect((await button('Cancel import')).disabled).toBe(true);
+
+			await press('Try again');
+			await until(() => expect(onDone).toHaveBeenCalledOnce());
+			const [lost, again] = send.mock.calls.filter(([body]) => !body.dry_run);
+			expect(again![1]).toBe(lost![1]);
+			expect(again![0]).toBe(lost![0]);
+		});
+	});
+
+	it('a value written as a target label is pre-selected, and the person may unmatch it', async () => {
+		const { kind } = fakeKind();
+		render(kind);
+		await pick({
+			sheet: 'Sheet1',
+			headers: [...HEADERS],
+			rows: [
+				['a', '', ' tag ONE '],
+				['b', '', 'Other']
+			],
+			rowNumbers: [2, 3]
+		});
+
+		const one = await selectLabelled('tag ONE');
+		await until(() => expect(one.value).toBe('t1'));
+		expect((await selectLabelled('Other')).value).toBe('');
+
+		select(one, '');
+		await quiet();
+		expect((await selectLabelled('tag ONE')).value).toBe('');
+	});
+
+	it('rows a failed dry run left read Not checked, and Check rows sends them again', async () => {
+		const failing = fakeKind();
+		failing.send.mockRejectedValueOnce(new NetworkError(new TypeError('Failed to fetch')));
+		render(failing.kind);
+		await pick(tableOf(['a', 'b']));
+		await press('Check rows');
+
+		await until(() => expect(text()).toContain('Connection problem'));
+		expect(text()).toContain('Not checked');
+		expect(text()).not.toContain('Checking');
+
+		await press('Check rows');
+		await until(() => expect(text()).toContain('2 rows · 2 ready · 0 need a fix'));
 	});
 });

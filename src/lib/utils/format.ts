@@ -210,6 +210,11 @@ export function formatClock(value: string | null | undefined): string {
 	return date ? clockFmt.format(date) : EMPTY;
 }
 
+/** A whole count, grouped as the business writes it: "2,400", "1,20,000". */
+export function formatCount(n: number): string {
+	return grouped.format(n);
+}
+
 /** A count with its noun, singular or plural: "1 lead", "3 leads" (English only for now; a locale makes it ICU). */
 export function plural(n: number, one: string, many: string): string {
 	return `${n} ${n === 1 ? one : many}`;

@@ -18,6 +18,7 @@ import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import { createRunner } from '#lib/features/imports/runner.svelte.ts';
+import { doneSummary } from '#lib/features/imports/view-models.ts';
 import type { BulkImportBody, ChunkAnswer, ImportKind } from '#lib/features/imports/types.ts';
 import { until } from '../../helpers/wait.ts';
 import { deferred, fakeKind, judge, people, tableOf, type FakeRow } from './fake-kind.ts';
@@ -95,6 +96,10 @@ describe('createRunner', () => {
 		expect(runner.sent).toEqual({ chunks: 1, of: 3 });
 		expect(draft.counts).toMatchObject({ created: 500, fix: 1, ready: 599 });
 		expect(draft.rows[550]!.verdict).toEqual({ state: 'fix', errors: { name: ['taken'] } });
+		// the chunk that stopped the run, not the rows never sent, is what was not imported
+		expect(runner.refused).toHaveLength(500);
+		expect(runner.refused).toContain(550);
+		expect(doneSummary(draft, runner.refused)).toMatchObject({ created: 500, failed: 500 });
 	});
 
 	it('runner retries a chunk with the same command id', async () => {

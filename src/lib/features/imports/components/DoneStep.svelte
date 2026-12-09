@@ -11,15 +11,10 @@
 	import { Alert, Button, Progress, StatCard } from '#lib/components/ui/index.ts';
 	import { Ban, UserCheck, UserPlus, XCircle } from '#lib/icons/index.ts';
 	import { saveFile } from '#lib/utils/save-file.ts';
+	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { Runner } from '../runner.svelte.ts';
-	import {
-		countText,
-		doneSummary,
-		notImportedCsv,
-		notImportedFileName,
-		stoppedText
-	} from '../view-models.ts';
+	import { doneSummary, notImportedCsv, notImportedFileName, stoppedText } from '../view-models.ts';
 
 	type Props = {
 		draft: ImportDraft<Row>;
@@ -34,7 +29,10 @@
 
 	const REFUSED = 'A row in it needs a fix.';
 
-	const summary = $derived(doneSummary(draft));
+	// while stopped, only the chunk that stopped the run is not imported: the rows after it go on after the re-check
+	const summary = $derived(
+		doneSummary(draft, runner.state === 'stopped' ? runner.refused : undefined)
+	);
 	const notImported = $derived(summary.skipped + summary.failed);
 	const sending = $derived(runner.state === 'sending');
 	// the chunk being sent, or the one that stopped the run: the chunks before it were imported
@@ -58,7 +56,7 @@
 			<Progress
 				variant="meter"
 				label="Importing…"
-				valueLabel="chunk {countText(chunk)} of {countText(runner.sent.of)}"
+				valueLabel="chunk {formatCount(chunk)} of {formatCount(runner.sent.of)}"
 				value={runner.sent.chunks}
 				max={runner.sent.of}
 			/>
@@ -77,7 +75,7 @@
 				{#each cards as card (card.label)}
 					<StatCard
 						label={card.label}
-						value={countText(card.value)}
+						value={formatCount(card.value)}
 						timeframe="This import"
 						icon={card.icon}
 					/>
@@ -98,7 +96,8 @@
 				Cancel import
 			</Button>
 		{/if}
-		{#if !sending && notImported > 0}
+		<!-- the file of rows not imported is final only once the run is done -->
+		{#if runner.state === 'done' && notImported > 0}
 			<Button variant="secondary" onclick={download}>Download rows not imported</Button>
 		{/if}
 		{#if runner.state === 'stopped'}
