@@ -1,0 +1,78 @@
+<script lang="ts">
+	/**
+	 * EditableCell: in-place edit of one value inside a `DataTable` cell (the import wizard's Review step). The value
+	 * shows as a ghost button named by `label` ("Edit email, row 17"); it opens a popover (milk) holding the caller's
+	 * `editor` and Save / Cancel. Enter saves, Escape cancels, and focus returns to the cell either way. The edit is a
+	 * draft: cancelling, or the value changing underneath, never leaks into the next edit. `error` marks the cell
+	 * `aria-invalid` in the `destructive` text token and is read by the cell's `aria-describedby`.
+	 */
+	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
+	import { Button, buttonVariants } from '#lib/components/ui/button/index.ts';
+	import * as Popover from '#lib/components/ui/popover/index.ts';
+	import { cn } from '#lib/utils/cn.ts';
+
+	type Props = {
+		/** accessible name of the cell: "Edit email, row 17" */
+		label: string;
+		value: string;
+		error?: string | null;
+		onSave: (next: string) => void;
+		/** the field; call `set` as the value changes */
+		editor: Snippet<[{ value: string; set: (v: string) => void }]>;
+		disabled?: boolean;
+	};
+	let { label, value, error = null, onSave, editor, disabled = false }: Props = $props();
+
+	const id = $props.id();
+	let open = $state(false);
+	let draft = $state('');
+
+	function onOpenChange(next: boolean) {
+		if (next) draft = value;
+	}
+	function save() {
+		open = false;
+		onSave(draft);
+	}
+	function onkeydown(event: KeyboardEvent) {
+		// Enter saves from a field; on a button (Save, Cancel) it is that button's own press
+		if (event.key !== 'Enter' || event.defaultPrevented) return;
+		if (event.target instanceof HTMLButtonElement || event.target instanceof HTMLTextAreaElement)
+			return;
+		event.preventDefault();
+		save();
+	}
+</script>
+
+<Popover.Root bind:open {onOpenChange}>
+	<Popover.Trigger
+		{disabled}
+		aria-label={label}
+		aria-invalid={error ? 'true' : undefined}
+		aria-describedby={error ? `${id}-error` : undefined}
+		data-slot="editable-cell"
+		class={cn(
+			buttonVariants({ variant: 'ghost', size: 'sm' }),
+			'h-auto min-h-9 max-w-full justify-start px-2 py-1 text-start font-normal',
+			error && 'text-destructive'
+		)}
+	>
+		<span class="truncate">{value === '' ? '—' : value}</span>
+	</Popover.Trigger>
+	{#if error}
+		<span id="{id}-error" class="sr-only">{error}</span>
+	{/if}
+	<Popover.Content align="start" class="w-80" {onkeydown}>
+		{@render editor({ value: draft, set: (v) => (draft = v) })}
+		{#if error}
+			<p class="text-destructive text-(length:--text-meta)" role="alert">{error}</p>
+		{/if}
+		<div class="flex justify-end gap-2">
+			<Popover.Close class={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+				{$_('common.cancel')}
+			</Popover.Close>
+			<Button size="sm" onclick={save}>{$_('common.save')}</Button>
+		</div>
+	</Popover.Content>
+</Popover.Root>

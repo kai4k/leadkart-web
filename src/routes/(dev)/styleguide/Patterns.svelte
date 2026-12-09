@@ -9,6 +9,7 @@
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
 	import {
+		EditableCell,
 		filterAccept,
 		IdChip,
 		LinkedRecords,
@@ -19,6 +20,7 @@
 		Pagination,
 		StatusChips,
 		StatusListRow,
+		type DataTableColumn,
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
@@ -26,7 +28,8 @@
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
-	import { OwnerField } from '#lib/components/form/index.ts';
+	import { OwnerField, TextField } from '#lib/components/form/index.ts';
+	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
@@ -178,6 +181,17 @@
 		]
 	};
 	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
+	// EditableCell in a table row: the Review step's cell. A second row shows the error state.
+	type ReviewRow = { id: string; email: string; error: string | null };
+	let reviewRows = $state<ReviewRow[]>([
+		{ id: '17', email: 'asha@example.test', error: null },
+		{ id: '18', email: 'ravi.example.test', error: 'Not an email address.' }
+	]);
+	const reviewColumns: DataTableColumn<ReviewRow>[] = [
+		{ id: 'row', header: 'Row', accessor: (r) => r.id, primary: true },
+		{ id: 'email', header: 'Email', cell: emailCell }
+	];
+
 	let handoverOpen = $state(false);
 	// PickTable: a fake one-page list, acting on what is ticked or on all
 	let picked = $state('Nothing picked yet');
@@ -212,6 +226,22 @@
 		})
 	};
 </script>
+
+{#snippet emailCell(r: ReviewRow)}
+	<EditableCell
+		label="Edit email, row {r.id}"
+		value={r.email}
+		error={r.error}
+		onSave={(next) =>
+			(reviewRows = reviewRows.map((x) =>
+				x.id === r.id ? { ...x, email: next, error: null } : x
+			))}
+	>
+		{#snippet editor({ value, set })}
+			<TextField label="Email" format="email" {value} oninput={(e) => set(e.currentTarget.value)} />
+		{/snippet}
+	</EditableCell>
+{/snippet}
 
 {#snippet pagedRow(r: DemoRow)}
 	<ListRow>
@@ -289,6 +319,15 @@
 
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />
+
+	{@render row('EditableCell (in-place edit inside a DataTable cell; Enter saves, Escape cancels)')}
+	<DataTable
+		columns={reviewColumns}
+		data={reviewRows}
+		getRowId={(r) => r.id}
+		noun="rows"
+		caption="Import review"
+	/>
 
 	{@render row('IdentityCell and IdChip')}
 	<div class="flex flex-wrap items-center gap-6">

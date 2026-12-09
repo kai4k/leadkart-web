@@ -25,13 +25,7 @@ export { default as SearchInput } from './SearchInput.svelte';
 export { default as StatusChips } from './StatusChips.svelte';
 export { default as BulkActionBar } from './BulkActionBar.svelte';
 export type { BulkAction, BulkActionSubItem } from './BulkActionBar.svelte';
-export { default as BulkUploadDrawer } from './BulkUploadDrawer.svelte';
-export type {
-	BulkUploadError,
-	BulkUploadPreviewShape,
-	BulkUploadResultShape,
-	BulkUploadOption
-} from './BulkUploadDrawer.svelte';
+export { default as EditableCell } from './EditableCell.svelte';
 export { default as Pagination } from './Pagination.svelte';
 export type { PaginationChange } from './Pagination.svelte';
 export { default as InfiniteListFooter } from './InfiniteListFooter.svelte';
