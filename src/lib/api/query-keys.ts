@@ -30,7 +30,9 @@ export const queryRoots = {
 	mySessions: ['me', 'sessions'],
 	home: ['home'],
 	/** The caller's inbox: the unread badge and the notice list. */
-	notifications: ['notifications']
+	notifications: ['notifications'],
+	/** The company's import log (each file imported, by kind). */
+	imports: ['imports']
 } as const;
 
 /**
@@ -39,6 +41,12 @@ export const queryRoots = {
  * so the shape lives once.
  */
 export const sharedKeys = {
+	/** every member list (Active, Inactive, All, filtered): a bulk import adds members */
+	memberLists: () => [...queryRoots.users, 'list'] as const,
+	/** every names read (attribution) */
+	memberNames: () => [...queryRoots.users, 'names'] as const,
+	/** every member picker search */
+	memberSearches: () => [...queryRoots.users, 'membership-search'] as const,
 	/** every order list (not the quotations) */
 	orderLists: () => [...queryRoots.orders, 'order-list'] as const,
 	/** every cached order detail */

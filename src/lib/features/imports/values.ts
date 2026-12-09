@@ -13,7 +13,7 @@ export function distinctValues(
 		for (const part of split ? cell.split(split) : [cell]) {
 			const value = part.trim();
 			if (!value) continue;
-			const key = value.toLowerCase();
+			const key = valueKey(value);
 			const entry = seen.get(key);
 			if (entry) entry.count++;
 			else seen.set(key, { value, count: 1 });
@@ -22,4 +22,9 @@ export function distinctValues(
 	return [...seen.values()].sort(
 		(a, b) => b.count - a.count || a.value.localeCompare(b.value, 'en')
 	);
+}
+
+/** How a source value is matched (and a `ValueMaps` entry keyed): trimmed, lower case. */
+export function valueKey(value: string): string {
+	return value.trim().toLowerCase();
 }

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImportLogEntry } from '#lib/api/generated/contract/imports.ts';
+import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
-import { getImport, listImportsPage } from '#lib/features/imports/api.ts';
+import { getImport, listImportsPage, sendChunk } from '#lib/features/imports/api.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -68,5 +69,53 @@ describe('imports gateway: one import', () => {
 	it("another company's import, or one the caller may not read, is a NotFoundError", async () => {
 		answer({ type: 'about:blank', title: 'Not Found', status: 404, code: 'not_found' }, 404);
 		await expect(getImport(IMPORT_ID)).rejects.toBeInstanceOf(NotFoundError);
+	});
+});
+
+describe('imports gateway: one chunk', () => {
+	const COMMAND_ID = '0f8a3c4e-5b6d-4e7f-8a9b-1c2d3e4f5a6b';
+	const BODY = {
+		dry_run: false,
+		import_id: IMPORT_ID,
+		file_name: 'team.xlsx',
+		last_chunk: true,
+		rows: [{ email: 'a@example.com' }, { email: 'b@example.com' }]
+	};
+	const results = () => [
+		fake(BulkImportRowResult, { index: 0, ok: true }),
+		fake(BulkImportRowResult, { index: 1, ok: false, errors: { email: ['invalid'] } })
+	];
+
+	it('sendChunk posts the body with X-Command-Id and parses the results', async () => {
+		const [first] = results();
+		const fetchMock = answer({ results: [first] });
+		const answered = await sendChunk('/v1/users/bulk', BODY, COMMAND_ID);
+		const [url, init] = fetchMock.mock.calls[0]!;
+		expect(new URL(String(url), 'http://x').pathname).toBe('/api/v1/users/bulk');
+		expect((init as RequestInit).method).toBe('POST');
+		expect(new Headers((init as RequestInit).headers).get('X-Command-Id')).toBe(COMMAND_ID);
+		expect(JSON.parse(String((init as RequestInit).body))).toEqual(BODY);
+		expect(answered).toEqual({ refused: false, results: [first] });
+	});
+
+	it('sendChunk turns a 422 import_chunk_refused into { refused: true, results }', async () => {
+		const rows = results();
+		answer({ type: 'about:blank', status: 422, error: 'import_chunk_refused', results: rows }, 422);
+		await expect(sendChunk('/v1/users/bulk', BODY, COMMAND_ID)).resolves.toEqual({
+			refused: true,
+			results: rows
+		});
+	});
+
+	it('any other failure stays an error', async () => {
+		answer({ type: 'about:blank', status: 409, error: 'import_conflict' }, 409);
+		await expect(sendChunk('/v1/users/bulk', BODY, COMMAND_ID)).rejects.toMatchObject({
+			code: 'import_conflict'
+		});
+	});
+
+	it('refuses an answer that is not the contract', async () => {
+		answer({ results: [{ index: -1, ok: 'yes' }] });
+		await expect(sendChunk('/v1/users/bulk', BODY, COMMAND_ID)).rejects.toThrow();
 	});
 });

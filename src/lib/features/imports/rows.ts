@@ -1,0 +1,86 @@
+/**
+ * The rows of an import as plain data: built from the file under the chosen columns (with the person's edits on top),
+ * the kind's local checks applied, and the row sets the checker and the runner work from. Pure; the draft holds the
+ * state.
+ */
+import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
+
+const UNCHECKED: RowVerdict = { state: 'unchecked' };
+
+/** The person's edits, by row index, then field. */
+export type RowEdits = Readonly<Record<number, Readonly<Record<string, string>>>>;
+
+/** Each field's text for a source row: the cell under its column (empty without one), then the person's edit. */
+function valuesOf<Row>(
+	kind: ImportKind<Row>,
+	columns: Readonly<Record<string, number | null>>,
+	source: readonly string[],
+	edits: Readonly<Record<string, string>> | undefined
+): Record<string, string> {
+	const values: Record<string, string> = {};
+	for (const field of kind.fields) {
+		const column = columns[field.key];
+		values[field.key] = column == null ? '' : (source[column] ?? '');
+	}
+	return { ...values, ...edits };
+}
+
+/** Every row of `table`, unchecked; `excluded` keeps the rows the person left out. */
+export function buildRows<Row>(
+	kind: ImportKind<Row>,
+	table: SourceTable,
+	columns: Readonly<Record<string, number | null>>,
+	maps: ValueMaps,
+	edits: RowEdits,
+	excluded: (index: number) => boolean
+): DraftRow<Row>[] {
+	return table.rows.map((source, index) => {
+		const values = valuesOf(kind, columns, source, edits[index]);
+		return {
+			index,
+			source,
+			values,
+			row: kind.toRow(values, maps),
+			verdict: UNCHECKED,
+			excluded: excluded(index)
+		};
+	});
+}
+
+/**
+ * The kind's local checks over the rows not left out: a flagged row needs a fix; a row flagged before (`wasFlagged`)
+ * and not now waits for a recheck. Created rows never change.
+ */
+export function applyLocalChecks<Row>(
+	kind: ImportKind<Row>,
+	rows: readonly DraftRow<Row>[],
+	wasFlagged: ReadonlySet<number>
+): { rows: DraftRow<Row>[]; flagged: ReadonlySet<number> } {
+	const found = kind.localChecks(rows.filter((row) => !row.excluded));
+	return {
+		flagged: new Set(found.keys()),
+		rows: rows.map((row) => {
+			if (row.verdict.state === 'created') return row;
+			const errors = found.get(row.index);
+			if (errors) return { ...row, verdict: { state: 'fix', errors } };
+			return wasFlagged.has(row.index) ? { ...row, verdict: UNCHECKED } : row;
+		})
+	};
+}
+
+/** The rows a commit created: sent before any request still to come. */
+export function createdIndices<Row>(rows: readonly DraftRow<Row>[]): Set<number> {
+	return new Set(rows.filter((row) => row.verdict.state === 'created').map((row) => row.index));
+}
+
+/** What a recheck of `asked` sends: the kind's recheck set of each, and every row still unchecked, in file order. */
+export function recheckIndices<Row>(
+	kind: ImportKind<Row>,
+	rows: readonly DraftRow<Row>[],
+	asked: readonly number[]
+): number[] {
+	const indices = new Set<number>();
+	for (const index of asked) for (const i of kind.recheckSet(index, rows)) indices.add(i);
+	for (const row of rows) if (row.verdict.state === 'unchecked') indices.add(row.index);
+	return [...indices].sort((a, b) => a - b);
+}

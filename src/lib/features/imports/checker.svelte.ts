@@ -1,0 +1,107 @@
+/**
+ * Go's verdict on every row before anything is written: dry runs in the kind's order, in chunks (`planRequests`), one
+ * request at a time (a recheck waits behind a running check). Every dry run carries a NEW command id: Go keys a chunk
+ * on it, and a reused id would replay the verdicts of other values.
+ *
+ * `recheck(index)` after an edit sends the kind's recheck set (the row and the rows its verdict depends on) with every
+ * row still waiting (one whose local flag cleared). Edits made while a call runs join one queued call, and an answer
+ * for values edited since it was sent is dropped: the latest edit wins.
+ */
+import type { ImportDraft } from './draft.svelte.ts';
+import { planRequests, requestBody, verdictsOf } from './requests.ts';
+import { createdIndices, recheckIndices } from './rows.ts';
+import type { DraftRow } from './types.ts';
+
+export interface Checker {
+	/** Every row that can be sent and is not created yet. */
+	checkAll(): Promise<void>;
+	recheck(index: number): void;
+	/** Rows answered of the rows `checkAll` sends. */
+	readonly progress: { done: number; total: number };
+	/** Why the last dry run failed (its rows stay unchecked); cleared by the next one that lands. */
+	readonly failure: unknown;
+}
+
+export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
+	let done = $state(0);
+	let total = $state(0);
+	let failure = $state.raw<unknown>();
+	let queue: Promise<unknown> = Promise.resolve();
+	// the rows a queued recheck asks for: added to until that call starts
+	let waiting: number[] | undefined;
+
+	const sendable = (row: DraftRow<Row> | undefined): row is DraftRow<Row> =>
+		row !== undefined &&
+		!row.excluded &&
+		row.verdict.state !== 'created' &&
+		!draft.flagged.has(row.index);
+
+	/** One call after another: a job starts when the one before it settled. */
+	function enqueue(job: () => Promise<void>): Promise<void> {
+		const run = queue.then(job).then(
+			() => {
+				failure = undefined;
+			},
+			(error: unknown) => {
+				failure = error;
+				throw error;
+			}
+		);
+		queue = run.catch(() => {});
+		return run;
+	}
+
+	/** Dry-runs `rows` and writes the verdicts of every row whose values are still the ones sent. */
+	async function dryRun(rows: DraftRow<Row>[], answered?: (count: number) => void): Promise<void> {
+		const chunks = planRequests(draft, rows);
+		const earlier = createdIndices(draft.rows);
+		for (const [n, chunk] of chunks.entries()) {
+			const body = requestBody(draft, chunk, earlier, {
+				dryRun: true,
+				last: n === chunks.length - 1
+			});
+			const { results } = await draft.kind.send(body, crypto.randomUUID());
+			const verdicts = verdictsOf(chunk, results, false);
+			for (const row of chunk) {
+				if (draft.rows[row.index]?.values !== row.values) verdicts.delete(row.index);
+				earlier.add(row.index);
+			}
+			draft.setVerdicts(verdicts);
+			answered?.(chunk.length);
+		}
+	}
+
+	return {
+		get progress() {
+			return { done, total };
+		},
+		get failure() {
+			return failure;
+		},
+
+		checkAll() {
+			return enqueue(async () => {
+				const rows = draft.rows.filter(sendable);
+				done = 0;
+				total = rows.length;
+				await dryRun(rows, (count) => (done += count));
+			});
+		},
+
+		recheck(index) {
+			if (waiting) {
+				waiting.push(index);
+				return;
+			}
+			const asked = [index];
+			waiting = asked;
+			enqueue(async () => {
+				waiting = undefined;
+				const indices = recheckIndices(draft.kind, draft.rows, asked);
+				await dryRun(indices.map((i) => draft.rows[i]).filter(sendable));
+			}).catch(() => {
+				// kept in `failure`; the rows stay unchecked and the next edit or check sends them again
+			});
+		}
+	};
+}

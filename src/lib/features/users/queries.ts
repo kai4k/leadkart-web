@@ -19,7 +19,7 @@ import {
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
-import { queryRoots } from '#lib/api/query-keys.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -40,19 +40,19 @@ export const usersKeys = {
 	all: queryRoots.users,
 	/** `list()` is the prefix of every status read, so one invalidation reaches Active, Inactive and All. */
 	list: (status?: UserStatusFilter) =>
-		status ? ([...usersKeys.all, 'list', status] as const) : ([...usersKeys.all, 'list'] as const),
+		status ? ([...sharedKeys.memberLists(), status] as const) : sharedKeys.memberLists(),
 	/** A directory read narrowed by Go's filters: under `list(status)`, so one invalidation still reaches it. */
 	filtered: (status: UserStatusFilter, filters: UserFilters) =>
-		[...usersKeys.all, 'list', status, filters] as const,
+		[...sharedKeys.memberLists(), status, filters] as const,
 	/**
 	 * Who still reports to a leaver. Beside `list()`, not under it: a write that cannot move it (a role, a new
 	 * member) does not re-read it. The writes that can (status, reporting lines) name it.
 	 */
 	leaverReports: () => [...usersKeys.all, 'leaver-reports'] as const,
 	/** Names for attribution: the prefix of every names read. */
-	names: () => [...usersKeys.all, 'names'] as const,
+	names: sharedKeys.memberNames,
 	/** One member's name (`MemberName | null`): the per-id cache behind every names read. */
-	name: (id: string) => [...usersKeys.all, 'names', 'id', id] as const,
+	name: (id: string) => [...sharedKeys.memberNames(), 'id', id] as const,
 	reportingHistory: (id: string) => [...usersKeys.all, 'reporting-history', id] as const,
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
@@ -62,9 +62,9 @@ export const usersKeys = {
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
 	membershipSearch: (q: string, purpose: api.MemberSearchPurpose = 'lead') =>
-		[...usersKeys.all, 'membership-search', purpose, q] as const,
+		[...sharedKeys.memberSearches(), purpose, q] as const,
 	/** The prefix of every picker search: a status change makes them stale (an inactive member is not offered). */
-	membershipSearches: () => [...usersKeys.all, 'membership-search'] as const
+	membershipSearches: sharedKeys.memberSearches
 };
 
 /**

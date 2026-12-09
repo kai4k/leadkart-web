@@ -1,11 +1,14 @@
 /**
- * The shapes of a bulk import (plan 2): the table a file is read into and the fields a kind of import offers.
+ * The shapes of a bulk import (plan 2): the table a file is read into, the fields and value sets a kind of import
+ * offers, the rows of an import with their verdicts, and a chunk's request and answer.
  */
 import type { z } from 'zod';
 import type {
 	ImportKind,
 	ImportLogEntry as ImportLogEntrySchema
 } from '#lib/api/generated/contract/imports.ts';
+import type { BulkImportRowResult as BulkImportRowResultSchema } from '#lib/api/generated/contract/users.ts';
+import type { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 
 /** What can be imported; Go's `ImportKind` is the list. */
 export type ImportKindKey = z.infer<typeof ImportKind>;
@@ -38,4 +41,98 @@ export interface ImportField {
 	required: boolean;
 	aliases: readonly string[];
 	editor: 'text' | 'email' | 'tags';
+}
+
+/** One row's verdict from Go, as the bulk contract answers it (`index` is the row's place in its request). */
+export type BulkImportRowResult = z.output<typeof BulkImportRowResultSchema>;
+
+/**
+ * A "type to find" picker a value set maps onto (the manager column's members). The return type of the shared
+ * typeahead every directory picker is built on (`createDirectoryPicker` returns one), read for its options: derived
+ * here rather than from `features/users` so this feature stays a leaf the users gateway can import.
+ */
+export type PickerLike = ReturnType<
+	typeof createTypeahead<unknown, unknown, { value: string; label: string }>
+>;
+
+/**
+ * The values of one column the person maps to what the company has (roles by name, a manager by name). `column` is
+ * the FIELD whose column holds them; `split` cuts a cell holding several (`Role A, Role B`); `skip` leaves a value out
+ * of the list (an email that needs no mapping).
+ */
+export interface ValueSet {
+	key: string;
+	label: string;
+	column: string;
+	split?: RegExp;
+	skip?: (value: string) => boolean;
+	target:
+		| { kind: 'options'; options: () => ReadonlyArray<{ value: string; label: string }> }
+		| { kind: 'search'; picker: () => PickerLike };
+	required: boolean;
+}
+
+/** Per value set, each source value (by `valueKey`: trimmed, lower case) and what it maps to. */
+export type ValueMaps = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+/** The request every kind's bulk endpoint takes (the generated `BulkImportUsersRequest` for the users kind). */
+export type BulkImportBody<Row> = {
+	dry_run: boolean;
+	import_id: string;
+	file_name: string;
+	last_chunk: boolean;
+	rows: Row[];
+};
+
+/** What one chunk got: every row's verdict, and whether Go refused the chunk (a commit with a failing row). */
+export type ChunkAnswer = { refused: boolean; results: BulkImportRowResult[] };
+
+/** Where a row stands: not yet judged, judged importable, needing a fix, or created by a commit. */
+export type RowVerdict =
+	| { state: 'unchecked' }
+	| { state: 'ready'; warnings: string[] }
+	| { state: 'fix'; errors: Record<string, string[]> }
+	| { state: 'created'; id: string; warnings: string[] };
+
+/** One row of the file as the import holds it. */
+export interface DraftRow<Row> {
+	/** The row's place in `SourceTable.rows` (0-based); `rowNumbers[index]` is the row the person sees. */
+	index: number;
+	source: readonly string[];
+	/** Each field's text: the source cell, or the person's edit. */
+	values: Record<string, string>;
+	/** What the kind sends for it. */
+	row: Row;
+	verdict: RowVerdict;
+	excluded: boolean;
+	createdId?: string;
+}
+
+/**
+ * One kind of import (team members, products…): its fields and value sets, how a row is built and ordered, and how a
+ * chunk is sent. `order` answers row indices (`DraftRow.index`) in send order; `context` is the row as sent in a request
+ * holding `inRequest`, after requests holding `sentEarlier` (a manager created by an earlier chunk).
+ */
+export interface ImportKind<Row> {
+	key: ImportKindKey;
+	title: string;
+	noun: string;
+	fields: readonly ImportField[];
+	valueSets: readonly ValueSet[];
+	template: { file: string; headers: readonly string[]; example: readonly string[][] };
+	recognise(headers: readonly string[]): Record<string, number> | null;
+	toRow(values: Record<string, string>, maps: ValueMaps): Row;
+	order(rows: readonly DraftRow<Row>[]): {
+		order: number[];
+		groupOf: (row: DraftRow<Row>) => string | undefined;
+	};
+	context(
+		row: DraftRow<Row>,
+		sentEarlier: ReadonlySet<number>,
+		inRequest: ReadonlySet<number>
+	): Row;
+	recheckSet(index: number, rows: readonly DraftRow<Row>[]): number[];
+	localChecks(rows: readonly DraftRow<Row>[]): Map<number, Record<string, string[]>>;
+	errorCopy: Record<string, string>;
+	send(body: BulkImportBody<Row>, commandId: string): Promise<ChunkAnswer>;
 }
