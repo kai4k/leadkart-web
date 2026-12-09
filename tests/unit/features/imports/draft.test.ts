@@ -3,6 +3,7 @@ vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() 
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import type { ImportKind, RowVerdict, SourceTable } from '#lib/features/imports/types.ts';
+import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import { fakeKind, people, tableOf, type FakeRow } from './fake-kind.ts';
 
 beforeEach(() => vi.mocked(readSpreadsheet).mockReset());
@@ -93,12 +94,12 @@ describe('createImportDraft', () => {
 		]);
 	});
 
-	it("a value written as a target label is matched once; the person's choice stands", async () => {
-		let options = [{ value: 't9', label: 'Something else' }];
+	it("a value written as a target label is matched as the list loads; the person's choice stands", async () => {
+		const list = reactiveProps({ options: [{ value: 't9', label: 'Something else' }] });
 		const { kind } = fakeKind();
 		const sets = kind.valueSets.map((set) => ({
 			...set,
-			target: { kind: 'options' as const, options: () => options }
+			target: { kind: 'options' as const, options: () => list.options }
 		}));
 		const draft = await loaded(
 			{ ...kind, valueSets: sets },
@@ -113,19 +114,20 @@ describe('createImportDraft', () => {
 			}
 		);
 
-		draft.matchValues();
 		expect(draft.maps).toEqual({}); // the list has no such label (yet)
 
-		options = [
+		list.options = [
 			{ value: 't1', label: 'tag one' },
 			{ value: 't2', label: 'Two' }
 		];
-		draft.setValue('tags', 'two', ''); // the person left \two\ unmatched
-		draft.matchValues();
+		expect(draft.maps.tags).toEqual({ 'tag one': 't1', two: 't2' });
+		draft.setValue('tags', 'two', ''); // the person leaves "two" unmatched
 		expect(draft.maps.tags).toEqual({ 'tag one': 't1' });
 
 		draft.setValue('tags', 'Tag ONE', 't2');
-		draft.matchValues();
+		expect(draft.maps.tags).toEqual({ 'tag one': 't2' });
+
+		list.options = [...list.options, { value: 't3', label: 'Three' }]; // a reload keeps the person's choices
 		expect(draft.maps.tags).toEqual({ 'tag one': 't2' });
 	});
 

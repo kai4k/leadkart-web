@@ -1,5 +1,11 @@
 import type { SourceTable, ValueSet } from './types.ts';
 
+/** One distinct value of a column, as first spelled, and how many rows carry it. */
+export interface SourceValue {
+	value: string;
+	count: number;
+}
+
 /**
  * The distinct values of one column (roles, areas…), each with how many rows carry it, for the person to map to what
  * the company has. Values are compared trimmed and case-insensitive; the first spelling seen names one.
@@ -8,8 +14,8 @@ export function distinctValues(
 	rows: readonly string[][],
 	column: number,
 	split?: RegExp
-): Array<{ value: string; count: number }> {
-	const seen = new Map<string, { value: string; count: number }>();
+): SourceValue[] {
+	const seen = new Map<string, SourceValue>();
 	for (const row of rows) {
 		const cell = row[column] ?? '';
 		for (const part of split ? cell.split(split) : [cell]) {
@@ -39,7 +45,7 @@ export function sourceValues(
 	table: Pick<SourceTable, 'rows'> | undefined,
 	columns: Readonly<Record<string, number | null>>,
 	set: Pick<ValueSet, 'column' | 'split' | 'skip'>
-): Array<{ value: string; count: number }> {
+): SourceValue[] {
 	const column = columns[set.column];
 	if (column == null || !table) return [];
 	return distinctValues(table.rows, column, set.split).filter(({ value }) => !set.skip?.(value));

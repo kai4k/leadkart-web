@@ -11,7 +11,7 @@ import { suggestColumns } from './columns.ts';
 import { readSpreadsheet } from './read-file.ts';
 import { applyLocalChecks, buildRows, type RowEdits } from './rows.ts';
 import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
-import { matchByLabel, sourceValues, valueKey } from './values.ts';
+import { matchByLabel, sourceValues, valueKey, type SourceValue } from './values.ts';
 
 type ImportStep = 'upload' | 'columns' | 'values' | 'review' | 'done';
 
@@ -33,6 +33,13 @@ export interface ImportDraft<Row> {
 	readonly table: SourceTable | undefined;
 	/** Each field's column (its index in `table.headers`), or null. */
 	readonly columns: Readonly<Record<string, number | null>>;
+	/** The distinct values of each value set's column in the file, by set: read once per file and columns. */
+	readonly values: Readonly<Record<string, readonly SourceValue[]>>;
+	/**
+	 * How each value set's source values map to targets: a value written as a list target's label (trimmed,
+	 * case-insensitive) is matched for the person, following the list as it loads; the person's own pick or unmatch
+	 * stands over it.
+	 */
 	readonly maps: ValueMaps;
 	/** Every row of the file, in file order: `rows[i].index === i`. */
 	readonly rows: readonly DraftRow<Row>[];
@@ -47,14 +54,8 @@ export interface ImportDraft<Row> {
 	setColumn(field: string, column: number | null): void;
 	next(): void;
 	back(): void;
-	/** Maps one source value of a value set to its target; an empty target unmaps it. The person's choice stands. */
+	/** The person maps one source value of a value set to its target; an empty target leaves it unmatched. */
 	setValue(setKey: string, source: string, target: string): void;
-	/**
-	 * Pre-selects the target of every source value of a list-backed value set whose text is a target's label (trimmed,
-	 * case-insensitive), unless the value is matched already or the person chose for it. Reads the lists as they are
-	 * now: call it again once they load.
-	 */
-	matchValues(): void;
 	edit(index: number, field: string, value: string): void;
 	exclude(index: number, on: boolean): void;
 	/**
@@ -68,18 +69,29 @@ export interface ImportDraft<Row> {
 const UNCHECKED: RowVerdict = { state: 'unchecked' };
 const NONE: ReadonlySet<number> = new Set();
 
+/** `matches` with `picks` over them, set by set; a pick of '' leaves its value unmatched. Sets with nothing matched are left out. */
+function overlay(matches: ValueMaps, picks: ValueMaps): ValueMaps {
+	const out: Record<string, Record<string, string>> = {};
+	for (const key of new Set([...Object.keys(matches), ...Object.keys(picks)])) {
+		const set = Object.fromEntries(
+			Object.entries({ ...matches[key], ...picks[key] }).filter(([, target]) => target !== '')
+		);
+		if (Object.keys(set).length > 0) out[key] = set;
+	}
+	return out;
+}
+
 export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> {
 	let importId = $state(crypto.randomUUID());
 	let step = $state<ImportStep>('upload');
 	let fileName = $state('');
 	let table = $state.raw<SourceTable | undefined>();
 	let columns = $state.raw<Record<string, number | null>>({});
-	let maps = $state.raw<ValueMaps>({});
+	// the person's own matches by set and value key; '' = left unmatched on purpose, over a label match
+	let picked = $state.raw<ValueMaps>({});
 	let rows = $state.raw<DraftRow<Row>[]>([]);
 	// the person's edits by row, kept across a rebuild of the rows; the rows the local checks flagged last
 	let edits: RowEdits = {};
-	// the values the person matched or unmatched themself (`set:value`): never pre-selected over
-	let chosen: Record<string, true> = {};
 	let flagged = $state.raw<ReadonlySet<number>>(NONE);
 	let reading: AbortController | undefined;
 
@@ -93,6 +105,21 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		}
 		return c;
 	});
+	// each value set's distinct source values: a pick does not rescan the rows
+	const values = $derived.by(() =>
+		Object.fromEntries(kind.valueSets.map((set) => [set.key, sourceValues(table, columns, set)]))
+	);
+	// label matches of the list-backed sets: recomputed when the file, the columns or a list (loading) changes
+	const labelMatches = $derived.by((): ValueMaps =>
+		Object.fromEntries(
+			kind.valueSets.flatMap((set) =>
+				set.target.kind === 'options'
+					? [[set.key, matchByLabel(set.target.options(), values[set.key] ?? [])]]
+					: []
+			)
+		)
+	);
+	const maps = $derived(overlay(labelMatches, picked));
 	const columnsDone = $derived(
 		kind.fields.every((field) => !field.required || columns[field.key] != null)
 	);
@@ -129,10 +156,9 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		fileName = '';
 		table = undefined;
 		columns = {};
-		maps = {};
+		picked = {};
 		rows = [];
 		edits = {};
-		chosen = {};
 		flagged = NONE;
 	}
 
@@ -152,6 +178,9 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		},
 		get columns() {
 			return columns;
+		},
+		get values() {
+			return values;
 		},
 		get maps() {
 			return maps;
@@ -215,25 +244,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		},
 
 		setValue(setKey, source, target) {
-			chosen = { ...chosen, [`${setKey}:${valueKey(source)}`]: true };
-			const set = { ...maps[setKey] };
-			if (target) set[valueKey(source)] = target;
-			else delete set[valueKey(source)];
-			maps = { ...maps, [setKey]: set };
-		},
-
-		matchValues() {
-			let next: Record<string, Record<string, string>> | undefined;
-			for (const set of kind.valueSets) {
-				if (set.target.kind !== 'options') continue;
-				const found = matchByLabel(set.target.options(), sourceValues(table, columns, set));
-				for (const [key, target] of Object.entries(found)) {
-					if (chosen[`${set.key}:${key}`] || maps[set.key]?.[key]) continue;
-					next ??= { ...maps };
-					next[set.key] = { ...next[set.key], [key]: target };
-				}
-			}
-			if (next) maps = next;
+			picked = { ...picked, [setKey]: { ...picked[setKey], [valueKey(source)]: target } };
 		},
 
 		edit(index, field, value) {

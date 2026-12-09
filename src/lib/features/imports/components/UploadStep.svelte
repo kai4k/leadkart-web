@@ -23,11 +23,6 @@
 	};
 	let { draft, load, onNext, focusFile = false }: Props = $props();
 
-	/** The drop zone's own button takes focus: the control that started a new import has just gone. */
-	function focusDropZone(el: HTMLElement): void {
-		if (focusFile) el.querySelector<HTMLButtonElement>('button')?.focus();
-	}
-
 	let file = $state<File | null>(null);
 	let error = $state<string | null>(null);
 	// the latest pick: a file picked while another is read abandons the first, whose failure says nothing
@@ -49,11 +44,12 @@
 
 <div class="flex min-h-0 flex-1 flex-col gap-(--space-fit-md)">
 	<div class="stack min-h-0 flex-1 overflow-y-auto">
-		<div class="stack stack-tight" {@attach focusDropZone}>
+		<div class="stack stack-tight">
 			<FileDropZone
 				bind:value={() => file, (next) => void pick(next as File | null)}
 				label="File"
 				srLabel
+				focusOnShow={focusFile}
 				accept=".xlsx,.xls,.csv"
 				maxSize={MAX_FILE_BYTES}
 				hint="Excel or CSV, up to 20,000 rows"

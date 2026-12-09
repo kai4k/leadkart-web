@@ -14,7 +14,7 @@ import type {
 	ValueMaps,
 	ValueSet
 } from './types.ts';
-import { sourceValues, valueKey } from './values.ts';
+import { valueKey, type SourceValue } from './values.ts';
 
 /** The part of a draft the view models read. */
 export interface DraftView<Row> {
@@ -168,14 +168,14 @@ export function notImportedFileName(fileName: string): string {
 }
 
 /** Each distinct value of one value set in the file, with how many rows carry it and the target it maps to now. */
-export function valueRows<Row>(
-	draft: DraftView<Row> & {
-		readonly columns: Readonly<Record<string, number | null>>;
+export function valueRows(
+	draft: {
+		readonly values: Readonly<Record<string, readonly SourceValue[]>>;
 		readonly maps: ValueMaps;
 	},
-	set: ValueSet
+	set: Pick<ValueSet, 'key'>
 ): Array<{ value: string; key: string; rows: string; target: string }> {
-	return sourceValues(draft.table, draft.columns, set).map(({ value, count: n }) => {
+	return (draft.values[set.key] ?? []).map(({ value, count: n }) => {
 		const key = valueKey(value);
 		return { value, key, rows: rowsText(n), target: draft.maps[set.key]?.[key] ?? '' };
 	});
@@ -233,10 +233,6 @@ export const PAST_IMPORT_STATUS_OPTIONS: ReadonlyArray<{
 	{ value: 'done', label: 'Done', variant: 'success' },
 	{ value: 'stopped', label: 'Stopped', variant: 'danger' }
 ];
-const STATUS = Object.fromEntries(PAST_IMPORT_STATUS_OPTIONS.map((o) => [o.value, o])) as Record<
-	ImportLogEntry['status'],
-	(typeof PAST_IMPORT_STATUS_OPTIONS)[number]
->;
 
 /** The members whose names the log's lines need (an import by LeadKart support names nobody). */
 export function actorIds(entries: readonly ImportLogEntry[]): string[] {
@@ -253,9 +249,8 @@ export interface PastImportRow {
 	by: string;
 	created: number;
 	failed: number;
-	/** How it ended: the pill's value (`PAST_IMPORT_STATUS_OPTIONS`), with its label and variant. */
+	/** How it ended: the pill's value (`PAST_IMPORT_STATUS_OPTIONS` gives its label and variant). */
 	state: ImportLogEntry['status'];
-	status: { label: string; variant: 'success' | 'warning' | 'danger' };
 }
 
 /** One line of the import log. `names` resolves a membership id to a name; LeadKart support is never named. */
@@ -271,7 +266,6 @@ export function pastImportRow(
 		by: entry.by_support ? 'LeadKart support' : names(entry.actor_membership_id ?? ''),
 		created: entry.created_count,
 		failed: entry.failed_count,
-		state: entry.status,
-		status: { label: STATUS[entry.status].label, variant: STATUS[entry.status].variant }
+		state: entry.status
 	};
 }

@@ -23,6 +23,7 @@
 	const list = pastImportsList(() => kind);
 	const names = memberNamesQuery(() => actorIds(list.items));
 	const statusOptions = [...PAST_IMPORT_STATUS_OPTIONS];
+	const statusLabel = Object.fromEntries(statusOptions.map((o) => [o.value, o.label]));
 	// each line as the table shows it, by id (the table walks the log's own entries: it pages the list)
 	const nameOf = (id: string) => attributionName(names.data ?? new Map(), id);
 	const views = $derived(
@@ -37,7 +38,7 @@
 		{ id: 'by', header: 'By', accessor: (e) => view(e).by, hideBelow: 'md' },
 		{ id: 'created', header: 'Created', accessor: (e) => view(e).created, align: 'end' },
 		{ id: 'failed', header: 'Failed', accessor: (e) => view(e).failed, align: 'end' },
-		{ id: 'status', header: 'Status', accessor: (e) => view(e).status.label, cell: statusCell }
+		{ id: 'status', header: 'Status', accessor: (e) => statusLabel[e.status], cell: statusCell }
 	];
 </script>
 

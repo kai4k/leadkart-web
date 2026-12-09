@@ -28,9 +28,6 @@
 	// the label of each value matched through a search, kept when picked: the next search need not list it any more
 	let chosen = $state<Record<string, string>>({});
 
-	// a value written as a target's label is matched for the person (again once a list loads); their choice stands
-	$effect(() => draft.matchValues());
-
 	const sets = $derived(
 		draft.kind.valueSets
 			.map((set) => ({ set, values: valueRows(draft, set) }))

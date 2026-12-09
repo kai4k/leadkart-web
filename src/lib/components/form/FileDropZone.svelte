@@ -32,6 +32,11 @@
 		/** Visible required mark and `aria-required` on the file input. */
 		required?: boolean;
 		id?: string;
+		/**
+		 * The empty zone takes focus as it appears: for a screen that has just replaced the control that had focus
+		 * (a new import after Discard). Not `autofocus`, which a page load would also obey.
+		 */
+		focusOnShow?: boolean;
 		class?: string;
 		onError?: (msg: string) => void;
 	};
@@ -49,6 +54,7 @@
 		error,
 		required = false,
 		id,
+		focusOnShow = false,
 		class: className = '',
 		onError
 	}: Props = $props();
@@ -144,6 +150,10 @@
 		isDragOver = false;
 	}
 
+	function takeFocus(el: HTMLElement): void {
+		if (focusOnShow) el.focus();
+	}
+
 	function onChange(e: Event) {
 		handleFiles((e.target as HTMLInputElement).files);
 	}
@@ -206,6 +216,7 @@
 		</div>
 	{:else}
 		<button
+			{@attach takeFocus}
 			type="button"
 			data-drag-over={isDragOver ? 'true' : undefined}
 			class={cn(

@@ -51,6 +51,7 @@ import {
 	tableOf,
 	type FakeRow
 } from '../features/imports/fake-kind.ts';
+import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { openDialog, quiet, shown, until } from '../helpers/wait.ts';
 
 let target: HTMLElement;
@@ -384,6 +385,27 @@ describe('ImportWizard', () => {
 		select(one, '');
 		await quiet();
 		expect((await selectLabelled('tag ONE')).value).toBe('');
+	});
+
+	it('a list that loads after Values opens still pre-selects the value written as its label', async () => {
+		const list = reactiveProps({ options: [] as Array<{ value: string; label: string }> });
+		const { kind } = fakeKind();
+		const late = {
+			...kind,
+			valueSets: kind.valueSets.map((set) => ({
+				...set,
+				target: { kind: 'options' as const, options: () => list.options }
+			}))
+		};
+		render(late);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
+
+		const one = await selectLabelled('Tag one');
+		await quiet();
+		expect(one.value).toBe('');
+
+		list.options = [{ value: 't1', label: 'Tag one' }];
+		await until(() => expect(one.value).toBe('t1'));
 	});
 
 	it('rows a failed dry run left read Not checked, and Check rows sends them again', async () => {

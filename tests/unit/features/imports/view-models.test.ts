@@ -135,7 +135,7 @@ describe('pastImportRow', () => {
 			by: 'Asha Rao',
 			created: 12,
 			failed: 3,
-			status: { label: 'Stopped', variant: 'danger' },
+			state: 'stopped',
 			datetime: '2026-12-01T06:00:00Z'
 		});
 		expect(row.when).toMatch(/2026/);
