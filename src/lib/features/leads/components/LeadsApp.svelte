@@ -281,6 +281,6 @@
 	bind:open={adding}
 	onOpenChange={(o) => (adding = o)}
 	onCreated={(newId) =>
-		// not-a-guard: opens the lead that was just added
-		selection.open(newId)}
+		// not-a-guard: opens the lead that was just added (its sheet's form still counts as dirty: nothing to ask)
+		selection.open(newId, { ask: false })}
 />
