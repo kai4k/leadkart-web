@@ -114,6 +114,8 @@ describe('the code table', () => {
 		);
 		expect(codeCopy('member_roles_inconsistent')).toMatch(/try again in a moment/i);
 		expect(codeCopy('person_memberships_changing')).toMatch(/try again in a moment/i);
+		// a sign-in email move that met another write at the same moment (Go 40P01 → 409): retryable
+		expect(codeCopy('write_conflict')).toMatch(/try again/i);
 		expect(codeCopy('person_not_found')).toBeDefined();
 	});
 

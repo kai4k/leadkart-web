@@ -6,6 +6,7 @@
 	 */
 	import { CalendarDate } from '@internationalized/date';
 	import {
+		CheckboxGroup,
 		Combobox,
 		DatePicker,
 		DateRangePicker,
@@ -43,6 +44,17 @@
 		{ value: 'contacted', label: 'Contacted' },
 		{ value: 'won', label: 'Won' }
 	];
+	const companyOptions = [
+		{ id: 'acme', label: 'Acme Pharma', meta: 'Owner' },
+		{ id: 'beta', label: 'Beta Labs', meta: 'Sales executive' },
+		{ id: 'cura', label: 'Cura Remedies', aside: '₹ 12,500' }
+	];
+	let picked = $state<Record<State, string[]>>({
+		normal: ['acme', 'beta'],
+		invalid: [],
+		disabled: ['acme']
+	});
+
 	const comboOptions = [
 		{ value: 'asha', label: 'Asha Verma', description: 'Sales manager' },
 		{ value: 'ravi', label: 'Ravi Nair', description: 'Sales executive' },
@@ -269,6 +281,23 @@
 					{/if}
 				</Field.Content>
 			</Field.Field>
+		{/each}
+	</div>
+
+	{@render row(
+		'CheckboxGroup',
+		'Pick any number: a legend, a hint, one checkbox per option with an optional secondary line and trailing figure.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<CheckboxGroup
+				label="Companies"
+				hint="The change applies to the ticked companies only."
+				options={companyOptions}
+				error={err(s, 'Tick at least one company.')}
+				disabled={s === 'disabled'}
+				bind:value={picked[s]}
+			/>
 		{/each}
 	</div>
 

@@ -150,7 +150,8 @@
 	{/if}
 	{#if mayDecide}
 		<Alert variant="tray" tone="neutral">
-			Approving changes the sign-in email at once and signs the person out everywhere.
+			Approving changes their sign-in email for this company at once and signs them out of this
+			company. Their other companies keep the old address.
 		</Alert>
 	{/if}
 </DetailPane>

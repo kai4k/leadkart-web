@@ -53,6 +53,8 @@
 	const liftMutation = liftGlobalSuspensionMutation();
 
 	const memberships = $derived(membershipsQuery.data?.memberships ?? []);
+	// the reset lists the companies it reaches: held until they are known (pending or failed: none to tick, never "all")
+	const resetList = $derived(membershipsQuery.isSuccess ? resetCompanies(memberships) : []);
 	const canManage = $derived(session.can(P.platformUsersManage));
 
 	// LeadKart staff's credential actions (ADR 0078): platform.users.manage, never one's own person, and a person who can
@@ -108,6 +110,12 @@
 				<h3 id="memberships-heading" class="h6">Companies</h3>
 				{#if membershipsQuery.isPending}
 					<Skeleton class="h-12 w-full rounded-md" />
+				{:else if membershipsQuery.isError}
+					<EmptyState
+						icon={Building2}
+						title="Companies not loaded"
+						description="Their companies could not be loaded, so the password reset is held. Try again later."
+					/>
 				{:else if memberships.length === 0}
 					<EmptyState
 						icon={Building2}
@@ -161,7 +169,8 @@
 					id={p.id}
 					name={personDisplayName(p)}
 					email={p.email}
-					companies={resetCompanies(memberships)}
+					companies={resetList}
+					canReset={resetList.length > 0}
 					target={personRecovery}
 				/>
 			{/if}

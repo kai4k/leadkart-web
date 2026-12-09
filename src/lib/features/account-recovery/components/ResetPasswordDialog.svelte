@@ -21,20 +21,18 @@
 	 */
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { FormDialog } from '#lib/components/form/index.ts';
+	import { CheckboxGroup, FormDialog } from '#lib/components/form/index.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import { Button, toast } from '#lib/components/ui/index.ts';
-	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
-	import * as Field from '#lib/components/ui/field/index.ts';
 	import { ConflictError } from '#lib/api/errors.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import type { ReactivateUserAnswer, TemporaryPassword } from '../schemas';
+	import type { ResetCompany } from '../types';
 
 	/** What either act answers: this company's (or the ticked companies') temporary password. */
 	type Answer = TemporaryPassword | ReactivateUserAnswer;
 	/** Whose password, and for LeadKart staff the memberships whose login gets it (none: the caller's own company). */
-	type Target = { id: string; membershipIds?: string[] };
-	type Company = { id: string; name: string };
+	type Target = { id: string; membershipIds?: readonly string[] };
 
 	type Mode = 'reset' | 'reactivate';
 	type Props = {
@@ -49,7 +47,7 @@
 		/** The caller's mutation (it knows the routes): `mutateAsync` answers the password, `reset` detaches. */
 		mutation: { mutateAsync: (target: Target) => Promise<Answer>; reset: () => void };
 		/** LeadKart staff's reset: the person's current companies (a membership id each), listed and all ticked. */
-		companies?: readonly Company[];
+		companies?: readonly ResetCompany[];
 	};
 	let {
 		open = $bindable(false),
@@ -70,7 +68,8 @@
 			submit: string;
 			variant: 'primary' | 'destructive';
 			formId: string;
-			explain: string;
+			/** What the act does to the sign-in, where: `this company`, or LeadKart staff's ticked companies. */
+			explain: (where: string) => string;
 			/** The conflict that means "already done": nothing was issued; said calmly, and the dialog closes. */
 			settled?: string;
 		}
@@ -81,8 +80,8 @@
 			submit: 'Reset password',
 			variant: 'destructive',
 			formId: 'reset-password-form',
-			explain:
-				'Their current password stops working and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it again.'
+			explain: (where) =>
+				`Their current password for ${where} stops working and they are signed out of ${where}; their other companies are not touched. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it again.`
 		},
 		reactivate: {
 			title: (who) => `Reactivate ${who}`,
@@ -91,8 +90,8 @@
 			submit: 'Reactivate',
 			variant: 'primary',
 			formId: 'reactivate-member-form',
-			explain:
-				'Every password they had here before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it.',
+			explain: () =>
+				'Every password they had here before stays refused, and they are signed out of this company. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it.',
 			settled: 'user_already_active'
 		}
 	};
@@ -148,40 +147,22 @@
 	guardLeave={false}
 >
 	{#snippet fields(form)}
-		<p class="body-sm text-muted-foreground">{copy.explain}</p>
+		<p class="body-sm text-muted-foreground">
+			{copy.explain(companies.length > 0 ? 'the ticked companies' : 'this company')}
+		</p>
 		{#if companies.length > 0}
-			{@const ticked = form.values.membership_ids ?? []}
-			<Field.Set
-				name="membership_ids"
-				aria-invalid={form.errors.membership_ids ? true : undefined}
-				aria-describedby={form.errors.membership_ids ? 'reset-companies-error' : undefined}
-			>
-				<Field.Legend variant="label">Companies</Field.Legend>
-				<Field.Description>
-					The temporary password signs in to the ticked companies only.
-				</Field.Description>
-				<Field.Group class="gap-2">
-					{#each companies as c (c.id)}
-						<Field.Field orientation="horizontal">
-							<Checkbox
-								id={`reset-company-${c.id}`}
-								aria-label={c.name}
-								checked={ticked.includes(c.id)}
-								onCheckedChange={(on) => {
-									form.values.membership_ids = on
-										? [...ticked, c.id]
-										: ticked.filter((t) => t !== c.id);
-									form.clearIfValid('membership_ids');
-								}}
-							/>
-							<Field.Label for={`reset-company-${c.id}`} class="font-normal">{c.name}</Field.Label>
-						</Field.Field>
-					{/each}
-				</Field.Group>
-				{#if form.errors.membership_ids}
-					<Field.Error id="reset-companies-error">{form.errors.membership_ids}</Field.Error>
-				{/if}
-			</Field.Set>
+			<CheckboxGroup
+				label="Companies"
+				hint="The temporary password signs in to the ticked companies only."
+				options={companies.map((c) => ({ id: c.id, label: c.name, meta: c.note }))}
+				value={form.values.membership_ids ?? []}
+				onValueChange={(ids) => {
+					form.values.membership_ids = ids;
+					form.clearIfValid('membership_ids');
+				}}
+				error={form.errors.membership_ids}
+				testId="reset-companies"
+			/>
 		{/if}
 	{/snippet}
 </FormDialog>

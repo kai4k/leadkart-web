@@ -132,8 +132,15 @@ describe('ResetPasswordDialog', () => {
 describe("ResetPasswordDialog with the person's companies", () => {
 	const ACME = { id: '00000000-0000-4000-8000-000000000001', name: 'Acme Pharma' };
 	const BETA = { id: '00000000-0000-4000-8000-000000000002', name: 'Beta Labs' };
-	const box = (name: string) =>
-		document.querySelector<HTMLButtonElement>(`[role="checkbox"][aria-label="${name}"]`);
+	// each checkbox is named by its own visible <label for> (CheckboxGroup)
+	const box = (name: string) => {
+		const label = [...document.querySelectorAll('label')].find(
+			(l) => l.textContent?.trim() === name
+		);
+		return label
+			? document.querySelector<HTMLButtonElement>(`[role="checkbox"]#${CSS.escape(label.htmlFor)}`)
+			: null;
+	};
 	function setup(companies?: { id: string; name: string }[]) {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Staff-Value-321' });
 		const mutation = { mutateAsync: vi.fn().mockResolvedValue(answer), reset: vi.fn() };
@@ -341,6 +348,7 @@ describe('ChangeEmailDialog', () => {
 				id: 'm-1',
 				name: 'Ravi Kumar',
 				currentEmail: 'old@example.in',
+				reach: 'company' as const,
 				mutation
 			})
 		});
@@ -360,7 +368,14 @@ describe('ChangeEmailDialog', () => {
 		const mutation = { mutateAsync: vi.fn(), reset: vi.fn() };
 		component = mount(ChangeEmailDialog, {
 			target,
-			props: reactiveProps({ open: true, onOpenChange, id: 'm-1', name: 'Ravi Kumar', mutation })
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				reach: 'company' as const,
+				mutation
+			})
 		});
 		flushSync();
 		const input = document.querySelector<HTMLInputElement>('input[name="email"]')!;
@@ -371,5 +386,91 @@ describe('ChangeEmailDialog', () => {
 		// the form says why, and Go is never asked
 		await until(() => expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull());
 		expect(mutation.mutateAsync).not.toHaveBeenCalled();
+	});
+
+	// owner (b), 2026-12-10: an address current in another company is refused; a move that met another write is retryable
+	it.each([
+		['email_taken', 'That email address is already in use.'],
+		['write_conflict', 'Someone else changed this at the same moment. Try again.']
+	])("409 %s is said in the dialog, never Go's text", async (code, line) => {
+		const mutation = {
+			mutateAsync: vi.fn().mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: code,
+					message: 'GO TEXT'
+				})
+			),
+			reset: vi.fn()
+		};
+		component = mount(ChangeEmailDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				reach: 'company' as const,
+				mutation
+			})
+		});
+		flushSync();
+		const input = document.querySelector<HTMLInputElement>('input[name="email"]')!;
+		input.value = 'taken@example.in';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		submit('change-email-form');
+		await until(() => expect(text()).toContain(line));
+		expect(text()).not.toContain('GO TEXT');
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// a login is (company, email): a company's change reaches this company only; staff's person rename reaches every one
+	it.each([
+		[
+			'company',
+			'is signed out of this company. Their other companies keep the old address.',
+			'everywhere'
+		],
+		['person', 'is signed out everywhere.', 'this company']
+	] as const)('says what a %s change reaches', (reach, says, never) => {
+		component = mount(ChangeEmailDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				reach,
+				mutation: { mutateAsync: vi.fn(), reset: vi.fn() }
+			})
+		});
+		flushSync();
+		expect(text()).toContain(`Ravi Kumar ${says}`);
+		expect(text()).not.toContain(never);
+	});
+});
+
+// a login is (company, email): a reset or a reactivation ends this company's sessions (staff's: the ticked companies')
+describe('ResetPasswordDialog says where the sign-in ends', () => {
+	it.each([
+		['reset', undefined, 'signed out of this company; their other companies are not touched'],
+		['reset', [{ id: 'm-a', name: 'Acme' }], 'signed out of the ticked companies'],
+		['reactivate', undefined, 'signed out of this company']
+	] as const)('%s with companies %j', (mode, companies, says) => {
+		component = mount(ResetPasswordDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				mode,
+				companies,
+				mutation: { mutateAsync: vi.fn(), reset: vi.fn() }
+			})
+		});
+		flushSync();
+		expect(text()).toContain(says);
+		expect(text()).not.toContain('every device');
 	});
 });

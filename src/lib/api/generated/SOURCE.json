@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "7562038246f3836295fdde3c8e057a88576be62a",
+	"commit": "42c339e71964353f22d0682d43a4aef3a0014a64",
 	"branch": "feat/per-company-login",
 	"spec": "api/openapi.yaml"
 }

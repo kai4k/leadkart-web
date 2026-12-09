@@ -1315,18 +1315,20 @@ account, unknown email, locked account) answers this the same way.
 				status: 401,
 				description: `&#x60;invalid_credentials&#x60;: a password that matches the login of none of the person&#x27;s
 current memberships, an unknown or malformed email, a person with no usable
-membership, all in the same shape; the attempt counts ONCE against the email however
-many companies the person belongs to, and a lockout (&#x60;423&#x60;) blocks every one of them. The body carries
-&#x60;attempts_left&#x60;: how many more wrong passwords this address may try before the
-account pauses (&#x60;423&#x60;), counted from the attempt just refused (&#x60;9&#x60; after the
-first of ten). It is present for EVERY address, with the same countdown (a
+membership, all in the same shape. The lockout is per login (ADR 0079 amendment fix
+round 1): a wrong password counts once against each current login it was tried on, and
+a sign-in or an admin reset in one company never clears another&#x27;s. The body carries
+&#x60;attempts_left&#x60;: how many more wrong passwords may be tried before the sign-in pauses
+(&#x60;423&#x60;), the fewest left among the logins tried, counted from the attempt just refused
+(&#x60;9&#x60; after the first of ten). It is present for EVERY address, with the same countdown (a
 real account keeps its own counter, an address with no account a counter keyed
 by a hash of the email, and a malformed email always answers &#x60;9&#x60;), so it says
 nothing about whether an account exists. The attempt that crosses the threshold
 is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;. A person with no usable membership who
 sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 counts, the countdown goes on, and on the tenth try it is the &#x60;423&#x60;. Only a
-sign-in that opens a session clears the count.
+login&#x27;s own successful sign-in, or that company&#x27;s admin reset of it, clears its count.
+Every answer of this route costs the same work: at least three password verifies.
 `,
 				schema: ErrorResponse
 			},
@@ -1392,7 +1394,8 @@ integer seconds until unlock (RFC 7231 §7.1.3 delta-seconds).
 An email with no usable account (unknown, deactivated, GLOBALLY
 SUSPENDED) locks on the same schedule and answers identically, so 423 does not
 reveal that an account exists (ADR 0068 D12). While locked, even the correct
-password answers 423.
+password answers 423. Per login (ADR 0079 amendment fix round 1): &#x60;423&#x60; only when
+every login the password was tried on is locked; Retry-After is the earliest unlock.
 `,
 				schema: ErrorResponse
 			},
@@ -6193,7 +6196,8 @@ company&#x27;s authority lock: the caller is of the Administrator tier, holds
 Approving changes the requester&#x27;s sign-in email in THIS company in the same transaction (ADR
 0079 amendment, 2026-12-09: the membership, with its login, moves to the person who has the
 new address, created when there is none; the address is checked again: 409 &#x60;email_taken&#x60;
-when that person is already in this company, and the request stays pending), rotates the
+when that person is current in any company (the second of two companies approving one
+address), and the request stays pending), rotates the
 login&#x27;s stamp, ends the requester&#x27;s refresh sessions in this company, and tells the
 requester in their inbox (notification category &#x60;email_change&#x60;). Their memberships in
 other companies keep the old address.
@@ -6244,7 +6248,7 @@ state (409 &#x60;email_change_request_not_pending&#x60;) → under the lock: req
 			},
 			{
 				status: 409,
-				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;; nothing was changed`,
+				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60;, &#x60;member_roles_inconsistent&#x60; or &#x60;write_conflict&#x60; (retry); nothing was changed`,
 				schema: ErrorResponse
 			},
 			{
@@ -14097,7 +14101,7 @@ user&#x27;s only (&#x60;insufficient_rank&#x60;).
 			},
 			{
 				status: 409,
-				description: `&#x60;email_change_request_not_pending&#x60;, or &#x60;email_taken&#x60;`,
+				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, or &#x60;write_conflict&#x60; (retry)`,
 				schema: ErrorResponse
 			},
 			{
@@ -23487,8 +23491,7 @@ and the person&#x27;s sessions in THIS company end. Audited
 login in any other company is untouched, and no password set under another company&#x27;s
 authority signs in here. They switch between companies their sign-in proved with
 &#x60;POST /api/v1/auth/company-switches&#x60;. Adding them is never refused for being current
-elsewhere (owner decision 1): marking them as left is the other company&#x27;s job, and it is told
-when they sign in here (&#x60;member_signed_in_elsewhere&#x60;). An address of LeadKart staff (a current
+elsewhere (owner decision 1): marking them as left is the other company&#x27;s job. An address of LeadKart staff (a current
 member of the platform tenant) is never added by a company: &#x60;409 staff_email&#x60;.
 
 Every initial password, a brand-new person&#x27;s too, must be changed at the first sign-in and
@@ -23762,9 +23765,11 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 a member&#x27;s sign-in email in THIS company directly (no confirmation email is sent): the
 membership, with its login, moves to the person who has the new address, created with the
 member&#x27;s name when there is none; the person&#x27;s memberships in other companies keep the old
-address. The address must not be a person already in this company (409 &#x60;email_taken&#x60;, field
-&#x60;email&#x60;) and must differ from the current one (422 &#x60;email_same&#x60;). The login&#x27;s security stamp
-rotates, the old person&#x27;s refresh sessions in this company end, their pending email-change
+address. The address&#x27;s person must be current in no company (409 &#x60;email_taken&#x60;, field
+&#x60;email&#x60;; owner 2026-12-10: a move never joins a person someone signs in as, so when two
+companies approve one new address the second is refused) and must differ from the current
+one (422 &#x60;email_same&#x60;); a person current nowhere is joined. The login&#x27;s security stamp
+rotates, the old person&#x27;s session and refresh sessions in this company end, their pending email-change
 request here (if any) is cancelled (&#x60;email_changed&#x60;), and the member is told in their inbox
 (notification category &#x60;email_change&#x60;). Audited (&#x60;identity.person_email_changed.v1&#x60;, with
 &#x60;moved_to_person_id&#x60;).
@@ -23820,7 +23825,7 @@ person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): 
 			},
 			{
 				status: 409,
-				description: `&#x60;email_taken&#x60; (with &#x60;errors.email&#x60;), &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;; nothing was changed`,
+				description: `&#x60;email_taken&#x60; (with &#x60;errors.email&#x60;), &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60;, &#x60;member_roles_inconsistent&#x60; or &#x60;write_conflict&#x60; (a concurrent change deadlocked with this one; retry); nothing was changed`,
 				schema: ErrorResponse
 			},
 			{

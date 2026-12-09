@@ -371,6 +371,7 @@ export function activateMembersMutation() {
  * (the lists and the names show the address). The shared actions make the mutations from it.
  */
 export const memberRecovery: RecoveryTarget<UserDto> = {
+	reach: 'company',
 	change: (id, email) => api.changeMemberEmail(id, email),
 	reset: (id) => api.resetMemberPassword(id),
 	detail: usersKeys.detail,

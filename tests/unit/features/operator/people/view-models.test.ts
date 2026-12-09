@@ -129,7 +129,7 @@ describe('canLiftSuspension', () => {
 // a login is (company, email) (ADR 0079 amendment, 2026-12-09): staff reset the logins of the person's current companies
 describe('resetCompanies', () => {
 	const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-	it("lists the current (active or switched-off) memberships by id and company name; a leaver's is not one", () => {
+	it("lists the current (active or switched-off, said) memberships by id and company name; a leaver's is not one", () => {
 		const rows = resetCompanies([
 			fakeMember({ membership_id: U(1), status: 'active', tenant_display_name: 'Acme Pharma' }),
 			fakeMember({ membership_id: U(2), status: 'inactive', tenant_display_name: 'Beta Labs' }),
@@ -137,7 +137,7 @@ describe('resetCompanies', () => {
 		]);
 		expect(rows).toEqual([
 			{ id: U(1), name: 'Acme Pharma' },
-			{ id: U(2), name: 'Beta Labs' }
+			{ id: U(2), name: 'Beta Labs', note: 'Inactive: switched off, cannot sign in' }
 		]);
 	});
 	it('a company Go did not name is "Unknown company"', () => {

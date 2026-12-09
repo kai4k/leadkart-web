@@ -38,6 +38,7 @@ beforeEach(() => {
 });
 
 const target = {
+	reach: 'company' as const,
 	change: (id: string, email: string) => gw.changeEmail(id, email) as Promise<unknown>,
 	reset: (id: string, membershipIds?: readonly string[]) => gw.resetPassword(id, membershipIds),
 	detail: (id: string) => ['users', 'detail', id] as const,

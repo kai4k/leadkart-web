@@ -13,7 +13,12 @@ import {
 } from '#lib/features/email-change-requests/schemas.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
 import { personDtoSchema, listPersonMembershipsResponseSchema } from './schemas';
-import type { PersonDto, ListPersonMembershipsResponse, GlobalSuspendRequest } from './types';
+import type {
+	PersonDto,
+	ListPersonMembershipsResponse,
+	GlobalSuspendRequest,
+	ResetPasswordRequest
+} from './types';
 
 /** Go cuts the search text at 100 BYTES; cut here on a character boundary, never inside one. */
 export function limitSearchBytes(q: string, max = 100): string {
@@ -101,9 +106,10 @@ export function resetPersonPassword(
 	personId: string,
 	membershipIds?: readonly string[]
 ): Promise<TemporaryPassword> {
+	const body: ResetPasswordRequest = membershipIds ? { membership_ids: [...membershipIds] } : {};
 	return api.postJson(
 		`/v1/platform/persons/${seg(personId)}/password-resets`,
-		membershipIds ? { membership_ids: [...membershipIds] } : {},
+		body,
 		temporaryPasswordSchema
 	);
 }

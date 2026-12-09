@@ -119,6 +119,8 @@ const CODES = [
 	'user_not_found',
 	'user_inactive',
 	'email_taken',
+	// a sign-in email move met another write on the same people at the same moment (Go 409, retryable): try again
+	'write_conflict',
 	'email_same',
 	'email_change_pending',
 	'email_change_request_invalid',
