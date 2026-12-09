@@ -186,6 +186,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Decides whether a 401 from Go is an expired session.',
 		'src/lib/server/auth-refresh.ts#refreshSession': 'The one silent renewal, then one replay.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
+		'src/lib/server/command-id.ts#forwardedCommandId':
+			"The one browser header forwarded: a bulk import chunk's X-Command-Id (POST, a path ending /bulk, a UUID only); pure, no I/O.",
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#sessionEnded': 'Session check before CSRF.',
@@ -351,7 +353,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// Own-company review (2026-11-26, w5a): x-tenant-scope-reason is now set only when the verified
 	// cookie carries one (null = the caller's own company, which Go asks no reason for); headers still
 	// built from scratch, so a browser value never reaches Go. No new import, call or cookie. Re-read in full.
-	'api/[...path]/+server.ts': '0d61222f7c6472c1ba1a1cf2',
+	// Bulk import review (2026-12-09, plan 2 Task 7): one new header source, forwardedCommandId (command-id.ts, pure):
+	// x-command-id is set ONLY on a POST to a path ending /bulk and only when the browser's value is a UUID (Go
+	// requires it on an import commit and scopes its replay to the verified caller); every other route still drops it.
+	// The comment above setClientAddress no longer lists x-command-id among the headers never copied. No new Go call,
+	// cookie or local import; the one new import is #lib/server/command-id.ts. Re-read in full; hash computed from the
+	// file (sha256, CRLF normalised).
+	'api/[...path]/+server.ts': 'bf8b94d1cf4892ee8d492371',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

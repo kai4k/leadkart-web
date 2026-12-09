@@ -11,6 +11,7 @@ import { describe, expect, it } from 'vitest';
 import SOURCE from '#lib/api/generated/SOURCE.json';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
 import {
+	ADMIN_TIER_ONLY,
 	PERMISSION_CATALOGUE,
 	PLATFORM_MANAGED_ROLE,
 	PLATFORM_RESERVED,
@@ -171,5 +172,27 @@ describe('ACTION', () => {
 
 	it('never names tenant.admin', () => {
 		for (const list of Object.values(ACTION)) expect(list).not.toContain('tenant.admin');
+	});
+});
+
+describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07)', () => {
+	it('ACTION.userImport is the route gate: the company name plus the operator equivalents', () => {
+		expect(P.identityUsersImport).toBe('identity.users.import');
+		expect(ACTION.userImport).toEqual([
+			'identity.users.import',
+			'platform.users.create',
+			'platform.users.manage'
+		]);
+	});
+
+	it("ADMIN_TIER_ONLY is Go's adminTierOnly: it adds members, so the Administrator tier holds it", () => {
+		expect([...ADMIN_TIER_ONLY].sort()).toEqual(
+			[
+				'identity.users.create',
+				'identity.users.import',
+				'company_settings.manage',
+				'company_settings.tax.manage'
+			].sort()
+		);
 	});
 });

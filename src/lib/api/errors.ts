@@ -1,4 +1,6 @@
+import { z } from 'zod';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import type { components } from './generated/index.ts';
 import { formatMoney } from '#lib/utils/format.ts';
 import { codeCopy } from './code-copy.ts';
@@ -35,6 +37,8 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	/** 422 `invoice_total_mismatch`: the lines and their GST, and how far from the printed total is allowed. */
 	computed_total_paise?: number;
 	tolerance_paise?: number;
+	/** 422 `import_chunk_refused` (Go's `ImportChunkRefusedProblem`): the verdict of every row; parsed before use. */
+	results?: unknown;
 };
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
@@ -51,6 +55,8 @@ export const SESSION_RENEWAL_FAILED_MESSAGE = 'Session could not be renewed — 
 export const SCOPE_INVALID_CODE = 'scope_invalid';
 export const SCHEMA_MISMATCH_CODE = 'schema_mismatch';
 export const CSRF_MISMATCH_CODE = 'csrf_mismatch';
+/** 422 from Go's bulk import: a commit chunk with at least one failing row; nothing was written. */
+export const IMPORT_CHUNK_REFUSED_CODE = 'import_chunk_refused';
 /**
  * Go (authn/tenant_scope.go) answers these when the BFF-injected X-Tenant-Id is unusable: the
  * scope is dead, so the session guard exits it. The other tenant-scope codes are ordinary
@@ -168,6 +174,9 @@ export class ApiError extends Error {
 			err.retryAfterSeconds = retryAfter;
 			return err;
 		}
+		if (response.status === 422 && code === IMPORT_CHUNK_REFUSED_CODE) {
+			return importRefusalOf(response, body, traceId);
+		}
 		switch (response.status) {
 			case 400:
 			case 422:
@@ -262,6 +271,47 @@ export function codeOnField(err: unknown, code: string, field: string): unknown 
 	named.code = code;
 	named.retryAfterSeconds = err.retryAfterSeconds;
 	return named;
+}
+
+type ImportChunkRefusedProblem = components['schemas']['ImportChunkRefusedProblem'];
+/** The `results` member of Go's `ImportChunkRefusedProblem` (ErrorResponse + `results: BulkImportRowResult[]`). */
+const importRefusedResults = z.array(BulkImportRowResult);
+
+/**
+ * 422 `import_chunk_refused`: a bulk import commit chunk with at least one failing row, so nothing of it was
+ * written. `results` is the verdict of every row of the chunk, in row order, exactly as Go sent it (checked
+ * against the contract); the wizard shows the failing rows from it. `message` is fixed copy.
+ */
+export class ImportRefusedError extends ApiError {
+	declare readonly status: 422;
+	readonly results: ImportChunkRefusedProblem['results'];
+	/** Go's own text, for logs and support; never shown. */
+	readonly detail: string | undefined;
+
+	constructor(results: ImportChunkRefusedProblem['results'], traceId?: string, detail?: string) {
+		super(422, traceId, IMPORT_CHUNK_REFUSED_CODE);
+		this.name = 'ImportRefusedError';
+		this.results = results;
+		this.detail = detail;
+		this.message = 'Some rows cannot be imported, so nothing from this part of the file was saved.';
+	}
+}
+
+/** The refusal with its rows; a body whose `results` does not match the contract is a SchemaError (no rows to show). */
+function importRefusalOf(
+	response: Response,
+	body: ApiErrorBody | null,
+	traceId: string | undefined
+): ApiError {
+	const parsed = importRefusedResults.safeParse(body?.results);
+	if (!parsed.success) {
+		const issues = parsed.error.issues.map((i) => ({
+			path: ['results', ...i.path].join('.'),
+			message: i.message
+		}));
+		return new SchemaError(response.url || 'unknown resource', issues);
+	}
+	return new ImportRefusedError(parsed.data, traceId, firstText(body?.message, body?.detail));
 }
 
 export interface SchemaIssue {

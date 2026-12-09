@@ -114,6 +114,12 @@ const CODES = [
 	'user_already_member',
 	// owner decision 3 (2026-12-08, BFF 5p): an address of LeadKart staff is never added, imported or registered by a company
 	'staff_email',
+	// The bulk team import (POST /users/bulk): the company's import budget (429), a chunk over 1 MiB (413), a commit
+	// without its X-Command-Id (400), the team changed between the check and the commit (409, nothing written)
+	'import_rate_limited',
+	'import_chunk_too_large',
+	'import_command_id_required',
+	'import_conflict',
 	// the platform person routes: no such person
 	'person_not_found',
 	// the company routes: no such member (or one of another company)

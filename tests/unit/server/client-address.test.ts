@@ -1,7 +1,9 @@
 /**
  * Every server-to-server call to Go carries the caller's address, from ONE place: exactly one
  * `x-forwarded-for` equal to the request's client address, nothing the browser sent (forwarding
- * headers, a command id), and no header at all when the address is not a single IP.
+ * headers, a command id), and no header at all when the address is not a single IP. The one
+ * exception is the command id of a bulk import chunk: a UUID on a POST to a path ending `/bulk`
+ * (`command-id.test.ts`).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -270,12 +272,13 @@ describe('the generic proxy', () => {
 	const call = (
 		handler: typeof GET,
 		address: () => string,
-		headers: Record<string, string> = {}
+		headers: Record<string, string> = {},
+		path = 'v1/users'
 	) => {
 		const cookies = jar({ lk_access: accessFor('p1'), lk_csrf: 'c' });
 		const method = handler === POST ? 'POST' : 'GET';
 		return (handler as (e: never) => Promise<Response>)({
-			request: new Request('http://app/api/v1/users', {
+			request: new Request(`http://app/api/${path}`, {
 				method,
 				headers: {
 					...headers,
@@ -284,7 +287,7 @@ describe('the generic proxy', () => {
 				},
 				body: method === 'POST' ? '{}' : undefined
 			}),
-			params: { path: 'v1/users' },
+			params: { path },
 			cookies,
 			getClientAddress: address
 		} as never);
@@ -305,6 +308,45 @@ describe('the generic proxy', () => {
 			expect(sent).not.toHaveProperty('x-keep'); // an allowlist: unknown headers never go through
 		}
 	);
+
+	const COMMAND_ID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+
+	it.each([
+		['GET', GET, 'v1/users'],
+		['POST', POST, 'v1/users'],
+		['POST', POST, 'v1/users/u1/reactivate'],
+		['GET', GET, 'v1/users/bulk']
+	])('%s %s: a UUID command id is still dropped', async (_m, handler, path) => {
+		const f = vi.fn((_u: string | URL, _i: RequestInit) => Promise.resolve(Response.json({})));
+		vi.stubGlobal('fetch', f);
+		await call(handler, () => '198.51.100.20', { ...SPOOF, 'X-Command-Id': COMMAND_ID }, path);
+		const sent = sentHeaders(lastInit(f));
+		for (const name of FORBIDDEN) expect(sent, name).not.toHaveProperty(name);
+	});
+
+	it('POST /api/v1/users/bulk: a UUID command id reaches Go once, lower-cased; the rest is still dropped', async () => {
+		const f = vi.fn((_u: string | URL, _i: RequestInit) => Promise.resolve(Response.json({})));
+		vi.stubGlobal('fetch', f);
+		await call(
+			POST,
+			() => '198.51.100.20',
+			{ ...SPOOF, 'X-Command-Id': COMMAND_ID },
+			'v1/users/bulk'
+		);
+		const sent = sentHeaders(lastInit(f)); // lower-cased; a name sent twice fails
+		expect(sent['x-command-id']).toBe(COMMAND_ID);
+		expect(sent['x-forwarded-for']).toBe('198.51.100.20');
+		for (const name of FORBIDDEN.filter((n) => n !== 'x-command-id'))
+			expect(sent, name).not.toHaveProperty(name);
+		expect(sent).not.toHaveProperty('x-keep');
+	});
+
+	it('POST /api/v1/users/bulk: a command id that is not a UUID is dropped', async () => {
+		const f = vi.fn((_u: string | URL, _i: RequestInit) => Promise.resolve(Response.json({})));
+		vi.stubGlobal('fetch', f);
+		await call(POST, () => '198.51.100.20', SPOOF, 'v1/users/bulk');
+		expect(sentHeaders(lastInit(f))).not.toHaveProperty('x-command-id');
+	});
 
 	it.each([
 		['not an IP', () => 'garbage'],

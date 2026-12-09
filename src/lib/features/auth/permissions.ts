@@ -45,6 +45,8 @@ export const P = {
 	// Users.
 	identityUsersView: 'identity.users.view',
 	identityUsersCreate: 'identity.users.create',
+	// The bulk team import (Administrator tier only, as create): it adds members too.
+	identityUsersImport: 'identity.users.import',
 	identityUsersUpdate: 'identity.users.update',
 	identityUsersDeactivate: 'identity.users.deactivate',
 	identityUsersReactivate: 'identity.users.reactivate',
@@ -211,6 +213,8 @@ export const ACTION = {
 	/** List / read members (also the roster behind a role's member count). */
 	userView: [P.identityUsersView, P.platformUsersView, P.platformUsersManage],
 	userCreate: [P.identityUsersCreate, P.platformUsersCreate, P.platformUsersManage],
+	/** The bulk team import (`POST /users/bulk`, the import log): Go's gate names the same operator equivalents as create. */
+	userImport: [P.identityUsersImport, P.platformUsersCreate, P.platformUsersManage],
 	/** Profile edit, set / remove manager. */
 	userUpdate: [P.identityUsersUpdate, P.platformUsersManage],
 	userDeactivate: [P.identityUsersDeactivate, P.platformUsersManage],

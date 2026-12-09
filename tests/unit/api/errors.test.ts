@@ -13,9 +13,12 @@ import {
 	RateLimitError,
 	parseRetryAfter,
 	describeError,
-	describeReasonError
+	describeReasonError,
+	ImportRefusedError
 } from '#lib/api/errors.ts';
 import { SCOPE_EXPIRED_MESSAGE } from '#lib/api/scope-header.ts';
+import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
+import { fake } from '../../support/fake/vitest.ts';
 
 describe('Error subclass hierarchy', () => {
 	describe('NetworkError', () => {
@@ -754,5 +757,65 @@ describe('describeReasonError (the reason dialogs share one error branch)', () =
 			reasonError: null,
 			banner: 'Failed.'
 		});
+	});
+});
+
+describe('ImportRefusedError (422 import_chunk_refused: a bulk import commit refused, nothing written)', () => {
+	const refusedRow = () =>
+		fake(BulkImportRowResult, { ok: false, errors: { email: ['already_member'] } });
+	const passedRow = () => fake(BulkImportRowResult, { ok: true });
+
+	it('carries the verdict of every row, as Go sent it', () => {
+		const results = [passedRow(), refusedRow()];
+		const err = ApiError.fromResponse(res(422), { error: 'import_chunk_refused', results });
+		expect(err).toBeInstanceOf(ImportRefusedError);
+		expect(err).toBeInstanceOf(ApiError);
+		expect(err).not.toBeInstanceOf(ValidationError);
+		expect(err.status).toBe(422);
+		expect(err.code).toBe('import_chunk_refused');
+		expect((err as ImportRefusedError).results).toEqual(results);
+	});
+
+	it('a 422 with another code is a ValidationError', () => {
+		const err = ApiError.fromResponse(res(422), {
+			error: 'validation_failed',
+			results: [refusedRow()]
+		});
+		expect(err).toBeInstanceOf(ValidationError);
+		expect(err).not.toBeInstanceOf(ImportRefusedError);
+	});
+
+	it('the code on another status is not a refusal', () => {
+		const err = ApiError.fromResponse(res(409), {
+			error: 'import_chunk_refused',
+			results: [refusedRow()]
+		});
+		expect(err).not.toBeInstanceOf(ImportRefusedError);
+	});
+
+	it.each([
+		['no results', {}],
+		['results that are not rows', { results: [{ index: -1, ok: 'no' }] }]
+	])('%s: the body does not match the contract (SchemaError)', (_n, extra) => {
+		const err = ApiError.fromResponse(res(422), { error: 'import_chunk_refused', ...extra });
+		expect(err).toBeInstanceOf(SchemaError);
+		expect(err).not.toBeInstanceOf(ImportRefusedError);
+	});
+});
+
+describe('the bulk import codes speak English', () => {
+	it.each([
+		[429, 'import_rate_limited', 'Too many import steps at once. Wait a moment, then continue.'],
+		[409, 'import_conflict', 'The team changed while importing. Re-check the remaining rows.'],
+		[
+			413,
+			'import_chunk_too_large',
+			'Part of the file is too large to send at once. Split it into smaller files and try again.'
+		],
+		[400, 'import_command_id_required', 'This import step could not be confirmed. Try it again.']
+	])('%i %s', (status, code, copy) => {
+		const err = ApiError.fromResponse(res(status), { error: code });
+		expect(err.message).toBe(copy);
+		expect(describeError(err)).toBe(copy);
 	});
 });

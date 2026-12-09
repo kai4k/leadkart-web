@@ -112,6 +112,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 
 	{ name: 'identity.users.view', description: 'List + view team members', group: 'identity' },
 	{ name: 'identity.users.create', description: 'Invite new members', group: 'identity' },
+	{
+		name: 'identity.users.import',
+		description: 'Import team members from a file',
+		group: 'identity'
+	},
 	{ name: 'identity.users.update', description: 'Edit profile / set manager', group: 'identity' },
 	{
 		name: 'identity.users.deactivate',
@@ -411,11 +416,13 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 
 /**
  * Go's `authority.AdminTierOnlyPermissions` (admin_tier.go): held and conferred only at the Administrator tier or
- * above, so a role below it is not offered them. `identity.users.create` plus the two company-settings writes
- * (`company_settings.read` is not in the set). Held against Go in `permissions.test.ts`.
+ * above, so a role below it is not offered them. `identity.users.create` and `identity.users.import` (both add
+ * members) plus the two company-settings writes (`company_settings.read` is not in the set). Held against Go in
+ * `permissions.test.ts`.
  */
 export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
 	'identity.users.create',
+	'identity.users.import',
 	'company_settings.manage',
 	'company_settings.tax.manage'
 ]);

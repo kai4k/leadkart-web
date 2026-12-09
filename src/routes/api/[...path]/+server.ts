@@ -45,6 +45,7 @@ import { readOperatorScope } from '#lib/server/scope.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
+import { forwardedCommandId } from '#lib/server/command-id.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
 import {
 	buildUpstreamUrl,
@@ -143,9 +144,14 @@ async function proxy(
 		if (scope.reason !== null) upstreamHeaders.set('x-tenant-scope-reason', scope.reason);
 	}
 	// Whose call this is, for Go's per-address limits: the one address of this request. Nothing the
-	// browser sent (x-forwarded-for, forwarded, x-real-ip, x-command-id) is ever copied: the headers
-	// above are built from scratch.
+	// browser sent (x-forwarded-for, forwarded, x-real-ip) is ever copied: the headers above are built
+	// from scratch.
 	setClientAddress(upstreamHeaders, () => event.getClientAddress(), event.request);
+	// The one exception: the idempotency key of a bulk import chunk, only on a POST to a path ending
+	// /bulk and only a UUID (Go scopes its replay to this verified caller). Every other route still
+	// drops x-command-id: a replayed 2xx elsewhere could show a temporary password twice.
+	const commandId = forwardedCommandId(request.method, path, request.headers);
+	if (commandId) upstreamHeaders.set('x-command-id', commandId);
 
 	// Buffered once so the request can be replayed after a refresh.
 	const body = MUTATING.has(request.method)

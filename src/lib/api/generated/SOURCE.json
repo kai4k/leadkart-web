@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "a9617ff21cef2fe56ff2e9b10fecd399e4c93564",
+	"commit": "91850138cab694a03dff4dc208e1a5c1321a7904",
 	"branch": "feat/import",
 	"spec": "api/openapi.yaml"
 }
