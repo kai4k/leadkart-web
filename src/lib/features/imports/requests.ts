@@ -17,6 +17,8 @@ export interface ImportSource<Row> {
 	readonly kind: ImportKind<Row>;
 	readonly importId: string;
 	readonly fileName: string;
+	/** Every row of the import, in file order (a row's context may name another). */
+	readonly rows: readonly DraftRow<Row>[];
 }
 
 /** One request's body: `rows` in their context, after the requests that held `earlier`. */
@@ -32,7 +34,7 @@ export function requestBody<Row>(
 		import_id: source.importId,
 		file_name: source.fileName,
 		last_chunk: opts.last,
-		rows: rows.map((row) => source.kind.context(row, earlier, inRequest))
+		rows: rows.map((row) => source.kind.context(row, earlier, inRequest, source.rows))
 	};
 }
 

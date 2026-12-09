@@ -123,6 +123,16 @@ export const REVIEW_STATUS_OPTIONS: ReadonlyArray<{
 	{ value: 'excluded', label: 'Left out', variant: 'neutral' }
 ];
 
+/** A pill's options as value → label: what a sortable status column reads. */
+function labelsOf<V extends string>(
+	options: ReadonlyArray<{ value: V; label: string }>
+): Record<V, string> {
+	return Object.fromEntries(options.map((o) => [o.value, o.label])) as Record<V, string>;
+}
+
+/** Each Review status's label (`REVIEW_STATUS_OPTIONS`). */
+export const REVIEW_STATUS_LABELS = labelsOf(REVIEW_STATUS_OPTIONS);
+
 /** A tags field's text ("MR, Area Manager") as its tags, and back. */
 export const tags = {
 	of: (text: string): string[] =>
@@ -233,6 +243,9 @@ export const PAST_IMPORT_STATUS_OPTIONS: ReadonlyArray<{
 	{ value: 'done', label: 'Done', variant: 'success' },
 	{ value: 'stopped', label: 'Stopped', variant: 'danger' }
 ];
+
+/** Each import status's label (`PAST_IMPORT_STATUS_OPTIONS`). */
+export const PAST_IMPORT_STATUS_LABELS = labelsOf(PAST_IMPORT_STATUS_OPTIONS);
 
 /** The members whose names the log's lines need (an import by LeadKart support names nobody). */
 export function actorIds(entries: readonly ImportLogEntry[]): string[] {

@@ -24,8 +24,8 @@
 	type Props = {
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
-		/** The Team page's search and role: the sheet lists the switched-off members they narrow to. */
-		filters: { q?: string; role?: string };
+		/** The Team page's search, role and import: the sheet lists the switched-off members they narrow to. */
+		filters: { q?: string; role?: string; import_id?: string };
 		/** Every switched-off member of the company: what "Activate all" takes. */
 		count: number;
 		roleNames: ReadonlyMap<string, string>;

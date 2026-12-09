@@ -17,6 +17,7 @@
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import {
 		ofText,
+		REVIEW_STATUS_LABELS,
 		REVIEW_STATUS_OPTIONS,
 		reviewRows,
 		reviewSummary,
@@ -40,7 +41,6 @@
 	const fields = $derived(Object.fromEntries(draft.kind.fields.map((f) => [f.key, f])));
 	// one list for every row's pill; the Result column sorts and reads by its label
 	const statusOptions = [...REVIEW_STATUS_OPTIONS];
-	const statusLabel = Object.fromEntries(statusOptions.map((o) => [o.value, o.label]));
 	const rows = $derived(reviewRows(draft, checker.busy));
 	const shown = $derived(filter === null ? rows : rows.filter((row) => row.status === filter));
 	const progress = $derived(checker.progress);
@@ -58,7 +58,7 @@
 		{
 			id: 'result',
 			header: 'Result',
-			accessor: (row) => statusLabel[row.status],
+			accessor: (row) => REVIEW_STATUS_LABELS[row.status],
 			cell: resultCell
 		}
 	]);

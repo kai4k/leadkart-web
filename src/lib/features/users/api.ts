@@ -6,6 +6,7 @@
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
+import { sendChunk, type BulkImportBody, type ChunkAnswer } from '#lib/features/imports/index.ts';
 import {
 	reactivateUserResponseSchema,
 	temporaryPasswordSchema,
@@ -47,6 +48,7 @@ import type {
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
+	BulkImportUserRow,
 	UserDto,
 	UserFilters,
 	UserStatusFilter
@@ -78,7 +80,8 @@ async function readUsersPage(
 			q: filters.q,
 			reports_to: filters.reports_to,
 			manager: filters.manager,
-			role: filters.role
+			role: filters.role,
+			import_id: filters.import_id
 		},
 		signal
 	});
@@ -156,6 +159,17 @@ export function getHandoverPreview(
 	return api.get(`/v1/users/${seg(membershipId)}/handover-previews`, handoverPreviewSchema, {
 		signal
 	});
+}
+
+/**
+ * POST /v1/users/bulk: one chunk of a team import (a dry run or a commit; `sendChunk` says how the command id is
+ * used and reads a refused commit as an answer). Imported members are created switched off (ADR 0079).
+ */
+export function bulkImportUsers(
+	body: BulkImportBody<BulkImportUserRow>,
+	commandId: string
+): Promise<ChunkAnswer> {
+	return sendChunk('/v1/users/bulk', body, commandId);
 }
 
 /** Mark a member as left (ADR 0079): the hand-over rides the body (ADR 0077). An active or a switched-off member. */

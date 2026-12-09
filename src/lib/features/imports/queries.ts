@@ -14,11 +14,18 @@ export const importsKeys = {
 	detail: (id: string) => [...importsKeys.all, 'detail', id] as const
 };
 
-/** Every page of the company's imports of `kind()`, newest first. */
-export function pastImportsList(kind: () => ImportKindKey): InfiniteList<ImportLogEntry> {
+/**
+ * Every page of the company's imports of `kind()`, newest first. `enabled` holds the read back (Go answers 403 to a
+ * caller who may not import that kind).
+ */
+export function pastImportsList(
+	kind: () => ImportKindKey,
+	enabled: () => boolean = () => true
+): InfiniteList<ImportLogEntry> {
 	return createInfiniteList<ImportLogEntry>({
 		queryKey: () => importsKeys.list(kind()),
-		queryFn: ({ cursor, signal }) => api.listImportsPage(kind(), cursor, signal)
+		queryFn: ({ cursor, signal }) => api.listImportsPage(kind(), cursor, signal),
+		enabled
 	});
 }
 

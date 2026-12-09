@@ -127,6 +127,15 @@ export const NAV_ROUTES = {
 		context: 'scope',
 		access: anyOf(P.platformUsersView, P.platformUsersManage)
 	},
+	// Go: POST /users/bulk inside the scope needs platform.users.create or manage (the import's platform equivalents).
+	scopeMembersImport: {
+		href: '/operator/scope/members/import',
+		label: 'Import team',
+		section: 'tenantContext',
+		context: 'scope',
+		access: anyOf(P.platformUsersCreate, P.platformUsersManage),
+		hidden: true
+	},
 	scopeRoles: {
 		href: '/operator/scope/roles',
 		label: 'Roles',
@@ -193,6 +202,15 @@ export const NAV_ROUTES = {
 		section: 'administration',
 		context: 'own',
 		access: anyOf(P.identityUsersView)
+	},
+	// Go: POST /users/bulk and GET /imports?kind=users need identity.users.import (Administrator tier).
+	teamImport: {
+		href: '/settings/users/import',
+		label: 'Import team',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.identityUsersImport),
+		hidden: true
 	},
 	roles: {
 		href: '/settings/roles',
@@ -560,7 +578,7 @@ export const APPS: readonly App[] = [
 		key: 'team',
 		label: 'Team',
 		context: 'own',
-		routes: ['team', 'roles', 'roleNew'],
+		routes: ['team', 'teamImport', 'roles', 'roleNew'],
 		phonePriority: 50,
 		links: [
 			{
@@ -587,6 +605,7 @@ export const APPS: readonly App[] = [
 			'scope',
 			'scopeProfile',
 			'scopeMembers',
+			'scopeMembersImport',
 			'scopeRoles',
 			'scopeActivity',
 			'scopeSettings',

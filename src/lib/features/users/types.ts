@@ -11,7 +11,8 @@ import type {
 	assignManagerRequestSchema,
 	transferReportsRequestSchema,
 	transferReportsResponseSchema,
-	handoverPreviewSchema
+	handoverPreviewSchema,
+	bulkImportUserRowSchema
 } from './schemas';
 
 export type { UserDto } from '#lib/features/auth/types.ts';
@@ -34,6 +35,8 @@ export type AssignManagerRequest = z.output<typeof assignManagerRequestSchema>;
 export type TransferReportsRequest = z.input<typeof transferReportsRequestSchema>;
 export type TransferReportsResult = z.output<typeof transferReportsResponseSchema>;
 export type HandoverPreview = z.output<typeof handoverPreviewSchema>;
+/** One row of a team import as Go takes it (`POST /v1/users/bulk`). */
+export type BulkImportUserRow = z.input<typeof bulkImportUserRowSchema>;
 export type { RoleDto } from '#lib/features/roles/types.ts';
 
 /** Which members `GET /v1/users` lists: Go's `?status=` (active is its default). */
@@ -49,7 +52,8 @@ export interface MemberHandover {
 
 /**
  * Go's directory filters (ADR 0076 G4d), combined with each other and with `status`: `reports_to` = direct reports
- * of that member, `manager=none` = no manager, `manager=left` = reports to a member who has left, `role` = a role id.
+ * of that member, `manager=none` = no manager, `manager=left` = reports to a member who has left, `role` = a role id,
+ * `import_id` = the members one bulk import created.
  */
 export interface UserFilters {
 	/** Go's search over name, email, designation and department (2 to 100 characters). */
@@ -57,4 +61,6 @@ export interface UserFilters {
 	reports_to?: string;
 	manager?: 'none' | 'left';
 	role?: string;
+	/** Only the members one bulk import created (its `import_id`). */
+	import_id?: string;
 }

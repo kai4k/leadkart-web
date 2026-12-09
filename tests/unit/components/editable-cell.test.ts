@@ -31,6 +31,8 @@ function render(props: Record<string, unknown> = {}) {
 	return { onSave };
 }
 const cell = () => target.querySelector<HTMLButtonElement>('button')!;
+/** The value the cell shows (its name goes on with the label, for assistive tech only). */
+const shown = () => cell().firstElementChild?.textContent;
 const field = () =>
 	document.body.querySelector<HTMLInputElement>('[data-slot="popover-content"] input');
 const key = (el: Element, k: string) => {
@@ -53,7 +55,7 @@ const open = async () => {
 describe('EditableCell', () => {
 	it('opens, saves on Enter, cancels on Escape and returns focus', async () => {
 		const { onSave } = render();
-		expect(cell().textContent?.trim()).toBe('asha@example.test');
+		expect(shown()).toBe('asha@example.test');
 		expect(field()).toBeNull();
 
 		await open();
@@ -99,9 +101,11 @@ describe('EditableCell', () => {
 		expect(field()).toBeNull();
 	});
 
-	it('names the cell for assistive tech', () => {
+	// WCAG 2.5.3 (axe label-content-name-mismatch): the name holds the visible value, first, then what the cell is
+	it('names the cell for assistive tech: the value it shows, then the label', () => {
 		render();
-		expect(cell().getAttribute('aria-label')).toBe('Edit email, row 17');
+		expect(cell().hasAttribute('aria-label')).toBe(false);
+		expect(cell().textContent).toBe('asha@example.test, Edit email, row 17');
 		expect(cell().getAttribute('aria-haspopup')).toBe('dialog');
 	});
 
@@ -116,7 +120,7 @@ describe('EditableCell', () => {
 	it('is a plain value when disabled and shows a dash when empty', () => {
 		render({ disabled: true, value: '' });
 		expect(cell().disabled).toBe(true);
-		expect(cell().textContent?.trim()).toBe('—');
+		expect(shown()).toBe('—');
 		expect(cell().getAttribute('aria-invalid')).toBeNull();
 	});
 });

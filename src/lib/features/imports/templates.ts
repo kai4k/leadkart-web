@@ -4,9 +4,9 @@
  */
 import type { ImportKindKey } from './types.ts';
 
-export const TEMPLATES: Partial<
-	Record<ImportKindKey, { file: string; headers: readonly string[]; example: readonly string[][] }>
-> = {
+type Template = { file: string; headers: readonly string[]; example: readonly string[][] };
+
+export const TEMPLATES = {
 	users: {
 		file: '/import-templates/team.xlsx',
 		headers: ['First name', 'Last name', 'Email', 'Role', 'Reports to (email)'],
@@ -15,4 +15,4 @@ export const TEMPLATES: Partial<
 			['Arjun', 'Patel', 'arjun.patel@example.com', 'MR', 'meera.sharma@example.com']
 		]
 	}
-};
+} satisfies Partial<Record<ImportKindKey, Template>>;

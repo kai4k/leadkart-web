@@ -2,6 +2,7 @@
  * The shapes of a bulk import (plan 2): the table a file is read into, the fields and value sets a kind of import
  * offers, the rows of an import with their verdicts, and a chunk's request and answer.
  */
+import type { Snippet } from 'svelte';
 import type { z } from 'zod';
 import type {
 	ImportKind,
@@ -67,8 +68,17 @@ export interface ValueSet {
 	split?: RegExp;
 	skip?: (value: string) => boolean;
 	target:
-		| { kind: 'options'; options: () => ReadonlyArray<{ value: string; label: string }> }
-		| { kind: 'search'; picker: () => PickerLike };
+		| {
+				kind: 'options';
+				options: () => ReadonlyArray<{ value: string; label: string }>;
+				/** The list is still loading: its values wait, and so does the check (an unmatched value would be sent). */
+				loading?: () => boolean;
+		  }
+		| {
+				kind: 'search';
+				/** Made once as Values opens; `file` reads each row of the file as field values (a manager can be one). */
+				picker: (file: () => readonly Readonly<Record<string, string>>[]) => PickerLike;
+		  };
 	required: boolean;
 }
 
@@ -111,7 +121,8 @@ export interface DraftRow<Row> {
 /**
  * One kind of import (team members, products…): its fields and value sets, how a row is built and ordered, and how a
  * chunk is sent. `order` answers row indices (`DraftRow.index`) in send order; `context` is the row as sent in a request
- * holding `inRequest`, after requests holding `sentEarlier` (a manager created by an earlier chunk).
+ * holding `inRequest`, after requests holding `sentEarlier` (a manager created by an earlier chunk); `rows` is every row of the
+ * import (`rows[i].index === i`), for a kind whose row names another (a manager by email).
  */
 export interface ImportKind<Row> {
 	key: ImportKindKey;
@@ -129,10 +140,22 @@ export interface ImportKind<Row> {
 	context(
 		row: DraftRow<Row>,
 		sentEarlier: ReadonlySet<number>,
-		inRequest: ReadonlySet<number>
+		inRequest: ReadonlySet<number>,
+		rows: readonly DraftRow<Row>[]
 	): Row;
 	recheckSet(index: number, rows: readonly DraftRow<Row>[]): number[];
 	localChecks(rows: readonly DraftRow<Row>[]): Map<number, Record<string, string[]>>;
 	errorCopy: Record<string, string>;
 	send(body: BulkImportBody<Row>, commandId: string): Promise<ChunkAnswer>;
+}
+
+/** What the import wizard (`ImportWizard`) takes: the kind, where its page goes back to, and what Done offers. */
+export interface ImportWizardProps<Row> {
+	kind: ImportKind<Row>;
+	/** Where the page's back link goes (the list the kind fills). */
+	back: { href: string; label: string };
+	/** The import committed every chunk (`importId` is its line in the import log). */
+	onDone?: (importId: string) => void;
+	/** What the Done step offers after the counts (the kind's "Open the team"). */
+	afterLinks?: Snippet<[{ importId: string }]>;
 }

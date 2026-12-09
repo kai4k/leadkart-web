@@ -216,7 +216,7 @@ describe('ImportWizard', () => {
 		await until(() => expect(text()).toContain('Name is not valid.'));
 		send.mockClear();
 
-		await press('Edit name, row 4');
+		await press(/, Edit name, row 4$/);
 		await quiet();
 		const field = await shown<HTMLInputElement>('[data-slot="popover-content"] input');
 		field.value = 'b';
@@ -405,6 +405,44 @@ describe('ImportWizard', () => {
 		expect(one.value).toBe('');
 
 		list.options = [{ value: 't1', label: 'Tag one' }];
+		await until(() => expect(one.value).toBe('t1'));
+	});
+
+	it('a list still loading says so, and Check rows waits for it', async () => {
+		const list = reactiveProps({
+			loading: true,
+			options: [] as Array<{ value: string; label: string }>
+		});
+		const { kind, send } = fakeKind();
+		const loadingKind = {
+			...kind,
+			valueSets: kind.valueSets.map((set) => ({
+				...set,
+				target: {
+					kind: 'options' as const,
+					options: () => list.options,
+					loading: () => list.loading
+				}
+			}))
+		};
+		render(loadingKind);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
+
+		const one = await selectLabelled('Tag one');
+		const check = await button('Check rows');
+		expect(text()).toContain('Loading tags…');
+		expect(one.disabled).toBe(true);
+		expect(check.disabled).toBe(true);
+		check.click();
+		flushSync();
+		expect(dryRuns(send)).toHaveLength(0);
+
+		list.options = [{ value: 't1', label: 'Tag one' }];
+		list.loading = false;
+		flushSync();
+		await until(() => expect(check.disabled).toBe(false));
+		expect(text()).not.toContain('Loading tags…');
+		expect(one.disabled).toBe(false);
 		await until(() => expect(one.value).toBe('t1'));
 	});
 

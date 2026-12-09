@@ -13,6 +13,7 @@ import {
 	ActivateUsersResponse,
 	AssignUserManagerRequest,
 	AssignUserRoleRequest,
+	BulkImportUserRow,
 	CreateUserRequest,
 	CreateUserResponse,
 	MarkUserLeftRequest,
@@ -36,6 +37,9 @@ import {
 import { userDtoSchema } from '#lib/features/auth/schemas.ts';
 
 export { userDtoSchema };
+
+/** One row of a team import (`POST /v1/users/bulk`), as the browser sends it. */
+export const bulkImportUserRowSchema = BulkImportUserRow;
 
 export const listUsersResponseSchema = ListUsersResponse.extend({ users: z.array(userDtoSchema) });
 

@@ -33,6 +33,8 @@ export function e2eServerEnv(origin: string, goApi: string): Record<string, stri
 		GO_API_URL: goApi,
 		NODE_ENV: 'test',
 		SCOPE_COOKIE_SECRET: E2E_SCOPE_COOKIE_SECRET,
+		// as production: a bulk import chunk (up to 500 rows) can pass adapter-node's 512K default
+		BODY_SIZE_LIMIT: '1M',
 		ORIGIN: origin,
 		PUBLIC_SITE_URL: origin
 	};

@@ -9,7 +9,7 @@
  */
 import { suggestColumns } from './columns.ts';
 import { readSpreadsheet } from './read-file.ts';
-import { applyLocalChecks, buildRows, type RowEdits } from './rows.ts';
+import { applyLocalChecks, buildRows, valuesOf, type RowEdits } from './rows.ts';
 import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
 import { matchByLabel, sourceValues, valueKey, type SourceValue } from './values.ts';
 
@@ -35,6 +35,8 @@ export interface ImportDraft<Row> {
 	readonly columns: Readonly<Record<string, number | null>>;
 	/** The distinct values of each value set's column in the file, by set: read once per file and columns. */
 	readonly values: Readonly<Record<string, readonly SourceValue[]>>;
+	/** Each row of the file as field values under the chosen columns (no edits): read when a search target asks. */
+	readonly fileValues: readonly Readonly<Record<string, string>>[];
 	/**
 	 * How each value set's source values map to targets: a value written as a list target's label (trimmed,
 	 * case-insensitive) is matched for the person, following the list as it loads; the person's own pick or unmatch
@@ -56,6 +58,10 @@ export interface ImportDraft<Row> {
 	back(): void;
 	/** The person maps one source value of a value set to its target; an empty target leaves it unmatched. */
 	setValue(setKey: string, source: string, target: string): void;
+	/**
+	 * The person's edit of one field: the row is rebuilt with the value matches as they are now (a list loaded since
+	 * Review opened counts), and waits for its recheck.
+	 */
 	edit(index: number, field: string, value: string): void;
 	exclude(index: number, on: boolean): void;
 	/**
@@ -108,6 +114,10 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 	// each value set's distinct source values: a pick does not rescan the rows
 	const values = $derived.by(() =>
 		Object.fromEntries(kind.valueSets.map((set) => [set.key, sourceValues(table, columns, set)]))
+	);
+	// read only when a search target asks (a manager named in the file): never on a pick or a render
+	const fileValues = $derived(
+		table ? table.rows.map((source) => valuesOf(kind, columns, source, undefined)) : []
 	);
 	// label matches of the list-backed sets: recomputed when the file, the columns or a list (loading) changes
 	const labelMatches = $derived.by((): ValueMaps =>
@@ -182,6 +192,9 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		get values() {
 			return values;
 		},
+		get fileValues() {
+			return fileValues;
+		},
 		get maps() {
 			return maps;
 		},
@@ -251,9 +264,14 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 			const row = rows[index];
 			if (!row || row.verdict.state === 'created') return;
 			edits = { ...edits, [index]: { ...edits[index], [field]: value } };
-			const values = { ...row.values, [field]: value };
+			const fieldValues = { ...row.values, [field]: value };
 			setChecked(
-				withRow(index, (r) => ({ ...r, values, row: kind.toRow(values, maps), verdict: UNCHECKED }))
+				withRow(index, (r) => ({
+					...r,
+					values: fieldValues,
+					row: kind.toRow(fieldValues, maps),
+					verdict: UNCHECKED
+				}))
 			);
 		},
 

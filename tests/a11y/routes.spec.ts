@@ -14,6 +14,7 @@ import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
+	BulkImportRowResult,
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SearchResponse,
@@ -512,6 +513,47 @@ function defineRoutes() {
 			]);
 			await page.goto('/settings/users');
 			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// Plan 2 web Task 12: the team import, at Upload and at Review (every row dry-run ready)
+		test('users import — Upload and Review', async ({ page }) => {
+			await signInAsTier(page, {
+				...TENANT_ADMIN,
+				permissions: [...(TENANT_ADMIN.permissions ?? []), 'identity.users.import']
+			});
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				},
+				{
+					method: 'POST',
+					path: '/api/v1/users/bulk',
+					status: 200,
+					headers: { 'cache-control': 'no-store' },
+					body: {
+						results: [0, 1].map((index) => fake(BulkImportRowResult, { index, ok: true }))
+					}
+				}
+			]);
+			await page.goto('/settings/users/import');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await expectClean(page, 'main');
+
+			const csv = [
+				'First name,Last name,Email,Role,Reports to (email)',
+				`Meera,Sharma,meera@acme.test,${ROLE.name},`,
+				`Arjun,Patel,arjun@acme.test,${ROLE.name},meera@acme.test`
+			].join('\n');
+			await page
+				.locator('input[type="file"]')
+				.setInputFiles({ name: 'team.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+			await page.getByRole('button', { name: 'Check rows' }).click();
+			await expect(page.getByRole('button', { name: 'Approve 2' })).toBeEnabled();
 			await expectClean(page, 'main');
 		});
 

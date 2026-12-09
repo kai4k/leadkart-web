@@ -11,7 +11,7 @@ const UNCHECKED: RowVerdict = { state: 'unchecked' };
 export type RowEdits = Readonly<Record<number, Readonly<Record<string, string>>>>;
 
 /** Each field's text for a source row: the cell under its column (empty without one), then the person's edit. */
-function valuesOf<Row>(
+export function valuesOf<Row>(
 	kind: ImportKind<Row>,
 	columns: Readonly<Record<string, number | null>>,
 	source: readonly string[],

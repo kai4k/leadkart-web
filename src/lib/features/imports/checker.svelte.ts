@@ -70,7 +70,12 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 	 * file) meanwhile ends it: the answer belongs to an import the draft no longer holds.
 	 */
 	async function dryRun(rows: DraftRow<Row>[], answered?: (count: number) => void): Promise<void> {
-		const source = { kind: draft.kind, importId: draft.importId, fileName: draft.fileName };
+		const source = {
+			kind: draft.kind,
+			importId: draft.importId,
+			fileName: draft.fileName,
+			rows: draft.rows
+		};
 		const chunks = planRequests(source, rows);
 		const earlier = createdIndices(draft.rows);
 		for (const [n, chunk] of chunks.entries()) {

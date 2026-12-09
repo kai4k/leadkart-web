@@ -13,6 +13,10 @@ export function createMemberPermissions() {
 		get create() {
 			return may(ACTION.userCreate);
 		},
+		/** Import team members from a file, and read the company's past imports (Go's `identity.users.import`). */
+		get import() {
+			return may(ACTION.userImport);
+		},
 		/** Profile edit, set / remove manager. */
 		get update() {
 			return may(ACTION.userUpdate);

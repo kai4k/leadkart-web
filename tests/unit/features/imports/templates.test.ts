@@ -1,4 +1,7 @@
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { read, utils } from 'xlsx';
 import { TEMPLATES } from '#lib/features/imports/templates.ts';
 import { isPrecached } from '../../../../src/service-worker/precache-filter.ts';
 
@@ -19,6 +22,20 @@ describe('TEMPLATES', () => {
 			for (const row of template.example) expect(row).toHaveLength(template.headers.length);
 			expect(template.file).toMatch(/^\/import-templates\/[\w-]+\.xlsx$/);
 			expect(isPrecached(template.file.slice(1))).toBe(false);
+		}
+	);
+
+	it.each(Object.entries(TEMPLATES))(
+		'%s: the file in static/ is the template (scripts/imports/build-templates.mjs wrote it)',
+		(_, template) => {
+			const book = read(readFileSync(join(process.cwd(), 'static', template.file)), {
+				cellStyles: true
+			});
+			const sheet = book.Sheets[book.SheetNames[0]];
+			const rows = utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '' });
+			expect(rows[0]).toEqual(template.headers);
+			expect(rows.slice(1)).toEqual(template.example);
+			expect(sheet['!cols']).toHaveLength(template.headers.length);
 		}
 	);
 });

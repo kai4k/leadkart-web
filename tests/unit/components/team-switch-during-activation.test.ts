@@ -12,6 +12,10 @@ const h = vi.hoisted(() => ({
 	activate: vi.fn()
 }));
 
+// the Import filter's choices (the company's past team imports): none here
+vi.mock('#lib/features/imports/index.ts', () => ({
+	pastImportsList: () => ({ items: [] })
+}));
 vi.mock('#lib/features/users/queries.ts', () => ({
 	membersList: () => ({
 		query: {},

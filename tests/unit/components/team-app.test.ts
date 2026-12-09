@@ -9,7 +9,10 @@ const h = vi.hoisted(() => ({
 	items: [] as unknown[],
 	stuck: [] as unknown[],
 	asked: [] as Array<{ status: string; filters: Record<string, unknown> }>,
-	held: [] as string[]
+	held: [] as string[],
+	imports: [] as unknown[],
+	/** whether Team reads the past imports now (the query's `enabled`, read when asked) */
+	importsEnabled: (): boolean => false
 }));
 
 vi.mock('#lib/features/users/queries.ts', () => ({
@@ -38,6 +41,13 @@ vi.mock('#lib/features/users/queries.ts', () => ({
 	},
 	leaverReportsQuery: () => ({ data: h.stuck }),
 	memberNamesQuery: () => ({ data: new Map() })
+}));
+vi.mock('#lib/features/imports/index.ts', () => ({
+	// the company's past team imports (the Import filter's choices)
+	pastImportsList: (kind: () => string, enabled: () => boolean) => {
+		h.importsEnabled = () => kind() === 'users' && enabled();
+		return { items: h.imports };
+	}
 }));
 vi.mock('#lib/features/roles/index.ts', () => ({
 	rolesListQuery: () => ({
@@ -82,7 +92,8 @@ import { createFakeHistory, type FakeHistory, type TestPage } from '../helpers/f
 import { createListSearch } from '#lib/hooks/use-list-search.svelte.ts';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import TeamApp from '#lib/features/users/components/TeamApp.svelte';
-import { fakeMember } from '../../support/fake/vitest.ts';
+import { ImportLogEntry } from '#lib/api/generated/contract/imports.ts';
+import { fake, fakeMember } from '../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const member = (n: number, over: Record<string, unknown> = {}) =>
@@ -121,6 +132,8 @@ beforeEach(() => {
 	h.stuck = [];
 	h.asked = [];
 	h.held = [];
+	h.imports = [];
+	h.importsEnabled = () => false;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -209,6 +222,53 @@ describe('TeamApp', () => {
 		h.held = [...ACTION.userCreate];
 		open();
 		expect(document.body.textContent).toContain('Add member');
+	});
+
+	it('"Import team" shows only with identity.users.import, and leads to the import page of the scope', () => {
+		open();
+		const importLink = () =>
+			[...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Import team');
+		expect(importLink()).toBeUndefined();
+		// no import permission: the past imports are never asked for (Go answers 403)
+		expect(h.importsEnabled()).toBe(false);
+
+		h.held = ['identity.users.import'];
+		open();
+		expect(importLink()?.getAttribute('href')).toBe('/(app)/settings/users/import');
+		open({ scope: 'operator' });
+		expect(importLink()?.getAttribute('href')).toBe('/(app)/operator/scope/members/import');
+	});
+
+	it('reads the past imports only once the filters open or the URL names one: never on every visit', () => {
+		h.held = ['identity.users.import'];
+		open();
+		expect(h.importsEnabled()).toBe(false);
+		const toggle = [...document.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Filters'
+		)!;
+		toggle.click();
+		flushSync();
+		expect(h.importsEnabled()).toBe(true);
+
+		open({}, `?import=${U(77)}`);
+		expect(h.importsEnabled()).toBe(true);
+	});
+
+	it('?import=<uuid> sends import_id, and its chip names the file', () => {
+		const IMPORT = U(77);
+		h.held = ['identity.users.import'];
+		h.imports = [fake(ImportLogEntry, { id: IMPORT, file_name: 'north-zone.xlsx' })];
+		open({}, `?status=inactive&import=${IMPORT}`);
+		expect(h.asked.at(-1)).toMatchObject({ status: 'inactive', filters: { import_id: IMPORT } });
+		const chips = [...document.querySelectorAll('button[aria-label^="Remove"]')].map((b) =>
+			b.closest('span')?.textContent?.replace(/\s+/g, ' ').trim()
+		);
+		expect(chips).toHaveLength(1);
+		expect(chips[0]).toMatch(/^Import: north-zone\.xlsx · /);
+
+		// a value that is not an import id is no filter
+		open({}, '?import=not-an-id');
+		expect(h.asked.at(-1)?.filters.import_id).toBeUndefined();
 	});
 
 	it('a bogus filter in the URL is a plain list, not a 400', () => {

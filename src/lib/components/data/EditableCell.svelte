@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * EditableCell: in-place edit of one value inside a `DataTable` cell (the import wizard's Review step). The value
-	 * shows as a ghost button named by `label` ("Edit email, row 17"); it opens a popover (milk) holding the caller's
+	 * shows as a ghost button named by the value it shows, then `label` ("asha@…, Edit email, row 17": the visible text
+	 * is in the name, WCAG 2.5.3); it opens a popover (milk), named by `label`, holding the caller's
 	 * `editor` and Save / Cancel. Enter saves, Escape cancels, and focus returns to the cell either way. The edit is a
 	 * draft: cancelling, or the value changing underneath, never leaks into the next edit. `error` marks the cell
 	 * `aria-invalid` in the `destructive` text token and is read by the cell's `aria-describedby`.
@@ -13,7 +14,7 @@
 	import { cn } from '#lib/utils/cn.ts';
 
 	type Props = {
-		/** accessible name of the cell: "Edit email, row 17" */
+		/** what the cell is: "Edit email, row 17" (the cell's name after its value, and the popover's name) */
 		label: string;
 		value: string;
 		error?: string | null;
@@ -48,7 +49,6 @@
 <Popover.Root bind:open {onOpenChange}>
 	<Popover.Trigger
 		{disabled}
-		aria-label={label}
 		aria-invalid={error ? 'true' : undefined}
 		aria-describedby={error ? `${id}-error` : undefined}
 		data-slot="editable-cell"
@@ -58,7 +58,7 @@
 			error && 'text-destructive'
 		)}
 	>
-		<span class="truncate">{value === '' ? '—' : value}</span>
+		<span class="truncate">{value === '' ? '—' : value}</span><span class="sr-only">, {label}</span>
 	</Popover.Trigger>
 	{#if error}
 		<span id="{id}-error" class="sr-only">{error}</span>

@@ -158,7 +158,12 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 				(row) => !row.excluded && !draft.flagged.has(row.index) && row.verdict.state === 'ready'
 			);
 			if (ready.length === 0) return;
-			source = { kind: draft.kind, importId: draft.importId, fileName: draft.fileName };
+			source = {
+				kind: draft.kind,
+				importId: draft.importId,
+				fileName: draft.fileName,
+				rows: draft.rows
+			};
 			plan = planRequests(source, ready);
 			pending = undefined;
 			chunks = 0;

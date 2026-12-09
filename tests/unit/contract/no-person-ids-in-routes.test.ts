@@ -122,11 +122,12 @@ describe('no person, member, staff or company id in a route', () => {
 
 /**
  * Nor in the query string (RW3-M13): the people apps keep their URL filters to an allowlist that holds no
- * identifier of a person, member or company (`role` is a role id, which may appear), and no component under them
+ * identifier of a person, member or company (`role` is a role id and `import` the id of one import of the log,
+ * Team's filter of the members a file brought in: records, which may appear), and no component under them
  * writes a query string of its own. The open record is history state (`createPaneSelection`).
  */
 const PEOPLE_COMPONENTS = ['src/lib/features/users', 'src/lib/features/operator'];
-const ALLOWED_URL_FILTERS = new Set(['status', 'line', 'role']);
+const ALLOWED_URL_FILTERS = new Set(['status', 'line', 'role', 'import']);
 
 describe('no person, member or company id in a query string', () => {
 	const files = PEOPLE_COMPONENTS.flatMap((dir) => globSync(`${dir}/**/*.{svelte,ts}`));

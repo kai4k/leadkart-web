@@ -327,6 +327,22 @@ describe('routeForPath', () => {
 		expect(routeForPath('/leads/abc')?.href).toBe('/leads');
 		expect(routeForPath('/operator/scope/members')?.href).toBe('/operator/scope/members');
 	});
+	it('the team import pages are routes of their own, guarded by the import permission', () => {
+		expect(routeForPath('/settings/users/import')).toBe(NAV_ROUTES.teamImport);
+		expect(routeForPath('/operator/scope/members/import')).toBe(NAV_ROUTES.scopeMembersImport);
+		expect(NAV_ROUTES.teamImport.access).toEqual({
+			kind: 'any',
+			permissions: [P.identityUsersImport]
+		});
+		expect(NAV_ROUTES.scopeMembersImport.access).toEqual({
+			kind: 'any',
+			permissions: [P.platformUsersCreate, P.platformUsersManage]
+		});
+		// Team without the import permission does not open the import page
+		expect(canSee(persona({ grants: [P.identityUsersView] }), NAV_ROUTES.teamImport, false)).toBe(
+			false
+		);
+	});
 	it('does not match look-alike prefixes or unknown paths', () => {
 		expect(routeForPath('/leads-archive')).toBeNull();
 		expect(routeForPath('/nowhere')).toBeNull();

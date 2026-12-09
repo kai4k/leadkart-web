@@ -6,7 +6,11 @@ import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import {
 	doneSummary,
 	notImportedCsv,
+	PAST_IMPORT_STATUS_LABELS,
+	PAST_IMPORT_STATUS_OPTIONS,
 	pastImportRow,
+	REVIEW_STATUS_LABELS,
+	REVIEW_STATUS_OPTIONS,
 	reviewRows,
 	rowErrorText
 } from '#lib/features/imports/view-models.ts';
@@ -25,6 +29,16 @@ async function reviewing() {
 }
 
 const BOM = String.fromCharCode(0xfeff);
+
+describe('status labels', () => {
+	it('each status reads as its pill says (one map per option list)', () => {
+		for (const o of REVIEW_STATUS_OPTIONS) expect(REVIEW_STATUS_LABELS[o.value]).toBe(o.label);
+		for (const o of PAST_IMPORT_STATUS_OPTIONS)
+			expect(PAST_IMPORT_STATUS_LABELS[o.value]).toBe(o.label);
+		expect(REVIEW_STATUS_LABELS.fix).toBe('Needs a fix');
+		expect(PAST_IMPORT_STATUS_LABELS.stopped).toBe('Stopped');
+	});
+});
 
 describe('rowErrorText', () => {
 	const { kind } = fakeKind();

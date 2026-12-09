@@ -27,6 +27,10 @@ const AREAS = [
 	['(app)/dispatch/', 'dispatch'],
 	['(app)/purchase/', 'purchase'],
 	['(app)/reports/', 'reports'],
+	// the team import: one area for its two pages (a company's own Team, the operator's company scope), so the import
+	// page and the team kind they share are counted once, apart from Team's and Companies' own chunks
+	['(app)/settings/users/import/', 'teamImport'],
+	['(app)/operator/scope/members/import/', 'teamImport'],
 	['(app)/settings/users/', 'team'],
 	['(app)/settings/roles/', 'team'],
 	['(app)/operator/persons/', 'people'],
@@ -72,16 +76,19 @@ const LIMITS = {
 	// the bulk import wizard's own lazy chunks (an area of its own: `plan()`). First real measurement 2026-12-09 (Plan 2
 	// Task 11, NODE_ENV=production): 14.42, the wizard itself (its five steps, the past imports table, EditableCell and
 	// FileDropZone by file, the draft, dry-run checker, chunk runner and reader client), measured with a probe route that
-	// loads `imports/app.ts` lazily as Task 12's pages will; no route reaches it yet, so the area stays empty and
-	// unbudgeted until Task 12 mounts it. Task 8's 5 kB was a placeholder over the reader client alone (0.41)
-	imports: '15 kB'
+	// loads `imports/app.ts` lazily as Task 12's pages do. Task 8's 5 kB was a placeholder over the reader client
+	// alone (0.41). Task 12 mounts it from the team import pages: 14.82
+	imports: '15 kB',
+	// the team import pages and the team kind (Plan 2 Task 12, first measurement 2026-12-10, NODE_ENV=production): 4.39
+	teamImport: '5 kB'
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
 const LABELS = {
 	shared: 'Shared chunks: shell, design system, contract, libraries',
 	auth: 'Sign-in pages',
-	imports: 'Bulk import wizard, its own lazy chunks'
+	imports: 'Bulk import wizard, its own lazy chunks',
+	teamImport: 'Team import pages and the team kind, their own route chunks'
 };
 
 function areaOf(nodeSource) {

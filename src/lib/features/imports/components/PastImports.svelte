@@ -6,12 +6,13 @@
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { EmptyState, StatusPill } from '#lib/components/ui/index.ts';
-	import { History } from '#lib/icons/index.ts';
+	import { FileSpreadsheet } from '#lib/icons/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { pastImportsList } from '../queries.ts';
 	import type { ImportKindKey, ImportLogEntry } from '../types.ts';
 	import {
 		actorIds,
+		PAST_IMPORT_STATUS_LABELS,
 		PAST_IMPORT_STATUS_OPTIONS,
 		pastImportRow,
 		type PastImportRow
@@ -23,7 +24,6 @@
 	const list = pastImportsList(() => kind);
 	const names = memberNamesQuery(() => actorIds(list.items));
 	const statusOptions = [...PAST_IMPORT_STATUS_OPTIONS];
-	const statusLabel = Object.fromEntries(statusOptions.map((o) => [o.value, o.label]));
 	// each line as the table shows it, by id (the table walks the log's own entries: it pages the list)
 	const nameOf = (id: string) => attributionName(names.data ?? new Map(), id);
 	const views = $derived(
@@ -38,7 +38,12 @@
 		{ id: 'by', header: 'By', accessor: (e) => view(e).by, hideBelow: 'md' },
 		{ id: 'created', header: 'Created', accessor: (e) => view(e).created, align: 'end' },
 		{ id: 'failed', header: 'Failed', accessor: (e) => view(e).failed, align: 'end' },
-		{ id: 'status', header: 'Status', accessor: (e) => statusLabel[e.status], cell: statusCell }
+		{
+			id: 'status',
+			header: 'Status',
+			accessor: (e) => PAST_IMPORT_STATUS_LABELS[view(e).state],
+			cell: statusCell
+		}
 	];
 </script>
 
@@ -53,7 +58,7 @@
 {/snippet}
 
 {#snippet empty()}
-	<EmptyState icon={History} title="No imports yet" />
+	<EmptyState icon={FileSpreadsheet} title="No imports yet" />
 {/snippet}
 
 <section aria-labelledby={headingId} class="stack stack-tight">

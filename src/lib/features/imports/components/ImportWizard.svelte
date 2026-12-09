@@ -5,20 +5,10 @@
 	 * Each import is its own `ImportFlow`: a new file after Done, or after Cancel import, starts with a fresh draft,
 	 * checker and runner, so nothing of the last import (its id, its run) leaks into the next.
 	 */
-	import type { Snippet } from 'svelte';
-	import type { ImportKind } from '../types.ts';
+	import type { ImportWizardProps } from '../types.ts';
 	import ImportFlow from './ImportFlow.svelte';
 
-	type Props = {
-		kind: ImportKind<Row>;
-		/** Where the page's back link goes (the list the kind fills). */
-		back: { href: string; label: string };
-		/** The import committed every chunk (`importId` is its line in the import log). */
-		onDone?: (importId: string) => void;
-		/** What the Done step offers after the counts (the kind's "Open the team"). */
-		afterLinks?: Snippet<[{ importId: string }]>;
-	};
-	let { kind, back, onDone, afterLinks }: Props = $props();
+	let { kind, back, onDone, afterLinks }: ImportWizardProps<Row> = $props();
 
 	// the imports started here: each is a new flow (a new kind, as a page that swaps it, is one too)
 	let run = $state(0);

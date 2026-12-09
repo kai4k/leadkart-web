@@ -55,6 +55,7 @@ export {
 	Edit,
 	Eye,
 	EyeOff,
+	FileSpreadsheet,
 	FileText,
 	Filter,
 	History,

@@ -131,6 +131,35 @@ describe('createImportDraft', () => {
 		expect(draft.maps.tags).toEqual({ 'tag one': 't2' });
 	});
 
+	it('a pick does not rescan the rows: the distinct values are read once per file and columns', async () => {
+		const { kind } = fakeKind();
+		const skip = vi.fn(() => false);
+		const counted = { ...kind, valueSets: kind.valueSets.map((set) => ({ ...set, skip })) };
+		const draft = await loaded(counted, {
+			...tableOf(['a', 'b', 'c']),
+			rows: [
+				['a', '', 'one'],
+				['b', '', 'two'],
+				['c', '', 'one']
+			]
+		});
+		expect(draft.maps).toEqual({});
+		const scans = skip.mock.calls.length;
+		expect(scans).toBeGreaterThan(0);
+
+		draft.setValue('tags', 'one', 't1');
+		draft.setValue('tags', 'two', '');
+		expect(draft.maps.tags).toEqual({ one: 't1' });
+		expect(draft.values.tags?.map((v) => v.value)).toEqual(['one', 'two']);
+		expect(skip).toHaveBeenCalledTimes(scans);
+
+		draft.setColumn('tag', null); // a column change does read the file again
+		expect(draft.values.tags).toEqual([]);
+		draft.setColumn('tag', 2);
+		expect(draft.values.tags).toHaveLength(2);
+		expect(skip.mock.calls.length).toBeGreaterThan(scans);
+	});
+
 	it('a row left out is counted apart and put back', async () => {
 		const { kind } = fakeKind({ valueSets: [] });
 		const draft = await loaded(kind, tableOf(people(3)));
