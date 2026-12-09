@@ -26,7 +26,7 @@ interface ImportCounts {
 
 export interface ImportDraft<Row> {
 	readonly kind: ImportKind<Row>;
-	/** The import's id in Go's log: one per draft, every chunk of it carries it. */
+	/** The import's id in Go's log: one per file loaded (a reset starts another); every chunk of it carries it. */
 	readonly importId: string;
 	readonly step: ImportStep;
 	readonly fileName: string;
@@ -51,7 +51,10 @@ export interface ImportDraft<Row> {
 	setValue(setKey: string, source: string, target: string): void;
 	edit(index: number, field: string, value: string): void;
 	exclude(index: number, on: boolean): void;
-	/** The checker's and the runner's verdicts, by row index. */
+	/**
+	 * The checker's and the runner's verdicts, by row index. A created row keeps its verdict; a row left out or flagged
+	 * takes only `created`.
+	 */
 	setVerdicts(verdicts: ReadonlyMap<number, RowVerdict>): void;
 	reset(): void;
 }
@@ -109,7 +112,9 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		return rows.map((row) => (row.index === index ? change(row) : row));
 	}
 
+	/** Back to an empty draft: a new import, with a new id in Go's log. */
 	function clear(): void {
+		importId = crypto.randomUUID();
 		reading?.abort();
 		reading = undefined;
 		step = 'upload';
@@ -226,7 +231,9 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 			if (verdicts.size === 0) return;
 			rows = rows.map((row) => {
 				const verdict = verdicts.get(row.index);
-				if (!verdict) return row;
+				// what a commit created stays created; a row left out or flagged keeps its own verdict, whatever Go said
+				if (!verdict || row.verdict.state === 'created') return row;
+				if (verdict.state !== 'created' && (row.excluded || flagged.has(row.index))) return row;
 				return verdict.state === 'created'
 					? { ...row, verdict, createdId: verdict.id }
 					: { ...row, verdict };
@@ -235,7 +242,6 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 
 		reset() {
 			clear();
-			importId = crypto.randomUUID();
 		}
 	};
 }

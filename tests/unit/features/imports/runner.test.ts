@@ -12,14 +12,15 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
-import { ConflictError, NetworkError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError, SchemaError } from '#lib/api/errors.ts';
 import { sharedKeys } from '#lib/api/query-keys.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import { createRunner } from '#lib/features/imports/runner.svelte.ts';
 import type { BulkImportBody, ChunkAnswer, ImportKind } from '#lib/features/imports/types.ts';
-import { fakeKind, judge, people, tableOf, type FakeRow } from './fake-kind.ts';
+import { until } from '../../helpers/wait.ts';
+import { deferred, fakeKind, judge, people, tableOf, type FakeRow } from './fake-kind.ts';
 
 beforeEach(() => {
 	vi.mocked(readSpreadsheet).mockReset();
@@ -100,11 +101,18 @@ describe('createRunner', () => {
 		const { kind, send } = fakeKind({ valueSets: [] });
 		const { runner, draft } = await approving(kind, people(3));
 		send.mockRejectedValueOnce(new NetworkError(new TypeError('Failed to fetch')));
+		const invalidate = vi.spyOn(h.qc, 'invalidateQueries');
 
 		await runner.approve();
 
 		expect(runner.state).toBe('offline');
 		expect(runner.failure).toBeInstanceOf(NetworkError);
+		expect(invalidate).not.toHaveBeenCalled();
+		// Go may have committed the chunk: only a retry with its id may follow, never a fresh check or approve
+		await runner.recheckAndContinue();
+		await runner.approve();
+		expect(runner.state).toBe('offline');
+		expect(send).toHaveBeenCalledTimes(2); // the dry run and the lost commit
 		await runner.retry();
 
 		const [first, second] = commits(send);
@@ -198,5 +206,96 @@ describe('createRunner', () => {
 		expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
 			sharedKeys.memberLists()
 		);
+	});
+
+	it('an answer that is not the contract leaves the chunk unanswered: offline, the same id on retry', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const { runner } = await approving(kind, people(2));
+		send.mockRejectedValueOnce(new SchemaError('/api/v1/users/bulk', []));
+
+		await runner.approve();
+		expect(runner.state).toBe('offline');
+		await runner.retry();
+
+		const [first, second] = commits(send);
+		expect(second![1]).toBe(first![1]);
+		expect(runner.state).toBe('done');
+	});
+
+	it('a stopped import continues only through a re-check', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const { runner } = await approving(kind, people(600));
+		send.mockImplementation(
+			answering((body) =>
+				!body.dry_run && namesOf(body).includes('p0')
+					? { refused: true, results: judge(body).results }
+					: judge(body)
+			)
+		);
+		await runner.approve();
+		expect(runner.state).toBe('stopped');
+
+		await runner.approve();
+		expect(commits(send)).toHaveLength(2);
+		expect(runner.state).toBe('stopped');
+	});
+
+	it('Approve waits for no running check: it does nothing while the checker is busy', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const { draft, checker, runner } = await approving(kind, people(2));
+		const answer = deferred<ChunkAnswer>();
+		send.mockImplementationOnce(() => answer.promise);
+		draft.edit(1, 'name', 'Ravi');
+		checker.recheck(1);
+		await until(() => expect(checker.busy).toBe(true));
+
+		await runner.approve();
+		expect(runner.state).toBe('idle');
+		expect(commits(send)).toHaveLength(0);
+
+		answer.resolve(judge(send.mock.calls.at(-1)![0]));
+		await until(() => expect(checker.busy).toBe(false));
+		await runner.approve();
+		expect(runner.state).toBe('done');
+		expect(draft.counts.created).toBe(2);
+	});
+
+	it('a row flagged while its check runs is not committed', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		vi.mocked(readSpreadsheet).mockResolvedValueOnce(tableOf(['Asha', 'Ravi', 'Meera']));
+		const draft = createImportDraft(kind);
+		await draft.load(new File(['x'], 'team.xlsx'));
+		const checker = createChecker(draft);
+		const runner = createRunner(draft, checker);
+		const answer = deferred<ChunkAnswer>();
+		send.mockImplementationOnce(() => answer.promise);
+		const checking = checker.checkAll();
+		await until(() => expect(send).toHaveBeenCalledTimes(1));
+		draft.edit(0, 'name', 'Meera'); // row 2 now repeats row 0
+		answer.resolve(judge(send.mock.calls[0]![0]));
+		await checking;
+		draft.setVerdicts(new Map([[0, { state: 'ready', warnings: [] }]]));
+
+		await runner.approve();
+
+		expect(commits(send).flatMap(([body]) => namesOf(body))).toEqual(['Ravi', 'Meera']);
+		expect(draft.rows[2]!.verdict.state).toBe('fix');
+	});
+
+	it('a reset while a chunk is out ends the run: nothing more is sent, nothing lands in the new draft', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const { draft, runner } = await approving(kind, people(600));
+		const answer = deferred<ChunkAnswer>();
+		send.mockImplementationOnce(() => answer.promise);
+		const running = runner.approve();
+		await until(() => expect(commits(send)).toHaveLength(1));
+
+		draft.reset();
+		answer.resolve(judge(commits(send)[0]![0]));
+		await running;
+
+		expect(commits(send)).toHaveLength(1);
+		expect(runner.state).toBe('idle');
+		expect(draft.rows).toEqual([]);
 	});
 });

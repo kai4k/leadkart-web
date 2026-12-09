@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
-import type { ImportKind, SourceTable } from '#lib/features/imports/types.ts';
+import type { ImportKind, RowVerdict, SourceTable } from '#lib/features/imports/types.ts';
 import { fakeKind, people, tableOf, type FakeRow } from './fake-kind.ts';
 
 beforeEach(() => vi.mocked(readSpreadsheet).mockReset());
@@ -120,6 +120,39 @@ describe('createImportDraft', () => {
 		expect(draft.hasDraft).toBe(false);
 		expect(draft.rows).toEqual([]);
 		expect(draft.importId).not.toBe(first);
+	});
+
+	it('each file loaded is a new import', async () => {
+		const { kind } = fakeKind();
+		const draft = await loaded(kind, tableOf(['Asha']));
+		const first = draft.importId;
+		vi.mocked(readSpreadsheet).mockResolvedValueOnce(tableOf(['Ravi']));
+		await draft.load(new File(['y'], 'more.xlsx'));
+		expect(draft.importId).not.toBe(first);
+	});
+
+	it('a created row keeps its verdict; a row left out or flagged takes no verdict from Go', async () => {
+		const { kind } = fakeKind({ valueSets: [] });
+		const draft = await loaded(kind, tableOf(['Asha', 'Ravi', 'asha', 'Meera']));
+		const id = crypto.randomUUID();
+		draft.setVerdicts(new Map([[0, { state: 'created', id, warnings: [] }]]));
+		draft.exclude(3, true);
+		const ready: RowVerdict = { state: 'ready', warnings: [] };
+		draft.setVerdicts(
+			new Map([
+				[0, ready],
+				[1, ready],
+				[2, ready],
+				[3, ready]
+			])
+		);
+		expect(draft.rows.map((r) => r.verdict.state)).toEqual([
+			'created',
+			'ready',
+			'fix',
+			'unchecked'
+		]);
+		expect(draft.rows[0]!.createdId).toBe(id);
 	});
 
 	it('a file that cannot be read leaves the draft on Upload and says why', async () => {

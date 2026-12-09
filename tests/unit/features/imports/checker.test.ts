@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
+import { NetworkError } from '#lib/api/errors.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
@@ -131,5 +132,59 @@ describe('createChecker', () => {
 		await until(() => expect(send).toHaveBeenCalledTimes(1));
 		expect(namesOf(send.mock.calls[0]![0]).sort()).toEqual(['Asha Rao', 'asha']);
 		await until(() => expect(draft.rows[2]!.verdict.state).toBe('ready'));
+	});
+
+	it('a recheck that lands after a commit leaves the row created', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const draft = await reviewing(kind, ['Asha', 'Ravi']);
+		const checker = createChecker(draft);
+		const answer = deferred<ChunkAnswer>();
+		send.mockImplementationOnce(() => answer.promise);
+		checker.recheck(1);
+		await until(() => expect(send).toHaveBeenCalledTimes(1));
+
+		const id = crypto.randomUUID();
+		draft.setVerdicts(new Map([[1, { state: 'created', id, warnings: [] }]])); // the commit's answer
+		answer.resolve(judge(send.mock.calls[0]![0]));
+
+		await until(() => expect(checker.busy).toBe(false));
+		expect(draft.rows[1]!.verdict).toEqual({ state: 'created', id, warnings: [] });
+	});
+
+	it('a row flagged while its check runs keeps the flag, not Go’s verdict', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const draft = await reviewing(kind, ['Asha', 'Ravi', 'Meera']);
+		const checker = createChecker(draft);
+		const answer = deferred<ChunkAnswer>();
+		send.mockImplementationOnce(() => answer.promise);
+		const checking = checker.checkAll();
+		await until(() => expect(send).toHaveBeenCalledTimes(1));
+		expect(checker.busy).toBe(true);
+
+		draft.edit(0, 'name', 'Meera'); // row 2 now repeats row 0; its own values are unchanged
+		answer.resolve(judge(send.mock.calls[0]![0]));
+		await checking;
+
+		expect(checker.busy).toBe(false);
+		expect(draft.rows[2]!.verdict).toEqual({
+			state: 'fix',
+			errors: { name: ['duplicate_in_import'] }
+		});
+	});
+
+	it('a failed dry run is kept to say why; the next one that lands clears it', async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const draft = await reviewing(kind, ['Asha']);
+		const checker = createChecker(draft);
+		const offline = new NetworkError(new TypeError('Failed to fetch'));
+		send.mockRejectedValueOnce(offline);
+
+		await expect(checker.checkAll()).rejects.toBe(offline);
+		expect(checker.failure).toBe(offline);
+		expect(draft.rows[0]!.verdict.state).toBe('unchecked');
+
+		await checker.checkAll();
+		expect(checker.failure).toBeUndefined();
+		expect(draft.rows[0]!.verdict.state).toBe('ready');
 	});
 });

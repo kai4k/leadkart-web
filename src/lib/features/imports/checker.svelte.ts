@@ -20,12 +20,15 @@ export interface Checker {
 	readonly progress: { done: number; total: number };
 	/** Why the last dry run failed (its rows stay unchecked); cleared by the next one that lands. */
 	readonly failure: unknown;
+	/** A dry run is running or queued: Approve waits for it (its verdicts may still change what is ready). */
+	readonly busy: boolean;
 }
 
 export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 	let done = $state(0);
 	let total = $state(0);
 	let failure = $state.raw<unknown>();
+	let jobs = $state(0);
 	let queue: Promise<unknown> = Promise.resolve();
 	// the rows a queued recheck asks for: added to until that call starts
 	let waiting: number[] | undefined;
@@ -38,29 +41,40 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 
 	/** One call after another: a job starts when the one before it settled. */
 	function enqueue(job: () => Promise<void>): Promise<void> {
-		const run = queue.then(job).then(
-			() => {
-				failure = undefined;
-			},
-			(error: unknown) => {
-				failure = error;
-				throw error;
-			}
-		);
+		jobs++;
+		const run = queue
+			.then(job)
+			.then(
+				() => {
+					failure = undefined;
+				},
+				(error: unknown) => {
+					failure = error;
+					throw error;
+				}
+			)
+			.finally(() => {
+				jobs--;
+			});
 		queue = run.catch(() => {});
 		return run;
 	}
 
-	/** Dry-runs `rows` and writes the verdicts of every row whose values are still the ones sent. */
+	/**
+	 * Dry-runs `rows` and writes the verdicts of every row whose values are still the ones sent. A reset (or another
+	 * file) meanwhile ends it: the answer belongs to an import the draft no longer holds.
+	 */
 	async function dryRun(rows: DraftRow<Row>[], answered?: (count: number) => void): Promise<void> {
-		const chunks = planRequests(draft, rows);
+		const source = { kind: draft.kind, importId: draft.importId, fileName: draft.fileName };
+		const chunks = planRequests(source, rows);
 		const earlier = createdIndices(draft.rows);
 		for (const [n, chunk] of chunks.entries()) {
-			const body = requestBody(draft, chunk, earlier, {
+			const body = requestBody(source, chunk, earlier, {
 				dryRun: true,
 				last: n === chunks.length - 1
 			});
 			const { results } = await draft.kind.send(body, crypto.randomUUID());
+			if (draft.importId !== source.importId) return;
 			const verdicts = verdictsOf(chunk, results, false);
 			for (const row of chunk) {
 				if (draft.rows[row.index]?.values !== row.values) verdicts.delete(row.index);
@@ -77,6 +91,9 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 		},
 		get failure() {
 			return failure;
+		},
+		get busy() {
+			return jobs > 0;
 		},
 
 		checkAll() {
