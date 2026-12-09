@@ -12,7 +12,7 @@
  * Every limit is the size measured when it was set, rounded up to the next 5 kB. ONLY RATCHET DOWN: a budget is
  * lowered when its app shrinks, never raised to let a build through; an app that must grow says why in its own change.
  */
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 
 const MANIFEST = '.svelte-kit/output/client/.vite/manifest.json';
 const BUILT = 'build/client';
@@ -68,13 +68,18 @@ const LIMITS = {
 	companies: '15 kB', // 14.63 (13.81 before its pages read app.ts entries: a page loads less, the app sums more chunks)
 	people: '10 kB', // 6.18 (was 5 at 4.13: its own staff queue of email-change requests and the staff gateway calls)
 	settings: '25 kB', // 20.98 (was 20: the company profile sections and its own contract left the shared chunks)
-	auth: '10 kB' // 7.18 (was 15 at 10.43: the email-link pages are gone, account recovery is admin-managed)
+	auth: '10 kB', // 7.18 (was 15 at 10.43: the email-link pages are gone, account recovery is admin-managed)
+	// the bulk import wizard's own lazy chunks (an area of its own: `plan()`), new 2026-12-09 (Plan 2 Task 8): 0.41, the
+	// file reader's main-thread client alone, measured with a probe route reaching it (no route reaches it yet, so the
+	// area is empty and unbudgeted until the wizard lands). The wizard (Plan 2 Task 11) re-measures it and sets it with why
+	imports: '5 kB'
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
 const LABELS = {
 	shared: 'Shared chunks: shell, design system, contract, libraries',
-	auth: 'Sign-in pages'
+	auth: 'Sign-in pages',
+	imports: 'Bulk import wizard, its own lazy chunks'
 };
 
 function areaOf(nodeSource) {
@@ -96,6 +101,14 @@ function plan() {
 	// a route reaches what it imports and what it loads lazily; Kit's own entry loads every route lazily, so a walk
 	// never enters another route's node (else every route would read as shared)
 	const isNode = (key) => manifest[key]?.name?.startsWith('nodes/') ?? false;
+	// the bulk import wizard is loaded lazily by more than one app (Team, the operator's company scope): its own
+	// chunks are one area of their own, `imports`, walked from each lazy entry under src/lib/features/imports/, and a
+	// route's walk stops at them as it does at another route's node
+	const isImports = (key) =>
+		(manifest[key]?.isDynamicEntry &&
+			(manifest[key].src ?? key).startsWith('src/lib/features/imports/')) ??
+		false;
+	const isArea = (key) => isNode(key) || isImports(key);
 	const walk = (key, area, seen) => {
 		const entry = manifest[key];
 		if (!entry || seen.has(key)) return;
@@ -105,10 +118,14 @@ function plan() {
 			reachedBy.get(entry.file).add(area);
 		}
 		for (const next of [...(entry.imports ?? []), ...(entry.dynamicImports ?? [])]) {
-			if (!isNode(next)) walk(next, area, seen);
+			if (!isArea(next)) walk(next, area, seen);
 		}
 	};
 	for (const [key, entry] of Object.entries(manifest)) {
+		if (isImports(key)) {
+			walk(key, 'imports', new Set());
+			continue;
+		}
 		if (!entry.isEntry) continue;
 		const area = isNode(key) ? areaOf(readFileSync(entry.src ?? key, 'utf8')) : 'shared';
 		walk(key, area, new Set());
@@ -128,6 +145,17 @@ function plan() {
 }
 
 const files = plan();
+/**
+ * The import file reader's worker (SheetJS CE, the one maintained reader of legacy .xls): a bundle of its own that Vite
+ * builds outside the manifest, so outside `plan()`. Only an import view starts it, and the service worker leaves it out
+ * of the install (`isPrecachedBuildPath`). Budgeted once a build holds it, like an area.
+ */
+const WORKERS = `${BUILT}/_app/immutable/workers`;
+const workers = existsSync(WORKERS)
+	? readdirSync(WORKERS)
+			.filter((f) => f.endsWith('.js'))
+			.map((f) => `${WORKERS}/${f}`)
+	: [];
 const unknown = [...files.keys()].filter((area) => !(area in LIMITS));
 if (unknown.length) throw new Error(`no budget for: ${unknown.join(', ')} (add it to LIMITS)`);
 
@@ -140,6 +168,19 @@ export default [
 		gzip: true,
 		running: false
 	},
+	...(workers.length
+		? [
+				{
+					name: 'JS: import file reader worker (gzip)',
+					path: workers,
+					// 121.37 measured 2026-12-09 (Plan 2 Task 8, NODE_ENV=production, xlsx 0.20.3: `read` + `utils.sheet_to_json`
+					// from xlsx.mjs) with a probe route reaching the reader, rounded up to the next 5
+					limit: '125 kB',
+					gzip: true,
+					running: false
+				}
+			]
+		: []),
 	...Object.keys(LIMITS)
 		.filter((area) => files.has(area))
 		.map((area) => ({

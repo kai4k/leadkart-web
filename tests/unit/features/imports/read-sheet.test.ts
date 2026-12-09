@@ -1,0 +1,277 @@
+/**
+ * Reading a spreadsheet the person picked: .xlsx, .xls (BIFF8) and .csv give the same table; the parser (SheetJS) is
+ * reached by the worker alone, so it never joins a main-thread chunk.
+ */
+import { readdirSync, readFileSync } from 'node:fs';
+import { posix } from 'node:path';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { utils, write, type BookType } from 'xlsx';
+import { MAX_FILE_BYTES, MAX_FILE_ROWS } from '#lib/features/imports/types.ts';
+import { parseWorkbook } from '#lib/features/imports/read-sheet.ts';
+import { readSpreadsheet, ReadFileError } from '#lib/features/imports/read-file.ts';
+import { importsOf, resolveSpec } from '../../../support/module-graph.ts';
+
+/** A one-sheet workbook of `rows`, written as `bookType`, as the bytes a file input hands over. */
+function book(rows: unknown[][], bookType: BookType = 'xlsx'): ArrayBuffer {
+	const wb = utils.book_new();
+	utils.book_append_sheet(wb, utils.aoa_to_sheet(rows), 'Team');
+	return write(wb, { bookType, type: 'array' }) as ArrayBuffer;
+}
+
+const text = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as ArrayBuffer;
+
+describe('parseWorkbook', () => {
+	it.each<BookType>(['xlsx', 'biff8', 'biff2', 'csv'])(
+		'reads the same table from .%s',
+		(bookType) => {
+			expect(
+				parseWorkbook(
+					book(
+						[
+							['First name', 'Email'],
+							['Meera', 'meera@x.in']
+						],
+						bookType
+					)
+				)
+			).toEqual({
+				sheet: expect.any(String),
+				headers: ['First name', 'Email'],
+				rows: [['Meera', 'meera@x.in']],
+				rowNumbers: [2]
+			});
+		}
+	);
+
+	// row 1 blank, header on row 2, Meera on 3, row 4 blank, Arjun on 5: "row 5" is the row the person sees in Excel
+	const GAPPED = [
+		[],
+		['First name', 'Email'],
+		['Meera', 'meera@x.in'],
+		[],
+		['Arjun', 'arjun@x.in']
+	];
+	it.each<BookType>(['xlsx', 'biff8', 'csv'])(
+		'numbers each row as the sheet does, blank rows skipped (.%s)',
+		(bookType) => {
+			expect(parseWorkbook(book(GAPPED, bookType))).toMatchObject({
+				rows: [
+					['Meera', 'meera@x.in'],
+					['Arjun', 'arjun@x.in']
+				],
+				rowNumbers: [3, 5]
+			});
+		}
+	);
+
+	it('numbers a CSV file the same way', () => {
+		const table = parseWorkbook(
+			text('\r\nFirst name,Email\r\nMeera,meera@x.in\r\n,\r\nArjun,arjun@x.in\r\n')
+		);
+		expect(table).toMatchObject({ rowNumbers: [3, 5] });
+	});
+
+	it('numbers rows of a sheet whose data starts below row 1, past a formatted empty cell', () => {
+		const ws = utils.aoa_to_sheet([]);
+		utils.sheet_add_aoa(ws, [['Email'], ['a@x.in']], { origin: 'B3' });
+		ws.A1 = { t: 'z' }; // formatted, no value: not data
+		ws['!ref'] = 'A1:B1000';
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, ws, 'Team');
+		expect(parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer)).toEqual({
+			sheet: 'Team',
+			headers: ['Email'],
+			rows: [['a@x.in']],
+			rowNumbers: [4]
+		});
+	});
+
+	it('skips blank leading rows and trailing blank rows', () => {
+		const table = parseWorkbook(
+			book([[], ['', ''], ['First name', 'Email'], ['Meera', 'meera@x.in'], ['', '  '], []])
+		);
+		expect(table).toMatchObject({
+			headers: ['First name', 'Email'],
+			rows: [['Meera', 'meera@x.in']]
+		});
+	});
+
+	it('names blank and repeated headers', () => {
+		const table = parseWorkbook(
+			book([
+				['', 'Email', 'Email'],
+				['a', 'b', 'c']
+			])
+		);
+		expect(table).toMatchObject({ headers: ['Column 1', 'Email', 'Email (2)'] });
+	});
+
+	it('pads every row to the header width and trims cells', () => {
+		const table = parseWorkbook(text('First name,Email,Role\r\n  Meera ,meera@x.in\r\n'));
+		expect(table).toMatchObject({ rows: [['Meera', 'meera@x.in', '']] });
+	});
+
+	it('keeps a 10-digit number as its digits', () => {
+		const table = parseWorkbook(book([['Phone'], [9876543210]]));
+		expect(table).toMatchObject({ rows: [['9876543210']] });
+	});
+
+	it('reads a UTF-8 CSV with a BOM', () => {
+		const table = parseWorkbook(text('\uFEFFFirst name,Email\r\nMeera,meera@x.in\r\n'));
+		expect(table).toMatchObject({ headers: ['First name', 'Email'] });
+	});
+
+	it('reads a UTF-8 CSV without a BOM as UTF-8, not Latin-1', () => {
+		const table = parseWorkbook(text('First name,City\r\nMéera,दिल्ली\r\n'));
+		expect(table).toMatchObject({ rows: [['Méera', 'दिल्ली']] });
+	});
+
+	it('reads a Windows-1252 CSV (Excel on Windows) when it is not UTF-8', () => {
+		const ansi = Uint8Array.from('Name\r\nMéera\r\n', (c) => c.charCodeAt(0)); // é is 0xE9, alone: not UTF-8
+		expect(parseWorkbook(ansi.buffer)).toMatchObject({ rows: [['Méera']] });
+	});
+
+	it('keeps a CSV cell as written (no number or date guessing)', () => {
+		const table = parseWorkbook(text('Phone,Joined\r\n0987654321,03/12/2026\r\n'));
+		expect(table).toMatchObject({ rows: [['0987654321', '03/12/2026']] });
+	});
+
+	it('refuses garbage and an empty sheet', () => {
+		// not a workbook and not text: a binary that is neither a zip (.xlsx) nor an OLE file (.xls)
+		const garbage = new Uint8Array(4096).map((_, i) => (i * 7919 + 13) % 256);
+		expect(parseWorkbook(garbage.buffer)).toBe('unreadable');
+		expect(parseWorkbook(new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3]).buffer)).toBe(
+			'unreadable'
+		);
+		expect(parseWorkbook(new ArrayBuffer(0))).toBe('empty');
+		expect(parseWorkbook(book([[], ['', ' ']]))).toBe('empty');
+	});
+
+	it('refuses more than MAX_FILE_ROWS rows', () => {
+		const lines = (n: number) => `Email\r\n${'a@x.in\r\n'.repeat(n)}`;
+		expect(parseWorkbook(text(lines(MAX_FILE_ROWS)))).toMatchObject({ headers: ['Email'] });
+		expect(parseWorkbook(text(lines(MAX_FILE_ROWS + 1)))).toBe('too_many_rows');
+	});
+
+	it('takes the first sheet with a non-blank cell', () => {
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, utils.aoa_to_sheet([['']]), 'Notes');
+		utils.book_append_sheet(wb, utils.aoa_to_sheet([['Email'], ['a@x.in']]), 'Team');
+		const table = parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
+		expect(table).toEqual({
+			sheet: 'Team',
+			headers: ['Email'],
+			rows: [['a@x.in']],
+			rowNumbers: [2]
+		});
+	});
+});
+
+describe('readSpreadsheet', () => {
+	const FAIL = Symbol('fail');
+	const NEVER = Symbol('never');
+	interface Made {
+		url: string;
+		options?: WorkerOptions;
+		transfer: unknown[];
+		terminated: boolean;
+	}
+	/**
+	 * A stand-in for the browser's Worker that answers what `answer` gives for the bytes (the real worker answers
+	 * `parseWorkbook`), fails as a worker does when its script throws (FAIL), or never answers (NEVER).
+	 */
+	function stubWorker(answer: (bytes: ArrayBuffer) => unknown): Made[] {
+		const made: Made[] = [];
+		vi.stubGlobal(
+			'Worker',
+			function FakeWorker(this: Record<string, unknown>, url: URL, options?: WorkerOptions) {
+				const record: Made = { url: String(url), options, transfer: [], terminated: false };
+				made.push(record);
+				this.terminate = () => (record.terminated = true);
+				this.postMessage = (bytes: ArrayBuffer, transfer: unknown[]) => {
+					record.transfer = transfer;
+					const data = answer(bytes);
+					if (data === NEVER) return;
+					queueMicrotask(() =>
+						data === FAIL
+							? (this.onerror as (e: Pick<Event, 'preventDefault'>) => void)({
+									preventDefault() {}
+								})
+							: (this.onmessage as (e: { data: unknown }) => void)({ data })
+					);
+				};
+			}
+		);
+		return made;
+	}
+	afterEach(() => vi.unstubAllGlobals());
+
+	const file = (bytes: ArrayBuffer) => new File([bytes], 'team.csv', { type: 'text/csv' });
+
+	it('reads the file in a module worker, hands the bytes over and ends the worker', async () => {
+		const made = stubWorker(parseWorkbook);
+		const table = await readSpreadsheet(file(text('Email\r\na@x.in\r\n')));
+		expect(table).toMatchObject({ headers: ['Email'], rows: [['a@x.in']] });
+		expect(made).toEqual([
+			{
+				url: expect.stringContaining('read-sheet.worker.ts'),
+				options: { type: 'module' },
+				transfer: [expect.any(ArrayBuffer)],
+				terminated: true
+			}
+		]);
+	});
+
+	it('rejects with the reason the worker gave, and ends the worker', async () => {
+		const made = stubWorker(() => 'too_many_rows');
+		const read = readSpreadsheet(file(text('Email\r\n')));
+		await expect(read).rejects.toBeInstanceOf(ReadFileError);
+		await expect(read).rejects.toMatchObject({ reason: 'too_many_rows' });
+		expect(made[0].terminated).toBe(true);
+	});
+
+	it('a worker that fails is an unreadable file, and ends the worker', async () => {
+		const made = stubWorker(() => FAIL);
+		await expect(readSpreadsheet(file(text('Email\r\n')))).rejects.toMatchObject({
+			reason: 'unreadable'
+		});
+		expect(made[0].terminated).toBe(true);
+	});
+
+	it('an abandoned read ends the worker and rejects with the reason', async () => {
+		const made = stubWorker(() => NEVER);
+		const controller = new AbortController();
+		const read = readSpreadsheet(file(text('Email\r\n')), controller.signal);
+		await vi.waitFor(() => expect(made).toHaveLength(1));
+		controller.abort(new DOMException('picked another file', 'AbortError'));
+		await expect(read).rejects.toMatchObject({ name: 'AbortError' });
+		expect(made[0].terminated).toBe(true);
+	});
+
+	it('does not read a file over MAX_FILE_BYTES', async () => {
+		const made = stubWorker(parseWorkbook);
+		const big = new File([new Uint8Array(MAX_FILE_BYTES + 1)], 'big.xlsx');
+		await expect(readSpreadsheet(big)).rejects.toMatchObject({ reason: 'unreadable' });
+		expect(made).toEqual([]);
+	});
+});
+
+describe('the parser stays in the worker', () => {
+	const files = (readdirSync('src', { recursive: true }) as string[])
+		.map((f) => posix.join('src', f.replaceAll('\\', '/')))
+		.filter((f) => /\.(ts|svelte)$/.test(f));
+	const isFile = (f: string) => files.includes(f);
+	const importers = (wanted: (spec: string, from: string) => boolean) =>
+		files.filter((f) => importsOf(readFileSync(f, 'utf8'), f).some(({ spec }) => wanted(spec, f)));
+
+	it('only read-sheet.ts imports xlsx, and only the worker imports read-sheet.ts', () => {
+		expect(importers((spec) => spec === 'xlsx' || spec.startsWith('xlsx/'))).toEqual([
+			'src/lib/features/imports/read-sheet.ts'
+		]);
+		expect(
+			importers(
+				(spec, from) => resolveSpec(from, spec, isFile) === 'src/lib/features/imports/read-sheet.ts'
+			)
+		).toEqual(['src/lib/features/imports/read-sheet.worker.ts']);
+	});
+});
