@@ -45,7 +45,7 @@ import { self } from '$app/service-worker';
 import { version } from '$app/env';
 import { assets, immutable } from '$app/manifest';
 import { asset, resolve } from '$app/paths';
-import { isPrecached } from './precache-filter.ts';
+import { isPrecached, isPrecachedBuildPath } from './precache-filter.ts';
 
 /**
  * Part of every cache name the worker owns. Bump it whenever what the worker may store gets
@@ -67,9 +67,11 @@ const OFFLINE_PAGE = asset('offline.html');
  */
 const resolveBuildPath = resolve as (path: string) => string;
 
-/** Files to precache on install — built assets + bundled statics. */
+/** Files to precache on install — built assets (but the import reader's worker) + bundled statics. */
 const APP_SHELL: string[] = [
-	...immutable.map(({ path }) => resolveBuildPath(path)),
+	...immutable
+		.filter(({ path }) => isPrecachedBuildPath(path))
+		.map(({ path }) => resolveBuildPath(path)),
 	...assets.filter(({ path }) => isPrecached(path)).map(({ path }) => asset(path))
 ];
 

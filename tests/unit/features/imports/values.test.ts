@@ -1,0 +1,26 @@
+import { describe, expect, it } from 'vitest';
+import { distinctValues } from '#lib/features/imports/values.ts';
+
+const column = (cells: string[]) => cells.map((c) => ['x', c]);
+
+describe('distinctValues', () => {
+	it('counts distinct values ignoring case and blanks, split on , and ;', () => {
+		expect(distinctValues(column(['MR', 'mr; Area Manager', '']), 1, /[,;]/)).toEqual([
+			{ value: 'MR', count: 2 },
+			{ value: 'Area Manager', count: 1 }
+		]);
+	});
+
+	it('without a split a cell is one value; ties sort by value', () => {
+		expect(
+			distinctValues(column(['  Zonal Manager ', 'MR, ASM', 'mr, asm', 'Zonal manager']), 1)
+		).toEqual([
+			{ value: 'MR, ASM', count: 2 },
+			{ value: 'Zonal Manager', count: 2 }
+		]);
+	});
+
+	it('a row shorter than the column counts as blank', () => {
+		expect(distinctValues([['only']], 3)).toEqual([]);
+	});
+});
