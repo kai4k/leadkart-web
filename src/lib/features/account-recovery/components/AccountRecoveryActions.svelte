@@ -22,8 +22,10 @@
 		name: string;
 		/** the address now */
 		email: string;
+		/** LeadKart staff's reset: the person's current companies, listed and all ticked (a login is (company, email)) */
+		companies?: readonly { id: string; name: string }[];
 	};
-	let { target, id, name, email }: Props = $props();
+	let { target, id, name, email, companies }: Props = $props();
 
 	// the target is one owning screen's constant: the mutations are made once
 	// svelte-ignore state_referenced_locally
@@ -63,6 +65,7 @@
 		onOpenChange: (o: boolean) => (resettingPassword = o),
 		id,
 		name,
+		companies,
 		mutation: resetPassword
 	}}
 />

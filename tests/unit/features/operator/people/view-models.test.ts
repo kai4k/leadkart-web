@@ -10,10 +10,11 @@ import {
 	personLifecycle,
 	personLifecycleKey,
 	canGloballySuspend,
-	canLiftSuspension
+	canLiftSuspension,
+	resetCompanies
 } from '#lib/features/operator/people/view-models.ts';
 import type { PersonDto } from '#lib/features/operator/people/types.ts';
-import { fakePerson } from '../../../../support/fake/vitest.ts';
+import { fakeMember, fakePerson } from '../../../../support/fake/vitest.ts';
 
 const lifecycleBadge = (p: PersonDto) => personLifecycle(personLifecycleKey(p));
 
@@ -122,5 +123,27 @@ describe('canLiftSuspension', () => {
 
 	it('false for a plain active person', () => {
 		expect(canLiftSuspension(makePerson())).toBe(false);
+	});
+});
+
+// a login is (company, email) (ADR 0079 amendment, 2026-12-09): staff reset the logins of the person's current companies
+describe('resetCompanies', () => {
+	const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+	it("lists the current (active or switched-off) memberships by id and company name; a leaver's is not one", () => {
+		const rows = resetCompanies([
+			fakeMember({ membership_id: U(1), status: 'active', tenant_display_name: 'Acme Pharma' }),
+			fakeMember({ membership_id: U(2), status: 'inactive', tenant_display_name: 'Beta Labs' }),
+			fakeMember({ membership_id: U(3), status: 'left', tenant_display_name: 'Gamma' })
+		]);
+		expect(rows).toEqual([
+			{ id: U(1), name: 'Acme Pharma' },
+			{ id: U(2), name: 'Beta Labs' }
+		]);
+	});
+	it('a company Go did not name is "Unknown company"', () => {
+		const rows = resetCompanies([
+			fakeMember({ membership_id: U(4), status: 'active', tenant_display_name: undefined })
+		]);
+		expect(rows).toEqual([{ id: U(4), name: 'Unknown company' }]);
 	});
 });

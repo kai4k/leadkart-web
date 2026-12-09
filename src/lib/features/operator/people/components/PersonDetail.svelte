@@ -35,7 +35,8 @@
 		personLifecycle,
 		personLifecycleKey,
 		canGloballySuspend,
-		canLiftSuspension
+		canLiftSuspension,
+		resetCompanies
 	} from '../view-models';
 	import { P, session, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import type { PersonDto } from '../types';
@@ -160,6 +161,7 @@
 					id={p.id}
 					name={personDisplayName(p)}
 					email={p.email}
+					companies={resetCompanies(memberships)}
 					target={personRecovery}
 				/>
 			{/if}
