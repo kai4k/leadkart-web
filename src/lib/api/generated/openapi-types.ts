@@ -44,8 +44,10 @@ export interface paths {
 				};
 				400: components['responses']['BadRequest'];
 				/**
-				 * @description `invalid_credentials`: a wrong password, an unknown or malformed email, a person
-				 *     with no usable membership, all in the same shape. The body carries
+				 * @description `invalid_credentials`: a password that matches the login of none of the person's
+				 *     current memberships, an unknown or malformed email, a person with no usable
+				 *     membership, all in the same shape; the attempt counts ONCE against the email however
+				 *     many companies the person belongs to, and a lockout (`423`) blocks every one of them. The body carries
 				 *     `attempts_left`: how many more wrong passwords this address may try before the
 				 *     account pauses (`423`), counted from the attempt just refused (`9` after the
 				 *     first of ten). It is present for EVERY address, with the same countdown (a
@@ -93,18 +95,21 @@ export interface paths {
 				 *     codes above. The web says "This temporary password has expired. Ask your admin to
 				 *     reset it again."
 				 *
-				 *     `company_choice_required` (ADR 0079): the password was CORRECT and the person is
-				 *     Active in more than one company whose members may sign in now. No session was
+				 *     `company_choice_required` (ADR 0079): the password was CORRECT for the person's login
+				 *     in more than one company where they are Active and whose members may sign in now (a
+				 *     login is (company, email) since ADR 0079's amendment of 2026-12-09: the password is
+				 *     checked against the login of each of the person's memberships). No session was
 				 *     opened; the attempt count is cleared. The body (`CompanyChoiceRequiredProblem`, the
 				 *     shape of Auth0's `mfa_required`) carries `company_choice_token` (valid 5 minutes, for
 				 *     this person only), its `expires_at`, and `companies` in name order (case-insensitive).
 				 *     Send the token and the chosen `membership_id` to `POST /api/v1/auth/login/company`;
 				 *     `POST /api/v1/auth/login/companies` lists what the token still offers. Answered only
 				 *     after the password was verified, like the codes above: a wrong password never
-				 *     reveals a company. A person Active in one such company signs straight in (`200`).
+				 *     reveals a company, and `companies` lists only those whose password this sign-in
+				 *     proved. A password that proves one such company signs straight in (`200`).
 				 *
-				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT but the
-				 *     person has no Active membership and at least one switched-off (Inactive) one: their
+				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT for no
+				 *     Active membership's login but for at least one switched-off (Inactive) one's: that
 				 *     company switched their sign-in off. Answered only after the password was verified,
 				 *     like the codes above; the attempt is not counted and clears the count (a lockout still
 				 *     answers `423`). The web says their sign-in is switched off and to ask their company's
@@ -185,7 +190,8 @@ export interface paths {
 		/**
 		 * List the companies a company-choice token still offers
 		 * @description ADR 0079. The companies the `company_choice_token` of a `403 company_choice_required`
-		 *     login still offers: those it offered in which the person is still Active and whose
+		 *     login still offers: those it offered (the companies whose password the sign-in proved) in
+		 *     which the person is still Active, whose login is unchanged since, and whose
 		 *     company's members may sign in now (a company suspended since drops out), in name order
 		 *     (case-insensitive), and the token's `expires_at`. Reading does not spend the token.
 		 *
@@ -350,7 +356,10 @@ export interface paths {
 		/**
 		 * Switch the signed-in session to another company of the caller
 		 * @description ADR 0079. A person Active in several companies moves the signed-in session to another of
-		 *     them (the choices are `companies` in `GET /api/v1/auth/me/capabilities`). Opens a session
+		 *     them whose password the sign-in proved (ADR 0079 amendment, 2026-12-09: the session keeps
+		 *     the memberships its sign-in proved, and their login stamps then; the choices are
+		 *     `companies` in `GET /api/v1/auth/me/capabilities`). Any other company needs a fresh sign-in
+		 *     with its own password. Opens a session
 		 *     in the company of `membership_id` exactly as a sign-in there would, one device at a time:
 		 *     every other session of the person ends (reason `company_switched`), and
 		 *     answers the same `200 LoginResponse`. It also uses up any
@@ -426,8 +435,9 @@ export interface paths {
 				};
 				/**
 				 * @description `validation_failed` with `errors.membership_id: ["not_yours"]`: the membership is
-				 *     not an Active membership of the caller (another person's, one they left or were
-				 *     switched off from, or none); `["already_current"]`: the session is already in that
+				 *     not an Active membership of the caller whose password the session's sign-in proved
+				 *     (another person's, one they left or were switched off from, one whose login changed
+				 *     since, one the sign-in did not prove, or none); `["already_current"]`: the session is already in that
 				 *     company (nothing spent or opened).
 				 */
 				422: {
@@ -2559,20 +2569,15 @@ export interface paths {
 		 *     `X-Tenant-Id`): `422 password_policy_violation` with `errors.password`. Nothing is
 		 *     created on a violation.
 		 *
-		 *     **A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-		 *     person current in no other company (Active or switched off), or one with no login yet, the new membership attaches that person and the password in
-		 *     this request REPLACES their credential, in the same transaction: they must change it at the
-		 *     next sign-in (`must_change_password`), it expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default; then `403 temporary_password_expired`), any pending temporary password
-		 *     is void, the security stamp rotates and every refresh session of the person ends. Audited
-		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). No password
-		 *     set under another company's authority signs in here. Replacing a returning person's
-		 *     credential is refused to an impersonation session (`403 impersonation_not_allowed`;
-		 *     re-review 2 RR2-M1); adding a brand-new person is not.
-		 *
-		 *     **A person current (Active or switched off) in another company (ADR 0079, owner decision 2 of 2026-12-08)** who holds a login joins with it: the
-		 *     password in this request is not set, nothing of their credential or sessions changes, and
-		 *     the answer carries `person_existed: true`. They switch between their companies with
+		 *     **An email known elsewhere (ADR 0079 amendment, 2026-12-09: a login is (company, email)):**
+		 *     when the email belongs to an existing person, the new membership attaches that person and
+		 *     gets a login of its own holding the password in this request, whoever the person is: they
+		 *     must change it at the next sign-in (`must_change_password`), it expires after
+		 *     `identity.temporary_password_ttl` (24 hours by default; then `403 temporary_password_expired`),
+		 *     and the person's sessions in THIS company end. Audited
+		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). The person's
+		 *     login in any other company is untouched, and no password set under another company's
+		 *     authority signs in here. They switch between companies their sign-in proved with
 		 *     `POST /api/v1/auth/company-switches`. Adding them is never refused for being current
 		 *     elsewhere (owner decision 1): marking them as left is the other company's job, and it is told
 		 *     when they sign in here (`member_signed_in_elsewhere`). An address of LeadKart staff (a current
@@ -3915,15 +3920,14 @@ export interface paths {
 		 *     temporary password ONCE, exactly like `POST /users/{userId}/password-resets`
 		 *     (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
 		 *     ignored on this route): the person must change it at the next sign-in, it expires after
-		 *     `identity.temporary_password_ttl` (24 hours by default), the security stamp rotates and every
-		 *     refresh session of the person ends in the same transaction. No password the person held
-		 *     before (their own, or one any company issued) signs in again. Audited without the password
+		 *     `identity.temporary_password_ttl` (24 hours by default), the login's security stamp rotates
+		 *     and the person's refresh sessions in this company end in the same transaction. No password
+		 *     this company's login held before signs in again. Audited without the password
 		 *     (`identity.person_initial_password_issued.v1`, naming the company, the membership and the
 		 *     person who issued it).
 		 *
-		 *     A person current (Active or switched off) in another company who holds a login (ADR 0079, owner decision 2) keeps it: the member is active again
-		 *     with `person_existed: true` and no `temporary_password`; nothing of their credential or
-		 *     sessions changes.
+		 *     Every reactivated member gets one (ADR 0079 amendment, 2026-12-09: a login is (company,
+		 *     email)); the person's login and sessions in any other company are untouched.
 		 *
 		 *     Decided like the reset, before the member is read, an attempt spent or a password hashed,
 		 *     and again inside the transaction that holds the tenant's authority lock: from inside the
@@ -4026,7 +4030,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`), unless `person_existed` */
+				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`) */
 				201: {
 					headers: {
 						/** @description Always `no-store`. */
@@ -4099,12 +4103,12 @@ export interface paths {
 		 *     `all_inactive` the members the caller may not activate are counted in `not_allowed` instead, never in
 		 *     `remaining`, so a client looping until `remaining` is 0 always ends.
 		 *
-		 *     The credential (ADR 0078, 0079): a person current in no other company (Active or switched off), or with no login yet, gets a fresh random temporary password,
-		 *     whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
-		 *     `temporary_password` (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
-		 *     ignored on this route), must be changed at the next sign-in, expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default), and the person's refresh sessions end. A person current (Active or switched off) in another company who
-		 *     holds a login keeps it (owner decision 2 of 2026-12-08): `person_existed: true`, no `temporary_password`, nothing of their credential or sessions changes. Each
+		 *     The credential (ADR 0078, 0079 and its amendment of 2026-12-09: a login is (company, email)): every activated
+		 *     member's login in this company gets a fresh random temporary password, whatever it held before (a password, an
+		 *     expired temporary one, or none): it is answered ONCE in `temporary_password` (`Cache-Control: no-store`, never
+		 *     stored in clear, logged or replayed; `X-Command-Id` is ignored on this route), must be changed at the next
+		 *     sign-in, expires after `identity.temporary_password_ttl` (24 hours by default), and the person's refresh
+		 *     sessions in this company end. The person's login and sessions in any other company are untouched. Each
 		 *     activated member carries `name` and `email`, so the answer alone names everyone it activated.
 		 *
 		 *     All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
@@ -4281,10 +4285,11 @@ export interface paths {
 		 *
 		 *     Imported members are created switched off (`status: inactive`), their person without a credential: activation
 		 *     (`POST /users/activations`) issues the temporary password. An email already a member of THIS company, in any
-		 *     status, is `already_member`; the email of a person in another company is no clash: they join with the login they
-		 *     have there (existing names kept, credential untouched), and a commit answers the warning `person_existed` when
-		 *     that person holds a login and is current (Active or switched off) in another company. A dry run never answers `person_existed` (it would let a file probe
-		 *     which addresses are people), and judges every person the company does not hold as a fresh one.
+		 *     status, is `already_member`; the email of a person in another company is no clash: the person joins (existing
+		 *     names kept) with a membership whose login activation creates, and their login in the other company is
+		 *     untouched (ADR 0079 amendment, 2026-12-09). Neither run says whether an address is a person elsewhere (it would
+		 *     let a file probe which addresses are people); a dry run judges every person the company does not hold as a
+		 *     fresh one.
 		 *
 		 *     A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
 		 *     history and one `identity.members_imported.v1` event), or nothing is written and the answer is 422
@@ -4304,7 +4309,7 @@ export interface paths {
 		 *     `already_member`, `staff_email` (an address of LeadKart staff, never imported by a company; owner decision 3
 		 *     of 2026-12-08, dry run included); `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`:
 		 *     `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`,
-		 *     `manager_row_invalid` (the manager's own row fails). `warnings`: `person_existed`.
+		 *     `manager_row_invalid` (the manager's own row fails). `warnings`: none today (the field stays for the future).
 		 *
 		 *     Admin tier only (Company Owner, Administrator, Office Administrator, through `tenant.admin`):
 		 *     `identity.users.import` cannot be held, requested or conferred below it (`admin_tier_required`, 403). LeadKart
@@ -5134,14 +5139,14 @@ export interface paths {
 		 *     least the company's minimum length, one of each character class) ONCE, with
 		 *     `Cache-Control: no-store`; it is never stored in clear, logged or replayed (`X-Command-Id`
 		 *     is ignored on this route). The person must change it at the next sign-in
-		 *     (`must_change_password`), the security stamp rotates and every refresh session of the
-		 *     person ends in the same transaction, and a login lockout of the person is cleared. Audited
-		 *     (`identity.person_password_reset_by_admin.v1`; the event carries no password). The temporary
-		 *     password expires after `identity.temporary_password_ttl` (24 hours by default): after that
-		 *     the sign-in answers `403 temporary_password_expired` and an admin resets again. Deactivating
-		 *     the member voids a pending temporary password; adding the person to another company (or
-		 *     registering a company they own) replaces the whole credential with that company's initial
-		 *     password, so no password an earlier admin issued or chose signs in there.
+		 *     (`must_change_password`), the login's security stamp rotates and the person's refresh
+		 *     sessions in this company end in the same transaction, and a login lockout of the email is
+		 *     cleared. Audited (`identity.person_password_reset_by_admin.v1`; the event carries no
+		 *     password). The temporary password expires after `identity.temporary_password_ttl` (24 hours
+		 *     by default): after that the sign-in answers `403 temporary_password_expired` and an admin
+		 *     resets again. Deactivating the member voids a pending temporary password. Only this
+		 *     company's login of the person changes (ADR 0079 amendment, 2026-12-09: a login is
+		 *     (company, email)); their login and sessions in another company are untouched.
 		 *
 		 *     Decided by the credential policy before the target is looked at, an attempt spent or a
 		 *     password hashed, and again inside the transaction that holds the company's authority lock:
@@ -5149,10 +5154,9 @@ export interface paths {
 		 *     `identity.users.update`, is a member of the same company, is not the target
 		 *     (`self_modification_forbidden`), and strictly outranks the target (`insufficient_rank`). A
 		 *     company owner's or a super-admin member's sign-in is LeadKart staff's
-		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`),
-		 *     and so is that of a person CURRENT (Active or switched off) in another company too
-		 *     (`not_allowed_cross_company`; owner decision 2 of 2026-12-08: a shared login is the person's or staff's).
-		 *     An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
+		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`).
+		 *     A person who is also in another company is no reason to refuse: only this company's login
+		 *     changes. An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
 		 *     `X-Tenant-Id` (`tenant_scope_not_supported`). The target must be an active member
 		 *     (`user_inactive`).
 		 *
@@ -5262,7 +5266,6 @@ export interface paths {
 				 * @description `forbidden` (no `identity.users.update`, or not a valid acting member), `admin_tier_required`
 				 *     (below the Administrator tier), `insufficient_rank`, `self_modification_forbidden`,
 				 *     `staff_authority_required` (an owner's or a super-admin member's sign-in),
-				 *     `not_allowed_cross_company` (the person is current, Active or switched off, in another company too),
 				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -5303,17 +5306,21 @@ export interface paths {
 		get?: never;
 		/**
 		 * Change a member's sign-in email
-		 * @description ADR 0078. An admin changes a member's sign-in email directly (no confirmation email is sent).
-		 *     The address is a person's global sign-in: it must be free (409 `email_taken`, field `email`)
-		 *     and differ from the current one (422 `email_same`). The security stamp rotates, every refresh
-		 *     session of the person ends, the person's pending email-change request (if any) is cancelled
-		 *     (`email_changed`), and the member is told in their inbox (notification category
-		 *     `email_change`). Audited (`identity.person_email_changed.v1`).
+		 * @description ADR 0078 and ADR 0079's amendment (2026-12-09: a login is (company, email)). An admin changes
+		 *     a member's sign-in email in THIS company directly (no confirmation email is sent): the
+		 *     membership, with its login, moves to the person who has the new address, created with the
+		 *     member's name when there is none; the person's memberships in other companies keep the old
+		 *     address. The address must not be a person already in this company (409 `email_taken`, field
+		 *     `email`) and must differ from the current one (422 `email_same`). The login's security stamp
+		 *     rotates, the old person's refresh sessions in this company end, their pending email-change
+		 *     request here (if any) is cancelled (`email_changed`), and the member is told in their inbox
+		 *     (notification category `email_change`). Audited (`identity.person_email_changed.v1`, with
+		 *     `moved_to_person_id`).
 		 *
 		 *     Decided like the password reset (Administrator tier, same company, `identity.users.update`,
 		 *     strictly outranks, never self, never an impersonation session or a foreign `X-Tenant-Id`; an
-		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`;
-		 *     a person current, Active or switched off, in another company too: `not_allowed_cross_company`). Limited per ACTING
+		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`).
+		 *     Limited per ACTING
 		 *     person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429` with `Retry-After`.
 		 */
 		put: {
@@ -5429,7 +5436,7 @@ export interface paths {
 				};
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -7432,11 +7439,17 @@ export interface paths {
 		/**
 		 * Reset a person's forgotten password (LeadKart staff)
 		 * @description ADR 0078. As `POST /users/{userId}/password-resets`, by LeadKart staff for any person: a
-		 *     company owner, a super-admin member, a person in more than one company. The temporary
-		 *     password is at least the longest minimum length among the person's active companies. Shown
-		 *     once (`Cache-Control: no-store`, `X-Command-Id` ignored); `must_change_password` is set, the
-		 *     stamp rotates, every session of the person ends and a login lockout is cleared; the
-		 *     temporary password expires like the company route's (`identity.temporary_password_ttl`).
+		 *     company owner, a super-admin member, a person in more than one company. A login is
+		 *     (company, email) (ADR 0079 amendment, 2026-12-09): the optional body's `membership_ids`
+		 *     names the person's current memberships whose login gets the temporary password (the
+		 *     reset page lists the person's companies, all ticked by default); none, or no body, is
+		 *     every current one; an id that is not a current membership of the person is
+		 *     `404 user_not_found` and nothing changes. The temporary password is at least the longest
+		 *     minimum length among those companies. Shown once (`Cache-Control: no-store`,
+		 *     `X-Command-Id` ignored); `must_change_password` is set on each named login, their stamps
+		 *     rotate, the person's sessions in those companies end and a login lockout of the email is
+		 *     cleared; the other logins are untouched; the temporary password expires like the company
+		 *     route's (`identity.temporary_password_ttl`).
 		 *
 		 *     Requires `platform.users.manage` held by a platform-tenant operator, decided before the
 		 *     person is looked up, an attempt spent or a password hashed. Never the caller's own
@@ -7469,7 +7482,11 @@ export interface paths {
 				};
 				cookie?: never;
 			};
-			requestBody?: never;
+			requestBody?: {
+				content: {
+					'application/json': components['schemas']['PlatformResetPasswordRequest'];
+				};
+			};
 			responses: {
 				/** @description The temporary password, shown once (`Cache-Control: no-store`) */
 				201: {
@@ -7492,7 +7509,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `person_not_found` */
+				/** @description `person_not_found`, or `user_not_found` (a `membership_ids` entry that is not a current membership of the person) */
 				404: {
 					headers: {
 						[name: string]: unknown;
@@ -9529,17 +9546,19 @@ export interface paths {
 		 *     `identity.users.update`, strictly outranks the requester, is not the requester
 		 *     (`self_modification_forbidden`), and is not an impersonation session.
 		 *
-		 *     Approving changes the person's sign-in email in the same transaction (the address is checked
-		 *     free again: 409 `email_taken`, and the request stays pending), rotates the security stamp,
-		 *     ends every refresh session of the person, and tells the requester in their inbox
-		 *     (notification category `email_change`).
+		 *     Approving changes the requester's sign-in email in THIS company in the same transaction (ADR
+		 *     0079 amendment, 2026-12-09: the membership, with its login, moves to the person who has the
+		 *     new address, created when there is none; the address is checked again: 409 `email_taken`
+		 *     when that person is already in this company, and the request stays pending), rotates the
+		 *     login's stamp, ends the requester's refresh sessions in this company, and tells the
+		 *     requester in their inbox (notification category `email_change`). Their memberships in
+		 *     other companies keep the old address.
 		 *
 		 *     Check order (as the permission requests): unknown request (404) → the caller's own (403
 		 *     `self_modification_forbidden`) → a caller who may not decide it, including a request staff
 		 *     decide (`approver: platform`): 404 `email_change_request_not_found`, whatever its state →
 		 *     state (409 `email_change_request_not_pending`) → under the lock: requester still active and
-		 *     in no other active company (409 `user_inactive`, 403 `not_allowed_cross_company`) and the
-		 *     authority again (403).
+		 *     (409 `user_inactive`) and the authority again (403).
 		 */
 		post: {
 			parameters: {
@@ -9643,7 +9662,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -9793,7 +9812,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -34162,6 +34181,11 @@ export interface components {
 			/** Format: password */
 			new_password: string;
 		};
+		/** @description The optional body of a staff reset (ADR 0079 amendment, 2026-12-09). No body, or no ids, resets every current membership's login. */
+		PlatformResetPasswordRequest: {
+			/** @description The person's current memberships whose login gets the temporary password; an id that is not one is `404 user_not_found`. */
+			membership_ids?: string[];
+		};
 		/**
 		 * @description An admin's password reset. `temporary_password` is shown ONCE (never stored in clear,
 		 *     logged or replayed); the person must change it at the next sign-in.
@@ -34176,17 +34200,16 @@ export interface components {
 			must_change_password: boolean;
 		};
 		/**
-		 * @description A reactivation (ADR 0078, 0079). `temporary_password` is shown ONCE (never stored in clear,
-		 *     logged or replayed) and must be changed at the next sign-in; it is absent when
-		 *     `person_existed`: the person holds a login and is current (Active or switched off) in another company, and keeps it.
+		 * @description A reactivation (ADR 0078, 0079 and its amendment of 2026-12-09). `temporary_password`, the
+		 *     member's login in this company, is shown ONCE (never stored in clear, logged or replayed)
+		 *     and must be changed at the next sign-in.
 		 */
 		ReactivateUserResponse: {
 			/**
 			 * Format: password
 			 * @description Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078)
 			 */
-			temporary_password?: string;
-			person_existed: boolean;
+			temporary_password: string;
 		};
 		ChangeUserEmailRequest: {
 			/** Format: email */
@@ -34314,8 +34337,9 @@ export interface components {
 			tier: 'owner' | 'admin' | 'manager' | 'team_lead' | 'user';
 			password_policy: components['schemas']['PasswordRulesDto'];
 			/**
-			 * @description ADR 0079. Every company the person may sign in to now (an Active membership in a company whose
-			 *     members may sign in), the current one included, in name order (case-insensitive): the choices
+			 * @description ADR 0079. Every company the session may switch to now: an Active membership whose password the
+			 *     session's sign-in proved and whose login is unchanged since (ADR 0079 amendment, 2026-12-09), in
+			 *     a company whose members may sign in, the current one included, in name order (case-insensitive): the choices
 			 *     of `POST /api/v1/auth/company-switches` (the current one, whose `membership_id` is the
 			 *     capabilities' own, is refused there: `422 validation_failed`, `errors.membership_id: ["already_current"]`). Read fresh, never cached.
 			 *     Always `[]` for an impersonation session, and `[]` when the list cannot be read (the
@@ -34398,6 +34422,7 @@ export interface components {
 			/** @description Trimmed first, then measured (1 to 100 bytes of UTF-8, not characters) and stored trimmed. */
 			admin_last_name: string;
 		};
+		/** @description The owner signs in to the new company with `admin_password`, to be changed at the first sign-in, whoever the person is (ADR 0079 amendment, 2026-12-09); their login in any other company is untouched. */
 		RegisterTenantResponse: {
 			/** Format: uuid */
 			tenant_id: string;
@@ -34405,8 +34430,6 @@ export interface components {
 			person_id: string;
 			/** Format: uuid */
 			membership_id: string;
-			/** @description The owner is a person current (Active or switched off) in another company who holds a login, and owns the new company with it; `admin_password` was not set (ADR 0079). */
-			person_existed: boolean;
 		};
 		TenantDto: {
 			/** Format: uuid */
@@ -34641,13 +34664,11 @@ export interface components {
 		};
 		/**
 		 * @description The new user exactly as `GET /users/{userId}` returns it to this caller (a mutation answers the
-		 *     resource, ADR 0074), plus `person_existed`. A creator who may not read users (`identity.users.view`)
-		 *     gets `201` with only `{ "id": "<membership id>" }`.
+		 *     resource, ADR 0074). A creator who may not read users (`identity.users.view`) gets `201` with
+		 *     only `{ "id": "<membership id>" }`. The member signs in to the company with the request's
+		 *     password, whoever the person is (ADR 0079 amendment, 2026-12-09).
 		 */
-		CreateUserResponse: components['schemas']['UserDto'] & {
-			/** @description The person holds a login and is current (Active or switched off) in another company, and keeps it; the request's password was not set (ADR 0079, owner decision 2 of 2026-12-08) */
-			person_existed: boolean;
-		};
+		CreateUserResponse: components['schemas']['UserDto'];
 		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
 		UpdateUserProfileRequest: {
 			/** @description Trimmed, then at most 120 bytes of UTF-8 (not characters); longer is 422 `user_invalid` with `errors{designation: ["too_long"]}`. A stored value over the cap, re-sent unchanged, is accepted. */
@@ -34703,7 +34724,7 @@ export interface components {
 			errors?: {
 				[key: string]: string[];
 			};
-			/** @description `person_existed` (a commit only). */
+			/** @description None today (`person_existed` is gone since ADR 0079's amendment of 2026-12-09). */
 			warnings?: string[];
 		};
 		/** @description The 422 of a refused commit; an ErrorResponse that also carries the verdict of every row. */
@@ -34734,10 +34755,8 @@ export interface components {
 			name: string;
 			/** Format: email */
 			email: string;
-			/** @description Shown once; absent when `person_existed`. Must be changed at the next sign-in. Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078) */
-			temporary_password?: string;
-			/** @description The person holds a login and is current (Active or switched off) in another company, and keeps it */
-			person_existed: boolean;
+			/** @description The member's login in this company (ADR 0079 amendment, 2026-12-09). Shown once; must be changed at the next sign-in. Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078) */
+			temporary_password: string;
 		};
 		SkippedUserDto: {
 			/** Format: uuid */

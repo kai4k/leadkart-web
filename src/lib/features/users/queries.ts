@@ -391,10 +391,10 @@ export function reactivateUserMutation() {
 		usersKeys.detail(id)
 	];
 	return createResourceMutation({
-		fn: (id: string) => api.reactivateUser(id),
-		invalidate: reread,
+		fn: ({ id }: { id: string }) => api.reactivateUser(id),
+		invalidate: ({ id }) => reread(id),
 		// 409 user_already_active: nothing was issued, the member was already brought back: read it again
-		invalidateOnError: (id, error) =>
+		invalidateOnError: ({ id }, error) =>
 			error instanceof ApiError && error.code === 'user_already_active' ? reread(id) : [],
 		successToast: '',
 		inlineErrors: true,

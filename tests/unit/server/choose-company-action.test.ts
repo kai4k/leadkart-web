@@ -281,7 +281,7 @@ describe('switch mode: a signed-in person opens another company', () => {
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 
-	it('a membership that is not yours (left, switched off) is said as not available', async () => {
+	it('a membership that is not yours (left, switched off, or one this sign-in did not prove) is said as not available', async () => {
 		go({
 			'/v1/auth/company-switches': () =>
 				goError(422, 'validation_failed', { errors: { membership_id: ['not_yours'] } })

@@ -3,12 +3,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from './helpers/mock';
 import { holdingsReads, memberReads } from './helpers/member-reads';
 import { fakeHandoverPreview } from '../support/fake/playwright';
-import {
-	fakeCreateUserResponse,
-	fakeUserDto,
-	TEST_TENANT_ID,
-	TEST_MEMBERSHIP_ID
-} from './helpers/fake-jwt';
+import { fakeUserDto, TEST_TENANT_ID, TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
 
 /**
  * Tenant user management e2e — /settings/users
@@ -179,7 +174,7 @@ test.describe('Tenant user management — positive', () => {
 				method: 'POST',
 				path: '/api/v1/users',
 				status: 201,
-				body: fakeCreateUserResponse({
+				body: fakeUserDto({
 					person_id: '00000000-0000-4000-8000-00000000010f',
 					membership_id: '00000000-0000-4000-8000-000000000110',
 					email: 'newhire@acme.test',
@@ -202,8 +197,12 @@ test.describe('Tenant user management — positive', () => {
 		await page.getByLabel(/initial password/i).fill('Sup3rSecret!');
 		await page.getByRole('button', { name: /create user/i }).click();
 
-		// Success alert appears in the drawer (Member added.{personExisted ? ' …' : ''})
-		await expect(page.getByText('Member added', { exact: true })).toBeVisible({ timeout: 5000 });
+		// Success alert appears in the drawer: the typed password is this company's login (a login is (company, email))
+		await expect(
+			page.getByText(
+				'Member added. They sign in to your company with the temporary password you set.'
+			)
+		).toBeVisible({ timeout: 5000 });
 	});
 });
 

@@ -112,10 +112,7 @@ export function createActivation(mutation: {
 			return remaining;
 		},
 		get unsaved() {
-			return (
-				running ||
-				(done && activated.some((a) => !a.person_existed && Boolean(a.temporary_password)))
-			);
+			return running || (done && activated.length > 0);
 		},
 		get error() {
 			return error;

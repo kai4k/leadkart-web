@@ -145,11 +145,14 @@ export async function setRolePermissions(page: Page, permissions: string[]): Pro
 	await expect(page.getByText('Saved.')).toBeVisible();
 }
 
-/** Inside a company: Members, Add member, fill the form. Resolves when the new member's row is listed. */
+/**
+ * Inside a company: Members, Add member, fill the form. Resolves when the sheet says the member was added. The typed
+ * password is this company's login, whoever the person is elsewhere (a login is (company, email), ADR 0079 amendment).
+ */
 export async function addMember(
 	page: Page,
 	m: { email: string; first: string; last: string; password: string }
-): Promise<{ personExisted: boolean }> {
+): Promise<void> {
 	await page.goto('/operator/scope/members');
 	await hydrated(page);
 	await page.getByRole('button', { name: 'Add member' }).click();
@@ -159,13 +162,9 @@ export async function addMember(
 	await sheet.getByRole('textbox', { name: 'Last name' }).fill(m.last);
 	await sheet.getByLabel('Initial password').fill(m.password);
 	await sheet.getByRole('button', { name: 'Create user' }).click();
-	const added = sheet.getByText('Member added.');
-	await expect(added).toBeVisible();
-	// a person who already signs in to another company joins with the sign-in they have (ADR 0079): the typed password is ignored
-	const personExisted = /already sign in to another company/.test(await added.innerText());
+	await expect(sheet.getByText('Member added.')).toBeVisible();
 	await sheet.getByRole('button', { name: 'Done' }).click();
 	await expect(sheet).toBeHidden();
-	return { personExisted };
 }
 
 type MemberChip = 'active' | 'inactive' | 'left';
@@ -286,26 +285,19 @@ export async function markMemberLeft(
 	await expect(dialog).toBeHidden();
 }
 
-/**
- * The one-time password shown in `scope` (`temporary-password`: an activation's result row, the Reactivate dialog), or
- * null when it says the person keeps the sign-in they have (`keeps-sign-in`). Waits for one of the two.
- */
-async function passwordOf(scope: Locator): Promise<string | null> {
+/** The one-time password shown in `scope` (`temporary-password`: an activation's result row, the Reactivate dialog). */
+async function passwordOf(scope: Locator): Promise<string> {
 	const secret = scope.getByTestId('temporary-password');
-	const kept = scope.getByTestId('keeps-sign-in');
-	await expect(secret.or(kept)).toBeVisible();
-	return (await kept.count()) > 0 ? null : (await secret.innerText()).trim();
+	await expect(secret).toBeVisible();
+	return (await secret.innerText()).trim();
 }
 
 /**
  * Inside a company: Team, the Inactive chip, "Activate members", tick these members (found by email in the Team
  * search the sheet inherits), "Activate selected", read each one's temporary password off the result (shown once),
- * Done. The map is email to password, `null` for a person who keeps the sign-in they have in another company.
+ * Done. The map is email to this company's temporary password: everyone gets one (a login is (company, email)).
  */
-export async function activateInactive(
-	page: Page,
-	emails: string[]
-): Promise<Map<string, string | null>> {
+export async function activateInactive(page: Page, emails: string[]): Promise<Map<string, string>> {
 	// one search narrows the sheet's list to these members: their emails share the run's prefix
 	await searchMembers(page, sharedPrefix(emails), 'inactive');
 	await page.getByRole('button', { name: 'Activate members' }).click();
@@ -321,7 +313,7 @@ export async function activateInactive(
 		name: new RegExp(`^${emails.length} members? activated$`)
 	});
 	await expect(result).toBeVisible();
-	const passwords = new Map<string, string | null>();
+	const passwords = new Map<string, string>();
 	for (const email of emails) {
 		passwords.set(email, await passwordOf(result.getByRole('row').filter({ hasText: email })));
 	}
@@ -332,9 +324,9 @@ export async function activateInactive(
 
 /**
  * Inside a company: bring a member who has left back (Reactivate, from their pane in the Left chip). Resolves with
- * the one-time temporary password the dialog shows, or null when the person keeps the sign-in they have.
+ * the one-time temporary password the dialog shows: this company's login (a login is (company, email)).
  */
-export async function reactivateMember(page: Page, email: string): Promise<string | null> {
+export async function reactivateMember(page: Page, email: string): Promise<string> {
 	const detail = await openMember(page, email, 'left');
 	await detail.getByRole('button', { name: 'Reactivate', exact: true }).click();
 	const dialog = page.getByRole('dialog', { name: /^Reactivate / });

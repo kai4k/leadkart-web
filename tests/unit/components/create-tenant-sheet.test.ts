@@ -109,18 +109,19 @@ describe('CreateTenantDrawer is a FormSheet', () => {
 		expect(document.body.textContent).toContain('works for 24 hours');
 	});
 
-	it('an owner who keeps their own sign-in (person_existed) is told so and the typed password is never shown', async () => {
-		gw.registerTenant.mockResolvedValue({ tenant_id: 't-1', person_existed: true });
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): the typed password is the new company's login,
+	// whoever the owner is elsewhere
+	it('the typed password is shown once, whoever the owner is elsewhere', async () => {
+		gw.registerTenant.mockResolvedValue({ tenant_id: 't-1' });
 		fillAll();
 		submit();
-		await vi.waitFor(() => expect(document.body.textContent).toContain('keeps their own sign-in'));
-		const text = document.body.textContent ?? '';
-		expect(text).toContain('keeps their own sign-in');
-		expect(text).not.toContain(VALUES.admin_password);
+		await vi.waitFor(() => expect(document.body.textContent).toContain('one-time view'));
+		expect(document.body.textContent).toContain(VALUES.admin_password);
+		expect(document.body.textContent).not.toContain('keeps their own sign-in');
 	});
 
-	it('says an owner who signs in to another company keeps that password (Go 5m part 3)', () => {
-		expect(document.body.textContent).toContain('they keep that password and this one is not used');
+	it('says nothing about a sign-in to another company in the form', () => {
+		expect(document.body.textContent).not.toContain('another LeadKart company');
 	});
 
 	it('after the save settles and the sheet closes, the mutation cache holds nothing equal to the typed password', async () => {

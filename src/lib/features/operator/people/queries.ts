@@ -97,7 +97,7 @@ export function liftGlobalSuspensionMutation() {
  */
 export const personRecovery: RecoveryTarget<PersonDto> = {
 	change: (id, email) => api.changePersonEmail(id, email),
-	reset: (id) => api.resetPersonPassword(id),
+	reset: (id, membershipIds) => api.resetPersonPassword(id, membershipIds),
 	detail: peopleKeys.detail,
 	lists: () => [peopleKeys.searches()]
 };

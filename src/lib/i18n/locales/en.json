@@ -497,7 +497,6 @@
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
 			"permission_request_not_pending": "This request has already been decided or withdrawn.",
 			"permission_request_invalid": "The request could not be accepted. Check the reason and try again.",
-			"not_allowed_cross_company": "This person also works with another company. Contact LeadKart support to change this.",
 			"staff_authority_required": "Only LeadKart staff can do this for this person. Ask LeadKart support.",
 			"user_already_active": "This member is already active.",
 			"user_left": "This member has left. Reactivate them instead.",
@@ -617,7 +616,6 @@
 		}
 	},
 	"form": {
-		"existingSignInNote": "If they already sign in to another LeadKart company, they keep that password and this one is not used; otherwise it replaces any old one.",
 		"required": "This field is required.",
 		"invalid": "Check this value.",
 		"tooLong": "This is too long.",
@@ -631,6 +629,7 @@
 			"reasonRequired": "Reason is required.",
 			"chequeNumber": "The cheque number is 6 digits.",
 			"pickCheque": "Tick at least one cheque.",
+			"pickCompany": "Tick at least one company.",
 			"allocationOver": "The lines add up to more than the cheque.",
 			"chequeSetRunsOut": "The numbers would run past 999999. Use fewer cheques or a lower first number.",
 			"invalidDate": "That date is not allowed. A cheque step cannot be dated after today.",

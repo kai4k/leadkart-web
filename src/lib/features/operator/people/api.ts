@@ -94,12 +94,16 @@ export function changePersonEmail(personId: string, email: string): Promise<Pers
 
 /**
  * LeadKart staff reset a person's password (ADR 0078): the temporary password, answered ONCE (Go sends
- * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged.
+ * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged. A login is (company, email)
+ * (ADR 0079 amendment, 2026-12-09): `membershipIds` names the companies whose login gets it; none, every current one.
  */
-export function resetPersonPassword(personId: string): Promise<TemporaryPassword> {
+export function resetPersonPassword(
+	personId: string,
+	membershipIds?: readonly string[]
+): Promise<TemporaryPassword> {
 	return api.postJson(
 		`/v1/platform/persons/${seg(personId)}/password-resets`,
-		{},
+		membershipIds ? { membership_ids: [...membershipIds] } : {},
 		temporaryPasswordSchema
 	);
 }

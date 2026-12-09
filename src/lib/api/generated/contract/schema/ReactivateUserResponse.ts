@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const ReactivateUserResponse = /*#__PURE__*/ z
-	.object({ temporary_password: z.string().min(16).optional(), person_existed: z.boolean() })
+	.object({ temporary_password: z.string().min(16) })
 	.passthrough();

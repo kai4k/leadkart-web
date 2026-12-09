@@ -20,6 +20,7 @@ export { PersonDto } from './schema/PersonDto';
 export { ListPersonMembershipsResponse } from './schema/ListPersonMembershipsResponse';
 export { UpdatePersonProfileRequest } from './schema/UpdatePersonProfileRequest';
 export { GlobalSuspendPersonRequest } from './schema/GlobalSuspendPersonRequest';
+export { PlatformResetPasswordRequest } from './schema/PlatformResetPasswordRequest';
 export { EmailChangeRequestDto } from './schema/EmailChangeRequestDto';
 export { ListEmailChangeRequestsResponse } from './schema/ListEmailChangeRequestsResponse';
 export { DenyEmailChangeRequestRequest } from './schema/DenyEmailChangeRequestRequest';

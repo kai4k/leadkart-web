@@ -649,10 +649,7 @@ function defineRoutes() {
 					method: 'POST',
 					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
 					status: 201,
-					body: fake(ReactivateUserResponse, {
-						temporary_password: 'Calm-Otter-Quartz-7305',
-						person_existed: false
-					}),
+					body: fake(ReactivateUserResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
 					headers: { 'cache-control': 'no-store' }
 				}
 			]);

@@ -12,33 +12,23 @@ export interface ActivatedRow {
 	membershipId: string;
 	name: string;
 	email: string;
-	/** Shown once; absent when the person keeps the sign-in they have (`personExisted`). */
-	temporaryPassword?: string;
-	personExisted: boolean;
+	/** This company's temporary password, shown once: every activated member gets one (a login is (company, email)). */
+	temporaryPassword: string;
 }
-
-/** What the list says for a person who keeps their sign-in (Active in another company): no password was issued. */
-export const KEEPS_SIGN_IN = 'Signs in with their existing password';
 
 export function activationRows(answers: readonly ActivatedUserDto[]): ActivatedRow[] {
 	return answers.map((a) => ({
 		membershipId: a.membership_id,
 		name: a.name,
 		email: a.email,
-		temporaryPassword: a.person_existed ? undefined : a.temporary_password,
-		personExisted: a.person_existed
+		temporaryPassword: a.temporary_password
 	}));
 }
 
 export function activationCsv(rows: readonly ActivatedRow[]): string {
 	return toCsv(
-		['Name', 'Email', 'Temporary password', 'Note'],
-		rows.map((r) => [
-			r.name,
-			r.email,
-			r.temporaryPassword ?? '',
-			r.personExisted ? KEEPS_SIGN_IN : ''
-		])
+		['Name', 'Email', 'Temporary password'],
+		rows.map((r) => [r.name, r.email, r.temporaryPassword])
 	);
 }
 

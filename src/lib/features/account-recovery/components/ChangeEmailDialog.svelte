@@ -3,7 +3,7 @@
 	 * An admin changes someone's sign-in email directly (ADR 0078): no email is sent, the change is at once, the person
 	 * is signed out everywhere and told in their inbox. Used for a company's member (`/v1/users/{id}/email`) and for
 	 * LeadKart staff's person (`/v1/platform/persons/{id}/email`): the caller hands in the mutation that knows which.
-	 * Go says why a change is refused (`email_taken`, `email_same`, `insufficient_rank`, `not_allowed_cross_company`,
+	 * Go says why a change is refused (`email_taken`, `email_same`, `insufficient_rank`,
 	 * `self_modification_forbidden`, `impersonation_not_allowed`, a 429 with its wait); the form shows that line.
 	 */
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';

@@ -89,6 +89,7 @@ import { PersonDto } from './contract/schema/PersonDto';
 import { ListPersonMembershipsResponse } from './contract/schema/ListPersonMembershipsResponse';
 import { UpdatePersonProfileRequest } from './contract/schema/UpdatePersonProfileRequest';
 import { GlobalSuspendPersonRequest } from './contract/schema/GlobalSuspendPersonRequest';
+import { PlatformResetPasswordRequest } from './contract/schema/PlatformResetPasswordRequest';
 import { EmailChangeRequestDto } from './contract/schema/EmailChangeRequestDto';
 import { ListEmailChangeRequestsResponse } from './contract/schema/ListEmailChangeRequestsResponse';
 import { DenyEmailChangeRequestRequest } from './contract/schema/DenyEmailChangeRequestRequest';
@@ -444,6 +445,7 @@ export {
 	ListPersonMembershipsResponse,
 	UpdatePersonProfileRequest,
 	GlobalSuspendPersonRequest,
+	PlatformResetPasswordRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse,
 	DenyEmailChangeRequestRequest,
@@ -800,6 +802,7 @@ export const schemas = {
 	ListPersonMembershipsResponse,
 	UpdatePersonProfileRequest,
 	GlobalSuspendPersonRequest,
+	PlatformResetPasswordRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse,
 	DenyEmailChangeRequestRequest,
@@ -1180,7 +1183,10 @@ account, unknown email, locked account) answers this the same way.
 		path: '/api/v1/auth/company-switches',
 		alias: 'postApiv1authcompanySwitches',
 		description: `ADR 0079. A person Active in several companies moves the signed-in session to another of
-them (the choices are &#x60;companies&#x60; in &#x60;GET /api/v1/auth/me/capabilities&#x60;). Opens a session
+them whose password the sign-in proved (ADR 0079 amendment, 2026-12-09: the session keeps
+the memberships its sign-in proved, and their login stamps then; the choices are
+&#x60;companies&#x60; in &#x60;GET /api/v1/auth/me/capabilities&#x60;). Any other company needs a fresh sign-in
+with its own password. Opens a session
 in the company of &#x60;membership_id&#x60; exactly as a sign-in there would, one device at a time:
 every other session of the person ends (reason &#x60;company_switched&#x60;), and
 answers the same &#x60;200 LoginResponse&#x60;. It also uses up any
@@ -1239,8 +1245,9 @@ once; a refresh of an ended session is refused.
 			{
 				status: 422,
 				description: `&#x60;validation_failed&#x60; with &#x60;errors.membership_id: [&quot;not_yours&quot;]&#x60;: the membership is
-not an Active membership of the caller (another person&#x27;s, one they left or were
-switched off from, or none); &#x60;[&quot;already_current&quot;]&#x60;: the session is already in that
+not an Active membership of the caller whose password the session&#x27;s sign-in proved
+(another person&#x27;s, one they left or were switched off from, one whose login changed
+since, one the sign-in did not prove, or none); &#x60;[&quot;already_current&quot;]&#x60;: the session is already in that
 company (nothing spent or opened).
 `,
 				schema: ErrorResponse
@@ -1306,8 +1313,10 @@ account, unknown email, locked account) answers this the same way.
 			},
 			{
 				status: 401,
-				description: `&#x60;invalid_credentials&#x60;: a wrong password, an unknown or malformed email, a person
-with no usable membership, all in the same shape. The body carries
+				description: `&#x60;invalid_credentials&#x60;: a password that matches the login of none of the person&#x27;s
+current memberships, an unknown or malformed email, a person with no usable
+membership, all in the same shape; the attempt counts ONCE against the email however
+many companies the person belongs to, and a lockout (&#x60;423&#x60;) blocks every one of them. The body carries
 &#x60;attempts_left&#x60;: how many more wrong passwords this address may try before the
 account pauses (&#x60;423&#x60;), counted from the attempt just refused (&#x60;9&#x60; after the
 first of ten). It is present for EVERY address, with the same countdown (a
@@ -1350,18 +1359,21 @@ password an admin set (ADR 0078) that outlived &#x60;identity.temporary_password
 codes above. The web says &quot;This temporary password has expired. Ask your admin to
 reset it again.&quot;
 
-&#x60;company_choice_required&#x60; (ADR 0079): the password was CORRECT and the person is
-Active in more than one company whose members may sign in now. No session was
+&#x60;company_choice_required&#x60; (ADR 0079): the password was CORRECT for the person&#x27;s login
+in more than one company where they are Active and whose members may sign in now (a
+login is (company, email) since ADR 0079&#x27;s amendment of 2026-12-09: the password is
+checked against the login of each of the person&#x27;s memberships). No session was
 opened; the attempt count is cleared. The body (&#x60;CompanyChoiceRequiredProblem&#x60;, the
 shape of Auth0&#x27;s &#x60;mfa_required&#x60;) carries &#x60;company_choice_token&#x60; (valid 5 minutes, for
 this person only), its &#x60;expires_at&#x60;, and &#x60;companies&#x60; in name order (case-insensitive).
 Send the token and the chosen &#x60;membership_id&#x60; to &#x60;POST /api/v1/auth/login/company&#x60;;
 &#x60;POST /api/v1/auth/login/companies&#x60; lists what the token still offers. Answered only
 after the password was verified, like the codes above: a wrong password never
-reveals a company. A person Active in one such company signs straight in (&#x60;200&#x60;).
+reveals a company, and &#x60;companies&#x60; lists only those whose password this sign-in
+proved. A password that proves one such company signs straight in (&#x60;200&#x60;).
 
-&#x60;membership_switched_off&#x60; (review M7, 2026-12-08): the password was CORRECT but the
-person has no Active membership and at least one switched-off (Inactive) one: their
+&#x60;membership_switched_off&#x60; (review M7, 2026-12-08): the password was CORRECT for no
+Active membership&#x27;s login but for at least one switched-off (Inactive) one&#x27;s: that
 company switched their sign-in off. Answered only after the password was verified,
 like the codes above; the attempt is not counted and clears the count (a lockout still
 answers &#x60;423&#x60;). The web says their sign-in is switched off and to ask their company&#x27;s
@@ -1425,7 +1437,8 @@ account, unknown email, locked account) answers this the same way.
 		path: '/api/v1/auth/login/companies',
 		alias: 'postApiv1authlogincompanies',
 		description: `ADR 0079. The companies the &#x60;company_choice_token&#x60; of a &#x60;403 company_choice_required&#x60;
-login still offers: those it offered in which the person is still Active and whose
+login still offers: those it offered (the companies whose password the sign-in proved) in
+which the person is still Active, whose login is unchanged since, and whose
 company&#x27;s members may sign in now (a company suspended since drops out), in name order
 (case-insensitive), and the token&#x27;s &#x60;expires_at&#x60;. Reading does not spend the token.
 
@@ -6177,17 +6190,19 @@ company&#x27;s authority lock: the caller is of the Administrator tier, holds
 &#x60;identity.users.update&#x60;, strictly outranks the requester, is not the requester
 (&#x60;self_modification_forbidden&#x60;), and is not an impersonation session.
 
-Approving changes the person&#x27;s sign-in email in the same transaction (the address is checked
-free again: 409 &#x60;email_taken&#x60;, and the request stays pending), rotates the security stamp,
-ends every refresh session of the person, and tells the requester in their inbox
-(notification category &#x60;email_change&#x60;).
+Approving changes the requester&#x27;s sign-in email in THIS company in the same transaction (ADR
+0079 amendment, 2026-12-09: the membership, with its login, moves to the person who has the
+new address, created when there is none; the address is checked again: 409 &#x60;email_taken&#x60;
+when that person is already in this company, and the request stays pending), rotates the
+login&#x27;s stamp, ends the requester&#x27;s refresh sessions in this company, and tells the
+requester in their inbox (notification category &#x60;email_change&#x60;). Their memberships in
+other companies keep the old address.
 
 Check order (as the permission requests): unknown request (404) → the caller&#x27;s own (403
 &#x60;self_modification_forbidden&#x60;) → a caller who may not decide it, including a request staff
 decide (&#x60;approver: platform&#x60;): 404 &#x60;email_change_request_not_found&#x60;, whatever its state →
 state (409 &#x60;email_change_request_not_pending&#x60;) → under the lock: requester still active and
-in no other active company (409 &#x60;user_inactive&#x60;, 403 &#x60;not_allowed_cross_company&#x60;) and the
-authority again (403).
+(409 &#x60;user_inactive&#x60;) and the authority again (403).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -6217,7 +6232,7 @@ authority again (403).
 			{
 				status: 403,
 				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
-&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;staff_authority_required&#x60;, &#x60;impersonation_not_allowed&#x60;, or
 &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -6363,7 +6378,7 @@ eligibility and check order as approve. The requester is told in their inbox.
 			{
 				status: 403,
 				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
-&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;staff_authority_required&#x60;, &#x60;impersonation_not_allowed&#x60;, or
 &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -15151,11 +15166,17 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/platform/persons/:personId/password-resets',
 		alias: 'postApiv1platformpersonsPersonIdpasswordResets',
 		description: `ADR 0078. As &#x60;POST /users/{userId}/password-resets&#x60;, by LeadKart staff for any person: a
-company owner, a super-admin member, a person in more than one company. The temporary
-password is at least the longest minimum length among the person&#x27;s active companies. Shown
-once (&#x60;Cache-Control: no-store&#x60;, &#x60;X-Command-Id&#x60; ignored); &#x60;must_change_password&#x60; is set, the
-stamp rotates, every session of the person ends and a login lockout is cleared; the
-temporary password expires like the company route&#x27;s (&#x60;identity.temporary_password_ttl&#x60;).
+company owner, a super-admin member, a person in more than one company. A login is
+(company, email) (ADR 0079 amendment, 2026-12-09): the optional body&#x27;s &#x60;membership_ids&#x60;
+names the person&#x27;s current memberships whose login gets the temporary password (the
+reset page lists the person&#x27;s companies, all ticked by default); none, or no body, is
+every current one; an id that is not a current membership of the person is
+&#x60;404 user_not_found&#x60; and nothing changes. The temporary password is at least the longest
+minimum length among those companies. Shown once (&#x60;Cache-Control: no-store&#x60;,
+&#x60;X-Command-Id&#x60; ignored); &#x60;must_change_password&#x60; is set on each named login, their stamps
+rotate, the person&#x27;s sessions in those companies end and a login lockout of the email is
+cleared; the other logins are untouched; the temporary password expires like the company
+route&#x27;s (&#x60;identity.temporary_password_ttl&#x60;).
 
 Requires &#x60;platform.users.manage&#x60; held by a platform-tenant operator, decided before the
 person is looked up, an attempt spent or a password hashed. Never the caller&#x27;s own
@@ -15165,6 +15186,11 @@ person like the company route.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: PlatformResetPasswordRequest.optional()
+			},
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
@@ -15190,7 +15216,7 @@ person like the company route.
 			},
 			{
 				status: 404,
-				description: `&#x60;person_not_found&#x60;`,
+				description: `&#x60;person_not_found&#x60;, or &#x60;user_not_found&#x60; (a &#x60;membership_ids&#x60; entry that is not a current membership of the person)`,
 				schema: ErrorResponse
 			},
 			{
@@ -23451,20 +23477,15 @@ The temporary password is checked against the password policy of the TARGET tena
 &#x60;X-Tenant-Id&#x60;): &#x60;422 password_policy_violation&#x60; with &#x60;errors.password&#x60;. Nothing is
 created on a violation.
 
-**A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-person current in no other company (Active or switched off), or one with no login yet, the new membership attaches that person and the password in
-this request REPLACES their credential, in the same transaction: they must change it at the
-next sign-in (&#x60;must_change_password&#x60;), it expires after &#x60;identity.temporary_password_ttl&#x60;
-(24 hours by default; then &#x60;403 temporary_password_expired&#x60;), any pending temporary password
-is void, the security stamp rotates and every refresh session of the person ends. Audited
-(&#x60;identity.person_initial_password_issued.v1&#x60;; the event carries no password). No password
-set under another company&#x27;s authority signs in here. Replacing a returning person&#x27;s
-credential is refused to an impersonation session (&#x60;403 impersonation_not_allowed&#x60;;
-re-review 2 RR2-M1); adding a brand-new person is not.
-
-**A person current (Active or switched off) in another company (ADR 0079, owner decision 2 of 2026-12-08)** who holds a login joins with it: the
-password in this request is not set, nothing of their credential or sessions changes, and
-the answer carries &#x60;person_existed: true&#x60;. They switch between their companies with
+**An email known elsewhere (ADR 0079 amendment, 2026-12-09: a login is (company, email)):**
+when the email belongs to an existing person, the new membership attaches that person and
+gets a login of its own holding the password in this request, whoever the person is: they
+must change it at the next sign-in (&#x60;must_change_password&#x60;), it expires after
+&#x60;identity.temporary_password_ttl&#x60; (24 hours by default; then &#x60;403 temporary_password_expired&#x60;),
+and the person&#x27;s sessions in THIS company end. Audited
+(&#x60;identity.person_initial_password_issued.v1&#x60;; the event carries no password). The person&#x27;s
+login in any other company is untouched, and no password set under another company&#x27;s
+authority signs in here. They switch between companies their sign-in proved with
 &#x60;POST /api/v1/auth/company-switches&#x60;. Adding them is never refused for being current
 elsewhere (owner decision 1): marking them as left is the other company&#x27;s job, and it is told
 when they sign in here (&#x60;member_signed_in_elsewhere&#x60;). An address of LeadKart staff (a current
@@ -23737,17 +23758,21 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'put',
 		path: '/api/v1/users/:userId/email',
 		alias: 'putApiv1usersUserIdemail',
-		description: `ADR 0078. An admin changes a member&#x27;s sign-in email directly (no confirmation email is sent).
-The address is a person&#x27;s global sign-in: it must be free (409 &#x60;email_taken&#x60;, field &#x60;email&#x60;)
-and differ from the current one (422 &#x60;email_same&#x60;). The security stamp rotates, every refresh
-session of the person ends, the person&#x27;s pending email-change request (if any) is cancelled
-(&#x60;email_changed&#x60;), and the member is told in their inbox (notification category
-&#x60;email_change&#x60;). Audited (&#x60;identity.person_email_changed.v1&#x60;).
+		description: `ADR 0078 and ADR 0079&#x27;s amendment (2026-12-09: a login is (company, email)). An admin changes
+a member&#x27;s sign-in email in THIS company directly (no confirmation email is sent): the
+membership, with its login, moves to the person who has the new address, created with the
+member&#x27;s name when there is none; the person&#x27;s memberships in other companies keep the old
+address. The address must not be a person already in this company (409 &#x60;email_taken&#x60;, field
+&#x60;email&#x60;) and must differ from the current one (422 &#x60;email_same&#x60;). The login&#x27;s security stamp
+rotates, the old person&#x27;s refresh sessions in this company end, their pending email-change
+request here (if any) is cancelled (&#x60;email_changed&#x60;), and the member is told in their inbox
+(notification category &#x60;email_change&#x60;). Audited (&#x60;identity.person_email_changed.v1&#x60;, with
+&#x60;moved_to_person_id&#x60;).
 
 Decided like the password reset (Administrator tier, same company, &#x60;identity.users.update&#x60;,
 strictly outranks, never self, never an impersonation session or a foreign &#x60;X-Tenant-Id&#x60;; an
-owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s: &#x60;staff_authority_required&#x60;;
-a person current, Active or switched off, in another company too: &#x60;not_allowed_cross_company&#x60;). Limited per ACTING
+owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s: &#x60;staff_authority_required&#x60;).
+Limited per ACTING
 person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
@@ -23783,7 +23808,7 @@ person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): 
 			{
 				status: 403,
 				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
-&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;staff_authority_required&#x60;, &#x60;impersonation_not_allowed&#x60;, or
 &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -24175,14 +24200,14 @@ resets it here. The answer carries a random temporary password (at least 16 char
 least the company&#x27;s minimum length, one of each character class) ONCE, with
 &#x60;Cache-Control: no-store&#x60;; it is never stored in clear, logged or replayed (&#x60;X-Command-Id&#x60;
 is ignored on this route). The person must change it at the next sign-in
-(&#x60;must_change_password&#x60;), the security stamp rotates and every refresh session of the
-person ends in the same transaction, and a login lockout of the person is cleared. Audited
-(&#x60;identity.person_password_reset_by_admin.v1&#x60;; the event carries no password). The temporary
-password expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default): after that
-the sign-in answers &#x60;403 temporary_password_expired&#x60; and an admin resets again. Deactivating
-the member voids a pending temporary password; adding the person to another company (or
-registering a company they own) replaces the whole credential with that company&#x27;s initial
-password, so no password an earlier admin issued or chose signs in there.
+(&#x60;must_change_password&#x60;), the login&#x27;s security stamp rotates and the person&#x27;s refresh
+sessions in this company end in the same transaction, and a login lockout of the email is
+cleared. Audited (&#x60;identity.person_password_reset_by_admin.v1&#x60;; the event carries no
+password). The temporary password expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours
+by default): after that the sign-in answers &#x60;403 temporary_password_expired&#x60; and an admin
+resets again. Deactivating the member voids a pending temporary password. Only this
+company&#x27;s login of the person changes (ADR 0079 amendment, 2026-12-09: a login is
+(company, email)); their login and sessions in another company are untouched.
 
 Decided by the credential policy before the target is looked at, an attempt spent or a
 password hashed, and again inside the transaction that holds the company&#x27;s authority lock:
@@ -24190,10 +24215,9 @@ the caller is of the Administrator tier (&#x60;admin_tier_required&#x60;), holds
 &#x60;identity.users.update&#x60;, is a member of the same company, is not the target
 (&#x60;self_modification_forbidden&#x60;), and strictly outranks the target (&#x60;insufficient_rank&#x60;). A
 company owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s
-(&#x60;staff_authority_required&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;),
-and so is that of a person CURRENT (Active or switched off) in another company too
-(&#x60;not_allowed_cross_company&#x60;; owner decision 2 of 2026-12-08: a shared login is the person&#x27;s or staff&#x27;s).
-An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;), and so is a foreign
+(&#x60;staff_authority_required&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;).
+A person who is also in another company is no reason to refuse: only this company&#x27;s login
+changes. An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;), and so is a foreign
 &#x60;X-Tenant-Id&#x60; (&#x60;tenant_scope_not_supported&#x60;). The target must be an active member
 (&#x60;user_inactive&#x60;).
 
@@ -24229,7 +24253,6 @@ Limited per ACTING person (2 a minute, burst 20, by default): &#x60;429&#x60; wi
 				description: `&#x60;forbidden&#x60; (no &#x60;identity.users.update&#x60;, or not a valid acting member), &#x60;admin_tier_required&#x60;
 (below the Administrator tier), &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
 &#x60;staff_authority_required&#x60; (an owner&#x27;s or a super-admin member&#x27;s sign-in),
-&#x60;not_allowed_cross_company&#x60; (the person is current, Active or switched off, in another company too),
 &#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -24485,15 +24508,14 @@ company gets a credential freshly issued by the admin side. Reactivation answers
 temporary password ONCE, exactly like &#x60;POST /users/{userId}/password-resets&#x60;
 (&#x60;Cache-Control: no-store&#x60;, never stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is
 ignored on this route): the person must change it at the next sign-in, it expires after
-&#x60;identity.temporary_password_ttl&#x60; (24 hours by default), the security stamp rotates and every
-refresh session of the person ends in the same transaction. No password the person held
-before (their own, or one any company issued) signs in again. Audited without the password
+&#x60;identity.temporary_password_ttl&#x60; (24 hours by default), the login&#x27;s security stamp rotates
+and the person&#x27;s refresh sessions in this company end in the same transaction. No password
+this company&#x27;s login held before signs in again. Audited without the password
 (&#x60;identity.person_initial_password_issued.v1&#x60;, naming the company, the membership and the
 person who issued it).
 
-A person current (Active or switched off) in another company who holds a login (ADR 0079, owner decision 2) keeps it: the member is active again
-with &#x60;person_existed: true&#x60; and no &#x60;temporary_password&#x60;; nothing of their credential or
-sessions changes.
+Every reactivated member gets one (ADR 0079 amendment, 2026-12-09: a login is (company,
+email)); the person&#x27;s login and sessions in any other company are untouched.
 
 Decided like the reset, before the member is read, an attempt spent or a password hashed,
 and again inside the transaction that holds the tenant&#x27;s authority lock: from inside the
@@ -24526,7 +24548,7 @@ reset&#x27;s budget per ACTING person (2 a minute, burst 20, by default): &#x60;
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: ReactivateUserResponse,
+		response: z.object({ temporary_password: z.string().min(16) }).passthrough(),
 		errors: [
 			{
 				status: 400,
@@ -25088,12 +25110,12 @@ staff&#x27;s: an owner, a super-admin member), &#x60;forbidden&#x60; (the caller
 &#x60;all_inactive&#x60; the members the caller may not activate are counted in &#x60;not_allowed&#x60; instead, never in
 &#x60;remaining&#x60;, so a client looping until &#x60;remaining&#x60; is 0 always ends.
 
-The credential (ADR 0078, 0079): a person current in no other company (Active or switched off), or with no login yet, gets a fresh random temporary password,
-whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
-&#x60;temporary_password&#x60; (&#x60;Cache-Control: no-store&#x60;, never stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is
-ignored on this route), must be changed at the next sign-in, expires after &#x60;identity.temporary_password_ttl&#x60;
-(24 hours by default), and the person&#x27;s refresh sessions end. A person current (Active or switched off) in another company who
-holds a login keeps it (owner decision 2 of 2026-12-08): &#x60;person_existed: true&#x60;, no &#x60;temporary_password&#x60;, nothing of their credential or sessions changes. Each
+The credential (ADR 0078, 0079 and its amendment of 2026-12-09: a login is (company, email)): every activated
+member&#x27;s login in this company gets a fresh random temporary password, whatever it held before (a password, an
+expired temporary one, or none): it is answered ONCE in &#x60;temporary_password&#x60; (&#x60;Cache-Control: no-store&#x60;, never
+stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is ignored on this route), must be changed at the next
+sign-in, expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default), and the person&#x27;s refresh
+sessions in this company end. The person&#x27;s login and sessions in any other company are untouched. Each
 activated member carries &#x60;name&#x60; and &#x60;email&#x60;, so the answer alone names everyone it activated.
 
 All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
@@ -25198,10 +25220,11 @@ then, or the row fails). Managers are created before their reports inside a chun
 
 Imported members are created switched off (&#x60;status: inactive&#x60;), their person without a credential: activation
 (&#x60;POST /users/activations&#x60;) issues the temporary password. An email already a member of THIS company, in any
-status, is &#x60;already_member&#x60;; the email of a person in another company is no clash: they join with the login they
-have there (existing names kept, credential untouched), and a commit answers the warning &#x60;person_existed&#x60; when
-that person holds a login and is current (Active or switched off) in another company. A dry run never answers &#x60;person_existed&#x60; (it would let a file probe
-which addresses are people), and judges every person the company does not hold as a fresh one.
+status, is &#x60;already_member&#x60;; the email of a person in another company is no clash: the person joins (existing
+names kept) with a membership whose login activation creates, and their login in the other company is
+untouched (ADR 0079 amendment, 2026-12-09). Neither run says whether an address is a person elsewhere (it would
+let a file probe which addresses are people); a dry run judges every person the company does not hold as a
+fresh one.
 
 A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
 history and one &#x60;identity.members_imported.v1&#x60; event), or nothing is written and the answer is 422
@@ -25221,7 +25244,7 @@ Row fields and codes (&#x60;results[].errors&#x60; maps a row field to its codes
 &#x60;already_member&#x60;, &#x60;staff_email&#x60; (an address of LeadKart staff, never imported by a company; owner decision 3
 of 2026-12-08, dry run included); &#x60;role_ids&#x60;: &#x60;required&#x60;, &#x60;unknown_role&#x60;, &#x60;role_not_assignable&#x60;; &#x60;manager_email&#x60;:
 &#x60;manager_not_found&#x60;, &#x60;manager_left&#x60;, &#x60;manager_is_self&#x60;, &#x60;manager_cycle&#x60;, &#x60;manager_not_eligible&#x60;,
-&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;warnings&#x60;: &#x60;person_existed&#x60;.
+&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;warnings&#x60;: none today (the field stays for the future).
 
 Admin tier only (Company Owner, Administrator, Office Administrator, through &#x60;tenant.admin&#x60;):
 &#x60;identity.users.import&#x60; cannot be held, requested or conferred below it (&#x60;admin_tier_required&#x60;, 403). LeadKart

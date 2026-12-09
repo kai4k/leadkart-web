@@ -104,9 +104,8 @@ describe('the code table', () => {
 		expect(codeCopy('staff_authority_required')).toBe(
 			'Only LeadKart staff can do this for this person. Ask LeadKart support.'
 		);
-		expect(codeCopy('not_allowed_cross_company')).toBe(
-			'This person also works with another company. Contact LeadKart support to change this.'
-		);
+		// a login is (company, email) (ADR 0079 amendment, 2026-12-09): no refusal for being in another company is left
+		expect(codeCopy('not_allowed_cross_company')).toBeUndefined();
 		expect(codeCopy('admin_tier_required')).toBe(
 			'Only the Company Owner and Administrators can do this.'
 		);

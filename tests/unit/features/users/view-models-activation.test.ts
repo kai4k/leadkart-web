@@ -1,6 +1,6 @@
 /**
- * The activation result's rows, file and wording: everyone is named from Go's answers (never the loaded pages), a
- * person who keeps their sign-in has no password and the list says why, and the file is named by the day.
+ * The activation result's rows, file and wording: everyone is named from Go's answers (never the loaded pages), every
+ * activated member gets this company's temporary password (a login is (company, email)), and the file is named by the day.
  */
 import { describe, expect, it } from 'vitest';
 import { CalendarDate } from '@internationalized/date';
@@ -18,28 +18,25 @@ const BOM = '﻿';
 const lines = (csv: string) => csv.slice(BOM.length).split('\r\n');
 
 describe('activation rows', () => {
-	it('a person who existed has no password and says why', () => {
+	it("every activated member has this company's temporary password, the one known elsewhere too", () => {
 		const rows = activationRows([
 			fake(ActivatedUserDto, {
 				name: 'Asha Verma',
 				email: 'asha@sunrise.in',
-				temporary_password: 'Tmp-Asha-1234567',
-				person_existed: false
+				temporary_password: 'Tmp-Asha-1234567'
 			}),
 			fake(ActivatedUserDto, {
 				name: 'Ravi Nair',
 				email: 'ravi@sunrise.in',
-				temporary_password: undefined,
-				person_existed: true
+				temporary_password: 'Tmp-Ravi-7654321'
 			})
 		]);
 		expect(rows[0]).toMatchObject({ name: 'Asha Verma', temporaryPassword: 'Tmp-Asha-1234567' });
-		expect(rows[1]).toMatchObject({ name: 'Ravi Nair', personExisted: true });
-		expect(rows[1].temporaryPassword).toBeUndefined();
+		expect(rows[1]).toMatchObject({ name: 'Ravi Nair', temporaryPassword: 'Tmp-Ravi-7654321' });
 		expect(lines(activationCsv(rows))).toEqual([
-			'Name,Email,Temporary password,Note',
-			'Asha Verma,asha@sunrise.in,Tmp-Asha-1234567,',
-			'Ravi Nair,ravi@sunrise.in,,Signs in with their existing password',
+			'Name,Email,Temporary password',
+			'Asha Verma,asha@sunrise.in,Tmp-Asha-1234567',
+			'Ravi Nair,ravi@sunrise.in,Tmp-Ravi-7654321',
 			''
 		]);
 	});

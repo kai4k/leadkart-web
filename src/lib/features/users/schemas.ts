@@ -64,7 +64,7 @@ export const createUserRequestSchema = CreateUserRequest.extend({
 /** A creator who may not read users (`identity.users.view`) gets 201 with only the membership id. */
 const createUserIdOnlySchema = z.object({ id: z.string().uuid() });
 
-/** The member as GET returns it plus `person_existed`, or `{ id }` (a 204 is `null` before it gets here). */
+/** The member as GET returns it, or `{ id }` (a 204 is `null` before it gets here). */
 export const createUserResponseSchema = z.union([CreateUserResponse, createUserIdOnlySchema]);
 
 export const markUserLeftRequestSchema = MarkUserLeftRequest.extend({

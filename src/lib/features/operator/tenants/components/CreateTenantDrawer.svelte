@@ -22,8 +22,6 @@
 		tenantId: string;
 		slug: string;
 		displayName: string;
-		/** Go kept the owner's own sign-in (Active in another company): the typed password was NOT set. */
-		personExisted: boolean;
 	};
 
 	const registerMutation = registerTenantMutation();
@@ -38,8 +36,7 @@
 			password: values.admin_password,
 			tenantId: resp.tenant_id,
 			slug: values.slug,
-			displayName: values.display_name,
-			personExisted: resp.person_existed === true
+			displayName: values.display_name
 		};
 	}
 </script>
@@ -130,7 +127,6 @@
 		/>
 		<p class="caption text-muted-foreground">
 			It must be changed at first sign-in and works for 24 hours; after that it is reset again.
-			{$_('form.existingSignInNote')}
 		</p>
 	{/snippet}
 </FormSheet>
@@ -138,13 +134,8 @@
 {#snippet done(credentials: Credentials, { again }: { again: () => void })}
 	{#if credentials}
 		<Alert variant="success">
-			<strong>{credentials.displayName}</strong> registered (<code>{credentials.slug}</code>).
-			{#if credentials.personExisted}
-				{credentials.email} already signs in to LeadKart and keeps their own sign-in: no password was
-				set.
-			{:else}
-				Share these credentials with the seed admin (one-time view — not retrievable):
-			{/if}
+			<strong>{credentials.displayName}</strong> registered (<code>{credentials.slug}</code>). Share
+			these credentials with the seed admin (one-time view — not retrievable):
 		</Alert>
 		<Card.Root class="mt-4">
 			<Card.Content class="stack stack-tight">
@@ -164,14 +155,12 @@
 				</div>
 			</Card.Content>
 		</Card.Root>
-		{#if !credentials.personExisted}
-			<div class="mt-4">
-				<OneTimeSecret value={credentials.password} copyLabel="Copy password" label="Password">
-					This password forces a change on first sign-in and works for 24 hours. Share via a secure
-					channel only.
-				</OneTimeSecret>
-			</div>
-		{/if}
+		<div class="mt-4">
+			<OneTimeSecret value={credentials.password} copyLabel="Copy password" label="Password">
+				This password forces a change on first sign-in and works for 24 hours. Share via a secure
+				channel only.
+			</OneTimeSecret>
+		</div>
 		<div class="cluster mt-4">
 			<Button variant="ghost" onclick={again}>Register another</Button>
 			<a href={resolve('operator/tenants')} class="label text-primary-text hover:underline">

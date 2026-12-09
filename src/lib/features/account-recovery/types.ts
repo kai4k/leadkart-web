@@ -9,8 +9,11 @@ import type { TemporaryPassword } from './schemas';
 export interface RecoveryTarget<Account = unknown> {
 	/** change the sign-in email: the account as `GET` returns it, or `null` on 204 (the caller may not read it) */
 	change: (id: string, email: string) => Promise<Account | null>;
-	/** reset the password: the temporary password, answered once */
-	reset: (id: string) => Promise<TemporaryPassword>;
+	/**
+	 * reset the password: the temporary password, answered once. A login is (company, email): a company admin resets
+	 * their own company's (`membershipIds` unused); LeadKart staff name the person's companies whose login gets it.
+	 */
+	reset: (id: string, membershipIds?: readonly string[]) => Promise<TemporaryPassword>;
 	/** the entry the answer of a change refreshes (the account's detail) */
 	detail: (id: string) => QueryKey;
 	/** the lists that show the address: re-read after a change */

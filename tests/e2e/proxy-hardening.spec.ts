@@ -2,7 +2,7 @@ import { currentFingerprint } from './helpers/scope-fingerprint';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, resetMock } from './helpers/mock';
 import { mintScopeCookie } from './helpers/scope-cookie';
-import { fakeCreateUserResponse, fakeTenantDto } from './helpers/fake-jwt';
+import { fakeUserDto, fakeTenantDto } from './helpers/fake-jwt';
 import { signInAsTier } from './helpers/sign-in';
 import { appOrigin, mockOrigin } from './helpers/worker-ports';
 
@@ -81,7 +81,7 @@ test.describe('proxy redirects on writes', () => {
 				method: 'POST',
 				path: '/api/v1/users',
 				status: 201,
-				body: fakeCreateUserResponse({ person_id: THING_ID, membership_id: THING_ID })
+				body: fakeUserDto({ person_id: THING_ID, membership_id: THING_ID })
 			});
 			const csrf = (await page.context().cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
 

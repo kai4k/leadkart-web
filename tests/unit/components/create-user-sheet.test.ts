@@ -225,8 +225,32 @@ describe('Add user: the typed password does not outlive the request', () => {
 		}
 	);
 
+	// a login is (company, email): the typed password is this company's login, whoever the person is elsewhere
+	it.each([
+		['the member', { membership_id: 'm1' }],
+		['204', null],
+		['201 { id }', { id: '00000000-0000-4000-8000-000000000002' }]
+	])(
+		'answered with %s, the panel says the typed password signs in here and nothing about other companies',
+		async (_n, answer) => {
+			gw.createUser.mockResolvedValue(answer);
+			mountDrawer();
+			fill('email', 'new@example.com');
+			fill('first_name', 'Asha');
+			fill('last_name', 'Rao');
+			fill('password', PASSWORD);
+			document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+			flushSync();
+			await vi.waitFor(() => expect(document.body.textContent).toContain('Member added'));
+			expect(document.body.textContent).toContain(
+				'They sign in to your company with the temporary password you set.'
+			);
+			expect(document.body.textContent).not.toContain('another company');
+		}
+	);
+
 	it('after the request settles the cache entry holds nothing from which the password can be obtained', async () => {
-		gw.createUser.mockResolvedValue({ membership_id: 'm1', person_existed: false });
+		gw.createUser.mockResolvedValue({ membership_id: 'm1' });
 		mountDrawer();
 		fill('email', 'new@example.com');
 		fill('first_name', 'Asha');
@@ -253,11 +277,12 @@ describe('Add user: the typed password does not outlive the request', () => {
 		expect(document.body.textContent).toContain('works for 24 hours');
 	});
 
-	it('says a person who signs in to another company keeps that password, never that this one replaces it (Go 5m part 3)', () => {
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): the typed password is this company's, whoever they are
+	it("says nothing about a sign-in to another company: the typed password is always this company's", () => {
 		mountDrawer();
 		const text = document.body.textContent ?? '';
-		expect(text).toContain('they keep that password and this one is not used');
-		expect(text).not.toContain('this password replaces the old one');
+		expect(text).not.toContain('another LeadKart company');
+		expect(text).not.toContain('keep that password');
 	});
 
 	// re-review 2 (BFF 5l): the answers POST /users gained; each keyed on Go's code, none shows Go's text

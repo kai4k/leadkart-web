@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go feat/import a9617ff (the Plan 1 fix wave, ADR 0079, §5p)', () => {
+	it('SOURCE.json records leadkart-go feat/per-company-login 7562038 (a login is (company, email), ADR 0079 amendment, §5q)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('feat/import');
-		expect(pin.commit.startsWith('a9617ff')).toBe(true);
+		expect(pin.branch).toBe('feat/per-company-login');
+		expect(pin.commit.startsWith('7562038')).toBe(true);
 	});
 });

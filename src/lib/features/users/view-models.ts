@@ -74,7 +74,7 @@ export type ReactivateRefusal =
 
 /**
  * The code Go would answer a reactivation of leaver `user` with, or null when nothing the web can see is in the way
- * (Go stays the authority: a person active in another company, for one). For a caller who may reactivate in this
+ * (Go stays the authority). For a caller who may reactivate in this
  * company at all (`mayReactivateIn`), Go `MayReturnMember`:
  * - from inside the company (`MayManageCredentials`): never an owner or a super-admin (`staff_authority_required`),
  *   and only a member the caller strictly outranks (`insufficient_rank`; an unknown rank stays offered);
@@ -140,17 +140,15 @@ export function canRevokeRole(role: RoleDto): boolean {
 
 /**
  * What the "Member added" panel can say about a create. Go answers with the member (the caller can read it),
- * `{ id }` (it cannot: the id stands as the membership id and nothing is claimed about the identity), or 204
- * (nothing at all). `personExisted: null` is "not told".
+ * `{ id }` (it cannot: the id stands as the membership id) or 204 (nothing at all). Whoever the person is elsewhere,
+ * the typed password is this company's login (a login is (company, email), ADR 0079 amendment of 2026-12-09).
  */
 export function createUserOutcome(resp: CreateUserResponse | null): {
 	membershipId: string | null;
-	personExisted: boolean | null;
 } {
-	if (resp === null) return { membershipId: null, personExisted: null };
-	if ('person_existed' in resp)
-		return { membershipId: resp.membership_id, personExisted: resp.person_existed };
-	return { membershipId: resp.id, personExisted: null };
+	if (resp === null) return { membershipId: null };
+	if ('membership_id' in resp) return { membershipId: resp.membership_id };
+	return { membershipId: resp.id };
 }
 
 /** What the caller may do to a member, each already decided (permission, and Go-rule offer) by the pane. */
