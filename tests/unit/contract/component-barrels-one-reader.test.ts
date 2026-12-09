@@ -18,6 +18,10 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'ui:Breadcrumb': { file: 'ui/breadcrumb/breadcrumb.svelte', readers: [DEV] },
 	'form:FileDropZone': { file: 'form/FileDropZone.svelte', readers: [DEV] },
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
+	'data:EditableCell': {
+		file: 'data/EditableCell.svelte',
+		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
+	},
 	'data:WidgetGrid': { file: 'data/WidgetGrid.svelte', readers: ['src/lib/features/home/**', DEV] },
 	'data:MoneyCell': {
 		file: 'data/MoneyCell.svelte',
