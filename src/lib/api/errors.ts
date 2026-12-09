@@ -1,4 +1,3 @@
-import { z } from 'zod';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import type { components } from './generated/index.ts';
@@ -275,7 +274,7 @@ export function codeOnField(err: unknown, code: string, field: string): unknown 
 
 type ImportChunkRefusedProblem = components['schemas']['ImportChunkRefusedProblem'];
 /** The `results` member of Go's `ImportChunkRefusedProblem` (ErrorResponse + `results: BulkImportRowResult[]`). */
-const importRefusedResults = z.array(BulkImportRowResult);
+const importRefusedResults = BulkImportRowResult.array();
 
 /**
  * 422 `import_chunk_refused`: a bulk import commit chunk with at least one failing row, so nothing of it was
