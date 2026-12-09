@@ -21,21 +21,68 @@ function book(rows: unknown[][], bookType: BookType = 'xlsx'): ArrayBuffer {
 const text = (s: string): ArrayBuffer => new TextEncoder().encode(s).buffer as ArrayBuffer;
 
 describe('parseWorkbook', () => {
-	it.each<BookType>(['xlsx', 'biff8', 'csv'])('reads the same table from .%s', (bookType) => {
-		expect(
-			parseWorkbook(
-				book(
-					[
-						['First name', 'Email'],
-						['Meera', 'meera@x.in']
-					],
-					bookType
+	it.each<BookType>(['xlsx', 'biff8', 'biff2', 'csv'])(
+		'reads the same table from .%s',
+		(bookType) => {
+			expect(
+				parseWorkbook(
+					book(
+						[
+							['First name', 'Email'],
+							['Meera', 'meera@x.in']
+						],
+						bookType
+					)
 				)
-			)
-		).toEqual({
-			sheet: expect.any(String),
-			headers: ['First name', 'Email'],
-			rows: [['Meera', 'meera@x.in']]
+			).toEqual({
+				sheet: expect.any(String),
+				headers: ['First name', 'Email'],
+				rows: [['Meera', 'meera@x.in']],
+				rowNumbers: [2]
+			});
+		}
+	);
+
+	// row 1 blank, header on row 2, Meera on 3, row 4 blank, Arjun on 5: "row 5" is the row the person sees in Excel
+	const GAPPED = [
+		[],
+		['First name', 'Email'],
+		['Meera', 'meera@x.in'],
+		[],
+		['Arjun', 'arjun@x.in']
+	];
+	it.each<BookType>(['xlsx', 'biff8', 'csv'])(
+		'numbers each row as the sheet does, blank rows skipped (.%s)',
+		(bookType) => {
+			expect(parseWorkbook(book(GAPPED, bookType))).toMatchObject({
+				rows: [
+					['Meera', 'meera@x.in'],
+					['Arjun', 'arjun@x.in']
+				],
+				rowNumbers: [3, 5]
+			});
+		}
+	);
+
+	it('numbers a CSV file the same way', () => {
+		const table = parseWorkbook(
+			text('\r\nFirst name,Email\r\nMeera,meera@x.in\r\n,\r\nArjun,arjun@x.in\r\n')
+		);
+		expect(table).toMatchObject({ rowNumbers: [3, 5] });
+	});
+
+	it('numbers rows of a sheet whose data starts below row 1, past a formatted empty cell', () => {
+		const ws = utils.aoa_to_sheet([]);
+		utils.sheet_add_aoa(ws, [['Email'], ['a@x.in']], { origin: 'B3' });
+		ws.A1 = { t: 'z' }; // formatted, no value: not data
+		ws['!ref'] = 'A1:B1000';
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, ws, 'Team');
+		expect(parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer)).toEqual({
+			sheet: 'Team',
+			headers: ['Email'],
+			rows: [['a@x.in']],
+			rowNumbers: [4]
 		});
 	});
 
@@ -70,7 +117,7 @@ describe('parseWorkbook', () => {
 	});
 
 	it('reads a UTF-8 CSV with a BOM', () => {
-		const table = parseWorkbook(text('﻿First name,Email\r\nMeera,meera@x.in\r\n'));
+		const table = parseWorkbook(text('\uFEFFFirst name,Email\r\nMeera,meera@x.in\r\n'));
 		expect(table).toMatchObject({ headers: ['First name', 'Email'] });
 	});
 
@@ -111,12 +158,18 @@ describe('parseWorkbook', () => {
 		utils.book_append_sheet(wb, utils.aoa_to_sheet([['']]), 'Notes');
 		utils.book_append_sheet(wb, utils.aoa_to_sheet([['Email'], ['a@x.in']]), 'Team');
 		const table = parseWorkbook(write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer);
-		expect(table).toEqual({ sheet: 'Team', headers: ['Email'], rows: [['a@x.in']] });
+		expect(table).toEqual({
+			sheet: 'Team',
+			headers: ['Email'],
+			rows: [['a@x.in']],
+			rowNumbers: [2]
+		});
 	});
 });
 
 describe('readSpreadsheet', () => {
 	const FAIL = Symbol('fail');
+	const NEVER = Symbol('never');
 	interface Made {
 		url: string;
 		options?: WorkerOptions;
@@ -125,9 +178,9 @@ describe('readSpreadsheet', () => {
 	}
 	/**
 	 * A stand-in for the browser's Worker that answers what `answer` gives for the bytes (the real worker answers
-	 * `parseWorkbook`), or fails as a worker does when its script throws.
+	 * `parseWorkbook`), fails as a worker does when its script throws (FAIL), or never answers (NEVER).
 	 */
-	function stubWorker(answer: (bytes: ArrayBuffer) => unknown | typeof FAIL): Made[] {
+	function stubWorker(answer: (bytes: ArrayBuffer) => unknown): Made[] {
 		const made: Made[] = [];
 		vi.stubGlobal(
 			'Worker',
@@ -138,6 +191,7 @@ describe('readSpreadsheet', () => {
 				this.postMessage = (bytes: ArrayBuffer, transfer: unknown[]) => {
 					record.transfer = transfer;
 					const data = answer(bytes);
+					if (data === NEVER) return;
 					queueMicrotask(() =>
 						data === FAIL
 							? (this.onerror as (e: Pick<Event, 'preventDefault'>) => void)({
@@ -181,6 +235,16 @@ describe('readSpreadsheet', () => {
 		await expect(readSpreadsheet(file(text('Email\r\n')))).rejects.toMatchObject({
 			reason: 'unreadable'
 		});
+		expect(made[0].terminated).toBe(true);
+	});
+
+	it('an abandoned read ends the worker and rejects with the reason', async () => {
+		const made = stubWorker(() => NEVER);
+		const controller = new AbortController();
+		const read = readSpreadsheet(file(text('Email\r\n')), controller.signal);
+		await vi.waitFor(() => expect(made).toHaveLength(1));
+		controller.abort(new DOMException('picked another file', 'AbortError'));
+		await expect(read).rejects.toMatchObject({ name: 'AbortError' });
 		expect(made[0].terminated).toBe(true);
 	});
 

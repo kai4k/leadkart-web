@@ -32,12 +32,16 @@ describe('suggestColumns', () => {
 		});
 	});
 
+	it('a header that starts with the name beats one that only contains it', () => {
+		expect(suggestColumns(FIELDS, ['Manager email', 'Email address'])).toMatchObject({ email: 1 });
+	});
+
 	it('takes the first header that matches, and a header serves one field', () => {
 		expect(suggestColumns(FIELDS, ['Email', 'E-mail'])).toMatchObject({ email: 0 });
-		// "Family name surname" contains both of last_name's aliases; it is taken once
+		// "Surname of family" holds both names and starts with b's: b takes it, and a header serves one field
 		expect(
-			suggestColumns([field('a', 'Surname'), field('b', 'Family name')], ['Family name surname'])
-		).toEqual({ a: 0, b: null });
+			suggestColumns([field('a', 'Family'), field('b', 'Surname')], ['Surname of family'])
+		).toEqual({ a: null, b: 0 });
 	});
 
 	it('leaves a field without a header null, and never matches a header of punctuation', () => {

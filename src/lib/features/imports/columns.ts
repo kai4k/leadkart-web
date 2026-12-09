@@ -8,8 +8,8 @@ const normalise = (name: string) => name.toLowerCase().replace(/[^\p{L}\p{N}]/gu
 
 /**
  * Every field's column (its index in `headers`) or null. An exact label or alias match is taken first for every
- * field, then a header that contains one; each field takes the first free header that matches, and a header serves
- * one field.
+ * field, then a header that starts with one (`Email address` before `Manager email`), then a header that contains
+ * one; each field takes the first free header that matches, and a header serves one field.
  */
 export function suggestColumns(
 	fields: readonly ImportField[],
@@ -21,6 +21,7 @@ export function suggestColumns(
 	const taken = new Set<number>();
 	const passes = [
 		(name: string, want: string) => name === want,
+		(name: string, want: string) => name.startsWith(want),
 		(name: string, want: string) => name.includes(want)
 	];
 	for (const matches of passes) {

@@ -16,7 +16,12 @@ export class ReadFileError extends Error {
 	}
 }
 
-export async function readSpreadsheet(file: File): Promise<SourceTable> {
+/**
+ * The table in `file`. `signal` abandons the read (the person picked another file or left): the worker ends and the
+ * promise rejects with the signal's reason.
+ */
+export async function readSpreadsheet(file: File, signal?: AbortSignal): Promise<SourceTable> {
+	signal?.throwIfAborted();
 	if (file.size > MAX_FILE_BYTES) throw new ReadFileError('unreadable');
 	let bytes: ArrayBuffer;
 	try {
@@ -24,9 +29,13 @@ export async function readSpreadsheet(file: File): Promise<SourceTable> {
 	} catch {
 		throw new ReadFileError('unreadable'); // the file went away or the browser may not read it
 	}
+	signal?.throwIfAborted(); // abandoned while the bytes were read
 	const worker = new Worker(new URL('./read-sheet.worker.ts', import.meta.url), { type: 'module' });
+	let abandon: (() => void) | undefined;
 	try {
 		return await new Promise<SourceTable>((resolve, reject) => {
+			abandon = () => reject(signal?.reason);
+			signal?.addEventListener('abort', abandon, { once: true });
 			worker.onmessage = ({ data }: MessageEvent<SourceTable | ReadFailure>) =>
 				typeof data === 'string' ? reject(new ReadFileError(data)) : resolve(data);
 			worker.onerror = (event) => {
@@ -37,6 +46,7 @@ export async function readSpreadsheet(file: File): Promise<SourceTable> {
 			worker.postMessage(bytes, [bytes]);
 		});
 	} finally {
+		if (abandon) signal?.removeEventListener('abort', abandon);
 		worker.terminate();
 	}
 }

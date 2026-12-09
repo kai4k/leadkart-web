@@ -19,6 +19,8 @@ export interface SourceTable {
 	headers: string[];
 	/** Every row padded to `headers.length`; cells trimmed; blank rows dropped. */
 	rows: string[][];
+	/** Parallel to `rows`: each row's number in the sheet as Excel shows it (1-based, the header row counted). */
+	rowNumbers: number[];
 }
 
 /** Why a file gave no table: not a spreadsheet, nothing in it, or more rows than one import takes. */
