@@ -812,7 +812,11 @@ describe('the bulk import codes speak English', () => {
 			'import_chunk_too_large',
 			'Part of the file is too large to send at once. Split it into smaller files and try again.'
 		],
-		[400, 'import_command_id_required', 'This import step could not be confirmed. Try it again.']
+		[
+			400,
+			'import_command_id_required',
+			'This import step could not be confirmed. Re-check the remaining rows and continue.'
+		]
 	])('%i %s', (status, code, copy) => {
 		const err = ApiError.fromResponse(res(status), { error: code });
 		expect(err.message).toBe(copy);

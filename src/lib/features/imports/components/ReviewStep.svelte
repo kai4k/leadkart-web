@@ -1,0 +1,187 @@
+<script lang="ts" generics="Row">
+	/**
+	 * Review: every row of the file with Go's verdict (a dry run: nothing is written). A row that needs a fix is edited
+	 * in place (each value is an `EditableCell`) and checked again at once; a row can be left out and put back.
+	 * Approve commits the ready rows, and waits while a check runs (its verdicts may still change what is ready). The
+	 * table is the step's one scrolling region: it fills what the sheet leaves it.
+	 */
+	import { describeError } from '#lib/api/errors.ts';
+	import { StatusChips, type DataTableColumn } from '#lib/components/data/index.ts';
+	import { DataTable } from '#lib/components/data/data-table/index.ts';
+	import EditableCell from '#lib/components/data/EditableCell.svelte';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import { TagInput, TextField } from '#lib/components/form/index.ts';
+	import { Alert, Button, EmptyState, Progress, StatusPill } from '#lib/components/ui/index.ts';
+	import type { Checker } from '../checker.svelte.ts';
+	import type { ImportDraft } from '../draft.svelte.ts';
+	import {
+		countText,
+		ofText,
+		REVIEW_STATUS,
+		reviewRows,
+		reviewSummary,
+		tags,
+		type ReviewRow
+	} from '../view-models.ts';
+
+	type Props = {
+		draft: ImportDraft<Row>;
+		checker: Checker;
+		/** Checks every row again (after a dry run failed). */
+		onCheck: () => void;
+		onApprove: () => void;
+		onCancel: () => void;
+	};
+	let { draft, checker, onCheck, onApprove, onCancel }: Props = $props();
+
+	type Filter = 'ready' | 'fix';
+	let filter = $state<Filter | null>(null);
+
+	const fields = $derived(Object.fromEntries(draft.kind.fields.map((f) => [f.key, f])));
+	const rows = $derived(reviewRows(draft));
+	const shown = $derived(filter === null ? rows : rows.filter((row) => row.status === filter));
+	const progress = $derived(checker.progress);
+	const checking = $derived(checker.busy && progress.done < progress.total);
+	const ready = $derived(draft.counts.ready);
+
+	const columns: DataTableColumn<ReviewRow>[] = $derived([
+		{ id: 'row', header: 'Row', accessor: (row) => row.rowLabel, class: 'w-24 whitespace-nowrap' },
+		...draft.kind.fields.map((field) => ({
+			id: field.key,
+			header: field.label,
+			accessor: (row: ReviewRow) => row.values[field.key],
+			cell: valueCell
+		})),
+		{
+			id: 'result',
+			header: 'Result',
+			accessor: (row) => REVIEW_STATUS[row.status].label,
+			cell: resultCell
+		}
+	]);
+
+	function edit(row: ReviewRow, field: string, value: string): void {
+		draft.edit(row.index, field, value);
+		checker.recheck(row.index);
+	}
+	function leaveOut(row: ReviewRow, on: boolean): void {
+		draft.exclude(row.index, on);
+		// a row put back that was never checked, or a row whose repeat was the one left out, waits for Go
+		if (draft.rows.some((r) => r.verdict.state === 'unchecked' && !r.excluded)) {
+			checker.recheck(row.index);
+		}
+	}
+</script>
+
+{#snippet valueCell(row: ReviewRow, key: string)}
+	{@const field = fields[key]}
+	{#if field}
+		<EditableCell
+			label="Edit {field.label.toLowerCase()}, {row.rowLabel.toLowerCase()}"
+			value={row.values[key] ?? ''}
+			error={row.fieldErrors[key]}
+			disabled={row.status === 'created'}
+			onSave={(value) => edit(row, key, value)}
+		>
+			{#snippet editor({ value, set })}
+				{#if field.editor === 'tags'}
+					<TagInput
+						label={field.label}
+						bind:value={() => tags.of(value), (list) => set(tags.text(list))}
+					/>
+				{:else}
+					<TextField
+						type={field.editor === 'email' ? 'email' : 'text'}
+						label={field.label}
+						bind:value={() => value, set}
+					/>
+				{/if}
+			{/snippet}
+		</EditableCell>
+	{/if}
+{/snippet}
+
+{#snippet resultCell(row: ReviewRow)}
+	{@const status = REVIEW_STATUS[row.status]}
+	<div class="stack stack-tight">
+		<StatusPill value={status.label} options={[{ value: status.label, ...status }]} />
+		{#if row.error}<p class="body-sm text-destructive">{row.error}</p>{/if}
+	</div>
+{/snippet}
+
+{#snippet rowActions(row: ReviewRow)}
+	{#if row.status !== 'created'}
+		{@const excluded = row.status === 'excluded'}
+		<Button
+			variant="ghost"
+			size="sm"
+			aria-label="{excluded ? 'Put back' : 'Leave out'} {row.rowLabel.toLowerCase()}"
+			onclick={() => leaveOut(row, !excluded)}
+		>
+			{excluded ? 'Put back' : 'Leave out'}
+		</Button>
+	{/if}
+{/snippet}
+
+{#snippet empty()}
+	<EmptyState title="No rows here" />
+{/snippet}
+
+<div class="flex min-h-0 flex-1 flex-col gap-(--space-fit-sm)">
+	<div class="flex shrink-0 flex-wrap items-center justify-between gap-(--space-fit-sm)">
+		<p class="body-sm text-muted-foreground tabular-nums" aria-live="polite">
+			{reviewSummary(draft.counts)}
+		</p>
+		<StatusChips
+			label="Show rows"
+			options={[
+				{ value: 'ready', label: 'Ready', count: draft.counts.ready },
+				{ value: 'fix', label: 'Needs a fix', count: draft.counts.fix }
+			]}
+			value={filter}
+			onChange={(next) => (filter = next === 'ready' || next === 'fix' ? next : null)}
+		/>
+	</div>
+
+	{#if checking}
+		<Progress
+			variant="meter"
+			class="shrink-0"
+			label="Checking rows…"
+			valueLabel={ofText(progress.done, progress.total)}
+			value={progress.done}
+			max={progress.total}
+		/>
+	{/if}
+	{#if checker.failure && !checker.busy}
+		<Alert variant="tray" tone="danger" class="shrink-0">
+			<div class="flex flex-wrap items-center justify-between gap-(--space-fit-sm)">
+				<p>{describeError(checker.failure)}</p>
+				<Button variant="secondary" size="sm" onclick={onCheck}>Check rows</Button>
+			</div>
+		</Alert>
+	{/if}
+
+	<!-- the size container hands the table the room left: its own scroller is the step's only one -->
+	<div class="[container-type:size] min-h-0 flex-1 [--data-table-max-height:100cqh]">
+		<DataTable
+			{columns}
+			data={shown}
+			getRowId={(row) => String(row.index)}
+			noun="rows"
+			caption="Rows of {draft.fileName}"
+			{rowActions}
+			{empty}
+		/>
+	</div>
+
+	<ActionFooter>
+		<Button variant="ghost" onclick={onCancel}>Cancel import</Button>
+		{#if draft.counts.created === 0}
+			<Button variant="secondary" onclick={draft.back}>Back</Button>
+		{/if}
+		<Button disabled={checker.busy || ready === 0} onclick={onApprove}>
+			Approve {countText(ready)}
+		</Button>
+	</ActionFooter>
+</div>

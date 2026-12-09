@@ -10,7 +10,8 @@ export interface DataTableColumn<T> {
 	header: string;
 	/** The displayed value when there is no `cell` snippet, and the sort value unless `sortValue` is given. */
 	accessor?: (row: T) => string | number | null | undefined;
-	cell?: Snippet<[T]>;
+	/** Renders the cell; it is handed the row and the column's `id` (one snippet can serve columns built from a list). */
+	cell?: Snippet<[row: T, columnId: string]>;
 	/**
 	 * Client sorting sorts by `sortValue ?? accessor` (a sortable column with neither is not sortable);
 	 * server sorting only emits `onChange`.

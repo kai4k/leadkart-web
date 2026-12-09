@@ -506,7 +506,7 @@
 			"staff_email": "This email address belongs to LeadKart staff and cannot be added to a company. Use a different email.",
 			"import_rate_limited": "Too many import steps at once. Wait a moment, then continue.",
 			"import_chunk_too_large": "Part of the file is too large to send at once. Split it into smaller files and try again.",
-			"import_command_id_required": "This import step could not be confirmed. Try it again.",
+			"import_command_id_required": "This import step could not be confirmed. Re-check the remaining rows and continue.",
 			"import_conflict": "The team changed while importing. Re-check the remaining rows.",
 			"person_not_found": "This person is no longer available.",
 			"user_not_found": "This member is no longer available to you.",

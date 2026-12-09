@@ -354,7 +354,7 @@
 
 {#snippet content(col: DataTableColumn<T>, row: T)}
 	{#if col.cell}
-		{@render col.cell(row)}
+		{@render col.cell(row, col.id)}
 	{:else}
 		{display(col, row)}
 	{/if}

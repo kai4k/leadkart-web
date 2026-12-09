@@ -16,7 +16,10 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'ui:Accordion': { file: 'ui/accordion/accordion.svelte', readers: [DEV] },
 	'ui:AvatarGroup': { file: 'ui/avatar/avatar-group.svelte', readers: [DEV] },
 	'ui:Breadcrumb': { file: 'ui/breadcrumb/breadcrumb.svelte', readers: [DEV] },
-	'form:FileDropZone': { file: 'form/FileDropZone.svelte', readers: [DEV] },
+	'form:FileDropZone': {
+		file: 'form/FileDropZone.svelte',
+		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Upload step
+	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	'data:EditableCell': {
 		file: 'data/EditableCell.svelte',

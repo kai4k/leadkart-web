@@ -4,7 +4,16 @@
  */
 import { formatDateTime } from '#lib/utils/format.ts';
 import { toCsv } from '#lib/utils/csv.ts';
-import type { DraftRow, ImportKind, ImportLogEntry, RowVerdict, SourceTable } from './types.ts';
+import type {
+	DraftRow,
+	ImportKind,
+	ImportLogEntry,
+	ReadFailure,
+	RowVerdict,
+	SourceTable,
+	ValueSet
+} from './types.ts';
+import { distinctValues, valueKey } from './values.ts';
 
 /** The part of a draft the view models read. */
 export interface DraftView<Row> {
@@ -60,7 +69,19 @@ export interface ReviewRow {
 	status: ReviewStatus;
 	/** The first error, as a sentence; empty unless the row needs a fix. */
 	error: string;
+	/** Each field's first error, as a sentence (the cell it marks); none unless the row needs a fix. */
+	fieldErrors: Record<string, string>;
 	warnings: string[];
+}
+
+/** The first error of each field of a row that needs a fix. */
+function fieldErrorsOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<string, string> {
+	if (verdict.state !== 'fix') return {};
+	const errors: Record<string, string> = {};
+	for (const [field, codes] of Object.entries(verdict.errors)) {
+		if (codes[0]) errors[field] = errorCopy(kind, field, codes[0]);
+	}
+	return errors;
 }
 
 export function reviewRows<Row>(draft: DraftView<Row>): ReviewRow[] {
@@ -68,15 +89,101 @@ export function reviewRows<Row>(draft: DraftView<Row>): ReviewRow[] {
 		const { verdict } = row;
 		const status: ReviewStatus =
 			row.excluded && verdict.state !== 'created' ? 'excluded' : verdict.state;
+		const fix = status === 'fix';
 		return {
 			index: row.index,
 			rowLabel: `Row ${rowNumber(draft, row)}`,
 			values: row.values,
 			status,
-			error: status === 'fix' ? rowErrorText(draft.kind, verdict) : '',
+			error: fix ? rowErrorText(draft.kind, verdict) : '',
+			fieldErrors: fix ? fieldErrorsOf(draft.kind, verdict) : {},
 			warnings: 'warnings' in verdict ? verdict.warnings : []
 		};
 	});
+}
+
+/** How each Review status reads in the Result column. */
+export const REVIEW_STATUS: Record<
+	ReviewStatus,
+	{ label: string; variant: 'neutral' | 'info' | 'success' | 'danger' }
+> = {
+	unchecked: { label: 'Checking', variant: 'info' },
+	ready: { label: 'Ready', variant: 'success' },
+	fix: { label: 'Needs a fix', variant: 'danger' },
+	created: { label: 'Imported', variant: 'success' },
+	excluded: { label: 'Left out', variant: 'neutral' }
+};
+
+const count = new Intl.NumberFormat('en-IN');
+
+/** A count as the wizard writes it: "2,400". */
+export function countText(n: number): string {
+	return count.format(n);
+}
+
+/** A tags field's text ("MR, Area Manager") as its tags, and back. */
+export const tags = {
+	of: (text: string): string[] =>
+		text
+			.split(/[,;]/)
+			.map((tag) => tag.trim())
+			.filter(Boolean),
+	text: (list: readonly string[]): string => list.join(', ')
+};
+
+/** "1 row", "2,400 rows". */
+function rowsText(n: number): string {
+	return `${count.format(n)} ${n === 1 ? 'row' : 'rows'}`;
+}
+
+/** The Review toolbar: "2,400 rows · 2,390 ready · 10 need a fix". */
+export function reviewSummary(counts: { all: number; ready: number; fix: number }): string {
+	const fix = `${count.format(counts.fix)} ${counts.fix === 1 ? 'needs' : 'need'} a fix`;
+	return `${rowsText(counts.all)} · ${count.format(counts.ready)} ready · ${fix}`;
+}
+
+/** "1,000 of 2,400": the part of a whole done so far. */
+export function ofText(done: number, total: number): string {
+	return `${count.format(done)} of ${count.format(total)}`;
+}
+
+/** Why a file gave no table, as the Upload step says it. */
+export const READ_FAILURE_COPY: Record<ReadFailure, string> = {
+	unreadable: 'This file could not be read. Save it as .xlsx or .csv and try again.',
+	empty: 'The file has no rows.',
+	too_many_rows: 'This file has more than 20,000 rows. Split it into smaller files.'
+};
+
+/** "The import stopped at chunk 3: <reason>. Rows before it were imported." */
+export function stoppedText(chunk: number, reason: string): string {
+	const sentence = /[.!?]$/.test(reason) ? reason : `${reason}.`;
+	return `The import stopped at chunk ${count.format(chunk)}: ${sentence} Rows before it were imported.`;
+}
+
+/** The file of rows not imported: the picked file's name without its extension, then `-not-imported.csv`. */
+export function notImportedFileName(fileName: string): string {
+	return `${fileName.replace(/\.[^.]*$/, '') || 'import'}-not-imported.csv`;
+}
+
+/**
+ * The distinct values of one value set in the file (the cells under its field's column, cut by `split`, without the
+ * values `skip` leaves out), each with how many rows carry it and the target it maps to now.
+ */
+export function valueRows<Row>(
+	draft: DraftView<Row> & {
+		readonly columns: Readonly<Record<string, number | null>>;
+		readonly maps: Readonly<Record<string, Readonly<Record<string, string>>>>;
+	},
+	set: ValueSet
+): Array<{ value: string; key: string; rows: string; target: string }> {
+	const column = draft.columns[set.column];
+	if (column == null || !draft.table) return [];
+	return distinctValues(draft.table.rows, column, set.split)
+		.filter(({ value }) => !set.skip?.(value))
+		.map(({ value, count: n }) => {
+			const key = valueKey(value);
+			return { value, key, rows: rowsText(n), target: draft.maps[set.key]?.[key] ?? '' };
+		});
 }
 
 /**

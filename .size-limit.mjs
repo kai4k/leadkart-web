@@ -69,10 +69,12 @@ const LIMITS = {
 	people: '10 kB', // 6.18 (was 5 at 4.13: its own staff queue of email-change requests and the staff gateway calls)
 	settings: '25 kB', // 20.98 (was 20: the company profile sections and its own contract left the shared chunks)
 	auth: '10 kB', // 7.18 (was 15 at 10.43: the email-link pages are gone, account recovery is admin-managed)
-	// the bulk import wizard's own lazy chunks (an area of its own: `plan()`), new 2026-12-09 (Plan 2 Task 8): 0.41, the
-	// file reader's main-thread client alone, measured with a probe route reaching it (no route reaches it yet, so the
-	// area is empty and unbudgeted until the wizard lands). The wizard (Plan 2 Task 11) re-measures it and sets it with why
-	imports: '5 kB'
+	// the bulk import wizard's own lazy chunks (an area of its own: `plan()`). First real measurement 2026-12-09 (Plan 2
+	// Task 11, NODE_ENV=production): 14.42, the wizard itself (its five steps, the past imports table, EditableCell and
+	// FileDropZone by file, the draft, dry-run checker, chunk runner and reader client), measured with a probe route that
+	// loads `imports/app.ts` lazily as Task 12's pages will; no route reaches it yet, so the area stays empty and
+	// unbudgeted until Task 12 mounts it. Task 8's 5 kB was a placeholder over the reader client alone (0.41)
+	imports: '15 kB'
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
