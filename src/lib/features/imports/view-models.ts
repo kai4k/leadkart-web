@@ -33,8 +33,6 @@ const SHARED_COPY: Record<string, (label: string) => string> = {
 const UNKNOWN_CODE_COPY = 'This row cannot be imported.';
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';
-/** Go's warning on a created row: the person already had an account with another company and joined this one. */
-const JOINED_WARNING = 'person_existed';
 
 /** One error code of `field` as a sentence: the kind's own copy, the shared copy, or a generic line. */
 function errorCopy<Row>(kind: ImportKind<Row>, field: string, code: string): string {
@@ -192,8 +190,7 @@ export function valueRows(
 }
 
 /**
- * The Done counts: created, joined (created, the person already had an account elsewhere), left out by the person,
- * and the rest (not imported); they add up to every row. While a run is stopped, `refused` are the rows of the chunk
+ * The Done counts: created, left out by the person, and the rest (not imported); they add up to every row. While a run is stopped, `refused` are the rows of the chunk
  * that stopped it: only they count as not imported (the rows not sent yet go on after the re-check).
  */
 export function doneSummary<Row>(
@@ -201,16 +198,13 @@ export function doneSummary<Row>(
 	refused?: readonly number[]
 ): {
 	created: number;
-	joined: number;
 	skipped: number;
 	failed: number;
 } {
-	const summary = { created: 0, joined: 0, skipped: 0, failed: 0 };
+	const summary = { created: 0, skipped: 0, failed: 0 };
 	for (const row of draft.rows) {
-		if (row.verdict.state === 'created') {
-			if (row.verdict.warnings.includes(JOINED_WARNING)) summary.joined++;
-			else summary.created++;
-		} else if (row.excluded) summary.skipped++;
+		if (row.verdict.state === 'created') summary.created++;
+		else if (row.excluded) summary.skipped++;
 		else summary.failed++;
 	}
 	if (refused) summary.failed = refused.length;

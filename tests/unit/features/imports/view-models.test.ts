@@ -94,18 +94,18 @@ describe('reviewRows', () => {
 });
 
 describe('doneSummary', () => {
-	it('counts created, joined from another company, left out and not imported', async () => {
+	it('counts created, left out and not imported', async () => {
 		const { draft } = await reviewing();
 		const id = crypto.randomUUID();
 		draft.setVerdicts(
 			new Map([
 				[0, { state: 'created', id, warnings: [] }],
-				[1, { state: 'created', id, warnings: ['person_existed'] }],
+				[1, { state: 'created', id, warnings: [] }],
 				[3, { state: 'fix', errors: { name: ['invalid'] } }]
 			])
 		);
 		draft.exclude(2, true);
-		expect(doneSummary(draft)).toEqual({ created: 1, joined: 1, skipped: 1, failed: 1 });
+		expect(doneSummary(draft)).toEqual({ created: 2, skipped: 1, failed: 1 });
 	});
 });
 

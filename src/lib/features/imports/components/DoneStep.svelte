@@ -1,15 +1,15 @@
 <script lang="ts" generics="Row">
 	/**
-	 * Done: the commit, chunk after chunk, then what it did (created, joined from another company, left out, not
-	 * imported). A stopped import (a chunk Go refused or answered with a failure) says at which chunk and why, and goes
-	 * on only through a re-check; a lost connection offers the same chunk again. The rows not imported download as a
+	 * Done: the commit, chunk after chunk, then what it did (created, left out, not imported). A stopped import (a chunk
+	 * Go refused or answered with a failure) says at which chunk and why, and goes on only through a re-check; a lost
+	 * connection offers the same chunk again. The rows not imported download as a
 	 * CSV to fix and import again; the page's own links follow.
 	 */
 	import type { Snippet } from 'svelte';
 	import { describeError } from '#lib/api/errors.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Alert, Button, Progress, StatCard } from '#lib/components/ui/index.ts';
-	import { Ban, UserCheck, UserPlus, XCircle } from '#lib/icons/index.ts';
+	import { Ban, UserPlus, XCircle } from '#lib/icons/index.ts';
 	import { saveFile } from '#lib/utils/save-file.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
@@ -39,7 +39,6 @@
 	const chunk = $derived(runner.sent.chunks + 1);
 	const cards = $derived([
 		{ label: 'Created', value: summary.created, icon: UserPlus },
-		{ label: 'Joined from another company', value: summary.joined, icon: UserCheck },
 		{ label: 'Left out', value: summary.skipped, icon: Ban },
 		{ label: 'Not imported', value: summary.failed, icon: XCircle }
 	]);
@@ -71,7 +70,7 @@
 			{:else if runner.state === 'offline'}
 				<Alert variant="tray" tone="warning">Connection lost while importing.</Alert>
 			{/if}
-			<div class="grid gap-(--space-fit-sm) sm:grid-cols-2 xl:grid-cols-4">
+			<div class="grid gap-(--space-fit-sm) sm:grid-cols-3">
 				{#each cards as card (card.label)}
 					<StatCard
 						label={card.label}
