@@ -162,12 +162,16 @@ describe('the book handover dialog', () => {
 	it('is asked for once the page is idle on a book, and not on a plain list', () => {
 		const idle = vi.fn();
 		vi.stubGlobal('requestIdleCallback', idle);
+		vi.stubGlobal('cancelIdleCallback', vi.fn());
 		render('all');
 		expect(idle).not.toHaveBeenCalled();
 		unmount(component!);
 		nav.page.url = new URL(`http://localhost/leads/all?handover=${BOOK}`);
 		render('all');
 		expect(idle).toHaveBeenCalledTimes(1);
+		// unmount while the stubs hold: the pending idle preload is cancelled on teardown
+		unmount(component!);
+		component = undefined;
 		vi.unstubAllGlobals();
 	});
 });

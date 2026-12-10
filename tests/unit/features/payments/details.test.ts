@@ -392,10 +392,14 @@ describe('an invoice that is owed', () => {
 		it("asks for the credit sheet's chunk once the page is idle, and shows nothing until it is opened", () => {
 			const idle = vi.fn();
 			vi.stubGlobal('requestIdleCallback', idle);
+			vi.stubGlobal('cancelIdleCallback', vi.fn());
 			held.account = fakeCustomerAccount({ state: 'ok', customer_name: 'Sharma Medicos' });
 			render(DueDetail);
 			expect(idle).toHaveBeenCalledTimes(1);
 			expect(text()).not.toContain('Credit for Sharma Medicos');
+			// unmount while the stubs hold: the pending idle preload is cancelled on teardown
+			unmount(component!);
+			component = undefined;
 			vi.unstubAllGlobals();
 		});
 
