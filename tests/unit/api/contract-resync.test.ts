@@ -96,9 +96,9 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go feat/per-company-login 42c339e (T15 fix round 1: lockout per login, owner (b), write_conflict, §5q)', () => {
+	it('SOURCE.json records leadkart-go feat/per-company-login eb10205 (T15 fix round 2: a sign-in counts only when no login accepts it; email_taken at request creation, §5q)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(pin.branch).toBe('feat/per-company-login');
-		expect(pin.commit.startsWith('42c339e')).toBe(true);
+		expect(pin.commit.startsWith('eb10205')).toBe(true);
 	});
 });

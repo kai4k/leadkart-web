@@ -506,7 +506,7 @@
 			"person_not_found": "This person is no longer available.",
 			"user_not_found": "This member is no longer available to you.",
 			"user_inactive": "This member is no longer active. Reactivate them first.",
-			"email_taken": "That email address is already in use.",
+			"email_taken": "That email address is already in use, in this company or another. Use a different email.",
 			"write_conflict": "Someone else changed this at the same moment. Try again.",
 			"email_same": "That is already the sign-in email. Enter a different one.",
 			"email_change_pending": "An email-change request of yours is already waiting in another company. Wait for its decision, or withdraw it there.",

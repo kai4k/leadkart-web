@@ -390,7 +390,7 @@ describe('ChangeEmailDialog', () => {
 
 	// owner (b), 2026-12-10: an address current in another company is refused; a move that met another write is retryable
 	it.each([
-		['email_taken', 'That email address is already in use.'],
+		['email_taken', 'That email address is already in use, in this company or another.'],
 		['write_conflict', 'Someone else changed this at the same moment. Try again.']
 	])("409 %s is said in the dialog, never Go's text", async (code, line) => {
 		const mutation = {

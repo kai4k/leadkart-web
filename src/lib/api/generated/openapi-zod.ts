@@ -1316,8 +1316,9 @@ account, unknown email, locked account) answers this the same way.
 				description: `&#x60;invalid_credentials&#x60;: a password that matches the login of none of the person&#x27;s
 current memberships, an unknown or malformed email, a person with no usable
 membership, all in the same shape. The lockout is per login (ADR 0079 amendment fix
-round 1): a wrong password counts once against each current login it was tried on, and
-a sign-in or an admin reset in one company never clears another&#x27;s. The body carries
+rounds 1 and 2): an attempt counts only when no current login accepts the password, and
+then once against each current login it was tried on; a sign-in or an admin reset in one
+company never clears another&#x27;s, and never counts against it. The body carries
 &#x60;attempts_left&#x60;: how many more wrong passwords may be tried before the sign-in pauses
 (&#x60;423&#x60;), the fewest left among the logins tried, counted from the attempt just refused
 (&#x60;9&#x60; after the first of ten). It is present for EVERY address, with the same countdown (a
@@ -5981,7 +5982,8 @@ in their inbox (category &#x60;approval_requested&#x60;).
 Limited per ACTING person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): &#x60;429&#x60;
 with &#x60;Retry-After&#x60;. The whole request is validated (reason, same address) before the address
 is looked up, so an invalid request never answers &#x60;email_taken&#x60;. The new address must be
-free (409 &#x60;email_taken&#x60;) and differ from the current one (422 &#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
+free (409 &#x60;email_taken&#x60;: a member of this company, or a person current, Active or switched off,
+in any company; ADR 0079 amendment fix round 2) and differ from the current one (422 &#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
 superseded (cancelled with &#x60;cancel_cause: superseded&#x60;); one in another company answers 409
 &#x60;email_change_pending&#x60;. &#x60;reason&#x60; is 1 to 500 characters (422 &#x60;email_change_request_invalid&#x60;
 with &#x60;errors.reason&#x60;; control and invisible characters are refused with
