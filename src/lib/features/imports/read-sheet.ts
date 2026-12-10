@@ -123,7 +123,12 @@ function valueOf(cell: CellObject | undefined, date1904: boolean): string {
 	if (!cell || cell.v === undefined || cell.v === null || cell.t === 'e' || cell.t === 'z')
 		return '';
 	if (cell.t === 'b') return cell.v ? 'TRUE' : 'FALSE';
-	if (cell.t === 'd' && cell.v instanceof Date) return cell.v.toISOString().slice(0, 10);
+	// SheetJS gives a date cell as the day's UTC midnight: its day is read in UTC (the local day is a day early west of
+	// Greenwich)
+	if (cell.t === 'd' && cell.v instanceof Date) {
+		const day = cell.v;
+		return `${pad(day.getUTCFullYear(), 4)}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`;
+	}
 	if (cell.t === 'n' && typeof cell.v === 'number') {
 		if (cell.z && isDateFormat(String(cell.z))) {
 			const date = SSF.parse_date_code(cell.v, { date1904 });

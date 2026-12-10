@@ -5,7 +5,20 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { utils, write, type BookType } from 'xlsx';
+import type * as XLSX from 'xlsx';
+import { utils, write, type BookType, type ParsingOptions } from 'xlsx';
+
+// a reader that hands over date cells (`t: 'd'`, a Date) rather than serials, when a test asks for one: the real
+// SheetJS reading with `cellDates`, as another build or format may give them
+const dated = vi.hoisted(() => ({ on: false }));
+vi.mock('xlsx', async (importOriginal) => {
+	const real = await importOriginal<typeof XLSX>();
+	return {
+		...real,
+		read: (data: unknown, opts?: ParsingOptions) =>
+			real.read(data, dated.on ? { ...opts, cellDates: true } : opts)
+	};
+});
 import { MAX_FILE_BYTES, MAX_FILE_ROWS, type CellReading } from '#lib/features/imports/types.ts';
 import { parseWorkbook } from '#lib/features/imports/read-sheet.ts';
 import { readSpreadsheet, ReadFileError } from '#lib/features/imports/read-file.ts';
@@ -213,6 +226,23 @@ describe("parseWorkbook, cells read as values (the workbook kinds: the CLI's rea
 			'Mumbai'
 		]);
 	});
+
+	// SheetJS gives a date cell as a Date at UTC midnight of the day: the day is read in UTC (never `toISOString`, and
+	// never the local day, which is the day before west of Greenwich)
+	it.each(['Asia/Kolkata', 'America/New_York', 'UTC'])(
+		'a date cell reads its own day in %s',
+		(zone) => {
+			const tz = process.env.TZ;
+			process.env.TZ = zone;
+			dated.on = true;
+			try {
+				expect(rowOf(formatted([{ v: 46022, z: 'dd/mm/yyyy' }]))).toEqual(['2025-12-31']);
+			} finally {
+				dated.on = false;
+				process.env.TZ = tz;
+			}
+		}
+	);
 
 	it('a TRUE/FALSE cell reads TRUE or FALSE; an error value reads empty', () => {
 		expect(
