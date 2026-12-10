@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { MissingFieldGap } from './MissingFieldGap';
 
 export const ProductDto = /*#__PURE__*/ z
 	.object({
@@ -12,10 +13,16 @@ export const ProductDto = /*#__PURE__*/ z
 		tenant_id: z.string().uuid(),
 		sku: z.string().min(1).max(64),
 		name: z.string().min(1).max(200),
-		dosage_form: z.string().min(1).max(50),
-		pack_size: z.string().min(1).max(100),
-		hsn_code: z.string().min(4).max(10),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
+		dosage_form: z.union([z.string(), z.null()]),
+		pack_size: z.union([z.string(), z.null()]),
+		hsn_code: z.union([z.string(), z.null()]),
+		gst_rate_bps: z.union([
+			z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
+			z.null()
+		]),
+		own_brand: z.union([z.boolean(), z.null()]),
+		missing_fields: z.array(MissingFieldGap),
+		incomplete: z.boolean(),
 		manufacturer: z.string().max(200).optional(),
 		is_active: z.boolean(),
 		created_at: z.string().datetime({ offset: true }),
@@ -28,7 +35,7 @@ export const ProductDto = /*#__PURE__*/ z
 		stock_available: z.number().int().gte(0),
 		stock_unsellable: z.number().int().gte(0),
 		stock_quarantined: z.number().int().gte(0),
-		gst_rate_id: z.string().uuid().optional(),
+		gst_rate_id: z.union([z.string(), z.null()]),
 		gst_rate_label: z.string().optional(),
 		default_sale_rate_paise: z.number().int().gte(0),
 		generic_name: z.string().optional(),

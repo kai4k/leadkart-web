@@ -5,12 +5,13 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { MissingFieldGap } from './MissingFieldGap';
 
 export const PurchaseSupplier = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
 		name: z.string(),
-		kind: z.enum(['manufacturer', 'packing', 'other']),
+		kind: z.enum(['manufacturer', 'packing', 'supplier', 'other']),
 		gstin: z.string().optional(),
 		pan: z.string().optional(),
 		state_code: z.string(),
@@ -22,6 +23,8 @@ export const PurchaseSupplier = /*#__PURE__*/ z
 		msme_category: z.enum(['', 'micro', 'small', 'medium']).optional(),
 		drug_licence: z.string().optional(),
 		mfg_licence: z.string().optional(),
+		missing_fields: z.array(MissingFieldGap),
+		incomplete: z.boolean(),
 		is_active: z.boolean(),
 		outstanding_paise: z.number().int().optional(),
 		on_account_paise: z.number().int().optional(),

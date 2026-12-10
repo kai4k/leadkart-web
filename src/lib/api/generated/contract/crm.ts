@@ -6,6 +6,7 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { MissingFieldGap } from './schema/MissingFieldGap';
 export { GstStateCode } from './schema/GstStateCode';
 export { CreateLeadRequest } from './schema/CreateLeadRequest';
 export { CreateLeadResponse } from './schema/CreateLeadResponse';

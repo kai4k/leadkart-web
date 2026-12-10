@@ -9,7 +9,8 @@ import { z } from 'zod';
 export const PaymentDto = /*#__PURE__*/ z
 	.object({
 		id: z.string().uuid(),
-		order_id: z.string().uuid(),
+		order_id: z.string().uuid().optional(),
+		opening_receivable_id: z.string().uuid().optional(),
 		kind: z.enum(['token', 'full', 'refund', 'cheque_return']),
 		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
 		amount_paise: z.number().int(),

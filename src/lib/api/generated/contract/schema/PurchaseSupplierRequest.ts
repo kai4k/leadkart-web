@@ -9,7 +9,7 @@ import { z } from 'zod';
 export const PurchaseSupplierRequest = /*#__PURE__*/ z
 	.object({
 		name: z.string().max(200),
-		kind: z.enum(['manufacturer', 'packing', 'other']),
+		kind: z.enum(['manufacturer', 'packing', 'supplier', 'other']),
 		gstin: z.string().min(15).max(15),
 		pan: z.string().min(10).max(10),
 		state_code: z.string().min(2).max(2),

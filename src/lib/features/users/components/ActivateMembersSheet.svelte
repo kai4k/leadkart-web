@@ -88,10 +88,7 @@
 	>
 		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>Activate members</Sheet.Title>
-			<Sheet.Description>
-				Each one gets a temporary password, shown once, unless they already sign in to another
-				company.
-			</Sheet.Description>
+			<Sheet.Description>Each one gets a temporary password, shown once.</Sheet.Description>
 		</Sheet.Header>
 		<Sheet.Body>
 			<PickTable

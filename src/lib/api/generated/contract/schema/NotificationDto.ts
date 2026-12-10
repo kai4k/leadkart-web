@@ -62,7 +62,9 @@ export const NotificationDto = /*#__PURE__*/ z
 					'account',
 					'email_change_request',
 					'staff_email_change_request',
-					'team_member'
+					'team_member',
+					'opening_receivable',
+					'purchase_payables'
 				]),
 				id: z.string().uuid().optional()
 			})

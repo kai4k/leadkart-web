@@ -47,7 +47,7 @@ test.describe('Account security — change password', () => {
 		});
 		await page.goto('/settings/account/security');
 		await expect(
-			page.getByText(/signed out on every device and sign in again with the new password/)
+			page.getByText(/signed out of this company and sign in again with the new password/)
 		).toBeVisible();
 		await page.getByLabel(/current password/i).fill('OldP@ssw0rd!');
 		await page

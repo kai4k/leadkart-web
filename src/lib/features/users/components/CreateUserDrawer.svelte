@@ -133,7 +133,7 @@
 		/>
 		<p class="caption text-muted-foreground">
 			The user must change this at first sign-in, and it works for 24 hours; after that you reset
-			it. {$_('form.existingSignInNote')}
+			it.
 		</p>
 		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
 			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->
@@ -167,12 +167,7 @@
 {#snippet done(success: Added, { again }: { again: () => void })}
 	{#if success}
 		<Alert variant="success">
-			Member added.
-			{#if success.personExisted === true}
-				They already sign in to another company with their own password, and keep it.
-			{:else if success.personExisted === false}
-				They sign in with the temporary password you set.
-			{/if}
+			Member added. They sign in to your company with the temporary password you set.
 		</Alert>
 		<div class="cluster mt-4">
 			<Button variant="ghost" onclick={again}>Add another</Button>

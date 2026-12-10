@@ -3,7 +3,7 @@
 	 * One email-change request, in a detail pane: the address asked for, why, who decides it and how it was decided.
 	 * What is OFFERED comes from the request alone: its requester may withdraw it while it waits; anyone else who can
 	 * read a pending request is a decider (Go shows it to the requester or to someone who may decide it, and answers
-	 * `self_modification_forbidden`, `admin_tier_required`, `insufficient_rank` and `not_allowed_cross_company` itself; a caller who
+	 * `self_modification_forbidden`, `admin_tier_required` and `insufficient_rank` itself; a caller who
 	 * may not decide it, or no longer may, gets 404 `email_change_request_not_found`: the pane closes, `onGone`). Approve is the one
 	 * primary action; Deny takes the reason the requester reads. `staff` decides through LeadKart staff's
 	 * routes and hands the answer to `onDecided` (the queue lists pending requests only, so the decided one leaves it).
@@ -150,7 +150,8 @@
 	{/if}
 	{#if mayDecide}
 		<Alert variant="tray" tone="neutral">
-			Approving changes the sign-in email at once and signs the person out everywhere.
+			Approving changes their sign-in email for this company at once and signs them out of this
+			company. Their other companies keep the old address.
 		</Alert>
 	{/if}
 </DetailPane>

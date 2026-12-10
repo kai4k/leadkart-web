@@ -3,12 +3,7 @@ import { expect, test } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { currentFingerprint } from './helpers/scope-fingerprint';
-import {
-	fakeCreateUserResponse,
-	fakeTenantDto,
-	TEST_TENANT_ID,
-	TEST_TENANT_SLUG
-} from './helpers/fake-jwt';
+import { fakeUserDto, fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
@@ -50,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 			method: 'POST',
 			path: '/api/v1/users',
 			status: 201,
-			body: fakeCreateUserResponse({
+			body: fakeUserDto({
 				person_id: '00000000-0000-4000-8000-000000000c01',
 				membership_id: '00000000-0000-4000-8000-000000000c02'
 			})

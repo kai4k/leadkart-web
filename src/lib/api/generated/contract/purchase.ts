@@ -6,10 +6,17 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { MissingFieldGap } from './schema/MissingFieldGap';
+export { BulkLandingReason } from './schema/BulkLandingReason';
+export { ImportNote } from './schema/ImportNote';
+export { BulkLandedRow } from './schema/BulkLandedRow';
+export { BulkLandingAnswer } from './schema/BulkLandingAnswer';
 export { PurchaseSupplierRequest } from './schema/PurchaseSupplierRequest';
 export { PurchaseCreatedResponse } from './schema/PurchaseCreatedResponse';
 export { PurchaseSupplierRow } from './schema/PurchaseSupplierRow';
 export { PurchaseSupplierPage } from './schema/PurchaseSupplierPage';
+export { BulkImportSupplierRow } from './schema/BulkImportSupplierRow';
+export { BulkImportSuppliersRequest } from './schema/BulkImportSuppliersRequest';
 export { PurchaseSupplierOptions } from './schema/PurchaseSupplierOptions';
 export { PurchaseSupplier } from './schema/PurchaseSupplier';
 export { PurchaseLedgerPage } from './schema/PurchaseLedgerPage';

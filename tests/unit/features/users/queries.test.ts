@@ -149,7 +149,7 @@ describe('the "manager left" read is asked again only by a write that can move i
 	it.each([
 		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
 		['switch off', () => switchOffMemberMutation(), gw.switchOffMember, { id: 'm1', reason: 'x' }],
-		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, { id: 'm1' }],
 		[
 			'transferReports',
 			() => transferReportsMutation(),
@@ -200,8 +200,13 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	it('reactivate: the member is refetched, the password answer is not the member and sits in no cache', async () => {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Secret-Value-123' });
 		gw.reactivateUser.mockResolvedValue(answer);
-		const m = reactivateUserMutation() as unknown as MutationObserver<unknown, Error, string>;
-		await m.mutate('m1');
+		const m = reactivateUserMutation() as unknown as MutationObserver<
+			unknown,
+			Error,
+			{ id: string }
+		>;
+		await m.mutate({ id: 'm1' });
+		expect(gw.reactivateUser).toHaveBeenCalledWith('m1');
 		expect(invalidated).toEqual([
 			['users', 'list'],
 			['users', 'membership-search'],
@@ -224,12 +229,16 @@ describe('mutations invalidate the keys they change (real QueryClient)', () => {
 	it('reactivate: an already-active answer re-reads the member; any other refusal re-reads nothing', async () => {
 		const refusal = (status: number, code: string) =>
 			ApiError.fromResponse(new Response(null, { status }), { error: code });
-		const m = reactivateUserMutation() as unknown as MutationObserver<unknown, Error, string>;
+		const m = reactivateUserMutation() as unknown as MutationObserver<
+			unknown,
+			Error,
+			{ id: string }
+		>;
 		gw.reactivateUser.mockRejectedValue(refusal(403, 'staff_authority_required'));
-		await m.mutate('m1').catch(() => {});
+		await m.mutate({ id: 'm1' }).catch(() => {});
 		expect(invalidated).toEqual([]);
 		gw.reactivateUser.mockRejectedValue(refusal(409, 'user_already_active'));
-		await m.mutate('m1').catch(() => {});
+		await m.mutate({ id: 'm1' }).catch(() => {});
 		expect(invalidated).toContainEqual(['users', 'detail', 'm1']);
 		expect(invalidated).toContainEqual(['users', 'list']);
 	});
@@ -260,7 +269,7 @@ describe('a status change re-asks the names on screen (RW3-I3: "(left)" follows 
 
 	it.each([
 		['deactivate', () => markMemberLeftMutation(), gw.markMemberLeft, { id: 'm1', reason: 'x' }],
-		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, 'm1'],
+		['reactivate', () => reactivateUserMutation(), gw.reactivateUser, { id: 'm1' }],
 		[
 			'transfer reports',
 			() => transferReportsMutation(),

@@ -18,6 +18,8 @@ export const PurchaseReceiptLineRequest = /*#__PURE__*/ z
 		rate_paise: z.number().int().optional(),
 		received_qty: z.number().int().optional(),
 		free_qty: z.number().int().optional(),
-		rejected_qty: z.number().int().optional()
+		rejected_qty: z.number().int().optional(),
+		manufacturer_name: z.string().max(200).optional(),
+		manufacturing_licence_number: z.string().max(100).optional()
 	})
 	.passthrough();

@@ -16,6 +16,11 @@ export const UpdateLeadRequest = /*#__PURE__*/ z
 		state_code: z.union([GstStateCode, z.string()]),
 		pincode: z.string(),
 		business_type: z.enum(['', 'PCD', 'ThirdParty']),
-		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic'])
+		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic']),
+		gstin: z.string(),
+		address_line1: z.string().max(200),
+		address_line2: z.string().max(200),
+		drug_licence_numbers: z.string().max(200),
+		contact_person: z.string().max(200)
 	})
 	.partial();

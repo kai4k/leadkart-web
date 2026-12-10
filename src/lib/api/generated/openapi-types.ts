@@ -44,18 +44,28 @@ export interface paths {
 				};
 				400: components['responses']['BadRequest'];
 				/**
-				 * @description `invalid_credentials`: a wrong password, an unknown or malformed email, a person
-				 *     with no usable membership, all in the same shape. The body carries
-				 *     `attempts_left`: how many more wrong passwords this address may try before the
-				 *     account pauses (`423`), counted from the attempt just refused (`9` after the
-				 *     first of ten). It is present for EVERY address, with the same countdown (a
+				 * @description `invalid_credentials`: a password that matches the login of none of the person's
+				 *     current memberships, an unknown or malformed email, a person with no usable
+				 *     membership, all in the same shape. The lockout is per login (ADR 0079 amendment fix
+				 *     rounds 1 to 3): an attempt counts only when no current login accepts the password, and
+				 *     then once against each current login it was tried on; a sign-in or an admin reset in one
+				 *     company never clears another's. An acceptance takes back what the attempt counted on
+				 *     the other logins only when the accepting login's password was set before the lockout
+				 *     window began (15 minutes): a password written inside it (a change, a reset, an issued
+				 *     or typed password) leaves the attempt counted on the others. A right password that is
+				 *     then refused (an expired temporary password, a suspended or pending company) counts
+				 *     as a failure everywhere. The body carries
+				 *     `attempts_left`: how many more wrong passwords may be tried before the sign-in pauses
+				 *     (`423`), the fewest left among the logins tried, counted from the attempt just refused
+				 *     (`9` after the first of ten). It is present for EVERY address, with the same countdown (a
 				 *     real account keeps its own counter, an address with no account a counter keyed
 				 *     by a hash of the email, and a malformed email always answers `9`), so it says
 				 *     nothing about whether an account exists. The attempt that crosses the threshold
 				 *     is the `423`, never a `401` with `0`. A person with no usable membership who
 				 *     sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 				 *     counts, the countdown goes on, and on the tenth try it is the `423`. Only a
-				 *     sign-in that opens a session clears the count.
+				 *     login's own successful sign-in, or that company's admin reset of it, clears its count.
+				 *     Every answer of this route costs the same work: at least three password verifies.
 				 */
 				401: {
 					headers: {
@@ -93,18 +103,21 @@ export interface paths {
 				 *     codes above. The web says "This temporary password has expired. Ask your admin to
 				 *     reset it again."
 				 *
-				 *     `company_choice_required` (ADR 0079): the password was CORRECT and the person is
-				 *     Active in more than one company whose members may sign in now. No session was
+				 *     `company_choice_required` (ADR 0079): the password was CORRECT for the person's login
+				 *     in more than one company where they are Active and whose members may sign in now (a
+				 *     login is (company, email) since ADR 0079's amendment of 2026-12-09: the password is
+				 *     checked against the login of each of the person's memberships). No session was
 				 *     opened; the attempt count is cleared. The body (`CompanyChoiceRequiredProblem`, the
 				 *     shape of Auth0's `mfa_required`) carries `company_choice_token` (valid 5 minutes, for
 				 *     this person only), its `expires_at`, and `companies` in name order (case-insensitive).
 				 *     Send the token and the chosen `membership_id` to `POST /api/v1/auth/login/company`;
 				 *     `POST /api/v1/auth/login/companies` lists what the token still offers. Answered only
 				 *     after the password was verified, like the codes above: a wrong password never
-				 *     reveals a company. A person Active in one such company signs straight in (`200`).
+				 *     reveals a company, and `companies` lists only those whose password this sign-in
+				 *     proved. A password that proves one such company signs straight in (`200`).
 				 *
-				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT but the
-				 *     person has no Active membership and at least one switched-off (Inactive) one: their
+				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT for no
+				 *     Active membership's login but for at least one switched-off (Inactive) one's: that
 				 *     company switched their sign-in off. Answered only after the password was verified,
 				 *     like the codes above; the attempt is not counted and clears the count (a lockout still
 				 *     answers `423`). The web says their sign-in is switched off and to ask their company's
@@ -128,7 +141,8 @@ export interface paths {
 				 *     An email with no usable account (unknown, deactivated, GLOBALLY
 				 *     SUSPENDED) locks on the same schedule and answers identically, so 423 does not
 				 *     reveal that an account exists (ADR 0068 D12). While locked, even the correct
-				 *     password answers 423.
+				 *     password answers 423. Per login (ADR 0079 amendment fix round 1): `423` only when
+				 *     every login the password was tried on is locked; Retry-After is the earliest unlock.
 				 */
 				423: {
 					headers: {
@@ -185,7 +199,8 @@ export interface paths {
 		/**
 		 * List the companies a company-choice token still offers
 		 * @description ADR 0079. The companies the `company_choice_token` of a `403 company_choice_required`
-		 *     login still offers: those it offered in which the person is still Active and whose
+		 *     login still offers: those it offered (the companies whose password the sign-in proved) in
+		 *     which the person is still Active, whose login is unchanged since, and whose
 		 *     company's members may sign in now (a company suspended since drops out), in name order
 		 *     (case-insensitive), and the token's `expires_at`. Reading does not spend the token.
 		 *
@@ -350,7 +365,10 @@ export interface paths {
 		/**
 		 * Switch the signed-in session to another company of the caller
 		 * @description ADR 0079. A person Active in several companies moves the signed-in session to another of
-		 *     them (the choices are `companies` in `GET /api/v1/auth/me/capabilities`). Opens a session
+		 *     them whose password the sign-in proved (ADR 0079 amendment, 2026-12-09: the session keeps
+		 *     the memberships its sign-in proved, and their login stamps then; the choices are
+		 *     `companies` in `GET /api/v1/auth/me/capabilities`). Any other company needs a fresh sign-in
+		 *     with its own password. Opens a session
 		 *     in the company of `membership_id` exactly as a sign-in there would, one device at a time:
 		 *     every other session of the person ends (reason `company_switched`), and
 		 *     answers the same `200 LoginResponse`. It also uses up any
@@ -426,8 +444,9 @@ export interface paths {
 				};
 				/**
 				 * @description `validation_failed` with `errors.membership_id: ["not_yours"]`: the membership is
-				 *     not an Active membership of the caller (another person's, one they left or were
-				 *     switched off from, or none); `["already_current"]`: the session is already in that
+				 *     not an Active membership of the caller whose password the session's sign-in proved
+				 *     (another person's, one they left or were switched off from, one whose login changed
+				 *     since, one the sign-in did not prove, or none); `["already_current"]`: the session is already in that
 				 *     company (nothing spent or opened).
 				 */
 				422: {
@@ -2559,23 +2578,17 @@ export interface paths {
 		 *     `X-Tenant-Id`): `422 password_policy_violation` with `errors.password`. Nothing is
 		 *     created on a violation.
 		 *
-		 *     **A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-		 *     person current in no other company (Active or switched off), or one with no login yet, the new membership attaches that person and the password in
-		 *     this request REPLACES their credential, in the same transaction: they must change it at the
-		 *     next sign-in (`must_change_password`), it expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default; then `403 temporary_password_expired`), any pending temporary password
-		 *     is void, the security stamp rotates and every refresh session of the person ends. Audited
-		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). No password
-		 *     set under another company's authority signs in here. Replacing a returning person's
-		 *     credential is refused to an impersonation session (`403 impersonation_not_allowed`;
-		 *     re-review 2 RR2-M1); adding a brand-new person is not.
-		 *
-		 *     **A person current (Active or switched off) in another company (ADR 0079, owner decision 2 of 2026-12-08)** who holds a login joins with it: the
-		 *     password in this request is not set, nothing of their credential or sessions changes, and
-		 *     the answer carries `person_existed: true`. They switch between their companies with
+		 *     **An email known elsewhere (ADR 0079 amendment, 2026-12-09: a login is (company, email)):**
+		 *     when the email belongs to an existing person, the new membership attaches that person and
+		 *     gets a login of its own holding the password in this request, whoever the person is: they
+		 *     must change it at the next sign-in (`must_change_password`), it expires after
+		 *     `identity.temporary_password_ttl` (24 hours by default; then `403 temporary_password_expired`),
+		 *     and the person's sessions in THIS company end. Audited
+		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). The person's
+		 *     login in any other company is untouched, and no password set under another company's
+		 *     authority signs in here. They switch between companies their sign-in proved with
 		 *     `POST /api/v1/auth/company-switches`. Adding them is never refused for being current
-		 *     elsewhere (owner decision 1): marking them as left is the other company's job, and it is told
-		 *     when they sign in here (`member_signed_in_elsewhere`). An address of LeadKart staff (a current
+		 *     elsewhere (owner decision 1): marking them as left is the other company's job. An address of LeadKart staff (a current
 		 *     member of the platform tenant) is never added by a company: `409 staff_email`.
 		 *
 		 *     Every initial password, a brand-new person's too, must be changed at the first sign-in and
@@ -3915,15 +3928,14 @@ export interface paths {
 		 *     temporary password ONCE, exactly like `POST /users/{userId}/password-resets`
 		 *     (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
 		 *     ignored on this route): the person must change it at the next sign-in, it expires after
-		 *     `identity.temporary_password_ttl` (24 hours by default), the security stamp rotates and every
-		 *     refresh session of the person ends in the same transaction. No password the person held
-		 *     before (their own, or one any company issued) signs in again. Audited without the password
+		 *     `identity.temporary_password_ttl` (24 hours by default), the login's security stamp rotates
+		 *     and the person's refresh sessions in this company end in the same transaction. No password
+		 *     this company's login held before signs in again. Audited without the password
 		 *     (`identity.person_initial_password_issued.v1`, naming the company, the membership and the
 		 *     person who issued it).
 		 *
-		 *     A person current (Active or switched off) in another company who holds a login (ADR 0079, owner decision 2) keeps it: the member is active again
-		 *     with `person_existed: true` and no `temporary_password`; nothing of their credential or
-		 *     sessions changes.
+		 *     Every reactivated member gets one (ADR 0079 amendment, 2026-12-09: a login is (company,
+		 *     email)); the person's login and sessions in any other company are untouched.
 		 *
 		 *     Decided like the reset, before the member is read, an attempt spent or a password hashed,
 		 *     and again inside the transaction that holds the tenant's authority lock: from inside the
@@ -4026,7 +4038,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`), unless `person_existed` */
+				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`) */
 				201: {
 					headers: {
 						/** @description Always `no-store`. */
@@ -4099,12 +4111,12 @@ export interface paths {
 		 *     `all_inactive` the members the caller may not activate are counted in `not_allowed` instead, never in
 		 *     `remaining`, so a client looping until `remaining` is 0 always ends.
 		 *
-		 *     The credential (ADR 0078, 0079): a person current in no other company (Active or switched off), or with no login yet, gets a fresh random temporary password,
-		 *     whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
-		 *     `temporary_password` (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
-		 *     ignored on this route), must be changed at the next sign-in, expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default), and the person's refresh sessions end. A person current (Active or switched off) in another company who
-		 *     holds a login keeps it (owner decision 2 of 2026-12-08): `person_existed: true`, no `temporary_password`, nothing of their credential or sessions changes. Each
+		 *     The credential (ADR 0078, 0079 and its amendment of 2026-12-09: a login is (company, email)): every activated
+		 *     member's login in this company gets a fresh random temporary password, whatever it held before (a password, an
+		 *     expired temporary one, or none): it is answered ONCE in `temporary_password` (`Cache-Control: no-store`, never
+		 *     stored in clear, logged or replayed; `X-Command-Id` is ignored on this route), must be changed at the next
+		 *     sign-in, expires after `identity.temporary_password_ttl` (24 hours by default), and the person's refresh
+		 *     sessions in this company end. The person's login and sessions in any other company are untouched. Each
 		 *     activated member carries `name` and `email`, so the answer alone names everyone it activated.
 		 *
 		 *     All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
@@ -4281,10 +4293,11 @@ export interface paths {
 		 *
 		 *     Imported members are created switched off (`status: inactive`), their person without a credential: activation
 		 *     (`POST /users/activations`) issues the temporary password. An email already a member of THIS company, in any
-		 *     status, is `already_member`; the email of a person in another company is no clash: they join with the login they
-		 *     have there (existing names kept, credential untouched), and a commit answers the warning `person_existed` when
-		 *     that person holds a login and is current (Active or switched off) in another company. A dry run never answers `person_existed` (it would let a file probe
-		 *     which addresses are people), and judges every person the company does not hold as a fresh one.
+		 *     status, is `already_member`; the email of a person in another company is no clash: the person joins (existing
+		 *     names kept) with a membership whose login activation creates, and their login in the other company is
+		 *     untouched (ADR 0079 amendment, 2026-12-09). Neither run says whether an address is a person elsewhere (it would
+		 *     let a file probe which addresses are people); a dry run judges every person the company does not hold as a
+		 *     fresh one.
 		 *
 		 *     A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
 		 *     history and one `identity.members_imported.v1` event), or nothing is written and the answer is 422
@@ -4304,7 +4317,7 @@ export interface paths {
 		 *     `already_member`, `staff_email` (an address of LeadKart staff, never imported by a company; owner decision 3
 		 *     of 2026-12-08, dry run included); `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`:
 		 *     `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`,
-		 *     `manager_row_invalid` (the manager's own row fails). `warnings`: `person_existed`.
+		 *     `manager_row_invalid` (the manager's own row fails). `warnings`: none today (the field stays for the future).
 		 *
 		 *     Admin tier only (Company Owner, Administrator, Office Administrator, through `tenant.admin`):
 		 *     `identity.users.import` cannot be held, requested or conferred below it (`admin_tier_required`, 403). LeadKart
@@ -5134,14 +5147,14 @@ export interface paths {
 		 *     least the company's minimum length, one of each character class) ONCE, with
 		 *     `Cache-Control: no-store`; it is never stored in clear, logged or replayed (`X-Command-Id`
 		 *     is ignored on this route). The person must change it at the next sign-in
-		 *     (`must_change_password`), the security stamp rotates and every refresh session of the
-		 *     person ends in the same transaction, and a login lockout of the person is cleared. Audited
-		 *     (`identity.person_password_reset_by_admin.v1`; the event carries no password). The temporary
-		 *     password expires after `identity.temporary_password_ttl` (24 hours by default): after that
-		 *     the sign-in answers `403 temporary_password_expired` and an admin resets again. Deactivating
-		 *     the member voids a pending temporary password; adding the person to another company (or
-		 *     registering a company they own) replaces the whole credential with that company's initial
-		 *     password, so no password an earlier admin issued or chose signs in there.
+		 *     (`must_change_password`), the login's security stamp rotates and the person's refresh
+		 *     sessions in this company end in the same transaction, and a login lockout of the email is
+		 *     cleared. Audited (`identity.person_password_reset_by_admin.v1`; the event carries no
+		 *     password). The temporary password expires after `identity.temporary_password_ttl` (24 hours
+		 *     by default): after that the sign-in answers `403 temporary_password_expired` and an admin
+		 *     resets again. Deactivating the member voids a pending temporary password. Only this
+		 *     company's login of the person changes (ADR 0079 amendment, 2026-12-09: a login is
+		 *     (company, email)); their login and sessions in another company are untouched.
 		 *
 		 *     Decided by the credential policy before the target is looked at, an attempt spent or a
 		 *     password hashed, and again inside the transaction that holds the company's authority lock:
@@ -5149,10 +5162,9 @@ export interface paths {
 		 *     `identity.users.update`, is a member of the same company, is not the target
 		 *     (`self_modification_forbidden`), and strictly outranks the target (`insufficient_rank`). A
 		 *     company owner's or a super-admin member's sign-in is LeadKart staff's
-		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`),
-		 *     and so is that of a person CURRENT (Active or switched off) in another company too
-		 *     (`not_allowed_cross_company`; owner decision 2 of 2026-12-08: a shared login is the person's or staff's).
-		 *     An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
+		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`).
+		 *     A person who is also in another company is no reason to refuse: only this company's login
+		 *     changes. An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
 		 *     `X-Tenant-Id` (`tenant_scope_not_supported`). The target must be an active member
 		 *     (`user_inactive`).
 		 *
@@ -5262,7 +5274,6 @@ export interface paths {
 				 * @description `forbidden` (no `identity.users.update`, or not a valid acting member), `admin_tier_required`
 				 *     (below the Administrator tier), `insufficient_rank`, `self_modification_forbidden`,
 				 *     `staff_authority_required` (an owner's or a super-admin member's sign-in),
-				 *     `not_allowed_cross_company` (the person is current, Active or switched off, in another company too),
 				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -5303,17 +5314,23 @@ export interface paths {
 		get?: never;
 		/**
 		 * Change a member's sign-in email
-		 * @description ADR 0078. An admin changes a member's sign-in email directly (no confirmation email is sent).
-		 *     The address is a person's global sign-in: it must be free (409 `email_taken`, field `email`)
-		 *     and differ from the current one (422 `email_same`). The security stamp rotates, every refresh
-		 *     session of the person ends, the person's pending email-change request (if any) is cancelled
-		 *     (`email_changed`), and the member is told in their inbox (notification category
-		 *     `email_change`). Audited (`identity.person_email_changed.v1`).
+		 * @description ADR 0078 and ADR 0079's amendment (2026-12-09: a login is (company, email)). An admin changes
+		 *     a member's sign-in email in THIS company directly (no confirmation email is sent): the
+		 *     membership, with its login, moves to the person who has the new address, created with the
+		 *     member's name when there is none; the person's memberships in other companies keep the old
+		 *     address. The address's person must be current in no company (409 `email_taken`, field
+		 *     `email`; owner 2026-12-10: a move never joins a person someone signs in as, so when two
+		 *     companies approve one new address the second is refused) and must differ from the current
+		 *     one (422 `email_same`); a person current nowhere is joined. The login's security stamp
+		 *     rotates, the old person's session and refresh sessions in this company end, their pending email-change
+		 *     request here (if any) is cancelled (`email_changed`), and the member is told in their inbox
+		 *     (notification category `email_change`). Audited (`identity.person_email_changed.v1`, with
+		 *     `moved_to_person_id`).
 		 *
 		 *     Decided like the password reset (Administrator tier, same company, `identity.users.update`,
 		 *     strictly outranks, never self, never an impersonation session or a foreign `X-Tenant-Id`; an
-		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`;
-		 *     a person current, Active or switched off, in another company too: `not_allowed_cross_company`). Limited per ACTING
+		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`).
+		 *     Limited per ACTING
 		 *     person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429` with `Retry-After`.
 		 */
 		put: {
@@ -5429,7 +5446,7 @@ export interface paths {
 				};
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -5441,7 +5458,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `email_taken` (with `errors.email`), `user_inactive`, `person_memberships_changing` or `member_roles_inconsistent`; nothing was changed */
+				/** @description `email_taken` (with `errors.email`), `user_inactive`, `person_memberships_changing`, `member_roles_inconsistent` or `write_conflict` (a concurrent change deadlocked with this one; retry); nothing was changed */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -7432,11 +7449,17 @@ export interface paths {
 		/**
 		 * Reset a person's forgotten password (LeadKart staff)
 		 * @description ADR 0078. As `POST /users/{userId}/password-resets`, by LeadKart staff for any person: a
-		 *     company owner, a super-admin member, a person in more than one company. The temporary
-		 *     password is at least the longest minimum length among the person's active companies. Shown
-		 *     once (`Cache-Control: no-store`, `X-Command-Id` ignored); `must_change_password` is set, the
-		 *     stamp rotates, every session of the person ends and a login lockout is cleared; the
-		 *     temporary password expires like the company route's (`identity.temporary_password_ttl`).
+		 *     company owner, a super-admin member, a person in more than one company. A login is
+		 *     (company, email) (ADR 0079 amendment, 2026-12-09): the optional body's `membership_ids`
+		 *     names the person's current memberships whose login gets the temporary password (the
+		 *     reset page lists the person's companies, all ticked by default); none, or no body, is
+		 *     every current one; an id that is not a current membership of the person is
+		 *     `404 user_not_found` and nothing changes. The temporary password is at least the longest
+		 *     minimum length among those companies. Shown once (`Cache-Control: no-store`,
+		 *     `X-Command-Id` ignored); `must_change_password` is set on each named login, their stamps
+		 *     rotate, the person's sessions in those companies end and a login lockout of the email is
+		 *     cleared; the other logins are untouched; the temporary password expires like the company
+		 *     route's (`identity.temporary_password_ttl`).
 		 *
 		 *     Requires `platform.users.manage` held by a platform-tenant operator, decided before the
 		 *     person is looked up, an attempt spent or a password hashed. Never the caller's own
@@ -7469,7 +7492,11 @@ export interface paths {
 				};
 				cookie?: never;
 			};
-			requestBody?: never;
+			requestBody?: {
+				content: {
+					'application/json': components['schemas']['PlatformResetPasswordRequest'];
+				};
+			};
 			responses: {
 				/** @description The temporary password, shown once (`Cache-Control: no-store`) */
 				201: {
@@ -7492,7 +7519,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `person_not_found` */
+				/** @description `person_not_found`, or `user_not_found` (a `membership_ids` entry that is not a current membership of the person) */
 				404: {
 					headers: {
 						[name: string]: unknown;
@@ -7794,7 +7821,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `email_change_request_not_pending`, or `email_taken` */
+				/** @description `email_change_request_not_pending`, `email_taken`, or `write_conflict` (retry) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -9253,7 +9280,8 @@ export interface paths {
 		 *     Limited per ACTING person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429`
 		 *     with `Retry-After`. The whole request is validated (reason, same address) before the address
 		 *     is looked up, so an invalid request never answers `email_taken`. The new address must be
-		 *     free (409 `email_taken`) and differ from the current one (422 `email_same`). One pending request per person: a pending one of the caller in this company is
+		 *     free (409 `email_taken`: a member of this company, or a person current, Active or switched off,
+		 *     in any company; ADR 0079 amendment fix round 2) and differ from the current one (422 `email_same`). One pending request per person: a pending one of the caller in this company is
 		 *     superseded (cancelled with `cancel_cause: superseded`); one in another company answers 409
 		 *     `email_change_pending`. `reason` is 1 to 500 characters (422 `email_change_request_invalid`
 		 *     with `errors.reason`; control and invisible characters are refused with
@@ -9529,17 +9557,20 @@ export interface paths {
 		 *     `identity.users.update`, strictly outranks the requester, is not the requester
 		 *     (`self_modification_forbidden`), and is not an impersonation session.
 		 *
-		 *     Approving changes the person's sign-in email in the same transaction (the address is checked
-		 *     free again: 409 `email_taken`, and the request stays pending), rotates the security stamp,
-		 *     ends every refresh session of the person, and tells the requester in their inbox
-		 *     (notification category `email_change`).
+		 *     Approving changes the requester's sign-in email in THIS company in the same transaction (ADR
+		 *     0079 amendment, 2026-12-09: the membership, with its login, moves to the person who has the
+		 *     new address, created when there is none; the address is checked again: 409 `email_taken`
+		 *     when that person is current in any company (the second of two companies approving one
+		 *     address), and the request stays pending), rotates the
+		 *     login's stamp, ends the requester's refresh sessions in this company, and tells the
+		 *     requester in their inbox (notification category `email_change`). Their memberships in
+		 *     other companies keep the old address.
 		 *
 		 *     Check order (as the permission requests): unknown request (404) → the caller's own (403
 		 *     `self_modification_forbidden`) → a caller who may not decide it, including a request staff
 		 *     decide (`approver: platform`): 404 `email_change_request_not_found`, whatever its state →
 		 *     state (409 `email_change_request_not_pending`) → under the lock: requester still active and
-		 *     in no other active company (409 `user_inactive`, 403 `not_allowed_cross_company`) and the
-		 *     authority again (403).
+		 *     (409 `user_inactive`) and the authority again (403).
 		 */
 		post: {
 			parameters: {
@@ -9643,7 +9674,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -9655,7 +9686,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `email_change_request_not_pending`, `email_taken`, `user_inactive`, `person_memberships_changing` or `member_roles_inconsistent`; nothing was changed */
+				/** @description `email_change_request_not_pending`, `email_taken`, `user_inactive`, `person_memberships_changing`, `member_roles_inconsistent` or `write_conflict` (retry); nothing was changed */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -9793,7 +9824,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -10628,6 +10659,18 @@ export interface paths {
 					quarantined?: 'true' | 'false';
 					/** @description Only products with a SELLABLE batch holding stock whose LAST SELLABLE DAY (not the printed expiry) is on or before the business day plus this many days; the bound is inclusive. 400 `invalid_query`, `errors.expiring_within_days`: `invalid_type` (not an integer), `too_small` (below 0), `too_large` (above 36500). */
 					expiring_within_days?: number;
+					/** @description Only the products with that gap (workbook importer): a product field the product misses, or `batch.<field>`: the product has a batch that misses it. `drug_schedule` answers no product unless the company requires a schedule. Any other value: 400 `invalid_missing_filter`. */
+					missing?:
+						| 'dosage_form'
+						| 'pack_size'
+						| 'hsn_code'
+						| 'gst_rate'
+						| 'drug_schedule'
+						| 'batch.expiry_date'
+						| 'batch.mrp'
+						| 'batch.purchase_price'
+						| 'batch.manufacturer_name'
+						| 'batch.manufacturing_licence_number';
 				};
 				header?: {
 					/**
@@ -10706,7 +10749,7 @@ export interface paths {
 						'application/json': components['schemas']['ListProductsResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_page_size` — `page_size` is not a positive integer */
+				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_missing_filter` — a `missing` value that names no gap; `invalid_page_size` — `page_size` is not a positive integer */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -10845,6 +10888,361 @@ export interface paths {
 					};
 				};
 				422: components['responses']['Unprocessable'];
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/products/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import products in chunks, row by row (workbook importer)
+		 * @description Workbook importer plan 2026-12-09 (ADR 0081). The importer sends the Products sheet in chunks of 1 to 500 rows
+		 *     (`BulkLandingProductsRequest`), first as a dry run (`dry_run: true`: every row's state, nothing written), then for
+		 *     real. A chunk lands ROW BY ROW: every row answers one state, in row order:
+		 *     - `created`: the product was made (its `id` on a commit);
+		 *     - `incomplete`: made too, with `missing_fields` (each gap names the actions it blocks; only that action stops);
+		 *     - `already_there`: an earlier import landed the same `source_key` (its `id` is the record);
+		 *     - `to_fix`: nothing was made; `reasons` say why, and a commit holds the row in the import's inbox.
+		 *     A dropped or changed value is a `notes` entry (`field`, `code`, `original`); the row still lands.
+		 *
+		 *     Rules. `source_key` and `name` are required (`required`; a key over 200 characters is `too_long`); a key
+		 *     twice in the import is `duplicate_in_workbook`. The SKU is the `sku` cell, else the source key, upper-cased;
+		 *     over 64 characters is `to_fix` `too_long` on `sku`; a SKU another product of the company holds (active or not:
+		 *     SKUs never free up), or an earlier row of the chunk takes, is `clashes_with` on `sku` (`record_id` the holder;
+		 *     `ref` the earlier row). `gst_percent` matches the company's ACTIVE rate of the same percent; a retired or
+		 *     unknown percent leaves the rate empty with the note `gst_rate_not_active`, text that is not a number the note
+		 *     `invalid` (the product is incomplete, `gst_rate`). `drug_schedule` matches a class of the company's list by
+		 *     name: `not_in_list`, `inactive` or `schedule_off` otherwise (a gap only when the company requires a schedule).
+		 *     `own_brand` reads yes / no, `status` Active / Inactive (Inactive is created inactive), `default_sale_rate`
+		 *     rupees to two places; anything else is the note `invalid`. `manufacturer_key` (a landed supplier) or a name
+		 *     exactly one supplier carries puts the supplier's name in `manufacturer`; otherwise the text stays. Nothing
+		 *     blocks on the manufacturer. `hsn_code`, `dosage_form`, `pack_size`, `category`, `composition` that are not
+		 *     valid are dropped with a note.
+		 *
+		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required`). Every chunk spends one token of the
+		 *     company's bulk import budget (429 `import_rate_limited` with `Retry-After`). A commit the company changed under
+		 *     (a SKU or key taken meanwhile) is 409 `import_conflict`, nothing written. A body over 1 MiB is 413
+		 *     `import_chunk_too_large`. `assume_keys` (dry runs only) names keys earlier chunks of this run are taken to land.
+		 *     A commit emits one `inventory.products_imported.v1` (the import log). Members holding `inventory.catalog.import`,
+		 *     or LeadKart staff inside the company's operator scope (the product then names the operator, not a member).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `import_command_id_required`. A dry run may omit it. */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkLandingProductsRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's state, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `unauthenticated` */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `inventory.catalog.import`) */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import batches with their opening stock in chunks, row by row (workbook importer)
+		 * @description The Batches sheet, landed row by row as `POST /inventory/products/bulk` (the same states, notes, budget, command
+		 *     id and errors; one `inventory.batches_imported.v1` per commit). `source_key`, `batch_number` (at most 100
+		 *     characters) and `product_key` are required. The product comes from `product_key`, a products row an earlier
+		 *     import landed; on a dry run also a key of `assume_keys.products`. A product not landed yet is `to_fix`
+		 *     `waiting_for` (`ref` `{kind: products, source_key}`; the held row lands once its product does). A product key
+		 *     is never a supplier. The same batch number under that product with another key, or on an earlier row of the
+		 *     chunk, is `clashes_with` on `batch_number`.
+		 *
+		 *     `expiry` is `YYYY-MM` (the month's last day); `manufacture_date` `YYYY-MM-DD`, not after the company's business
+		 *     day (`in_future` otherwise); `mrp` and `purchase_price` rupees to two places. A value that does not read is
+		 *     dropped with the note `invalid`, the batch incomplete when the field is a gap (`expiry_date` blocks selling,
+		 *     `mrp` quoting and invoicing). `opening_stock` is a whole number of units: a fraction is `to_fix` `not_whole`,
+		 *     text `to_fix` `invalid`; a negative count is taken as none (`negative_stock_zeroed`); a batch past its printed
+		 *     expiry on the business day takes none (`expired_no_stock`). A positive stock is posted as ONE `inbound`
+		 *     movement, reason `Opening stock`, with the batch. A re-run answers the batch `already_there` and posts nothing.
+		 *     `manufacturer_key` (a landed supplier) or a name exactly one supplier carries links the batch's supplier; an
+		 *     empty `manufacturer_name` or `manufacturing_licence_number` then takes the supplier's; otherwise the text
+		 *     stays. A batch without a licence is incomplete, never refused.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `import_command_id_required`. A dry run may omit it. */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkLandingBatchesRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's state, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `unauthenticated` */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `inventory.catalog.import`) */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 			};
 		};
@@ -12053,7 +12451,138 @@ export interface paths {
 		delete?: never;
 		options?: never;
 		head?: never;
-		patch?: never;
+		/**
+		 * Fill the missing fields of a Batch
+		 * @description Requires `inventory.stock.manage`. Fills the printed fields a workbook import left missing
+		 *     (`FillBatchRequest`): fill-only, a value is never changed or cleared. Once the batch has an
+		 *     expiry it may be reserved and sold (and, with an MRP, FEFO offers it).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					batchId: components['parameters']['BatchId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['FillBatchRequest'];
+				};
+			};
+			responses: {
+				/** @description The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BatchDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['TenantScopeInvalid'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `concurrency_conflict`: the batch changed at the same moment; retry. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `field_already_set` (`errors{<member>: [field_already_set]}`) or `validation_failed` (rules on `FillBatchRequest`). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
 		trace?: never;
 	};
 	'/api/v1/inventory/batches/{batchId}/movements': {
@@ -12309,7 +12838,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_movement_type` — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (`reservation` and `release` are not public); otherwise validation (`validation_failed`) */
+				/** @description `invalid_movement_type` — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (`reservation` and `release` are not public); `missing_field` — an `outbound` from a batch without an expiry (an imported batch): the body names the batch and the field (`missing{kind, record_id, record_name, field, action}`), fill it first; otherwise validation (`validation_failed`) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -12384,9 +12913,15 @@ export interface paths {
 					handover?: string;
 					/**
 					 * @description Where the lead came from (LB-2): `purchased` leads were minted from a marketplace
-					 *     purchase, `manual` ones were entered by hand. Any other value is 400 `invalid_source`.
+					 *     purchase, `imported` ones by a workbook import, `manual` ones were entered by hand.
+					 *     Any other value is 400 `invalid_source`.
 					 */
-					source?: 'purchased' | 'manual';
+					source?: 'purchased' | 'manual' | 'imported';
+					/**
+					 * @description Keeps the customers (leads at stage `converted`) missing this field (a gap
+					 *     `missing_fields` names). Any other value is 400 `invalid_missing_filter`.
+					 */
+					missing?: 'phone' | 'pincode' | 'address' | 'state_code';
 					city?: string;
 					pincode?: string;
 					business_type?: 'PCD' | 'ThirdParty';
@@ -14068,6 +14603,8 @@ export interface paths {
 		 * Log a call against a lead
 		 * @description Creates a CallLog row + emits `crm.call_logged.v1`. Refused on
 		 *     terminal leads (converted / lost).
+		 *     A lead without a phone (an imported customer) answers 422 `missing_field`, before the terminal-stage 409, naming
+		 *     the lead (`missing{kind: customer, record_id, record_name, field: phone, action: calling}`).
 		 *     Single-lead access follows the list rule: a caller without `crm.leads.read_all`
 		 *     (and without operator reach) reaches only a lead assigned to their own
 		 *     membership; any other lead answers 404 `lead_not_found`, exactly like a lead that
@@ -14187,7 +14724,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `notes_too_long` — over 4000 bytes; `notes_invalid_characters` — the notes hold the NUL character (U+0000) */
+				/** @description `notes_too_long` — over 4000 bytes; `notes_invalid_characters` — the notes hold the NUL character (U+0000); `missing_field` — the lead has no phone: the body names it (`missing{kind, record_id, record_name, field, action}`), fill the phone first */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -16286,7 +16823,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `docket_number_too_long` — over 100 characters; otherwise `invalid_body`; `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000) */
+				/** @description `docket_number_too_long` — over 100 characters; otherwise `invalid_body`; `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000); `missing_field` — the customer has no address (`missing{kind: customer, field: address}`) or, with one, no pincode (`customer` `pincode`): the body names the customer (`missing{kind, record_id, record_name, field, action: dispatch}`), fill it first; the note stays `pending` and nothing changes */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -16855,13 +17392,18 @@ export interface paths {
 		 *     anything after the JSON object, is 400 `invalid_body`, and nothing is written. The company's discount rules
 		 *     bind everyone: with `pricing.discount_enabled` off any discount is 422 `discount_disabled`; a
 		 *     line above `pricing.discount_max_bps` is 422 `discount_over_company_cap`. Unknown, inactive
-		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced`.
-		 *     GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
-		 *     `product_hsn_missing` with `errors: {"items[i].product_id": ["product_hsn_missing"]}` naming
-		 *     the line (0-based), and nothing is written. The place of supply is never inferred (GOR-I1,
-		 *     GOR-I2): a customer lead with no state recorded is 422 `customer_state_missing` with
-		 *     `errors: {"customer_lead_id": ["customer_state_missing"]}`, and a company without a GSTIN is 422
-		 *     `company_gstin_missing` (it may not charge GST); nothing is written.
+		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced` (a complete
+		 *     product with neither a sale rate nor sellable stock; a missing field is answered first).
+		 *     A field a quote needs that a record misses (workbook importer: an imported record may be
+		 *     incomplete) is 422 `missing_field` with `missing: {kind, record_id, record_name, field, action:
+		 *     quoting}` naming the record, and nothing is written: a product without an HSN code (`product`
+		 *     `hsn_code`) or a GST rate (`product` `gst_rate`), or whose sellable batches all lack an MRP (`batch`
+		 *     `mrp`, naming the oldest such batch: the MRP is filled on the batch), with `errors:
+		 *     {"items[i].product_id": ["missing_field"]}` naming the line (0-based); a company without a GSTIN
+		 *     (`company` `gstin`: it may not charge GST, and its state is the GSTIN's); a customer lead with no
+		 *     state recorded (`customer` `state_code`, `errors: {"customer_lead_id": ["missing_field"]}`): the
+		 *     place of supply is never inferred (GOR-I1, GOR-I2). A product with no sellable stock quotes from
+		 *     its sale rate.
 		 */
 		post: {
 			parameters: {
@@ -16967,7 +17509,7 @@ export interface paths {
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
 				409: components['responses']['TenantNotActive'];
-				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (`validation_failed`). Nothing is written. */
+				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `missing_field` (see the description); otherwise validation (`validation_failed`). Nothing is written. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -17107,9 +17649,9 @@ export interface paths {
 		 *     canonical form); a malformed one is 400 `invalid_body`. Lines are priced from the product
 		 *     master exactly as on create (a client price is 400 `invalid_body`). A revision supersedes
 		 *     the quotation's pending and approved discount requests in the same transaction: an approval
-		 *     is tied to one revision. Each revision reads the two states again: 422 `customer_state_missing`
-		 *     (on `customer_lead_id`, the quotation's customer) when the lead's state is no longer recorded,
-		 *     422 `company_gstin_missing` when the company has no GSTIN; nothing is written.
+		 *     is tied to one revision. Each revision reads the products and the two parties again: 422
+		 *     `missing_field` as on create (the customer's on `customer_lead_id`, the quotation's customer);
+		 *     nothing is written.
 		 */
 		post: {
 			parameters: {
@@ -17226,7 +17768,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `customer_state_missing`, `company_gstin_missing` (see the description); the pricing refusals of create; otherwise validation (`validation_failed`). Nothing is written. */
+				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `missing_field` (see the description); the pricing refusals of create; otherwise validation (`validation_failed`). Nothing is written. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -18329,6 +18871,152 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/data-completeness': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * What the company's data is missing, and what that blocks (workbook importer)
+		 * @description One read for the "Complete your data" card and page. Gate `home.data_completeness.view`, which
+		 *     `tenant.admin` implies (the Company Owner, the Administrator, the Office Administrator); any other
+		 *     member is `403 forbidden`. The counts are company-wide (every record of the company, not the
+		 *     caller's own or team's), so the permission is held only by full-scope roles; a team- or own-scope
+		 *     role (a Sales Manager, an Office Executive) is refused. LeadKart staff read a company's inside its
+		 *     scope (`X-Tenant-Id`, reads honoured) through `platform.tenants.view` or `platform.tenants.manage`.
+		 *
+		 *     `kinds`: per kind of record, how many the counts read (`total`) and how many of them miss at
+		 *     least one field (`incomplete`), in this order:
+		 *     - `product`: active products (`drug_schedule` counts only while the company requires a schedule).
+		 *     - `batch`: the batches of active products; `total` and `incomplete` count BATCHES.
+		 *     - `supplier`: active suppliers.
+		 *     - `customer`: leads at stage converted only (a lead's own `missing_fields` names every
+		 *       action-blocking field at any stage, but the counts, like `GET /crm/leads?missing=`, read the
+		 *       customers).
+		 *
+		 *     `fields`: every field some record misses, across kinds, each with its `kind`, `records` (how many
+		 *     miss it) and `blocks` (the actions it blocks, from the gap table every record's
+		 *     `missing_fields` uses; empty: the gap is only shown). A field no record misses is left out.
+		 *     `records` is exactly the rows the matching list filter opens:
+		 *     - `product` field X: `GET /inventory/products?missing=X` (default status active).
+		 *     - `batch` field X: the PRODUCTS with a batch missing X, `GET /inventory/products?missing=batch.X`
+		 *       (default status active), not the batches.
+		 *     - `supplier` field X: `GET /purchase/suppliers?missing=X&active=active` (the list's default is
+		 *       every supplier; the count is active ones only).
+		 *     - `customer` field X: `GET /crm/leads?missing=X` (converted leads).
+		 *
+		 *     Go owns the order of `fields`, and a client keeps it: fields that block an action first, then the
+		 *     most `records` first, then the kind's order above, then the gap table's field order.
+		 *
+		 *     `to_fix`: the rows an import could not place that wait OPEN in the import inbox, per import kind
+		 *     (`suppliers`, `products`, `batches`, `customer_accounts`, `opening_bills`), most first; a kind
+		 *     with none is absent.
+		 *
+		 *     `company.missing`: the company profile's own gaps (its `missing_fields`), blocking first:
+		 *     `gstin` blocks quoting, invoicing and purchasing; `state` (the admin address's state) blocks
+		 *     invoicing; `pan`, `drug_licence`, `phone`, `address` are only shown.
+		 *
+		 *     Each module's counts are one bounded read in one tenant transaction (the product counts and the
+		 *     company's schedule policy they depend on in the same one); the modules are read concurrently, so
+		 *     the parts can differ by the milliseconds the request took.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The company's data completeness */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['DataCompleteness'];
+					};
+				};
+				400: components['responses']['TenantScopeInvalid'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/receivables': {
 		parameters: {
 			query?: never;
@@ -18338,15 +19026,18 @@ export interface paths {
 		};
 		/**
 		 * What customers owe, oldest due date first (cursor-paginated)
-		 * @description Open receivables (outstanding above zero), one row per invoice, with the due date and the
+		 * @description Open receivables (outstanding above zero), one row per invoice or opening receivable (what a
+		 *     customer owed at the cut-over to LeadKart, `document_kind: opening`), with the due date and the
 		 *     due status derived on the company's business date (`expiry.business_day_utc_offset_minutes`):
 		 *     `not_due`, `due_soon` (within `credit.due_soon_days`), `due_today`, `overdue`. Only `overdue`
 		 *     is red. `bucket` is the ageing bucket in days PAST due: `not_due`, `1-30`, `31-60`, `61-90`,
-		 *     `90+`. Ordered by `(due_on, invoice_id)`; keyset. Follows the caller's orders lead scope
+		 *     `90+`. Ordered by `(due_on, document_id)`; keyset. Follows the caller's orders lead scope
 		 *     (ADR 0075); the `customer_lead_id` filter cannot reach past it. Filters (all optional):
 		 *     `status` (400 `invalid_status_filter`), `bucket` (400 `invalid_bucket_filter`),
 		 *     `customer_lead_id` (400 `invalid_customer_lead_id`), `customer` (starts-with, same rules as the
-		 *     order list). Gate `orders.payments.read`.
+		 *     order list). An opening credit (an advance received) is never listed: it covers its customer's open
+		 *     opening receivables oldest first (`credit_applied_paise`), and a row it clears is not listed.
+		 *     Gate `orders.payments.read`.
 		 */
 		get: {
 			parameters: {
@@ -18556,6 +19247,302 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/opening-receivables/{openingReceivableId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One opening receivable with its payments
+		 * @description What a customer owed at the cut-over to LeadKart, imported from the old books (workbook
+		 *     importer): one open bill (`kind: bill`) or the ledger difference (`kind: difference`). With what
+		 *     was received against it, the part the customer's opening credits cover (`credit_applied_paise`,
+		 *     oldest first, read-side), what is still owed, the due status on the business date and its
+		 *     payments. A negative `open_paise` is an opening credit (an advance received): never aged, no
+		 *     `bucket`. Unknown, or its customer outside the caller's lead scope: 404
+		 *     `opening_receivable_not_found`. Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The opening receivable */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningReceivableDto'];
+					};
+				};
+				/** @description `invalid_opening_receivable_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `opening_receivable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/opening-receivables/{openingReceivableId}/payments': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Record a receipt against an opening receivable
+		 * @description Kinds `full` (a receipt) and `refund` only, never by cheque (ruling 17: an opening receivable
+		 *     takes payments, not cheque allocations). The receivable's outstanding moves in the same
+		 *     transaction. Unknown, or its customer outside the caller's lead scope: 404
+		 *     `opening_receivable_not_found`, nothing written. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RecordPaymentRequest'];
+				};
+			};
+			responses: {
+				/** @description Recorded (the new payment id) */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RecordPaymentResponse'];
+					};
+				};
+				/** @description `invalid_opening_receivable_id`, or a malformed body */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_receivable_not_found`; nothing is written */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `payment_duplicate_reference` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` (a token or cheque payment, or another validation); `external_reference_too_long`, `notes_too_long` and the invalid-character codes as for an order's payment */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -19937,6 +20924,346 @@ export interface paths {
 			};
 		};
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/customer-accounts/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import customers with their credit accounts, row by row (workbook importer)
+		 * @description Workbook importer (ADR 0081), the Customers sheet. The browser sends the sheet in chunks of 1 to 500 rows, each
+		 *     under the 1 MiB body limit, first as a dry run (`dry_run: true`: every row's state, nothing written; a first dry
+		 *     run may leave `import_id` out and Go mints it) and then for real. Every row lands on its own, in one of four
+		 *     states: `created`, `incomplete` (created with `missing_fields`), `already_there` (its `source_key` was imported
+		 *     before: skipped, `id` names the customer) or `to_fix` (`reasons`; a commit holds it in the Import inbox). A row
+		 *     that cannot land never stops the others.
+		 *
+		 *     Each customer becomes a CRM lead at stage `converted`, source `imported`, carrying the import; no follow-up task
+		 *     is opened for it (no `crm.lead_converted.v1`). A row that gives `credit_limit` (rupees, not negative) or
+		 *     `terms_days` (0 to 365) also gets its Orders customer account (`GET /orders/customer-accounts/{leadId}`, version
+		 *     1, history reason `Imported`); the lead and its account commit together. Only `name` and `source_key` are
+		 *     required. The phone is read as an Indian mobile (`98290 12345`, `+91-98290-12345`, `09829012345`) and stored
+		 *     +91 and 10 digits; the state comes from the GSTIN, else the `state` column (a name, a former name, an alpha or
+		 *     a GST code). A value Go cannot keep (phone, pincode, state, gstin, pan, email, business_type, medicine_system,
+		 *     credit_limit, terms_days, or a text over 200 characters) is left empty with a `notes` entry. A customer missing
+		 *     `phone` (blocks calling), `pincode` or `address` (dispatch) or `state_code` (quoting, invoicing) lands
+		 *     `incomplete`.
+		 *
+		 *     `to_fix` reasons: `required` / `too_long` (`source_key`, `name`), `invalid` (`name`), `duplicate_in_workbook`
+		 *     (the key is on an earlier row of the import), `clashes_with` `phone` (one phone is one customer: `record_id` is
+		 *     the lead already holding it, an earlier chunk's customer included; a repeat of an earlier row of the chunk names
+		 *     that row in `ref` and, on a commit, its new lead in `record_id`).
+		 *
+		 *     A commit needs `X-Command-Id` (400 `import_command_id_required` without it, nothing read); a chunk retried
+		 *     under it replays the stored 200. A lead written by someone else during the commit is 409 `import_conflict`
+		 *     when it persists; a fresh dry run names the row. Every chunk spends one token of the company's bulk import
+		 *     budget (429 `import_rate_limited` with `Retry-After`). A body over 1 MiB is 413 `import_chunk_too_large`.
+		 *     Members holding `orders.customers.import` import; LeadKart staff import inside an impersonation session (the
+		 *     operator is recorded as the author).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
+					 *     without it, 400 `import_command_id_required`. A dry run may omit it.
+					 */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportCustomerAccountsRequest'];
+				};
+			};
+			responses: {
+				/** @description The import and every row's outcome, in row order; a commit's created and incomplete rows carry the new lead `id` */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/opening-bills/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import customers' and suppliers' open bills, row by row (workbook importer)
+		 * @description Workbook importer (ADR 0081), the Open bills sheet, chunked and answered as the Customers sheet is (dry run,
+		 *     then commit; `created`, `already_there` or `to_fix`, never `incomplete`: an entry has no gaps). `party_kind`
+		 *     (`Customer` or `Supplier`) says whose bill it is and which sheet `party_key` names: a customer's
+		 *     (`customer_accounts`) becomes an Orders opening receivable (`GET /orders/opening-receivables/{id}`), a
+		 *     supplier's (`suppliers`) a Purchase opening payable; a chunk mixing both commits in one transaction, and any
+		 *     failure of either side writes nothing. Each is posted once per `source_key`: a rerun of the workbook answers
+		 *     `already_there` and posts nothing twice.
+		 *
+		 *     `entry` is `Bill` (the default) or `Opening difference` (the party's ledger total less its open bills; no bill
+		 *     number). `bill_number` is required only for a bill. `bill_date` (YYYY-MM-DD) and a non-zero `open_amount`
+		 *     (rupees, at most 2 decimals; negative is an advance: received from a customer, paid to a supplier) are
+		 *     required. `due_date` is kept when given (never before the bill date); else it is the bill date plus the
+		 *     customer account's terms, else the company default (`credit.default_terms_days`), or plus the supplier's
+		 *     payment terms (at most 45 days for a micro or small supplier, as a purchase bill's). `bill_amount` is
+		 *     information only: a value that is not money is left out with a `notes` entry.
+		 *
+		 *     `to_fix` reasons: `required` (`source_key`, `party_kind`, `party_key`, `bill_number` of a bill, `bill_date`,
+		 *     `open_amount`), `invalid` (`party_kind`, `entry`, `bill_date`, `due_date`, `open_amount`, zero included),
+		 *     `too_long` (`source_key`, `party_key`, `bill_number` over 100 characters), `invalid_characters` (U+0000 in any
+		 *     cell), `duplicate_in_workbook`, `waiting_for` (`field` `party_key`, `ref` the customer or supplier not landed
+		 *     yet: the inbox retries the row once it lands).
+		 *
+		 *     A commit needs `X-Command-Id` (400 `import_command_id_required`); a chunk retried under it replays the stored
+		 *     200. A key another commit claimed meanwhile is 409 `import_conflict`. Every chunk spends one token of the
+		 *     company's bulk import budget (429 `import_rate_limited`). A body over 1 MiB is 413 `import_chunk_too_large`.
+		 *     Members holding `orders.customers.import` import; LeadKart staff import inside an impersonation session (the
+		 *     operator is recorded as the author).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
+					 *     without it, 400 `import_command_id_required`. A dry run may omit it.
+					 */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportOpeningBillsRequest'];
+				};
+			};
+			responses: {
+				/** @description The import and every row's outcome, in row order; a commit's created rows carry the new opening receivable's or payable's `id` */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -22551,6 +23878,15 @@ export interface paths {
 				404: components['responses']['NotFound'];
 				/** @description Invalid transition or invoice already exists */
 				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `missing_field` — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (`missing{kind: company, field: gstin}`) or no state (`company` `state`); the customer has no state (`customer` `state_code`); a batch the order holds has no MRP (`batch` `mrp`, the invoice prints it). The body names the record (`missing{kind, record_id, record_name, field, action: invoicing}`); fill it first. The order stays `packed` and no invoice number is taken. */
+				422: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -27224,7 +28560,9 @@ export interface paths {
 					 */
 					q?: components['parameters']['PurchaseSearch'];
 					active?: 'active' | 'inactive';
-					kind?: 'manufacturer' | 'packing' | 'other';
+					kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
+					/** @description Keeps the suppliers missing this licence their kind needs (a gap `missing_fields` names). Any other value is 400 `invalid_missing_filter`. */
+					missing?: 'drug_licence' | 'mfg_licence';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
@@ -27316,9 +28654,9 @@ export interface paths {
 		put?: never;
 		/**
 		 * Add a supplier
-		 * @description A contract manufacturer, a packing-material maker or anyone else the company buys from.
-		 *     A `manufacturer` needs its drug licence and manufacturing licence (`licence_required`); they
-		 *     are stamped on every batch it supplies. The GSTIN fixes the state and the PAN; without one a
+		 * @description A contract manufacturer, a trading supplier, a packing-material maker or anyone else the company
+		 *     buys from. A `manufacturer` needs its drug licence and manufacturing licence, a `supplier` (trader,
+		 *     wholesaler) its drug licence (422 `validation_failed`, `errors{drug_licence | mfg_licence: [licence_required]}` per missing licence). The GSTIN fixes the state and the PAN; without one a
 		 *     `state_code` is required. One live GSTIN per company (409 `gstin_taken`). Gate
 		 *     `purchase.suppliers.manage`.
 		 */
@@ -27433,8 +28771,188 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_supplier`, `licence_required`, or a `<field>_too_long` */
+				/** @description `invalid_supplier`, `validation_failed` (`errors{drug_licence | mfg_licence: [licence_required]}`, each licence the kind needs and the request lacks), or a `<field>_too_long` */
 				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/suppliers/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import suppliers in chunks, row by row (the Suppliers sheet of the import workbook)
+		 * @description Workbook importer (ADR 0081; `docs/import/workbook-v1.md`, sheet Suppliers). The importer sends the sheet in
+		 *     chunks of 1 to 500 rows, each under the 1 MiB body limit, first as a dry run (`dry_run: true`: every row's
+		 *     state, nothing written) and then for real. The body is exactly one chunk: an unknown member anywhere, rows
+		 *     included, is 400 `import_request_invalid`, as is a blank or over-255-character `file_name` or zero or more than
+		 *     500 `rows`. A dry run may leave `import_id` out: Go mints it and answers it; every later chunk of the sheet,
+		 *     the commit included, sends it (a commit without one is 400, `errors: {import_id: [required]}`). `assume_keys`
+		 *     (dry runs only, at most 1,500 keys in all) are the keys the run takes as landed by earlier chunks of the
+		 *     sheet: a repeat of one is `duplicate_in_workbook`.
+		 *
+		 *     Every row ends in one state, the answer is 200 `{import_id, results}` for a dry run and a commit alike, and a
+		 *     row problem never refuses the chunk:
+		 *     - `created`: a supplier, complete (`id`; none on a dry run).
+		 *     - `incomplete`: a supplier missing a licence its kind needs (a manufacturer its drug and manufacturing licence,
+		 *       a trader its drug licence); `missing_fields` names each, blocking only `receiving_goods`. An import never
+		 *       answers the hand-made supplier's `licence_required`.
+		 *     - `already_there`: its source key was imported before; skipped, `id` names that supplier.
+		 *     - `to_fix`: `reasons` say why, and its `notes` too; a commit holds the row in the Import inbox. `required` /
+		 *       `too_long` on `source_key` or `name`; `invalid_characters` on `source_key` or `name` (U+0000; the inbox holds
+		 *       the row without it, a member that lost one noted unless a reason or note names it); `duplicate_in_workbook` (the
+		 *       key on an earlier row of the import; `ref` names it); `clashes_with` on `gstin` for an active row (a live
+		 *       supplier of the company holds it: `record_id`; or an earlier active row of the chunk: `ref`; an inactive row
+		 *       never clashes, as only live suppliers hold a GSTIN); `required` on `state` (no valid GSTIN and no readable
+		 *       State).
+		 *
+		 *     Values: `kind` Manufacturer, Supplier, Packing or Other in any case (empty: Supplier; anything else: Supplier
+		 *     and a note); `status` Active or Inactive (empty: Active; Inactive lands the supplier inactive; anything else:
+		 *     Active and a note); the address is `address_1` to `address_3`, `city` and `pincode` joined by ", "; the state
+		 *     is the GSTIN's (a `state` it contradicts is noted), else `state` (a state name or a GST state code);
+		 *     `payment_terms_days` a whole number of 0 to 365. A value the supplier cannot keep (an invalid GSTIN, PAN, drug
+		 *     licence or state, a state or PAN the GSTIN contradicts, a text over its bound, payment terms that are not a whole number of 0 to 365, an unknown kind or
+		 *     status) is left empty and named in the row's `notes` (`invalid`, `too_long`, `invalid_characters`, with the
+		 *     `original` cell as the file had it, none for `invalid_characters`), on every row, a to-fix row's included.
+		 *
+		 *     A commit is one transaction: its created and incomplete suppliers, the source keys they claim, its to-fix rows
+		 *     held in the inbox and one `purchase.suppliers_imported.v1` event (the import log, `GET /imports?kind=suppliers`).
+		 *     A key or GSTIN another import took meanwhile is 409 `import_conflict`, nothing written; dry run the chunk again.
+		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required` without it) and replays the stored 200
+		 *     to a retry. Every chunk spends one token of the company's bulk import budget (429 `import_rate_limited`).
+		 *
+		 *     Gate `purchase.suppliers.import` (admin tier). LeadKart staff import through an impersonation session; under
+		 *     `X-Tenant-Id` the route is read only, as every Purchase write.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit; a dry run may omit it. */
+					'X-Command-Id'?: string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportSuppliersRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's outcome, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_conflict`: a key or GSTIN was taken under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -27788,7 +29306,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_supplier`, `licence_required` */
+				/** @description `invalid_supplier`, `validation_failed` (`errors{drug_licence | mfg_licence: [licence_required]}`: a licence the kind needs, missing and not a gap today) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29563,7 +31081,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_purchase_order`, `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29813,7 +31331,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_purchase_order`, `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29958,7 +31476,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `supplier_inactive` */
+				/** @description `supplier_inactive`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (the supplier's kind changed since the draft to one that supplies no medicine) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -30407,6 +31925,11 @@ export interface paths {
 		 *     units never enter stock. Without `purchase_order_id` the caller also needs
 		 *     `purchase.receipts.direct` (403 `direct_receipt_not_allowed`). Both the purchase team and the
 		 *     godown hold `purchase.receipts.manage`. Non-fatal `warnings`: `past_sellable_cutoff`.
+		 *     A new batch carries the maker printed on it: a `manufacturer`'s receipt stamps the manufacturer
+		 *     itself (its name and manufacturing licence); any other supplier's line names it in
+		 *     `manufacturer_name` (default: the product's manufacturer) and `manufacturing_licence_number`. An
+		 *     existing batch keeps its maker. A `packing` or `other` supplier delivers no medicine. A refused
+		 *     maker names the first line found (in stock lock order), one per answer: fix it and post again.
 		 */
 		post: {
 			parameters: {
@@ -30520,7 +32043,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `licence_required`, `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `validation_failed` with `errors` keyed by the line (0-based): `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line from a `packing` or `other` supplier), `errors['lines[i].manufacturer_name']` or `errors['lines[i].manufacturing_licence_number'] = [required | too_long | invalid_characters]` (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `missing_field` (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, `missing{kind: supplier, record_id, record_name, field, action: receiving_goods}`; a product line without a GST rate: `missing{kind: product, field: gst_rate, action: purchasing}`), `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -30883,7 +32406,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `company_gstin_missing` (record the company GSTIN; the code the sales side answers too) */
+				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -31261,7 +32784,10 @@ export interface paths {
 		 * Record a supplier payment
 		 * @description Allocated bill by bill; what is not allocated stays on account (an advance). Each allocation is
 		 *     checked against the bill's outstanding amount under the bill's lock (409 `exceeds_outstanding`),
-		 *     and a bill held for a rate variance takes none (409 `bill_needs_review`). Cash above 10,000 rupees
+		 *     and a bill held for a rate variance takes none (409 `bill_needs_review`). An allocation may name an
+		 *     opening payable (`opening_payable_id`: what was owed at the cut-over to LeadKart) instead of a bill:
+		 *     it is settled the same way under its lock (404 `opening_payable_not_found`; an advance paid takes
+		 *     nothing, 409 `exceeds_outstanding`). Cash above 10,000 rupees
 		 *     to one supplier in a day answers a `cash_over_limit` warning, never a refusal (Income Tax Act
 		 *     s.40A(3)). A supplier switched off can still be paid. Gate `purchase.payments.record`.
 		 */
@@ -31519,7 +33045,8 @@ export interface paths {
 		 * @description Sets money the payment holds on account against bills of its supplier (Tally's Agst Ref from On
 		 *     Account). One transaction: the payment is locked first (the sum is at most `on_account_paise`,
 		 *     else 409 `exceeds_on_account`), then each bill in id order (at most what it owes, else 409
-		 *     `exceeds_outstanding`; a held bill takes none, 409 `bill_needs_review`). Gate
+		 *     `exceeds_outstanding`; a held bill takes none, 409 `bill_needs_review`); an allocation may name an
+		 *     opening payable (`opening_payable_id`) instead, settled after the bills, in id order. Gate
 		 *     `purchase.payments.record`; answers the payment to a holder of `purchase.payments.read` (ADR 0074).
 		 */
 		post: {
@@ -31807,7 +33334,8 @@ export interface paths {
 		};
 		/**
 		 * What the company owes, by due date
-		 * @description The open bills, earliest due first (keyset on `(due_on, id)`). `bucket` narrows to an ageing
+		 * @description The open bills and the open opening payables (what was owed at the cut-over to LeadKart, `kind:
+		 *     opening_bill`), earliest due first (keyset on `(due_on, id)`). `bucket` narrows to an ageing
 		 *     bucket by days past due at `as_of` (default today in IST): `not_due`, `1_15`, `16_30`, `31_60`,
 		 *     `over_60`. Red means overdue only. Gate `purchase.payments.read`.
 		 */
@@ -32254,7 +33782,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `company_gstin_missing` */
+				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -32993,6 +34521,15 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
+				/** @description `period_too_large`; `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: the tax heads need the company's GST state, read from its GSTIN; record it first) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -33395,14 +34932,19 @@ export interface paths {
 		 *     module that owns the kind: a committed chunk adds the records it created (`created_count`), a refused chunk adds
 		 *     the rows that failed (`failed_count`) and stops the import, the last committed chunk finishes it; a commit after
 		 *     a refusal ("Re-check and continue") runs it again. Each chunk counts once, a refused chunk retried under the
-		 *     same `X-Command-Id` included. A `running` import no chunk has reached for 30 minutes reads `stopped` (the tab
+		 *     same `X-Command-Id` included. A workbook kind (ADR 0081) lands row by row: its committed chunk adds the rows it
+		 *     created (`created_count`) and the rows it held to fix (`failed_count`) without stopping the import; a retry from
+		 *     the Import inbox moves the rows it landed from `failed_count` (floored at 0) and never changes `status`. A `running` import no chunk has reached for 30 minutes reads `stopped` (the tab
 		 *     that drove it is gone). Lines are never deleted.
 		 *
 		 *     `kind` is required (400 `invalid_filter` without it or for a value outside `ImportKind`); a kind whose import is
-		 *     not built yet is 400 `import_kind_unavailable`; reading a kind needs that kind's import permission (today
-		 *     `users`: `identity.users.import`), else 403 `forbidden`. The route admits a caller holding the import permission
-		 *     of any kind. LeadKart staff read a company's log inside its operator scope (`X-Tenant-Id`) through the platform
-		 *     equivalents (`platform.users.create`, `platform.users.manage`).
+		 *     not built yet is 400 `import_kind_unavailable` (today `leads`); reading a kind needs that kind's import permission
+		 *     (`users`: `identity.users.import`; `suppliers`: `purchase.suppliers.import`; `products`, `batches`:
+		 *     `inventory.catalog.import`; `customer_accounts`, `opening_bills`: `orders.customers.import`), else 403
+		 *     `forbidden`. The route admits a caller holding the import permission of any kind. LeadKart staff read a
+		 *     company's `users` log inside its operator scope (`X-Tenant-Id`) through the platform equivalents
+		 *     (`platform.users.create`, `platform.users.manage`); the workbook kinds have none: staff import and read them
+		 *     inside an impersonation session (ADR 0081).
 		 *
 		 *     An import LeadKart staff ran reads `by_support: true` with no `actor_membership_id`; `operator_person_id` (the
 		 *     staff person) is answered to a platform operator only, never to the company (ADR 0076).
@@ -33939,7 +35481,14 @@ export interface components {
 		 * @description What an import creates (the closed list of bulk import kinds).
 		 * @enum {string}
 		 */
-		ImportKind: 'suppliers' | 'products' | 'users' | 'leads' | 'customer_accounts';
+		ImportKind:
+			| 'suppliers'
+			| 'products'
+			| 'batches'
+			| 'users'
+			| 'leads'
+			| 'customer_accounts'
+			| 'opening_bills';
 		/**
 		 * @description `running` until the last chunk commits (`done`); `stopped` after a refused chunk, or when no chunk reached a running import for 30 minutes.
 		 * @enum {string}
@@ -33977,7 +35526,7 @@ export interface components {
 			updated_at: string;
 			/** @description Records the committed chunks created. */
 			created_count: number;
-			/** @description Rows the refused chunks failed (each refused chunk once). */
+			/** @description Rows the refused chunks failed (each refused chunk once); for a workbook kind (ADR 0081), the rows held in the Import inbox to fix, less those a retry landed. */
 			failed_count: number;
 			status: components['schemas']['ImportStatus'];
 		};
@@ -34162,6 +35711,11 @@ export interface components {
 			/** Format: password */
 			new_password: string;
 		};
+		/** @description The optional body of a staff reset (ADR 0079 amendment, 2026-12-09). No body, or no ids, resets every current membership's login. */
+		PlatformResetPasswordRequest: {
+			/** @description The person's current memberships whose login gets the temporary password; an id that is not one is `404 user_not_found`. */
+			membership_ids?: string[];
+		};
 		/**
 		 * @description An admin's password reset. `temporary_password` is shown ONCE (never stored in clear,
 		 *     logged or replayed); the person must change it at the next sign-in.
@@ -34176,17 +35730,16 @@ export interface components {
 			must_change_password: boolean;
 		};
 		/**
-		 * @description A reactivation (ADR 0078, 0079). `temporary_password` is shown ONCE (never stored in clear,
-		 *     logged or replayed) and must be changed at the next sign-in; it is absent when
-		 *     `person_existed`: the person holds a login and is current (Active or switched off) in another company, and keeps it.
+		 * @description A reactivation (ADR 0078, 0079 and its amendment of 2026-12-09). `temporary_password`, the
+		 *     member's login in this company, is shown ONCE (never stored in clear, logged or replayed)
+		 *     and must be changed at the next sign-in.
 		 */
 		ReactivateUserResponse: {
 			/**
 			 * Format: password
 			 * @description Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078)
 			 */
-			temporary_password?: string;
-			person_existed: boolean;
+			temporary_password: string;
 		};
 		ChangeUserEmailRequest: {
 			/** Format: email */
@@ -34314,8 +35867,9 @@ export interface components {
 			tier: 'owner' | 'admin' | 'manager' | 'team_lead' | 'user';
 			password_policy: components['schemas']['PasswordRulesDto'];
 			/**
-			 * @description ADR 0079. Every company the person may sign in to now (an Active membership in a company whose
-			 *     members may sign in), the current one included, in name order (case-insensitive): the choices
+			 * @description ADR 0079. Every company the session may switch to now: an Active membership whose password the
+			 *     session's sign-in proved and whose login is unchanged since (ADR 0079 amendment, 2026-12-09), in
+			 *     a company whose members may sign in, the current one included, in name order (case-insensitive): the choices
 			 *     of `POST /api/v1/auth/company-switches` (the current one, whose `membership_id` is the
 			 *     capabilities' own, is refused there: `422 validation_failed`, `errors.membership_id: ["already_current"]`). Read fresh, never cached.
 			 *     Always `[]` for an impersonation session, and `[]` when the list cannot be read (the
@@ -34398,6 +35952,7 @@ export interface components {
 			/** @description Trimmed first, then measured (1 to 100 bytes of UTF-8, not characters) and stored trimmed. */
 			admin_last_name: string;
 		};
+		/** @description The owner signs in to the new company with `admin_password`, to be changed at the first sign-in, whoever the person is (ADR 0079 amendment, 2026-12-09); their login in any other company is untouched. */
 		RegisterTenantResponse: {
 			/** Format: uuid */
 			tenant_id: string;
@@ -34405,8 +35960,6 @@ export interface components {
 			person_id: string;
 			/** Format: uuid */
 			membership_id: string;
-			/** @description The owner is a person current (Active or switched off) in another company who holds a login, and owns the new company with it; `admin_password` was not set (ADR 0079). */
-			person_existed: boolean;
 		};
 		TenantDto: {
 			/** Format: uuid */
@@ -34437,6 +35990,10 @@ export interface components {
 			time_zone?: string;
 			date_format?: string;
 			currency?: string;
+			/** @description The company's own gaps (gstin, state, pan, drug_licence, phone, address), each with the actions it blocks (no `gstin` blocks quoting, invoicing and purchasing; no `state` blocks invoicing; the rest are shown); always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 		};
 		AdminAddressDto: {
 			street?: string;
@@ -34641,13 +36198,11 @@ export interface components {
 		};
 		/**
 		 * @description The new user exactly as `GET /users/{userId}` returns it to this caller (a mutation answers the
-		 *     resource, ADR 0074), plus `person_existed`. A creator who may not read users (`identity.users.view`)
-		 *     gets `201` with only `{ "id": "<membership id>" }`.
+		 *     resource, ADR 0074). A creator who may not read users (`identity.users.view`) gets `201` with
+		 *     only `{ "id": "<membership id>" }`. The member signs in to the company with the request's
+		 *     password, whoever the person is (ADR 0079 amendment, 2026-12-09).
 		 */
-		CreateUserResponse: components['schemas']['UserDto'] & {
-			/** @description The person holds a login and is current (Active or switched off) in another company, and keeps it; the request's password was not set (ADR 0079, owner decision 2 of 2026-12-08) */
-			person_existed: boolean;
-		};
+		CreateUserResponse: components['schemas']['UserDto'];
 		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
 		UpdateUserProfileRequest: {
 			/** @description Trimmed, then at most 120 bytes of UTF-8 (not characters); longer is 422 `user_invalid` with `errors{designation: ["too_long"]}`. A stored value over the cap, re-sent unchanged, is accepted. */
@@ -34703,12 +36258,156 @@ export interface components {
 			errors?: {
 				[key: string]: string[];
 			};
-			/** @description `person_existed` (a commit only). */
+			/** @description None today (`person_existed` is gone since ADR 0079's amendment of 2026-12-09). */
 			warnings?: string[];
 		};
 		/** @description The 422 of a refused commit; an ErrorResponse that also carries the verdict of every row. */
 		ImportChunkRefusedProblem: components['schemas']['ErrorResponse'] & {
 			results: components['schemas']['BulkImportRowResult'][];
+		};
+		BulkImportCustomerAccountsRequest: {
+			/** @description Every row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys this run takes as landed (earlier chunks of the sheet; a repeat is `duplicate_in_workbook`). At most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			rows: components['schemas']['BulkImportCustomerRow'][];
+		};
+		/** @description One customer as the sheet has it; every value a string, parsed by Go. */
+		BulkImportCustomerRow: {
+			/** @description The exporter's stable key of the customer (at most 200 characters); required. */
+			source_key?: string;
+			/** @description The customer's name (at most 200 characters); required. */
+			name?: string;
+			contact_person?: string;
+			address_line1?: string;
+			address_line2?: string;
+			city?: string;
+			district?: string;
+			/** @description Six digits, not starting with 0. */
+			pincode?: string;
+			/** @description A state name, former name, alpha or GST code; the GSTIN's state wins, and a cell naming another state is noted. */
+			state?: string;
+			gstin?: string;
+			pan?: string;
+			drug_licence_numbers?: string;
+			/** @description An Indian mobile, as people write it. */
+			phone?: string;
+			email?: string;
+			/** @description Rupees, at most 2 decimals, not negative. */
+			credit_limit?: string;
+			/** @description Whole days, 0 to 365. */
+			terms_days?: string;
+			/** @description PCD or Third party. */
+			business_type?: string;
+			/** @description Allopathic or Ayurvedic. */
+			medicine_system?: string;
+		};
+		BulkImportOpeningBillsRequest: {
+			/** @description Every row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys this run takes as landed (the `customer_accounts` and `suppliers` keys the rows' `party_key` names, and earlier chunks of the sheet). At most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			rows: components['schemas']['BulkImportOpeningBillRow'][];
+		};
+		/** @description One open bill or opening difference as the sheet has it; every value a string, parsed by Go. */
+		BulkImportOpeningBillRow: {
+			/** @description The exporter's stable key of the entry (at most 200 characters); required. */
+			source_key?: string;
+			/** @description `Customer` or `Supplier` (case ignored); required. */
+			party_kind?: string;
+			/** @description The `source_key` of the customer (Customers sheet) or supplier (Suppliers sheet); required. */
+			party_key?: string;
+			/** @description `Bill` (default when empty) or `Opening difference`. */
+			entry?: string;
+			/** @description The old system's bill number (at most 100 characters); required for a bill only. */
+			bill_number?: string;
+			/** @description YYYY-MM-DD; required. */
+			bill_date?: string;
+			/** @description YYYY-MM-DD, not before the bill date; when empty it is worked out from the terms. */
+			due_date?: string;
+			/** @description The bill's full amount in rupees (information only). */
+			bill_amount?: string;
+			/** @description What was still open at the cut-over, in rupees, at most 2 decimals, not zero; negative is an advance. Required. */
+			open_amount?: string;
+		};
+		BulkLandingAnswer: {
+			/** Format: uuid */
+			import_id: string;
+			results: components['schemas']['BulkLandedRow'][];
+		};
+		BulkLandedRow: {
+			/** @description The row's place in the chunk's `rows`, from 0. */
+			index: number;
+			source_key: string;
+			/** @enum {string} */
+			state: 'created' | 'incomplete' | 'already_there' | 'to_fix';
+			/**
+			 * Format: uuid
+			 * @description The record created (a commit), or the one already there.
+			 */
+			id?: string;
+			/** @description An incomplete row's gaps. */
+			missing_fields?: components['schemas']['MissingFieldGap'][];
+			/** @description Why a row is to fix. */
+			reasons?: components['schemas']['BulkLandingReason'][];
+			/** @description Values Go left empty. */
+			notes?: components['schemas']['ImportNote'][];
+		};
+		BulkLandingReason: {
+			/** @description `required`, `too_long`, `invalid`, `invalid_characters`, `duplicate_in_workbook`, `clashes_with`, `waiting_for`, `parent_dismissed`, `not_whole`. */
+			code: string;
+			/** @description The row member at fault. */
+			field?: string;
+			/** @description The row the reason links to. */
+			ref?: {
+				kind: string;
+				source_key: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description The record the row clashes with.
+			 */
+			record_id?: string;
+		};
+		/** @description A value an import left empty, and why. */
+		ImportNote: {
+			field: string;
+			/** @enum {string} */
+			code:
+				| 'invalid'
+				| 'too_long'
+				| 'invalid_characters'
+				| 'gst_rate_not_active'
+				| 'not_in_list'
+				| 'inactive'
+				| 'schedule_off'
+				| 'in_future'
+				| 'negative_stock_zeroed'
+				| 'expired_no_stock';
+			/** @description The value as the file had it (absent for a value with invalid characters). */
+			original?: string;
 		};
 		/** @description Exactly one of `membership_ids` or `all_inactive`. */
 		ActivateUsersRequest: {
@@ -34734,10 +36433,8 @@ export interface components {
 			name: string;
 			/** Format: email */
 			email: string;
-			/** @description Shown once; absent when `person_existed`. Must be changed at the next sign-in. Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078) */
-			temporary_password?: string;
-			/** @description The person holds a login and is current (Active or switched off) in another company, and keeps it */
-			person_existed: boolean;
+			/** @description The member's login in this company (ADR 0079 amendment, 2026-12-09). Shown once; must be changed at the next sign-in. Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078) */
+			temporary_password: string;
 		};
 		SkippedUserDto: {
 			/** Format: uuid */
@@ -35312,23 +37009,24 @@ export interface components {
 			 */
 			call_id: string;
 		};
+		/** @description A customer (a lead at stage `converted`) a workbook import created (`source` `imported`) may be INCOMPLETE: `phone_e164` is then null, and `missing_fields` names each gap with the actions it blocks (no `phone` blocks calling, `POST /crm/leads/{leadId}/calls` answers 422 `missing_field`; no `pincode` or `address` blocks dispatch; no `state_code` blocks quoting and invoicing). A lead at ANY stage names the gaps its actions enforce, since calling, quoting, invoicing and dispatch refuse on them at any stage (an order's customer need not be converted); `GET /crm/leads?missing=` and the counts keep the customers (stage `converted`) only. The PATCH fills a gap; a lead that has a phone keeps one. */
 		CrmLeadDto: {
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
 			tenant_id: string;
 			/**
-			 * @description `purchased` when the lead was minted from a marketplace purchase (source_purchase_id is set), else `manual` (LB-2)
+			 * @description `purchased` when the lead was minted from a marketplace purchase (source_purchase_id is set), `imported` when a workbook import created it (import_id is set), else `manual` (LB-2)
 			 * @enum {string}
 			 */
-			source: 'purchased' | 'manual';
+			source: 'purchased' | 'manual' | 'imported';
 			/** @enum {string} */
 			stage: 'new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost';
 			/** @enum {string} */
 			temperature: 'hot' | 'warm' | 'cold' | 'dead';
 			contact_name: string;
-			/** @description BRD §5 — +91 followed by 10 digits */
-			phone_e164: string;
+			/** @description BRD §5 — +91 followed by 10 digits. Null only for an imported customer without a phone. */
+			phone_e164: string | null;
 			city?: string;
 			district?: string;
 			state_code?: components['schemas']['GstStateCode'];
@@ -35348,7 +37046,14 @@ export interface components {
 			gst_verified: boolean;
 			product_ranges?: string[];
 			dosage_forms?: string[];
-			/** @description Non-filterable supplementary fields per BRD §6.3 (street, gst_number, pan_number, email, notes). Never used in WHERE clauses. */
+			/** @description The customer GSTIN; absent when none. */
+			gstin?: string;
+			address_line1?: string;
+			address_line2?: string;
+			/** @description The drug licence numbers as one text (as the workbook had them). */
+			drug_licence_numbers?: string;
+			contact_person?: string;
+			/** @description Non-filterable supplementary fields per BRD §6.3 (pan_number, email, notes; a purchase snapshot street and GST number land in `address_line1` and `gstin`). Never used in WHERE clauses. */
 			extra_profile?: {
 				[key: string]: unknown;
 			};
@@ -35363,6 +37068,11 @@ export interface components {
 			source_purchase_id?: string;
 			/** Format: uuid */
 			source_platform_lead_id?: string;
+			/**
+			 * Format: uuid
+			 * @description The workbook import that created the lead (`source` `imported`).
+			 */
+			import_id?: string;
 			/** Format: date-time */
 			converted_at?: string;
 			/** Format: uuid */
@@ -35383,6 +37093,10 @@ export interface components {
 			profile_updated_at?: string;
 			/** Format: uuid */
 			profile_updated_by_membership_id?: string;
+			/** @description The lead's gaps (phone, pincode, address, state_code), each with the actions it blocks, named at any stage (the actions refuse on them at any stage); always present, empty for a complete lead. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 		};
 		/**
 		 * @description GOR-I1: an Indian state or union territory as its GST state code (the two digits that open a
@@ -35466,6 +37180,12 @@ export interface components {
 			business_type?: '' | 'PCD' | 'ThirdParty';
 			/** @enum {string} */
 			medicine_system?: '' | 'Allopathic' | 'Ayurvedic';
+			/** @description 15 characters (a valid GSTIN, stored upper case; else 422 `gstin_invalid`); "" clears it. */
+			gstin?: string;
+			address_line1?: string;
+			address_line2?: string;
+			drug_licence_numbers?: string;
+			contact_person?: string;
 		};
 		ListLeadsResponse: {
 			items: components['schemas']['CrmLeadDto'][];
@@ -35844,6 +37564,132 @@ export interface components {
 			/** Format: int64 */
 			balance: number;
 		};
+		BulkImportSuppliersRequest: {
+			/** @description Each row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys the run takes as landed; at most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			rows: components['schemas']['BulkImportSupplierRow'][];
+		};
+		/** @description One row of the Suppliers sheet (workbook v1); every cell as text, Go parses each value. */
+		BulkImportSupplierRow: {
+			/** @description Opaque, at most 200 characters, stable across exports. */
+			source_key: string;
+			/** @description At most 200 characters. */
+			name: string;
+			/** @description Manufacturer, Supplier, Packing or Other (any case); empty is Supplier. */
+			kind?: string;
+			address_1?: string;
+			address_2?: string;
+			address_3?: string;
+			city?: string;
+			pincode?: string;
+			/** @description A state name or a GST state code; the GSTIN's state wins (a state it contradicts is noted). */
+			state?: string;
+			gstin?: string;
+			pan?: string;
+			drug_licence?: string;
+			mfg_licence?: string;
+			phone?: string;
+			email?: string;
+			/** @description A whole number of days, 0 to 365. */
+			payment_terms_days?: string;
+			/** @description Active or Inactive (any case); empty is Active. */
+			status?: string;
+		};
+		/** @description One missing field of an incomplete record (workbook importer) and the actions it blocks. An action that needs the field answers 422 `missing_field` naming the record and the field. */
+		MissingFieldGap: {
+			/** @description The field code (product: dosage_form, pack_size, hsn_code, gst_rate, drug_schedule; batch: expiry_date, mrp, purchase_price, manufacturer_name, manufacturing_licence_number; supplier: drug_licence, mfg_licence; customer: phone, pincode, address, state_code; company: gstin, state, pan, drug_licence, phone, address). */
+			field: string;
+			/** @description Empty: the gap is only shown. */
+			blocks: (
+				| 'quoting'
+				| 'invoicing'
+				| 'selling'
+				| 'calling'
+				| 'dispatch'
+				| 'purchasing'
+				| 'receiving_goods'
+			)[];
+		};
+		BulkLandingProductsRequest: {
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Minted by the importer once per import, the same on every chunk; a dry run may omit it.
+			 */
+			import_id?: string;
+			file_name: string;
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys earlier chunks of this run are taken to land (at most 1500 in all). */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			rows: components['schemas']['BulkImportProductRow'][];
+		};
+		/** @description One row of the Products sheet (workbook v1); every value is the cell's text. */
+		BulkImportProductRow: {
+			/** @description The exporter's stable key of the product (at most 200 characters); required. A longer key is `to_fix` `too_long` on the row, not a refused chunk. */
+			source_key?: string;
+			name?: string;
+			sku?: string;
+			pack_size?: string;
+			dosage_form?: string;
+			hsn_code?: string;
+			gst_percent?: string;
+			own_brand?: string;
+			status?: string;
+			category?: string;
+			composition?: string;
+			drug_schedule?: string;
+			default_sale_rate?: string;
+			manufacturer?: string;
+			manufacturer_key?: string;
+		};
+		BulkLandingBatchesRequest: {
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Minted by the importer once per import, the same on every chunk; a dry run may omit it.
+			 */
+			import_id?: string;
+			file_name: string;
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys earlier chunks of this run are taken to land (products, batches; at most 1500 in all). */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			rows: components['schemas']['BulkImportBatchRow'][];
+		};
+		/** @description One row of the Batches sheet (workbook v1); every value is the cell's text. */
+		BulkImportBatchRow: {
+			/** @description The exporter's stable key of the batch (at most 200 characters); required. A longer key is `to_fix` `too_long` on the row, not a refused chunk. */
+			source_key?: string;
+			product_key?: string;
+			batch_number?: string;
+			/** @description `YYYY-MM`. */
+			expiry?: string;
+			/** @description `YYYY-MM-DD`. */
+			manufacture_date?: string;
+			mrp?: string;
+			purchase_price?: string;
+			opening_stock?: string;
+			manufacturer_name?: string;
+			manufacturer_key?: string;
+			manufacturing_licence_number?: string;
+		};
+		/** @description A product a workbook import created may be INCOMPLETE: `dosage_form`, `pack_size`, `hsn_code`, `gst_rate_bps` and `gst_rate_id` are then null, and `missing_fields` names each gap with the actions it blocks (a missing `hsn_code` or `gst_rate` blocks quoting and invoicing; `gst_rate` also purchasing). `drug_schedule` is a gap only where the company requires a schedule. `PATCH /inventory/products/{productId}` fills `dosage_form`, `pack_size` and `hsn_code` once. */
 		ProductDto: {
 			/** Format: uuid */
 			id: string;
@@ -35851,15 +37697,20 @@ export interface components {
 			tenant_id: string;
 			sku: string;
 			name: string;
-			dosage_form: string;
-			pack_size: string;
-			/** @description Indian HSN code; 4..10 digits */
-			hsn_code: string;
-			/**
-			 * @description GST rate in basis points, a GST 2.0 slab (0, 5, 18 or 40%): the product master refuses any other.
-			 * @enum {integer}
-			 */
-			gst_rate_bps: 0 | 500 | 1800 | 4000;
+			/** @description Null when an import left it missing. */
+			dosage_form: string | null;
+			/** @description Null when an import left it missing. */
+			pack_size: string | null;
+			/** @description Indian HSN code; 4..10 digits. Null when an import left it missing. */
+			hsn_code: string | null;
+			/** @description GST rate in basis points, a GST 2.0 slab (0, 5, 18 or 40%): the product master refuses any other. Null when an import left the rate missing (never read as 0%). */
+			gst_rate_bps: (0 | 500 | 1800 | 4000) | null;
+			/** @description Whether the company sells the product under its own brand; null when not known. */
+			own_brand: boolean | null;
+			/** @description The product gaps, each with the actions it blocks; always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 			manufacturer?: string;
 			is_active: boolean;
 			/** Format: date-time */
@@ -35899,9 +37750,9 @@ export interface components {
 			stock_quarantined: number;
 			/**
 			 * Format: uuid
-			 * @description The entry of the company GST list the product uses. Absent for a product that predates the list.
+			 * @description The entry of the company GST list the product uses. Null when the product has no rate (an import left it missing).
 			 */
-			gst_rate_id?: string;
+			gst_rate_id: string | null;
 			/** @description The current label of that entry; absent when the entry is gone. */
 			gst_rate_label?: string;
 			/**
@@ -36000,6 +37851,12 @@ export interface components {
 			reorder_level?: number;
 			/** @description 0 switches the expiry alert off. 422 `validation_failed`, `errors.expiry_alert_threshold_days`: `too_small`, `too_large`. */
 			expiry_alert_threshold_days?: number;
+			/** @description Fill-only: fills a dosage form an import left missing. A product that has another one answers 422 `field_already_set` (`errors.dosage_form: [field_already_set]`); the same value again changes nothing. */
+			dosage_form?: string;
+			/** @description Fill-only, as `dosage_form`. */
+			pack_size?: string;
+			/** @description Fill-only, as `dosage_form`. */
+			hsn_code?: string;
 		};
 		ProductCategoryDto: {
 			category: string;
@@ -36013,6 +37870,7 @@ export interface components {
 			next_cursor?: string;
 			status_counts?: components['schemas']['StatusCounts'];
 		};
+		/** @description A batch a workbook import created may be INCOMPLETE: the printed fields it had none of are null and `missing_fields` names them. A batch without an expiry takes stock in but is never reserved or sold (`sellable` false, its free units unsellable); one without an MRP is never reserved (the invoice prints it). `PATCH /inventory/batches/{batchId}` fills them once. */
 		BatchDto: {
 			/** Format: uuid */
 			id: string;
@@ -36021,24 +37879,36 @@ export interface components {
 			/** Format: uuid */
 			tenant_id: string;
 			batch_number: string;
-			/** Format: date-time */
-			manufacture_date: string;
-			/** @description The month printed on the label, `2027-03`. */
-			expiry_month: string;
 			/**
 			 * Format: date-time
-			 * @description The LAST DAY of the printed month (midnight UTC): a batch is valid through it (Drugs Rules, Rule 96). The database refuses any other date.
+			 * @description Null when the batch has none (optional on every batch).
 			 */
-			expiry_date: string;
-			manufacturer_name: string;
-			manufacturing_licence_number: string;
+			manufacture_date: string | null;
+			/** @description The month printed on the label, `2027-03`. Null when an import left it missing. */
+			expiry_month: string | null;
+			/**
+			 * Format: date-time
+			 * @description The LAST DAY of the printed month (midnight UTC): a batch is valid through it (Drugs Rules, Rule 96). The database refuses any other date. Null when an import left it missing.
+			 */
+			expiry_date: string | null;
+			manufacturer_name: string | null;
+			manufacturing_licence_number: string | null;
 			/**
 			 * Format: int64
-			 * @description Maximum Retail Price in paise (1 INR = 100 paise; Stripe canon)
+			 * @description Maximum Retail Price in paise (1 INR = 100 paise; Stripe canon). Null when an import left it missing (0 is a real MRP).
 			 */
-			mrp_paise: number;
+			mrp_paise: number | null;
 			/** Format: int64 */
-			purchase_price_paise: number;
+			purchase_price_paise: number | null;
+			/**
+			 * Format: uuid
+			 * @description The purchase supplier an import resolved the manufacturer to; null when none.
+			 */
+			supplier_id: string | null;
+			/** @description The batch gaps, each with the actions it blocks; always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 			/** Format: int64 */
 			quantity_on_hand: number;
 			/**
@@ -36065,9 +37935,9 @@ export interface components {
 			sellable: boolean;
 			/**
 			 * Format: date
-			 * @description The last day this batch may be sold: the last day of (printed month minus `expiry.stop_months_before` months).
+			 * @description The last day this batch may be sold: the last day of (printed month minus `expiry.stop_months_before` months). Null without an expiry.
 			 */
-			last_sellable_day: string;
+			last_sellable_day: string | null;
 			/** @description The printed month is over. The legal limit, whatever the setting: such stock can only be quarantined, returned to the maker or written off. */
 			past_printed_expiry: boolean;
 			/**
@@ -36098,6 +37968,22 @@ export interface components {
 			 * @description Optional. Opening stock in units, received with the batch: written as one `inbound` movement in the same transaction as the batch. Absent or 0: an empty batch (the earlier behaviour). 422 `validation_failed`, `errors.initial_quantity: [too_small]` when negative; 409 `batch_expired` when above 0 and the batch is already expired.
 			 */
 			initial_quantity?: number;
+		};
+		/** @description Fills the printed fields an import left missing. Fill-only: a member the batch already has with another value answers 422 `field_already_set`, `errors{<member>: [field_already_set]}`, and nothing is changed; the same value again changes nothing. Omitted members are left alone; a value is never cleared. Other refusals: `errors.expiry: [invalid_format]` (not a `YYYY-MM` month), 422 `validation_failed` (an empty text, a negative amount, an expiry not after the manufacture date). */
+		FillBatchRequest: {
+			/** @description The month printed on the label, `2027-03`; the batch is valid through its last day. */
+			expiry?: string;
+			/**
+			 * Format: date-time
+			 * @description Not after the company business day (422 `validation_failed`, `errors.manufacture_date: [in_future]`, as create).
+			 */
+			manufacture_date?: string;
+			/** Format: int64 */
+			mrp_paise?: number;
+			/** Format: int64 */
+			purchase_price_paise?: number;
+			manufacturer_name?: string;
+			manufacturing_licence_number?: string;
 		};
 		AddBatchResponse: {
 			/** Format: uuid */
@@ -36141,9 +38027,17 @@ export interface components {
 			/** Format: int64 */
 			quantity_on_hand_after: number;
 			reason: string;
-			/** Format: uuid */
-			actor_membership_id: string;
-			/** @description Optional opaque external reference (future OrderID, PurchaseOrderID). */
+			/**
+			 * Format: uuid
+			 * @description The member who posted it. Absent when LeadKart staff did (an opening stock imported inside the operator scope): then `operator_person_id`.
+			 */
+			actor_membership_id?: string;
+			/**
+			 * Format: uuid
+			 * @description The LeadKart staff person who posted it (an imported opening stock); absent when a member did. Exactly one of the two is present.
+			 */
+			operator_person_id?: string;
+			/** @description Optional opaque reference to where the movement came from. An opening stock a workbook import posted carries `import:<import_id>` (the import log line, `GET /api/v1/imports/{importId}`). */
 			source_reference?: string;
 			/** Format: date-time */
 			occurred_at: string;
@@ -36370,7 +38264,7 @@ export interface components {
 			 */
 			gst_rate_bps: 0 | 500 | 1800 | 4000;
 			/**
-			 * @description PUR-I26: the product's HSN code from the product master, stamped when the line is priced. Every priced line carries one (a product without an HSN is 422 `product_hsn_missing`).
+			 * @description PUR-I26: the product's HSN code from the product master, stamped when the line is priced. Every priced line carries one (a product without an HSN is 422 `missing_field`).
 			 * @example 30049099
 			 */
 			hsn?: string;
@@ -36586,8 +38480,8 @@ export interface components {
 			 *     approved revision's and the invoice its order's, so the three print the same figures. `place_of_supply`
 			 *     is the state recorded on the customer lead (`CrmLeadDto.state_code`); `company_state_code` is the
 			 *     first two digits of the company's GSTIN. Both are always set: a lead with no state is never quoted
-			 *     (422 `customer_state_missing`), nor is anything quoted by a company without a GSTIN (422
-			 *     `company_gstin_missing`); neither side is ever inferred (GOR-I1, GOR-I2). IGST when they differ,
+			 *     (422 `missing_field`, `customer` `state_code`), nor is anything quoted by a company without a GSTIN (422
+			 *     `missing_field`, `company` `gstin`); neither side is ever inferred (GOR-I1, GOR-I2). IGST when they differ,
 			 *     else CGST + SGST. Each head is worked out per line on its own and rounded half up to the paisa (the
 			 *     purchase bill's rule). `round_off_paise` (-50..50) takes the total to the rupee when the company's
 			 *     `invoice.round_off` is `nearest_rupee` (else 0).
@@ -36630,6 +38524,45 @@ export interface components {
 			discount?: components['schemas']['QuotationDiscount'];
 			/** @description The credit terms the quotation asks for; absent = the customer's standard terms. */
 			credit_terms_days?: number;
+		};
+		/** @description What the company's data misses and what that blocks (GET /data-completeness). */
+		DataCompleteness: {
+			/** @description product, batch, supplier, customer, in that order. */
+			kinds: {
+				/** @enum {string} */
+				kind: 'product' | 'batch' | 'supplier' | 'customer';
+				/**
+				 * Format: int64
+				 * @description Records of the kind the counts read (batch: batches).
+				 */
+				total: number;
+				/**
+				 * Format: int64
+				 * @description Records that miss at least one field (batch: batches).
+				 */
+				incomplete: number;
+			}[];
+			/** @description Every field some record misses (never one with 0), across kinds, in the order Go owns: blocking first, then the most records, then the kinds order, then the gap table's field order. */
+			fields: (components['schemas']['MissingFieldGap'] & {
+				/** @enum {string} */
+				kind: 'product' | 'batch' | 'supplier' | 'customer';
+				/**
+				 * Format: int64
+				 * @description The rows the kind's list ?missing= filter opens (batch: the products with a batch missing the field).
+				 */
+				records: number;
+			})[];
+			/** @description Open import inbox rows per import kind, most first; a kind with none is absent. */
+			to_fix: {
+				/** @enum {string} */
+				kind: 'suppliers' | 'products' | 'batches' | 'customer_accounts' | 'opening_bills';
+				/** Format: int64 */
+				rows: number;
+			}[];
+			company: {
+				/** @description The company profile's gaps, blocking first. */
+				missing: components['schemas']['MissingFieldGap'][];
+			};
 		};
 		/** @description The Home summary (web contract A-1). A widget the caller may not see is absent from `widgets`. */
 		HomeSummary: {
@@ -37019,9 +38952,19 @@ export interface components {
 			subject: components['schemas']['HomeSubject'];
 			/** Format: int64 */
 			amount_paise: number | null;
+			/**
+			 * @description `opening` when id is an opening receivable (the overdue row; preflight M4): open it with GET /orders/opening-receivables/{openingReceivableId}. Absent: an invoice, or a row of another kind.
+			 * @enum {string}
+			 */
+			document_kind?: 'opening';
 		};
 		HomePeekRow: {
 			id: string;
+			/**
+			 * @description `opening` when id is an opening receivable (the payments card; preflight M4): open it with GET /orders/opening-receivables/{openingReceivableId}. Absent: an invoice, or a row of another card.
+			 * @enum {string}
+			 */
+			document_kind?: 'opening';
 			name: string;
 			ref?: string;
 			place?: string;
@@ -37341,11 +39284,14 @@ export interface components {
 			credit_note_id: string;
 			number_display: string;
 		};
+		/** @description `order_id` or `opening_receivable_id` names what the receipt pays; exactly one is present. */
 		PaymentDto: {
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
-			order_id: string;
+			order_id?: string;
+			/** Format: uuid */
+			opening_receivable_id?: string;
 			/**
 			 * @description `cheque_return` is a cleared cheque that came back late; it counts negative and is written by the cheque bounce, never recorded by hand.
 			 * @enum {string}
@@ -37362,15 +39308,26 @@ export interface components {
 		ListPaymentsResponse: {
 			payments: components['schemas']['PaymentDto'][];
 		};
+		/** @description One invoice's receivable (`document_kind: invoice`, `invoice_id` and `order_id` set) or one opening receivable's (`document_kind: opening`, `opening_receivable_id` set; `invoice_number` is the old books' bill number, empty for a ledger difference). */
 		ReceivableDto: {
+			/** @enum {string} */
+			document_kind: 'invoice' | 'opening';
+			/**
+			 * Format: uuid
+			 * @description The invoice's or the opening receivable's id; the list's keyset.
+			 */
+			document_id: string;
 			/** Format: uuid */
-			invoice_id: string;
+			invoice_id: string | null;
 			/** Format: uuid */
-			order_id: string;
+			order_id: string | null;
+			/** Format: uuid */
+			opening_receivable_id: string | null;
 			/** Format: uuid */
 			customer_lead_id: string;
 			customer_name: string;
-			customer_phone_e164: string;
+			/** @description Absent for a customer imported without a phone (workbook importer). */
+			customer_phone_e164?: string;
 			invoice_number: string;
 			/** Format: date-time */
 			issued_at: string;
@@ -37410,11 +39367,72 @@ export interface components {
 			outstanding_paise: number;
 			/**
 			 * Format: int64
+			 * @description The part of an opening receivable its customer's opening credits cover, oldest first, read-side; already taken off `outstanding_paise` in the list. 0 for an invoice.
+			 */
+			credit_applied_paise: number;
+			/**
+			 * Format: int64
 			 * @description Allocated by cheques still in hand or deposited; NOT subtracted from outstanding.
 			 */
 			in_cheques_paise: number;
 			/** Format: date-time */
 			last_reminded_at: string | null;
+		};
+		OpeningReceivableDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			customer_lead_id: string;
+			customer_name: string;
+			/** @description Absent for a customer imported without a phone (workbook importer). */
+			customer_phone_e164?: string;
+			/** @enum {string} */
+			kind: 'bill' | 'difference';
+			/** @description The old books' bill number; empty for a difference. */
+			number: string;
+			/** Format: date */
+			bill_date: string;
+			/** Format: date */
+			due_on: string;
+			terms_days: number;
+			/**
+			 * Format: int64
+			 * @description The bill's full amount when the old books had it (information only).
+			 */
+			bill_amount_paise: number | null;
+			/**
+			 * Format: int64
+			 * @description Open at the cut-over; negative is an opening credit (an advance received).
+			 */
+			open_paise: number;
+			/**
+			 * Format: int64
+			 * @description Payments received less refunds.
+			 */
+			received_paise: number;
+			/**
+			 * Format: int64
+			 * @description The part the customer's opening credits cover, oldest first, read-side.
+			 */
+			credit_applied_paise: number;
+			/**
+			 * Format: int64
+			 * @description open − received − credit_applied; negative for an unused credit.
+			 */
+			outstanding_paise: number;
+			/** @enum {string} */
+			status: 'paid' | 'not_due' | 'due_soon' | 'due_today' | 'overdue';
+			days_past_due: number;
+			/**
+			 * @description Absent for a credit: it is never aged.
+			 * @enum {string}
+			 */
+			bucket?: 'not_due' | '1-30' | '31-60' | '61-90' | '90+';
+			/** Format: uuid */
+			import_id: string;
+			/** Format: date-time */
+			created_at: string;
+			payments: components['schemas']['PaymentDto'][];
 		};
 		PaymentReminderDto: {
 			/** Format: uuid */
@@ -37967,7 +39985,7 @@ export interface components {
 			 *     on the lines. Each head is the sum of the lines' heads (each line rounded half up to
 			 *     the paisa), so the rows add up to `subtotal_paise`, `cgst_paise`, `sgst_paise`,
 			 *     `igst_paise` and `tax_paise`. Every row has an HSN: a product without one is never
-			 *     priced onto a line (422 `product_hsn_missing`), and the invoice refuses a line without one.
+			 *     priced onto a line (422 `missing_field`), and the invoice refuses a line without one.
 			 */
 			tax_lines: components['schemas']['InvoiceTaxLineDto'][];
 			/** Format: date-time */
@@ -38048,9 +40066,14 @@ export interface components {
 			 *     email-change requests, ADR 0078) and anything that would name a person or a member carry
 			 *     none. `email_change_request` (a request waiting for a company approver) and
 			 *     `staff_email_change_request` (one waiting for LeadKart staff) carry the request's id.
-			 *     `team_member` (a person still in this company who signed in to another one, category
-			 *     `member_signed_in_elsewhere`, owner decision 4 of 2026-12-08) carries the member's membership id:
+			 *     `team_member` (a member of this company who signed in on another device, ending their
+			 *     earlier session, category `member_signed_in_elsewhere`, ADR 0079 amendment fix round 1)
+			 *     carries the member's membership id:
 			 *     the one member id sent, which the web opens as page state in Team and never writes into a URL.
+			 *     `opening_receivable` (the due-soon and overdue alerts of an opening receivable, what a customer owed at
+			 *     the cut-over; categories `invoice_due_soon` / `invoice_overdue`, preflight M4) carries its id: open it
+			 *     with GET /orders/opening-receivables/{openingReceivableId}. `purchase_payables` (the due alert of an
+			 *     opening payable, category `purchase_bill_due`) is the payables page, no id.
 			 *     Absent for a notice with no page (a manual one, or a source this list does not know yet).
 			 */
 			target?: {
@@ -38076,7 +40099,9 @@ export interface components {
 					| 'account'
 					| 'email_change_request'
 					| 'staff_email_change_request'
-					| 'team_member';
+					| 'team_member'
+					| 'opening_receivable'
+					| 'purchase_payables';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -38115,11 +40140,14 @@ export interface components {
 			number: string;
 			label?: string;
 		};
-		/** @description All fields are optional on PATCH; on POST `name`, `kind` and (without a GSTIN) `state_code` are required, and a `manufacturer` needs both licences. */
+		/** @description All fields are optional on PATCH; on POST `name`, `kind` and (without a GSTIN) `state_code` are required; a `manufacturer` needs both licences and a `supplier` its `drug_licence`. */
 		PurchaseSupplierRequest: {
 			name?: string;
-			/** @enum {string} */
-			kind?: 'manufacturer' | 'packing' | 'other';
+			/**
+			 * @description `supplier`: a trader or distributor the company buys finished goods from.
+			 * @enum {string}
+			 */
+			kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
 			gstin?: string;
 			pan?: string;
 			state_code?: string;
@@ -38133,12 +40161,13 @@ export interface components {
 			drug_licence?: string;
 			mfg_licence?: string;
 		};
+		/** @description A supplier a workbook import created may be INCOMPLETE: a licence its kind needs is empty (a `manufacturer` needs `drug_licence` and `mfg_licence`, a `supplier` `drug_licence`), and `missing_fields` names each gap; it blocks `receiving_goods` (a goods receipt of a medicine from it answers 422 `missing_field`). The PATCH fills a missing licence and cannot clear a held one; a supplier whose new kind needs a licence brings it. */
 		PurchaseSupplier: {
 			/** Format: uuid */
 			id: string;
 			name: string;
 			/** @enum {string} */
-			kind: 'manufacturer' | 'packing' | 'other';
+			kind: 'manufacturer' | 'packing' | 'supplier' | 'other';
 			gstin?: string;
 			pan?: string;
 			state_code: string;
@@ -38151,15 +40180,19 @@ export interface components {
 			msme_category?: '' | 'micro' | 'small' | 'medium';
 			drug_licence?: string;
 			mfg_licence?: string;
+			/** @description The supplier gaps (a licence its kind needs: `drug_licence` for a manufacturer or a supplier, `mfg_licence` for a manufacturer), each blocking `receiving_goods`; always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 			is_active: boolean;
 			/**
 			 * Format: int64
-			 * @description What the company owes it on its open bills. Present only for a holder of purchase.bills.read or purchase.payments.read
+			 * @description What the company owes it on its open bills and opening payables. Present only for a holder of purchase.bills.read or purchase.payments.read
 			 */
 			outstanding_paise?: number;
 			/**
 			 * Format: int64
-			 * @description Advances paid on account. Present only for a holder of purchase.bills.read or purchase.payments.read
+			 * @description Advances paid on account, the opening advances (an advance paid before the cut-over) and the debit notes that lowered no bill. Present only for a holder of purchase.bills.read or purchase.payments.read
 			 */
 			on_account_paise?: number;
 			/** Format: int64 */
@@ -38179,6 +40212,9 @@ export interface components {
 			phone?: string;
 			payment_terms_days?: number;
 			msme_category?: string;
+			/** @description As on `PurchaseSupplier`. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			incomplete: boolean;
 			is_active: boolean;
 			/** Format: date-time */
 			created_at: string;
@@ -38200,8 +40236,11 @@ export interface components {
 		};
 		PurchaseLedgerPage: {
 			items: {
-				/** @enum {string} */
-				kind: 'bill' | 'payment' | 'debit_note';
+				/**
+				 * @description `opening_bill` is an opening payable: owed at the cut-over (credit) or an advance paid (debit); its `number` is the old books' number.
+				 * @enum {string}
+				 */
+				kind: 'bill' | 'payment' | 'debit_note' | 'opening_bill';
 				/** Format: uuid */
 				document_id: string;
 				number: string;
@@ -38438,6 +40477,10 @@ export interface components {
 			 * @description Goes back with the truck; never enters stock
 			 */
 			rejected_qty?: number;
+			/** @description The maker printed on a NEW batch of a medicine from a supplier that is not its manufacturer (a manufacturer's receipt stamps itself). Default: the product's manufacturer. Ignored for an existing batch. */
+			manufacturer_name?: string;
+			/** @description The maker's manufacturing licence printed on a NEW batch of a medicine from a supplier that is not its manufacturer; no default (422 `validation_failed` on the line without it). Ignored for an existing batch. */
+			manufacturing_licence_number?: string;
 		};
 		PurchaseGoodsReceiptRequest: {
 			/** Format: uuid */
@@ -38678,7 +40721,10 @@ export interface components {
 			has_more: boolean;
 			next_cursor?: string;
 		};
+		/** @description An open bill (`kind: bill`) or an open opening payable (`kind: opening_bill`, what was owed at the cut-over: `number` empty, the old books' number in `invoice_no`, `review` ok). An advance paid is never listed. */
 		PurchasePayableRow: {
+			/** @enum {string} */
+			kind: 'bill' | 'opening_bill';
 			/** Format: uuid */
 			id: string;
 			number: string;
@@ -38719,9 +40765,12 @@ export interface components {
 			/** @description What falls due from today to the next 7 days (overdue excluded) */
 			due_soon: components['schemas']['PurchaseBucket'];
 		};
+		/** @description Set against a bill (`bill_id`) or an opening payable (`opening_payable_id`, what was owed at the cut-over); exactly one. */
 		PurchaseAllocation: {
 			/** Format: uuid */
-			bill_id: string;
+			bill_id?: string;
+			/** Format: uuid */
+			opening_payable_id?: string;
 			/** Format: int64 */
 			amount_paise: number;
 		};
@@ -39554,6 +41603,7 @@ export interface components {
 		QuotationId: string;
 		OrderId: string;
 		InvoiceId: string;
+		OpeningReceivableId: string;
 		ChequeId: string;
 		BankAccountId: string;
 		DepositSlipId: string;

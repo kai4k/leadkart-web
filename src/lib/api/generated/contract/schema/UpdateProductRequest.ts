@@ -18,7 +18,14 @@ export const UpdateProductRequest = /*#__PURE__*/ z
 		drug_schedule: z.string(),
 		product_category: z.string().max(64),
 		reorder_level: z.number().int().gte(0).lte(2147483647),
-		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500)
+		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500),
+		dosage_form: z.string().min(1).max(50),
+		pack_size: z.string().min(1).max(100),
+		hsn_code: z
+			.string()
+			.min(4)
+			.max(8)
+			.regex(/^([0-9]{4}|[0-9]{6}|[0-9]{8})$/)
 	})
 	.partial()
 	.passthrough();

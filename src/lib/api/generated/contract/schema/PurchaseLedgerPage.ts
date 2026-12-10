@@ -11,7 +11,7 @@ export const PurchaseLedgerPage = /*#__PURE__*/ z
 		items: z.array(
 			z
 				.object({
-					kind: z.enum(['bill', 'payment', 'debit_note']),
+					kind: z.enum(['bill', 'payment', 'debit_note', 'opening_bill']),
 					document_id: z.string().uuid(),
 					number: z.string(),
 					date: z.string(),

@@ -4,9 +4,6 @@
  * The `CreateUserResponse` schema of leadkart-go/api/openapi.yaml.
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
-import { z } from 'zod';
 import { UserDto } from './UserDto';
 
-export const CreateUserResponse = /*#__PURE__*/ UserDto.and(
-	z.object({ person_existed: z.boolean() }).passthrough()
-);
+export const CreateUserResponse = UserDto;

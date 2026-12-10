@@ -96,8 +96,9 @@ export function liftGlobalSuspensionMutation() {
  * hits show the address). The shared actions make the mutations from it.
  */
 export const personRecovery: RecoveryTarget<PersonDto> = {
+	reach: 'person',
 	change: (id, email) => api.changePersonEmail(id, email),
-	reset: (id) => api.resetPersonPassword(id),
+	reset: (id, membershipIds) => api.resetPersonPassword(id, membershipIds),
 	detail: peopleKeys.detail,
 	lists: () => [peopleKeys.searches()]
 };

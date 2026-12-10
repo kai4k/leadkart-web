@@ -175,8 +175,7 @@ function activated(temporaryPassword: string) {
 			fake(ActivatedUserDto, {
 				membership_id: U(1),
 				name: 'Ravi Kumar',
-				temporary_password: temporaryPassword,
-				person_existed: false
+				temporary_password: temporaryPassword
 			})
 		],
 		skipped: [],

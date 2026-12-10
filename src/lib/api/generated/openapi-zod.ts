@@ -32,6 +32,7 @@ import { RevokeAllSessionsRequest } from './contract/schema/RevokeAllSessionsReq
 import { RevokeAllSessionsResponse } from './contract/schema/RevokeAllSessionsResponse';
 import { AdminAddressDto } from './contract/schema/AdminAddressDto';
 import { PasswordPolicyDto } from './contract/schema/PasswordPolicyDto';
+import { MissingFieldGap } from './contract/schema/MissingFieldGap';
 import { TenantDto } from './contract/schema/TenantDto';
 import { ListTenantsResponse } from './contract/schema/ListTenantsResponse';
 import { RegisterTenantRequest } from './contract/schema/RegisterTenantRequest';
@@ -89,6 +90,7 @@ import { PersonDto } from './contract/schema/PersonDto';
 import { ListPersonMembershipsResponse } from './contract/schema/ListPersonMembershipsResponse';
 import { UpdatePersonProfileRequest } from './contract/schema/UpdatePersonProfileRequest';
 import { GlobalSuspendPersonRequest } from './contract/schema/GlobalSuspendPersonRequest';
+import { PlatformResetPasswordRequest } from './contract/schema/PlatformResetPasswordRequest';
 import { EmailChangeRequestDto } from './contract/schema/EmailChangeRequestDto';
 import { ListEmailChangeRequestsResponse } from './contract/schema/ListEmailChangeRequestsResponse';
 import { DenyEmailChangeRequestRequest } from './contract/schema/DenyEmailChangeRequestRequest';
@@ -129,6 +131,14 @@ import { CreateProductRequest } from './contract/schema/CreateProductRequest';
 import { CreateProductResponse } from './contract/schema/CreateProductResponse';
 import { ProductDto } from './contract/schema/ProductDto';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
+import { BulkImportProductRow } from './contract/schema/BulkImportProductRow';
+import { BulkLandingProductsRequest } from './contract/schema/BulkLandingProductsRequest';
+import { BulkLandingReason } from './contract/schema/BulkLandingReason';
+import { ImportNote } from './contract/schema/ImportNote';
+import { BulkLandedRow } from './contract/schema/BulkLandedRow';
+import { BulkLandingAnswer } from './contract/schema/BulkLandingAnswer';
+import { BulkImportBatchRow } from './contract/schema/BulkImportBatchRow';
+import { BulkLandingBatchesRequest } from './contract/schema/BulkLandingBatchesRequest';
 import { UpdateProductRequest } from './contract/schema/UpdateProductRequest';
 import { ProductCategoryDto } from './contract/schema/ProductCategoryDto';
 import { ListProductCategoriesResponse } from './contract/schema/ListProductCategoriesResponse';
@@ -140,6 +150,7 @@ import { AddBatchResponse } from './contract/schema/AddBatchResponse';
 import { BatchDto } from './contract/schema/BatchDto';
 import { ListBatchesResponse } from './contract/schema/ListBatchesResponse';
 import { FefoBatchesResponse } from './contract/schema/FefoBatchesResponse';
+import { FillBatchRequest } from './contract/schema/FillBatchRequest';
 import { LogMovementRequest } from './contract/schema/LogMovementRequest';
 import { LogMovementResponse } from './contract/schema/LogMovementResponse';
 import { ListMovementsResponse } from './contract/schema/ListMovementsResponse';
@@ -205,10 +216,15 @@ import { HomeSubject } from './contract/schema/HomeSubject';
 import { HomeRow } from './contract/schema/HomeRow';
 import { HomeChequeTotal } from './contract/schema/HomeChequeTotal';
 import { HomeSummary } from './contract/schema/HomeSummary';
+import { DataCompleteness } from './contract/schema/DataCompleteness';
 import { ReceivableDto } from './contract/schema/ReceivableDto';
 import { ListReceivablesResponse } from './contract/schema/ListReceivablesResponse';
 import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
 import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
+import { PaymentDto } from './contract/schema/PaymentDto';
+import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
+import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
+import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
 import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
@@ -221,6 +237,10 @@ import { CustomerAccountRowDto } from './contract/schema/CustomerAccountRowDto';
 import { ListCustomerAccountsResponse } from './contract/schema/ListCustomerAccountsResponse';
 import { CustomerAccountDto } from './contract/schema/CustomerAccountDto';
 import { SetCustomerAccountRequest } from './contract/schema/SetCustomerAccountRequest';
+import { BulkImportCustomerRow } from './contract/schema/BulkImportCustomerRow';
+import { BulkImportCustomerAccountsRequest } from './contract/schema/BulkImportCustomerAccountsRequest';
+import { BulkImportOpeningBillRow } from './contract/schema/BulkImportOpeningBillRow';
+import { BulkImportOpeningBillsRequest } from './contract/schema/BulkImportOpeningBillsRequest';
 import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
 import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
 import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
@@ -246,10 +266,7 @@ import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
 import { InvoiceOrderResponse } from './contract/schema/InvoiceOrderResponse';
 import { CancelOrderRequest } from './contract/schema/CancelOrderRequest';
-import { PaymentDto } from './contract/schema/PaymentDto';
 import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
-import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
-import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
 import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
 import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
@@ -301,6 +318,8 @@ import { PurchaseSupplierRequest } from './contract/schema/PurchaseSupplierReque
 import { PurchaseCreatedResponse } from './contract/schema/PurchaseCreatedResponse';
 import { PurchaseSupplierRow } from './contract/schema/PurchaseSupplierRow';
 import { PurchaseSupplierPage } from './contract/schema/PurchaseSupplierPage';
+import { BulkImportSupplierRow } from './contract/schema/BulkImportSupplierRow';
+import { BulkImportSuppliersRequest } from './contract/schema/BulkImportSuppliersRequest';
 import { PurchaseSupplierOptions } from './contract/schema/PurchaseSupplierOptions';
 import { PurchaseSupplier } from './contract/schema/PurchaseSupplier';
 import { PurchaseLedgerPage } from './contract/schema/PurchaseLedgerPage';
@@ -387,6 +406,7 @@ export {
 	RevokeAllSessionsResponse,
 	AdminAddressDto,
 	PasswordPolicyDto,
+	MissingFieldGap,
 	TenantDto,
 	ListTenantsResponse,
 	RegisterTenantRequest,
@@ -444,6 +464,7 @@ export {
 	ListPersonMembershipsResponse,
 	UpdatePersonProfileRequest,
 	GlobalSuspendPersonRequest,
+	PlatformResetPasswordRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse,
 	DenyEmailChangeRequestRequest,
@@ -484,6 +505,14 @@ export {
 	CreateProductResponse,
 	ProductDto,
 	ListProductsResponse,
+	BulkImportProductRow,
+	BulkLandingProductsRequest,
+	BulkLandingReason,
+	ImportNote,
+	BulkLandedRow,
+	BulkLandingAnswer,
+	BulkImportBatchRow,
+	BulkLandingBatchesRequest,
 	UpdateProductRequest,
 	ProductCategoryDto,
 	ListProductCategoriesResponse,
@@ -495,6 +524,7 @@ export {
 	BatchDto,
 	ListBatchesResponse,
 	FefoBatchesResponse,
+	FillBatchRequest,
 	LogMovementRequest,
 	LogMovementResponse,
 	ListMovementsResponse,
@@ -560,10 +590,15 @@ export {
 	HomeRow,
 	HomeChequeTotal,
 	HomeSummary,
+	DataCompleteness,
 	ReceivableDto,
 	ListReceivablesResponse,
 	PaymentReminderDto,
 	ReceivableDetailDto,
+	PaymentDto,
+	OpeningReceivableDto,
+	RecordPaymentRequest,
+	RecordPaymentResponse,
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	DepositSlipChequeDto,
@@ -576,6 +611,10 @@ export {
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
 	SetCustomerAccountRequest,
+	BulkImportCustomerRow,
+	BulkImportCustomerAccountsRequest,
+	BulkImportOpeningBillRow,
+	BulkImportOpeningBillsRequest,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -601,10 +640,7 @@ export {
 	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
-	PaymentDto,
 	ListPaymentsResponse,
-	RecordPaymentRequest,
-	RecordPaymentResponse,
 	CreditNoteLineDto,
 	CreditNoteDto,
 	ListCreditNotesResponse,
@@ -656,6 +692,8 @@ export {
 	PurchaseCreatedResponse,
 	PurchaseSupplierRow,
 	PurchaseSupplierPage,
+	BulkImportSupplierRow,
+	BulkImportSuppliersRequest,
 	PurchaseSupplierOptions,
 	PurchaseSupplier,
 	PurchaseLedgerPage,
@@ -743,6 +781,7 @@ export const schemas = {
 	RevokeAllSessionsResponse,
 	AdminAddressDto,
 	PasswordPolicyDto,
+	MissingFieldGap,
 	TenantDto,
 	ListTenantsResponse,
 	RegisterTenantRequest,
@@ -800,6 +839,7 @@ export const schemas = {
 	ListPersonMembershipsResponse,
 	UpdatePersonProfileRequest,
 	GlobalSuspendPersonRequest,
+	PlatformResetPasswordRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse,
 	DenyEmailChangeRequestRequest,
@@ -840,6 +880,14 @@ export const schemas = {
 	CreateProductResponse,
 	ProductDto,
 	ListProductsResponse,
+	BulkImportProductRow,
+	BulkLandingProductsRequest,
+	BulkLandingReason,
+	ImportNote,
+	BulkLandedRow,
+	BulkLandingAnswer,
+	BulkImportBatchRow,
+	BulkLandingBatchesRequest,
 	UpdateProductRequest,
 	ProductCategoryDto,
 	ListProductCategoriesResponse,
@@ -851,6 +899,7 @@ export const schemas = {
 	BatchDto,
 	ListBatchesResponse,
 	FefoBatchesResponse,
+	FillBatchRequest,
 	LogMovementRequest,
 	LogMovementResponse,
 	ListMovementsResponse,
@@ -916,10 +965,15 @@ export const schemas = {
 	HomeRow,
 	HomeChequeTotal,
 	HomeSummary,
+	DataCompleteness,
 	ReceivableDto,
 	ListReceivablesResponse,
 	PaymentReminderDto,
 	ReceivableDetailDto,
+	PaymentDto,
+	OpeningReceivableDto,
+	RecordPaymentRequest,
+	RecordPaymentResponse,
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	DepositSlipChequeDto,
@@ -932,6 +986,10 @@ export const schemas = {
 	ListCustomerAccountsResponse,
 	CustomerAccountDto,
 	SetCustomerAccountRequest,
+	BulkImportCustomerRow,
+	BulkImportCustomerAccountsRequest,
+	BulkImportOpeningBillRow,
+	BulkImportOpeningBillsRequest,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -957,10 +1015,7 @@ export const schemas = {
 	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
-	PaymentDto,
 	ListPaymentsResponse,
-	RecordPaymentRequest,
-	RecordPaymentResponse,
 	CreditNoteLineDto,
 	CreditNoteDto,
 	ListCreditNotesResponse,
@@ -1012,6 +1067,8 @@ export const schemas = {
 	PurchaseCreatedResponse,
 	PurchaseSupplierRow,
 	PurchaseSupplierPage,
+	BulkImportSupplierRow,
+	BulkImportSuppliersRequest,
 	PurchaseSupplierOptions,
 	PurchaseSupplier,
 	PurchaseLedgerPage,
@@ -1180,7 +1237,10 @@ account, unknown email, locked account) answers this the same way.
 		path: '/api/v1/auth/company-switches',
 		alias: 'postApiv1authcompanySwitches',
 		description: `ADR 0079. A person Active in several companies moves the signed-in session to another of
-them (the choices are &#x60;companies&#x60; in &#x60;GET /api/v1/auth/me/capabilities&#x60;). Opens a session
+them whose password the sign-in proved (ADR 0079 amendment, 2026-12-09: the session keeps
+the memberships its sign-in proved, and their login stamps then; the choices are
+&#x60;companies&#x60; in &#x60;GET /api/v1/auth/me/capabilities&#x60;). Any other company needs a fresh sign-in
+with its own password. Opens a session
 in the company of &#x60;membership_id&#x60; exactly as a sign-in there would, one device at a time:
 every other session of the person ends (reason &#x60;company_switched&#x60;), and
 answers the same &#x60;200 LoginResponse&#x60;. It also uses up any
@@ -1239,8 +1299,9 @@ once; a refresh of an ended session is refused.
 			{
 				status: 422,
 				description: `&#x60;validation_failed&#x60; with &#x60;errors.membership_id: [&quot;not_yours&quot;]&#x60;: the membership is
-not an Active membership of the caller (another person&#x27;s, one they left or were
-switched off from, or none); &#x60;[&quot;already_current&quot;]&#x60;: the session is already in that
+not an Active membership of the caller whose password the session&#x27;s sign-in proved
+(another person&#x27;s, one they left or were switched off from, one whose login changed
+since, one the sign-in did not prove, or none); &#x60;[&quot;already_current&quot;]&#x60;: the session is already in that
 company (nothing spent or opened).
 `,
 				schema: ErrorResponse
@@ -1306,18 +1367,28 @@ account, unknown email, locked account) answers this the same way.
 			},
 			{
 				status: 401,
-				description: `&#x60;invalid_credentials&#x60;: a wrong password, an unknown or malformed email, a person
-with no usable membership, all in the same shape. The body carries
-&#x60;attempts_left&#x60;: how many more wrong passwords this address may try before the
-account pauses (&#x60;423&#x60;), counted from the attempt just refused (&#x60;9&#x60; after the
-first of ten). It is present for EVERY address, with the same countdown (a
+				description: `&#x60;invalid_credentials&#x60;: a password that matches the login of none of the person&#x27;s
+current memberships, an unknown or malformed email, a person with no usable
+membership, all in the same shape. The lockout is per login (ADR 0079 amendment fix
+rounds 1 to 3): an attempt counts only when no current login accepts the password, and
+then once against each current login it was tried on; a sign-in or an admin reset in one
+company never clears another&#x27;s. An acceptance takes back what the attempt counted on
+the other logins only when the accepting login&#x27;s password was set before the lockout
+window began (15 minutes): a password written inside it (a change, a reset, an issued
+or typed password) leaves the attempt counted on the others. A right password that is
+then refused (an expired temporary password, a suspended or pending company) counts
+as a failure everywhere. The body carries
+&#x60;attempts_left&#x60;: how many more wrong passwords may be tried before the sign-in pauses
+(&#x60;423&#x60;), the fewest left among the logins tried, counted from the attempt just refused
+(&#x60;9&#x60; after the first of ten). It is present for EVERY address, with the same countdown (a
 real account keeps its own counter, an address with no account a counter keyed
 by a hash of the email, and a malformed email always answers &#x60;9&#x60;), so it says
 nothing about whether an account exists. The attempt that crosses the threshold
 is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;. A person with no usable membership who
 sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 counts, the countdown goes on, and on the tenth try it is the &#x60;423&#x60;. Only a
-sign-in that opens a session clears the count.
+login&#x27;s own successful sign-in, or that company&#x27;s admin reset of it, clears its count.
+Every answer of this route costs the same work: at least three password verifies.
 `,
 				schema: ErrorResponse
 			},
@@ -1350,18 +1421,21 @@ password an admin set (ADR 0078) that outlived &#x60;identity.temporary_password
 codes above. The web says &quot;This temporary password has expired. Ask your admin to
 reset it again.&quot;
 
-&#x60;company_choice_required&#x60; (ADR 0079): the password was CORRECT and the person is
-Active in more than one company whose members may sign in now. No session was
+&#x60;company_choice_required&#x60; (ADR 0079): the password was CORRECT for the person&#x27;s login
+in more than one company where they are Active and whose members may sign in now (a
+login is (company, email) since ADR 0079&#x27;s amendment of 2026-12-09: the password is
+checked against the login of each of the person&#x27;s memberships). No session was
 opened; the attempt count is cleared. The body (&#x60;CompanyChoiceRequiredProblem&#x60;, the
 shape of Auth0&#x27;s &#x60;mfa_required&#x60;) carries &#x60;company_choice_token&#x60; (valid 5 minutes, for
 this person only), its &#x60;expires_at&#x60;, and &#x60;companies&#x60; in name order (case-insensitive).
 Send the token and the chosen &#x60;membership_id&#x60; to &#x60;POST /api/v1/auth/login/company&#x60;;
 &#x60;POST /api/v1/auth/login/companies&#x60; lists what the token still offers. Answered only
 after the password was verified, like the codes above: a wrong password never
-reveals a company. A person Active in one such company signs straight in (&#x60;200&#x60;).
+reveals a company, and &#x60;companies&#x60; lists only those whose password this sign-in
+proved. A password that proves one such company signs straight in (&#x60;200&#x60;).
 
-&#x60;membership_switched_off&#x60; (review M7, 2026-12-08): the password was CORRECT but the
-person has no Active membership and at least one switched-off (Inactive) one: their
+&#x60;membership_switched_off&#x60; (review M7, 2026-12-08): the password was CORRECT for no
+Active membership&#x27;s login but for at least one switched-off (Inactive) one&#x27;s: that
 company switched their sign-in off. Answered only after the password was verified,
 like the codes above; the attempt is not counted and clears the count (a lockout still
 answers &#x60;423&#x60;). The web says their sign-in is switched off and to ask their company&#x27;s
@@ -1380,7 +1454,8 @@ integer seconds until unlock (RFC 7231 §7.1.3 delta-seconds).
 An email with no usable account (unknown, deactivated, GLOBALLY
 SUSPENDED) locks on the same schedule and answers identically, so 423 does not
 reveal that an account exists (ADR 0068 D12). While locked, even the correct
-password answers 423.
+password answers 423. Per login (ADR 0079 amendment fix round 1): &#x60;423&#x60; only when
+every login the password was tried on is locked; Retry-After is the earliest unlock.
 `,
 				schema: ErrorResponse
 			},
@@ -1425,7 +1500,8 @@ account, unknown email, locked account) answers this the same way.
 		path: '/api/v1/auth/login/companies',
 		alias: 'postApiv1authlogincompanies',
 		description: `ADR 0079. The companies the &#x60;company_choice_token&#x60; of a &#x60;403 company_choice_required&#x60;
-login still offers: those it offered in which the person is still Active and whose
+login still offers: those it offered (the companies whose password the sign-in proved) in
+which the person is still Active, whose login is unchanged since, and whose
 company&#x27;s members may sign in now (a company suspended since drops out), in name order
 (case-insensitive), and the token&#x27;s &#x60;expires_at&#x60;. Reading does not spend the token.
 
@@ -3537,7 +3613,12 @@ the holder may assign (within the assignment target rule).
 			{
 				name: 'source',
 				type: 'Query',
-				schema: z.enum(['purchased', 'manual']).optional()
+				schema: z.enum(['purchased', 'manual', 'imported']).optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.enum(['phone', 'pincode', 'address', 'state_code']).optional()
 			},
 			{
 				name: 'city',
@@ -4096,6 +4177,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		alias: 'postApiv1crmleadsLeadIdcalls',
 		description: `Creates a CallLog row + emits &#x60;crm.call_logged.v1&#x60;. Refused on
 terminal leads (converted / lost).
+A lead without a phone (an imported customer) answers 422 &#x60;missing_field&#x60;, before the terminal-stage 409, naming
+the lead (&#x60;missing{kind: customer, record_id, record_name, field: phone, action: calling}&#x60;).
 Single-lead access follows the list rule: a caller without &#x60;crm.leads.read_all&#x60;
 (and without operator reach) reaches only a lead assigned to their own
 membership; any other lead answers 404 &#x60;lead_not_found&#x60;, exactly like a lead that
@@ -4159,7 +4242,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;notes_too_long&#x60; — over 4000 bytes; &#x60;notes_invalid_characters&#x60; — the notes hold the NUL character (U+0000)`,
+				description: `&#x60;notes_too_long&#x60; — over 4000 bytes; &#x60;notes_invalid_characters&#x60; — the notes hold the NUL character (U+0000); &#x60;missing_field&#x60; — the lead has no phone: the body names it (&#x60;missing{kind, record_id, record_name, field, action}&#x60;), fill the phone first`,
 				schema: ErrorResponse
 			},
 			{
@@ -5314,6 +5397,120 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/data-completeness',
+		alias: 'getApiv1dataCompleteness',
+		description: `One read for the &quot;Complete your data&quot; card and page. Gate &#x60;home.data_completeness.view&#x60;, which
+&#x60;tenant.admin&#x60; implies (the Company Owner, the Administrator, the Office Administrator); any other
+member is &#x60;403 forbidden&#x60;. The counts are company-wide (every record of the company, not the
+caller&#x27;s own or team&#x27;s), so the permission is held only by full-scope roles; a team- or own-scope
+role (a Sales Manager, an Office Executive) is refused. LeadKart staff read a company&#x27;s inside its
+scope (&#x60;X-Tenant-Id&#x60;, reads honoured) through &#x60;platform.tenants.view&#x60; or &#x60;platform.tenants.manage&#x60;.
+
+&#x60;kinds&#x60;: per kind of record, how many the counts read (&#x60;total&#x60;) and how many of them miss at
+least one field (&#x60;incomplete&#x60;), in this order:
+- &#x60;product&#x60;: active products (&#x60;drug_schedule&#x60; counts only while the company requires a schedule).
+- &#x60;batch&#x60;: the batches of active products; &#x60;total&#x60; and &#x60;incomplete&#x60; count BATCHES.
+- &#x60;supplier&#x60;: active suppliers.
+- &#x60;customer&#x60;: leads at stage converted only (a lead&#x27;s own &#x60;missing_fields&#x60; names every
+  action-blocking field at any stage, but the counts, like &#x60;GET /crm/leads?missing&#x3D;&#x60;, read the
+  customers).
+
+&#x60;fields&#x60;: every field some record misses, across kinds, each with its &#x60;kind&#x60;, &#x60;records&#x60; (how many
+miss it) and &#x60;blocks&#x60; (the actions it blocks, from the gap table every record&#x27;s
+&#x60;missing_fields&#x60; uses; empty: the gap is only shown). A field no record misses is left out.
+&#x60;records&#x60; is exactly the rows the matching list filter opens:
+- &#x60;product&#x60; field X: &#x60;GET /inventory/products?missing&#x3D;X&#x60; (default status active).
+- &#x60;batch&#x60; field X: the PRODUCTS with a batch missing X, &#x60;GET /inventory/products?missing&#x3D;batch.X&#x60;
+  (default status active), not the batches.
+- &#x60;supplier&#x60; field X: &#x60;GET /purchase/suppliers?missing&#x3D;X&amp;active&#x3D;active&#x60; (the list&#x27;s default is
+  every supplier; the count is active ones only).
+- &#x60;customer&#x60; field X: &#x60;GET /crm/leads?missing&#x3D;X&#x60; (converted leads).
+
+Go owns the order of &#x60;fields&#x60;, and a client keeps it: fields that block an action first, then the
+most &#x60;records&#x60; first, then the kind&#x27;s order above, then the gap table&#x27;s field order.
+
+&#x60;to_fix&#x60;: the rows an import could not place that wait OPEN in the import inbox, per import kind
+(&#x60;suppliers&#x60;, &#x60;products&#x60;, &#x60;batches&#x60;, &#x60;customer_accounts&#x60;, &#x60;opening_bills&#x60;), most first; a kind
+with none is absent.
+
+&#x60;company.missing&#x60;: the company profile&#x27;s own gaps (its &#x60;missing_fields&#x60;), blocking first:
+&#x60;gstin&#x60; blocks quoting, invoicing and purchasing; &#x60;state&#x60; (the admin address&#x27;s state) blocks
+invoicing; &#x60;pan&#x60;, &#x60;drug_licence&#x60;, &#x60;phone&#x60;, &#x60;address&#x60; are only shown.
+
+Each module&#x27;s counts are one bounded read in one tenant transaction (the product counts and the
+company&#x27;s schedule policy they depend on in the same one); the modules are read concurrently, so
+the parts can differ by the milliseconds the request took.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: DataCompleteness,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;X-Tenant-Id&#x60; is malformed or supplied more than once (&#x60;invalid_tenant_scope&#x60;), or
+differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every platform-tenant
+member (is_platform with the platform slug anchor, not an impersonation token) can
+see it, whether or not they hold scope authority; every other caller has the header
+ignored. The same 400 also covers an invalid list filter or cursor on routes that
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/dispatch/consignment-notes',
 		alias: 'postApiv1dispatchconsignmentNotes',
@@ -5741,7 +5938,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;docket_number_too_long&#x60; — over 100 characters; otherwise &#x60;invalid_body&#x60;; &#x60;docket_number_invalid_characters&#x60; — the docket number holds the NUL character (U+0000)`,
+				description: `&#x60;docket_number_too_long&#x60; — over 100 characters; otherwise &#x60;invalid_body&#x60;; &#x60;docket_number_invalid_characters&#x60; — the docket number holds the NUL character (U+0000); &#x60;missing_field&#x60; — the customer has no address (&#x60;missing{kind: customer, field: address}&#x60;) or, with one, no pincode (&#x60;customer&#x60; &#x60;pincode&#x60;): the body names the customer (&#x60;missing{kind, record_id, record_name, field, action: dispatch}&#x60;), fill it first; the note stays &#x60;pending&#x60; and nothing changes`,
 				schema: ErrorResponse
 			},
 			{
@@ -5965,7 +6162,8 @@ in their inbox (category &#x60;approval_requested&#x60;).
 Limited per ACTING person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): &#x60;429&#x60;
 with &#x60;Retry-After&#x60;. The whole request is validated (reason, same address) before the address
 is looked up, so an invalid request never answers &#x60;email_taken&#x60;. The new address must be
-free (409 &#x60;email_taken&#x60;) and differ from the current one (422 &#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
+free (409 &#x60;email_taken&#x60;: a member of this company, or a person current, Active or switched off,
+in any company; ADR 0079 amendment fix round 2) and differ from the current one (422 &#x60;email_same&#x60;). One pending request per person: a pending one of the caller in this company is
 superseded (cancelled with &#x60;cancel_cause: superseded&#x60;); one in another company answers 409
 &#x60;email_change_pending&#x60;. &#x60;reason&#x60; is 1 to 500 characters (422 &#x60;email_change_request_invalid&#x60;
 with &#x60;errors.reason&#x60;; control and invisible characters are refused with
@@ -6177,17 +6375,20 @@ company&#x27;s authority lock: the caller is of the Administrator tier, holds
 &#x60;identity.users.update&#x60;, strictly outranks the requester, is not the requester
 (&#x60;self_modification_forbidden&#x60;), and is not an impersonation session.
 
-Approving changes the person&#x27;s sign-in email in the same transaction (the address is checked
-free again: 409 &#x60;email_taken&#x60;, and the request stays pending), rotates the security stamp,
-ends every refresh session of the person, and tells the requester in their inbox
-(notification category &#x60;email_change&#x60;).
+Approving changes the requester&#x27;s sign-in email in THIS company in the same transaction (ADR
+0079 amendment, 2026-12-09: the membership, with its login, moves to the person who has the
+new address, created when there is none; the address is checked again: 409 &#x60;email_taken&#x60;
+when that person is current in any company (the second of two companies approving one
+address), and the request stays pending), rotates the
+login&#x27;s stamp, ends the requester&#x27;s refresh sessions in this company, and tells the
+requester in their inbox (notification category &#x60;email_change&#x60;). Their memberships in
+other companies keep the old address.
 
 Check order (as the permission requests): unknown request (404) → the caller&#x27;s own (403
 &#x60;self_modification_forbidden&#x60;) → a caller who may not decide it, including a request staff
 decide (&#x60;approver: platform&#x60;): 404 &#x60;email_change_request_not_found&#x60;, whatever its state →
 state (409 &#x60;email_change_request_not_pending&#x60;) → under the lock: requester still active and
-in no other active company (409 &#x60;user_inactive&#x60;, 403 &#x60;not_allowed_cross_company&#x60;) and the
-authority again (403).
+(409 &#x60;user_inactive&#x60;) and the authority again (403).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -6217,7 +6418,7 @@ authority again (403).
 			{
 				status: 403,
 				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
-&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;staff_authority_required&#x60;, &#x60;impersonation_not_allowed&#x60;, or
 &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -6229,7 +6430,7 @@ authority again (403).
 			},
 			{
 				status: 409,
-				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;; nothing was changed`,
+				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60;, &#x60;member_roles_inconsistent&#x60; or &#x60;write_conflict&#x60; (retry); nothing was changed`,
 				schema: ErrorResponse
 			},
 			{
@@ -6363,7 +6564,7 @@ eligibility and check order as approve. The requester is told in their inbox.
 			{
 				status: 403,
 				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
-&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;staff_authority_required&#x60;, &#x60;impersonation_not_allowed&#x60;, or
 &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -6478,14 +6679,19 @@ keyset-paginated (&#x60;cursor&#x60;, &#x60;page_size&#x60;) on the start time. 
 module that owns the kind: a committed chunk adds the records it created (&#x60;created_count&#x60;), a refused chunk adds
 the rows that failed (&#x60;failed_count&#x60;) and stops the import, the last committed chunk finishes it; a commit after
 a refusal (&quot;Re-check and continue&quot;) runs it again. Each chunk counts once, a refused chunk retried under the
-same &#x60;X-Command-Id&#x60; included. A &#x60;running&#x60; import no chunk has reached for 30 minutes reads &#x60;stopped&#x60; (the tab
+same &#x60;X-Command-Id&#x60; included. A workbook kind (ADR 0081) lands row by row: its committed chunk adds the rows it
+created (&#x60;created_count&#x60;) and the rows it held to fix (&#x60;failed_count&#x60;) without stopping the import; a retry from
+the Import inbox moves the rows it landed from &#x60;failed_count&#x60; (floored at 0) and never changes &#x60;status&#x60;. A &#x60;running&#x60; import no chunk has reached for 30 minutes reads &#x60;stopped&#x60; (the tab
 that drove it is gone). Lines are never deleted.
 
 &#x60;kind&#x60; is required (400 &#x60;invalid_filter&#x60; without it or for a value outside &#x60;ImportKind&#x60;); a kind whose import is
-not built yet is 400 &#x60;import_kind_unavailable&#x60;; reading a kind needs that kind&#x27;s import permission (today
-&#x60;users&#x60;: &#x60;identity.users.import&#x60;), else 403 &#x60;forbidden&#x60;. The route admits a caller holding the import permission
-of any kind. LeadKart staff read a company&#x27;s log inside its operator scope (&#x60;X-Tenant-Id&#x60;) through the platform
-equivalents (&#x60;platform.users.create&#x60;, &#x60;platform.users.manage&#x60;).
+not built yet is 400 &#x60;import_kind_unavailable&#x60; (today &#x60;leads&#x60;); reading a kind needs that kind&#x27;s import permission
+(&#x60;users&#x60;: &#x60;identity.users.import&#x60;; &#x60;suppliers&#x60;: &#x60;purchase.suppliers.import&#x60;; &#x60;products&#x60;, &#x60;batches&#x60;:
+&#x60;inventory.catalog.import&#x60;; &#x60;customer_accounts&#x60;, &#x60;opening_bills&#x60;: &#x60;orders.customers.import&#x60;), else 403
+&#x60;forbidden&#x60;. The route admits a caller holding the import permission of any kind. LeadKart staff read a
+company&#x27;s &#x60;users&#x60; log inside its operator scope (&#x60;X-Tenant-Id&#x60;) through the platform equivalents
+(&#x60;platform.users.create&#x60;, &#x60;platform.users.manage&#x60;); the workbook kinds have none: staff import and read them
+inside an impersonation session (ADR 0081).
 
 An import LeadKart staff ran reads &#x60;by_support: true&#x60; with no &#x60;actor_membership_id&#x60;; &#x60;operator_person_id&#x60; (the
 staff person) is answered to a platform operator only, never to the company (ADR 0076).
@@ -6495,7 +6701,15 @@ staff person) is answered to a platform operator only, never to the company (ADR
 			{
 				name: 'kind',
 				type: 'Query',
-				schema: z.enum(['suppliers', 'products', 'users', 'leads', 'customer_accounts'])
+				schema: z.enum([
+					'suppliers',
+					'products',
+					'batches',
+					'users',
+					'leads',
+					'customer_accounts',
+					'opening_bills'
+				])
 			},
 			{
 				name: 'cursor',
@@ -6708,6 +6922,98 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'patch',
+		path: '/api/v1/inventory/batches/:batchId',
+		alias: 'patchApiv1inventorybatchesBatchId',
+		description: `Requires &#x60;inventory.stock.manage&#x60;. Fills the printed fields a workbook import left missing
+(&#x60;FillBatchRequest&#x60;): fill-only, a value is never changed or cleared. Once the batch has an
+expiry it may be reserved and sold (and, with an MRP, FEFO offers it).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: FillBatchRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'batchId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BatchDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;X-Tenant-Id&#x60; is malformed or supplied more than once (&#x60;invalid_tenant_scope&#x60;), or
+differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every platform-tenant
+member (is_platform with the platform slug anchor, not an impersonation token) can
+see it, whether or not they hold scope authority; every other caller has the header
+ignored. The same 400 also covers an invalid list filter or cursor on routes that
+take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;concurrency_conflict&#x60;: the batch changed at the same moment; retry.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;field_already_set&#x60; (&#x60;errors{&lt;member&gt;: [field_already_set]}&#x60;) or &#x60;validation_failed&#x60; (rules on &#x60;FillBatchRequest&#x60;).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/inventory/batches/:batchId/movements',
 		alias: 'postApiv1inventorybatchesBatchIdmovements',
@@ -6792,7 +7098,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_movement_type&#x60; — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (&#x60;reservation&#x60; and &#x60;release&#x60; are not public); otherwise validation (&#x60;validation_failed&#x60;)`,
+				description: `&#x60;invalid_movement_type&#x60; — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (&#x60;reservation&#x60; and &#x60;release&#x60; are not public); &#x60;missing_field&#x60; — an &#x60;outbound&#x60; from a batch without an expiry (an imported batch): the body names the batch and the field (&#x60;missing{kind, record_id, record_name, field, action}&#x60;), fill it first; otherwise validation (&#x60;validation_failed&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -6890,6 +7196,96 @@ be used to probe which tenants exist.
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/batches/bulk',
+		alias: 'postApiv1inventorybatchesbulk',
+		description: `The Batches sheet, landed row by row as &#x60;POST /inventory/products/bulk&#x60; (the same states, notes, budget, command
+id and errors; one &#x60;inventory.batches_imported.v1&#x60; per commit). &#x60;source_key&#x60;, &#x60;batch_number&#x60; (at most 100
+characters) and &#x60;product_key&#x60; are required. The product comes from &#x60;product_key&#x60;, a products row an earlier
+import landed; on a dry run also a key of &#x60;assume_keys.products&#x60;. A product not landed yet is &#x60;to_fix&#x60;
+&#x60;waiting_for&#x60; (&#x60;ref&#x60; &#x60;{kind: products, source_key}&#x60;; the held row lands once its product does). A product key
+is never a supplier. The same batch number under that product with another key, or on an earlier row of the
+chunk, is &#x60;clashes_with&#x60; on &#x60;batch_number&#x60;.
+
+&#x60;expiry&#x60; is &#x60;YYYY-MM&#x60; (the month&#x27;s last day); &#x60;manufacture_date&#x60; &#x60;YYYY-MM-DD&#x60;, not after the company&#x27;s business
+day (&#x60;in_future&#x60; otherwise); &#x60;mrp&#x60; and &#x60;purchase_price&#x60; rupees to two places. A value that does not read is
+dropped with the note &#x60;invalid&#x60;, the batch incomplete when the field is a gap (&#x60;expiry_date&#x60; blocks selling,
+&#x60;mrp&#x60; quoting and invoicing). &#x60;opening_stock&#x60; is a whole number of units: a fraction is &#x60;to_fix&#x60; &#x60;not_whole&#x60;,
+text &#x60;to_fix&#x60; &#x60;invalid&#x60;; a negative count is taken as none (&#x60;negative_stock_zeroed&#x60;); a batch past its printed
+expiry on the business day takes none (&#x60;expired_no_stock&#x60;). A positive stock is posted as ONE &#x60;inbound&#x60;
+movement, reason &#x60;Opening stock&#x60;, with the batch. A re-run answers the batch &#x60;already_there&#x60; and posts nothing.
+&#x60;manufacturer_key&#x60; (a landed supplier) or a name exactly one supplier carries links the batch&#x27;s supplier; an
+empty &#x60;manufacturer_name&#x60; or &#x60;manufacturing_licence_number&#x60; then takes the supplier&#x27;s; otherwise the text
+stays. A batch without a licence is incomplete, never refused.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkLandingBatchesRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `&#x60;unauthenticated&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no &#x60;inventory.catalog.import&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: the company changed under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
 				schema: ErrorResponse
 			},
 			{
@@ -7148,6 +7544,24 @@ earlier.
 				schema: z.number().int().gte(0).lte(36500).optional()
 			},
 			{
+				name: 'missing',
+				type: 'Query',
+				schema: z
+					.enum([
+						'dosage_form',
+						'pack_size',
+						'hsn_code',
+						'gst_rate',
+						'drug_schedule',
+						'batch.expiry_date',
+						'batch.mrp',
+						'batch.purchase_price',
+						'batch.manufacturer_name',
+						'batch.manufacturing_licence_number'
+					])
+					.optional()
+			},
+			{
 				name: 'X-Tenant-Id',
 				type: 'Header',
 				schema: z.string().uuid().optional()
@@ -7157,7 +7571,7 @@ earlier.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_query&#x60; — a malformed cursor, or a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter); &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
+				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_query&#x60; — a malformed cursor, or a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter); &#x60;invalid_missing_filter&#x60; — a &#x60;missing&#x60; value that names no gap; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
 				schema: ErrorResponse
 			},
 			{
@@ -7889,6 +8303,107 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/inventory/products/bulk',
+		alias: 'postApiv1inventoryproductsbulk',
+		description: `Workbook importer plan 2026-12-09 (ADR 0081). The importer sends the Products sheet in chunks of 1 to 500 rows
+(&#x60;BulkLandingProductsRequest&#x60;), first as a dry run (&#x60;dry_run: true&#x60;: every row&#x27;s state, nothing written), then for
+real. A chunk lands ROW BY ROW: every row answers one state, in row order:
+- &#x60;created&#x60;: the product was made (its &#x60;id&#x60; on a commit);
+- &#x60;incomplete&#x60;: made too, with &#x60;missing_fields&#x60; (each gap names the actions it blocks; only that action stops);
+- &#x60;already_there&#x60;: an earlier import landed the same &#x60;source_key&#x60; (its &#x60;id&#x60; is the record);
+- &#x60;to_fix&#x60;: nothing was made; &#x60;reasons&#x60; say why, and a commit holds the row in the import&#x27;s inbox.
+A dropped or changed value is a &#x60;notes&#x60; entry (&#x60;field&#x60;, &#x60;code&#x60;, &#x60;original&#x60;); the row still lands.
+
+Rules. &#x60;source_key&#x60; and &#x60;name&#x60; are required (&#x60;required&#x60;; a key over 200 characters is &#x60;too_long&#x60;); a key
+twice in the import is &#x60;duplicate_in_workbook&#x60;. The SKU is the &#x60;sku&#x60; cell, else the source key, upper-cased;
+over 64 characters is &#x60;to_fix&#x60; &#x60;too_long&#x60; on &#x60;sku&#x60;; a SKU another product of the company holds (active or not:
+SKUs never free up), or an earlier row of the chunk takes, is &#x60;clashes_with&#x60; on &#x60;sku&#x60; (&#x60;record_id&#x60; the holder;
+&#x60;ref&#x60; the earlier row). &#x60;gst_percent&#x60; matches the company&#x27;s ACTIVE rate of the same percent; a retired or
+unknown percent leaves the rate empty with the note &#x60;gst_rate_not_active&#x60;, text that is not a number the note
+&#x60;invalid&#x60; (the product is incomplete, &#x60;gst_rate&#x60;). &#x60;drug_schedule&#x60; matches a class of the company&#x27;s list by
+name: &#x60;not_in_list&#x60;, &#x60;inactive&#x60; or &#x60;schedule_off&#x60; otherwise (a gap only when the company requires a schedule).
+&#x60;own_brand&#x60; reads yes / no, &#x60;status&#x60; Active / Inactive (Inactive is created inactive), &#x60;default_sale_rate&#x60;
+rupees to two places; anything else is the note &#x60;invalid&#x60;. &#x60;manufacturer_key&#x60; (a landed supplier) or a name
+exactly one supplier carries puts the supplier&#x27;s name in &#x60;manufacturer&#x60;; otherwise the text stays. Nothing
+blocks on the manufacturer. &#x60;hsn_code&#x60;, &#x60;dosage_form&#x60;, &#x60;pack_size&#x60;, &#x60;category&#x60;, &#x60;composition&#x60; that are not
+valid are dropped with a note.
+
+&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60;). Every chunk spends one token of the
+company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A commit the company changed under
+(a SKU or key taken meanwhile) is 409 &#x60;import_conflict&#x60;, nothing written. A body over 1 MiB is 413
+&#x60;import_chunk_too_large&#x60;. &#x60;assume_keys&#x60; (dry runs only) names keys earlier chunks of this run are taken to land.
+A commit emits one &#x60;inventory.products_imported.v1&#x60; (the import log). Members holding &#x60;inventory.catalog.import&#x60;,
+or LeadKart staff inside the company&#x27;s operator scope (the product then names the operator, not a member).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkLandingProductsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `&#x60;unauthenticated&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60; (no &#x60;inventory.catalog.import&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: the company changed under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
 				schema: ErrorResponse
 			},
 			{
@@ -10230,6 +10745,122 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/customer-accounts/bulk',
+		alias: 'postApiv1orderscustomerAccountsbulk',
+		description: `Workbook importer (ADR 0081), the Customers sheet. The browser sends the sheet in chunks of 1 to 500 rows, each
+under the 1 MiB body limit, first as a dry run (&#x60;dry_run: true&#x60;: every row&#x27;s state, nothing written; a first dry
+run may leave &#x60;import_id&#x60; out and Go mints it) and then for real. Every row lands on its own, in one of four
+states: &#x60;created&#x60;, &#x60;incomplete&#x60; (created with &#x60;missing_fields&#x60;), &#x60;already_there&#x60; (its &#x60;source_key&#x60; was imported
+before: skipped, &#x60;id&#x60; names the customer) or &#x60;to_fix&#x60; (&#x60;reasons&#x60;; a commit holds it in the Import inbox). A row
+that cannot land never stops the others.
+
+Each customer becomes a CRM lead at stage &#x60;converted&#x60;, source &#x60;imported&#x60;, carrying the import; no follow-up task
+is opened for it (no &#x60;crm.lead_converted.v1&#x60;). A row that gives &#x60;credit_limit&#x60; (rupees, not negative) or
+&#x60;terms_days&#x60; (0 to 365) also gets its Orders customer account (&#x60;GET /orders/customer-accounts/{leadId}&#x60;, version
+1, history reason &#x60;Imported&#x60;); the lead and its account commit together. Only &#x60;name&#x60; and &#x60;source_key&#x60; are
+required. The phone is read as an Indian mobile (&#x60;98290 12345&#x60;, &#x60;+91-98290-12345&#x60;, &#x60;09829012345&#x60;) and stored
++91 and 10 digits; the state comes from the GSTIN, else the &#x60;state&#x60; column (a name, a former name, an alpha or
+a GST code). A value Go cannot keep (phone, pincode, state, gstin, pan, email, business_type, medicine_system,
+credit_limit, terms_days, or a text over 200 characters) is left empty with a &#x60;notes&#x60; entry. A customer missing
+&#x60;phone&#x60; (blocks calling), &#x60;pincode&#x60; or &#x60;address&#x60; (dispatch) or &#x60;state_code&#x60; (quoting, invoicing) lands
+&#x60;incomplete&#x60;.
+
+&#x60;to_fix&#x60; reasons: &#x60;required&#x60; / &#x60;too_long&#x60; (&#x60;source_key&#x60;, &#x60;name&#x60;), &#x60;invalid&#x60; (&#x60;name&#x60;), &#x60;duplicate_in_workbook&#x60;
+(the key is on an earlier row of the import), &#x60;clashes_with&#x60; &#x60;phone&#x60; (one phone is one customer: &#x60;record_id&#x60; is
+the lead already holding it, an earlier chunk&#x27;s customer included; a repeat of an earlier row of the chunk names
+that row in &#x60;ref&#x60; and, on a commit, its new lead in &#x60;record_id&#x60;).
+
+A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;import_command_id_required&#x60; without it, nothing read); a chunk retried
+under it replays the stored 200. A lead written by someone else during the commit is 409 &#x60;import_conflict&#x60;
+when it persists; a fresh dry run names the row. Every chunk spends one token of the company&#x27;s bulk import
+budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
+Members holding &#x60;orders.customers.import&#x60; import; LeadKart staff import inside an impersonation session (the
+operator is recorded as the author).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportCustomerAccountsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: the company changed under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/deposit-slips',
 		alias: 'getApiv1ordersdepositSlips',
@@ -10910,6 +11541,301 @@ be used to probe which tenants exist.
 			{
 				status: 422,
 				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/opening-bills/bulk',
+		alias: 'postApiv1ordersopeningBillsbulk',
+		description: `Workbook importer (ADR 0081), the Open bills sheet, chunked and answered as the Customers sheet is (dry run,
+then commit; &#x60;created&#x60;, &#x60;already_there&#x60; or &#x60;to_fix&#x60;, never &#x60;incomplete&#x60;: an entry has no gaps). &#x60;party_kind&#x60;
+(&#x60;Customer&#x60; or &#x60;Supplier&#x60;) says whose bill it is and which sheet &#x60;party_key&#x60; names: a customer&#x27;s
+(&#x60;customer_accounts&#x60;) becomes an Orders opening receivable (&#x60;GET /orders/opening-receivables/{id}&#x60;), a
+supplier&#x27;s (&#x60;suppliers&#x60;) a Purchase opening payable; a chunk mixing both commits in one transaction, and any
+failure of either side writes nothing. Each is posted once per &#x60;source_key&#x60;: a rerun of the workbook answers
+&#x60;already_there&#x60; and posts nothing twice.
+
+&#x60;entry&#x60; is &#x60;Bill&#x60; (the default) or &#x60;Opening difference&#x60; (the party&#x27;s ledger total less its open bills; no bill
+number). &#x60;bill_number&#x60; is required only for a bill. &#x60;bill_date&#x60; (YYYY-MM-DD) and a non-zero &#x60;open_amount&#x60;
+(rupees, at most 2 decimals; negative is an advance: received from a customer, paid to a supplier) are
+required. &#x60;due_date&#x60; is kept when given (never before the bill date); else it is the bill date plus the
+customer account&#x27;s terms, else the company default (&#x60;credit.default_terms_days&#x60;), or plus the supplier&#x27;s
+payment terms (at most 45 days for a micro or small supplier, as a purchase bill&#x27;s). &#x60;bill_amount&#x60; is
+information only: a value that is not money is left out with a &#x60;notes&#x60; entry.
+
+&#x60;to_fix&#x60; reasons: &#x60;required&#x60; (&#x60;source_key&#x60;, &#x60;party_kind&#x60;, &#x60;party_key&#x60;, &#x60;bill_number&#x60; of a bill, &#x60;bill_date&#x60;,
+&#x60;open_amount&#x60;), &#x60;invalid&#x60; (&#x60;party_kind&#x60;, &#x60;entry&#x60;, &#x60;bill_date&#x60;, &#x60;due_date&#x60;, &#x60;open_amount&#x60;, zero included),
+&#x60;too_long&#x60; (&#x60;source_key&#x60;, &#x60;party_key&#x60;, &#x60;bill_number&#x60; over 100 characters), &#x60;invalid_characters&#x60; (U+0000 in any
+cell), &#x60;duplicate_in_workbook&#x60;, &#x60;waiting_for&#x60; (&#x60;field&#x60; &#x60;party_key&#x60;, &#x60;ref&#x60; the customer or supplier not landed
+yet: the inbox retries the row once it lands).
+
+A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;import_command_id_required&#x60;); a chunk retried under it replays the stored
+200. A key another commit claimed meanwhile is 409 &#x60;import_conflict&#x60;. Every chunk spends one token of the
+company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;). A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
+Members holding &#x60;orders.customers.import&#x60; import; LeadKart staff import inside an impersonation session (the
+operator is recorded as the author).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportOpeningBillsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: the company changed under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/opening-receivables/:openingReceivableId',
+		alias: 'getApiv1ordersopeningReceivablesOpeningReceivableId',
+		description: `What a customer owed at the cut-over to LeadKart, imported from the old books (workbook
+importer): one open bill (&#x60;kind: bill&#x60;) or the ledger difference (&#x60;kind: difference&#x60;). With what
+was received against it, the part the customer&#x27;s opening credits cover (&#x60;credit_applied_paise&#x60;,
+oldest first, read-side), what is still owed, the due status on the business date and its
+payments. A negative &#x60;open_paise&#x60; is an opening credit (an advance received): never aged, no
+&#x60;bucket&#x60;. Unknown, or its customer outside the caller&#x27;s lead scope: 404
+&#x60;opening_receivable_not_found&#x60;. Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'openingReceivableId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: OpeningReceivableDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_opening_receivable_id&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;opening_receivable_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/opening-receivables/:openingReceivableId/payments',
+		alias: 'postApiv1ordersopeningReceivablesOpeningReceivableIdpayments',
+		description: `Kinds &#x60;full&#x60; (a receipt) and &#x60;refund&#x60; only, never by cheque (ruling 17: an opening receivable
+takes payments, not cheque allocations). The receivable&#x27;s outstanding moves in the same
+transaction. Unknown, or its customer outside the caller&#x27;s lead scope: 404
+&#x60;opening_receivable_not_found&#x60;, nothing written. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: RecordPaymentRequest
+			},
+			{
+				name: 'openingReceivableId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ payment_id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_opening_receivable_id&#x60;, or a malformed body`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;opening_receivable_not_found&#x60;; nothing is written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;payment_duplicate_reference&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; (a token or cheque payment, or another validation); &#x60;external_reference_too_long&#x60;, &#x60;notes_too_long&#x60; and the invalid-character codes as for an order&#x27;s payment`,
 				schema: ErrorResponse
 			},
 			{
@@ -11784,6 +12710,11 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 				schema: ErrorResponse
 			},
 			{
+				status: 422,
+				description: `&#x60;missing_field&#x60; — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (&#x60;missing{kind: company, field: gstin}&#x60;) or no state (&#x60;company&#x60; &#x60;state&#x60;); the customer has no state (&#x60;customer&#x60; &#x60;state_code&#x60;); a batch the order holds has no MRP (&#x60;batch&#x60; &#x60;mrp&#x60;, the invoice prints it). The body names the record (&#x60;missing{kind, record_id, record_name, field, action: invoicing}&#x60;); fill it first. The order stays &#x60;packed&#x60; and no invoice number is taken.`,
+				schema: ErrorResponse
+			},
+			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
 EVERY operation can answer this: a global limiter runs in front of the whole API, and its
@@ -12387,13 +13318,18 @@ A body carrying any other field (a price, an MRP, a GST rate, a SKU, a descripti
 anything after the JSON object, is 400 &#x60;invalid_body&#x60;, and nothing is written. The company&#x27;s discount rules
 bind everyone: with &#x60;pricing.discount_enabled&#x60; off any discount is 422 &#x60;discount_disabled&#x60;; a
 line above &#x60;pricing.discount_max_bps&#x60; is 422 &#x60;discount_over_company_cap&#x60;. Unknown, inactive
-and unpriced products are 422 &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;product_unpriced&#x60;.
-GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
-&#x60;product_hsn_missing&#x60; with &#x60;errors: {&quot;items[i].product_id&quot;: [&quot;product_hsn_missing&quot;]}&#x60; naming
-the line (0-based), and nothing is written. The place of supply is never inferred (GOR-I1,
-GOR-I2): a customer lead with no state recorded is 422 &#x60;customer_state_missing&#x60; with
-&#x60;errors: {&quot;customer_lead_id&quot;: [&quot;customer_state_missing&quot;]}&#x60;, and a company without a GSTIN is 422
-&#x60;company_gstin_missing&#x60; (it may not charge GST); nothing is written.
+and unpriced products are 422 &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;product_unpriced&#x60; (a complete
+product with neither a sale rate nor sellable stock; a missing field is answered first).
+A field a quote needs that a record misses (workbook importer: an imported record may be
+incomplete) is 422 &#x60;missing_field&#x60; with &#x60;missing: {kind, record_id, record_name, field, action:
+quoting}&#x60; naming the record, and nothing is written: a product without an HSN code (&#x60;product&#x60;
+&#x60;hsn_code&#x60;) or a GST rate (&#x60;product&#x60; &#x60;gst_rate&#x60;), or whose sellable batches all lack an MRP (&#x60;batch&#x60;
+&#x60;mrp&#x60;, naming the oldest such batch: the MRP is filled on the batch), with &#x60;errors:
+{&quot;items[i].product_id&quot;: [&quot;missing_field&quot;]}&#x60; naming the line (0-based); a company without a GSTIN
+(&#x60;company&#x60; &#x60;gstin&#x60;: it may not charge GST, and its state is the GSTIN&#x27;s); a customer lead with no
+state recorded (&#x60;customer&#x60; &#x60;state_code&#x60;, &#x60;errors: {&quot;customer_lead_id&quot;: [&quot;missing_field&quot;]}&#x60;): the
+place of supply is never inferred (GOR-I1, GOR-I2). A product with no sellable stock quotes from
+its sale rate.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -12452,7 +13388,7 @@ exempt: the path is authoritative there, with or without the header.
 			},
 			{
 				status: 422,
-				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
+				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); &#x60;missing_field&#x60; (see the description); otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12979,9 +13915,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 canonical form); a malformed one is 400 &#x60;invalid_body&#x60;. Lines are priced from the product
 master exactly as on create (a client price is 400 &#x60;invalid_body&#x60;). A revision supersedes
 the quotation&#x27;s pending and approved discount requests in the same transaction: an approval
-is tied to one revision. Each revision reads the two states again: 422 &#x60;customer_state_missing&#x60;
-(on &#x60;customer_lead_id&#x60;, the quotation&#x27;s customer) when the lead&#x27;s state is no longer recorded,
-422 &#x60;company_gstin_missing&#x60; when the company has no GSTIN; nothing is written.
+is tied to one revision. Each revision reads the products and the two parties again: 422
+&#x60;missing_field&#x60; as on create (the customer&#x27;s on &#x60;customer_lead_id&#x60;, the quotation&#x27;s customer);
+nothing is written.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -13041,7 +13977,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); &#x60;customer_state_missing&#x60;, &#x60;company_gstin_missing&#x60; (see the description); the pricing refusals of create; otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
+				description: `&#x60;note_invalid_characters&#x60;, &#x60;sku_invalid_characters&#x60;, &#x60;description_invalid_characters&#x60; — the note, or an item&#x27;s SKU or description, holds the NUL character (U+0000; it used to be a 500); &#x60;missing_field&#x60; (see the description); the pricing refusals of create; otherwise validation (&#x60;validation_failed&#x60;). Nothing is written.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13144,15 +14080,18 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/orders/receivables',
 		alias: 'getApiv1ordersreceivables',
-		description: `Open receivables (outstanding above zero), one row per invoice, with the due date and the
+		description: `Open receivables (outstanding above zero), one row per invoice or opening receivable (what a
+customer owed at the cut-over to LeadKart, &#x60;document_kind: opening&#x60;), with the due date and the
 due status derived on the company&#x27;s business date (&#x60;expiry.business_day_utc_offset_minutes&#x60;):
 &#x60;not_due&#x60;, &#x60;due_soon&#x60; (within &#x60;credit.due_soon_days&#x60;), &#x60;due_today&#x60;, &#x60;overdue&#x60;. Only &#x60;overdue&#x60;
 is red. &#x60;bucket&#x60; is the ageing bucket in days PAST due: &#x60;not_due&#x60;, &#x60;1-30&#x60;, &#x60;31-60&#x60;, &#x60;61-90&#x60;,
-&#x60;90+&#x60;. Ordered by &#x60;(due_on, invoice_id)&#x60;; keyset. Follows the caller&#x27;s orders lead scope
+&#x60;90+&#x60;. Ordered by &#x60;(due_on, document_id)&#x60;; keyset. Follows the caller&#x27;s orders lead scope
 (ADR 0075); the &#x60;customer_lead_id&#x60; filter cannot reach past it. Filters (all optional):
 &#x60;status&#x60; (400 &#x60;invalid_status_filter&#x60;), &#x60;bucket&#x60; (400 &#x60;invalid_bucket_filter&#x60;),
 &#x60;customer_lead_id&#x60; (400 &#x60;invalid_customer_lead_id&#x60;), &#x60;customer&#x60; (starts-with, same rules as the
-order list). Gate &#x60;orders.payments.read&#x60;.
+order list). An opening credit (an advance received) is never listed: it covers its customer&#x27;s open
+opening receivables oldest first (&#x60;credit_applied_paise&#x60;), and a row it clears is not listed.
+Gate &#x60;orders.payments.read&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -14082,7 +15021,7 @@ user&#x27;s only (&#x60;insufficient_rank&#x60;).
 			},
 			{
 				status: 409,
-				description: `&#x60;email_change_request_not_pending&#x60;, or &#x60;email_taken&#x60;`,
+				description: `&#x60;email_change_request_not_pending&#x60;, &#x60;email_taken&#x60;, or &#x60;write_conflict&#x60; (retry)`,
 				schema: ErrorResponse
 			},
 			{
@@ -15151,11 +16090,17 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/platform/persons/:personId/password-resets',
 		alias: 'postApiv1platformpersonsPersonIdpasswordResets',
 		description: `ADR 0078. As &#x60;POST /users/{userId}/password-resets&#x60;, by LeadKart staff for any person: a
-company owner, a super-admin member, a person in more than one company. The temporary
-password is at least the longest minimum length among the person&#x27;s active companies. Shown
-once (&#x60;Cache-Control: no-store&#x60;, &#x60;X-Command-Id&#x60; ignored); &#x60;must_change_password&#x60; is set, the
-stamp rotates, every session of the person ends and a login lockout is cleared; the
-temporary password expires like the company route&#x27;s (&#x60;identity.temporary_password_ttl&#x60;).
+company owner, a super-admin member, a person in more than one company. A login is
+(company, email) (ADR 0079 amendment, 2026-12-09): the optional body&#x27;s &#x60;membership_ids&#x60;
+names the person&#x27;s current memberships whose login gets the temporary password (the
+reset page lists the person&#x27;s companies, all ticked by default); none, or no body, is
+every current one; an id that is not a current membership of the person is
+&#x60;404 user_not_found&#x60; and nothing changes. The temporary password is at least the longest
+minimum length among those companies. Shown once (&#x60;Cache-Control: no-store&#x60;,
+&#x60;X-Command-Id&#x60; ignored); &#x60;must_change_password&#x60; is set on each named login, their stamps
+rotate, the person&#x27;s sessions in those companies end and a login lockout of the email is
+cleared; the other logins are untouched; the temporary password expires like the company
+route&#x27;s (&#x60;identity.temporary_password_ttl&#x60;).
 
 Requires &#x60;platform.users.manage&#x60; held by a platform-tenant operator, decided before the
 person is looked up, an attempt spent or a password hashed. Never the caller&#x27;s own
@@ -15165,6 +16110,11 @@ person like the company route.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: PlatformResetPasswordRequest.optional()
+			},
 			{
 				name: 'X-Command-Id',
 				type: 'Header',
@@ -15190,7 +16140,7 @@ person like the company route.
 			},
 			{
 				status: 404,
-				description: `&#x60;person_not_found&#x60;`,
+				description: `&#x60;person_not_found&#x60;, or &#x60;user_not_found&#x60; (a &#x60;membership_ids&#x60; entry that is not a current membership of the person)`,
 				schema: ErrorResponse
 			},
 			{
@@ -15884,7 +16834,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;company_gstin_missing&#x60; (record the company GSTIN; the code the sales side answers too)`,
+				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too)`,
 				schema: ErrorResponse
 			},
 			{
@@ -16218,7 +17168,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;company_gstin_missing&#x60;`,
+				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN)`,
 				schema: ErrorResponse
 			},
 			{
@@ -16503,6 +17453,11 @@ landed rate &#x60;rate x qty / (qty + free)&#x60;), packing material goes into t
 units never enter stock. Without &#x60;purchase_order_id&#x60; the caller also needs
 &#x60;purchase.receipts.direct&#x60; (403 &#x60;direct_receipt_not_allowed&#x60;). Both the purchase team and the
 godown hold &#x60;purchase.receipts.manage&#x60;. Non-fatal &#x60;warnings&#x60;: &#x60;past_sellable_cutoff&#x60;.
+A new batch carries the maker printed on it: a &#x60;manufacturer&#x60;&#x27;s receipt stamps the manufacturer
+itself (its name and manufacturing licence); any other supplier&#x27;s line names it in
+&#x60;manufacturer_name&#x60; (default: the product&#x27;s manufacturer) and &#x60;manufacturing_licence_number&#x60;. An
+existing batch keeps its maker. A &#x60;packing&#x60; or &#x60;other&#x60; supplier delivers no medicine. A refused
+maker names the first line found (in stock lock order), one per answer: fix it and post again.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -16557,7 +17512,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_goods_receipt&#x60;, &#x60;invalid_batch&#x60; (a manufacture date after today, a bad batch spec), &#x60;licence_required&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;item_mismatch&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;`,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the line (0-based): &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line from a &#x60;packing&#x60; or &#x60;other&#x60; supplier), &#x60;errors[&#x27;lines[i].manufacturer_name&#x27;]&#x60; or &#x60;errors[&#x27;lines[i].manufacturing_licence_number&#x27;] &#x3D; [required | too_long | invalid_characters]&#x60; (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), &#x60;invalid_goods_receipt&#x60;, &#x60;invalid_batch&#x60; (a manufacture date after today, a bad batch spec), &#x60;missing_field&#x60; (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, &#x60;missing{kind: supplier, record_id, record_name, field, action: receiving_goods}&#x60;; a product line without a GST rate: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;), &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;item_mismatch&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -17226,6 +18181,11 @@ outside the forced-change allowlist can also answer &#x60;403&#x60; with
 impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
 not reach (platform plane, tenant lifecycle, search, self-service).
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;period_too_large&#x60;; &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: the tax heads need the company&#x27;s GST state, read from its GSTIN; record it first)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18038,7 +18998,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_purchase_order&#x60;, &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;`,
+				description: `&#x60;invalid_purchase_order&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line to a &#x60;packing&#x60; or &#x60;other&#x60; supplier; a licence gap does not stop an order, only receiving), &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a product line without a GST rate, an imported product: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;, set the rate first)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18303,7 +19263,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_purchase_order&#x60;, &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;`,
+				description: `&#x60;invalid_purchase_order&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line to a &#x60;packing&#x60; or &#x60;other&#x60; supplier; a licence gap does not stop an order, only receiving), &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a product line without a GST rate, an imported product: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;, set the rate first)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18484,7 +19444,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;supplier_inactive&#x60;`,
+				description: `&#x60;supplier_inactive&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (the supplier&#x27;s kind changed since the draft to one that supplies no medicine)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18611,7 +19571,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/payables',
 		alias: 'getApiv1purchasepayables',
-		description: `The open bills, earliest due first (keyset on &#x60;(due_on, id)&#x60;). &#x60;bucket&#x60; narrows to an ageing
+		description: `The open bills and the open opening payables (what was owed at the cut-over to LeadKart, &#x60;kind:
+opening_bill&#x60;), earliest due first (keyset on &#x60;(due_on, id)&#x60;). &#x60;bucket&#x60; narrows to an ageing
 bucket by days past due at &#x60;as_of&#x60; (default today in IST): &#x60;not_due&#x60;, &#x60;1_15&#x60;, &#x60;16_30&#x60;, &#x60;31_60&#x60;,
 &#x60;over_60&#x60;. Red means overdue only. Gate &#x60;purchase.payments.read&#x60;.
 `,
@@ -18772,7 +19733,10 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		alias: 'postApiv1purchasepayments',
 		description: `Allocated bill by bill; what is not allocated stays on account (an advance). Each allocation is
 checked against the bill&#x27;s outstanding amount under the bill&#x27;s lock (409 &#x60;exceeds_outstanding&#x60;),
-and a bill held for a rate variance takes none (409 &#x60;bill_needs_review&#x60;). Cash above 10,000 rupees
+and a bill held for a rate variance takes none (409 &#x60;bill_needs_review&#x60;). An allocation may name an
+opening payable (&#x60;opening_payable_id&#x60;: what was owed at the cut-over to LeadKart) instead of a bill:
+it is settled the same way under its lock (404 &#x60;opening_payable_not_found&#x60;; an advance paid takes
+nothing, 409 &#x60;exceeds_outstanding&#x60;). Cash above 10,000 rupees
 to one supplier in a day answers a &#x60;cash_over_limit&#x60; warning, never a refusal (Income Tax Act
 s.40A(3)). A supplier switched off can still be paid. Gate &#x60;purchase.payments.record&#x60;.
 `,
@@ -19017,7 +19981,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `Sets money the payment holds on account against bills of its supplier (Tally&#x27;s Agst Ref from On
 Account). One transaction: the payment is locked first (the sum is at most &#x60;on_account_paise&#x60;,
 else 409 &#x60;exceeds_on_account&#x60;), then each bill in id order (at most what it owes, else 409
-&#x60;exceeds_outstanding&#x60;; a held bill takes none, 409 &#x60;bill_needs_review&#x60;). Gate
+&#x60;exceeds_outstanding&#x60;; a held bill takes none, 409 &#x60;bill_needs_review&#x60;); an allocation may name an
+opening payable (&#x60;opening_payable_id&#x60;) instead, settled after the bills, in id order. Gate
 &#x60;purchase.payments.record&#x60;; answers the payment to a holder of &#x60;purchase.payments.read&#x60; (ADR 0074).
 `,
 		requestFormat: 'json',
@@ -19276,9 +20241,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/purchase/suppliers',
 		alias: 'postApiv1purchasesuppliers',
-		description: `A contract manufacturer, a packing-material maker or anyone else the company buys from.
-A &#x60;manufacturer&#x60; needs its drug licence and manufacturing licence (&#x60;licence_required&#x60;); they
-are stamped on every batch it supplies. The GSTIN fixes the state and the PAN; without one a
+		description: `A contract manufacturer, a trading supplier, a packing-material maker or anyone else the company
+buys from. A &#x60;manufacturer&#x60; needs its drug licence and manufacturing licence, a &#x60;supplier&#x60; (trader,
+wholesaler) its drug licence (422 &#x60;validation_failed&#x60;, &#x60;errors{drug_licence | mfg_licence: [licence_required]}&#x60; per missing licence). The GSTIN fixes the state and the PAN; without one a
 &#x60;state_code&#x60; is required. One live GSTIN per company (409 &#x60;gstin_taken&#x60;). Gate
 &#x60;purchase.suppliers.manage&#x60;.
 `,
@@ -19330,7 +20295,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_supplier&#x60;, &#x60;licence_required&#x60;, or a &#x60;&lt;field&gt;_too_long&#x60;`,
+				description: `&#x60;invalid_supplier&#x60;, &#x60;validation_failed&#x60; (&#x60;errors{drug_licence | mfg_licence: [licence_required]}&#x60;, each licence the kind needs and the request lacks), or a &#x60;&lt;field&gt;_too_long&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -19380,7 +20345,12 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'kind',
 				type: 'Query',
-				schema: z.enum(['manufacturer', 'packing', 'other']).optional()
+				schema: z.enum(['manufacturer', 'packing', 'supplier', 'other']).optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.enum(['drug_licence', 'mfg_licence']).optional()
 			},
 			{
 				name: 'cursor',
@@ -19584,7 +20554,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_supplier&#x60;, &#x60;licence_required&#x60;`,
+				description: `&#x60;invalid_supplier&#x60;, &#x60;validation_failed&#x60; (&#x60;errors{drug_licence | mfg_licence: [licence_required]}&#x60;: a licence the kind needs, missing and not a gap today)`,
 				schema: ErrorResponse
 			},
 			{
@@ -19834,6 +20804,130 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 409,
 				description: `&#x60;supplier_already_active&#x60;, &#x60;gstin_taken&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/suppliers/bulk',
+		alias: 'postApiv1purchasesuppliersbulk',
+		description: `Workbook importer (ADR 0081; &#x60;docs/import/workbook-v1.md&#x60;, sheet Suppliers). The importer sends the sheet in
+chunks of 1 to 500 rows, each under the 1 MiB body limit, first as a dry run (&#x60;dry_run: true&#x60;: every row&#x27;s
+state, nothing written) and then for real. The body is exactly one chunk: an unknown member anywhere, rows
+included, is 400 &#x60;import_request_invalid&#x60;, as is a blank or over-255-character &#x60;file_name&#x60; or zero or more than
+500 &#x60;rows&#x60;. A dry run may leave &#x60;import_id&#x60; out: Go mints it and answers it; every later chunk of the sheet,
+the commit included, sends it (a commit without one is 400, &#x60;errors: {import_id: [required]}&#x60;). &#x60;assume_keys&#x60;
+(dry runs only, at most 1,500 keys in all) are the keys the run takes as landed by earlier chunks of the
+sheet: a repeat of one is &#x60;duplicate_in_workbook&#x60;.
+
+Every row ends in one state, the answer is 200 &#x60;{import_id, results}&#x60; for a dry run and a commit alike, and a
+row problem never refuses the chunk:
+- &#x60;created&#x60;: a supplier, complete (&#x60;id&#x60;; none on a dry run).
+- &#x60;incomplete&#x60;: a supplier missing a licence its kind needs (a manufacturer its drug and manufacturing licence,
+  a trader its drug licence); &#x60;missing_fields&#x60; names each, blocking only &#x60;receiving_goods&#x60;. An import never
+  answers the hand-made supplier&#x27;s &#x60;licence_required&#x60;.
+- &#x60;already_there&#x60;: its source key was imported before; skipped, &#x60;id&#x60; names that supplier.
+- &#x60;to_fix&#x60;: &#x60;reasons&#x60; say why, and its &#x60;notes&#x60; too; a commit holds the row in the Import inbox. &#x60;required&#x60; /
+  &#x60;too_long&#x60; on &#x60;source_key&#x60; or &#x60;name&#x60;; &#x60;invalid_characters&#x60; on &#x60;source_key&#x60; or &#x60;name&#x60; (U+0000; the inbox holds
+  the row without it, a member that lost one noted unless a reason or note names it); &#x60;duplicate_in_workbook&#x60; (the
+  key on an earlier row of the import; &#x60;ref&#x60; names it); &#x60;clashes_with&#x60; on &#x60;gstin&#x60; for an active row (a live
+  supplier of the company holds it: &#x60;record_id&#x60;; or an earlier active row of the chunk: &#x60;ref&#x60;; an inactive row
+  never clashes, as only live suppliers hold a GSTIN); &#x60;required&#x60; on &#x60;state&#x60; (no valid GSTIN and no readable
+  State).
+
+Values: &#x60;kind&#x60; Manufacturer, Supplier, Packing or Other in any case (empty: Supplier; anything else: Supplier
+and a note); &#x60;status&#x60; Active or Inactive (empty: Active; Inactive lands the supplier inactive; anything else:
+Active and a note); the address is &#x60;address_1&#x60; to &#x60;address_3&#x60;, &#x60;city&#x60; and &#x60;pincode&#x60; joined by &quot;, &quot;; the state
+is the GSTIN&#x27;s (a &#x60;state&#x60; it contradicts is noted), else &#x60;state&#x60; (a state name or a GST state code);
+&#x60;payment_terms_days&#x60; a whole number of 0 to 365. A value the supplier cannot keep (an invalid GSTIN, PAN, drug
+licence or state, a state or PAN the GSTIN contradicts, a text over its bound, payment terms that are not a whole number of 0 to 365, an unknown kind or
+status) is left empty and named in the row&#x27;s &#x60;notes&#x60; (&#x60;invalid&#x60;, &#x60;too_long&#x60;, &#x60;invalid_characters&#x60;, with the
+&#x60;original&#x60; cell as the file had it, none for &#x60;invalid_characters&#x60;), on every row, a to-fix row&#x27;s included.
+
+A commit is one transaction: its created and incomplete suppliers, the source keys they claim, its to-fix rows
+held in the inbox and one &#x60;purchase.suppliers_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;suppliers&#x60;).
+A key or GSTIN another import took meanwhile is 409 &#x60;import_conflict&#x60;, nothing written; dry run the chunk again.
+&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200
+to a retry. Every chunk spends one token of the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;).
+
+Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import through an impersonation session; under
+&#x60;X-Tenant-Id&#x60; the route is read only, as every Purchase write.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportSuppliersRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: a key or GSTIN was taken under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
 				schema: ErrorResponse
 			},
 			{
@@ -23451,23 +24545,17 @@ The temporary password is checked against the password policy of the TARGET tena
 &#x60;X-Tenant-Id&#x60;): &#x60;422 password_policy_violation&#x60; with &#x60;errors.password&#x60;. Nothing is
 created on a violation.
 
-**A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-person current in no other company (Active or switched off), or one with no login yet, the new membership attaches that person and the password in
-this request REPLACES their credential, in the same transaction: they must change it at the
-next sign-in (&#x60;must_change_password&#x60;), it expires after &#x60;identity.temporary_password_ttl&#x60;
-(24 hours by default; then &#x60;403 temporary_password_expired&#x60;), any pending temporary password
-is void, the security stamp rotates and every refresh session of the person ends. Audited
-(&#x60;identity.person_initial_password_issued.v1&#x60;; the event carries no password). No password
-set under another company&#x27;s authority signs in here. Replacing a returning person&#x27;s
-credential is refused to an impersonation session (&#x60;403 impersonation_not_allowed&#x60;;
-re-review 2 RR2-M1); adding a brand-new person is not.
-
-**A person current (Active or switched off) in another company (ADR 0079, owner decision 2 of 2026-12-08)** who holds a login joins with it: the
-password in this request is not set, nothing of their credential or sessions changes, and
-the answer carries &#x60;person_existed: true&#x60;. They switch between their companies with
+**An email known elsewhere (ADR 0079 amendment, 2026-12-09: a login is (company, email)):**
+when the email belongs to an existing person, the new membership attaches that person and
+gets a login of its own holding the password in this request, whoever the person is: they
+must change it at the next sign-in (&#x60;must_change_password&#x60;), it expires after
+&#x60;identity.temporary_password_ttl&#x60; (24 hours by default; then &#x60;403 temporary_password_expired&#x60;),
+and the person&#x27;s sessions in THIS company end. Audited
+(&#x60;identity.person_initial_password_issued.v1&#x60;; the event carries no password). The person&#x27;s
+login in any other company is untouched, and no password set under another company&#x27;s
+authority signs in here. They switch between companies their sign-in proved with
 &#x60;POST /api/v1/auth/company-switches&#x60;. Adding them is never refused for being current
-elsewhere (owner decision 1): marking them as left is the other company&#x27;s job, and it is told
-when they sign in here (&#x60;member_signed_in_elsewhere&#x60;). An address of LeadKart staff (a current
+elsewhere (owner decision 1): marking them as left is the other company&#x27;s job. An address of LeadKart staff (a current
 member of the platform tenant) is never added by a company: &#x60;409 staff_email&#x60;.
 
 Every initial password, a brand-new person&#x27;s too, must be changed at the first sign-in and
@@ -23737,17 +24825,23 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'put',
 		path: '/api/v1/users/:userId/email',
 		alias: 'putApiv1usersUserIdemail',
-		description: `ADR 0078. An admin changes a member&#x27;s sign-in email directly (no confirmation email is sent).
-The address is a person&#x27;s global sign-in: it must be free (409 &#x60;email_taken&#x60;, field &#x60;email&#x60;)
-and differ from the current one (422 &#x60;email_same&#x60;). The security stamp rotates, every refresh
-session of the person ends, the person&#x27;s pending email-change request (if any) is cancelled
-(&#x60;email_changed&#x60;), and the member is told in their inbox (notification category
-&#x60;email_change&#x60;). Audited (&#x60;identity.person_email_changed.v1&#x60;).
+		description: `ADR 0078 and ADR 0079&#x27;s amendment (2026-12-09: a login is (company, email)). An admin changes
+a member&#x27;s sign-in email in THIS company directly (no confirmation email is sent): the
+membership, with its login, moves to the person who has the new address, created with the
+member&#x27;s name when there is none; the person&#x27;s memberships in other companies keep the old
+address. The address&#x27;s person must be current in no company (409 &#x60;email_taken&#x60;, field
+&#x60;email&#x60;; owner 2026-12-10: a move never joins a person someone signs in as, so when two
+companies approve one new address the second is refused) and must differ from the current
+one (422 &#x60;email_same&#x60;); a person current nowhere is joined. The login&#x27;s security stamp
+rotates, the old person&#x27;s session and refresh sessions in this company end, their pending email-change
+request here (if any) is cancelled (&#x60;email_changed&#x60;), and the member is told in their inbox
+(notification category &#x60;email_change&#x60;). Audited (&#x60;identity.person_email_changed.v1&#x60;, with
+&#x60;moved_to_person_id&#x60;).
 
 Decided like the password reset (Administrator tier, same company, &#x60;identity.users.update&#x60;,
 strictly outranks, never self, never an impersonation session or a foreign &#x60;X-Tenant-Id&#x60;; an
-owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s: &#x60;staff_authority_required&#x60;;
-a person current, Active or switched off, in another company too: &#x60;not_allowed_cross_company&#x60;). Limited per ACTING
+owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s: &#x60;staff_authority_required&#x60;).
+Limited per ACTING
 person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): &#x60;429&#x60; with &#x60;Retry-After&#x60;.
 `,
 		requestFormat: 'json',
@@ -23783,7 +24877,7 @@ person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): 
 			{
 				status: 403,
 				description: `&#x60;forbidden&#x60;, &#x60;admin_tier_required&#x60;, &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
-&#x60;staff_authority_required&#x60;, &#x60;not_allowed_cross_company&#x60;, &#x60;impersonation_not_allowed&#x60;, or
+&#x60;staff_authority_required&#x60;, &#x60;impersonation_not_allowed&#x60;, or
 &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -23795,7 +24889,7 @@ person (&#x60;rate_limit.email_change&#x60;, 2 a minute, burst 20, by default): 
 			},
 			{
 				status: 409,
-				description: `&#x60;email_taken&#x60; (with &#x60;errors.email&#x60;), &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60;; nothing was changed`,
+				description: `&#x60;email_taken&#x60; (with &#x60;errors.email&#x60;), &#x60;user_inactive&#x60;, &#x60;person_memberships_changing&#x60;, &#x60;member_roles_inconsistent&#x60; or &#x60;write_conflict&#x60; (a concurrent change deadlocked with this one; retry); nothing was changed`,
 				schema: ErrorResponse
 			},
 			{
@@ -24175,14 +25269,14 @@ resets it here. The answer carries a random temporary password (at least 16 char
 least the company&#x27;s minimum length, one of each character class) ONCE, with
 &#x60;Cache-Control: no-store&#x60;; it is never stored in clear, logged or replayed (&#x60;X-Command-Id&#x60;
 is ignored on this route). The person must change it at the next sign-in
-(&#x60;must_change_password&#x60;), the security stamp rotates and every refresh session of the
-person ends in the same transaction, and a login lockout of the person is cleared. Audited
-(&#x60;identity.person_password_reset_by_admin.v1&#x60;; the event carries no password). The temporary
-password expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default): after that
-the sign-in answers &#x60;403 temporary_password_expired&#x60; and an admin resets again. Deactivating
-the member voids a pending temporary password; adding the person to another company (or
-registering a company they own) replaces the whole credential with that company&#x27;s initial
-password, so no password an earlier admin issued or chose signs in there.
+(&#x60;must_change_password&#x60;), the login&#x27;s security stamp rotates and the person&#x27;s refresh
+sessions in this company end in the same transaction, and a login lockout of the email is
+cleared. Audited (&#x60;identity.person_password_reset_by_admin.v1&#x60;; the event carries no
+password). The temporary password expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours
+by default): after that the sign-in answers &#x60;403 temporary_password_expired&#x60; and an admin
+resets again. Deactivating the member voids a pending temporary password. Only this
+company&#x27;s login of the person changes (ADR 0079 amendment, 2026-12-09: a login is
+(company, email)); their login and sessions in another company are untouched.
 
 Decided by the credential policy before the target is looked at, an attempt spent or a
 password hashed, and again inside the transaction that holds the company&#x27;s authority lock:
@@ -24190,10 +25284,9 @@ the caller is of the Administrator tier (&#x60;admin_tier_required&#x60;), holds
 &#x60;identity.users.update&#x60;, is a member of the same company, is not the target
 (&#x60;self_modification_forbidden&#x60;), and strictly outranks the target (&#x60;insufficient_rank&#x60;). A
 company owner&#x27;s or a super-admin member&#x27;s sign-in is LeadKart staff&#x27;s
-(&#x60;staff_authority_required&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;),
-and so is that of a person CURRENT (Active or switched off) in another company too
-(&#x60;not_allowed_cross_company&#x60;; owner decision 2 of 2026-12-08: a shared login is the person&#x27;s or staff&#x27;s).
-An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;), and so is a foreign
+(&#x60;staff_authority_required&#x60;; staff use &#x60;POST /platform/persons/{personId}/password-resets&#x60;).
+A person who is also in another company is no reason to refuse: only this company&#x27;s login
+changes. An impersonation session is refused (&#x60;impersonation_not_allowed&#x60;), and so is a foreign
 &#x60;X-Tenant-Id&#x60; (&#x60;tenant_scope_not_supported&#x60;). The target must be an active member
 (&#x60;user_inactive&#x60;).
 
@@ -24229,7 +25322,6 @@ Limited per ACTING person (2 a minute, burst 20, by default): &#x60;429&#x60; wi
 				description: `&#x60;forbidden&#x60; (no &#x60;identity.users.update&#x60;, or not a valid acting member), &#x60;admin_tier_required&#x60;
 (below the Administrator tier), &#x60;insufficient_rank&#x60;, &#x60;self_modification_forbidden&#x60;,
 &#x60;staff_authority_required&#x60; (an owner&#x27;s or a super-admin member&#x27;s sign-in),
-&#x60;not_allowed_cross_company&#x60; (the person is current, Active or switched off, in another company too),
 &#x60;impersonation_not_allowed&#x60;, or &#x60;tenant_scope_not_supported&#x60;.
 `,
 				schema: ErrorResponse
@@ -24485,15 +25577,14 @@ company gets a credential freshly issued by the admin side. Reactivation answers
 temporary password ONCE, exactly like &#x60;POST /users/{userId}/password-resets&#x60;
 (&#x60;Cache-Control: no-store&#x60;, never stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is
 ignored on this route): the person must change it at the next sign-in, it expires after
-&#x60;identity.temporary_password_ttl&#x60; (24 hours by default), the security stamp rotates and every
-refresh session of the person ends in the same transaction. No password the person held
-before (their own, or one any company issued) signs in again. Audited without the password
+&#x60;identity.temporary_password_ttl&#x60; (24 hours by default), the login&#x27;s security stamp rotates
+and the person&#x27;s refresh sessions in this company end in the same transaction. No password
+this company&#x27;s login held before signs in again. Audited without the password
 (&#x60;identity.person_initial_password_issued.v1&#x60;, naming the company, the membership and the
 person who issued it).
 
-A person current (Active or switched off) in another company who holds a login (ADR 0079, owner decision 2) keeps it: the member is active again
-with &#x60;person_existed: true&#x60; and no &#x60;temporary_password&#x60;; nothing of their credential or
-sessions changes.
+Every reactivated member gets one (ADR 0079 amendment, 2026-12-09: a login is (company,
+email)); the person&#x27;s login and sessions in any other company are untouched.
 
 Decided like the reset, before the member is read, an attempt spent or a password hashed,
 and again inside the transaction that holds the tenant&#x27;s authority lock: from inside the
@@ -24526,7 +25617,7 @@ reset&#x27;s budget per ACTING person (2 a minute, burst 20, by default): &#x60;
 				schema: z.string().uuid().optional()
 			}
 		],
-		response: ReactivateUserResponse,
+		response: z.object({ temporary_password: z.string().min(16) }).passthrough(),
 		errors: [
 			{
 				status: 400,
@@ -25088,12 +26179,12 @@ staff&#x27;s: an owner, a super-admin member), &#x60;forbidden&#x60; (the caller
 &#x60;all_inactive&#x60; the members the caller may not activate are counted in &#x60;not_allowed&#x60; instead, never in
 &#x60;remaining&#x60;, so a client looping until &#x60;remaining&#x60; is 0 always ends.
 
-The credential (ADR 0078, 0079): a person current in no other company (Active or switched off), or with no login yet, gets a fresh random temporary password,
-whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
-&#x60;temporary_password&#x60; (&#x60;Cache-Control: no-store&#x60;, never stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is
-ignored on this route), must be changed at the next sign-in, expires after &#x60;identity.temporary_password_ttl&#x60;
-(24 hours by default), and the person&#x27;s refresh sessions end. A person current (Active or switched off) in another company who
-holds a login keeps it (owner decision 2 of 2026-12-08): &#x60;person_existed: true&#x60;, no &#x60;temporary_password&#x60;, nothing of their credential or sessions changes. Each
+The credential (ADR 0078, 0079 and its amendment of 2026-12-09: a login is (company, email)): every activated
+member&#x27;s login in this company gets a fresh random temporary password, whatever it held before (a password, an
+expired temporary one, or none): it is answered ONCE in &#x60;temporary_password&#x60; (&#x60;Cache-Control: no-store&#x60;, never
+stored in clear, logged or replayed; &#x60;X-Command-Id&#x60; is ignored on this route), must be changed at the next
+sign-in, expires after &#x60;identity.temporary_password_ttl&#x60; (24 hours by default), and the person&#x27;s refresh
+sessions in this company end. The person&#x27;s login and sessions in any other company are untouched. Each
 activated member carries &#x60;name&#x60; and &#x60;email&#x60;, so the answer alone names everyone it activated.
 
 All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
@@ -25198,10 +26289,11 @@ then, or the row fails). Managers are created before their reports inside a chun
 
 Imported members are created switched off (&#x60;status: inactive&#x60;), their person without a credential: activation
 (&#x60;POST /users/activations&#x60;) issues the temporary password. An email already a member of THIS company, in any
-status, is &#x60;already_member&#x60;; the email of a person in another company is no clash: they join with the login they
-have there (existing names kept, credential untouched), and a commit answers the warning &#x60;person_existed&#x60; when
-that person holds a login and is current (Active or switched off) in another company. A dry run never answers &#x60;person_existed&#x60; (it would let a file probe
-which addresses are people), and judges every person the company does not hold as a fresh one.
+status, is &#x60;already_member&#x60;; the email of a person in another company is no clash: the person joins (existing
+names kept) with a membership whose login activation creates, and their login in the other company is
+untouched (ADR 0079 amendment, 2026-12-09). Neither run says whether an address is a person elsewhere (it would
+let a file probe which addresses are people); a dry run judges every person the company does not hold as a
+fresh one.
 
 A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
 history and one &#x60;identity.members_imported.v1&#x60; event), or nothing is written and the answer is 422
@@ -25221,7 +26313,7 @@ Row fields and codes (&#x60;results[].errors&#x60; maps a row field to its codes
 &#x60;already_member&#x60;, &#x60;staff_email&#x60; (an address of LeadKart staff, never imported by a company; owner decision 3
 of 2026-12-08, dry run included); &#x60;role_ids&#x60;: &#x60;required&#x60;, &#x60;unknown_role&#x60;, &#x60;role_not_assignable&#x60;; &#x60;manager_email&#x60;:
 &#x60;manager_not_found&#x60;, &#x60;manager_left&#x60;, &#x60;manager_is_self&#x60;, &#x60;manager_cycle&#x60;, &#x60;manager_not_eligible&#x60;,
-&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;warnings&#x60;: &#x60;person_existed&#x60;.
+&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;warnings&#x60;: none today (the field stays for the future).
 
 Admin tier only (Company Owner, Administrator, Office Administrator, through &#x60;tenant.admin&#x60;):
 &#x60;identity.users.import&#x60; cannot be held, requested or conferred below it (&#x60;admin_tier_required&#x60;, 403). LeadKart

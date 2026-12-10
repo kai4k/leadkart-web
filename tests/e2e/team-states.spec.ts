@@ -107,7 +107,8 @@ test.describe('Team: a member by state', () => {
 		await expect(pane.getByRole('button', { name: 'Reactivate' })).toHaveCount(0);
 	});
 
-	test('a left member offers Reactivate, and an existing password is said, not shown', async ({
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): every reactivated member gets this company's own
+	test('a left member offers Reactivate, and comes back with a temporary password shown once', async ({
 		page
 	}) => {
 		await openMember(page, 'left');
@@ -116,11 +117,7 @@ test.describe('Team: a member by state', () => {
 				method: 'POST',
 				path: `/api/v1/users/${ID}/reactivate`,
 				status: 201,
-				body: Object.fromEntries(
-					Object.entries(fake(ReactivateUserResponse, { person_existed: true })).filter(
-						([k]) => k !== 'temporary_password'
-					)
-				),
+				body: fake(ReactivateUserResponse, { temporary_password: 'Calm-Heron-Maple-4821' }),
 				headers: { 'cache-control': 'no-store' }
 			}
 		]);
@@ -128,11 +125,10 @@ test.describe('Team: a member by state', () => {
 		await expect(pane.getByRole('button', { name: 'Mark as left' })).toHaveCount(0);
 		await pane.getByRole('button', { name: 'Reactivate' }).click();
 		const dialog = page.getByRole('dialog');
+		await expect(dialog).not.toContainText('another company');
 		await dialog.getByRole('button', { name: 'Reactivate' }).click();
-		await expect(dialog).toContainText(
-			'Dev Nair is back. They sign in with their existing password.'
-		);
-		await expect(page.getByTestId('temporary-password')).toHaveCount(0);
+		await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Heron-Maple-4821');
+		await expect(dialog).not.toContainText('existing password');
 	});
 
 	test("mark as left keeps today's hand-over dialog", async ({ page }) => {

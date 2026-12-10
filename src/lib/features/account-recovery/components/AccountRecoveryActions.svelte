@@ -11,7 +11,7 @@
 	import { Icon, KeyRound, Mail } from '#lib/icons/index.ts';
 	import { loadResetPasswordDialog } from '../lazy';
 	import { changeEmailMutation, resetPasswordMutation } from '../queries';
-	import type { RecoveryTarget } from '../types';
+	import type { RecoveryTarget, ResetCompany } from '../types';
 
 	type Props = {
 		/** the owning screen's gateway calls and cache keys: they name the routes */
@@ -22,8 +22,12 @@
 		name: string;
 		/** the address now */
 		email: string;
+		/** LeadKart staff's reset: the person's current companies, listed and all ticked (a login is (company, email)) */
+		companies?: readonly ResetCompany[];
+		/** false holds the reset (e.g. while the companies it lists are still loading, or there are none) */
+		canReset?: boolean;
 	};
-	let { target, id, name, email }: Props = $props();
+	let { target, id, name, email, companies, canReset = true }: Props = $props();
 
 	// the target is one owning screen's constant: the mutations are made once
 	// svelte-ignore state_referenced_locally
@@ -39,7 +43,7 @@
 	<Button variant="secondary" onclick={() => (changingEmail = true)}>
 		<Icon icon={Mail} size="sm" /> Change email
 	</Button>
-	<Button variant="secondary" onclick={() => (resettingPassword = true)}>
+	<Button variant="secondary" disabled={!canReset} onclick={() => (resettingPassword = true)}>
 		<Icon icon={KeyRound} size="sm" /> Reset password
 	</Button>
 </span>
@@ -52,6 +56,7 @@
 		id,
 		name,
 		currentEmail: email,
+		reach: target.reach,
 		mutation: changeEmail
 	}}
 />
@@ -63,6 +68,7 @@
 		onOpenChange: (o: boolean) => (resettingPassword = o),
 		id,
 		name,
+		companies,
 		mutation: resetPassword
 	}}
 />

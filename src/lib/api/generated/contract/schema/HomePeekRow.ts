@@ -9,6 +9,7 @@ import { z } from 'zod';
 export const HomePeekRow = /*#__PURE__*/ z
 	.object({
 		id: z.string(),
+		document_kind: z.literal('opening').optional(),
 		name: z.string(),
 		ref: z.string().optional(),
 		place: z.string().optional(),

@@ -423,7 +423,7 @@ describe('MemberDetail', () => {
 					'Tmp-Secret-Value-123'
 				);
 			});
-			expect(h.reactivate).toHaveBeenCalledExactlyOnceWith(U(1));
+			expect(h.reactivate).toHaveBeenCalledExactlyOnceWith({ id: U(1) });
 		});
 	});
 
@@ -437,8 +437,7 @@ describe('MemberDetail', () => {
 					fake(ActivatedUserDto, {
 						membership_id: U(1),
 						name: 'Ravi Kumar',
-						temporary_password: 'Tmp-Activate-Value-1',
-						person_existed: false
+						temporary_password: 'Tmp-Activate-Value-1'
 					})
 				],
 				skipped: [],
@@ -476,8 +475,7 @@ describe('MemberDetail', () => {
 				activated: [
 					fake(ActivatedUserDto, {
 						membership_id: U(1),
-						temporary_password: 'Tmp-Double-Click-1',
-						person_existed: false
+						temporary_password: 'Tmp-Double-Click-1'
 					})
 				],
 				skipped: [],
@@ -509,7 +507,7 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
 		h.activate.mockResolvedValue(
 			fake(ActivateUsersResponse, {
-				activated: [fake(ActivatedUserDto, { membership_id: U(1), person_existed: true })],
+				activated: [fake(ActivatedUserDto, { membership_id: U(1) })],
 				skipped: [],
 				remaining: 0,
 				not_allowed: 0

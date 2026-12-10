@@ -123,7 +123,7 @@ function fakeGo() {
 					roles: []
 				};
 				members.push(m);
-				return ok({ membership_id: m.id, email: m.email, person_existed: false }, 201);
+				return ok({ membership_id: m.id, email: m.email }, 201);
 			}
 			const user = /^\/api\/v1\/users\/([^/]+)\/(roles|switch-offs)$/.exec(path);
 			if (user && method === 'POST') {

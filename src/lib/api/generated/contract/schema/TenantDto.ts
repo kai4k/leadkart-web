@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { AdminAddressDto } from './AdminAddressDto';
+import { MissingFieldGap } from './MissingFieldGap';
 import { PasswordPolicyDto } from './PasswordPolicyDto';
 
 export const TenantDto = /*#__PURE__*/ z
@@ -28,6 +29,8 @@ export const TenantDto = /*#__PURE__*/ z
 		locale: z.string().optional(),
 		time_zone: z.string().optional(),
 		date_format: z.string().optional(),
-		currency: z.string().optional()
+		currency: z.string().optional(),
+		missing_fields: z.array(MissingFieldGap),
+		incomplete: z.boolean()
 	})
 	.passthrough();

@@ -39,8 +39,7 @@ const people = (n: number, from = 0) =>
 	Array.from({ length: n }, (_, i) =>
 		fake(ActivatedUserDto, {
 			membership_id: `00000000-0000-4000-8000-${String(from + i).padStart(12, '0')}`,
-			temporary_password: `Tmp-Pass-${String(from + i).padStart(7, '0')}`,
-			person_existed: false
+			temporary_password: `Tmp-Pass-${String(from + i).padStart(7, '0')}`
 		})
 	);
 const answer = (over: Partial<Answer>): Answer =>
@@ -160,9 +159,12 @@ describe('createActivation', () => {
 		expect(a.unsaved).toBe(false);
 	});
 
-	it('is saved when the result holds no password (everyone keeps their sign-in)', async () => {
-		const kept = fake(ActivatedUserDto, { membership_id: uuid(7), person_existed: true });
-		const a = createActivation(fakeMutation(answer({ activated: [kept] })));
+	it('is saved when the result activated nobody (every one skipped): no password to lose', async () => {
+		const a = createActivation(
+			fakeMutation(
+				answer({ activated: [], skipped: [fake(SkippedUserDto, { membership_id: uuid(7) })] })
+			)
+		);
 		await a.selected([uuid(7)]);
 		expect(a.done).toBe(true);
 		expect(a.unsaved).toBe(false);
@@ -256,7 +258,7 @@ describe('the query client holds no password', () => {
 		const secret = 'Tmp-Never-Cached-777';
 		gw.activateMembers.mockResolvedValue(
 			answer({
-				activated: [fake(ActivatedUserDto, { temporary_password: secret, person_existed: false })]
+				activated: [fake(ActivatedUserDto, { temporary_password: secret })]
 			})
 		);
 		const a = createActivation(activateMembersMutation());

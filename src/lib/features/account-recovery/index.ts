@@ -4,6 +4,6 @@
  * own gateway calls and cache keys (`RecoveryTarget`).
  */
 export type { TemporaryPassword } from './schemas';
-export type { RecoveryTarget } from './types';
+export type { RecoveryReach, RecoveryTarget, ResetCompany } from './types';
 export { default as AccountRecoveryActions } from './components/AccountRecoveryActions.svelte';
 export { loadResetPasswordDialog } from './lazy';

@@ -8,6 +8,7 @@ import { z } from 'zod';
 
 export const PurchasePayableRow = /*#__PURE__*/ z
 	.object({
+		kind: z.enum(['bill', 'opening_bill']),
 		id: z.string().uuid(),
 		number: z.string(),
 		supplier_id: z.string().uuid(),

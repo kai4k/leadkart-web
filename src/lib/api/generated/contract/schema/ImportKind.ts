@@ -9,7 +9,9 @@ import { z } from 'zod';
 export const ImportKind = /*#__PURE__*/ z.enum([
 	'suppliers',
 	'products',
+	'batches',
 	'users',
 	'leads',
-	'customer_accounts'
+	'customer_accounts',
+	'opening_bills'
 ]);

@@ -8,9 +8,11 @@ import type { z } from 'zod';
 import type {
 	personDtoSchema,
 	listPersonMembershipsResponseSchema,
-	globalSuspendRequestSchema
+	globalSuspendRequestSchema,
+	resetPasswordRequestSchema
 } from './schemas';
 
 export type PersonDto = z.output<typeof personDtoSchema>;
 export type ListPersonMembershipsResponse = z.output<typeof listPersonMembershipsResponseSchema>;
 export type GlobalSuspendRequest = z.output<typeof globalSuspendRequestSchema>;
+export type ResetPasswordRequest = z.input<typeof resetPasswordRequestSchema>;

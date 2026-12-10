@@ -4,7 +4,7 @@
  *
  * LeadKart sends no email, so an address changes only by an admin's edit or by one of these requests: the member
  * asks (a new address and a reason), their company admin decides it, or LeadKart staff when nobody above the member
- * in the company can (the owner, a super-admin member, a person who belongs to another company too).
+ * in the company can (the owner, a super-admin member).
  */
 import type { z } from 'zod';
 import {

@@ -38,8 +38,9 @@ beforeEach(() => {
 });
 
 const target = {
+	reach: 'company' as const,
 	change: (id: string, email: string) => gw.changeEmail(id, email) as Promise<unknown>,
-	reset: (id: string) => gw.resetPassword(id),
+	reset: (id: string, membershipIds?: readonly string[]) => gw.resetPassword(id, membershipIds),
 	detail: (id: string) => ['users', 'detail', id] as const,
 	lists: () => [['users', 'list']] as const
 };
@@ -76,10 +77,10 @@ describe('a password reset answers a one-time secret (ADR 0078)', () => {
 		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'one-time-secret-value' });
 		gw.resetPassword.mockResolvedValue(answer);
 		const m = resetPasswordMutation(target) as unknown as Row;
-		m.mutate('m1' as never);
+		m.mutate({ id: 'm1', membershipIds: ['m-a'] } as never);
 		// the mutation has finished (onSuccess ran) before "no toast" means anything
 		await vi.waitFor(() => expect(m.getCurrentResult().isSuccess).toBe(true));
-		expect(gw.resetPassword).toHaveBeenCalledWith('m1');
+		expect(gw.resetPassword).toHaveBeenCalledWith('m1', ['m-a']);
 		expect(toastMock.success).not.toHaveBeenCalled();
 		// the answer is in no query: only the dialog's own surface holds it
 		expect(

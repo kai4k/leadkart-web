@@ -42,22 +42,21 @@ const KARAN = fakeUserDto({
 	status: 'inactive'
 });
 const ASHA_PASSWORD = 'Tmp-Asha-7Q2x-9k';
+const RAVI_PASSWORD = 'Tmp-Ravi-3Hw8-5m';
 
 const activated = {
 	asha: fake(ActivatedUserDto, {
 		membership_id: U(1),
 		name: 'Asha Verma',
 		email: 'asha@sunrisepharma.in',
-		temporary_password: ASHA_PASSWORD,
-		person_existed: false
+		temporary_password: ASHA_PASSWORD
 	}),
-	// a person Active in another company keeps their login: no password
+	// a person Active in another company too gets this company's own login (a login is (company, email))
 	ravi: fake(ActivatedUserDto, {
 		membership_id: U(2),
 		name: 'Ravi Nair',
 		email: 'ravi@sunrisepharma.in',
-		temporary_password: undefined,
-		person_existed: true
+		temporary_password: RAVI_PASSWORD
 	})
 };
 const answer = (over: Record<string, unknown>) => ({
@@ -123,10 +122,10 @@ test.describe('Team: activate switched-off members', () => {
 		await expect(result).toBeVisible();
 		await expect(sheet).toBeHidden();
 		await expect(result).toContainText('You will not see these passwords again.');
-		await expect(result.getByTestId('temporary-password')).toHaveText([ASHA_PASSWORD]);
-		await expect(result.getByRole('row', { name: /Ravi Nair/ })).toContainText(
-			'Signs in with their existing password'
-		);
+		await expect(result.getByTestId('temporary-password')).toHaveText([
+			ASHA_PASSWORD,
+			RAVI_PASSWORD
+		]);
 		expect(await activationPosts()).toEqual([
 			{ membership_ids: [U(1), U(2)], all_inactive: false }
 		]);
@@ -144,7 +143,10 @@ test.describe('Team: activate switched-off members', () => {
 
 		const result = page.getByRole('dialog', { name: '2 members activated' });
 		await expect(result).toBeVisible();
-		await expect(result.getByTestId('temporary-password')).toHaveText([ASHA_PASSWORD]);
+		await expect(result.getByTestId('temporary-password')).toHaveText([
+			ASHA_PASSWORD,
+			RAVI_PASSWORD
+		]);
 		expect(await activationPosts()).toEqual([
 			{ membership_ids: null, all_inactive: true },
 			{ membership_ids: null, all_inactive: true }
@@ -167,8 +169,8 @@ test.describe('Team: activate switched-off members', () => {
 		const path = await download.path();
 		const lines = readFileSync(path, 'utf8').split('\r\n');
 		await download.delete();
-		expect(lines[0]).toBe('﻿Name,Email,Temporary password,Note');
-		expect(lines[1]).toBe(`Asha Verma,asha@sunrisepharma.in,${ASHA_PASSWORD},`);
+		expect(lines[0]).toBe('﻿Name,Email,Temporary password');
+		expect(lines[1]).toBe(`Asha Verma,asha@sunrisepharma.in,${ASHA_PASSWORD}`);
 	});
 
 	test('closing the dialog forgets the passwords', async ({ page }) => {

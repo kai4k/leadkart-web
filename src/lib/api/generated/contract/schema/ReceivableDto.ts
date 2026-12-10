@@ -8,11 +8,14 @@ import { z } from 'zod';
 
 export const ReceivableDto = /*#__PURE__*/ z
 	.object({
-		invoice_id: z.string().uuid(),
-		order_id: z.string().uuid(),
+		document_kind: z.enum(['invoice', 'opening']),
+		document_id: z.string().uuid(),
+		invoice_id: z.union([z.string(), z.null()]),
+		order_id: z.union([z.string(), z.null()]),
+		opening_receivable_id: z.union([z.string(), z.null()]),
 		customer_lead_id: z.string().uuid(),
 		customer_name: z.string(),
-		customer_phone_e164: z.string(),
+		customer_phone_e164: z.string().optional(),
 		invoice_number: z.string(),
 		issued_at: z.string().datetime({ offset: true }),
 		due_on: z.string(),
@@ -25,6 +28,7 @@ export const ReceivableDto = /*#__PURE__*/ z
 		written_off_paise: z.number().int(),
 		charges_paise: z.number().int().gte(0),
 		outstanding_paise: z.number().int(),
+		credit_applied_paise: z.number().int().gte(0),
 		in_cheques_paise: z.number().int(),
 		last_reminded_at: z.union([z.string(), z.null()])
 	})

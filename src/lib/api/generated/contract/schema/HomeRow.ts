@@ -16,6 +16,7 @@ export const HomeRow = /*#__PURE__*/ z
 			z.null()
 		]),
 		subject: HomeSubject,
-		amount_paise: z.union([z.number(), z.null()])
+		amount_paise: z.union([z.number(), z.null()]),
+		document_kind: z.literal('opening').optional()
 	})
 	.passthrough();

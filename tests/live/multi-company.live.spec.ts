@@ -20,7 +20,6 @@ import {
 	enterCompany,
 	exitCompany,
 	hydrated,
-	refusedSignIn,
 	signedOut,
 	switchOffIfActive,
 	switchOffMember
@@ -28,10 +27,11 @@ import {
 import { SECOND_COMPANY } from './company.ts';
 
 /**
- * One person in two companies (ADR 0079), on the real Go: Acme Pharma and Bravo Pharma. The same email is added to both
- * (the second answer says the person already signs in elsewhere), signs in once and chooses a company, switches company
- * from the session, and is switched off and activated in one company while the other stays as it was. LeadKart staff
- * (the file's own person) work inside each company. Members are only ever switched off, never deleted. Serial.
+ * One person in two companies (ADR 0079 and its amendment of 2026-12-09: a login is (company, email)), on the real Go:
+ * Acme Pharma and Bravo Pharma. The same email is added to both, each with its own login. A password signs in to the
+ * companies it proves (a choice when it proves both), the session switches only between those, and switching off or
+ * activating in one company leaves the other's login and session as they were. LeadKart staff (the file's own person)
+ * work inside each company. Members are only ever switched off, never deleted. Serial.
  */
 signedInAsOwnPerson(import.meta.filename);
 test.describe.configure({ mode: 'serial' });
@@ -58,23 +58,22 @@ async function expectCompany(page: Page, name: string): Promise<void> {
 	await expect(page.getByText(`· ${name}`)).toBeVisible();
 }
 
-test('one person in two companies chooses one after sign-in', async ({
+test('one person in two companies: a password signs in to the companies it proves', async ({
 	page,
 	browser,
 	baseURL,
 	diag
 }) => {
+	// each company sets its own login; the same temporary password typed in both proves both
 	await enterCompany(page, COMPANY);
-	const first = await addMember(page, { ...traveller, password: LIVE_USER_PASSWORD });
-	expect(first.personExisted, 'a new person gets the typed password').toBe(false);
+	await addMember(page, { ...traveller, password: LIVE_USER_PASSWORD });
 	await addMember(page, { ...newcomer, password: LIVE_USER_PASSWORD });
 	await intoCompany(page, SECOND_COMPANY);
-	const second = await addMember(page, { ...traveller, password: LIVE_USER_PASSWORD });
-	expect(second.personExisted, 'the same email in a second company is the same person').toBe(true);
+	await addMember(page, { ...traveller, password: LIVE_USER_PASSWORD });
 	await addMember(page, { ...newcomer, password: LIVE_USER_PASSWORD });
 	expectClean(diag);
 
-	// the temporary password signs in, and Go asks which company
+	// the temporary password proves both: Go asks which company
 	own = await signedOut(browser, baseURL!);
 	const traveller1 = await ownPage();
 	await signIn(traveller1, traveller.email, LIVE_USER_PASSWORD);
@@ -84,17 +83,35 @@ test('one person in two companies chooses one after sign-in', async ({
 	await expect(traveller1.getByRole('button', { name: SECOND_COMPANY })).toBeVisible();
 	await chooseCompany(traveller1, SECOND_COMPANY);
 
-	// the password was set by an admin: the app makes them choose their own (which ends that session), then they sign in again
+	// the change is Bravo's login only: the chosen password proves Bravo alone, so it signs straight in there and the
+	// session has no other company to switch to
 	await changeInitialPassword(
 		traveller1,
 		traveller.email,
 		LIVE_USER_PASSWORD,
 		LIVE_USER_CHOSEN_PASSWORD
 	);
-	await chooseCompany(traveller1, SECOND_COMPANY);
 	await traveller1.waitForURL(/\/home$/);
 	await hydrated(traveller1);
 	await expectCompany(traveller1, SECOND_COMPANY);
+	await traveller1.goto('/choose-company');
+	await expect(traveller1).toHaveURL(/\/home$/);
+
+	// Acme's login still holds the temporary password: it proves Acme alone and asks for its own change; once both
+	// logins hold the chosen password, it proves both and Go asks again
+	await own.clearCookies();
+	const traveller2 = await ownPage();
+	await signIn(traveller2, traveller.email, LIVE_USER_PASSWORD);
+	await changeInitialPassword(
+		traveller2,
+		traveller.email,
+		LIVE_USER_PASSWORD,
+		LIVE_USER_CHOSEN_PASSWORD
+	);
+	await chooseCompany(traveller2, SECOND_COMPANY);
+	await traveller2.waitForURL(/\/home$/);
+	await hydrated(traveller2);
+	await expectCompany(traveller2, SECOND_COMPANY);
 });
 
 test('Switch company opens the other company and keeps one session', async () => {
@@ -158,7 +175,7 @@ test('switched off in one company, still signed in to the other', async ({
 	expectClean(diag);
 });
 
-test('activated in one company while active in the other keeps the existing password', async ({
+test("activated in one company while active in the other gets that company's own password", async ({
 	page,
 	browser,
 	baseURL,
@@ -166,27 +183,35 @@ test('activated in one company while active in the other keeps the existing pass
 }) => {
 	await intoCompany(page, SECOND_COMPANY);
 	const passwords = await activateInactive(page, [traveller.email]);
-	expect(
-		passwords.get(traveller.email),
-		'active in Acme: they keep the sign-in they have'
-	).toBeNull();
+	const temporary = passwords.get(traveller.email);
+	expect(temporary, 'Bravo issues its own login, whatever Acme holds').toBeTruthy();
 	expectClean(diag);
 
-	// the password they chose signs in; both companies are offered again
+	// Acme's session and login stay as they were
+	const tab = await ownPage();
+	await tab.goto('/home');
+	await hydrated(tab);
+	await expectCompany(tab, COMPANY);
+
 	const outside = await signedOut(browser, baseURL!);
 	try {
+		// the chosen password now proves Acme alone: straight in, no choice
 		const again = await outside.newPage();
 		await signIn(again, traveller.email, LIVE_USER_CHOSEN_PASSWORD);
-		await again.waitForURL(/\/choose-company/);
+		await again.waitForURL(/\/home$/);
 		await hydrated(again);
-		await expect(again.getByRole('button', { name: new RegExp(`^${COMPANY}`) })).toBeVisible();
-		await expect(
-			again.getByRole('button', { name: new RegExp(`^${SECOND_COMPANY}`) })
-		).toBeVisible();
-		// nobody else's password is refused: the temporary one they were once given is not theirs any more
-		await refusedSignIn(await outside.newPage(), traveller.email, LIVE_USER_PASSWORD);
+		await expectCompany(again, COMPANY);
 	} finally {
 		await outside.close();
+	}
+	// Bravo's temporary password proves Bravo alone, and must be changed there
+	const fresh = await signedOut(browser, baseURL!);
+	try {
+		const bravo = await fresh.newPage();
+		await signIn(bravo, traveller.email, temporary!);
+		await bravo.waitForURL(/\/must-change-password/);
+	} finally {
+		await fresh.close();
 	}
 });
 

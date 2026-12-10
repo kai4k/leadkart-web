@@ -107,7 +107,7 @@
 			"subtitle": "Manage your sign-in credentials. Changes take effect immediately and may sign you out of other devices.",
 			"changePassword": {
 				"title": "Change password",
-				"description": "Pick a strong password you don't use elsewhere. After the change you are signed out on every device and sign in again with the new password.",
+				"description": "Pick a strong password you don't use elsewhere. After the change you are signed out of this company and sign in again with the new password. Your other companies keep their own passwords.",
 				"currentPassword": "Current password",
 				"newPassword": "New password",
 				"newPasswordHint": "The new password does not meet the password rules.",
@@ -499,7 +499,6 @@
 			"permission_request_pending_exists": "You already have a pending request for this permission.",
 			"permission_request_not_pending": "This request has already been decided or withdrawn.",
 			"permission_request_invalid": "The request could not be accepted. Check the reason and try again.",
-			"not_allowed_cross_company": "This person also works with another company. Contact LeadKart support to change this.",
 			"staff_authority_required": "Only LeadKart staff can do this for this person. Ask LeadKart support.",
 			"user_already_active": "This member is already active.",
 			"user_left": "This member has left. Reactivate them instead.",
@@ -513,7 +512,8 @@
 			"person_not_found": "This person is no longer available.",
 			"user_not_found": "This member is no longer available to you.",
 			"user_inactive": "This member is no longer active. Reactivate them first.",
-			"email_taken": "That email address is already in use.",
+			"email_taken": "That email address is already in use, in this company or another. Use a different email.",
+			"write_conflict": "Someone else changed this at the same moment. Try again.",
 			"email_same": "That is already the sign-in email. Enter a different one.",
 			"email_change_pending": "An email-change request of yours is already waiting in another company. Wait for its decision, or withdraw it there.",
 			"email_change_request_invalid": "The request could not be accepted. Check the reason and try again.",
@@ -623,7 +623,6 @@
 		}
 	},
 	"form": {
-		"existingSignInNote": "If they already sign in to another LeadKart company, they keep that password and this one is not used; otherwise it replaces any old one.",
 		"required": "This field is required.",
 		"invalid": "Check this value.",
 		"tooLong": "This is too long.",
@@ -637,6 +636,7 @@
 			"reasonRequired": "Reason is required.",
 			"chequeNumber": "The cheque number is 6 digits.",
 			"pickCheque": "Tick at least one cheque.",
+			"pickCompany": "Tick at least one company.",
 			"allocationOver": "The lines add up to more than the cheque.",
 			"chequeSetRunsOut": "The numbers would run past 999999. Use fewer cheques or a lower first number.",
 			"invalidDate": "That date is not allowed. A cheque step cannot be dated after today.",
