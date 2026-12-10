@@ -7,6 +7,9 @@
  *   npm run openapi:codegen              regenerate from the snapshot
  *   npm run openapi:codegen -- --update  re-pin to the Go repo's current HEAD commit: refresh the snapshot from it,
  *                                        regenerate
+ *   npm run openapi:codegen -- --update --branch <name>
+ *                                        the same from a detached checkout: names the branch the commit is on (or set
+ *                                        LEADKART_GO_BRANCH); a detached checkout that names none is refused
  *   npm run openapi:check                regenerate from the snapshot, fail if the working tree under generated/
  *                                        changed (incl. untracked files)
  *
@@ -17,6 +20,7 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
+import { branchArg, pinnedBranch } from './openapi-pin.mjs';
 
 const OUT = 'src/lib/api/generated';
 const SOURCE_FILE = `${OUT}/SOURCE.json`;
@@ -75,11 +79,21 @@ if (update) {
 	if (!hasGo) fail(`leadkart-go checkout not found at ${goDir}; set LEADKART_GO_DIR`);
 	const commit = git('rev-parse', 'HEAD');
 	if (commit.status !== 0) fail(`cannot read HEAD of ${goDir}: ${commit.stderr.trim()}`);
-	const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
+	const abbrevRef = git('rev-parse', '--abbrev-ref', 'HEAD').stdout;
+	let branch;
+	try {
+		branch = pinnedBranch({
+			abbrevRef,
+			flag: branchArg(process.argv.slice(2)),
+			env: process.env.LEADKART_GO_BRANCH
+		});
+	} catch (err) {
+		fail(err.message);
+	}
 	source = {
 		repo: 'leadkart-go',
 		commit: commit.stdout.trim(),
-		branch: branch.stdout.trim(),
+		branch,
 		spec: SPEC_PATH_IN_REPO
 	};
 	const show = git('show', `${source.commit}:${source.spec}`);
