@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const ImportNote = /*#__PURE__*/ z
 	.object({
-		field: z.string(),
-		code: z.enum([
+		field: /*#__PURE__*/ z.string(),
+		code: /*#__PURE__*/ z.enum([
 			'invalid',
 			'too_long',
 			'invalid_characters',
@@ -21,6 +21,6 @@ export const ImportNote = /*#__PURE__*/ z
 			'negative_stock_zeroed',
 			'expired_no_stock'
 		]),
-		original: z.string().optional()
+		original: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

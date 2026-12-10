@@ -7,10 +7,10 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		TextareaField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';

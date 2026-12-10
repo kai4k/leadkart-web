@@ -8,13 +8,13 @@ import { z } from 'zod';
 
 export const PaymentDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid().optional(),
-		opening_receivable_id: z.string().uuid().optional(),
-		kind: z.enum(['token', 'full', 'refund', 'cheque_return']),
-		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
-		amount_paise: z.number().int(),
-		external_reference: z.string().optional(),
-		received_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		order_id: /*#__PURE__*/ z.string().uuid().optional(),
+		opening_receivable_id: /*#__PURE__*/ z.string().uuid().optional(),
+		kind: /*#__PURE__*/ z.enum(['token', 'full', 'refund', 'cheque_return']),
+		method: /*#__PURE__*/ z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
+		amount_paise: /*#__PURE__*/ z.number().int(),
+		external_reference: /*#__PURE__*/ z.string().optional(),
+		received_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

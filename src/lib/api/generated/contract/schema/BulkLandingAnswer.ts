@@ -8,5 +8,8 @@ import { z } from 'zod';
 import { BulkLandedRow } from './BulkLandedRow';
 
 export const BulkLandingAnswer = /*#__PURE__*/ z
-	.object({ import_id: z.string().uuid(), results: z.array(BulkLandedRow) })
+	.object({
+		import_id: /*#__PURE__*/ z.string().uuid(),
+		results: /*#__PURE__*/ z.array(BulkLandedRow)
+	})
 	.passthrough();

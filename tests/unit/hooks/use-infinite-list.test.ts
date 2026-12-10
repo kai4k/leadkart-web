@@ -40,6 +40,19 @@ describe('createInfiniteList', () => {
 		dispose();
 	});
 
+	it("takes a feature's read (the key and page read a first screen seeds) as one piece", async () => {
+		const queryFn = vi.fn().mockResolvedValue({ items: [1], has_more: false });
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'all'], queryFn }) })
+		);
+		const opts = captured.opts as Captured & { queryKey: unknown };
+		expect(opts.queryKey).toEqual(['t', 'all']);
+		const signal = new AbortController().signal;
+		await opts.queryFn({ pageParam: 'c2', signal });
+		expect(queryFn).toHaveBeenCalledWith({ cursor: 'c2', signal });
+		dispose();
+	});
+
 	it("exposes the first page's meta (the chips' counts Go sends with it): no second request for them", () => {
 		const { value, dispose } = inRoot(() =>
 			createInfiniteList<number, { active: number }>({ queryKey: () => ['t'], queryFn: vi.fn() })

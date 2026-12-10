@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const PurchaseAllocation = /*#__PURE__*/ z
 	.object({
-		bill_id: z.string().uuid().optional(),
-		opening_payable_id: z.string().uuid().optional(),
-		amount_paise: z.number().int().gte(1)
+		bill_id: /*#__PURE__*/ z.string().uuid().optional(),
+		opening_payable_id: /*#__PURE__*/ z.string().uuid().optional(),
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1)
 	})
 	.passthrough();

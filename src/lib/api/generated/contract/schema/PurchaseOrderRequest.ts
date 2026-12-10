@@ -9,9 +9,9 @@ import { PurchaseOrderLineRequest } from './PurchaseOrderLineRequest';
 
 export const PurchaseOrderRequest = /*#__PURE__*/ z
 	.object({
-		supplier_id: z.string().uuid(),
-		expected_on: z.string().optional(),
-		notes: z.string().max(1000).optional(),
-		lines: z.array(PurchaseOrderLineRequest).min(1).max(200)
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		expected_on: /*#__PURE__*/ z.string().optional(),
+		notes: /*#__PURE__*/ z.string().max(1000).optional(),
+		lines: /*#__PURE__*/ z.array(PurchaseOrderLineRequest).min(1).max(200)
 	})
 	.passthrough();

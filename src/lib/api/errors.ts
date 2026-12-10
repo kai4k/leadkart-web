@@ -158,7 +158,7 @@ export class ApiError extends Error {
 		this.code = code;
 	}
 
-	static fromResponse(response: Response, rawBody: ApiErrorBody | null): ApiError {
+	static fromResponse(response: ResponseHead, rawBody: ApiErrorBody | null): ApiError {
 		const body = typeof rawBody === 'object' && rawBody !== null ? rawBody : null;
 		const code = firstText(body?.error);
 		const text = firstText(body?.message, body?.detail);
@@ -298,7 +298,7 @@ export class ImportRefusedError extends ApiError {
 
 /** The refusal with its rows; a body whose `results` does not match the contract is a SchemaError (no rows to show). */
 function importRefusalOf(
-	response: Response,
+	response: ResponseHead,
 	body: ApiErrorBody | null,
 	traceId: string | undefined
 ): ApiError {
@@ -312,6 +312,9 @@ function importRefusalOf(
 	}
 	return new ImportRefusedError(parsed.data, traceId, firstText(body?.message, body?.detail));
 }
+
+/** What an error is made from: the answer's status, URL and headers (its body is read by the caller). */
+export type ResponseHead = Pick<Response, 'status' | 'url' | 'headers'>;
 
 export interface SchemaIssue {
 	path: string;

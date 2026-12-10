@@ -9,5 +9,8 @@ import { RoleDto } from './RoleDto';
 import { StatusCounts } from './StatusCounts';
 
 export const ListRolesResponse = /*#__PURE__*/ z
-	.object({ roles: z.array(RoleDto), status_counts: StatusCounts.optional() })
+	.object({
+		roles: /*#__PURE__*/ z.array(RoleDto),
+		status_counts: /*#__PURE__*/ StatusCounts.optional()
+	})
 	.passthrough();

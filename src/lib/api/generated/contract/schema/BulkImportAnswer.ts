@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { BulkImportRowResult } from './BulkImportRowResult';
 
 export const BulkImportAnswer = /*#__PURE__*/ z
-	.object({ results: z.array(BulkImportRowResult) })
+	.object({ results: /*#__PURE__*/ z.array(BulkImportRowResult) })
 	.passthrough();

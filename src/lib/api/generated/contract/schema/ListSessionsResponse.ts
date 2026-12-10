@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { SessionDto } from './SessionDto';
 
 export const ListSessionsResponse = /*#__PURE__*/ z
-	.object({ sessions: z.array(SessionDto) })
+	.object({ sessions: /*#__PURE__*/ z.array(SessionDto) })
 	.passthrough();

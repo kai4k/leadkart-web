@@ -9,7 +9,7 @@ import { SetSalesTargetMonthPlan } from './SetSalesTargetMonthPlan';
 
 export const SetSalesTargetMonthsRequest = /*#__PURE__*/ z
 	.object({
-		reason: z.string().max(500).optional(),
-		plans: z.array(SetSalesTargetMonthPlan).max(500)
+		reason: /*#__PURE__*/ z.string().max(500).optional(),
+		plans: /*#__PURE__*/ z.array(SetSalesTargetMonthPlan).max(500)
 	})
 	.passthrough();

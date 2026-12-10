@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const TemporaryPasswordResponse = /*#__PURE__*/ z
-	.object({ temporary_password: z.string().min(16), must_change_password: z.boolean() })
+	.object({
+		temporary_password: /*#__PURE__*/ z.string().min(16),
+		must_change_password: /*#__PURE__*/ z.boolean()
+	})
 	.passthrough();

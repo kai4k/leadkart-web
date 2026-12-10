@@ -9,33 +9,41 @@ import { MissingFieldGap } from './MissingFieldGap';
 
 export const DataCompleteness = /*#__PURE__*/ z
 	.object({
-		kinds: z.array(
-			z
+		kinds: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					kind: z.enum(['product', 'batch', 'supplier', 'customer']),
-					total: z.number().int().gte(0),
-					incomplete: z.number().int().gte(0)
+					kind: /*#__PURE__*/ z.enum(['product', 'batch', 'supplier', 'customer']),
+					total: /*#__PURE__*/ z.number().int().gte(0),
+					incomplete: /*#__PURE__*/ z.number().int().gte(0)
 				})
 				.passthrough()
 		),
-		fields: z.array(
-			MissingFieldGap.and(
-				z
+		fields: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ MissingFieldGap.and(
+				/*#__PURE__*/ z
 					.object({
-						kind: z.enum(['product', 'batch', 'supplier', 'customer']),
-						records: z.number().int().gte(1)
+						kind: /*#__PURE__*/ z.enum(['product', 'batch', 'supplier', 'customer']),
+						records: /*#__PURE__*/ z.number().int().gte(1)
 					})
 					.passthrough()
 			)
 		),
-		to_fix: z.array(
-			z
+		to_fix: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					kind: z.enum(['suppliers', 'products', 'batches', 'customer_accounts', 'opening_bills']),
-					rows: z.number().int().gte(1)
+					kind: /*#__PURE__*/ z.enum([
+						'suppliers',
+						'products',
+						'batches',
+						'customer_accounts',
+						'opening_bills'
+					]),
+					rows: /*#__PURE__*/ z.number().int().gte(1)
 				})
 				.passthrough()
 		),
-		company: z.object({ missing: z.array(MissingFieldGap) }).passthrough()
+		company: /*#__PURE__*/ z
+			.object({ missing: /*#__PURE__*/ z.array(MissingFieldGap) })
+			.passthrough()
 	})
 	.passthrough();

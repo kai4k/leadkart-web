@@ -9,13 +9,13 @@ import { SalesTargetNode } from './SalesTargetNode';
 
 export const SalesTargetsResponse = /*#__PURE__*/ z
 	.object({
-		basis: z.enum(['billed', 'booked']),
-		from: z.string(),
-		to: z.string(),
-		as_of: z.string().datetime({ offset: true }),
-		current_period: z.string(),
-		current_day: z.number().int().gte(1).lte(31),
-		may_edit_past: z.boolean(),
-		nodes: z.array(SalesTargetNode)
+		basis: /*#__PURE__*/ z.enum(['billed', 'booked']),
+		from: /*#__PURE__*/ z.string(),
+		to: /*#__PURE__*/ z.string(),
+		as_of: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		current_period: /*#__PURE__*/ z.string(),
+		current_day: /*#__PURE__*/ z.number().int().gte(1).lte(31),
+		may_edit_past: /*#__PURE__*/ z.boolean(),
+		nodes: /*#__PURE__*/ z.array(SalesTargetNode)
 	})
 	.passthrough();

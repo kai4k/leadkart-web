@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const RecordPaymentRequest = /*#__PURE__*/ z
 	.object({
-		kind: z.enum(['token', 'full', 'refund']),
-		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
-		amount_paise: z.number().int().gte(1),
-		external_reference: z.string().optional(),
-		notes: z.string().optional(),
-		received_at: z.string().datetime({ offset: true }).optional()
+		kind: /*#__PURE__*/ z.enum(['token', 'full', 'refund']),
+		method: /*#__PURE__*/ z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
+		external_reference: /*#__PURE__*/ z.string().optional(),
+		notes: /*#__PURE__*/ z.string().optional(),
+		received_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

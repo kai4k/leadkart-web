@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	temporaryPasswordSchema,
@@ -122,12 +122,14 @@ export function resetPersonPassword(
  */
 export async function listStaffEmailChangeRequests(
 	params: CursorParams & { approver?: EmailChangeApprover } = {},
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<EmailChangeRequest>> {
 	return toPage(
 		await api.get('/v1/platform/email-change-requests', listEmailChangeRequestsSchema, {
 			query: { ...cursorQuery(params), approver: params.approver },
-			signal
+			signal,
+			via
 		}),
 		'requests'
 	);

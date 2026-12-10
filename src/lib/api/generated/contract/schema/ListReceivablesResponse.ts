@@ -9,8 +9,8 @@ import { ReceivableDto } from './ReceivableDto';
 
 export const ListReceivablesResponse = /*#__PURE__*/ z
 	.object({
-		items: z.array(ReceivableDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		items: /*#__PURE__*/ z.array(ReceivableDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

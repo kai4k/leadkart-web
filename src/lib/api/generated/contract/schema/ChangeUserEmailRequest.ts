@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const ChangeUserEmailRequest = /*#__PURE__*/ z
-	.object({ email: z.string().max(254).email() })
+	.object({ email: /*#__PURE__*/ z.string().max(254).email() })
 	.passthrough();

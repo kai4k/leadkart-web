@@ -10,6 +10,7 @@
  * DTO is written into the cache, the global MutationCache toasts errors).
  */
 import type { OneShot } from '#lib/utils/one-shot.ts';
+import type { LoadTransport } from '#lib/api/client.ts';
 import {
 	createQuery,
 	keepPreviousData,
@@ -111,36 +112,47 @@ export function directorySearchQuery(
 const DIRECTORY_HITS = 20;
 
 /**
- * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
- * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
- * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
- * company's, on every first page): no read of their own.
+ * The Team list's read of one status and filters (Go's `status`, `reports_to`, `manager`, `role`): its key and its
+ * page read, for the list and for the first screen. Under `list(status)`, so one invalidation of `list()` re-reads it
+ * with the rest. The status chips' counts are its `meta` (the whole company's, on every first page): no read of their
+ * own.
+ */
+export const membersRead = (
+	{ status, filters }: { status: UserStatusFilter; filters: UserFilters },
+	via?: LoadTransport
+) => ({
+	queryKey: [...usersKeys.list(status), 'pages', filters] as const,
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters, via)
+});
+
+/**
+ * The members the Team list shows, keyset-paged, loaded a page at a time as the list scrolls. `getParams` is read
+ * reactively: another filter is another list.
  */
 export function membersList(
 	getParams: () => { status: UserStatusFilter; filters: UserFilters }
 ): InfiniteList<UserDto, api.UserStatusCounts> {
 	return createInfiniteList<UserDto, api.UserStatusCounts>({
-		queryKey: () => {
-			const { status, filters } = getParams();
-			return [...usersKeys.list(status), 'pages', filters] as const;
-		},
-		queryFn: ({ cursor, signal }) => {
-			const { status, filters } = getParams();
-			return api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters);
-		}
+		read: () => membersRead(getParams())
 	});
 }
 
 /**
- * The members still reporting to a leaver (`GET /users?manager=left`): the Team list's "Manager
+ * The members still reporting to a leaver (`GET /users?manager=left`): the read behind the Team list's "Manager
  * has left" flag and its "Move reports" counts. Go decides who has left.
  */
+export const leaverReportsRead = (via?: LoadTransport) => ({
+	queryKey: usersKeys.leaverReports(),
+	queryFn: ({ signal }: { signal: AbortSignal }) =>
+		api.listAllUsers('active', signal, { manager: 'left' }, via)
+});
+
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
-		queryKey: usersKeys.leaverReports(),
-		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'left' }),
+		...leaverReportsRead(),
 		enabled: enabled(),
-		select: (r) => r.items
+		select: (r: api.UsersRead) => r.items
 	}));
 }
 

@@ -8,12 +8,12 @@ import { z } from 'zod';
 
 export const TransferReportsResponse = /*#__PURE__*/ z
 	.object({
-		moved: z.array(z.string().uuid()),
-		skipped: z.array(
-			z
+		moved: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()),
+		skipped: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					user_id: z.string().uuid(),
-					code: z.enum(['manager_not_eligible', 'insufficient_rank', 'forbidden'])
+					user_id: /*#__PURE__*/ z.string().uuid(),
+					code: /*#__PURE__*/ z.enum(['manager_not_eligible', 'insufficient_rank', 'forbidden'])
 				})
 				.passthrough()
 		)

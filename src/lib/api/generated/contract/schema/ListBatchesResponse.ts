@@ -8,5 +8,9 @@ import { z } from 'zod';
 import { BatchDto } from './BatchDto';
 
 export const ListBatchesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(BatchDto), has_more: z.boolean(), next_cursor: z.string().optional() })
+	.object({
+		items: /*#__PURE__*/ z.array(BatchDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
+	})
 	.passthrough();

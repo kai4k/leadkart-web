@@ -10,10 +10,10 @@ import { StatusCounts } from './StatusCounts';
 
 export const CompanyScheduleClassesDto = /*#__PURE__*/ z
 	.object({
-		policy_version: z.number().int(),
-		mode: z.enum(['off', 'optional', 'required']).optional(),
-		items: z.array(CompanyScheduleClassDto),
-		class: CompanyScheduleClassDto.optional(),
-		status_counts: StatusCounts.optional()
+		policy_version: /*#__PURE__*/ z.number().int(),
+		mode: /*#__PURE__*/ z.enum(['off', 'optional', 'required']).optional(),
+		items: /*#__PURE__*/ z.array(CompanyScheduleClassDto),
+		class: /*#__PURE__*/ CompanyScheduleClassDto.optional(),
+		status_counts: /*#__PURE__*/ StatusCounts.optional()
 	})
 	.passthrough();

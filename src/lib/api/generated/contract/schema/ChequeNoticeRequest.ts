@@ -7,6 +7,6 @@
 import { z } from 'zod';
 
 export const ChequeNoticeRequest = /*#__PURE__*/ z
-	.object({ sent_on: z.string(), served_on: z.string() })
+	.object({ sent_on: /*#__PURE__*/ z.string(), served_on: /*#__PURE__*/ z.string() })
 	.partial()
 	.passthrough();

@@ -8,24 +8,24 @@ import { z } from 'zod';
 
 export const PurchaseBillPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					invoice_no: z.string(),
-					bill_date: z.string(),
-					due_on: z.string(),
-					review: z.enum(['ok', 'needs_review']),
-					total_paise: z.number().int(),
-					outstanding_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
+					id: /*#__PURE__*/ z.string().uuid(),
+					number: /*#__PURE__*/ z.string(),
+					supplier_id: /*#__PURE__*/ z.string().uuid(),
+					supplier_name: /*#__PURE__*/ z.string(),
+					invoice_no: /*#__PURE__*/ z.string(),
+					bill_date: /*#__PURE__*/ z.string(),
+					due_on: /*#__PURE__*/ z.string(),
+					review: /*#__PURE__*/ z.enum(['ok', 'needs_review']),
+					total_paise: /*#__PURE__*/ z.number().int(),
+					outstanding_paise: /*#__PURE__*/ z.number().int(),
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

@@ -9,18 +9,18 @@ import { GstStateCode } from './GstStateCode';
 
 export const UpdateLeadRequest = /*#__PURE__*/ z
 	.object({
-		contact_name: z.string().max(200),
-		phone_e164: z.string(),
-		city: z.string(),
-		district: z.string(),
-		state_code: z.union([GstStateCode, z.string()]),
-		pincode: z.string(),
-		business_type: z.enum(['', 'PCD', 'ThirdParty']),
-		medicine_system: z.enum(['', 'Allopathic', 'Ayurvedic']),
-		gstin: z.string(),
-		address_line1: z.string().max(200),
-		address_line2: z.string().max(200),
-		drug_licence_numbers: z.string().max(200),
-		contact_person: z.string().max(200)
+		contact_name: /*#__PURE__*/ z.string().max(200),
+		phone_e164: /*#__PURE__*/ z.string(),
+		city: /*#__PURE__*/ z.string(),
+		district: /*#__PURE__*/ z.string(),
+		state_code: /*#__PURE__*/ z.union([GstStateCode, /*#__PURE__*/ z.string()]),
+		pincode: /*#__PURE__*/ z.string(),
+		business_type: /*#__PURE__*/ z.enum(['', 'PCD', 'ThirdParty']),
+		medicine_system: /*#__PURE__*/ z.enum(['', 'Allopathic', 'Ayurvedic']),
+		gstin: /*#__PURE__*/ z.string(),
+		address_line1: /*#__PURE__*/ z.string().max(200),
+		address_line2: /*#__PURE__*/ z.string().max(200),
+		drug_licence_numbers: /*#__PURE__*/ z.string().max(200),
+		contact_person: /*#__PURE__*/ z.string().max(200)
 	})
 	.partial();

@@ -565,7 +565,9 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		await page.goto('/home');
 		await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await expect(page.getByRole('status')).toContainText('This temporary password has expired');
+		await expect(
+			page.getByRole('status').filter({ hasText: 'This temporary password has expired' })
+		).toBeVisible();
 		await page.reload();
 		await hydrated(page);
 		await expect(page.getByText('This temporary password has expired')).toHaveCount(0);

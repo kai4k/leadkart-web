@@ -11,6 +11,7 @@ import {
 	type InfiniteData,
 	type QueryClient
 } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
@@ -38,6 +39,13 @@ const decisionCache = {
 	invalidate: () => [permissionRequestsKeys.lists(), permissionRequestsKeys.queueItems()]
 };
 
+/** One box's list read: its key and its page read (the list, and the first screen a load reads). */
+export const permissionRequestsRead = (role: ListRole, via?: LoadTransport) => ({
+	queryKey: permissionRequestsKeys.list(role),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listPermissionRequests({ role, cursor }, signal, via)
+});
+
 /** Every page of the caller's requests, loaded as the list scrolls; `getRole` is read reactively. */
 export function permissionRequestsList(
 	getRole: () => ListRole = () => 'requester',
@@ -45,9 +53,7 @@ export function permissionRequestsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<PermissionRequestDto> {
 	return createInfiniteList<PermissionRequestDto>({
-		queryKey: () => permissionRequestsKeys.list(getRole()),
-		queryFn: ({ cursor, signal }) =>
-			api.listPermissionRequests({ role: getRole(), cursor }, signal),
+		read: () => permissionRequestsRead(getRole()),
 		enabled
 	});
 }

@@ -9,7 +9,9 @@
 	 * discount; the discount it leaves off the list rate counts against their limit the same way (Go refuses it where
 	 * the company prices from the master only).
 	 */
-	import { LineItemsEditor, TypeaheadField, type LineColumn } from '#lib/components/form/index.ts';
+	import type { LineColumn } from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	import { createProductPicker } from '#lib/features/inventory/index.ts';
 	import { formatBps, formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees } from '#lib/utils/money.ts';

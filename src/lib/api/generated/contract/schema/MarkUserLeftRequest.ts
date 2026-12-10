@@ -8,5 +8,8 @@ import { z } from 'zod';
 import { HandoverRequestDto } from './HandoverRequestDto';
 
 export const MarkUserLeftRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1).max(500), handover: HandoverRequestDto.optional() })
+	.object({
+		reason: /*#__PURE__*/ z.string().min(1).max(500),
+		handover: /*#__PURE__*/ HandoverRequestDto.optional()
+	})
 	.passthrough();

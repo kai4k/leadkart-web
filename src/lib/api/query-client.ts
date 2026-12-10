@@ -8,6 +8,8 @@
  *            drops it when the render ends). The Node process renders every
  *            user's pages, so a shared server cache hands one user's data
  *            (capabilities seeded from `initialData`) to the next user's HTML.
+ *   Both start with the first screen the page's load read (`first-screen.ts`, `page.data.firstScreen`):
+ *            the server renders it, the browser hydrates the same answers.
  *
  * Mount in (app)/+layout.svelte via:
  *   const client = renderQueryClient();
@@ -40,12 +42,15 @@ import {
 	QueryClient,
 	QueryCache,
 	MutationCache,
+	hydrate,
 	notifyManager,
+	type DehydratedState,
 	type Mutation
 } from '@tanstack/svelte-query';
 import { onDestroy } from 'svelte';
 import { browser } from '$app/env';
 import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { toast } from '#lib/components/ui/index.ts';
 import {
 	describeError,
@@ -170,18 +175,31 @@ export function createQueryClient(): QueryClient {
 	return client;
 }
 
+/**
+ * The short-lived client a page's load prefetches its first screen into (`first-screen.ts`), then dehydrates and
+ * drops. Bare on purpose: none of the app's reactions (the session guard, toasts) belong to a read made before the
+ * page exists, and a failed read is not retried (the page's own query reads it again).
+ */
+export function createPrefetchClient(): QueryClient {
+	return new QueryClient({
+		defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } }
+	});
+}
+
 // The tab's client, created on first use. Browser only: never assigned on the server.
 let browserClient: QueryClient | undefined;
 
 /**
  * The client for the current render. Call during component initialisation
- * (it registers the server-side teardown).
+ * (it registers the server-side teardown). It starts with the first screen the page's load read
+ * (`first-screen.ts`): on the server for the HTML, in the browser for the hydration of that HTML.
  */
 export function renderQueryClient(): QueryClient {
-	if (browser) return (browserClient ??= createQueryClient());
-	const client = createQueryClient();
-	// Queries never fetch during SSR, but the cache holds this request's data
-	// and gc timers; drop both once the render is done.
+	const client = browser ? (browserClient ??= createQueryClient()) : createQueryClient();
+	hydrate(client, (page.data as { firstScreen?: DehydratedState }).firstScreen);
+	if (browser) return client;
+	// Queries never fetch during SSR (the load read the first screen), but the cache holds this
+	// request's data and gc timers; drop both once the render is done.
 	onDestroy(() => client.clear());
 	return client;
 }

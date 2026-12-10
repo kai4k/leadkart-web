@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const NotificationDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		category: z.enum([
+		id: /*#__PURE__*/ z.string().uuid(),
+		category: /*#__PURE__*/ z.enum([
 			'lead_assigned',
 			'lead_converted',
 			'order_confirmed',
@@ -32,16 +32,16 @@ export const NotificationDto = /*#__PURE__*/ z
 			'members_imported',
 			'member_signed_in_elsewhere'
 		]),
-		title: z.string(),
-		body: z.string().optional(),
-		state: z.enum(['unread', 'read', 'dismissed']),
-		source_module: z.string().optional(),
-		source_entity_type: z.string().optional(),
-		source_entity_id: z.string().optional(),
-		deep_link: z.string().optional(),
-		target: z
+		title: /*#__PURE__*/ z.string(),
+		body: /*#__PURE__*/ z.string().optional(),
+		state: /*#__PURE__*/ z.enum(['unread', 'read', 'dismissed']),
+		source_module: /*#__PURE__*/ z.string().optional(),
+		source_entity_type: /*#__PURE__*/ z.string().optional(),
+		source_entity_id: /*#__PURE__*/ z.string().optional(),
+		deep_link: /*#__PURE__*/ z.string().optional(),
+		target: /*#__PURE__*/ z
 			.object({
-				kind: z.enum([
+				kind: /*#__PURE__*/ z.enum([
 					'lead',
 					'leads',
 					'lead_batch',
@@ -66,12 +66,12 @@ export const NotificationDto = /*#__PURE__*/ z
 					'opening_receivable',
 					'purchase_payables'
 				]),
-				id: z.string().uuid().optional()
+				id: /*#__PURE__*/ z.string().uuid().optional()
 			})
 			.passthrough()
 			.optional(),
-		created_at: z.string().datetime({ offset: true }),
-		read_at: z.string().datetime({ offset: true }).optional(),
-		dismissed_at: z.string().datetime({ offset: true }).optional()
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		read_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		dismissed_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

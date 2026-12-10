@@ -6,7 +6,8 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import { Alert, Button, Card, CopyButton } from '#lib/components/ui/index.ts';
-	import { FormSheet, TextField, PasswordField } from '#lib/components/form/index.ts';
+	import { FormSheet, TextField } from '#lib/components/form/index.ts';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { registerTenantMutation } from '../queries';
 	import { registerTenantRequestSchema } from '../schemas';
 	import { resolve } from '$app/paths';

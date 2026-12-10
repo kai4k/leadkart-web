@@ -84,12 +84,35 @@ function isStringArray(v: UrlFilterValue): v is string[] {
 	return Array.isArray(v);
 }
 
+/**
+ * The filters a URL holds, by `schema`: a value `accept` refuses is absent. Pure, so a page's load reads the same
+ * filters as its list (`#lib/api/first-screen.ts`).
+ */
+export function readUrlFilters<TFilters extends UrlFiltersBase>(
+	schema: UrlFiltersSchema<TFilters>,
+	params: Pick<URLSearchParams, 'get' | 'getAll'>,
+	options: UrlFiltersOptions = {}
+): TFilters {
+	const accepts = (key: string, value: string): boolean => options.accept?.[key]?.(value) ?? true;
+	const out: Record<string, UrlFilterValue> = {};
+	for (const key in schema) {
+		const field = schema[key];
+		if (field.type === 'string[]') {
+			const all = params.getAll(key).filter((v) => accepts(key, v));
+			out[key] = all.length > 0 ? all : (field.defaultValue ?? []);
+		} else {
+			const raw = params.get(key);
+			out[key] =
+				(raw !== null && accepts(key, raw) ? raw : null) ?? field.defaultValue ?? undefined;
+		}
+	}
+	return out as TFilters;
+}
+
 export function createUrlFilters<TFilters extends UrlFiltersBase>(
 	schema: UrlFiltersSchema<TFilters>,
 	options: UrlFiltersOptions = {}
 ): UrlFilters<TFilters> {
-	const accepts = (key: string, value: string): boolean => options.accept?.[key]?.(value) ?? true;
-
 	function cloneParams(): SvelteURLSearchParams {
 		return new SvelteURLSearchParams(page.url.searchParams.toString());
 	}
@@ -120,20 +143,7 @@ export function createUrlFilters<TFilters extends UrlFiltersBase>(
 	}
 
 	function readFilters(): TFilters {
-		const params = page.url.searchParams;
-		const out: Record<string, UrlFilterValue> = {};
-		for (const key in schema) {
-			const field = schema[key];
-			if (field.type === 'string[]') {
-				const all = params.getAll(key).filter((v) => accepts(key, v));
-				out[key] = all.length > 0 ? all : (field.defaultValue ?? []);
-			} else {
-				const raw = params.get(key);
-				out[key] =
-					(raw !== null && accepts(key, raw) ? raw : null) ?? field.defaultValue ?? undefined;
-			}
-		}
-		return out as TFilters;
+		return readUrlFilters(schema, page.url.searchParams, options);
 	}
 
 	function readChips(): UrlFilterChip[] {

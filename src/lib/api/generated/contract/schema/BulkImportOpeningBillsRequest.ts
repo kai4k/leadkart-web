@@ -8,10 +8,12 @@ import { z } from 'zod';
 import { BulkImportOpeningBillRow } from './BulkImportOpeningBillRow';
 
 export const BulkImportOpeningBillsRequest = /*#__PURE__*/ z.object({
-	dry_run: z.boolean(),
-	import_id: z.string().uuid().optional(),
-	file_name: z.string().min(1).max(255),
-	last_chunk: z.boolean(),
-	assume_keys: z.record(z.string(), z.array(z.string())).optional(),
-	rows: z.array(BulkImportOpeningBillRow).min(1).max(500)
+	dry_run: /*#__PURE__*/ z.boolean(),
+	import_id: /*#__PURE__*/ z.string().uuid().optional(),
+	file_name: /*#__PURE__*/ z.string().min(1).max(255),
+	last_chunk: /*#__PURE__*/ z.boolean(),
+	assume_keys: /*#__PURE__*/ z
+		.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()))
+		.optional(),
+	rows: /*#__PURE__*/ z.array(BulkImportOpeningBillRow).min(1).max(500)
 });

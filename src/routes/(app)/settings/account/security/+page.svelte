@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { Card } from '#lib/components/ui/index.ts';
-	import { ChangePasswordForm, session } from '#lib/features/auth/index.ts';
+	import { ChangePasswordForm } from '#lib/features/auth/account.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { EmailChangePanel } from '#lib/features/email-change-requests/panel.ts';
 	import type { ActionData } from './$types';
 

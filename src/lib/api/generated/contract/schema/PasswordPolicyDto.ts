@@ -8,12 +8,12 @@ import { z } from 'zod';
 
 export const PasswordPolicyDto = /*#__PURE__*/ z
 	.object({
-		min_length: z.number().int().gte(8).lte(128),
-		require_uppercase: z.boolean(),
-		require_lowercase: z.boolean(),
-		require_digit: z.boolean(),
-		require_symbol: z.boolean(),
-		max_failed_attempts: z.number().int().gte(3).lte(50),
-		lockout_minutes: z.number().int().gte(0).lte(1440)
+		min_length: /*#__PURE__*/ z.number().int().gte(8).lte(128),
+		require_uppercase: /*#__PURE__*/ z.boolean(),
+		require_lowercase: /*#__PURE__*/ z.boolean(),
+		require_digit: /*#__PURE__*/ z.boolean(),
+		require_symbol: /*#__PURE__*/ z.boolean(),
+		max_failed_attempts: /*#__PURE__*/ z.number().int().gte(3).lte(50),
+		lockout_minutes: /*#__PURE__*/ z.number().int().gte(0).lte(1440)
 	})
 	.passthrough();

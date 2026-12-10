@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const RegisterTenantResponse = /*#__PURE__*/ z
 	.object({
-		tenant_id: z.string().uuid(),
-		person_id: z.string().uuid(),
-		membership_id: z.string().uuid()
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		person_id: /*#__PURE__*/ z.string().uuid(),
+		membership_id: /*#__PURE__*/ z.string().uuid()
 	})
 	.passthrough();

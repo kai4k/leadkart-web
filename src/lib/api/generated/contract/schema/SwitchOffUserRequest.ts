@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const SwitchOffUserRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1).max(500) })
+	.object({ reason: /*#__PURE__*/ z.string().min(1).max(500) })
 	.passthrough();

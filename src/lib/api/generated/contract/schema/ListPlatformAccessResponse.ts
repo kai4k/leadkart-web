@@ -9,8 +9,8 @@ import { PlatformAccessDto } from './PlatformAccessDto';
 
 export const ListPlatformAccessResponse = /*#__PURE__*/ z
 	.object({
-		entries: z.array(PlatformAccessDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		entries: /*#__PURE__*/ z.array(PlatformAccessDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

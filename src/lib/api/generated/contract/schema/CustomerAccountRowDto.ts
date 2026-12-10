@@ -8,17 +8,17 @@ import { z } from 'zod';
 
 export const CustomerAccountRowDto = /*#__PURE__*/ z
 	.object({
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		outstanding_paise: z.number().int().gte(0),
-		overdue_paise: z.number().int().gte(0),
-		oldest_due_on: z.union([z.string(), z.null()]),
-		terms_days: z.union([z.number(), z.null()]),
-		effective_terms_days: z.number().int().gte(0).lte(365),
-		limit_paise: z.union([z.number(), z.null()]),
-		effective_limit_paise: z.number().int().gte(0),
-		hold: z.enum(['auto', 'on', 'off']),
-		hold_reason: z.string(),
-		version: z.number().int().gte(0)
+		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
+		customer_name: /*#__PURE__*/ z.string(),
+		outstanding_paise: /*#__PURE__*/ z.number().int().gte(0),
+		overdue_paise: /*#__PURE__*/ z.number().int().gte(0),
+		oldest_due_on: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		terms_days: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		effective_terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365),
+		limit_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		effective_limit_paise: /*#__PURE__*/ z.number().int().gte(0),
+		hold: /*#__PURE__*/ z.enum(['auto', 'on', 'off']),
+		hold_reason: /*#__PURE__*/ z.string(),
+		version: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

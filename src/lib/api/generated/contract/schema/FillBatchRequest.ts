@@ -8,12 +8,12 @@ import { z } from 'zod';
 
 export const FillBatchRequest = /*#__PURE__*/ z
 	.object({
-		expiry: z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
-		manufacture_date: z.string().datetime({ offset: true }),
-		mrp_paise: z.number().int().gte(0),
-		purchase_price_paise: z.number().int().gte(0),
-		manufacturer_name: z.string().min(1).max(200),
-		manufacturing_licence_number: z.string().min(1).max(100)
+		expiry: /*#__PURE__*/ z.string().regex(/^[0-9]{4}-(0[1-9]|1[0-2])$/),
+		manufacture_date: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		mrp_paise: /*#__PURE__*/ z.number().int().gte(0),
+		purchase_price_paise: /*#__PURE__*/ z.number().int().gte(0),
+		manufacturer_name: /*#__PURE__*/ z.string().min(1).max(200),
+		manufacturing_licence_number: /*#__PURE__*/ z.string().min(1).max(100)
 	})
 	.partial()
 	.passthrough();

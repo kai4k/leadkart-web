@@ -12,109 +12,124 @@ import { HomeSubject } from './HomeSubject';
 
 export const HomeSummary = /*#__PURE__*/ z
 	.object({
-		kind: z.enum(['owner', 'office', 'rep', 'accounts']),
-		as_of: z.string().datetime({ offset: true }),
-		company_name: z.string(),
-		scope: z.enum(['own', 'team', 'all']),
-		widgets: z
+		kind: /*#__PURE__*/ z.enum(['owner', 'office', 'rep', 'accounts']),
+		as_of: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		company_name: /*#__PURE__*/ z.string(),
+		scope: /*#__PURE__*/ z.enum(['own', 'team', 'all']),
+		widgets: /*#__PURE__*/ z
 			.object({
-				orders_month: z
+				orders_month: /*#__PURE__*/ z
 					.object({
-						period: z.string(),
-						total: z.number().int(),
-						by_state: z.array(
-							z.object({ state: z.string(), count: z.number().int().gte(1) }).passthrough()
-						),
-						open: z.number().int(),
-						waiting_over_24h_for_invoice: z.number().int()
-					})
-					.passthrough(),
-				my_orders: z
-					.object({
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string(),
-										name: z.string(),
-										total_paise: z.number().int(),
-										state: z.string()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				invoices_to_raise: z
-					.object({
-						count: z.number().int(),
-						items: z
-							.array(
-								z
-									.object({
-										id: z.string().uuid(),
-										ref: z.string(),
-										name: z.string(),
-										place: z.string(),
-										items: z.number().int(),
-										flag: z.union([z.literal('over_24h'), z.null()]),
-										amount_paise: z.number().int()
-									})
-									.passthrough()
-							)
-							.max(2)
-					})
-					.passthrough(),
-				campus: z
-					.object({
-						stations: z.array(
-							z
+						period: /*#__PURE__*/ z.string(),
+						total: /*#__PURE__*/ z.number().int(),
+						by_state: /*#__PURE__*/ z.array(
+							/*#__PURE__*/ z
 								.object({
-									key: z.enum(['leads', 'orders', 'stock', 'dispatch', 'team', 'payments']),
-									count: z.number().int(),
-									attention: z.number().int(),
-									amount_paise: z.number().int().optional(),
-									queue: z
+									state: /*#__PURE__*/ z.string(),
+									count: /*#__PURE__*/ z.number().int().gte(1)
+								})
+								.passthrough()
+						),
+						open: /*#__PURE__*/ z.number().int(),
+						waiting_over_24h_for_invoice: /*#__PURE__*/ z.number().int()
+					})
+					.passthrough(),
+				my_orders: /*#__PURE__*/ z
+					.object({
+						items: /*#__PURE__*/ z
+							.array(
+								/*#__PURE__*/ z
+									.object({
+										id: /*#__PURE__*/ z.string().uuid(),
+										ref: /*#__PURE__*/ z.string(),
+										name: /*#__PURE__*/ z.string(),
+										total_paise: /*#__PURE__*/ z.number().int(),
+										state: /*#__PURE__*/ z.string()
+									})
+									.passthrough()
+							)
+							.max(2)
+					})
+					.passthrough(),
+				invoices_to_raise: /*#__PURE__*/ z
+					.object({
+						count: /*#__PURE__*/ z.number().int(),
+						items: /*#__PURE__*/ z
+							.array(
+								/*#__PURE__*/ z
+									.object({
+										id: /*#__PURE__*/ z.string().uuid(),
+										ref: /*#__PURE__*/ z.string(),
+										name: /*#__PURE__*/ z.string(),
+										place: /*#__PURE__*/ z.string(),
+										items: /*#__PURE__*/ z.number().int(),
+										flag: /*#__PURE__*/ z.union([
+											/*#__PURE__*/ z.literal('over_24h'),
+											/*#__PURE__*/ z.null()
+										]),
+										amount_paise: /*#__PURE__*/ z.number().int()
+									})
+									.passthrough()
+							)
+							.max(2)
+					})
+					.passthrough(),
+				campus: /*#__PURE__*/ z
+					.object({
+						stations: /*#__PURE__*/ z.array(
+							/*#__PURE__*/ z
+								.object({
+									key: /*#__PURE__*/ z.enum([
+										'leads',
+										'orders',
+										'stock',
+										'dispatch',
+										'team',
+										'payments'
+									]),
+									count: /*#__PURE__*/ z.number().int(),
+									attention: /*#__PURE__*/ z.number().int(),
+									amount_paise: /*#__PURE__*/ z.number().int().optional(),
+									queue: /*#__PURE__*/ z
 										.object({
-											waiting: z.number().int(),
-											over_24h: z.number().int(),
-											late: z.number().int()
+											waiting: /*#__PURE__*/ z.number().int(),
+											over_24h: /*#__PURE__*/ z.number().int(),
+											late: /*#__PURE__*/ z.number().int()
 										})
 										.passthrough()
 								})
 								.passthrough()
 						),
-						vans: z
+						vans: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										ref: z.string().optional(),
-										city: z.string(),
-										late_days: z.number().int()
+										id: /*#__PURE__*/ z.string().uuid(),
+										ref: /*#__PURE__*/ z.string().optional(),
+										city: /*#__PURE__*/ z.string(),
+										late_days: /*#__PURE__*/ z.number().int()
 									})
 									.passthrough()
 							)
 							.max(8)
 							.optional(),
-						orders_in_today: z.number().int().optional(),
-						peeks: z
+						orders_in_today: /*#__PURE__*/ z.number().int().optional(),
+						peeks: /*#__PURE__*/ z
 							.object({
-								payments: z
+								payments: /*#__PURE__*/ z
 									.object({
-										amount_paise: z.number().int(),
-										overdue_paise: z.number().int(),
-										overdue_customers: z.number().int(),
-										came_in_today_paise: z.number().int(),
-										rows: z.array(HomePeekRow).max(3)
+										amount_paise: /*#__PURE__*/ z.number().int(),
+										overdue_paise: /*#__PURE__*/ z.number().int(),
+										overdue_customers: /*#__PURE__*/ z.number().int(),
+										came_in_today_paise: /*#__PURE__*/ z.number().int(),
+										rows: /*#__PURE__*/ z.array(HomePeekRow).max(3)
 									})
 									.passthrough(),
-								dispatch: z
+								dispatch: /*#__PURE__*/ z
 									.object({
-										to_send: z.number().int(),
-										late: z.number().int(),
-										rows: z.array(HomePeekRow).max(3)
+										to_send: /*#__PURE__*/ z.number().int(),
+										late: /*#__PURE__*/ z.number().int(),
+										rows: /*#__PURE__*/ z.array(HomePeekRow).max(3)
 									})
 									.passthrough()
 							})
@@ -123,189 +138,208 @@ export const HomeSummary = /*#__PURE__*/ z
 							.optional()
 					})
 					.passthrough(),
-				today: z.object({ items: z.array(HomeRow), count: z.number().int() }).passthrough(),
-				payments_age: z
+				today: /*#__PURE__*/ z
+					.object({ items: /*#__PURE__*/ z.array(HomeRow), count: /*#__PURE__*/ z.number().int() })
+					.passthrough(),
+				payments_age: /*#__PURE__*/ z
 					.object({
-						to_collect_paise: z.number().int(),
-						overdue_paise: z.number().int(),
-						buckets: z.array(
-							z
+						to_collect_paise: /*#__PURE__*/ z.number().int(),
+						overdue_paise: /*#__PURE__*/ z.number().int(),
+						buckets: /*#__PURE__*/ z.array(
+							/*#__PURE__*/ z
 								.object({
-									id: z.enum(['not_due', '1-30', '31-60', '61-90', '90+']),
-									paise: z.number().int()
+									id: /*#__PURE__*/ z.enum(['not_due', '1-30', '31-60', '61-90', '90+']),
+									paise: /*#__PURE__*/ z.number().int()
 								})
 								.passthrough()
 						),
-						customers_over_30: z.number().int()
+						customers_over_30: /*#__PURE__*/ z.number().int()
 					})
 					.passthrough(),
-				approvals: z
+				approvals: /*#__PURE__*/ z
 					.object({
-						count: z.number().int(),
-						count_capped: z.boolean().optional(),
-						oldest_at: z.string().datetime({ offset: true }).optional(),
-						items: z
+						count: /*#__PURE__*/ z.number().int(),
+						count_capped: /*#__PURE__*/ z.boolean().optional(),
+						oldest_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										kind: z.enum(['permission', 'discount_override', 'write_off', 'email_change']),
-										requester_name: z.string(),
-										ref: z.string().optional(),
-										detail_pct: z.number().optional(),
-										limit_pct: z.number().optional(),
-										amount_paise: z.number().int().optional()
+										id: /*#__PURE__*/ z.string().uuid(),
+										kind: /*#__PURE__*/ z.enum([
+											'permission',
+											'discount_override',
+											'write_off',
+											'email_change'
+										]),
+										requester_name: /*#__PURE__*/ z.string(),
+										ref: /*#__PURE__*/ z.string().optional(),
+										detail_pct: /*#__PURE__*/ z.number().optional(),
+										limit_pct: /*#__PURE__*/ z.number().optional(),
+										amount_paise: /*#__PURE__*/ z.number().int().optional()
 									})
 									.passthrough()
 							)
 							.max(2)
 					})
 					.passthrough(),
-				top_products: z
+				top_products: /*#__PURE__*/ z
 					.object({
-						period: z.string(),
-						items: z
+						period: /*#__PURE__*/ z.string(),
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										label: z.string(),
-										value_paise: z.number().int(),
-										of_paise: z.union([z.number(), z.null()])
+										id: /*#__PURE__*/ z.string().uuid(),
+										label: /*#__PURE__*/ z.string(),
+										value_paise: /*#__PURE__*/ z.number().int(),
+										of_paise: /*#__PURE__*/ z.union([
+											/*#__PURE__*/ z.number(),
+											/*#__PURE__*/ z.null()
+										])
 									})
 									.passthrough()
 							)
 							.max(5)
 					})
 					.passthrough(),
-				team_performance: z
+				team_performance: /*#__PURE__*/ z
 					.object({
-						period: z.string(),
-						items: z
+						period: /*#__PURE__*/ z.string(),
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										person_id: z.string().uuid(),
-										name: z.string(),
-										sold_paise: z.number().int(),
-										target_paise: z.number().int().optional()
+										person_id: /*#__PURE__*/ z.string().uuid(),
+										name: /*#__PURE__*/ z.string(),
+										sold_paise: /*#__PURE__*/ z.number().int(),
+										target_paise: /*#__PURE__*/ z.number().int().optional()
 									})
 									.passthrough()
 							)
 							.max(5)
 					})
 					.passthrough(),
-				sales_target: z
+				sales_target: /*#__PURE__*/ z
 					.object({
-						period: z.string(),
-						day: z.number().int(),
-						days: z.number().int(),
-						sold_paise: z.number().int(),
-						goal_paise: z.number().int().optional(),
-						previous_pace_paise: z.number().int(),
-						series: z.array(z.number().int())
+						period: /*#__PURE__*/ z.string(),
+						day: /*#__PURE__*/ z.number().int(),
+						days: /*#__PURE__*/ z.number().int(),
+						sold_paise: /*#__PURE__*/ z.number().int(),
+						goal_paise: /*#__PURE__*/ z.number().int().optional(),
+						previous_pace_paise: /*#__PURE__*/ z.number().int(),
+						series: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int())
 					})
 					.passthrough(),
-				target: z
+				target: /*#__PURE__*/ z
 					.object({
-						period: z.string(),
-						sold_paise: z.number().int(),
-						target_paise: z.number().int(),
-						days_left: z.number().int()
+						period: /*#__PURE__*/ z.string(),
+						sold_paise: /*#__PURE__*/ z.number().int(),
+						target_paise: /*#__PURE__*/ z.number().int(),
+						days_left: /*#__PURE__*/ z.number().int()
 					})
 					.passthrough(),
-				recent_activity: z
+				recent_activity: /*#__PURE__*/ z
 					.object({
-						items: z
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										kind: z.literal('payment_received'),
-										at: z.string().datetime({ offset: true }),
+										id: /*#__PURE__*/ z.string().uuid(),
+										kind: /*#__PURE__*/ z.literal('payment_received'),
+										at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 										subject: HomeSubject,
-										amount_paise: z.union([z.number(), z.null()])
+										amount_paise: /*#__PURE__*/ z.union([
+											/*#__PURE__*/ z.number(),
+											/*#__PURE__*/ z.null()
+										])
 									})
 									.passthrough()
 							)
 							.max(2)
 					})
 					.passthrough(),
-				packing_progress: z
+				packing_progress: /*#__PURE__*/ z
 					.object({
-						packed: z.number().int(),
-						total: z.number().int(),
-						items: z.array(
-							z
+						packed: /*#__PURE__*/ z.number().int(),
+						total: /*#__PURE__*/ z.number().int(),
+						items: /*#__PURE__*/ z.array(
+							/*#__PURE__*/ z
 								.object({
-									id: z.string(),
-									name: z.string(),
-									packed: z.number().int(),
-									of: z.number().int()
+									id: /*#__PURE__*/ z.string(),
+									name: /*#__PURE__*/ z.string(),
+									packed: /*#__PURE__*/ z.number().int(),
+									of: /*#__PURE__*/ z.number().int()
 								})
 								.passthrough()
 						)
 					})
 					.passthrough(),
-				stock_alerts: z.object({ items: z.array(HomeRow).max(2) }).passthrough(),
-				on_the_road: z
+				stock_alerts: /*#__PURE__*/ z
+					.object({ items: /*#__PURE__*/ z.array(HomeRow).max(2) })
+					.passthrough(),
+				on_the_road: /*#__PURE__*/ z
 					.object({
-						items: z
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										ref: z.string().optional(),
-										name: z.string(),
-										city: z.string(),
-										late_days: z.number().int(),
-										eta: z.string().optional()
+										id: /*#__PURE__*/ z.string().uuid(),
+										ref: /*#__PURE__*/ z.string().optional(),
+										name: /*#__PURE__*/ z.string(),
+										city: /*#__PURE__*/ z.string(),
+										late_days: /*#__PURE__*/ z.number().int(),
+										eta: /*#__PURE__*/ z.string().optional()
 									})
 									.passthrough()
 							)
 							.max(2)
 					})
 					.passthrough(),
-				next_visit: z
+				next_visit: /*#__PURE__*/ z
 					.object({
-						id: z.string().uuid(),
-						name: z.string(),
-						area: z.string().optional(),
-						city: z.string().optional(),
-						at: z.string().datetime({ offset: true }),
-						note: z.string().optional(),
-						lead_id: z.string().uuid()
+						id: /*#__PURE__*/ z.string().uuid(),
+						name: /*#__PURE__*/ z.string(),
+						area: /*#__PURE__*/ z.string().optional(),
+						city: /*#__PURE__*/ z.string().optional(),
+						at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+						note: /*#__PURE__*/ z.string().optional(),
+						lead_id: /*#__PURE__*/ z.string().uuid()
 					})
 					.passthrough(),
-				follow_ups: z
+				follow_ups: /*#__PURE__*/ z
 					.object({
-						count: z.number().int(),
-						items: z
+						count: /*#__PURE__*/ z.number().int(),
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										name: z.string(),
-										at: z.string().datetime({ offset: true }),
-										stage: z.string(),
-										temperature: z.string()
+										id: /*#__PURE__*/ z.string().uuid(),
+										name: /*#__PURE__*/ z.string(),
+										at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+										stage: /*#__PURE__*/ z.string(),
+										temperature: /*#__PURE__*/ z.string()
 									})
 									.passthrough()
 							)
 							.max(2)
 					})
 					.passthrough(),
-				collections: z
+				collections: /*#__PURE__*/ z
 					.object({
-						today_paise: z.number().int(),
-						week_paise: z.number().int(),
-						days: z
-							.array(z.object({ date: z.string(), paise: z.number().int() }).passthrough())
+						today_paise: /*#__PURE__*/ z.number().int(),
+						week_paise: /*#__PURE__*/ z.number().int(),
+						days: /*#__PURE__*/ z
+							.array(
+								/*#__PURE__*/ z
+									.object({ date: /*#__PURE__*/ z.string(), paise: /*#__PURE__*/ z.number().int() })
+									.passthrough()
+							)
 							.min(7)
 							.max(7)
 					})
 					.passthrough(),
-				cheques: z
+				cheques: /*#__PURE__*/ z
 					.object({
 						to_deposit: HomeChequeTotal,
 						post_dated_7d: HomeChequeTotal,
@@ -313,19 +347,19 @@ export const HomeSummary = /*#__PURE__*/ z
 						bounced_open: HomeChequeTotal
 					})
 					.passthrough(),
-				payment_reminders: z
+				payment_reminders: /*#__PURE__*/ z
 					.object({
-						count: z.number().int(),
-						items: z
+						count: /*#__PURE__*/ z.number().int(),
+						items: /*#__PURE__*/ z
 							.array(
-								z
+								/*#__PURE__*/ z
 									.object({
-										id: z.string().uuid(),
-										ref: z.string(),
-										name: z.string(),
-										due: z.string(),
-										days: z.number().int(),
-										amount_paise: z.number().int()
+										id: /*#__PURE__*/ z.string().uuid(),
+										ref: /*#__PURE__*/ z.string(),
+										name: /*#__PURE__*/ z.string(),
+										due: /*#__PURE__*/ z.string(),
+										days: /*#__PURE__*/ z.number().int(),
+										amount_paise: /*#__PURE__*/ z.number().int()
 									})
 									.passthrough()
 							)

@@ -422,3 +422,27 @@ Reference spec: `tests/e2e/operator-tenant-management.spec.ts` — verifies the
 scope entry/exit flow, the URL-invariant (no slug, no UUID anywhere in the
 browser path or query), the BFF's X-Tenant-Id forwarding, and the CSRF
 gate on `/api/operator/scope`.
+
+---
+
+## Addendum (2026-12-10): the first screen read during the server render
+
+A page's universal load reads its first screen through the same `/api` proxy, in-process with Kit's `fetch`
+(`src/lib/api/first-screen.ts`). It gains no authority:
+
+- The proxy builds every Go header from the cookies. A browser `Authorization`, `X-Tenant-Id` or
+  `X-Tenant-Scope-Reason` on the page request is never forwarded; the e2e proves each one (`first-screen-ssr.spec.ts`).
+- Reads only: a load's transport refuses any other method.
+- The scope fingerprint is the (app) layout's, so a read runs in the context the HTML is labelled with.
+
+Two edges are accepted (security review 2026-12-10):
+
+- **M1. A rotation can be lost when the 1.5 s budget aborts a read during a refresh.** The trigger is a proxy-level
+  401 inside the read, where the refresh does not follow the read's signal. Go has rotated, but the page response
+  keeps the old pair. The next call presents the old refresh token: within the 10 s grace on the same process it
+  gets the same new pair (`auth-refresh.ts`). With several BFF instances this relies on Go tolerating that reuse. A
+  cancelled browser fetch has the same exposure today. Name it in the multi-instance deployment notes.
+- **M2. Capabilities can be stale after a renewal inside the read.** A load's read does not refresh the
+  capabilities, because the layout read them for the same request. When the renewal happens inside the read
+  itself, the page keeps the layout's slightly older permissions until the next renewal or navigation. This affects
+  only what the person sees: Go enforces every call.

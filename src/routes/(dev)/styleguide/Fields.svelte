@@ -9,22 +9,22 @@
 		Combobox,
 		DatePicker,
 		DateRangePicker,
-		LineAdder,
-		LineItemsEditor,
 		NumberInput,
-		PasswordField,
-		PaymentFields,
 		RadioGroup,
 		RadioItem,
 		Select,
-		Switch,
 		TagInput,
 		TextareaField,
 		TextField,
-		TypeaheadField,
 		type DateRange,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineAdder from '#lib/components/form/LineAdder.svelte';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
+	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
+	import Switch from '#lib/components/form/Switch.svelte';
+	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
 	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';

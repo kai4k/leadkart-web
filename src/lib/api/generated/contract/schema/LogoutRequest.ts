@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const LogoutRequest = /*#__PURE__*/ z
-	.object({ refresh_token: z.string(), reason: z.string().optional() })
+	.object({ refresh_token: /*#__PURE__*/ z.string(), reason: /*#__PURE__*/ z.string().optional() })
 	.passthrough();

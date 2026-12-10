@@ -198,6 +198,10 @@ describe('the calendar formatters (one cached Intl formatter each, business loca
 	it('reads the long date of a day', () => {
 		expect(formatLongDate(tuesday)).toBe('Tuesday, 24 November 2026');
 	});
+	it('reads the long date as the business day (India), whatever the zone of the instant', () => {
+		// 20:00 UTC on the 24th is already 01:30 on the 25th in India
+		expect(formatLongDate(new Date('2026-11-24T20:00:00Z'))).toBe('Wednesday, 25 November 2026');
+	});
 	it('reads the short and long month and the day and month', () => {
 		expect(formatMonthShort(tuesday)).toBe('Nov');
 		expect(formatMonthLong(tuesday)).toBe('November');

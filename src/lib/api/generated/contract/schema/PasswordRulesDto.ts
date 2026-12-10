@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const PasswordRulesDto = /*#__PURE__*/ z
 	.object({
-		min_length: z.number().int().gte(8).lte(128),
-		max_length: z.number().int(),
-		requires_uppercase: z.boolean(),
-		requires_lowercase: z.boolean(),
-		requires_digit: z.boolean(),
-		requires_symbol: z.boolean()
+		min_length: /*#__PURE__*/ z.number().int().gte(8).lte(128),
+		max_length: /*#__PURE__*/ z.number().int(),
+		requires_uppercase: /*#__PURE__*/ z.boolean(),
+		requires_lowercase: /*#__PURE__*/ z.boolean(),
+		requires_digit: /*#__PURE__*/ z.boolean(),
+		requires_symbol: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

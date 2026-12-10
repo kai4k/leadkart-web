@@ -8,5 +8,7 @@ import { z } from 'zod';
 import { PreferencesRequest } from './PreferencesRequest';
 
 export const PreferencesDto = /*#__PURE__*/ PreferencesRequest.and(
-	z.object({ updated_at: z.string().datetime({ offset: true }).nullable() }).passthrough()
+	/*#__PURE__*/ z
+		.object({ updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }).nullable() })
+		.passthrough()
 );

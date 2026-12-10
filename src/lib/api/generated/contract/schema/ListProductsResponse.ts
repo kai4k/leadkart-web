@@ -10,9 +10,9 @@ import { StatusCounts } from './StatusCounts';
 
 export const ListProductsResponse = /*#__PURE__*/ z
 	.object({
-		items: z.array(ProductDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional(),
-		status_counts: StatusCounts.optional()
+		items: /*#__PURE__*/ z.array(ProductDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		status_counts: /*#__PURE__*/ StatusCounts.optional()
 	})
 	.passthrough();

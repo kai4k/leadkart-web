@@ -9,8 +9,8 @@ import { CustomerAccountRowDto } from './CustomerAccountRowDto';
 
 export const ListCustomerAccountsResponse = /*#__PURE__*/ z
 	.object({
-		items: z.array(CustomerAccountRowDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		items: /*#__PURE__*/ z.array(CustomerAccountRowDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

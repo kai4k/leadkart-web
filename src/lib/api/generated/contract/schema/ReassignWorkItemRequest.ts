@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const ReassignWorkItemRequest = /*#__PURE__*/ z
-	.object({ new_assignee_membership_id: z.string().uuid(), reason: z.string().optional() })
+	.object({
+		new_assignee_membership_id: /*#__PURE__*/ z.string().uuid(),
+		reason: /*#__PURE__*/ z.string().optional()
+	})
 	.passthrough();

@@ -10,16 +10,16 @@ import { ImportStatus } from './ImportStatus';
 
 export const ImportLogEntry = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
+		id: /*#__PURE__*/ z.string().uuid(),
 		kind: ImportKind,
-		file_name: z.string().min(1).max(255),
-		actor_membership_id: z.string().uuid().optional(),
-		by_support: z.boolean(),
-		operator_person_id: z.string().uuid().optional(),
-		started_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true }),
-		created_count: z.number().int().gte(0),
-		failed_count: z.number().int().gte(0),
+		file_name: /*#__PURE__*/ z.string().min(1).max(255),
+		actor_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		by_support: /*#__PURE__*/ z.boolean(),
+		operator_person_id: /*#__PURE__*/ z.string().uuid().optional(),
+		started_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		created_count: /*#__PURE__*/ z.number().int().gte(0),
+		failed_count: /*#__PURE__*/ z.number().int().gte(0),
 		status: ImportStatus
 	})
 	.passthrough();

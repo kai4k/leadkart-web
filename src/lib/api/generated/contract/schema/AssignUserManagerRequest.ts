@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const AssignUserManagerRequest = /*#__PURE__*/ z
-	.object({ manager_id: z.string().uuid(), reason: z.string().max(500).optional() })
+	.object({
+		manager_id: /*#__PURE__*/ z.string().uuid(),
+		reason: /*#__PURE__*/ z.string().max(500).optional()
+	})
 	.passthrough();

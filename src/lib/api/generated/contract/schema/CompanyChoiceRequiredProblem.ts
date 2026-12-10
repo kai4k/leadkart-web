@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { ErrorResponse } from './ErrorResponse';
 
 export const CompanyChoiceRequiredProblem = /*#__PURE__*/ ErrorResponse.and(
-	z.object({}).passthrough()
+	/*#__PURE__*/ z.object({}).passthrough()
 );

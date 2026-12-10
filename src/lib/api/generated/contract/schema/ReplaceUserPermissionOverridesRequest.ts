@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const ReplaceUserPermissionOverridesRequest = /*#__PURE__*/ z
 	.object({
-		granted: z.array(z.string()),
-		revoked: z.array(z.string()),
-		overrides_version: z.string().min(1)
+		granted: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()),
+		revoked: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()),
+		overrides_version: /*#__PURE__*/ z.string().min(1)
 	})
 	.passthrough();

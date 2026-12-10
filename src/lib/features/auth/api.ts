@@ -18,7 +18,7 @@
  * Password change and profile update are form actions (src/routes/(app)/settings/account/*).
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { getCsrfToken } from '#lib/api/csrf.ts';
 import {
 	userDtoSchema,
@@ -65,8 +65,11 @@ export function getMyProfile(membershipId: string, signal?: AbortSignal): Promis
 /**
  * List active session families for the caller.
  */
-export async function listSessions(signal?: AbortSignal): Promise<SessionDto[]> {
-	return (await api.get('/v1/auth/sessions', listSessionsResponseSchema, { signal })).sessions;
+export async function listSessions(
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<SessionDto[]> {
+	return (await api.get('/v1/auth/sessions', listSessionsResponseSchema, { signal, via })).sessions;
 }
 
 /**

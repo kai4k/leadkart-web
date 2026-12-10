@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const LogMovementResponse = /*#__PURE__*/ z
 	.object({
-		movement_id: z.string().uuid(),
-		quantity_on_hand_after: z.number().int().gte(0),
-		quantity_quarantined_after: z.number().int().gte(0),
-		warnings: z.array(z.literal('past_sellable_cutoff'))
+		movement_id: /*#__PURE__*/ z.string().uuid(),
+		quantity_on_hand_after: /*#__PURE__*/ z.number().int().gte(0),
+		quantity_quarantined_after: /*#__PURE__*/ z.number().int().gte(0),
+		warnings: /*#__PURE__*/ z.array(/*#__PURE__*/ z.literal('past_sellable_cutoff'))
 	})
 	.passthrough();

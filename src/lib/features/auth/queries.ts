@@ -10,6 +10,7 @@
  * reactive state accessed directly (no `$` prefix needed).
  */
 import { createQuery, useQueryClient } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { useOptimisticMutation } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -38,13 +39,15 @@ export function myProfileQuery(getMembershipId: () => string) {
 
 // ── Sessions ───────────────────────────────────────────────────────
 
+/** The caller's active session families: the key and the read (the list, and the first screen a load reads). */
+export const mySessionsRead = (via?: LoadTransport) => ({
+	queryKey: sessionsKey,
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.listSessions(signal, via)
+});
+
 /** Caller's active session families. */
 export function mySessionsQuery() {
-	return createQuery(() => ({
-		queryKey: sessionsKey,
-		queryFn: ({ signal }) => api.listSessions(signal),
-		staleTime: 60_000
-	}));
+	return createQuery(() => ({ ...mySessionsRead(), staleTime: 60_000 }));
 }
 
 /** Revoke a single session family. Optimistic: removes it from the list immediately. */

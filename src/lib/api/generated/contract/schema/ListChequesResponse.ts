@@ -8,5 +8,9 @@ import { z } from 'zod';
 import { ChequeDto } from './ChequeDto';
 
 export const ListChequesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(ChequeDto), has_more: z.boolean(), next_cursor: z.string().optional() })
+	.object({
+		items: /*#__PURE__*/ z.array(ChequeDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
+	})
 	.passthrough();

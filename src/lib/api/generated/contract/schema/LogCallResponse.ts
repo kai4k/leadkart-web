@@ -6,4 +6,6 @@
  */
 import { z } from 'zod';
 
-export const LogCallResponse = /*#__PURE__*/ z.object({ call_id: z.string().uuid() }).passthrough();
+export const LogCallResponse = /*#__PURE__*/ z
+	.object({ call_id: /*#__PURE__*/ z.string().uuid() })
+	.passthrough();

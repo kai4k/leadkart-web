@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const CreateWorkItemResponse = /*#__PURE__*/ z
-	.object({ work_item_id: z.string().uuid() })
+	.object({ work_item_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

@@ -41,6 +41,7 @@
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { TEAM_URL_FILTERS } from '../filter-fields';
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToLeaverIn, stuckIdsOf } from '../view-models-lifecycle';
@@ -77,12 +78,7 @@
 	};
 	let { search, scope = 'own', passwordPolicy, handover, holdings, nav }: Props = $props();
 
-	const filters = createUrlFilters<TeamUrlFilters>({
-		status: { type: 'string', label: 'Status' },
-		line: { type: 'string', label: 'Reporting line' },
-		role: { type: 'string', label: 'Role' },
-		import: { type: 'string', label: 'Import' }
-	});
+	const filters = createUrlFilters<TeamUrlFilters>(TEAM_URL_FILTERS);
 
 	// the open member: a history entry whose state holds the id, never the URL (Back closes it)
 	const selection = createPaneSelection(MEMBER_PANE);

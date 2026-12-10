@@ -3,7 +3,8 @@
 	 * Adds a line: choose whether it is a medicine or a packing material (when the document takes both), then find it by
 	 * typing. The picked item goes to the form, which makes its line; the box clears for the next one.
 	 */
-	import { Select, TypeaheadField } from '#lib/components/form/index.ts';
+	import { Select } from '#lib/components/form/index.ts';
+	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	import { createItemPicker, type PickedItem } from '../item-picker.svelte';
 	import { LINE_KINDS } from '../schemas';
 

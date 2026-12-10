@@ -10,24 +10,24 @@ import { UserPermissionOverridesDto } from './UserPermissionOverridesDto';
 
 export const UserDto = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		person_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		email: z.string(),
-		first_name: z.string(),
-		last_name: z.string(),
-		status: z.enum(['active', 'inactive', 'left']),
-		designation: z.string().optional(),
-		department: z.string().optional(),
-		status_message: z.string().optional(),
-		joined_at: z.string().datetime({ offset: true }).optional(),
-		left_at: z.string().datetime({ offset: true }).optional(),
-		reports_to: z.string().uuid().optional(),
-		role_ids: z.array(z.string().uuid()),
-		tenant_display_name: z.string().optional(),
-		tenant_slug: z.string().optional(),
-		permission_overrides: UserPermissionOverridesDto.optional(),
-		overrides_version: z.string().optional(),
-		handover: UserHandoverDto.optional()
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		person_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		email: /*#__PURE__*/ z.string(),
+		first_name: /*#__PURE__*/ z.string(),
+		last_name: /*#__PURE__*/ z.string(),
+		status: /*#__PURE__*/ z.enum(['active', 'inactive', 'left']),
+		designation: /*#__PURE__*/ z.string().optional(),
+		department: /*#__PURE__*/ z.string().optional(),
+		status_message: /*#__PURE__*/ z.string().optional(),
+		joined_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		left_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		reports_to: /*#__PURE__*/ z.string().uuid().optional(),
+		role_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()),
+		tenant_display_name: /*#__PURE__*/ z.string().optional(),
+		tenant_slug: /*#__PURE__*/ z.string().optional(),
+		permission_overrides: /*#__PURE__*/ UserPermissionOverridesDto.optional(),
+		overrides_version: /*#__PURE__*/ z.string().optional(),
+		handover: /*#__PURE__*/ UserHandoverDto.optional()
 	})
 	.passthrough();

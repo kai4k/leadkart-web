@@ -8,15 +8,15 @@ import { z } from 'zod';
 
 export const BankAccountDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		name: z.string(),
-		bank: z.string(),
-		branch: z.string(),
-		ifsc: z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/),
-		account_number_masked: z.string(),
-		active: z.boolean(),
-		label: z.string(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string(),
+		bank: /*#__PURE__*/ z.string(),
+		branch: /*#__PURE__*/ z.string(),
+		ifsc: /*#__PURE__*/ z.string().regex(/^[A-Z]{4}0[A-Z0-9]{6}$/),
+		account_number_masked: /*#__PURE__*/ z.string(),
+		active: /*#__PURE__*/ z.boolean(),
+		label: /*#__PURE__*/ z.string(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

@@ -8,5 +8,8 @@ import { z } from 'zod';
 import { GrantedOverrideDto } from './GrantedOverrideDto';
 
 export const UserPermissionOverridesDto = /*#__PURE__*/ z
-	.object({ granted: z.array(GrantedOverrideDto), revoked: z.array(z.string()) })
+	.object({
+		granted: /*#__PURE__*/ z.array(GrantedOverrideDto),
+		revoked: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string())
+	})
 	.passthrough();

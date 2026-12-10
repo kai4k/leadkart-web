@@ -8,10 +8,12 @@ import { z } from 'zod';
 
 export const BulkImportRowResult = /*#__PURE__*/ z
 	.object({
-		index: z.number().int().gte(0),
-		ok: z.boolean(),
-		id: z.string().uuid().optional(),
-		errors: z.record(z.string(), z.array(z.string())).optional(),
-		warnings: z.array(z.string()).optional()
+		index: /*#__PURE__*/ z.number().int().gte(0),
+		ok: /*#__PURE__*/ z.boolean(),
+		id: /*#__PURE__*/ z.string().uuid().optional(),
+		errors: /*#__PURE__*/ z
+			.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()))
+			.optional(),
+		warnings: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).optional()
 	})
 	.passthrough();

@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const PaymentReminderDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		channel: z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
-		note: z.string(),
-		reminded_by: z.string().uuid(),
-		reminded_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		channel: /*#__PURE__*/ z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
+		note: /*#__PURE__*/ z.string(),
+		reminded_by: /*#__PURE__*/ z.string().uuid(),
+		reminded_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

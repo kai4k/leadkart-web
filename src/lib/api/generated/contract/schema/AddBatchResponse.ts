@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const AddBatchResponse = /*#__PURE__*/ z
-	.object({ batch_id: z.string().uuid(), warnings: z.array(z.literal('past_sellable_cutoff')) })
+	.object({
+		batch_id: /*#__PURE__*/ z.string().uuid(),
+		warnings: /*#__PURE__*/ z.array(/*#__PURE__*/ z.literal('past_sellable_cutoff'))
+	})
 	.passthrough();

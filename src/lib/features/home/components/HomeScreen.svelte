@@ -5,14 +5,16 @@
 	 * and nothing is shown locked). The page's one `<h1>` is the greeting; the date and company sit under it. Home is
 	 * everyone's landing page: no widget (Go answers 200 with `widgets: {}`) is the quiet empty Home, never an access alert.
 	 *
-	 * Time is read after the page is on screen (the server cannot know the viewer's zone), so the first paint says
-	 * "Hello" and the greeting of the hour replaces it a moment later; nothing else on the page depends on the clock.
+	 * The server renders the greeting and the date from Go's `as_of` in India's zone (the business day; the
+	 * hydration replays the same answer), so the header holds its place; once the page is on screen this device's
+	 * clock takes over the greeting. With no summary (the staff Home) the first paint says "Hello".
 	 */
 	import { onMount } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { businessHour } from '#lib/utils/business-zone.ts';
 	import { formatLongDate } from '#lib/utils/format.ts';
 	import { emailFirstName } from '#lib/utils/person-name.ts';
 	import { appLinksOf, provideAppLinks } from '../app-links.ts';
@@ -51,12 +53,15 @@
 			emailFirstName(session.principal?.email) ||
 			$_('home.greeting.there')
 	);
+	const asOf = $derived(query.data ? new Date(query.data.as_of) : null);
+	const hour = $derived(now ? now.getHours() : asOf ? businessHour(asOf) : null);
 	const title = $derived(
-		now
-			? $_('home.greeting.byTime', { values: { period: dayPeriodOf(now.getHours()), name } })
-			: $_('home.greeting.hello', { values: { name } })
+		hour === null
+			? $_('home.greeting.hello', { values: { name } })
+			: $_('home.greeting.byTime', { values: { period: dayPeriodOf(hour), name } })
 	);
-	const today = $derived(now ? formatLongDate(now) : '');
+	const at = $derived(now ?? asOf);
+	const today = $derived(at ? formatLongDate(at) : '');
 </script>
 
 <!-- the date and company stand beside the greeting, not under it: the dashboard's first screen keeps that line -->

@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * SectionNav: the sub-views of a section (account settings, tenant settings, an app's views). Plain links
-	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActive`, so a child
+	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActiveAt`, so a child
 	 * path keeps its item). An item's `count` is a neutral number, never a colour. It never wraps, and a name is
 	 * never cut: the row scrolls inside its tray like the dock and the tab bar, with the same cue (a fade and an
 	 * arrow at each edge that has more, `createOverflowScroll`), and keeps the current item in view. The nav is a
@@ -26,7 +26,7 @@
 		segmentedItemOn
 	} from '#lib/components/ui/segmented/segmented.ts';
 	import { fieldControlClass } from '#lib/components/form/field-control.ts';
-	import { isNavActive } from '#lib/config/nav.ts';
+	import { isNavActiveAt } from '#lib/config/nav.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
 	import ScrollCue from './ScrollCue.svelte';
@@ -44,7 +44,7 @@
 	// five or more do not fit a narrow row: they collapse into the popover there
 	const MAX_SEGMENTED = 4;
 	const collapses = $derived(items.length > MAX_SEGMENTED);
-	const current = $derived(items.find((item) => isNavActive(page.url.pathname, item.href)));
+	const current = $derived(items.find((item) => isNavActiveAt(page.url, item.href)));
 	let open = $state(false);
 	const rowId = $props.id();
 	// the row scrolls inside its tray when its names do not fit: the current item stays in view

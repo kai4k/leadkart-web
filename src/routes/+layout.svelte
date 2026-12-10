@@ -2,6 +2,7 @@
 	import '../app.css';
 	import { onMount } from 'svelte';
 	import { browser } from '$app/env';
+	import { markAppStarted } from '#lib/api/app-started.ts';
 	import { _, locale } from 'svelte-i18n';
 	import { Toaster, Tooltip } from '#lib/components/ui/index.ts';
 	import {
@@ -31,9 +32,11 @@
 	);
 
 	// Children mount before their parent, so this runs once the whole tree is
-	// hydrated. E2E checks wait for it: SSR-rendered controls prove nothing.
+	// hydrated. E2E checks wait for it: SSR-rendered controls prove nothing. From here on a
+	// page's load no longer replays the server's first screen (`#lib/api/first-screen.ts`).
 	onMount(() => {
 		document.documentElement.dataset.hydrated = 'true';
+		markAppStarted();
 	});
 
 	// The old localStorage customiser keys are dead weight now that preferences live in the lk_ui cookie.

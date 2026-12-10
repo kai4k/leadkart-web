@@ -9,8 +9,8 @@ import { NotificationDto } from './NotificationDto';
 
 export const ListNotificationsResponse = /*#__PURE__*/ z
 	.object({
-		items: z.array(NotificationDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		items: /*#__PURE__*/ z.array(NotificationDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

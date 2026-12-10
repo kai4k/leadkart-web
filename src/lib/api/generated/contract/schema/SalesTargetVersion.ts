@@ -9,12 +9,12 @@ import { SalesTargetProduct } from './SalesTargetProduct';
 
 export const SalesTargetVersion = /*#__PURE__*/ z
 	.object({
-		version: z.number().int(),
-		value_paise: z.union([z.number(), z.null()]),
-		products: z.array(SalesTargetProduct),
-		changed_by: z.string().uuid().optional(),
-		changed_by_name: z.string().optional(),
-		reason: z.string().optional(),
-		changed_at: z.string().datetime({ offset: true })
+		version: /*#__PURE__*/ z.number().int(),
+		value_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		products: /*#__PURE__*/ z.array(SalesTargetProduct),
+		changed_by: /*#__PURE__*/ z.string().uuid().optional(),
+		changed_by_name: /*#__PURE__*/ z.string().optional(),
+		reason: /*#__PURE__*/ z.string().optional(),
+		changed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

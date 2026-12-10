@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const DashboardResponse = /*#__PURE__*/ z
 	.object({
-		today: z.number().int().gte(0),
-		upcoming: z.number().int().gte(0),
-		overdue: z.number().int().gte(0),
-		completed_today: z.number().int().gte(0),
-		total_pending: z.number().int().gte(0)
+		today: /*#__PURE__*/ z.number().int().gte(0),
+		upcoming: /*#__PURE__*/ z.number().int().gte(0),
+		overdue: /*#__PURE__*/ z.number().int().gte(0),
+		completed_today: /*#__PURE__*/ z.number().int().gte(0),
+		total_pending: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

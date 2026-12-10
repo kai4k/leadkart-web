@@ -5,8 +5,9 @@
  * fields' library), never `new Date('YYYY-MM-DDTHH:MM')`, which reads the browser's zone.
  */
 import { fromDate, parseDateTime, toCalendarDate, toZoned } from '@internationalized/date';
+import { BUSINESS_ZONE } from './business-zone.ts';
 
-export const BUSINESS_ZONE = 'Asia/Kolkata';
+export { BUSINESS_ZONE };
 
 /** The calendar day (`YYYY-MM-DD`) in India at `now`. */
 export const businessDay = (now: Date): string =>

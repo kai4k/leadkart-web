@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { ChequeAllocationDto } from './ChequeAllocationDto';
 
 export const SetChequeAllocationsRequest = /*#__PURE__*/ z
-	.object({ allocations: z.array(ChequeAllocationDto) })
+	.object({ allocations: /*#__PURE__*/ z.array(ChequeAllocationDto) })
 	.passthrough();

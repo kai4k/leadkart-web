@@ -9,13 +9,9 @@
 	 */
 	import { onLines } from '#lib/api/on-field.ts';
 	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
-	import {
-		FormSheet,
-		LineAdder,
-		LineItemsEditor,
-		TextareaField,
-		type LineColumn
-	} from '#lib/components/form/index.ts';
+	import { FormSheet, TextareaField, type LineColumn } from '#lib/components/form/index.ts';
+	import LineAdder from '#lib/components/form/LineAdder.svelte';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';

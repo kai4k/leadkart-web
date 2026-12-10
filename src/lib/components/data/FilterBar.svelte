@@ -51,7 +51,9 @@
 <script lang="ts" generics="TFilters extends import('#lib/hooks/index.ts').UrlFiltersBase">
 	import { _ } from 'svelte-i18n';
 	import type { UrlFilters } from '#lib/hooks/index.ts';
-	import { Select, TextField, DateRangePicker } from '#lib/components/form/index.ts';
+	import Select from '#lib/components/form/Select.svelte';
+	import TextField from '#lib/components/form/TextField.svelte';
+	import DateRangePicker from '#lib/components/form/DateRangePicker.svelte';
 	import { fieldControlClass } from '#lib/components/form/field-control.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Checkbox, checkboxBox } from '#lib/components/ui/checkbox/index.ts';

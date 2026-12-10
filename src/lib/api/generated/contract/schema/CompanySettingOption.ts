@@ -8,14 +8,14 @@ import { z } from 'zod';
 
 export const CompanySettingOption = /*#__PURE__*/ z
 	.object({
-		key: z.string(),
-		group: z.string(),
-		kind: z.enum(['int', 'bool', 'enum', 'enum_set', 'int_list', 'code', 'date_map']),
-		options: z.array(z.string()).optional(),
-		min: z.number().int().optional(),
-		max: z.number().int().optional(),
-		max_items: z.number().int().optional(),
-		default: z.unknown(),
-		permission: z.enum(['manage', 'tax.manage'])
+		key: /*#__PURE__*/ z.string(),
+		group: /*#__PURE__*/ z.string(),
+		kind: /*#__PURE__*/ z.enum(['int', 'bool', 'enum', 'enum_set', 'int_list', 'code', 'date_map']),
+		options: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).optional(),
+		min: /*#__PURE__*/ z.number().int().optional(),
+		max: /*#__PURE__*/ z.number().int().optional(),
+		max_items: /*#__PURE__*/ z.number().int().optional(),
+		default: /*#__PURE__*/ z.unknown(),
+		permission: /*#__PURE__*/ z.enum(['manage', 'tax.manage'])
 	})
 	.passthrough();

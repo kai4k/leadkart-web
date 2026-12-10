@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { MemberHitDto } from './MemberHitDto';
 
 export const SearchMembersResponse = /*#__PURE__*/ z
-	.object({ members: z.array(MemberHitDto) })
+	.object({ members: /*#__PURE__*/ z.array(MemberHitDto) })
 	.passthrough();

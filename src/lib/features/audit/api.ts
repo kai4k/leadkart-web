@@ -3,7 +3,7 @@
  * pages). Go has two: the caller's own feed and a tenant's feed. There is no per-person feed yet, so
  * nothing here asks for one. Typed calls through `api.get`, parsed with the generated schema.
  */
-import { api, type QueryParams } from '#lib/api/client.ts';
+import { api, type LoadTransport, type QueryParams } from '#lib/api/client.ts';
 import { cursorQuery } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -11,18 +11,9 @@ import {
 	type ActivityListResponse,
 	type AuditEventsResponse
 } from './schemas';
+import type { ActivityParams } from './types';
 
-export type ActivityParams = {
-	cursor?: string | null;
-	/** Go's `page_size`. */
-	pageSize?: number;
-	/** The company feed only: a membership id ("everything X did"; a member who left still has a trail). */
-	actor?: string;
-	/** The company feed only: events at or after this time (RFC 3339). */
-	from?: string;
-	/** The company feed only: events before this time (RFC 3339, exclusive). */
-	to?: string;
-};
+export type { ActivityParams };
 
 /** The page window (`cursor`, `page_size`) of a feed read. */
 function windowQuery(params: ActivityParams | undefined): QueryParams {
@@ -54,14 +45,16 @@ function toActivityPage(page: AuditEventsResponse): ActivityListResponse {
 export async function listTenantActivity(
 	tenantId: string,
 	params?: ActivityParams,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<ActivityListResponse> {
 	const page = await api.get(
 		`/v1/tenants/${seg(tenantId)}/audit/events`,
 		auditEventsResponseSchema,
 		{
 			query: { ...windowQuery(params), actor: params?.actor, from: params?.from, to: params?.to },
-			signal
+			signal,
+			via
 		}
 	);
 	return toActivityPage(page);
@@ -70,11 +63,13 @@ export async function listTenantActivity(
 /** GET /v1/auth/me/activity: the caller's own audit feed. */
 export async function listMyActivity(
 	params?: ActivityParams,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<ActivityListResponse> {
 	const page = await api.get('/v1/auth/me/activity', auditEventsResponseSchema, {
 		query: windowQuery(params),
-		signal
+		signal,
+		via
 	});
 	return toActivityPage(page);
 }

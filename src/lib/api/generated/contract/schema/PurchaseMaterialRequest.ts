@@ -8,11 +8,16 @@ import { z } from 'zod';
 
 export const PurchaseMaterialRequest = /*#__PURE__*/ z
 	.object({
-		name: z.string().max(200),
-		unit: z.string().max(20),
-		hsn: z.string().max(8),
-		gst_rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		reorder_level: z.number().int().gte(0)
+		name: /*#__PURE__*/ z.string().max(200),
+		unit: /*#__PURE__*/ z.string().max(20),
+		hsn: /*#__PURE__*/ z.string().max(8),
+		gst_rate_bps: /*#__PURE__*/ z.union([
+			/*#__PURE__*/ z.literal(0),
+			/*#__PURE__*/ z.literal(500),
+			/*#__PURE__*/ z.literal(1800),
+			/*#__PURE__*/ z.literal(4000)
+		]),
+		reorder_level: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.partial()
 	.passthrough();

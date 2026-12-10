@@ -112,6 +112,12 @@ vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
 import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
+// MemberDetail fetches its reset, switch-off and activation surfaces on first need. They are loaded with the file here, as a
+// browser holds a chunk it has fetched, so each test waits on what it asserts (a dialog, a password) and never on the
+// first transform of those modules, which on a loaded machine outlasts any waitFor.
+import '#lib/features/users/activation-surfaces.ts';
+import '#lib/features/users/components/SwitchOffDialog.svelte';
+import '#lib/features/account-recovery/components/ResetPasswordDialog.svelte';
 import { fake, fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
 import {
 	ActivateUsersResponse,

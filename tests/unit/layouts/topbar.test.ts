@@ -39,8 +39,8 @@ const unread = vi.hoisted(() => ({
 	refetch: vi.fn(),
 	getEnabled: undefined as undefined | (() => boolean)
 }));
-vi.mock('#lib/features/notifications/index.ts', async () => ({
-	Inbox: (await import('../stubs/Empty.svelte')).default,
+vi.mock('#lib/features/notifications/index.ts', () => ({
+	loadInbox: () => import('../stubs/Empty.svelte'),
 	unreadCountQuery: (getEnabled: () => boolean) => {
 		unread.getEnabled = getEnabled;
 		return {

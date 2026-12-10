@@ -8,18 +8,18 @@ import { z } from 'zod';
 
 export const PurchaseReceiptLineRequest = /*#__PURE__*/ z
 	.object({
-		kind: z.enum(['product', 'material']),
-		item_id: z.string().uuid(),
-		po_line_no: z.number().int().optional(),
-		batch_number: z.string().max(100).optional(),
-		mfg_date: z.string().optional(),
-		expiry_date: z.string().optional(),
-		mrp_paise: z.number().int().optional(),
-		rate_paise: z.number().int().optional(),
-		received_qty: z.number().int().optional(),
-		free_qty: z.number().int().optional(),
-		rejected_qty: z.number().int().optional(),
-		manufacturer_name: z.string().max(200).optional(),
-		manufacturing_licence_number: z.string().max(100).optional()
+		kind: /*#__PURE__*/ z.enum(['product', 'material']),
+		item_id: /*#__PURE__*/ z.string().uuid(),
+		po_line_no: /*#__PURE__*/ z.number().int().optional(),
+		batch_number: /*#__PURE__*/ z.string().max(100).optional(),
+		mfg_date: /*#__PURE__*/ z.string().optional(),
+		expiry_date: /*#__PURE__*/ z.string().optional(),
+		mrp_paise: /*#__PURE__*/ z.number().int().optional(),
+		rate_paise: /*#__PURE__*/ z.number().int().optional(),
+		received_qty: /*#__PURE__*/ z.number().int().optional(),
+		free_qty: /*#__PURE__*/ z.number().int().optional(),
+		rejected_qty: /*#__PURE__*/ z.number().int().optional(),
+		manufacturer_name: /*#__PURE__*/ z.string().max(200).optional(),
+		manufacturing_licence_number: /*#__PURE__*/ z.string().max(100).optional()
 	})
 	.passthrough();

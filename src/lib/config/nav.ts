@@ -473,6 +473,15 @@ export function isNavActive(pathname: string, href: string): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/**
+ * `isNavActive` for a link as `resolve()` wrote it: during the server render Kit resolves to a path relative to the
+ * page (`../leads/all`), so the href is read against the page's URL first. Server and browser then agree on the
+ * current item (else the hydrated page marks it a moment later and the row moves).
+ */
+export function isNavActiveAt(url: Pick<URL, 'href' | 'pathname'>, href: string): boolean {
+	return isNavActive(url.pathname, new URL(href, url.href).pathname);
+}
+
 /** The nav route guarding `pathname` (longest href prefix), or null. */
 export function routeForPath(pathname: string): NavRoute | null {
 	return matchRoute(pathname)?.[1] ?? null;

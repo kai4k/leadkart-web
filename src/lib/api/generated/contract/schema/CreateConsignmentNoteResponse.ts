@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const CreateConsignmentNoteResponse = /*#__PURE__*/ z
-	.object({ consignment_note_id: z.string().uuid(), already_existed: z.boolean() })
+	.object({
+		consignment_note_id: /*#__PURE__*/ z.string().uuid(),
+		already_existed: /*#__PURE__*/ z.boolean()
+	})
 	.passthrough();

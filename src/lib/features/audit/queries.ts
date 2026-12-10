@@ -3,6 +3,7 @@
  * arrival, the rest as the end of the list comes into view. The filters are part of the key, so a different filter
  * is a different list.
  */
+import type { LoadTransport } from '#lib/api/client.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
@@ -28,17 +29,30 @@ export function tenantActivityList(
 	params: () => ActivityParams | undefined = () => undefined
 ): InfiniteList<ActivityDto> {
 	return createInfiniteList<ActivityDto>({
-		queryKey: () => activityKeys.tenant(tenantId(), params()),
-		queryFn: async ({ cursor, signal }) =>
-			asPage(await api.listTenantActivity(tenantId(), { ...params(), cursor }, signal)),
+		read: () => tenantActivityRead(tenantId(), params()),
 		enabled: () => Boolean(tenantId())
 	});
 }
 
+/** One company's feed read for one filter: its key and its page read (the list, and the first screen a load reads). */
+export const tenantActivityRead = (
+	tenantId: string,
+	params: ActivityParams | undefined,
+	via?: LoadTransport
+) => ({
+	queryKey: activityKeys.tenant(tenantId, params),
+	queryFn: async ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		asPage(await api.listTenantActivity(tenantId, { ...params, cursor }, signal, via))
+});
+
 /** The caller's own feed. */
+/** The caller's own feed: its key and its page read (the list, and the first screen a load reads). */
+export const myActivityRead = (via?: LoadTransport) => ({
+	queryKey: activityKeys.me(),
+	queryFn: async ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		asPage(await api.listMyActivity({ cursor }, signal, via))
+});
+
 export function myActivityList(): InfiniteList<ActivityDto> {
-	return createInfiniteList<ActivityDto>({
-		queryKey: () => activityKeys.me(),
-		queryFn: async ({ cursor, signal }) => asPage(await api.listMyActivity({ cursor }, signal))
-	});
+	return createInfiniteList<ActivityDto>({ read: () => myActivityRead() });
 }

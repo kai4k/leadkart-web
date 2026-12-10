@@ -8,20 +8,20 @@ import { z } from 'zod';
 
 export const UpdateProductRequest = /*#__PURE__*/ z
 	.object({
-		name: z.string().min(1).max(200),
-		gst_rate_id: z.string().uuid(),
-		manufacturer: z.string().max(200),
-		generic_name: z.string().max(200),
-		composition: z.string().max(1000),
-		storage_condition: z.string().max(200),
-		default_sale_rate_paise: z.number().int().gte(0),
-		drug_schedule: z.string(),
-		product_category: z.string().max(64),
-		reorder_level: z.number().int().gte(0).lte(2147483647),
-		expiry_alert_threshold_days: z.number().int().gte(0).lte(36500),
-		dosage_form: z.string().min(1).max(50),
-		pack_size: z.string().min(1).max(100),
-		hsn_code: z
+		name: /*#__PURE__*/ z.string().min(1).max(200),
+		gst_rate_id: /*#__PURE__*/ z.string().uuid(),
+		manufacturer: /*#__PURE__*/ z.string().max(200),
+		generic_name: /*#__PURE__*/ z.string().max(200),
+		composition: /*#__PURE__*/ z.string().max(1000),
+		storage_condition: /*#__PURE__*/ z.string().max(200),
+		default_sale_rate_paise: /*#__PURE__*/ z.number().int().gte(0),
+		drug_schedule: /*#__PURE__*/ z.string(),
+		product_category: /*#__PURE__*/ z.string().max(64),
+		reorder_level: /*#__PURE__*/ z.number().int().gte(0).lte(2147483647),
+		expiry_alert_threshold_days: /*#__PURE__*/ z.number().int().gte(0).lte(36500),
+		dosage_form: /*#__PURE__*/ z.string().min(1).max(50),
+		pack_size: /*#__PURE__*/ z.string().min(1).max(100),
+		hsn_code: /*#__PURE__*/ z
 			.string()
 			.min(4)
 			.max(8)

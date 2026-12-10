@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const SessionDto = /*#__PURE__*/ z
 	.object({
-		family_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		device_label: z.string(),
-		created_at: z.string().datetime({ offset: true }),
-		last_used_at: z.string().datetime({ offset: true }),
-		is_current: z.boolean()
+		family_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		device_label: /*#__PURE__*/ z.string(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		last_used_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		is_current: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

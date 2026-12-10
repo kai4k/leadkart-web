@@ -5,7 +5,8 @@
 	 * It only reads and writes the form; whether the caller may change it is `disabled`.
 	 */
 	import { untrack } from 'svelte';
-	import { NumberInput, Select, Switch, TextField } from '#lib/components/form/index.ts';
+	import { NumberInput, Select, TextField } from '#lib/components/form/index.ts';
+	import Switch from '#lib/components/form/Switch.svelte';
 	import type { SettingsForm } from '../settings-form.svelte.ts';
 	import {
 		formatIntList,

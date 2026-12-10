@@ -7,5 +7,9 @@
 import { z } from 'zod';
 
 export const LoginRequest = /*#__PURE__*/ z
-	.object({ email: z.string().email(), password: z.string(), device_label: z.string().optional() })
+	.object({
+		email: /*#__PURE__*/ z.string().email(),
+		password: /*#__PURE__*/ z.string(),
+		device_label: /*#__PURE__*/ z.string().optional()
+	})
 	.passthrough();

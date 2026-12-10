@@ -4,4 +4,5 @@
  */
 export * from './api';
 export * from './schemas';
-export { default as CommandPalette } from './components/CommandPalette.svelte';
+/** The top bar's palette, fetched on idle or its first open (`LazyComponent`), never with the page. */
+export const loadCommandPalette = () => import('./components/CommandPalette.svelte');

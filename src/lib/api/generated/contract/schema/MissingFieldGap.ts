@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const MissingFieldGap = /*#__PURE__*/ z
 	.object({
-		field: z.string(),
-		blocks: z.array(
-			z.enum([
+		field: /*#__PURE__*/ z.string(),
+		blocks: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z.enum([
 				'quoting',
 				'invoicing',
 				'selling',

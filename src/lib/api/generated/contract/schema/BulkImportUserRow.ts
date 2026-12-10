@@ -7,10 +7,10 @@
 import { z } from 'zod';
 
 export const BulkImportUserRow = /*#__PURE__*/ z.object({
-	first_name: z.string(),
-	last_name: z.string(),
-	email: z.string(),
-	role_ids: z.array(z.string().uuid()),
-	manager_email: z.string().optional(),
-	manager_in_import: z.boolean().optional()
+	first_name: /*#__PURE__*/ z.string(),
+	last_name: /*#__PURE__*/ z.string(),
+	email: /*#__PURE__*/ z.string(),
+	role_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()),
+	manager_email: /*#__PURE__*/ z.string().optional(),
+	manager_in_import: /*#__PURE__*/ z.boolean().optional()
 });

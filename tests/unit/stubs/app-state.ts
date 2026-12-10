@@ -4,4 +4,7 @@
  * exists solely so Vite's module-resolution layer finds something
  * at the alias.
  */
-export const page: { url: URL } = { url: new URL('http://localhost/') };
+export const page: { url: URL; data: Record<string, unknown> } = {
+	url: new URL('http://localhost/'),
+	data: {}
+};

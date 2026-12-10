@@ -8,16 +8,16 @@ import { z } from 'zod';
 
 export const BulkImportBatchRow = /*#__PURE__*/ z
 	.object({
-		source_key: z.string(),
-		product_key: z.string(),
-		batch_number: z.string(),
-		expiry: z.string(),
-		manufacture_date: z.string(),
-		mrp: z.string(),
-		purchase_price: z.string(),
-		opening_stock: z.string(),
-		manufacturer_name: z.string(),
-		manufacturer_key: z.string(),
-		manufacturing_licence_number: z.string()
+		source_key: /*#__PURE__*/ z.string(),
+		product_key: /*#__PURE__*/ z.string(),
+		batch_number: /*#__PURE__*/ z.string(),
+		expiry: /*#__PURE__*/ z.string(),
+		manufacture_date: /*#__PURE__*/ z.string(),
+		mrp: /*#__PURE__*/ z.string(),
+		purchase_price: /*#__PURE__*/ z.string(),
+		opening_stock: /*#__PURE__*/ z.string(),
+		manufacturer_name: /*#__PURE__*/ z.string(),
+		manufacturer_key: /*#__PURE__*/ z.string(),
+		manufacturing_licence_number: /*#__PURE__*/ z.string()
 	})
 	.partial();

@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const UnreadCountResponse = /*#__PURE__*/ z
-	.object({ unread_count: z.number().int() })
+	.object({ unread_count: /*#__PURE__*/ z.number().int() })
 	.passthrough();

@@ -40,6 +40,15 @@ beforeEach(() => {
 	h.qc = new QueryClient();
 });
 
+/** The list's read as the list gets it (`createInfiniteList({ read })`): its key and page read for the current params. */
+const listRead = () =>
+	(
+		h.list!.read as () => {
+			queryKey: unknown[];
+			queryFn: (c: { cursor?: string; signal: AbortSignal }) => Promise<unknown>;
+		}
+	)();
+
 describe('permissionRequestDetailQuery reads its id through a getter (one observer per component)', () => {
 	it('follows the getter without being re-created', () => {
 		let id = 'a';
@@ -91,17 +100,18 @@ describe('permissionRequestsList (m10: every page is reachable)', () => {
 	it('keys on the role getter and threads the cursor to the gateway', async () => {
 		let role: 'requester' | 'approver' = 'requester';
 		permissionRequestsList(() => role);
-		const key = h.list!.queryKey as () => unknown[];
+		const key = () => listRead().queryKey;
 		expect(key()).toEqual(['permission-requests', 'list', 'requester']);
 		role = 'approver';
 		expect(key()).toEqual(['permission-requests', 'list', 'approver']);
 
 		gw.listPermissionRequests.mockResolvedValue({ items: [], has_more: false });
 		const signal = new AbortController().signal;
-		await (h.list!.queryFn as (c: unknown) => Promise<unknown>)({ cursor: 'c2', signal });
+		await listRead().queryFn({ cursor: 'c2', signal });
 		expect(gw.listPermissionRequests).toHaveBeenCalledWith(
 			{ role: 'approver', cursor: 'c2' },
-			signal
+			signal,
+			undefined // no load transport: the page's own read
 		);
 	});
 });

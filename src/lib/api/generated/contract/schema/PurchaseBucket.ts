@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const PurchaseBucket = /*#__PURE__*/ z
-	.object({ count: z.number().int(), amount_paise: z.number().int() })
+	.object({ count: /*#__PURE__*/ z.number().int(), amount_paise: /*#__PURE__*/ z.number().int() })
 	.passthrough();

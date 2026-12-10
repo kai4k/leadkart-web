@@ -8,21 +8,21 @@ import { z } from 'zod';
 
 export const PurchaseChallanPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					job_worker_id: z.string().uuid(),
-					job_worker_name: z.string(),
-					challan_date: z.string(),
-					state: z.enum(['open', 'closed']),
-					value_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
+					id: /*#__PURE__*/ z.string().uuid(),
+					number: /*#__PURE__*/ z.string(),
+					job_worker_id: /*#__PURE__*/ z.string().uuid(),
+					job_worker_name: /*#__PURE__*/ z.string(),
+					challan_date: /*#__PURE__*/ z.string(),
+					state: /*#__PURE__*/ z.enum(['open', 'closed']),
+					value_paise: /*#__PURE__*/ z.number().int(),
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

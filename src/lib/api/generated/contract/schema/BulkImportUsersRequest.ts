@@ -8,9 +8,9 @@ import { z } from 'zod';
 import { BulkImportUserRow } from './BulkImportUserRow';
 
 export const BulkImportUsersRequest = /*#__PURE__*/ z.object({
-	dry_run: z.boolean(),
-	import_id: z.string().uuid(),
-	file_name: z.string().min(1).max(255),
-	last_chunk: z.boolean(),
-	rows: z.array(BulkImportUserRow).min(1).max(500)
+	dry_run: /*#__PURE__*/ z.boolean(),
+	import_id: /*#__PURE__*/ z.string().uuid(),
+	file_name: /*#__PURE__*/ z.string().min(1).max(255),
+	last_chunk: /*#__PURE__*/ z.boolean(),
+	rows: /*#__PURE__*/ z.array(BulkImportUserRow).min(1).max(500)
 });

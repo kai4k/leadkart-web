@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const CreatePermissionRequestResponse = /*#__PURE__*/ z
 	.object({
-		request_id: z.string().uuid(),
-		approver_membership_id: z.string().uuid().optional(),
-		status: z.literal('pending')
+		request_id: /*#__PURE__*/ z.string().uuid(),
+		approver_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		status: /*#__PURE__*/ z.literal('pending')
 	})
 	.passthrough();

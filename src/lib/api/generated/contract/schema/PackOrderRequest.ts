@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const PackOrderRequest = /*#__PURE__*/ z
 	.object({
-		carrier_name: z.string().min(1),
-		box_count: z.number().int().gte(1),
-		weight_grams: z.number().int().gte(1),
-		expected_delivery_at: z.string().datetime({ offset: true }).optional()
+		carrier_name: /*#__PURE__*/ z.string().min(1),
+		box_count: /*#__PURE__*/ z.number().int().gte(1),
+		weight_grams: /*#__PURE__*/ z.number().int().gte(1),
+		expected_delivery_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

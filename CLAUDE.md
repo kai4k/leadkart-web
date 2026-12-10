@@ -39,7 +39,7 @@ SvelteKit BFF (adapter-node, SSR) over the `leadkart-go` API for a pharma PCD Sa
 One library per concern.
 
 - **Headless:** bits-ui via shadcn-svelte, only in `src/lib/components/ui/` (edits: `ui/CUSTOMIZATIONS.md`). **Motion:** CSS + tw-animate-css. **Bottom sheet:** `ui/sheet` side `bottom`. **Toasts:** svelte-sonner. **Variants:** cva. **Class merge:** `cn()`.
-- **Forms:** `useForm` + `FormSheet` / `FormDialog`; `ActionForm` (`enhance` + `failForm`) for server actions. **Tables:** `DataTable` (`#lib/components/data/data-table/index.ts`). **Server state:** svelte-query, one `QueryClient` per request.
+- **Forms:** `useForm` + `FormSheet` / `FormDialog`; `ActionForm` (`enhance` + `failForm`) for server actions. **Tables:** `DataTable` (`#lib/components/data/data-table/index.ts`). **Server state:** svelte-query, one `QueryClient` per request. **First screen** (owner, 2026-12-10): a page's universal `+page.ts` runs `loadFirstScreen(event, plan)` (`#lib/api/first-screen.ts`): the plan's reads (the same key + read pair as the page's queries, gateways take `via`) go through the BFF proxy with `event.fetch` and the context fingerprint, within a 1.5 s budget, and are dehydrated into `page.data.firstScreen`, which the page's `QueryClient` hydrates; the browser replays the answers while hydrating, then the client queries own them. A failed read seeds nothing (logged; a plan that throws too) and the client query takes over; 3 timed-out loads in a row turn the reads off for 30 s (`seed-breaker.ts`); never a server-only load for this, never Go directly.
 - **Dates:** `CalendarDate`, typed entry + calendar, wire `YYYY-MM-DD` via `toDateOnly` / `fromDateOnly` (`#lib/utils/date-only.ts`), never `toISOString`.
 - **Svelte work:** read `docs/svelte-canon-prompt.md` first; use the Svelte MCP `svelte-autofixer`.
 
@@ -96,10 +96,10 @@ Gateway → Service → ViewModel → Component (`.dependency-cruiser.cjs`):
 - **install** `npm audit` (high+ blocks); **typecheck** `npm run check`.
 - **lint** `lint`, `lint:css`, `lint:deps`, `arch:check` (every `scripts/arch/check-*.mjs`), `lint:dead` (Knip); `npm run verify` runs them all.
 - **test** Vitest projects `server` (`tests/unit/{server,contract,scripts}`) and `client` (jsdom, the rest + co-located `*.test.ts`); components via `mount` / `flushSync`. Coverage floors only rise: statements 73%, branches 72%, functions 67%, lines 75%.
-- **build** + `size:critical` (first load of each key route in `scripts/size/key-routes.mjs`: Kit + app entries, every layout on the route and the page, each with its static imports, + render-blocking CSS; the largest ≤ 443 kB gzip: the one byte cap, today's size; moved only by an owner-reviewed edit; the first-load task targets JS ≤ 170 kB and lowers it) + `size:report` (per area from Vite's manifest, report only).
+- **build** + `size:critical` (first load of each key route in `scripts/size/key-routes.mjs`: Kit + app entries, every layout on the route and the page, each with its static imports, + render-blocking CSS; the largest ≤ 408 kB gzip: the one byte cap, the measured size; moved only by an owner-reviewed edit) + `size:report` (per area from Vite's manifest, report only).
 - **size** (PRs): each area against `main` in one sticky comment; warn > +5%, fail > +10% or +10 kB (an area < 20 kB fails +10% only from +1 kB) unless the owner's `size-approved` label (`docs/performance/size-budget-policy.md`).
 - **e2e** `tests/e2e/` on the prebuilt `build/` (rebuild first) + `mock-server/`; chromium per PR, firefox + webkit on `main`.
-- **lighthouse** `test:lhci` (the key routes; mobile + desktop, median of 3): LCP > 2.5 s or CLS > 0.1 fails, TBT > 200 ms warns; mobile LCP warns until the first-load performance task lands, then fails (owner 2026-12-10).
+- **lighthouse** `test:lhci` (the key routes; mobile + desktop, median of 3): LCP > 2.5 s or CLS > 0.1 fails on both presets, TBT > 200 ms warns.
 - **visual** `test:visual`; **a11y** `test:a11y` (zero serious/critical WCAG 2.2 AA; each new route adds a check to `tests/a11y/routes.spec.ts`); **live** `test:live` on real Go.
 
 ## Where things are

@@ -8,10 +8,13 @@ import { z } from 'zod';
 
 export const HandoverRequestDto = /*#__PURE__*/ z
 	.object({
-		work: z
-			.object({ to: z.enum(['manager', 'member', 'auto']), membership_id: z.string().uuid() })
+		work: /*#__PURE__*/ z
+			.object({
+				to: /*#__PURE__*/ z.enum(['manager', 'member', 'auto']),
+				membership_id: /*#__PURE__*/ z.string().uuid()
+			})
 			.partial()
 			.passthrough(),
-		reports_to_membership_id: z.string().uuid().optional()
+		reports_to_membership_id: /*#__PURE__*/ z.string().uuid().optional()
 	})
 	.passthrough();

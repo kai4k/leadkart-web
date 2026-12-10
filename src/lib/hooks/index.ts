@@ -10,6 +10,7 @@
  */
 export {
 	createUrlFilters,
+	readUrlFilters,
 	type UrlFilters,
 	type UrlFilterValue,
 	type UrlFiltersBase,

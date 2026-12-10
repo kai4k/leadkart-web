@@ -9,14 +9,14 @@ import { HomeSubject } from './HomeSubject';
 
 export const HomeRow = /*#__PURE__*/ z
 	.object({
-		id: z.string(),
-		kind: z.string(),
-		flag: z.union([
-			z.enum(['overdue', 'expiring', 'expired', 'late', 'over_24h', 'held', 'low']),
-			z.null()
+		id: /*#__PURE__*/ z.string(),
+		kind: /*#__PURE__*/ z.string(),
+		flag: /*#__PURE__*/ z.union([
+			/*#__PURE__*/ z.enum(['overdue', 'expiring', 'expired', 'late', 'over_24h', 'held', 'low']),
+			/*#__PURE__*/ z.null()
 		]),
 		subject: HomeSubject,
-		amount_paise: z.union([z.number(), z.null()]),
-		document_kind: z.literal('opening').optional()
+		amount_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		document_kind: /*#__PURE__*/ z.literal('opening').optional()
 	})
 	.passthrough();

@@ -7,21 +7,21 @@
 import { z } from 'zod';
 
 export const BulkImportSupplierRow = /*#__PURE__*/ z.object({
-	source_key: z.string(),
-	name: z.string(),
-	kind: z.string().optional(),
-	address_1: z.string().optional(),
-	address_2: z.string().optional(),
-	address_3: z.string().optional(),
-	city: z.string().optional(),
-	pincode: z.string().optional(),
-	state: z.string().optional(),
-	gstin: z.string().optional(),
-	pan: z.string().optional(),
-	drug_licence: z.string().optional(),
-	mfg_licence: z.string().optional(),
-	phone: z.string().optional(),
-	email: z.string().optional(),
-	payment_terms_days: z.string().optional(),
-	status: z.string().optional()
+	source_key: /*#__PURE__*/ z.string(),
+	name: /*#__PURE__*/ z.string(),
+	kind: /*#__PURE__*/ z.string().optional(),
+	address_1: /*#__PURE__*/ z.string().optional(),
+	address_2: /*#__PURE__*/ z.string().optional(),
+	address_3: /*#__PURE__*/ z.string().optional(),
+	city: /*#__PURE__*/ z.string().optional(),
+	pincode: /*#__PURE__*/ z.string().optional(),
+	state: /*#__PURE__*/ z.string().optional(),
+	gstin: /*#__PURE__*/ z.string().optional(),
+	pan: /*#__PURE__*/ z.string().optional(),
+	drug_licence: /*#__PURE__*/ z.string().optional(),
+	mfg_licence: /*#__PURE__*/ z.string().optional(),
+	phone: /*#__PURE__*/ z.string().optional(),
+	email: /*#__PURE__*/ z.string().optional(),
+	payment_terms_days: /*#__PURE__*/ z.string().optional(),
+	status: /*#__PURE__*/ z.string().optional()
 });

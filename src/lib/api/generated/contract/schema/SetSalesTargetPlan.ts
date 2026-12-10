@@ -9,9 +9,11 @@ import { SetSalesTargetLine } from './SetSalesTargetLine';
 
 export const SetSalesTargetPlan = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		value_paise: z.union([z.number(), z.null()]).optional(),
-		lines: z.array(SetSalesTargetLine).max(200).optional(),
-		expected_version: z.number().int().gte(0)
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		value_paise: /*#__PURE__*/ z
+			.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()])
+			.optional(),
+		lines: /*#__PURE__*/ z.array(SetSalesTargetLine).max(200).optional(),
+		expected_version: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const ApproveQuotationResponse = /*#__PURE__*/ z
-	.object({ order_id: z.string().uuid() })
+	.object({ order_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

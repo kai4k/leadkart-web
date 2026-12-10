@@ -23,6 +23,7 @@
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
 	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
 	import { ImpersonateModal } from '../../impersonation/app.ts';
+	import { COMPANY_URL_FILTERS } from '../filter-fields';
 	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
 	import { COMPANY_STATUSES, companyStatusOf, type CompanyStatus } from '../view-models';
@@ -35,9 +36,7 @@
 	const createDialog = createDialogState();
 	const impersonateDialog = createDialogState<TenantDto>();
 	const enter = createEnterScope();
-	const filters = createUrlFilters<{ status: string | undefined }>({
-		status: { type: 'string', label: 'Status' }
-	});
+	const filters = createUrlFilters(COMPANY_URL_FILTERS);
 
 	const canCreate = $derived(session.can(P.platformTenantsCreate));
 	const status = $derived(companyStatusOf(filters.filters.status));

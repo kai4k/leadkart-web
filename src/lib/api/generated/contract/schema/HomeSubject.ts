@@ -8,18 +8,18 @@ import { z } from 'zod';
 
 export const HomeSubject = /*#__PURE__*/ z
 	.object({
-		name: z.string(),
-		ref: z.string(),
-		place: z.string(),
-		at: z.string().datetime({ offset: true }),
-		minutes: z.number().int(),
-		days: z.number().int(),
-		product: z.string(),
-		batch: z.string(),
-		boxes: z.number().int(),
-		carrier: z.string(),
-		items: z.number().int(),
-		stage: z.string()
+		name: /*#__PURE__*/ z.string(),
+		ref: /*#__PURE__*/ z.string(),
+		place: /*#__PURE__*/ z.string(),
+		at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		minutes: /*#__PURE__*/ z.number().int(),
+		days: /*#__PURE__*/ z.number().int(),
+		product: /*#__PURE__*/ z.string(),
+		batch: /*#__PURE__*/ z.string(),
+		boxes: /*#__PURE__*/ z.number().int(),
+		carrier: /*#__PURE__*/ z.string(),
+		items: /*#__PURE__*/ z.number().int(),
+		stage: /*#__PURE__*/ z.string()
 	})
 	.partial()
 	.passthrough();

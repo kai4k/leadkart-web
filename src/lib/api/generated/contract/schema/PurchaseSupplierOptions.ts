@@ -8,14 +8,14 @@ import { z } from 'zod';
 
 export const PurchaseSupplierOptions = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					name: z.string(),
-					kind: z.string(),
-					state_code: z.string(),
-					is_active: z.boolean()
+					id: /*#__PURE__*/ z.string().uuid(),
+					name: /*#__PURE__*/ z.string(),
+					kind: /*#__PURE__*/ z.string(),
+					state_code: /*#__PURE__*/ z.string(),
+					is_active: /*#__PURE__*/ z.boolean()
 				})
 				.passthrough()
 		)

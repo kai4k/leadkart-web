@@ -8,9 +8,12 @@ import { z } from 'zod';
 
 export const BulkLandingReason = /*#__PURE__*/ z
 	.object({
-		code: z.string(),
-		field: z.string().optional(),
-		ref: z.object({ kind: z.string(), source_key: z.string() }).passthrough().optional(),
-		record_id: z.string().uuid().optional()
+		code: /*#__PURE__*/ z.string(),
+		field: /*#__PURE__*/ z.string().optional(),
+		ref: /*#__PURE__*/ z
+			.object({ kind: /*#__PURE__*/ z.string(), source_key: /*#__PURE__*/ z.string() })
+			.passthrough()
+			.optional(),
+		record_id: /*#__PURE__*/ z.string().uuid().optional()
 	})
 	.passthrough();

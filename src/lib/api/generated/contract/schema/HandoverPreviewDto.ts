@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const HandoverPreviewDto = /*#__PURE__*/ z
 	.object({
-		effective_manager: z.string().uuid().optional(),
-		work_manager: z.string().uuid().optional(),
-		direct_reports: z.number().int(),
-		pending_requests_raised: z.number().int(),
-		requests_waiting_on_them: z.number().int(),
-		auto_candidates: z.number().int()
+		effective_manager: /*#__PURE__*/ z.string().uuid().optional(),
+		work_manager: /*#__PURE__*/ z.string().uuid().optional(),
+		direct_reports: /*#__PURE__*/ z.number().int(),
+		pending_requests_raised: /*#__PURE__*/ z.number().int(),
+		requests_waiting_on_them: /*#__PURE__*/ z.number().int(),
+		auto_candidates: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

@@ -1,11 +1,36 @@
+<script lang="ts" module>
+	/**
+	 * Fetch a chunk once the page is idle after it has started, before anyone needs it (an overlay whose first open
+	 * should be instant): `LazyComponent`'s `preload`, and an owner that mounts its `LazyComponent` only once open (the
+	 * inbox, inside its popover). A failed fetch is forgotten: the browser asks again when it is needed. Stops on unmount.
+	 */
+	export function preloadWhenIdle(start: () => unknown): () => void {
+		const run = () => void Promise.resolve(start()).catch(() => {});
+		if (typeof requestIdleCallback === 'function') {
+			const id = requestIdleCallback(run, { timeout: 5000 });
+			return () => cancelIdleCallback(id);
+		}
+		const id = setTimeout(run, 2000);
+		return () => clearTimeout(id);
+	}
+</script>
+
 <script lang="ts" generics="P extends Record<string, unknown>">
 	/**
 	 * LazyComponent: a component that is fetched when it is first needed, not with the page that names it. `load` is a
 	 * dynamic `import()`; nothing is fetched until `when` is true (a sheet: when it is first opened), and the component
 	 * stays once it has arrived (closing a sheet does not unmount it, so its close animation and its form state survive).
-	 * What the page shows meanwhile is `fallback`. This is how an app keeps its route chunk to what a person sees.
+	 * What the page shows meanwhile is `fallback`. This is how an app keeps its route chunk to what a person sees, and
+	 * how the shell keeps its overlays (the palette, the inbox, the shortcut sheet) and the toaster out of every page's
+	 * first load.
+	 *
+	 * `preload` fetches it once the page is idle after it has started, so a first open is instant (an overlay a person
+	 * opens with a key or a click); it still shows only once `when`. A chunk that fails to arrive while it is needed
+	 * (offline, a deploy replaced it) says so in a toast and calls `onerror`, where the owner closes what it opened (so
+	 * focus goes back to where it was); it is asked for again the next time it is needed. A failed preload stays quiet.
 	 */
-	import type { Component, Snippet } from 'svelte';
+	import { onMount, type Component, type Snippet } from 'svelte';
+	import { toast } from 'svelte-sonner';
 
 	type Props = {
 		load: () => Promise<{ default: Component<P> }>;
@@ -13,24 +38,49 @@
 		props: P;
 		/** false holds the fetch back (a sheet that is not open yet) */
 		when?: boolean;
+		/** fetch it when the page is idle, before it is needed */
+		preload?: boolean;
+		/** the chunk failed while it was needed: close what was opened for it */
+		onerror?: () => void;
+		/** the component has arrived */
+		onload?: () => void;
 		fallback?: Snippet;
 	};
-	let { load, props, when = true, fallback }: Props = $props();
+	let { load, props, when = true, preload = false, onerror, onload, fallback }: Props = $props();
 
 	let Loaded = $state.raw<Component<P> | null>(null);
+	// it has been needed once: from then on it stays (a preloaded one shows only once needed)
+	let needed = $state(false);
 	let requested = false;
 
-	$effect(() => {
-		if (!when || requested) return;
+	function request() {
+		if (requested) return;
 		requested = true;
-		// a chunk that failed to arrive (offline) is asked for again the next time it is needed
-		void load()
-			.then((m) => (Loaded = m.default))
-			.catch(() => (requested = false));
+		void load().then(
+			(m) => {
+				Loaded = m.default;
+				onload?.();
+			},
+			() => {
+				requested = false;
+				// only a load someone waits for is news; the toast names no chunk
+				if (!when) return;
+				toast.error("Couldn't open that. Check your connection and try again.");
+				onerror?.();
+			}
+		);
+	}
+
+	$effect(() => {
+		if (!when) return;
+		needed = true;
+		request();
 	});
+
+	onMount(() => (preload ? preloadWhenIdle(request) : undefined));
 </script>
 
-{#if Loaded}
+{#if Loaded && needed}
 	<Loaded {...props} />
 {:else if fallback}
 	{@render fallback()}

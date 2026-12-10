@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const PurchaseChallanLineRequest = /*#__PURE__*/ z
 	.object({
-		material_id: z.string().uuid(),
-		qty_sent: z.number().int().gte(1),
-		value_paise: z.number().int().gte(0).optional()
+		material_id: /*#__PURE__*/ z.string().uuid(),
+		qty_sent: /*#__PURE__*/ z.number().int().gte(1),
+		value_paise: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

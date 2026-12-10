@@ -7,9 +7,11 @@
 	 * observer. Without a session, while a forced password change is pending, or without the inbox permission
 	 * (Go answers each of those 403) the bell is the inert one and reads nothing.
 	 */
+	import { onMount } from 'svelte';
 	import { afterNavigate } from '$app/navigation';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { Inbox, unreadCountQuery } from '#lib/features/notifications/index.ts';
+	import { loadInbox, unreadCountQuery } from '#lib/features/notifications/index.ts';
+	import LazyComponent, { preloadWhenIdle } from '#lib/components/layout/LazyComponent.svelte';
 	import BellButton from './BellButton.svelte';
 
 	/** Another glass overlay is open (the command palette): one overlay at a time, so the inbox closes under it. */
@@ -32,6 +34,9 @@
 		if (yieldTo) open = false;
 	});
 
+	// the inbox's chunk is fetched on idle, so the first open shows it at once; it never loads with the page
+	onMount(() => (live ? preloadWhenIdle(loadInbox) : undefined));
+
 	afterNavigate(() => {
 		open = false;
 		if (live && unread.isSuccess && unread.isStale && !unread.isFetching) void unread.refetch();
@@ -40,7 +45,11 @@
 
 {#if live}
 	<BellButton {count} ready={unread.isSuccess} bind:open>
-		<Inbox unread={count} {canManage} />
+		<LazyComponent
+			load={loadInbox}
+			props={{ unread: count, canManage }}
+			onerror={() => (open = false)}
+		/>
 	</BellButton>
 {:else}
 	<BellButton />

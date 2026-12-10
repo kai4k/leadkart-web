@@ -1,5 +1,7 @@
 <script lang="ts">
-	import { ActionForm, PasswordField, TextField } from '#lib/components/form/index.ts';
+	import { TextField } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
 
 	let {
 		allowed = true,

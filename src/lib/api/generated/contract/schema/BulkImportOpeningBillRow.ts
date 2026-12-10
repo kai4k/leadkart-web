@@ -8,14 +8,14 @@ import { z } from 'zod';
 
 export const BulkImportOpeningBillRow = /*#__PURE__*/ z
 	.object({
-		source_key: z.string(),
-		party_kind: z.string(),
-		party_key: z.string(),
-		entry: z.string(),
-		bill_number: z.string(),
-		bill_date: z.string(),
-		due_date: z.string(),
-		bill_amount: z.string(),
-		open_amount: z.string()
+		source_key: /*#__PURE__*/ z.string(),
+		party_kind: /*#__PURE__*/ z.string(),
+		party_key: /*#__PURE__*/ z.string(),
+		entry: /*#__PURE__*/ z.string(),
+		bill_number: /*#__PURE__*/ z.string(),
+		bill_date: /*#__PURE__*/ z.string(),
+		due_date: /*#__PURE__*/ z.string(),
+		bill_amount: /*#__PURE__*/ z.string(),
+		open_amount: /*#__PURE__*/ z.string()
 	})
 	.partial();

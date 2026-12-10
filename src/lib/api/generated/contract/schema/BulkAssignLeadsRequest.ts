@@ -8,13 +8,15 @@ import { z } from 'zod';
 
 export const BulkAssignLeadsRequest = /*#__PURE__*/ z
 	.object({
-		to_assignee_membership_id: z.string().uuid(),
-		reason: z.string().max(1000),
-		lead_ids: z.array(z.string().uuid()).max(500).optional(),
-		from_assignee_membership_id: z.string().uuid().optional(),
-		from_batch_id: z.string().uuid().optional(),
-		stages: z
-			.array(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']))
+		to_assignee_membership_id: /*#__PURE__*/ z.string().uuid(),
+		reason: /*#__PURE__*/ z.string().max(1000),
+		lead_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()).max(500).optional(),
+		from_assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		from_batch_id: /*#__PURE__*/ z.string().uuid().optional(),
+		stages: /*#__PURE__*/ z
+			.array(
+				/*#__PURE__*/ z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost'])
+			)
 			.optional()
 	})
 	.passthrough();

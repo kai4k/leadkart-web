@@ -9,16 +9,16 @@ import { PurchaseAllocation } from './PurchaseAllocation';
 
 export const PurchasePayment = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		amount_paise: z.number().int(),
-		method: z.string(),
-		reference: z.string(),
-		paid_on: z.string(),
-		allocations: z.array(PurchaseAllocation),
-		on_account_paise: z.number().int(),
-		created_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string(),
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		supplier_name: /*#__PURE__*/ z.string(),
+		amount_paise: /*#__PURE__*/ z.number().int(),
+		method: /*#__PURE__*/ z.string(),
+		reference: /*#__PURE__*/ z.string(),
+		paid_on: /*#__PURE__*/ z.string(),
+		allocations: /*#__PURE__*/ z.array(PurchaseAllocation),
+		on_account_paise: /*#__PURE__*/ z.number().int(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

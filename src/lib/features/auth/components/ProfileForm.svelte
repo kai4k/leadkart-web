@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { ActionForm, TextField, type ActionFormResult } from '#lib/components/form/index.ts';
+	import { TextField, type ActionFormResult } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
 	import { DescriptionList } from '#lib/components/ui/index.ts';
 	import { displayName, userStatus } from '#lib/features/auth/view-models.ts';
 	import type { UserDto } from '#lib/features/auth/types.ts';

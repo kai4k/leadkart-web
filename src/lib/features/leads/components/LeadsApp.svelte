@@ -8,7 +8,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -21,7 +21,7 @@
 		listQuery
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,
 		createMemberPicker,
@@ -30,17 +30,21 @@
 
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { LEAD_FILTER_FIELDS, type LeadUrlFilters } from '../filter-fields';
+	import {
+		LEAD_FILTER_FIELDS,
+		LEAD_URL_ACCEPT,
+		LEAD_URL_FILTERS,
+		type LeadUrlFilters
+	} from '../filter-fields';
 	import { leadBookHandover } from '../handover/config';
+	import { leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,
 		bookIdOf,
 		leadListParams,
 		leadRow,
-		leadViews,
 		offersOwnerFilter,
-		validHandoverId,
 		type LeadView
 	} from '../view-models';
 	import LeadDetail from './LeadDetail.svelte';
@@ -57,28 +61,10 @@
 		credit?: Snippet<[string]>;
 	} = $props();
 
-	const filters = createUrlFilters<LeadUrlFilters>(
-		{
-			stage: { type: 'string', label: 'Stage' },
-			temperature: { type: 'string', label: 'Temperature' },
-			source: { type: 'string', label: 'Source' },
-			handover: { type: 'string', label: 'Handover' }
-		},
-		{
-			accept: {
-				...filterAccept(LEAD_FILTER_FIELDS),
-				handover: (value) => validHandoverId(value) !== undefined
-			}
-		}
-	);
+	const filters = createUrlFilters<LeadUrlFilters>(LEAD_URL_FILTERS, { accept: LEAD_URL_ACCEPT });
 
 	const me = $derived(session.principal?.membershipId ?? '');
-	const offered = $derived(
-		leadViews({
-			readUnassigned: session.canAny(P.crmLeadsReadUnassigned),
-			readTeamOrAll: session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll)
-		})
-	);
+	const offered = $derived(leadViewsFor(session.canAny));
 	const views = $derived(
 		offered.map((v) => ({
 			href: resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view: v.id }),

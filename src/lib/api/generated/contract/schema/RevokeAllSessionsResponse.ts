@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const RevokeAllSessionsResponse = /*#__PURE__*/ z
-	.object({ revoked_count: z.number().int() })
+	.object({ revoked_count: /*#__PURE__*/ z.number().int() })
 	.passthrough();

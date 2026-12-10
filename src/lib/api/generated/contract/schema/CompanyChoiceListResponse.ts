@@ -9,7 +9,7 @@ import { CompanyOptionDto } from './CompanyOptionDto';
 
 export const CompanyChoiceListResponse = /*#__PURE__*/ z
 	.object({
-		companies: z.array(CompanyOptionDto),
-		expires_at: z.string().datetime({ offset: true })
+		companies: /*#__PURE__*/ z.array(CompanyOptionDto),
+		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

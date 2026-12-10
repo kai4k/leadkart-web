@@ -7,6 +7,6 @@
 import { z } from 'zod';
 
 export const PlatformResetPasswordRequest = /*#__PURE__*/ z
-	.object({ membership_ids: z.array(z.string().uuid()) })
+	.object({ membership_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()) })
 	.partial()
 	.passthrough();

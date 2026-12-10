@@ -9,17 +9,17 @@ import { MissingFieldGap } from './MissingFieldGap';
 
 export const PurchaseSupplierRow = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		name: z.string(),
-		kind: z.string(),
-		gstin: z.string().optional(),
-		state_code: z.string(),
-		phone: z.string().optional(),
-		payment_terms_days: z.number().int().optional(),
-		msme_category: z.string().optional(),
-		missing_fields: z.array(MissingFieldGap),
-		incomplete: z.boolean(),
-		is_active: z.boolean(),
-		created_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string(),
+		kind: /*#__PURE__*/ z.string(),
+		gstin: /*#__PURE__*/ z.string().optional(),
+		state_code: /*#__PURE__*/ z.string(),
+		phone: /*#__PURE__*/ z.string().optional(),
+		payment_terms_days: /*#__PURE__*/ z.number().int().optional(),
+		msme_category: /*#__PURE__*/ z.string().optional(),
+		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap),
+		incomplete: /*#__PURE__*/ z.boolean(),
+		is_active: /*#__PURE__*/ z.boolean(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();
