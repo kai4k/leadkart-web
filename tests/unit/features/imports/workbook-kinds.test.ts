@@ -1,0 +1,281 @@
+/**
+ * The workbook kinds (`imports/workbook/`): one keyed table of the v1 sheets, checked against Go's own layout at the
+ * commit pinned in SOURCE.json (skipped with a notice without a Go checkout) and against the generated contract's row
+ * schemas; and the one builder that makes an import kind of each entry.
+ */
+import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+vi.mock('#lib/features/imports/api.ts', () => ({ sendLandingChunk: vi.fn() }));
+import SOURCE from '#lib/api/generated/SOURCE.json';
+import { BulkImportBatchRow } from '#lib/api/generated/contract/schema/BulkImportBatchRow.ts';
+import { BulkImportCustomerRow } from '#lib/api/generated/contract/schema/BulkImportCustomerRow.ts';
+import { BulkImportOpeningBillRow } from '#lib/api/generated/contract/schema/BulkImportOpeningBillRow.ts';
+import { BulkImportProductRow } from '#lib/api/generated/contract/schema/BulkImportProductRow.ts';
+import { BulkImportSupplierRow } from '#lib/api/generated/contract/schema/BulkImportSupplierRow.ts';
+import { sendLandingChunk } from '#lib/features/imports/api.ts';
+import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
+import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import {
+	INFO_HEADERS,
+	LINK_ORDER,
+	WORKBOOK_SHEETS,
+	sheetHeaders,
+	type WorkbookKindKey
+} from '#lib/features/imports/workbook/sheets.ts';
+
+const KINDS = Object.keys(WORKBOOK_SHEETS) as WorkbookKindKey[];
+const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
+const LAYOUT = 'cmd/import-workbook/workbook/layout.go';
+
+type GoColumn = { header: string; member: string; type: string; choices: string[] };
+type GoSheet = { sheet: string; kind: string; columns: GoColumn[] };
+
+/** Go's `V1()` at the pinned commit, read from its source: each sheet and its member columns, or null. */
+function goLayout(): GoSheet[] | null {
+	if (!existsSync(join(goDir, '.git'))) return null;
+	const r = spawnSync('git', ['-C', goDir, 'show', `${SOURCE.commit}:${LAYOUT}`], {
+		encoding: 'utf8',
+		shell: false
+	});
+	if (r.status !== 0) throw new Error(`cannot read ${LAYOUT} at ${SOURCE.commit}: ${r.stderr}`);
+	const body = r.stdout.slice(r.stdout.indexOf('func V1()'));
+	const column =
+		/(text|money|whole|date|choice)\("([^"]+)", "([^"]+)"((?:, "[^"]+")*)\)|Column\{Name: "([^"]+)", Member: "([^"]+)", Type: (\w+)\}/g;
+	return body
+		.split(/\bsheet\(/)
+		.slice(1)
+		.map((block) => {
+			const [, sheet, kind] = /^"([^"]+)", "([^"]+)"/.exec(block)!;
+			const columns: GoColumn[] = [
+				{ header: 'Source key', member: 'source_key', type: 'text', choices: [] }
+			];
+			for (const m of block.matchAll(column)) {
+				if (m[1])
+					columns.push({
+						header: m[2]!,
+						member: m[3]!,
+						type: m[1],
+						choices: [...(m[4] ?? '').matchAll(/"([^"]+)"/g)].map((c) => c[1]!)
+					});
+				else columns.push({ header: m[5]!, member: m[6]!, type: m[7]!.toLowerCase(), choices: [] });
+			}
+			return { sheet, kind, columns };
+		});
+}
+
+describe('WORKBOOK_SHEETS', () => {
+	const go = goLayout();
+	if (go === null) console.warn(`[workbook-kinds.test] Go parity skipped: no checkout at ${goDir}`);
+
+	it.skipIf(go === null)(
+		"is Go's v1 layout at the pinned commit, sheet by sheet, in link order",
+		() => {
+			expect(go!.map((s) => s.kind)).toEqual([...LINK_ORDER]);
+			for (const s of go!) {
+				const ours = WORKBOOK_SHEETS[s.kind as WorkbookKindKey];
+				expect(ours.sheet, s.kind).toBe(s.sheet);
+				expect(
+					ours.columns.map((c) => ({
+						header: c.header,
+						member: c.member,
+						type: c.type,
+						choices: c.type === 'choice' ? [...(c.choices ?? [])] : []
+					})),
+					s.kind
+				).toEqual(s.columns);
+			}
+		}
+	);
+
+	it("fills exactly the contract's row members", () => {
+		const shapes = {
+			suppliers: BulkImportSupplierRow,
+			products: BulkImportProductRow,
+			batches: BulkImportBatchRow,
+			customer_accounts: BulkImportCustomerRow,
+			opening_bills: BulkImportOpeningBillRow
+		};
+		for (const kind of KINDS)
+			expect(
+				WORKBOOK_SHEETS[kind].columns.map((c) => c.member),
+				kind
+			).toEqual(Object.keys(shapes[kind].shape));
+	});
+
+	it('requires what Go refuses a row without, and nothing else', () => {
+		const required = (kind: WorkbookKindKey) =>
+			WORKBOOK_SHEETS[kind].columns.filter((c) => c.required).map((c) => c.member);
+		expect(required('suppliers')).toEqual(['source_key', 'name']);
+		expect(required('products')).toEqual(['source_key', 'name']);
+		expect(required('batches')).toEqual(['source_key', 'product_key', 'batch_number']);
+		expect(required('customer_accounts')).toEqual(['source_key', 'name']);
+		// a bill number only for a Bill: Go judges each row
+		expect(required('opening_bills')).toEqual([
+			'source_key',
+			'party_kind',
+			'party_key',
+			'bill_date',
+			'open_amount'
+		]);
+	});
+});
+
+const rowOf = (index: number, row: WorkbookRow, verdict: RowVerdict = { state: 'unchecked' }) =>
+	({ index, source: [], values: row, row, verdict, excluded: false }) as DraftRow<WorkbookRow>;
+const noMatch = () => undefined;
+
+describe('workbookImportKind', () => {
+	beforeEach(() => vi.mocked(sendLandingChunk).mockReset());
+
+	it.each(KINDS)('%s: one field per column, the v1 header its label and first alias', (key) => {
+		const kind = workbookImportKind(key);
+		const sheet = WORKBOOK_SHEETS[key];
+		expect(kind.key).toBe(key);
+		expect(kind.fields.map((f) => f.key)).toEqual(sheet.columns.map((c) => c.member));
+		for (const [i, field] of kind.fields.entries()) {
+			expect(field.label).toBe(sheet.columns[i]!.header);
+			expect(field.aliases[0]).toBe(sheet.columns[i]!.header);
+			expect(field.required).toBe(sheet.columns[i]!.required === true);
+		}
+		expect(kind.template.headers).toEqual(sheetHeaders(sheet));
+		expect(kind.cells).toBe('values');
+		expect(kind.perRow?.inbox).toBe(sheet.inbox);
+		expect(kind.perRow?.labels).toEqual(sheet.labels);
+		expect(kind.perRow?.keyOf({ source_key: 'K1', name: 'x' })).toBe('K1');
+	});
+
+	it('edits an email column as an address', () => {
+		const email = workbookImportKind('suppliers').fields.find((f) => f.key === 'email');
+		expect(email?.editor).toBe('email');
+	});
+
+	it('maps a fixed list as a value set, and nothing else', () => {
+		expect(workbookImportKind('suppliers').valueSets.map((s) => [s.key, s.column])).toEqual([
+			['kind', 'kind'],
+			['status', 'status']
+		]);
+		expect(workbookImportKind('products').valueSets.map((s) => s.key)).toEqual(['status']);
+		expect(workbookImportKind('batches').valueSets).toEqual([]);
+		expect(workbookImportKind('opening_bills').valueSets.map((s) => s.key)).toEqual([
+			'party_kind',
+			'entry'
+		]);
+		const [kind] = workbookImportKind('suppliers').valueSets;
+		expect(kind!.required).toBe(false);
+		expect(kind!.target.kind === 'options' && kind!.target.options()).toEqual(
+			['Manufacturer', 'Supplier', 'Packing', 'Other'].map((v) => ({ value: v, label: v }))
+		);
+	});
+
+	describe('recognise', () => {
+		const kind = workbookImportKind('batches');
+		const headers = sheetHeaders(WORKBOOK_SHEETS.batches);
+
+		it('takes a v1 sheet by its exact headers, in any order, with the information columns', () => {
+			const found = [...INFO_HEADERS, ...[...headers].reverse()];
+			const columns = kind.recognise(found);
+			expect(columns).not.toBeNull();
+			for (const [field, at] of Object.entries(columns!)) {
+				const column = WORKBOOK_SHEETS.batches.columns.find((c) => c.member === field)!;
+				expect(found[at]).toBe(column.header);
+			}
+		});
+
+		it('takes a sheet without its optional columns', () => {
+			expect(kind.recognise(['Source key', 'Product key', 'Batch number'])).toEqual({
+				source_key: 0,
+				product_key: 1,
+				batch_number: 2
+			});
+		});
+
+		it('leaves the columns to the person when a required column is missing, or a header is not v1', () => {
+			expect(kind.recognise(['Source key', 'Batch number'])).toBeNull();
+			expect(kind.recognise([...headers, 'Rack'])).toBeNull();
+			expect(kind.recognise(headers.map((h) => h.toUpperCase()))).toBeNull();
+		});
+	});
+
+	describe('toRow', () => {
+		it('sends each member as text, trimmed, and leaves an empty cell out', () => {
+			const kind = workbookImportKind('suppliers');
+			expect(
+				kind.toRow({ source_key: ' S1 ', name: 'Zenlabs', city: '', pincode: '134113' }, noMatch)
+			).toEqual({ source_key: 'S1', name: 'Zenlabs', pincode: '134113' });
+		});
+
+		it('undoes what Excel and a typist add, as the CLI does: money, yes/no, a month, a date-time', () => {
+			const products = workbookImportKind('products');
+			expect(
+				products.toRow({ default_sale_rate: '₹ 1,24,500.50', own_brand: 'TRUE' }, noMatch)
+			).toEqual({ default_sale_rate: '124500.50', own_brand: 'yes' });
+			expect(products.toRow({ own_brand: 'No' }, noMatch)).toEqual({ own_brand: 'no' });
+			expect(products.toRow({ own_brand: 'FALSE' }, noMatch)).toEqual({ own_brand: 'no' });
+			const batches = workbookImportKind('batches');
+			expect(
+				batches.toRow(
+					{ expiry: '2027-04-30', manufacture_date: '2025-05-10T00:00:00Z', mrp: '₹30' },
+					noMatch
+				)
+			).toEqual({ expiry: '2027-04', manufacture_date: '2025-05-10', mrp: '30' });
+			// anything else is Go's to judge
+			expect(batches.toRow({ expiry: 'Apr 2027', opening_stock: '1,200' }, noMatch)).toEqual({
+				expiry: 'Apr 2027',
+				opening_stock: '1,200'
+			});
+		});
+
+		it('sends a fixed list value as matched, else as written (Go decides)', () => {
+			const kind = workbookImportKind('opening_bills');
+			const match = (set: string, value: string) =>
+				set === 'party_kind' && value === 'Cust' ? 'Customer' : undefined;
+			expect(kind.toRow({ party_kind: 'Cust', entry: 'Debit note' }, match)).toEqual({
+				party_kind: 'Customer',
+				entry: 'Debit note'
+			});
+		});
+	});
+
+	it('sends rows in file order, one at a time', () => {
+		const kind = workbookImportKind('suppliers');
+		const rows = [rowOf(0, { source_key: 'A' }), rowOf(1, { source_key: 'B' })];
+		const { order, groupOf } = kind.order(rows);
+		expect(order).toEqual([0, 1]);
+		expect(groupOf(rows[0]!)).toBeUndefined();
+		expect(kind.context(rows[1]!, new Set([0]), new Set([1]), rows)).toBe(rows[1]!.row);
+		expect(kind.localChecks(rows).size).toBe(0);
+	});
+
+	it('rechecks an edited row with the rows of its key and every row held as a repeat', () => {
+		const kind = workbookImportKind('suppliers');
+		const repeat: RowVerdict = { state: 'fix', errors: { '': ['duplicate_in_workbook'] } };
+		const rows = [
+			rowOf(0, { source_key: 'A' }),
+			rowOf(1, { source_key: 'B' }),
+			rowOf(2, { source_key: 'A' }, repeat),
+			rowOf(3, { source_key: 'C' }, repeat),
+			rowOf(4, { source_key: 'D' })
+		];
+		expect(kind.recheckSet(0, rows)).toEqual([0, 2, 3]);
+		expect(kind.recheckSet(4, rows)).toEqual([4, 2, 3]);
+	});
+
+	it("sends a chunk to the kind's bulk endpoint", async () => {
+		vi.mocked(sendLandingChunk).mockResolvedValue({ refused: false, results: [] });
+		const body = {
+			dry_run: true,
+			import_id: 'i',
+			file_name: 'f.xlsx',
+			last_chunk: true,
+			rows: [{ source_key: 'C1', name: 'Sharma Medicals' }]
+		};
+		await workbookImportKind('customer_accounts').send(body, 'cmd-1');
+		expect(sendLandingChunk).toHaveBeenCalledWith(
+			'/v1/orders/customer-accounts/bulk',
+			body,
+			'cmd-1'
+		);
+	});
+});

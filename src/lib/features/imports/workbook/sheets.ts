@@ -1,0 +1,527 @@
+/**
+ * The LeadKart import workbook v1 (Go's `cmd/import-workbook/workbook/layout.go`, prose twin `docs/import/workbook-v1.md`)
+ * as the web reads it: per kind, its sheet's columns (the exact header, the row member it fills, how its cell is read,
+ * the choices of a fixed list) and what the web adds (other header names a file may use, the kind's names, its bulk
+ * endpoint, its Import inbox, the names of the fields Go's notes and gaps call by a name no column has, the template's
+ * example rows). The one keyed table every workbook kind is built from (`kind.ts`): a kind's own import page reads one
+ * entry, a whole workbook reads them all in `LINK_ORDER`. Pure data: `scripts/imports/build-templates.mjs` reads it too.
+ *
+ * `required` follows Go only: what Go refuses a row without (the source key, the sheet's name column, a batch's product
+ * key, an opening bill's party, date and open amount). Nothing is required because a source lacks it.
+ */
+import type { LandingPath } from '../api.ts';
+
+/** How a cell is read (Go's `workbook.Type`): Go parses every value; the web only undoes Excel's formatting. */
+export type CellType = 'text' | 'money' | 'whole' | 'date' | 'month' | 'yesno' | 'choice';
+
+/** One column of a sheet: its exact v1 header and the row member it fills. */
+export interface SheetColumn {
+	header: string;
+	member: string;
+	type: CellType;
+	required?: boolean;
+	/** The fixed list a column's values map onto: a choice column's, as the workbook lists them (Go compares loosely). */
+	choices?: readonly string[];
+	/** Other names a file may give the column (a MARG or Tally export's); the v1 header always matches. */
+	aliases?: readonly string[];
+	/** An address: Review edits it as one. */
+	email?: boolean;
+}
+
+/** The workbook kinds (Go's `bulkimport.Kind` less `users`). */
+export type WorkbookKindKey =
+	'suppliers' | 'products' | 'batches' | 'customer_accounts' | 'opening_bills';
+
+export interface WorkbookSheet {
+	/** The sheet's name in a v1 workbook. */
+	sheet: string;
+	/** "Import {title}"; `noun` names one row's record. */
+	title: string;
+	noun: string;
+	path: LandingPath;
+	/** The owning app's Import inbox, where Go holds the rows still to fix. */
+	inbox: string;
+	columns: readonly SheetColumn[];
+	/** Go's names for fields no column carries (a note's or a gap's), as the person reads them. */
+	labels: Readonly<Record<string, string>>;
+	template: { file: string; example: readonly Readonly<Record<string, string>>[] };
+}
+
+/** The information columns every v1 sheet ends with: read, never sent. */
+export const INFO_HEADERS = ['Notes', 'Filled from'] as const;
+
+/** The order a workbook lands its sheets in: a key only names a record of an earlier sheet. */
+export const LINK_ORDER = [
+	'suppliers',
+	'products',
+	'batches',
+	'customer_accounts',
+	'opening_bills'
+] as const satisfies readonly WorkbookKindKey[];
+
+const sourceKey = (...aliases: string[]): SheetColumn => ({
+	header: 'Source key',
+	member: 'source_key',
+	type: 'text',
+	required: true,
+	aliases: ['Key', ...aliases]
+});
+
+const GSTIN: SheetColumn = {
+	header: 'GSTIN',
+	member: 'gstin',
+	type: 'text',
+	aliases: ['GST number', 'GST no', 'GSTIN no']
+};
+const PAN: SheetColumn = { header: 'PAN', member: 'pan', type: 'text', aliases: ['PAN no'] };
+const CITY: SheetColumn = { header: 'City', member: 'city', type: 'text', aliases: ['Town'] };
+const PIN: SheetColumn = {
+	header: 'PIN',
+	member: 'pincode',
+	type: 'text',
+	aliases: ['Pincode', 'PIN code', 'Postal code']
+};
+const STATE: SheetColumn = { header: 'State', member: 'state', type: 'text' };
+const MOBILE: SheetColumn = {
+	header: 'Mobile',
+	member: 'phone',
+	type: 'text',
+	aliases: ['Phone', 'Mobile no', 'Contact no']
+};
+const EMAIL: SheetColumn = {
+	header: 'Email',
+	member: 'email',
+	type: 'text',
+	aliases: ['E-mail', 'Email address'],
+	email: true
+};
+
+export const WORKBOOK_SHEETS = {
+	suppliers: {
+		sheet: 'Suppliers',
+		title: 'suppliers',
+		noun: 'supplier',
+		path: '/v1/purchase/suppliers/bulk',
+		inbox: '/purchase/import-inbox',
+		columns: [
+			sourceKey('Supplier code', 'Party code', 'Code'),
+			{
+				header: 'Name',
+				member: 'name',
+				type: 'text',
+				required: true,
+				aliases: ['Supplier name', 'Party name', 'Supplier']
+			},
+			{
+				header: 'Kind',
+				member: 'kind',
+				type: 'choice',
+				choices: ['Manufacturer', 'Supplier', 'Packing', 'Other'],
+				aliases: ['Supplier kind', 'Type']
+			},
+			{ header: 'Address 1', member: 'address_1', type: 'text', aliases: ['Address'] },
+			{ header: 'Address 2', member: 'address_2', type: 'text' },
+			{ header: 'Address 3', member: 'address_3', type: 'text' },
+			CITY,
+			PIN,
+			STATE,
+			GSTIN,
+			PAN,
+			{
+				header: 'Drug licence',
+				member: 'drug_licence',
+				type: 'text',
+				aliases: ['DL no', 'Drug license', 'Drug licence no']
+			},
+			{
+				header: 'Manufacturing licence',
+				member: 'mfg_licence',
+				type: 'text',
+				aliases: ['Mfg licence', 'Manufacturing license']
+			},
+			MOBILE,
+			EMAIL,
+			{
+				header: 'Payment terms (days)',
+				member: 'payment_terms_days',
+				type: 'whole',
+				aliases: ['Payment terms', 'Credit days']
+			},
+			{ header: 'Status', member: 'status', type: 'choice', choices: ['Active', 'Inactive'] }
+		],
+		labels: {},
+		template: {
+			file: '/import-templates/suppliers.xlsx',
+			example: [
+				{
+					source_key: 'S001',
+					name: 'Zenlabs Ethica Ltd',
+					kind: 'Manufacturer',
+					address_1: 'Plot 12, Industrial Area Phase 2',
+					city: 'Panchkula',
+					pincode: '134113',
+					state: 'Haryana',
+					gstin: '06AABCZ1234F1Z5',
+					pan: 'AABCZ1234F',
+					drug_licence: 'HR-PKL-2021-0458',
+					mfg_licence: 'MB/21/1093',
+					phone: '9876543210',
+					email: 'orders@zenlabs.example.com',
+					payment_terms_days: '45',
+					status: 'Active'
+				},
+				{
+					source_key: 'S002',
+					name: 'Shree Packaging Co',
+					kind: 'Packing',
+					city: 'Ahmedabad',
+					state: 'Gujarat',
+					phone: '9824012345',
+					payment_terms_days: '30',
+					status: 'Active'
+				}
+			]
+		}
+	},
+	products: {
+		sheet: 'Products',
+		title: 'medicines',
+		noun: 'medicine',
+		path: '/v1/inventory/products/bulk',
+		inbox: '/inventory/import-inbox',
+		columns: [
+			sourceKey('Item code', 'Product code', 'Code'),
+			{
+				header: 'Name',
+				member: 'name',
+				type: 'text',
+				required: true,
+				aliases: ['Product name', 'Item name', 'Product', 'Item']
+			},
+			{ header: 'SKU', member: 'sku', type: 'text' },
+			{ header: 'Packing', member: 'pack_size', type: 'text', aliases: ['Pack', 'Pack size'] },
+			{ header: 'Dosage form', member: 'dosage_form', type: 'text', aliases: ['Form'] },
+			{ header: 'HSN', member: 'hsn_code', type: 'text', aliases: ['HSN code', 'HSN/SAC'] },
+			{
+				header: 'GST %',
+				member: 'gst_percent',
+				type: 'text',
+				aliases: ['GST', 'GST rate', 'Tax %']
+			},
+			{ header: 'Own brand', member: 'own_brand', type: 'yesno' },
+			// text in the workbook, a fixed list in Go: matched as one
+			{ header: 'Status', member: 'status', type: 'text', choices: ['Active', 'Inactive'] },
+			{ header: 'Category', member: 'category', type: 'text', aliases: ['Product category'] },
+			{
+				header: 'Salt / composition',
+				member: 'composition',
+				type: 'text',
+				aliases: ['Composition', 'Salt', 'Generic name']
+			},
+			{ header: 'Drug schedule', member: 'drug_schedule', type: 'text', aliases: ['Schedule'] },
+			{
+				header: 'Sale rate (₹)',
+				member: 'default_sale_rate',
+				type: 'money',
+				aliases: ['Sale rate', 'Rate', 'PTR']
+			},
+			{
+				header: 'Contract manufacturer',
+				member: 'manufacturer',
+				type: 'text',
+				aliases: ['Manufacturer']
+			},
+			{ header: 'Contract manufacturer key', member: 'manufacturer_key', type: 'text' }
+		],
+		labels: { gst_rate: 'GST %' },
+		template: {
+			file: '/import-templates/medicines.xlsx',
+			example: [
+				{
+					source_key: 'P001',
+					name: 'Paracetamol 650 mg tablet',
+					sku: 'PCM650',
+					pack_size: '10 x 15',
+					dosage_form: 'Tablet',
+					hsn_code: '30049099',
+					gst_percent: '12',
+					own_brand: 'Yes',
+					status: 'Active',
+					category: 'Analgesic',
+					composition: 'Paracetamol 650 mg',
+					drug_schedule: 'H',
+					default_sale_rate: '24.50',
+					manufacturer: 'Zenlabs Ethica Ltd',
+					manufacturer_key: 'S001'
+				},
+				{
+					source_key: 'P002',
+					name: 'Cefixime 200 mg tablet',
+					pack_size: '10 x 10',
+					dosage_form: 'Tablet',
+					hsn_code: '30042019',
+					gst_percent: '12',
+					own_brand: 'No',
+					status: 'Active',
+					composition: 'Cefixime 200 mg',
+					drug_schedule: 'H',
+					default_sale_rate: '96.00'
+				}
+			]
+		}
+	},
+	batches: {
+		sheet: 'Batches',
+		title: 'batches',
+		noun: 'batch',
+		path: '/v1/inventory/batches/bulk',
+		inbox: '/inventory/import-inbox',
+		columns: [
+			sourceKey('Batch code'),
+			{
+				header: 'Product key',
+				member: 'product_key',
+				type: 'text',
+				required: true,
+				aliases: ['Item code', 'Product code']
+			},
+			{
+				header: 'Batch number',
+				member: 'batch_number',
+				type: 'text',
+				required: true,
+				aliases: ['Batch', 'Batch no']
+			},
+			{ header: 'Expiry (YYYY-MM)', member: 'expiry', type: 'month', aliases: ['Expiry', 'Exp'] },
+			{
+				header: 'Mfg date',
+				member: 'manufacture_date',
+				type: 'date',
+				aliases: ['Manufacturing date', 'Mfg']
+			},
+			{ header: 'MRP (₹)', member: 'mrp', type: 'money', aliases: ['MRP'] },
+			{
+				header: 'Purchase rate (₹)',
+				member: 'purchase_price',
+				type: 'money',
+				aliases: ['Purchase rate', 'Purchase price', 'Cost']
+			},
+			{
+				header: 'Opening stock',
+				member: 'opening_stock',
+				type: 'whole',
+				aliases: ['Opening qty', 'Stock', 'Quantity']
+			},
+			{ header: 'Manufacturer', member: 'manufacturer_name', type: 'text' },
+			{ header: 'Manufacturer key', member: 'manufacturer_key', type: 'text' },
+			{
+				header: 'Manufacturing licence',
+				member: 'manufacturing_licence_number',
+				type: 'text',
+				aliases: ['Mfg licence']
+			}
+		],
+		labels: { expiry_date: 'Expiry' },
+		template: {
+			file: '/import-templates/batches.xlsx',
+			example: [
+				{
+					source_key: 'B001',
+					product_key: 'P001',
+					batch_number: 'PCM2405A',
+					expiry: '2027-04',
+					manufacture_date: '2025-05-10',
+					mrp: '30.00',
+					purchase_price: '18.40',
+					opening_stock: '1200',
+					manufacturer_name: 'Zenlabs Ethica Ltd',
+					manufacturer_key: 'S001',
+					manufacturing_licence_number: 'MB/21/1093'
+				},
+				{
+					source_key: 'B002',
+					product_key: 'P002',
+					batch_number: 'CFX2411',
+					expiry: '2026-10',
+					mrp: '118.00',
+					purchase_price: '71.25',
+					opening_stock: '300'
+				}
+			]
+		}
+	},
+	customer_accounts: {
+		sheet: 'Customers',
+		title: 'customers',
+		noun: 'customer',
+		path: '/v1/orders/customer-accounts/bulk',
+		inbox: '/payments/import-inbox',
+		columns: [
+			sourceKey('Customer code', 'Party code', 'Code'),
+			{
+				header: 'Name',
+				member: 'name',
+				type: 'text',
+				required: true,
+				aliases: ['Customer name', 'Party name', 'Firm name']
+			},
+			{
+				header: 'Contact name',
+				member: 'contact_person',
+				type: 'text',
+				aliases: ['Contact person', 'Contact']
+			},
+			{ header: 'Address 1', member: 'address_line1', type: 'text', aliases: ['Address'] },
+			{ header: 'Address 2', member: 'address_line2', type: 'text' },
+			CITY,
+			{ header: 'District', member: 'district', type: 'text' },
+			PIN,
+			STATE,
+			GSTIN,
+			PAN,
+			{
+				header: 'Drug licence numbers',
+				member: 'drug_licence_numbers',
+				type: 'text',
+				aliases: ['Drug licence', 'DL no', 'Drug license']
+			},
+			MOBILE,
+			EMAIL,
+			{
+				header: 'Credit limit (₹)',
+				member: 'credit_limit',
+				type: 'money',
+				aliases: ['Credit limit']
+			},
+			{
+				header: 'Terms (days)',
+				member: 'terms_days',
+				type: 'whole',
+				aliases: ['Credit days', 'Payment terms']
+			},
+			{ header: 'Business type', member: 'business_type', type: 'text', aliases: ['Party type'] },
+			{ header: 'Medicine system', member: 'medicine_system', type: 'text' }
+		],
+		labels: { address: 'Address', state_code: 'State' },
+		template: {
+			file: '/import-templates/customers.xlsx',
+			example: [
+				{
+					source_key: 'C001',
+					name: 'Sharma Medicals',
+					contact_person: 'Rakesh Sharma',
+					address_line1: 'Shop 4, Gandhi Market',
+					city: 'Indore',
+					district: 'Indore',
+					pincode: '452001',
+					state: 'Madhya Pradesh',
+					gstin: '23ABCPS1234K1Z2',
+					drug_licence_numbers: '20B/IND/1234, 21B/IND/1234',
+					phone: '9893012345',
+					credit_limit: '50000',
+					terms_days: '30',
+					business_type: 'Retailer',
+					medicine_system: 'Allopathy'
+				},
+				{
+					source_key: 'C002',
+					name: 'City Care Hospital',
+					city: 'Bhopal',
+					state: 'Madhya Pradesh',
+					phone: '9755098765',
+					email: 'purchase@citycare.example.com',
+					business_type: 'Hospital'
+				}
+			]
+		}
+	},
+	opening_bills: {
+		sheet: 'Open bills',
+		title: 'open bills',
+		noun: 'open bill',
+		path: '/v1/orders/opening-bills/bulk',
+		inbox: '/payments/import-inbox',
+		columns: [
+			sourceKey('Bill code'),
+			{
+				header: 'Party kind',
+				member: 'party_kind',
+				type: 'choice',
+				required: true,
+				choices: ['Customer', 'Supplier']
+			},
+			{
+				header: 'Party key',
+				member: 'party_key',
+				type: 'text',
+				required: true,
+				aliases: ['Party code', 'Customer code', 'Supplier code']
+			},
+			{ header: 'Entry', member: 'entry', type: 'choice', choices: ['Bill', 'Opening difference'] },
+			{
+				header: 'Bill number',
+				member: 'bill_number',
+				type: 'text',
+				aliases: ['Bill no', 'Invoice no']
+			},
+			{
+				header: 'Bill date',
+				member: 'bill_date',
+				type: 'date',
+				required: true,
+				aliases: ['Invoice date', 'Date']
+			},
+			{ header: 'Due date', member: 'due_date', type: 'date' },
+			{
+				header: 'Bill amount (₹)',
+				member: 'bill_amount',
+				type: 'money',
+				aliases: ['Bill amount', 'Invoice amount']
+			},
+			{
+				header: 'Open amount (₹)',
+				member: 'open_amount',
+				type: 'money',
+				required: true,
+				aliases: ['Open amount', 'Balance', 'Outstanding', 'Pending amount']
+			}
+		],
+		labels: {},
+		template: {
+			file: '/import-templates/open-bills.xlsx',
+			example: [
+				{
+					source_key: 'OB001',
+					party_kind: 'Customer',
+					party_key: 'C001',
+					entry: 'Bill',
+					bill_number: 'INV/24-25/0912',
+					bill_date: '2025-02-14',
+					due_date: '2025-03-16',
+					bill_amount: '18450.00',
+					open_amount: '6450.00'
+				},
+				{
+					source_key: 'OB002',
+					party_kind: 'Supplier',
+					party_key: 'S001',
+					entry: 'Opening difference',
+					bill_date: '2025-03-31',
+					open_amount: '1250.00'
+				}
+			]
+		}
+	}
+} as const satisfies Record<WorkbookKindKey, WorkbookSheet>;
+
+/** A sheet's header row as a template writes it: its columns' headers, in order (never the information columns). */
+export function sheetHeaders(sheet: WorkbookSheet): string[] {
+	return sheet.columns.map((column) => column.header);
+}
+
+/** A template's example row as cells under `sheetHeaders`: an absent member is an empty cell. */
+export function exampleCells(sheet: WorkbookSheet): string[][] {
+	return sheet.template.example.map((row) =>
+		sheet.columns.map((column) => row[column.member] ?? '')
+	);
+}
