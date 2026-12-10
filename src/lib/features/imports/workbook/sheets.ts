@@ -237,7 +237,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 			},
 			{ header: 'Contract manufacturer key', member: 'manufacturer_key', type: 'text' }
 		],
-		labels: { gst_rate: 'GST %' },
+		labels: {},
 		template: {
 			file: '/import-templates/medicines.xlsx',
 			example: [
@@ -331,7 +331,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 				aliases: ['Mfg licence']
 			}
 		],
-		labels: { expiry_date: 'Expiry' },
+		labels: {},
 		template: {
 			file: '/import-templates/batches.xlsx',
 			example: [

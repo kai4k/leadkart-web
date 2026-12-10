@@ -128,7 +128,13 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 			cellOf: Object.fromEntries(
 				sheet.columns.flatMap((c) => (c.field ? [[c.field, c.member] as const] : []))
 			),
-			labels: sheet.labels
+			// a Go field a column carries is named as the column, without its format hint (Expiry (YYYY-MM): Expiry)
+			labels: {
+				...sheet.labels,
+				...Object.fromEntries(
+					columns.flatMap((c) => (c.field ? [[c.field, c.header.replace(/ \([^)]*\)$/, '')]] : []))
+				)
+			}
 		}
 	};
 }

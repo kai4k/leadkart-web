@@ -236,6 +236,10 @@ describe("parseWorkbook, cells read as values (the workbook kinds: the CLI's rea
 			process.env.TZ = zone;
 			dated.on = true;
 			try {
+				// the zone is live in this worker (a pool that ignores TZ would make the case vacuous): a UTC midnight is
+				// the day before in New York
+				const local = new Date(Date.UTC(2025, 11, 31)).getDate();
+				expect(local).toBe(zone === 'America/New_York' ? 30 : 31);
 				expect(rowOf(formatted([{ v: 46022, z: 'dd/mm/yyyy' }]))).toEqual(['2025-12-31']);
 			} finally {
 				dated.on = false;

@@ -172,7 +172,10 @@ describe('workbookImportKind', () => {
 		expect(kind.cells).toBe('values');
 		expect(kind.perRow?.inbox).toBe(WORKBOOK_PAGES[key].inbox);
 		expect(kind.perRow?.completeYourData).toBe(COMPLETE_YOUR_DATA);
-		expect(kind.perRow?.labels).toEqual(sheet.labels);
+		// a Go field a column carries is named once, on the column: `labels` holds only fields no column carries
+		for (const column of sheet.columns.filter((c) => c.field))
+			expect(Object.keys(sheet.labels)).not.toContain(column.field);
+		expect(kind.perRow?.labels).toMatchObject(sheet.labels);
 		for (const column of sheet.columns.filter((c) => c.field))
 			expect(kind.perRow?.cellOf[column.field!]).toBe(column.member);
 		expect(kind.perRow?.keyOf({ source_key: 'K1', name: 'x' })).toBe('K1');
@@ -182,6 +185,9 @@ describe('workbookImportKind', () => {
 		expect(workbookImportKind('products').perRow?.cellOf).toEqual({ gst_rate: 'gst_percent' });
 		expect(workbookImportKind('batches').perRow?.cellOf).toEqual({ expiry_date: 'expiry' });
 		expect(workbookImportKind('suppliers').perRow?.cellOf).toEqual({});
+		// named as its column, without the column's format hint
+		expect(workbookImportKind('products').perRow?.labels.gst_rate).toBe('GST %');
+		expect(workbookImportKind('batches').perRow?.labels.expiry_date).toBe('Expiry');
 	});
 
 	it('edits an email column as an address', () => {

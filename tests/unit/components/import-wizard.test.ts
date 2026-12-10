@@ -210,6 +210,11 @@ describe('ImportWizard', () => {
 		expect(text()).toContain('Full name appears twice: choose its column');
 		const said = document.getElementById(name.getAttribute('aria-describedby')!.split(' ')[0]!);
 		expect(said?.textContent).toBe('Full name appears twice: choose its column');
+
+		// a chosen column answers the question
+		select(name, '1');
+		flushSync();
+		expect(text()).not.toContain('appears twice');
 	});
 
 	it('Approve is disabled until at least one row is ready, and names the count', async () => {

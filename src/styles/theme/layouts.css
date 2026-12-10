@@ -626,9 +626,9 @@
 	}
 }
 /* The one region of a one-sheet page that takes the room the sheet leaves and scrolls inside itself (the import
-   Review's table): a size container whose table may grow to its whole height. Below the floor, and on a phone (the
-   region is only in a `phone-natural` sheet), the sheet is natural, so the region is too: no size containment, and
-   the table keeps its own cap (`--data-table-max-height`). */
+   Review's table): a size container whose table may grow to its whole height. Below the floor, and on a phone in a
+   `phone-natural` sheet, the sheet is natural, so the region is too: no size containment, and the table keeps its
+   own cap (`--data-table-max-height`). A list app's region keeps filling a phone screen. */
 [data-fit-fill] {
 	flex: 1 1 0;
 	min-block-size: 0;
@@ -640,6 +640,8 @@
 		container-type: normal;
 		--data-table-max-height: var(--data-table-natural-max);
 	}
+}
+[data-app-fit='phone-natural'] [data-fit-fill] {
 	@variant phone {
 		flex: none;
 		container-type: normal;
