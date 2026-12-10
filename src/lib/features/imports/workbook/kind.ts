@@ -8,12 +8,11 @@
  * every row by its source key, so a repeat of an earlier key is Go's to flag (`duplicate_in_workbook`).
  */
 import { sendLandingChunk } from '../api.ts';
+import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueSet } from '../types.ts';
 import {
 	INFO_HEADERS,
 	WORKBOOK_SHEETS,
-	exampleCells,
-	sheetHeaders,
 	type CellType,
 	type SheetColumn,
 	type WorkbookKindKey
@@ -88,11 +87,7 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 		valueSets: columns.flatMap((column) =>
 			column.choices ? [valueSetOf(column, column.choices)] : []
 		),
-		template: {
-			file: sheet.template.file,
-			headers: sheetHeaders(sheet),
-			example: exampleCells(sheet)
-		},
+		template: TEMPLATES[key],
 		cells: 'values',
 
 		// the CLI's rule: exact headers; here every header must be v1's too (any other column goes to Columns, so the

@@ -3,6 +3,11 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { read, utils } from 'xlsx';
 import { TEMPLATES } from '#lib/features/imports/templates.ts';
+import {
+	WORKBOOK_SHEETS,
+	exampleCells,
+	sheetHeaders
+} from '#lib/features/imports/workbook/sheets.ts';
 import { isPrecached } from '../../../../src/service-worker/precache-filter.ts';
 
 describe('TEMPLATES', () => {
@@ -15,6 +20,17 @@ describe('TEMPLATES', () => {
 			'Reports to (email)'
 		]);
 	});
+
+	it.each(Object.entries(WORKBOOK_SHEETS))(
+		'%s: the template is the v1 sheet: its headers, its example rows',
+		(key, sheet) => {
+			const template = TEMPLATES[key as keyof typeof WORKBOOK_SHEETS];
+			expect(template.file).toBe(sheet.template.file);
+			expect(template.headers).toEqual(sheetHeaders(sheet));
+			expect(template.example).toEqual(exampleCells(sheet));
+			expect(template.example.length).toBeGreaterThan(0);
+		}
+	);
 
 	it.each(Object.entries(TEMPLATES))(
 		'%s: every example row fills every column; the file is fetched on an import view only',

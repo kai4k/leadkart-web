@@ -169,6 +169,11 @@ describe('the filtered static list, compared with an independently written expec
 		// robots.txt is for crawlers, never for the offline shell; an import template is fetched on its import view only
 		expect(statics.filter((f) => !isPrecached(f))).toEqual([
 			'android-chrome-512x512.png',
+			'import-templates/batches.xlsx',
+			'import-templates/customers.xlsx',
+			'import-templates/medicines.xlsx',
+			'import-templates/open-bills.xlsx',
+			'import-templates/suppliers.xlsx',
 			'import-templates/team.xlsx',
 			'maskable-512x512.png',
 			'mstile-150x150.png',
