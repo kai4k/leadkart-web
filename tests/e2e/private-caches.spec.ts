@@ -1,6 +1,9 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { ACME } from './helpers/enter-scope';
+import { mintScopeCookie } from './helpers/scope-cookie';
+import { appOrigin } from './helpers/worker-ports';
 
 /**
  * The service worker stores public build output and static images only. Signed-in HTML pages and
@@ -20,6 +23,10 @@ async function allCachedPaths(page: Page): Promise<string[]> {
 	});
 }
 
+/** A cached path that is a page or its data, not build output or a static file. */
+const isPageOrData = (path: string) =>
+	path.endsWith('__data.json') || (!path.startsWith('/_app/') && !/\.[a-z0-9]+$/i.test(path));
+
 /** Sign in, let the worker take control, then browse a list page that makes API calls. */
 async function browse(page: Page): Promise<void> {
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: ['crm.leads.view'] });
@@ -36,6 +43,8 @@ async function browse(page: Page): Promise<void> {
 	// The list's first page comes in the document (the page's load reads it on the server through the BFF,
 	// src/lib/api/first-screen.ts): the worker sees that HTML; the /api spec below calls the list itself.
 	await page.goto('/leads');
+	// the page the app actually serves for it (the open view), the one the worker must not store
+	await expect(page).toHaveURL(/\/leads\/all$/);
 	await expect(page.locator('#main-content')).toBeVisible();
 	await expect
 		.poll(async () => (await listMockCalls()).some((c) => c.path === '/api/v1/crm/leads'))
@@ -54,10 +63,9 @@ test.describe('what the service worker stores', () => {
 		await browse(page);
 		await page.goto('/home');
 		await expect(page.locator('#main-content')).toBeVisible();
+		// only build output and static files: no page path at all, whatever the app served
 		const everything = await allCachedPaths(page);
-		expect(
-			everything.filter((p) => p === '/leads' || p === '/home' || p.endsWith('__data.json'))
-		).toEqual([]);
+		expect(everything.filter(isPageOrData)).toEqual([]);
 	});
 
 	test('no /api response is ever written to any cache', async ({ page }) => {
@@ -66,5 +74,86 @@ test.describe('what the service worker stores', () => {
 		expect(await page.evaluate(() => navigator.serviceWorker.controller !== null)).toBe(true);
 		await page.evaluate(() => window.specFetch('/api/v1/crm/leads').then((r) => r.text()));
 		expect((await allCachedPaths(page)).filter((p) => p.startsWith('/api'))).toEqual([]);
+	});
+});
+
+/**
+ * Every page whose first screen the server reads carries that tenant's data inlined in its HTML: none may be stored by
+ * anything between the BFF and the person (a proxy, the browser's cache, the worker). The answer says so itself.
+ */
+const TENANT_PAGES = [
+	'/home',
+	'/leads/all',
+	'/approvals/queue/permissions',
+	'/approvals/mine/discounts',
+	'/approvals/queue/email-changes',
+	'/settings/users',
+	'/settings/users/hierarchy',
+	'/settings/roles',
+	'/settings/tenant/activity',
+	'/settings/tenant/bank-accounts',
+	'/settings/tenant/rules',
+	'/settings/account/activity',
+	'/settings/account/sessions'
+];
+const OPERATOR_PAGES = ['/operator/tenants', '/operator/audit', '/operator/email-change-requests'];
+const SCOPE_PAGES = [
+	'/operator/scope/members',
+	'/operator/scope/roles',
+	'/operator/scope/activity',
+	'/operator/scope/settings'
+];
+
+test.describe('a server-rendered first screen is never stored', () => {
+	// the header is the subject, not the pages' reads: whatever they ask of Go may go unanswered
+	test.use({ allowUnregistered: true });
+
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test("every company page answers 'private, no-store'", async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: ['tenant.admin'] });
+		for (const path of TENANT_PAGES) {
+			const response = await page.request.get(path, { maxRedirects: 0 });
+			expect(response.status(), path).toBe(200);
+			expect(response.headers()['cache-control'], path).toBe('private, no-store');
+		}
+	});
+
+	test("every operator page answers 'private, no-store'", async ({ page }) => {
+		await signInAsTier(page, {
+			tier: 'platform-super',
+			permissions: ['platform.tenants.view', 'platform.tenants.manage', 'platform.audit.view'],
+			is_super_user: true
+		});
+		for (const path of OPERATOR_PAGES) {
+			const response = await page.request.get(path, { maxRedirects: 0 });
+			expect(response.status(), path).toBe(200);
+			expect(response.headers()['cache-control'], path).toBe('private, no-store');
+		}
+		// and inside a company (the scope cookie planted with the page away, as another tab would)
+		await page.goto('about:blank');
+		await page.context().addCookies([
+			{
+				name: 'lk_op_tenant',
+				value: mintScopeCookie(
+					{ id: ACME.id, slug: ACME.slug, display_name: ACME.display_name },
+					600
+				),
+				url: appOrigin()
+			}
+		]);
+		await registerMock({
+			method: 'GET',
+			path: `/api/v1/tenants/${ACME.id}`,
+			status: 200,
+			body: ACME
+		});
+		for (const path of SCOPE_PAGES) {
+			const response = await page.request.get(path, { maxRedirects: 0 });
+			expect(response.status(), path).toBe(200);
+			expect(response.headers()['cache-control'], path).toBe('private, no-store');
+		}
 	});
 });
