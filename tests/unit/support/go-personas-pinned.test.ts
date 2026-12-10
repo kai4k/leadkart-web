@@ -60,11 +60,16 @@ function permissionPaths(src: string): Map<string, string> {
 	const stack: string[] = [];
 	for (const raw of src.slice(start + 2, end).split('\n')) {
 		const line = raw.trim();
-		// a group written on one line: `Credit: ordersCreditPermissions{Manage: "…", Override: "…"},`
-		const inline = /^(\w+):\s+\w+\{(.+)\},?$/.exec(line);
-		if (inline) {
-			for (const m of inline[2]!.matchAll(/(\w+):\s*"([^"]+)"/g))
-				out.set([...stack, inline[1]!, m[1]!].join('.'), m[2]!);
+		// a group written on one line: `Credit: ordersCreditPermissions{Manage: "…", Override: "…"},`, or a group of
+		// one group: `Home: homePermissions{DataCompleteness: homeDataCompletenessPermissions{View: "…"}},`
+		const nested = /^(\w+):\s+\w+\{(\w+):\s+\w+\{([^{}]+)\}\},?$/.exec(line);
+		const inline = nested ? null : /^(\w+):\s+\w+\{(.+)\},?$/.exec(line);
+		const group = nested
+			? { path: [nested[1]!, nested[2]!], body: nested[3]! }
+			: inline && { path: [inline[1]!], body: inline[2]! };
+		if (group) {
+			for (const m of group.body.matchAll(/(\w+):\s*"([^"]+)"/g))
+				out.set([...stack, ...group.path, m[1]!].join('.'), m[2]!);
 			continue;
 		}
 		const open = /^(\w+): \w+\{$/.exec(line);
