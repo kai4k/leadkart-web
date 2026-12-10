@@ -47,9 +47,9 @@
 				<Select
 					label={field.label}
 					required={field.required}
-					hint={repeated[field.key] &&
-						columnOf(field.key) === NONE &&
-						`${repeated[field.key]} appears twice: choose its column`}
+					hint={repeated[field.key] && columnOf(field.key) === NONE
+						? `${repeated[field.key]} appears twice: choose its column`
+						: undefined}
 					{options}
 					bind:value={() => columnOf(field.key), (value) => setColumn(field.key, value)}
 				/>
