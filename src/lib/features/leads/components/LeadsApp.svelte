@@ -266,11 +266,13 @@
 	{/if}
 </div>
 
-<!-- the book's handover dialog is fetched when first opened: its code stays out of the list's first load -->
+<!-- the book's handover dialog is fetched once the page is idle on a book (so the first open does not wait): its code
+     stays out of the list's first load -->
 {#if bookId}
 	<LazyComponent
 		load={loadBookHandover}
 		when={assigningBook}
+		preload
 		onerror={() => (assigningBook = false)}
 		props={{
 			open: assigningBook,

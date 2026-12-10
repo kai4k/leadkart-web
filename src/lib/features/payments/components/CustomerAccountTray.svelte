@@ -3,8 +3,8 @@
 	 * A customer's credit position as a status tray: how much they owe against their limit, how much of it is overdue and
 	 * whether the confirm gate would hold their next order. Calm and quiet when they are in good standing; the tray is
 	 * tinted (and says so in words) only when they are over the limit, overdue or on hold. A person who holds
-	 * `orders.credit.manage` can change the terms, limit and hold from here. The sheet is fetched when first opened, so
-	 * its form stays out of the lead's first load.
+	 * `orders.credit.manage` can change the terms, limit and hold from here. The sheet is fetched once the page is idle (so the
+	 * first open does not wait on it), and not with the lead's first load.
 	 */
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
@@ -54,6 +54,7 @@
 		<LazyComponent
 			load={() => import('./CustomerAccountSheet.svelte')}
 			when={editing}
+			preload
 			onerror={() => (editing = false)}
 			props={{
 				account: a,

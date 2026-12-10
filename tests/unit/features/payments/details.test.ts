@@ -307,6 +307,16 @@ describe('an invoice that is owed', () => {
 			expect(button('Change credit')).toBeUndefined();
 		});
 
+		it("asks for the credit sheet's chunk once the page is idle, and shows nothing until it is opened", () => {
+			const idle = vi.fn();
+			vi.stubGlobal('requestIdleCallback', idle);
+			held.account = fakeCustomerAccount({ state: 'ok', customer_name: 'Sharma Medicos' });
+			render(DueDetail);
+			expect(idle).toHaveBeenCalledTimes(1);
+			expect(text()).not.toContain('Credit for Sharma Medicos');
+			vi.unstubAllGlobals();
+		});
+
 		it('shows nothing until the account is read', () => {
 			held.account = undefined;
 			render(DueDetail);
