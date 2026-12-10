@@ -9,11 +9,16 @@ import {
 	BOOK_READ_COPY,
 	bookNotes,
 	doneLinks,
+	doneNote,
 	refusalText,
 	resultFileName,
 	reviewSheets,
+	reviewSummary,
 	runSheets
 } from '#lib/features/imports/book/view-models.ts';
+import { ChunkTooLargeError } from '#lib/features/imports/chunks.ts';
+import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 const sheet = (extra: Partial<BookSheet> = {}): BookSheet => ({
 	key: 'suppliers',
@@ -53,6 +58,9 @@ describe('book view-models', () => {
 		expect(refusalText({ version: '2' })).toBe(
 			'This is a version 2 workbook. This importer reads version 1.'
 		);
+		expect(refusalText('no_sheets')).toBe(
+			'This workbook has no LeadKart sheet. Each sheet keeps its name from the template: Suppliers, Products, Batches, Customers, Open bills.'
+		);
 		expect(BOOK_READ_COPY.not_xlsx).toBe(
 			'This is not an .xlsx workbook. Save it as .xlsx and try again.'
 		);
@@ -90,6 +98,21 @@ describe('book view-models', () => {
 		]);
 	});
 
+	it('Review says how many sheets will be sent, of the sheets read', () => {
+		expect(
+			reviewSummary('company.xlsx', [
+				sheet(),
+				sheet({ key: 'products', denied: true }),
+				sheet({ key: 'batches', refused: 'x' }),
+				sheet({ key: 'customer_accounts', rows: [] })
+			])
+		).toEqual({ line: 'company.xlsx: 1 of 4 sheets to import, in link order.', sending: 1 });
+		expect(reviewSummary('a.xlsx', [sheet({ denied: true })])).toEqual({
+			line: 'a.xlsx: 0 of 1 sheet to import, in link order.',
+			sending: 0
+		});
+	});
+
 	it("lists the workbook's own notes; a sheet's are on its row", () => {
 		expect(
 			bookNotes({ sheets: [sheet()], warnings: ['sheet "Lists" is not a v1 sheet: ignored'] })
@@ -119,6 +142,32 @@ describe('book view-models', () => {
 			'Waiting'
 		]);
 		expect(rows[2]).toMatchObject({ created: 5, incomplete: 1, alreadyThere: 2, toFix: 3 });
+	});
+
+	it('a commit that fails part-way says the rows before it landed, and how to go on', () => {
+		const landed = fake(BulkLandedRow, { index: 0, state: 'created' });
+		const [row] = runSheets(
+			[run({ state: 'failed', failure: 'x', outcomes: [landed, undefined] })],
+			(error) => `described ${String(error)}`
+		);
+		expect(row?.status).toBe(
+			'Failed: described x. The rows before it were imported: import the workbook again to go on (they show as already there).'
+		);
+	});
+
+	it('a row too big for one request names its row in the sheet', () => {
+		const [row] = runSheets(
+			[run({ state: 'failed', failure: new ChunkTooLargeError(1, 1_200_000, 1) })],
+			() => 'never'
+		);
+		expect(row?.status).toBe('Failed: row 3 is over the 9,60,000 bytes one request may carry');
+	});
+
+	it('Done says a failed sheet stopped only the sheets that link to it', () => {
+		const note =
+			'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.';
+		expect(doneNote([run({ state: 'failed' }), run({ state: 'done' })])).toBe(note);
+		expect(doneNote([run({ state: 'done' })])).toBeUndefined();
 	});
 
 	it("Done links each app's Import inbox that holds rows to fix, and Complete your data", () => {

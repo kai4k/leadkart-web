@@ -11,7 +11,7 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { Book } from '../book/book.ts';
-	import { bookNotes, reviewSheets, type ReviewSheet } from '../book/view-models.ts';
+	import { bookNotes, reviewSheets, reviewSummary, type ReviewSheet } from '../book/view-models.ts';
 
 	type Props = {
 		book: Book;
@@ -23,9 +23,7 @@
 
 	const sheets = $derived(reviewSheets(book.sheets));
 	const notes = $derived(bookNotes(book));
-	const sending = $derived(
-		book.sheets.filter((s) => !s.refused && !s.denied && s.rows.length > 0).length
-	);
+	const summary = $derived(reviewSummary(fileName, book.sheets));
 
 	const columns: DataTableColumn<ReviewSheet>[] = [
 		{ id: 'sheet', header: 'Sheet', accessor: (row) => row.name, class: 'whitespace-nowrap' },
@@ -50,8 +48,7 @@
 <div class="flex min-h-0 flex-1 flex-col gap-(--space-fit-sm)">
 	<div class="shrink-0">
 		<p class="body-sm text-muted-foreground">
-			{fileName}: {formatCount(sending)} of {formatCount(sheets.length)}
-			{sheets.length === 1 ? 'sheet' : 'sheets'} to import, in link order.
+			{summary.line}
 		</p>
 		{#each notes as note, i (i)}
 			<p class="body-sm text-muted-foreground">{note}</p>
@@ -73,6 +70,6 @@
 
 	<ActionFooter>
 		<Button variant="ghost" onclick={onBack}>Choose another file</Button>
-		<Button disabled={sending === 0} onclick={onImport}>Import</Button>
+		<Button disabled={summary.sending === 0} onclick={onImport}>Import</Button>
 	</ActionFooter>
 </div>

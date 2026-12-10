@@ -12,7 +12,7 @@
 	import { Alert, Button, Progress } from '#lib/components/ui/index.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { BookRun } from '../book/book-run.svelte.ts';
-	import { doneLinks, runSheets, type RunSheet } from '../book/view-models.ts';
+	import { doneLinks, doneNote, runSheets, type RunSheet } from '../book/view-models.ts';
 
 	type Props = {
 		run: BookRun;
@@ -21,11 +21,14 @@
 		onRestart: () => void;
 		/** The result workbook is being written. */
 		writing: boolean;
+		/** The last try to write the result workbook failed. */
+		writeFailed: boolean;
 	};
-	let { run, onRetry, onDownload, onRestart, writing }: Props = $props();
+	let { run, onRetry, onDownload, onRestart, writing, writeFailed }: Props = $props();
 
 	const rows = $derived(runSheets(run.sheets, describeError));
 	const links = $derived(run.state === 'done' ? doneLinks(run.sheets) : []);
+	const note = $derived(run.state === 'done' ? doneNote(run.sheets) : undefined);
 	const count = (key: 'created' | 'incomplete' | 'alreadyThere' | 'toFix') => (row: RunSheet) =>
 		formatCount(row[key]);
 
@@ -52,6 +55,13 @@
 	{:else if run.state === 'offline'}
 		<Alert variant="tray" tone="warning" class="shrink-0">
 			Connection lost while importing: {describeError(run.failure)}
+		</Alert>
+	{:else if note}
+		<p class="body-sm text-muted-foreground shrink-0">{note}</p>
+	{/if}
+	{#if writeFailed}
+		<Alert variant="tray" tone="warning" class="shrink-0">
+			The result could not be written. Try again.
 		</Alert>
 	{/if}
 

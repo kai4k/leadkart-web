@@ -31,7 +31,7 @@ const VERSION = 'Workbook version';
 const CUT_OVER = 'Cut-over date';
 
 /** Why a workbook is refused whole: no Read me, no version on it, or another version. */
-export type BookRefusal = 'no_read_me' | 'no_version' | { version: string };
+export type BookRefusal = 'no_read_me' | 'no_version' | 'no_sheets' | { version: string };
 
 /** One row of a sheet: its number in the sheet, every column's value by header, the row sent, its warnings. */
 export interface BookRow {
@@ -180,5 +180,6 @@ export function readBook(
 		const found = raw.sheets.find((sheet) => sheet.name === WORKBOOK_SHEETS[key].sheet);
 		return found ? [sheetOf(key, found, !may(key))] : [];
 	});
+	if (sheets.length === 0) return { refused: 'no_sheets' };
 	return { sheets, warnings };
 }

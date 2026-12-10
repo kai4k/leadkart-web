@@ -4,11 +4,13 @@
  * Pure: a failure is put in words by the caller's `describe` (the API's error copy is not a view-model's import).
  */
 import { formatCount } from '#lib/utils/format.ts';
+import { ChunkTooLargeError, MAX_CHUNK_BYTES } from '../chunks.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '../workbook/pages.ts';
 import { WORKBOOK_SHEETS, type WorkbookKindKey } from '../workbook/sheets.ts';
-import type { Book, BookRefusal, BookSheet } from './book.ts';
+import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
 import type { SheetRun, SheetRunState } from './book-run.svelte.ts';
 import type { BookReadFailure, ResultSheet } from './raw.ts';
+import { sendable } from './links.ts';
 import { resultSheets } from './result.ts';
 
 /** Why a file gave no workbook, as Upload says it. */
@@ -23,6 +25,8 @@ export function refusalText(refusal: BookRefusal): string {
 		return 'This is not a LeadKart workbook: it has no "Read me" sheet.';
 	if (refusal === 'no_version')
 		return 'The Read me names no workbook version. This importer reads version 1.';
+	if (refusal === 'no_sheets')
+		return `This workbook has no LeadKart sheet. Each sheet keeps its name from the template: ${BOOK_SHEETS.join(', ')}.`;
 	return `This is a version ${refusal.version} workbook. This importer reads version 1.`;
 }
 
@@ -63,6 +67,17 @@ export function reviewSheets(sheets: readonly BookSheet[]): ReviewSheet[] {
 	}));
 }
 
+/** Review's line above the table, and how many sheets Import sends (none: nothing to import). */
+export function reviewSummary(
+	fileName: string,
+	sheets: readonly BookSheet[]
+): { line: string; sending: number } {
+	const of = sheets.length;
+	const sending = sheets.filter(sendable).length;
+	const line = `${fileName}: ${formatCount(sending)} of ${formatCount(of)} ${of === 1 ? 'sheet' : 'sheets'} to import, in link order.`;
+	return { line, sending };
+}
+
 /** The workbook's own notes, as Review lists them (a sheet that is not v1, a cut-over date that does not read). */
 export function bookNotes(book: Book): string[] {
 	return book.warnings.map((note) => note.replace(/^./, (first) => first.toUpperCase()));
@@ -84,6 +99,21 @@ const chunksText = ({ chunks, of }: SheetRun['sent']) =>
 /** How a failure reads; the caller passes the API's `describeError`. */
 export type Describe = (error: unknown) => string;
 
+/**
+ * Why a sheet failed: a row too big for any request names its row (the CLI's words); a commit that failed part-way
+ * says its earlier chunks landed and how to go on (a re-run answers them already there, as the CLI says).
+ */
+function failedText(run: SheetRun, describe: Describe): string {
+	if (run.failure instanceof ChunkTooLargeError) {
+		const row = run.sheet.rows[run.failure.index]?.number ?? run.failure.index + 2;
+		return `Failed: row ${formatCount(row)} is over the ${formatCount(MAX_CHUNK_BYTES)} bytes one request may carry`;
+	}
+	const text = `Failed: ${describe(run.failure)}`;
+	return run.outcomes.some((o) => o !== undefined)
+		? `${text}. The rows before it were imported: import the workbook again to go on (they show as already there).`
+		: text;
+}
+
 /** Where a sheet stands, in words. */
 const STATUS: Record<SheetRunState, (run: SheetRun, describe: Describe) => string> = {
 	waiting: () => 'Waiting',
@@ -92,7 +122,7 @@ const STATUS: Record<SheetRunState, (run: SheetRun, describe: Describe) => strin
 	checking: (run) => `Checking: ${chunksText(run.sent)}`,
 	importing: (run) => `Importing: ${chunksText(run.sent)}`,
 	done: () => 'Imported',
-	failed: (run, describe) => `Failed: ${describe(run.failure)}`,
+	failed: failedText,
 	stopped: (run) => `Not imported: ${run.stoppedBy ?? 'a sheet it links to'} was not imported`,
 	skipped: (run) => notSent(run.sheet) ?? 'Not imported'
 };
@@ -107,6 +137,13 @@ export function runSheets(runs: readonly SheetRun[], describe: Describe): RunShe
 		...run.counts,
 		status: statusOf(run, describe)
 	}));
+}
+
+/** Done's line when a sheet failed: unlike the CLI, which stops the whole run, the run stopped only its dependents. */
+export function doneNote(runs: readonly SheetRun[]): string | undefined {
+	return runs.some((run) => run.state === 'failed')
+		? 'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.'
+		: undefined;
 }
 
 const APP_NAMES = { purchase: 'Purchase', stock: 'Stock', payments: 'Payments' } as const;

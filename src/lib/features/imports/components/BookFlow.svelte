@@ -37,6 +37,7 @@
 
 	let file = $state<File | null>(null);
 	let writing = $state(false);
+	let writeFailed = $state(false);
 	const current = $derived(STEPS.findIndex((step) => step.key === flow.step));
 
 	function pick(next: File | null): void {
@@ -46,8 +47,12 @@
 
 	async function download(): Promise<void> {
 		writing = true;
+		writeFailed = false;
 		try {
 			saveFile(await flow.result(), resultFileName(flow.fileName));
+		} catch {
+			// the worker could not write it: the run's answers stay, so Download tries again
+			writeFailed = true;
 		} finally {
 			writing = false;
 		}
@@ -82,6 +87,7 @@
 		<BookRunStep
 			run={flow.run}
 			{writing}
+			{writeFailed}
 			onRetry={() => void flow.retry()}
 			onDownload={() => void download()}
 			{onRestart}

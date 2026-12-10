@@ -28,8 +28,11 @@ vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 import { BookImport } from '#lib/features/imports/book-app.ts';
 import type { RawBook } from '#lib/features/imports/book/raw.ts';
 import { readBookFile, writeResultFile } from '#lib/features/imports/read-file.ts';
-import { landRows, type LandedRow } from '#lib/features/imports/workbook/api.ts';
+import { ConflictError } from '#lib/api/errors.ts';
+import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
+import { landRows } from '#lib/features/imports/workbook/api.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
+import { fake } from '../../support/fake/vitest.ts';
 import { until } from '../helpers/wait.ts';
 
 let target: HTMLElement;
@@ -146,11 +149,13 @@ describe('BookImport', () => {
 	it('Import lands each sheet, Done counts it and links the inbox; the result downloads', async () => {
 		vi.mocked(landRows).mockImplementation((_path, body) =>
 			Promise.resolve(
-				body.rows.map((r, index): LandedRow => ({
-					index,
-					source_key: (r as Record<string, string>).source_key ?? '',
-					state: (r as Record<string, string>).source_key === 'S2' ? 'to_fix' : 'created'
-				}))
+				body.rows.map((r, index) =>
+					fake(BulkLandedRow, {
+						index,
+						source_key: (r as Record<string, string>).source_key ?? '',
+						state: (r as Record<string, string>).source_key === 'S2' ? 'to_fix' : 'created'
+					})
+				)
 			)
 		);
 		render(['suppliers', 'customer_accounts']);
@@ -174,5 +179,40 @@ describe('BookImport', () => {
 		await press('Download the result');
 		await until(() => expect(saveFile).toHaveBeenCalledTimes(1));
 		expect(vi.mocked(saveFile).mock.calls[0]![1]).toBe('company-result.xlsx');
+	});
+
+	it('a sheet that fails: Done says the other sheets were imported', async () => {
+		vi.mocked(landRows).mockImplementation((path, body) =>
+			path === '/v1/purchase/suppliers/bulk'
+				? Promise.reject(new ConflictError())
+				: Promise.resolve(
+						body.rows.map((_r, index) => fake(BulkLandedRow, { index, state: 'created' }))
+					)
+		);
+		render(['suppliers', 'customer_accounts']);
+		await pick(RAW);
+		await press('Import');
+		await until(() => expect(text()).toContain('Download the result'));
+		expect(text()).toContain(
+			'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.'
+		);
+	});
+
+	it('a result that cannot be written says so, and Download stays to try again', async () => {
+		vi.mocked(landRows).mockImplementation((_path, body) =>
+			Promise.resolve(
+				body.rows.map((_r, index) => fake(BulkLandedRow, { index, state: 'created' }))
+			)
+		);
+		vi.mocked(writeResultFile).mockRejectedValueOnce(new Error('worker gone'));
+		render(['suppliers']);
+		await pick(RAW);
+		await press('Import');
+		await press('Download the result');
+		await until(() => expect(text()).toContain('The result could not be written. Try again.'));
+		expect(saveFile).not.toHaveBeenCalled();
+		await press('Download the result');
+		await until(() => expect(saveFile).toHaveBeenCalledTimes(1));
+		expect(text()).not.toContain('The result could not be written.');
 	});
 });

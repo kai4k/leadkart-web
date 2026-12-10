@@ -41,6 +41,12 @@ describe('readBook', () => {
 		expect(readBook(bookOf([], extra), all)).toEqual(refusal);
 	});
 
+	it('refuses a v1 workbook with no v1 sheet: there is nothing to review', () => {
+		expect(readBook(bookOf([], { sheetNames: ['Read me', 'Lists'] }), all)).toEqual({
+			refused: 'no_sheets'
+		});
+	});
+
 	it('takes the v1 sheets in link order and notes every other sheet, the Read me aside', () => {
 		const book = readBook(
 			{
