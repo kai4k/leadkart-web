@@ -29,8 +29,7 @@ export function tenantActivityList(
 	params: () => ActivityParams | undefined = () => undefined
 ): InfiniteList<ActivityDto> {
 	return createInfiniteList<ActivityDto>({
-		queryKey: () => tenantActivityRead(tenantId(), params()).queryKey,
-		queryFn: (ctx) => tenantActivityRead(tenantId(), params()).queryFn(ctx),
+		read: () => tenantActivityRead(tenantId(), params()),
 		enabled: () => Boolean(tenantId())
 	});
 }
@@ -47,9 +46,13 @@ export const tenantActivityRead = (
 });
 
 /** The caller's own feed. */
+/** The caller's own feed: its key and its page read (the list, and the first screen a load reads). */
+export const myActivityRead = (via?: LoadTransport) => ({
+	queryKey: activityKeys.me(),
+	queryFn: async ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		asPage(await api.listMyActivity({ cursor }, signal, via))
+});
+
 export function myActivityList(): InfiniteList<ActivityDto> {
-	return createInfiniteList<ActivityDto>({
-		queryKey: () => activityKeys.me(),
-		queryFn: async ({ cursor, signal }) => asPage(await api.listMyActivity({ cursor }, signal))
-	});
+	return createInfiniteList<ActivityDto>({ read: () => myActivityRead() });
 }

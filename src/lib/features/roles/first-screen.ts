@@ -3,14 +3,10 @@
  * names, the list pane's one page.
  */
 import { seedList, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
-import { readUrlFilters, type UrlFiltersSchema } from '#lib/hooks/index.ts';
+import { readUrlFilters } from '#lib/hooks/index.ts';
 import { rolesPageRead } from './queries';
 import { roleStatusOf } from './view-models';
-
-/** The URL's filter of the roles list: what `createUrlFilters` mirrors, and what the first screen reads. */
-export const ROLE_URL_FILTERS: UrlFiltersSchema<{ status: string | undefined }> = {
-	status: { type: 'string', label: 'Status' }
-};
+import { ROLE_URL_FILTERS } from './filter-fields';
 
 export function rolesFirstScreen({
 	url,

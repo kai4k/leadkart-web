@@ -6,7 +6,7 @@
 	 * `children`: a deep link per section, and links in a `<nav>` rather than the tabs pattern (WAI-ARIA). Page
 	 * headers inside a section are section titles, not the `<h1>` (`NestedPageHeaders`, in the SectionFrame).
 	 *
-	 * The trail is the area's crumbs, then the open section (the one matcher `isNavActive`): every area derives it
+	 * The trail is the area's crumbs, then the open section (the one matcher `isNavActiveAt`): every area derives it
 	 * here, never on its own.
 	 */
 	import type { ComponentProps, Snippet } from 'svelte';

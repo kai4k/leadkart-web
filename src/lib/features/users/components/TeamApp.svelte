@@ -41,7 +41,7 @@
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import { TEAM_URL_FILTERS } from '../first-screen';
+	import { TEAM_URL_FILTERS } from '../filter-fields';
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToLeaverIn, stuckIdsOf } from '../view-models-lifecycle';

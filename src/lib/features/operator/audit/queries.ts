@@ -18,8 +18,7 @@ export function platformAccessInfiniteQuery(
 	getFilters: () => PlatformAccessFilters = () => ({ tenant: null })
 ): InfiniteList<PlatformAccessDto> {
 	return createInfiniteList<PlatformAccessDto>({
-		queryKey: () => platformAccessRead(getFilters()).queryKey,
-		queryFn: (ctx) => platformAccessRead(getFilters()).queryFn(ctx)
+		read: () => platformAccessRead(getFilters())
 	});
 }
 

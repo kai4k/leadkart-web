@@ -53,8 +53,7 @@ export function permissionRequestsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<PermissionRequestDto> {
 	return createInfiniteList<PermissionRequestDto>({
-		queryKey: () => permissionRequestsRead(getRole()).queryKey,
-		queryFn: (ctx) => permissionRequestsRead(getRole()).queryFn(ctx),
+		read: () => permissionRequestsRead(getRole()),
 		enabled
 	});
 }

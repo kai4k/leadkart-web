@@ -65,6 +65,30 @@ export function urlFilterKeys(source: string): string[] {
 	return keys;
 }
 
+/** The constants declared as a URL filter schema (`NAME: UrlFiltersSchema<…> = {`): the ones the fence reads. */
+export function declaredSchemas(source: string): string[] {
+	return [
+		...source.matchAll(/\b([A-Za-z_$][\w$]*)\s*:\s*UrlFiltersSchema\s*<[^=]*>\s*=\s*\{/g)
+	].map((m) => m[1]!);
+}
+
+/**
+ * The schemas a `createUrlFilters(…)` or `readUrlFilters(…)` call names by a bare identifier: the fence reads each
+ * only through its declaration, so one it cannot find (an unannotated constant, a computed schema) is a hole.
+ */
+export function namedSchemaArgs(source: string): string[] {
+	// code only: a doc comment may show a call
+	const code = source
+		.split('\n')
+		.filter((line) => !/^\s*(\*|\/\*|\/\/)/.test(line))
+		.join('\n');
+	return [
+		...code.matchAll(
+			/(?<!function\s+)\b(?:create|read)UrlFilters\s*(?:<[^>(]*>)?\s*\(\s*([A-Za-z_$][\w$]*)\s*[,)]/g
+		)
+	].map((m) => m[1]!);
+}
+
 describe('no person, member, staff or company id in a route', () => {
 	const files = globSync('src/routes/**/*');
 
@@ -121,6 +145,33 @@ describe('no person, member, staff or company id in a route', () => {
 			manager: { type: 'string', label: 'Manager' }
 		};`;
 		expect(urlFilterKeys(sample)).toEqual(['status', 'manager']);
+	});
+
+	it('every schema a list names is one the fence can read (a typed constant): none escapes it', () => {
+		// the hook itself forwards its own parameter
+		const sources = globSync('src/**/*.{svelte,ts}')
+			.map((file) => ({ file: file.replaceAll('\\', '/'), source: readFileSync(file, 'utf8') }))
+			.filter(({ file }) => file !== 'src/lib/hooks/use-url-filters.svelte.ts');
+		const declared = new Set(sources.flatMap(({ source }) => declaredSchemas(source)));
+		const unresolved = sources.flatMap(({ file, source }) =>
+			namedSchemaArgs(source)
+				.filter((name) => !declared.has(name))
+				.map((name) => `${file}: ${name}`)
+		);
+		expect(unresolved).toEqual([]);
+	});
+
+	it('the fence finds an unannotated schema a list names', () => {
+		const sample = `const LOOSE = { member: { type: 'string', label: 'Member' } };
+			const f = createUrlFilters(LOOSE);
+			const g = readUrlFilters(TYPED, url.searchParams);
+			// readUrlFilters(COMMENTED, x)
+			export function createUrlFilters<T>(schema: UrlFiltersSchema<T>) {}`;
+		expect(namedSchemaArgs(sample)).toEqual(['LOOSE', 'TYPED']);
+		expect(declaredSchemas(sample)).toEqual([]);
+		expect(
+			declaredSchemas(`export const TYPED: UrlFiltersSchema<{ s: string | undefined }> = {`)
+		).toEqual(['TYPED']);
 	});
 
 	it('the fence sees a parameter directory', () => {

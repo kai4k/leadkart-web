@@ -5,7 +5,7 @@
 		memberNamesQuery
 	} from '#lib/features/users/index.ts';
 	import type { DayRange } from '#lib/utils/day-range.ts';
-	import { activityParams } from '../first-screen';
+	import { activityParams } from '../view-models';
 	import { tenantActivityList } from '../queries';
 	import ActivityFilters from './ActivityFilters.svelte';
 	import ActivityTimeline from './ActivityTimeline.svelte';

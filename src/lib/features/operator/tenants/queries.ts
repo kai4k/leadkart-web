@@ -59,8 +59,7 @@ export function companiesList(
 	getParams: () => CompaniesParams
 ): InfiniteList<TenantDto, api.TenantStatusCounts> {
 	return createInfiniteList<TenantDto, api.TenantStatusCounts>({
-		queryKey: () => companiesRead(getParams()).queryKey,
-		queryFn: (ctx) => companiesRead(getParams()).queryFn(ctx)
+		read: () => companiesRead(getParams())
 	});
 }
 type CompaniesParams = Pick<api.ListTenantsParams, 'status' | 'q'>;

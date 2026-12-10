@@ -33,8 +33,7 @@ export function approvalsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<Approval> {
 	return createInfiniteList<Approval>({
-		queryKey: () => approvalsRead(getBox(), getKind()).queryKey,
-		queryFn: (ctx) => approvalsRead(getBox(), getKind()).queryFn(ctx),
+		read: () => approvalsRead(getBox(), getKind()),
 		enabled
 	});
 }

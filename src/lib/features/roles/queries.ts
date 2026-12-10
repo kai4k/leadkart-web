@@ -75,8 +75,7 @@ export function rolesListQuery() {
  */
 export function rolesList(getStatus: () => RoleStatus): InfiniteList<RoleDto, RoleStatusCounts> {
 	return createInfiniteList<RoleDto, RoleStatusCounts>({
-		queryKey: () => rolesPageRead(getStatus()).queryKey,
-		queryFn: (ctx) => rolesPageRead(getStatus()).queryFn(ctx)
+		read: () => rolesPageRead(getStatus())
 	});
 }
 

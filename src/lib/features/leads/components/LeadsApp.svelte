@@ -37,7 +37,7 @@
 		type LeadUrlFilters
 	} from '../filter-fields';
 	import { leadBookHandover } from '../handover/config';
-	import { leadViewsFor } from '../first-screen';
+	import { leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,

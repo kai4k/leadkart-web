@@ -5,20 +5,13 @@
  */
 import { seedList, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
 import { readUrlFilters } from '#lib/hooks/index.ts';
-import { canAny, P, type Capabilities } from '#lib/features/auth/index.ts';
+import { canAny, type Capabilities } from '#lib/features/auth/index.ts';
 import { LEAD_URL_ACCEPT, LEAD_URL_FILTERS } from './filter-fields';
 import { leadsListRead } from './queries';
-import { leadListParams, leadViews, type LeadView } from './view-models';
+import { leadListParams, type LeadView } from './view-models';
+import { leadViewsFor } from './views';
 
 type Caps = Capabilities | null | undefined;
-
-/** The views a caller may read, by whether they hold any of some permissions (`session.canAny`, or the layout's). */
-export function leadViewsFor(holdsAny: (...permissions: string[]) => boolean) {
-	return leadViews({
-		readUnassigned: holdsAny(P.crmLeadsReadUnassigned),
-		readTeamOrAll: holdsAny(P.crmLeadsReadTeam, P.crmLeadsReadAll)
-	});
-}
 
 export function leadsFirstScreen({
 	data,

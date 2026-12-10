@@ -114,8 +114,7 @@ export function staffEmailChangeList(
 	getApprover: () => EmailChangeApprover | undefined = () => undefined
 ): InfiniteList<EmailChangeRequest> {
 	return createInfiniteList<EmailChangeRequest>({
-		queryKey: () => staffEmailChangesRead(getApprover()).queryKey,
-		queryFn: (ctx) => staffEmailChangesRead(getApprover()).queryFn(ctx),
+		read: () => staffEmailChangesRead(getApprover()),
 		enabled
 	});
 }

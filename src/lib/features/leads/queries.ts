@@ -56,8 +56,7 @@ export function leadsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<CrmLeadDto> {
 	return createInfiniteList<CrmLeadDto>({
-		queryKey: () => leadsListRead(getParams()).queryKey,
-		queryFn: (ctx) => leadsListRead(getParams()).queryFn(ctx),
+		read: () => leadsListRead(getParams()),
 		enabled
 	});
 }

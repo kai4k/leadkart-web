@@ -36,8 +36,7 @@ export function emailChangeList(
 	enabled: () => boolean = () => true
 ): InfiniteList<EmailChangeRequest> {
 	return createInfiniteList<EmailChangeRequest>({
-		queryKey: () => emailChangesRead(getRole()).queryKey,
-		queryFn: (ctx) => emailChangesRead(getRole()).queryFn(ctx),
+		read: () => emailChangesRead(getRole()),
 		enabled
 	});
 }

@@ -4,14 +4,10 @@
  * first load.
  */
 import { seedList, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
-import { readUrlFilters, type UrlFiltersSchema } from '#lib/hooks/index.ts';
+import { readUrlFilters } from '#lib/hooks/index.ts';
 import { companiesRead } from './queries';
 import { companyStatusOf } from './view-models';
-
-/** The URL's filter of the companies list: what `createUrlFilters` mirrors, and what the first screen reads. */
-export const COMPANY_URL_FILTERS: UrlFiltersSchema<{ status: string | undefined }> = {
-	status: { type: 'string', label: 'Status' }
-};
+import { COMPANY_URL_FILTERS } from './filter-fields';
 
 export function companiesFirstScreen({
 	url,

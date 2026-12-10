@@ -112,12 +112,11 @@ export function directorySearchQuery(
 const DIRECTORY_HITS = 20;
 
 /**
- * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
- * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
- * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
- * company's, on every first page): no read of their own.
+ * The Team list's read of one status and filters (Go's `status`, `reports_to`, `manager`, `role`): its key and its
+ * page read, for the list and for the first screen. Under `list(status)`, so one invalidation of `list()` re-reads it
+ * with the rest. The status chips' counts are its `meta` (the whole company's, on every first page): no read of their
+ * own.
  */
-/** The Team list's read of one status and filters: its key and its page read (the list, and the first screen). */
 export const membersRead = (
 	{ status, filters }: { status: UserStatusFilter; filters: UserFilters },
 	via?: LoadTransport
@@ -127,20 +126,22 @@ export const membersRead = (
 		api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters, via)
 });
 
+/**
+ * The members the Team list shows, keyset-paged, loaded a page at a time as the list scrolls. `getParams` is read
+ * reactively: another filter is another list.
+ */
 export function membersList(
 	getParams: () => { status: UserStatusFilter; filters: UserFilters }
 ): InfiniteList<UserDto, api.UserStatusCounts> {
 	return createInfiniteList<UserDto, api.UserStatusCounts>({
-		queryKey: () => membersRead(getParams()).queryKey,
-		queryFn: (ctx) => membersRead(getParams()).queryFn(ctx)
+		read: () => membersRead(getParams())
 	});
 }
 
 /**
- * The members still reporting to a leaver (`GET /users?manager=left`): the Team list's "Manager
+ * The members still reporting to a leaver (`GET /users?manager=left`): the read behind the Team list's "Manager
  * has left" flag and its "Move reports" counts. Go decides who has left.
  */
-/** Who still reports to a leaver (the read behind the "Manager left" flag). */
 export const leaverReportsRead = (via?: LoadTransport) => ({
 	queryKey: usersKeys.leaverReports(),
 	queryFn: ({ signal }: { signal: AbortSignal }) =>

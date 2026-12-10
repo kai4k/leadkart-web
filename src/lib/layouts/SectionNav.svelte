@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * SectionNav: the sub-views of a section (account settings, tenant settings, an app's views). Plain links
-	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActive`, so a child
+	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActiveAt`, so a child
 	 * path keeps its item). An item's `count` is a neutral number, never a colour. It never wraps, and a name is
 	 * never cut: the row scrolls inside its tray like the dock and the tab bar, with the same cue (a fade and an
 	 * arrow at each edge that has more, `createOverflowScroll`), and keeps the current item in view. The nav is a

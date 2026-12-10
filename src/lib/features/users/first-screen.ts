@@ -5,19 +5,12 @@
  * its two top levels: the members with no manager, and those whose manager has left.
  */
 import { seedList, seedQuery, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
-import { readUrlFilters, type UrlFiltersSchema } from '#lib/hooks/index.ts';
+import { readUrlFilters } from '#lib/hooks/index.ts';
 import { activeRolesRead } from '#lib/features/roles/index.ts';
 import { leaverReportsRead, membersRead } from './queries';
 import { orgLevelParams } from './view-models-hierarchy';
-import { teamListParams, type TeamUrlFilters } from './view-models-team';
-
-/** The URL's filters of the Team list: what `createUrlFilters` mirrors, and what the first screen reads. */
-export const TEAM_URL_FILTERS: UrlFiltersSchema<TeamUrlFilters> = {
-	status: { type: 'string', label: 'Status' },
-	line: { type: 'string', label: 'Reporting line' },
-	role: { type: 'string', label: 'Role' },
-	import: { type: 'string', label: 'Import' }
-};
+import { teamListParams } from './view-models-team';
+import { TEAM_URL_FILTERS } from './filter-fields';
 
 export function teamFirstScreen({
 	url,

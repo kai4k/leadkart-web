@@ -11,18 +11,9 @@ import {
 	type ActivityListResponse,
 	type AuditEventsResponse
 } from './schemas';
+import type { ActivityParams } from './types';
 
-export type ActivityParams = {
-	cursor?: string | null;
-	/** Go's `page_size`. */
-	pageSize?: number;
-	/** The company feed only: a membership id ("everything X did"; a member who left still has a trail). */
-	actor?: string;
-	/** The company feed only: events at or after this time (RFC 3339). */
-	from?: string;
-	/** The company feed only: events before this time (RFC 3339, exclusive). */
-	to?: string;
-};
+export type { ActivityParams };
 
 /** The page window (`cursor`, `page_size`) of a feed read. */
 function windowQuery(params: ActivityParams | undefined): QueryParams {
@@ -72,11 +63,13 @@ export async function listTenantActivity(
 /** GET /v1/auth/me/activity: the caller's own audit feed. */
 export async function listMyActivity(
 	params?: ActivityParams,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<ActivityListResponse> {
 	const page = await api.get('/v1/auth/me/activity', auditEventsResponseSchema, {
 		query: windowQuery(params),
-		signal
+		signal,
+		via
 	});
 	return toActivityPage(page);
 }
