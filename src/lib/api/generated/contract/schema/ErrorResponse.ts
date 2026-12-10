@@ -16,6 +16,7 @@ export const ErrorResponse = /*#__PURE__*/ z
 		error: /*#__PURE__*/ z.string(),
 		message: /*#__PURE__*/ z.string().optional(),
 		existing_lead_id: /*#__PURE__*/ z.string().uuid().optional(),
+		twin_row_id: /*#__PURE__*/ z.string().uuid().optional(),
 		holders: /*#__PURE__*/ z.number().int().gte(0).optional(),
 		holder_names: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).max(5).optional(),
 		attempts_left: /*#__PURE__*/ z.number().int().gte(0).optional(),
