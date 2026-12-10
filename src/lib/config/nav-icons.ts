@@ -64,7 +64,6 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	scopeProfile: Building2,
 	scopeMembers: Users,
 	scopeMembersImport: Users,
-	scopeImport: Building2,
 	scopeRoles: UserCog,
 	scopeActivity: Activity,
 	scopeSettings: Settings,

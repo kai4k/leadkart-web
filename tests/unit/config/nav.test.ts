@@ -344,9 +344,8 @@ describe('routeForPath', () => {
 			false
 		);
 	});
-	it("the company workbook import: under Settings with any kind's import permission, and in a company scope", () => {
+	it("the company workbook import: under Settings with any kind's import permission; an operator impersonates", () => {
 		expect(routeForPath('/settings/import')).toBe(NAV_ROUTES.companyImport);
-		expect(routeForPath('/operator/scope/import')).toBe(NAV_ROUTES.scopeImport);
 		expect(NAV_ROUTES.companyImport).toMatchObject({
 			context: 'own',
 			hidden: true,
@@ -355,19 +354,23 @@ describe('routeForPath', () => {
 				permissions: [P.purchaseSuppliersImport, P.inventoryCatalogImport, P.ordersCustomersImport]
 			}
 		});
-		expect(NAV_ROUTES.scopeImport).toMatchObject({
-			context: 'scope',
-			hidden: true,
-			access: { kind: 'any', permissions: [P.platformTenantsManage] }
+		// Go refuses every non-identity write under X-Tenant-Id: an operator imports while impersonating, not in a scope
+		expect(NAV_ROUTES).not.toHaveProperty('scopeImport');
+		// one source: the workbook page opens with any of the kinds' own import pages' permissions
+		expect(NAV_ROUTES.companyImport.access).toEqual({
+			kind: 'any',
+			permissions: [
+				NAV_ROUTES.purchaseImport,
+				NAV_ROUTES.inventoryImport,
+				NAV_ROUTES.paymentsImport
+			].flatMap((route) => (route.access.kind === 'any' ? route.access.permissions : []))
 		});
 		for (const permission of [P.purchaseSuppliersImport, P.ordersCustomersImport])
 			expect(canSee(persona({ grants: [permission] }), NAV_ROUTES.companyImport, false)).toBe(true);
 		expect(
 			canSee(persona({ grants: [P.purchaseSuppliersRead] }), NAV_ROUTES.companyImport, false)
 		).toBe(false);
-		// each page is its app's: Settings, and the company scope
 		expect(APPS.find((a) => a.key === 'settings')?.routes).toContain('companyImport');
-		expect(APPS.find((a) => a.key === 'companies')?.routes).toContain('scopeImport');
 	});
 	it.each([
 		[

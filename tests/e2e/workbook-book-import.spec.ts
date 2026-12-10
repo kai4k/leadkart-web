@@ -3,7 +3,6 @@ import { read, utils, write } from 'xlsx';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { ACME, enterAcme } from './helpers/enter-scope';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { fake } from '../support/fake/playwright';
@@ -353,22 +352,46 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		expect(await bulkCalls()).toEqual([]);
 	});
 
-	test("an operator in a company's scope: the page reads the workbook; no sheet is theirs to write", async ({
+	test('a member with some of the import permissions: the sheets they may not import are read, not sent', async ({
 		page
 	}) => {
-		await enterAcme(page, {}, 1280);
-		await page.goto('/operator/scope/import');
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['purchase.suppliers.import', 'orders.customers.import']
+		});
+		await registerMocks(ANSWERS());
+		await page.goto('/settings/import');
 		await page.waitForSelector('html[data-hydrated="true"]');
-		await expect(page).toHaveTitle(`Import a workbook · ${ACME.display_name} · LeadKart`);
-		await expect(page).toHaveURL(/\/operator\/scope\/import$/);
-		await upload(page, FULL());
-		await expect(sheetRow(page, 'Suppliers')).toContainText(
-			"Not imported: you can't import suppliers"
+		await upload(
+			page,
+			workbook({
+				Suppliers: SUPPLIERS,
+				Products: PRODUCTS,
+				Batches: [
+					['Source key', 'Product key', 'Batch number'],
+					['B1', 'P1', 'X1']
+				],
+				Customers: CUSTOMERS,
+				'Open bills': BILLS
+			})
 		);
-		await expect(sheetRow(page, 'Open bills')).toContainText(
-			"Not imported: you can't import open bills"
+		await expect(sheetRow(page, 'Products')).toContainText(
+			"Not imported: you can't import medicines"
 		);
-		await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
-		expect(await bulkCalls()).toEqual([]);
+		await expect(sheetRow(page, 'Batches')).toContainText("Not imported: you can't import batches");
+		await expect(sheetRow(page, 'Suppliers')).toContainText('Imports 2 rows');
+		await toDone(page);
+		expect(order(await bulkCalls())).toEqual([
+			'suppliers:dry',
+			'customers:dry',
+			'bills:dry',
+			'suppliers:commit',
+			'customers:commit',
+			'bills:commit'
+		]);
+		// Settings is not theirs to open: the page goes back Home
+		await expect(
+			page.locator('[data-shell="screen"]').getByRole('link', { name: 'Home', exact: true })
+		).toHaveAttribute('href', '/home');
 	});
 });

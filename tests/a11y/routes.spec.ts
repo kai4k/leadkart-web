@@ -1059,18 +1059,6 @@ function defineRoutes() {
 			}
 		});
 
-		// importer Task 19: the company workbook import inside the company's scope, at Upload and Review
-		test('company scope — workbook import', async ({ page }) => {
-			await enterAcme(page, {}, 1280);
-			await page.goto('/operator/scope/import');
-			await page.waitForSelector('html[data-hydrated="true"]');
-			await expect(page.getByRole('region', { name: 'Import a company workbook' })).toBeVisible();
-			await expectClean(page, '[data-shell="screen"]');
-			await page.locator('input[type="file"]').setInputFiles(companyWorkbook());
-			await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
-			await expectClean(page, '[data-shell="screen"]');
-		});
-
 		// Plan 2 web Task 12: the operator's team import inside the company's scope, at Upload
 		test('company scope — team import', async ({ page }) => {
 			await enterAcme(page, {}, 1280);
