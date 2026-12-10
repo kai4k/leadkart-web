@@ -25,7 +25,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		// the dock's scroll cue, shared by the section nav and the tab bar (2026-12-04)
 		'ScrollCue',
 		// the import wizard's in-place cell edit (Plan 2 Task 10)
-		'EditableCell'
+		'EditableCell',
+		// an app's way into its import page: Team, Stock, Payments, Purchase (Task 18 review I2)
+		'ImportAction'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});

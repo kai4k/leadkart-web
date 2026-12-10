@@ -12,7 +12,8 @@
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { Icon, Package, Plus, Upload } from '#lib/icons/index.ts';
+	import { Icon, Package, Plus } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import {
 		createListSearch,
 		createPaneSelection,
@@ -99,13 +100,7 @@
 			>
 				{#snippet action()}
 					{#if canImport}
-						<Button
-							size="sm"
-							variant="secondary"
-							href={resolve('/(app)/inventory/import/medicines')}
-						>
-							<Icon icon={Upload} size="xs" /> Import
-						</Button>
+						<ImportAction href={resolve('/(app)/inventory/import/medicines')} />
 					{/if}
 					{#if canAdd}
 						<Button size="sm" onclick={() => (adding = true)}>

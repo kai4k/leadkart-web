@@ -15,7 +15,8 @@
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { Coins, Icon, Plus, Upload } from '#lib/icons/index.ts';
+	import { Coins, Icon, Plus } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
@@ -188,13 +189,7 @@
 				>
 					{#snippet action()}
 						{#if canImport}
-							<Button
-								size="sm"
-								variant="secondary"
-								href={resolve('/(app)/payments/import/customers')}
-							>
-								<Icon icon={Upload} size="xs" /> Import
-							</Button>
+							<ImportAction href={resolve('/(app)/payments/import/customers')} />
 						{/if}
 					{/snippet}
 					{#snippet row(c)}{@render rowOf(customerRow(c))}{/snippet}

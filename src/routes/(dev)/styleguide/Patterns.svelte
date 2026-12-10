@@ -1,10 +1,10 @@
 <script lang="ts">
 	/**
 	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
-	 * description list, list rows, linked records, search and status chips, the list toolbar, the paged list,
-	 * pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each in its
-	 * states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the fixture
-	 * at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
+	 * description list, list rows, linked records, an app's import action, search and status chips, the list toolbar,
+	 * the paged list, pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each
+	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the
+	 * fixture at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
 	 * /styleguide/layout.
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
@@ -25,6 +25,8 @@
 	} from '#lib/components/data/index.ts';
 	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import { resolve } from '$app/paths';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
@@ -423,6 +425,15 @@
 
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'ImportAction',
+		"An app's way into its import page, beside its primary action: Import, or what the app brings in."
+	)}
+	<div class="flex flex-wrap gap-2">
+		<ImportAction href={resolve('/(app)/purchase/import/suppliers')} />
+		<ImportAction label="Import team" href={resolve('/(app)/settings/users/import')} />
+	</div>
 
 	{@render row(
 		'OwnerField',

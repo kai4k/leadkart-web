@@ -84,6 +84,17 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/EditableCell.svelte',
 		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
 	},
+	'data:ImportAction': {
+		file: 'data/ImportAction.svelte',
+		// the apps with an import page: Team, Stock, Payments, Purchase
+		readers: [
+			'src/lib/features/users/**',
+			'src/lib/features/inventory/**',
+			'src/lib/features/payments/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
+	},
 	'data:WidgetGrid': { file: 'data/WidgetGrid.svelte', readers: ['src/lib/features/home/**', DEV] },
 	'data:MoneyCell': {
 		file: 'data/MoneyCell.svelte',

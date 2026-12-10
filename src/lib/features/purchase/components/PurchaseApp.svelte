@@ -20,7 +20,8 @@
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
-	import { Icon, Plus, ShoppingBag, Upload } from '#lib/icons/index.ts';
+	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { sectionRows, supplierOptionsQuery } from '../queries';
@@ -134,9 +135,7 @@
 
 {#snippet newRecord()}
 	{#if mayImport}
-		<Button size="sm" variant="secondary" href={resolve('/(app)/purchase/import/suppliers')}>
-			<Icon icon={Upload} size="xs" /> Import
-		</Button>
+		<ImportAction href={resolve('/(app)/purchase/import/suppliers')} />
 	{/if}
 	{#if mayCreate && view.create}
 		<Button size="sm" onclick={() => setCreating(true)}>
