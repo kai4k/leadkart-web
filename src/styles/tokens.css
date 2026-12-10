@@ -138,6 +138,9 @@
 	   names need (1366 x 768 at 125 %, 1093 x 525: 22ch wrapped to five in Arial). Measured 2026-12-04 in Chromium:
 	   at 1093 x 525 DejaVu Sans, Noto Sans and Arial / Liberation Sans all take four lines, the frame 427 px (>= 388) */
 	--size-auth-headline: 26ch;
+	/* a section nav in a page header (an app's two import pages): the nav reads its own width (a size container), so
+	   it cannot take its content's; this is the room two segments take, and a narrower header gives it less */
+	--size-header-nav: 16rem;
 
 	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
 	 * A frame that has to fit the screen (no document scroll from the 1280 x 768 floor up: the auth pages, Home's first

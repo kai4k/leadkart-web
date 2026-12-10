@@ -19,8 +19,8 @@
 </script>
 
 {#snippet actions()}
-	<!-- the nav sizes itself by its own width: the header gives it room for two segments -->
-	<div class="w-64 max-w-full">
+	<!-- the nav reads its own width (a size container), so the header gives it the room two segments take -->
+	<div class="w-(--size-header-nav) max-w-full">
 		<SectionNav items={pages} label={page.app.label} />
 	</div>
 {/snippet}
