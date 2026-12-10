@@ -9,7 +9,11 @@
 	import type { App } from '#lib/config/nav.ts';
 	import { chordKeyOf } from './dock-keys.ts';
 
-	let { open = $bindable(false), apps }: { open?: boolean; apps: readonly App[] } = $props();
+	let {
+		open = $bindable(false),
+		onOpenChange,
+		apps
+	}: { open?: boolean; onOpenChange?: (open: boolean) => void; apps: readonly App[] } = $props();
 
 	const chords = $derived(
 		apps.flatMap((app) => {
@@ -35,7 +39,7 @@
 	</span>
 {/snippet}
 
-<Dialog.Root bind:open>
+<Dialog.Root bind:open {onOpenChange}>
 	<Dialog.Content title={$_('shell.shortcuts.title')} size="sm">
 		<Dialog.Body class="stack">
 			<section aria-labelledby="shortcuts-go" class="stack stack-tight">

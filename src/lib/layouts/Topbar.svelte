@@ -23,7 +23,8 @@
 	import NotificationBell from './NotificationBell.svelte';
 	import UserMenu from './UserMenu.svelte';
 	import { getShellContext } from './shell-context.svelte.ts';
-	import { CommandPalette } from '#lib/features/search/index.ts';
+	import { loadCommandPalette } from '#lib/features/search/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 
 	const shell = getShellContext();
@@ -165,4 +166,11 @@
 	</div>
 </header>
 
-<CommandPalette bind:open={paletteOpen} onOpenChange={(o) => (paletteOpen = o)} />
+<!-- the palette's chunk is fetched on idle, so Cmd/Ctrl+K opens it at once; it never loads with the page -->
+<LazyComponent
+	load={loadCommandPalette}
+	when={paletteOpen}
+	preload
+	props={{ open: paletteOpen, onOpenChange: (o: boolean) => (paletteOpen = o) }}
+	onerror={() => (paletteOpen = false)}
+/>
