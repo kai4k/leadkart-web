@@ -7,6 +7,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+	APPS,
 	NAV_ROUTES,
 	canSee,
 	meetsAccess,
@@ -342,6 +343,31 @@ describe('routeForPath', () => {
 		expect(canSee(persona({ grants: [P.identityUsersView] }), NAV_ROUTES.teamImport, false)).toBe(
 			false
 		);
+	});
+	it("the company workbook import: under Settings with any kind's import permission, and in a company scope", () => {
+		expect(routeForPath('/settings/import')).toBe(NAV_ROUTES.companyImport);
+		expect(routeForPath('/operator/scope/import')).toBe(NAV_ROUTES.scopeImport);
+		expect(NAV_ROUTES.companyImport).toMatchObject({
+			context: 'own',
+			hidden: true,
+			access: {
+				kind: 'any',
+				permissions: [P.purchaseSuppliersImport, P.inventoryCatalogImport, P.ordersCustomersImport]
+			}
+		});
+		expect(NAV_ROUTES.scopeImport).toMatchObject({
+			context: 'scope',
+			hidden: true,
+			access: { kind: 'any', permissions: [P.platformTenantsManage] }
+		});
+		for (const permission of [P.purchaseSuppliersImport, P.ordersCustomersImport])
+			expect(canSee(persona({ grants: [permission] }), NAV_ROUTES.companyImport, false)).toBe(true);
+		expect(
+			canSee(persona({ grants: [P.purchaseSuppliersRead] }), NAV_ROUTES.companyImport, false)
+		).toBe(false);
+		// each page is its app's: Settings, and the company scope
+		expect(APPS.find((a) => a.key === 'settings')?.routes).toContain('companyImport');
+		expect(APPS.find((a) => a.key === 'companies')?.routes).toContain('scopeImport');
 	});
 	it.each([
 		[

@@ -136,6 +136,17 @@ export const NAV_ROUTES = {
 		access: anyOf(P.platformUsersCreate, P.platformUsersManage),
 		hidden: true
 	},
+	// The company workbook import inside the scope: the page reads the workbook; each sheet is written only with its
+	// kind's import permission (purchase, inventory and orders writes are Go's to refuse in a scope), so the guard is
+	// the operator's authority over the company.
+	scopeImport: {
+		href: '/operator/scope/import',
+		label: 'Import a workbook',
+		section: 'tenantContext',
+		context: 'scope',
+		access: anyOf(P.platformTenantsManage),
+		hidden: true
+	},
 	scopeRoles: {
 		href: '/operator/scope/roles',
 		label: 'Roles',
@@ -183,6 +194,17 @@ export const NAV_ROUTES = {
 		section: 'administration',
 		context: 'own',
 		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
+	// The company workbook import (onboarding): one v1 workbook, every sheet through its kind's bulk endpoint, each needing
+	// its kind's import permission (purchase.suppliers.import, inventory.catalog.import, orders.customers.import). Any one
+	// opens the page; a sheet of a kind the caller may not import is read and not imported.
+	companyImport: {
+		href: '/settings/import',
+		label: 'Import a workbook',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.purchaseSuppliersImport, P.inventoryCatalogImport, P.ordersCustomersImport),
 		hidden: true
 	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
@@ -658,6 +680,7 @@ export const APPS: readonly App[] = [
 			'scopeProfile',
 			'scopeMembers',
 			'scopeMembersImport',
+			'scopeImport',
 			'scopeRoles',
 			'scopeActivity',
 			'scopeSettings',
@@ -678,7 +701,14 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'tenantBankAccounts', 'approvals', 'account'],
+		routes: [
+			'tenantSettings',
+			'tenantRules',
+			'tenantBankAccounts',
+			'companyImport',
+			'approvals',
+			'account'
+		],
 		phonePriority: 40
 	}
 ];

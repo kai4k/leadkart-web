@@ -1,0 +1,374 @@
+import { readFileSync } from 'node:fs';
+import { read, utils, write } from 'xlsx';
+import { expect, test, type Page } from './helpers/test';
+import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
+import { signInAsTier } from './helpers/sign-in';
+import { ACME, enterAcme } from './helpers/enter-scope';
+import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
+import { reviewTable } from './helpers/review-table';
+import { fake } from '../support/fake/playwright';
+import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
+
+/**
+ * The company workbook import (importer Task 19): one v1 workbook, every sheet landed in link order through its kind's
+ * bulk endpoint, as the CLI lands one: every dry run first, then the commits with the same chunks and imports. A
+ * workbook that is not v1 is refused; a sheet with a known column twice is refused alone; a sheet that fails stops the
+ * sheets that link to it; a dropped connection is retried with the same command id; the result workbook downloads.
+ * The workbooks are built here with SheetJS; the mock stands for Go, and what the web sends is read from its call log.
+ */
+
+const PERMISSIONS = [
+	'tenant.admin',
+	'purchase.suppliers.read',
+	'purchase.suppliers.import',
+	'inventory.catalog.read',
+	'inventory.catalog.import',
+	'orders.payments.read',
+	'orders.customers.import'
+];
+
+const PATHS = {
+	suppliers: '/api/v1/purchase/suppliers/bulk',
+	products: '/api/v1/inventory/products/bulk',
+	customers: '/api/v1/orders/customer-accounts/bulk',
+	bills: '/api/v1/orders/opening-bills/bulk'
+} as const;
+const KIND_OF = Object.fromEntries(Object.entries(PATHS).map(([kind, path]) => [path, kind]));
+
+const SUPPLIERS = [
+	['Source key', 'Name'],
+	['S1', 'Zen Labs'],
+	['S2', 'Acme Pharma']
+];
+const PRODUCTS = [
+	['Source key', 'Name', 'Contract manufacturer key'],
+	['P1', 'Paracetamol 500', 'S1'],
+	['P2', 'Cefixime 200', 'S2']
+];
+const CUSTOMERS = [
+	['Source key', 'Name'],
+	['C1', 'Om Medicals'],
+	['C2', 'Sai Pharmacy']
+];
+const BILLS = [
+	['Source key', 'Party kind', 'Party key', 'Entry', 'Bill number', 'Bill date', 'Open amount (₹)'],
+	['OB1', 'Customer', 'C1', 'Bill', 'INV/1', '2025-03-01', '100'],
+	['OB2', 'Supplier', 'S1', 'Bill', 'PB/1', '2025-03-02', '200']
+];
+
+/** A workbook of `sheets` (in this order) after its Read me, as the bytes a file input hands over. */
+function workbook(sheets: Record<string, unknown[][]>, version: unknown = 1) {
+	const wb = utils.book_new();
+	const readMe = [
+		['Workbook version', version],
+		['Source system', 'MARG']
+	];
+	utils.book_append_sheet(wb, utils.aoa_to_sheet(readMe), 'Read me');
+	for (const [name, rows] of Object.entries(sheets))
+		utils.book_append_sheet(wb, utils.aoa_to_sheet(rows), name);
+	return {
+		name: 'company.xlsx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		buffer: write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+	};
+}
+
+/** The four sheets, out of link order, and a reference sheet the importer ignores. */
+const FULL = () =>
+	workbook({
+		'Open bills': BILLS,
+		Customers: CUSTOMERS,
+		Products: PRODUCTS,
+		Suppliers: SUPPLIERS,
+		Lists: [['Kind'], ['Manufacturer']]
+	});
+
+/** Go's answer to a chunk of two rows: both land, unless `toFix` says which is still to fix. */
+const answer = (path: string, toFix?: number): MockFixture => ({
+	method: 'POST',
+	path,
+	status: 200,
+	headers: { 'cache-control': 'no-store' },
+	echo: ['import_id'],
+	body: {
+		import_id: '00000000-0000-4000-8000-00000000f001',
+		results: [0, 1].map((index) =>
+			fake(BulkLandedRow, {
+				index,
+				source_key: `K${index}`,
+				state: index === toFix ? 'to_fix' : 'created',
+				...(index === toFix ? { id: undefined } : {}),
+				missing_fields: [],
+				reasons: index === toFix ? [{ code: 'required', field: 'name' }] : [],
+				notes: []
+			})
+		)
+	}
+});
+
+const ANSWERS = () => [
+	answer(PATHS.suppliers, 1),
+	answer(PATHS.products),
+	answer(PATHS.customers),
+	answer(PATHS.bills)
+];
+
+type Body = { dry_run: boolean; import_id: string; rows: Array<Record<string, string>> };
+
+const bulkCalls = async () =>
+	(await listMockCalls())
+		.filter((c) => c.method === 'POST' && KIND_OF[c.path])
+		.map((c) => ({
+			kind: KIND_OF[c.path]!,
+			body: JSON.parse(c.body) as Body,
+			commandId: c['x-command-id']
+		}));
+
+const order = (calls: Awaited<ReturnType<typeof bulkCalls>>) =>
+	calls.map((c) => `${c.kind}:${c.body.dry_run ? 'dry' : 'commit'}`);
+
+async function openImport(page: Page, extra: MockFixture[] = []) {
+	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
+	await registerMocks(extra);
+	await page.goto('/settings/import');
+	await page.waitForSelector('html[data-hydrated="true"]');
+}
+
+const upload = (page: Page, file: ReturnType<typeof workbook>) =>
+	page.locator('input[type="file"]').setInputFiles(file);
+
+const sheetRow = (page: Page, name: string) =>
+	page.getByRole('row', { name: new RegExp(`^${name}\\b`) });
+
+async function toDone(page: Page) {
+	await page.getByRole('button', { name: 'Import', exact: true }).click();
+	await expect(page.getByRole('button', { name: 'Download the result' })).toBeVisible();
+}
+
+const PHONE = { width: 390, height: 844 };
+
+test.describe('Company workbook: import a whole v1 workbook', () => {
+	test.describe.configure({ mode: 'parallel' });
+
+	test('every sheet lands in link order: the dry runs first, then the commits with the same imports', async ({
+		page
+	}) => {
+		await openImport(page, ANSWERS());
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Import a company workbook' })
+		).toBeVisible();
+		await upload(page, FULL());
+		await expect(sheetRow(page, 'Suppliers')).toContainText('Imports 2 rows');
+		await expect(page.getByText('Sheet "Lists" is not a v1 sheet: ignored')).toBeVisible();
+		await toDone(page);
+
+		const calls = await bulkCalls();
+		expect(order(calls)).toEqual([
+			'suppliers:dry',
+			'products:dry',
+			'customers:dry',
+			'bills:dry',
+			'suppliers:commit',
+			'products:commit',
+			'customers:commit',
+			'bills:commit'
+		]);
+		for (const kind of Object.keys(PATHS)) {
+			const imports = new Set(calls.filter((c) => c.kind === kind).map((c) => c.body.import_id));
+			expect(imports.size, `${kind}: one import for its dry run and its commit`).toBe(1);
+		}
+		// a dry run of a product assumes the suppliers that passed theirs (S2 is still to fix)
+		expect(calls[1]!.body).toMatchObject({ assume_keys: { suppliers: ['S1'] } });
+		expect(calls[4]!.body.rows).toEqual([
+			{ source_key: 'S1', name: 'Zen Labs' },
+			{ source_key: 'S2', name: 'Acme Pharma' }
+		]);
+		await expect(sheetRow(page, 'Suppliers')).toContainText('Imported');
+		await expect(
+			page.getByRole('link', { name: 'Open the Purchase Import inbox' })
+		).toHaveAttribute('href', '/purchase/import-inbox');
+	});
+
+	test('a workbook that is not version 1 is refused, and nothing is sent', async ({ page }) => {
+		await openImport(page);
+		await upload(page, workbook({ Suppliers: SUPPLIERS }, 2));
+		await expect(
+			page.getByText('This is a version 2 workbook. This importer reads version 1.')
+		).toBeVisible();
+		await expect(page.getByRole('table')).toHaveCount(0);
+		expect(await bulkCalls()).toEqual([]);
+	});
+
+	test('a known column twice refuses only its sheet', async ({ page }) => {
+		await openImport(page, ANSWERS());
+		await upload(
+			page,
+			workbook({
+				Suppliers: SUPPLIERS,
+				Products: [
+					['Source key', 'Name', 'Name'],
+					['P1', 'Paracetamol', 'Paracetamol 500']
+				],
+				Customers: CUSTOMERS
+			})
+		);
+		await expect(sheetRow(page, 'Products')).toContainText(
+			'Refused: the column "Name" appears twice'
+		);
+		await toDone(page);
+		expect(order(await bulkCalls())).toEqual([
+			'suppliers:dry',
+			'customers:dry',
+			'suppliers:commit',
+			'customers:commit'
+		]);
+	});
+
+	test('a sheet that fails stops the sheets that link to it; the others land', async ({ page }) => {
+		await openImport(page, [
+			{ method: 'POST', path: PATHS.suppliers, status: 409, body: { error: 'import_conflict' } },
+			answer(PATHS.products),
+			answer(PATHS.customers),
+			answer(PATHS.bills)
+		]);
+		await upload(page, FULL());
+		await toDone(page);
+		expect(order(await bulkCalls())).toEqual([
+			'suppliers:dry',
+			'customers:dry',
+			'customers:commit'
+		]);
+		await expect(sheetRow(page, 'Suppliers')).toContainText('Failed:');
+		await expect(sheetRow(page, 'Products')).toContainText(
+			'Not imported: Suppliers was not imported'
+		);
+		await expect(sheetRow(page, 'Open bills')).toContainText(
+			'Not imported: Suppliers was not imported'
+		);
+		await expect(sheetRow(page, 'Customers')).toContainText('Imported');
+	});
+
+	test('a dropped connection is retried with the same command id: nothing is posted twice', async ({
+		page
+	}) => {
+		await openImport(page, ANSWERS());
+		let dropped = false;
+		await page.route('**/api/v1/purchase/suppliers/bulk', async (route) => {
+			const body = route.request().postDataJSON() as Body;
+			if (body.dry_run || dropped) return route.continue();
+			dropped = true;
+			// Go takes the chunk; its answer is lost on the way back
+			await route.fetch();
+			await route.abort('connectionreset');
+		});
+		await upload(page, workbook({ Suppliers: SUPPLIERS, Customers: CUSTOMERS }));
+		await page.getByRole('button', { name: 'Import', exact: true }).click();
+		await expect(page.getByText(/Connection lost while importing/)).toBeVisible();
+		await page.getByRole('button', { name: 'Try again' }).click();
+		await expect(page.getByRole('button', { name: 'Download the result' })).toBeVisible();
+
+		const commits = (await bulkCalls()).filter((c) => c.kind === 'suppliers' && !c.body.dry_run);
+		expect(commits).toHaveLength(2);
+		expect(commits[1]!.commandId).toBe(commits[0]!.commandId);
+		expect(commits[1]!.body).toEqual(commits[0]!.body);
+		expect(order(await bulkCalls()).slice(-1)).toEqual(['customers:commit']);
+	});
+
+	test('the result workbook holds every source row with its state and reasons', async ({
+		page
+	}) => {
+		await openImport(page, ANSWERS());
+		await upload(page, workbook({ Suppliers: SUPPLIERS, Customers: CUSTOMERS }));
+		await toDone(page);
+		const [download] = await Promise.all([
+			page.waitForEvent('download'),
+			page.getByRole('button', { name: 'Download the result' }).click()
+		]);
+		expect(download.suggestedFilename()).toBe('company-result.xlsx');
+		const wb = read(readFileSync((await download.path())!), { type: 'buffer' });
+		expect(wb.SheetNames).toEqual(['Suppliers', 'Customers']);
+		const rows = utils.sheet_to_json<string[]>(wb.Sheets.Suppliers!, { header: 1, defval: '' });
+		expect(rows[0]![0]).toBe('LeadKart import of company.xlsx: what each row became');
+		expect(rows[1]).toEqual([
+			'Source row',
+			'Source key',
+			'Name',
+			'LeadKart state',
+			'Reasons',
+			'Missing fields',
+			'Notes from LeadKart',
+			'Importer warnings',
+			'LeadKart id'
+		]);
+		expect(rows[2]!.slice(0, 4)).toEqual([2, 'S1', 'Zen Labs', 'created']);
+		expect(rows[3]!.slice(0, 5)).toEqual([3, 'S2', 'Acme Pharma', 'to fix', 'name: required']);
+	});
+
+	test('Review and Done fit from the floor up; at 1280 x 768 the table shows 3 sheets whole', async ({
+		page
+	}) => {
+		await page.setViewportSize(FIT_SCREENS[0]);
+		await openImport(page, ANSWERS());
+		await upload(page, FULL());
+		const check = async (step: string, target: () => ReturnType<Page['getByRole']>) => {
+			for (const screen of FIT_SCREENS) {
+				await test.step(`${step}: ${screen.name}`, async () => {
+					await page.setViewportSize(screen);
+					await expectScreenFits(page, target());
+					if (screen !== FIT_SCREENS[0]) return;
+					const table = await reviewTable(page);
+					expect(table.head, 'the header row is whole in the table').toBe(true);
+					// the table is the step's one scroller: at the floor it shows 3 of the 4 sheets whole (the wizard's bar is 2)
+					expect(table.rows, 'sheets whole in the table at the floor').toBeGreaterThanOrEqual(3);
+				});
+			}
+		};
+		await check('Review', () => page.getByRole('button', { name: 'Import', exact: true }));
+		await page.setViewportSize(FIT_SCREENS[0]);
+		await toDone(page);
+		await check('Done', () => page.getByRole('button', { name: 'Download the result' }));
+	});
+
+	test('on a phone the page scrolls: Review and Done are reachable, the table whole', async ({
+		page
+	}) => {
+		await page.setViewportSize(PHONE);
+		await openImport(page, ANSWERS());
+		await upload(page, FULL());
+		const importButton = page.getByRole('button', { name: 'Import', exact: true });
+		await expectScreenReachable(page, importButton);
+		expect((await reviewTable(page)).head).toBe(true);
+		await importButton.scrollIntoViewIfNeeded();
+		await toDone(page);
+		await expectScreenReachable(page, page.getByRole('button', { name: 'Download the result' }));
+		expect((await reviewTable(page)).head).toBe(true);
+	});
+
+	test('a company member without any import permission is not let in, and Go is not asked', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-user', permissions: ['purchase.suppliers.read'] });
+		await page.goto('/settings/import');
+		await page.waitForURL(/\/home$/);
+		expect(await bulkCalls()).toEqual([]);
+	});
+
+	test("an operator in a company's scope: the page reads the workbook; no sheet is theirs to write", async ({
+		page
+	}) => {
+		await enterAcme(page, {}, 1280);
+		await page.goto('/operator/scope/import');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page).toHaveTitle(`Import a workbook · ${ACME.display_name} · LeadKart`);
+		await expect(page).toHaveURL(/\/operator\/scope\/import$/);
+		await upload(page, FULL());
+		await expect(sheetRow(page, 'Suppliers')).toContainText(
+			"Not imported: you can't import suppliers"
+		);
+		await expect(sheetRow(page, 'Open bills')).toContainText(
+			"Not imported: you can't import open bills"
+		);
+		await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeDisabled();
+		expect(await bulkCalls()).toEqual([]);
+	});
+});

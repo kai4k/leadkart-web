@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { utils, write } from 'xlsx';
 import { test, expect } from '../e2e/helpers/servers';
 import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
@@ -46,6 +47,30 @@ import {
 	fakeReceivable,
 	fakeRole
 } from '../support/fake/playwright';
+
+/** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
+function companyWorkbook() {
+	const wb = utils.book_new();
+	utils.book_append_sheet(wb, utils.aoa_to_sheet([['Workbook version', 1]]), 'Read me');
+	for (const [name, prefix] of [
+		['Suppliers', 'S'],
+		['Customers', 'C']
+	] as const)
+		utils.book_append_sheet(
+			wb,
+			utils.aoa_to_sheet([
+				['Source key', 'Name', 'Old code'],
+				[`${prefix}1`, 'Zen', 'z'],
+				[`${prefix}2`, 'Om', 'o']
+			]),
+			name
+		);
+	return {
+		name: 'company.xlsx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		buffer: write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+	};
+}
 
 /** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
 const ALICE = fakeUserDto({
@@ -643,6 +668,45 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// importer Task 19: the company workbook import at Upload, Review and Done
+		test('company workbook import — Upload, Review and Done', async ({ page }) => {
+			await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+			await registerMocks(
+				['/api/v1/purchase/suppliers/bulk', '/api/v1/orders/customer-accounts/bulk'].map(
+					(path) => ({
+						method: 'POST' as const,
+						path,
+						status: 200,
+						headers: { 'cache-control': 'no-store' },
+						echo: ['import_id'],
+						body: {
+							import_id: '00000000-0000-4000-8000-00000000f001',
+							results: [0, 1].map((index) =>
+								fake(BulkLandedRow, {
+									index,
+									source_key: `K${index}`,
+									state: index === 1 ? 'to_fix' : 'created',
+									...(index === 1 ? { id: undefined } : {}),
+									missing_fields: [],
+									reasons: index === 1 ? [{ code: 'required', field: 'name' }] : [],
+									notes: []
+								})
+							)
+						}
+					})
+				)
+			);
+			await page.goto('/settings/import');
+			await page.waitForSelector('html[data-hydrated=true]');
+			await expectClean(page, 'main');
+			await page.locator('input[type="file"]').setInputFiles(companyWorkbook());
+			await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Import', exact: true }).click();
+			await expect(page.getByRole('button', { name: 'Download the result' })).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
 		test('roles — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -993,6 +1057,18 @@ function defineRoutes() {
 				).toHaveAttribute('href', `/operator/scope/${section}`);
 				await expectClean(page, '[data-shell="screen"]');
 			}
+		});
+
+		// importer Task 19: the company workbook import inside the company's scope, at Upload and Review
+		test('company scope — workbook import', async ({ page }) => {
+			await enterAcme(page, {}, 1280);
+			await page.goto('/operator/scope/import');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await expect(page.getByRole('region', { name: 'Import a company workbook' })).toBeVisible();
+			await expectClean(page, '[data-shell="screen"]');
+			await page.locator('input[type="file"]').setInputFiles(companyWorkbook());
+			await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeVisible();
+			await expectClean(page, '[data-shell="screen"]');
 		});
 
 		// Plan 2 web Task 12: the operator's team import inside the company's scope, at Upload
