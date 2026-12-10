@@ -128,7 +128,7 @@
 			bind:open={editing.open}
 			onOpenChange={editing.onOpenChange}
 			{row}
-			onRetry={(values) => actions.retryEdited(row, values)}
+			onRetry={(values, typed) => actions.retryEdited(row, values, typed)}
 			twinId={actions.twinId}
 		/>
 		<ReasonConfirmDialog

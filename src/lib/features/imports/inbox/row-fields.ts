@@ -1,8 +1,9 @@
 /**
  * What a held row is edited by, per kind: a keyed table over Go's bulk rows (`BulkImport*Row`), one entry per member,
  * named by its column in the workbook (docs/import/workbook-v1.md in leadkart-go), so the person fixing a row reads the
- * name they filled in. The source key is never here: a row's key is how the import knows it, and Go refuses to change
- * it (`not_editable`); the kind is the inbox's own.
+ * name they filled in. An existing source key is never edited: a row's key is how the import knows it, and Go refuses to
+ * change it (`not_editable`). A row held without one takes one (`rowFields`), which Go checks as it checks a workbook's
+ * key. The kind is the inbox's own.
  *
  * Every value is the text of a cell as Go parses it, and Go's parsers are strict: a date is `YYYY-MM-DD`, a month
  * `YYYY-MM`, a choice one of the workbook's words, Yes or No. So each input kind has its editor (`ROW_EDITORS`): a date
@@ -23,7 +24,7 @@ import type {
 import type { BulkImportSupplierRow } from '#lib/api/generated/contract/purchase.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import type { TextFormat } from '#lib/utils/indian-formats.ts';
-import type { InboxKind } from './schemas';
+import type { InboxKind, InboxRowDto } from './schemas';
 
 /** How a cell is typed in the workbook. */
 export type RowInput = 'text' | 'choice' | 'whole' | 'yesno' | 'money' | 'month' | 'date';
@@ -177,10 +178,31 @@ const CELL_SCHEMA: Partial<Record<RowInput, z.ZodType<string, string>>> = {
 	month: z.string().refine(monthReads, 'form.errors.expiryMonthInvalid')
 };
 
-/** The edit form of a kind's row: one string per editable member, checked as its input kind needs. */
-export function rowFormSchema(kind: InboxKind) {
+/** The key column every sheet starts with (workbook v1 "Source key"). */
+const KEY_FIELD: RowField = { member: 'source_key', label: 'Source key', input: 'text' };
+/** Go's longest key, in characters (`bulkimport.MaxSourceKeyRunes`). */
+const KEY_MAX = 200;
+
+/** The fields a row is edited by: its kind's, after a key field when it was held without a key. */
+export const rowFields = (row: Pick<InboxRowDto, 'kind' | 'source_key'>): readonly RowField[] =>
+	row.source_key === '' ? [KEY_FIELD, ...ROW_FIELDS[row.kind]] : ROW_FIELDS[row.kind];
+
+/** A member's own check, before its input kind's: the key, required and at most 200 characters, as Go checks it. */
+const MEMBER_SCHEMA: Readonly<Record<string, z.ZodType<string, string>>> = {
+	source_key: z
+		.string()
+		.trim()
+		.min(1, { error: 'form.required', abort: true })
+		.refine((key) => [...key].length <= KEY_MAX, 'form.tooLong')
+};
+
+/** The edit form of a row: one string per editable member, checked as the member or its input kind needs. */
+export function rowFormSchema(row: Pick<InboxRowDto, 'kind' | 'source_key'>) {
 	const shape: Record<string, z.ZodType<string, string>> = Object.fromEntries(
-		ROW_FIELDS[kind].map((f) => [f.member, CELL_SCHEMA[f.input] ?? z.string()])
+		rowFields(row).map((f) => [
+			f.member,
+			MEMBER_SCHEMA[f.member] ?? CELL_SCHEMA[f.input] ?? z.string()
+		])
 	);
 	return z.object(shape);
 }

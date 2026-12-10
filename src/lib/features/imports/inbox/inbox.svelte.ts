@@ -26,7 +26,7 @@ export interface InboxRowActions {
 	readonly twinId: string | null;
 	retry(row: InboxRowDto): Promise<void>;
 	/** rejects with the refusal, for the sheet to show (field errors on their fields) */
-	retryEdited(row: InboxRowDto, values: InboxPayload): Promise<void>;
+	retryEdited(row: InboxRowDto, values: InboxPayload, typed: ReadonlySet<string>): Promise<void>;
 	/** rejects with the refusal, for the reason dialog to show */
 	dismiss(row: InboxRowDto, reason: string): Promise<void>;
 }
@@ -66,13 +66,13 @@ export function createInboxRowActions(): InboxRowActions {
 				failure = describeError(err, { fallback: ROW_REFUSED.failed, status: lines });
 			}
 		},
-		async retryEdited(row, values) {
+		async retryEdited(row, values, typed) {
 			failure = null;
 			await send({
 				id: row.id,
 				kind: row.kind,
 				version: row.version,
-				payload: retryPayload(row, values)
+				payload: retryPayload(row, values, typed)
 			});
 		},
 		async dismiss(row, reason) {
