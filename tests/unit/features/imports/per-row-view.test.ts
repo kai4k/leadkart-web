@@ -73,6 +73,27 @@ describe('Review of a per-row kind', () => {
 		expect(rows[1]!.fieldErrors).toEqual({ name: 'Name is too long.' });
 	});
 
+	// the row lands with the rate empty: the note says so and where to set it, never an action the import cannot take
+	it('a GST rate no longer valid is left empty, to be set on the medicine', () => {
+		const [row] = reviewRows(
+			draftOf([
+				{
+					state: 'ready',
+					warnings: [],
+					notes: [
+						{ field: 'gst_rate', code: 'gst_rate_not_active', original: '12' },
+						{ field: 'hsn', code: 'gst_rate_not_active' }
+					]
+				}
+			]),
+			false
+		);
+		expect(row!.notes).toEqual([
+			'12% is no longer a valid rate and is left empty: set the GST rate on the medicine.',
+			'This GST rate is no longer valid and is left empty: set the GST rate on the medicine.'
+		]);
+	});
+
 	it('"Ready" keeps every row Go takes; "Needs a fix" the rows to fix', () => {
 		const rows = reviewRows(
 			draftOf([

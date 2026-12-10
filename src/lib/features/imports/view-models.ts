@@ -47,8 +47,8 @@ const NOTE_COPY: Record<string, (label: string, original?: string) => string> = 
 		`${label} held a character that cannot be saved and is left empty.`,
 	gst_rate_not_active: (_, original) =>
 		original
-			? `${original}% is no longer a valid rate: choose one.`
-			: 'This GST rate is no longer valid: choose one.',
+			? `${original}% is no longer a valid rate and is left empty: set the GST rate on the medicine.`
+			: 'This GST rate is no longer valid and is left empty: set the GST rate on the medicine.',
 	not_in_list: (label) => `${label} is not in your list and is left empty.`,
 	inactive: (label) => `${label} is inactive and is left empty.`,
 	schedule_off: (label) => `Your company does not use drug schedules: ${label} is left empty.`,
