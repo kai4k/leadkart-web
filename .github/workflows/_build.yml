@@ -1,8 +1,9 @@
 name: _build
-# Reusable workflow — vite build + size-limit budget check. Called by
+# Reusable workflow — vite build, the critical-path cap and the size report. Called by
 # ci.yml. Uploads the build/ directory as an artifact so the downstream
 # e2e shards can download it rather than rebuilding from source
-# (~10s × 4 shards = ~40s saved).
+# (~10s × 4 shards = ~40s saved), and the size report (size-report.json) for
+# the size job's PR diff (_size.yml). The size policy: docs/performance/size-budget-policy.md.
 
 on:
   workflow_call:
@@ -39,11 +40,28 @@ jobs:
       - name: Verify built service worker
         run: npx vitest run tests/unit/service-worker
 
-      - name: Critical-path JS budget (Svelte canon — entry + sync chunks, ≤ 120 KB gz)
+      - name: Critical-path cap (entry + static imports + render-blocking CSS, gzip; the one hard byte cap)
         run: npm run size:critical
 
-      - name: Bundle informational metrics (CSS, total cacheable)
-        run: npx size-limit
+      - name: Size report (every area, report only)
+        run: npm run size:report
+
+      - name: Upload the size report for the PR diff
+        uses: actions/upload-artifact@v7
+        with:
+          name: size-report-${{ github.sha }}
+          path: size-report.json
+          retention-days: 1
+          if-no-files-found: error
+
+      # main's report, keyed by its commit: a PR's size job restores the report of its base commit from here
+      # (cheaper than building the base again; caches written on the default branch are readable from every PR)
+      - name: Keep main's size report for the PRs based on it
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/cache/save@v6
+        with:
+          path: size-report.json
+          key: size-report-${{ github.sha }}
 
       - name: Upload build artifact for e2e shards
         uses: actions/upload-artifact@v7

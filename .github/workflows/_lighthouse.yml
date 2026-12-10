@@ -1,0 +1,44 @@
+name: _lighthouse
+# Reusable workflow — Lighthouse CI on the key routes (sign-in, Home, Leads), mobile and desktop, median of 3 runs:
+# LCP > 2.5 s or CLS > 0.1 fails, TBT above 200 ms warns (lighthouserc.cjs). Runs the prebuilt build/ against the e2e
+# mock in the Playwright image (tests/lhci/lighthouse.spec.ts signs in and drives `lhci`). Called by ci.yml after the
+# build job uploads build/. Policy: docs/performance/size-budget-policy.md.
+
+on:
+  workflow_call:
+    inputs:
+      playwright-image:
+        description: Official Playwright image for the locked version (browsers + system packages).
+        required: true
+        type: string
+
+jobs:
+  lighthouse:
+    name: Lighthouse CI (key routes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    container:
+      image: ${{ inputs.playwright-image }}
+      options: --user 1001
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - name: Download build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: build-${{ github.sha }}
+          path: build/
+
+      - name: Lighthouse CI
+        run: npm run test:lhci
+        env:
+          CI: 'true'
+
+      - name: Upload the Lighthouse reports
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-reports
+          path: .lighthouseci/
+          retention-days: 14
+          if-no-files-found: ignore

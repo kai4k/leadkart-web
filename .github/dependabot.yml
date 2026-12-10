@@ -66,8 +66,7 @@ updates:
           - 'patch'
       bundle-perf:
         patterns:
-          - 'size-limit'
-          - '@size-limit/*'
+          - '@lhci/*'
         update-types:
           - 'minor'
           - 'patch'

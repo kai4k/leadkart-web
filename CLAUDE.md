@@ -96,8 +96,10 @@ Gateway → Service → ViewModel → Component (`.dependency-cruiser.cjs`):
 - **install** `npm audit` (high+ blocks); **typecheck** `npm run check`.
 - **lint** `lint`, `lint:css`, `lint:deps`, `arch:check` (every `scripts/arch/check-*.mjs`), `lint:dead` (Knip); `npm run verify` runs them all.
 - **test** Vitest projects `server` (`tests/unit/{server,contract,scripts}`) and `client` (jsdom, the rest + co-located `*.test.ts`); components via `mount` / `flushSync`. Coverage floors only rise: statements 73%, branches 72%, functions 67%, lines 75%.
-- **build** + `size:critical` (entry + sync JS ≤ 120 KB gzip) + `size` (`.size-limit.mjs`: CSS ≤ 60 KB; cacheable JS budgeted per app, each app's own route chunks plus one entry for the shared chunks, from Vite's manifest; every limit is the measured size rounded up to the next 5 kB and only ratchets down).
+- **build** + `size:critical` (entry + sync JS + render-blocking CSS ≤ 94 KB gzip: the one byte cap, raised only by an owner-reviewed edit, never above 170 KB) + `size:report` (per area from Vite's manifest, report only).
+- **size** (PRs): each area against `main` in one sticky comment; warn > +5%, fail > +10% or +10 kB unless the owner's `size-approved` label (`docs/performance/size-budget-policy.md`).
 - **e2e** `tests/e2e/` on the prebuilt `build/` (rebuild first) + `mock-server/`; chromium per PR, firefox + webkit on `main`.
+- **lighthouse** `test:lhci` (`/signin`, `/home`, `/leads/all`; mobile + desktop, median of 3): LCP > 2.5 s or CLS > 0.1 fails, TBT > 200 ms warns.
 - **visual** `test:visual`; **a11y** `test:a11y` (zero serious/critical WCAG 2.2 AA; each new route adds a check to `tests/a11y/routes.spec.ts`); **live** `test:live` on real Go.
 
 ## Where things are

@@ -4,7 +4,7 @@ import { createModuleGraph, type ModuleGraph } from '../../support/module-graph.
 
 /**
  * A bundler places a whole module in one chunk, and a module two apps reach lands in the chunks every app shares
- * (`.size-limit.mjs`, `shared`). So when one app's page reads a piece of another app's feature, it reads it from a
+ * (`scripts/size/areas.mjs`, `shared`). So when one app's page reads a piece of another app's feature, it reads it from a
  * module that holds only that piece: the rest of the feature's module stays in its own app. Each entry: the files that
  * render or read the piece in the other app, the modules they must not load (by any import, through any chain of
  * modules: a type-only import loads nothing), and why. An entry that no longer names a file fails (the list only

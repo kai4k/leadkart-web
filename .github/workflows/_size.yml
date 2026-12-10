@@ -1,0 +1,115 @@
+name: _size
+# Reusable workflow — the per-PR size diff (pull requests only). Called by ci.yml after the build job uploads the
+# PR's size report. Policy: docs/performance/size-budget-policy.md.
+#
+#   1. The base report: main's CI saved it in the cache under its commit (_build.yml), so the PR's base commit is one
+#      restore away. On a miss (main's run has not finished, or its commit started none: a docs-only push) this job
+#      builds the base itself and measures it with the PR's report script (the base may predate it). Restoring is
+#      seconds; building the base on every PR would cost a full install and build each time for the same answer.
+#   2. The diff (scripts/size-diff.mjs): warn above +5%; fail above +10% or +10 kB for any area unless the PR carries
+#      the owner's `size-approved` label. The labels are read live (a re-run sees a label added after the event;
+#      size-approved.yml re-runs the failed jobs when the owner adds it).
+#   3. One sticky PR comment, found by its marker and updated in place, with the built-in GITHUB_TOKEN; the same table
+#      goes to the job summary.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  diff:
+    name: Size diff against the base branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Restore the base commit's size report (saved by main's CI)
+        id: cached
+        uses: actions/cache/restore@v6
+        with:
+          path: size-report.json
+          key: size-report-${{ github.event.pull_request.base.sha }}
+
+      - name: Keep the cached base report
+        if: steps.cached.outputs.cache-hit == 'true'
+        run: mv size-report.json "$RUNNER_TEMP/base-size-report.json"
+
+      # ── cache miss only: build the base and measure it with the PR's report script ──
+      - name: Check out the PR (for its report script)
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+
+      - name: Keep the PR's report script
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: cp -r scripts "$RUNNER_TEMP/pr-scripts"
+
+      - name: Check out the base commit
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Set up the base
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+
+      - name: Build and measure the base
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          npm run build
+          node "$RUNNER_TEMP/pr-scripts/size-report.mjs"
+          mv size-report.json "$RUNNER_TEMP/base-size-report.json"
+
+      # ── the diff ──
+      - name: Check out the PR
+        uses: actions/checkout@v7
+
+      - name: Download the PR's size report
+        uses: actions/download-artifact@v8
+        with:
+          name: size-report-${{ github.sha }}
+          path: ${{ runner.temp }}/pr
+
+      - name: Read the owner's approval label
+        id: approval
+        run: |
+          if gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx 'size-approved'; then
+            echo "approved=1" >> "$GITHUB_OUTPUT"
+          else
+            echo "approved=0" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Size diff
+        id: diff
+        env:
+          SIZE_APPROVED: ${{ steps.approval.outputs.approved }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set +e
+          node scripts/size-diff.mjs "$RUNNER_TEMP/base-size-report.json" "$RUNNER_TEMP/pr/size-report.json" \
+            --base-ref "$BASE_REF" --out "$RUNNER_TEMP/size-diff.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          cat "$RUNNER_TEMP/size-diff.md" >> "$GITHUB_STEP_SUMMARY"
+
+      # A fork's token cannot write to the PR: its table is in the job summary only.
+      - name: Post or update the one size comment
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- size-diff -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/size-diff.md" > /dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/size-diff.md"
+          fi
+
+      - name: Fail above +10% or +10 kB without the owner's approval
+        if: steps.diff.outputs.code != '0'
+        run: |
+          echo "::error::An area grew past +10% or +10 kB (see the table above). The owner approves with the size-approved label."
+          exit 1
