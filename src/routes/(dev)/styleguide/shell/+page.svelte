@@ -15,7 +15,7 @@
 	 * the dock gives way to the tab bar, and ticking a row swaps the bulk bar in for it.
 	 */
 	import { QueryClientProvider } from '@tanstack/svelte-query';
-	import { InboxPanel } from '#lib/features/notifications/index.ts';
+	import { InboxPanel } from '#lib/features/notifications/app.ts';
 	import { inboxSampleGroups } from './inbox-sample.ts';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { renderQueryClient } from '#lib/api/query-client.ts';

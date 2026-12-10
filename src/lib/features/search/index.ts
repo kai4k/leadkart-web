@@ -4,4 +4,5 @@
  */
 export * from './api';
 export * from './schemas';
-export { default as CommandPalette } from './components/CommandPalette.svelte';
+// the top bar's palette, loaded on its first open (the palette itself is `components/CommandPalette.svelte`)
+export { default as CommandPalette } from './components/CommandPaletteLoader.svelte';

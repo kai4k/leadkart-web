@@ -25,8 +25,6 @@ const KEPT: Readonly<Record<string, string>> = {
 	'roles:PermissionPicker': 'shared with Team (member permissions)',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
 	'preferences:PreferencesSync': 'the shell (root layout)',
-	'notifications:Inbox': 'the shell (AppShell)',
-	'notifications:InboxPanel': 'the shell (NotificationBell)',
 	'search:CommandPalette': 'the shell (top bar)',
 	'operator:EnterScopeDialog': 'the shell (operator scope entry)',
 	// FOLLOW-UP (found by this test, FWR-I2): the settings sections and the companies scope each render one of these

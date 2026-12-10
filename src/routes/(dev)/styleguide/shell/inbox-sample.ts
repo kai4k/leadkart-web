@@ -2,11 +2,8 @@
  * The inbox fixture of `/styleguide/shell?inbox=<state>`: one notice of every category this build knows, one it does
  * not, over a fixed clock so the day headings never move. The product reads the same shape from Go.
  */
-import {
-	groupByDay,
-	type InboxGroup,
-	type NotificationDto
-} from '#lib/features/notifications/index.ts';
+import { groupByDay } from '#lib/features/notifications/app.ts';
+import type { InboxGroup, NotificationDto } from '#lib/features/notifications/index.ts';
 
 /** 30 Nov 2026, 10:00 in India. */
 const NOW = new Date('2026-11-30T04:30:00Z');
