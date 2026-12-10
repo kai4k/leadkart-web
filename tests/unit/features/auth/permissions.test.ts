@@ -77,6 +77,16 @@ describe('catalogue list', () => {
 	it.skipIf(go === null)('equals Go catalogue at the pinned commit', () => {
 		expect(go!.length).toBeGreaterThan(40); // the parse found the literal
 		expect([...names].sort()).toEqual([...go!].sort());
+		// the workbook importer (ADR 0081): "Complete your data" and the three import permissions its inbox gates on
+		for (const name of [
+			'home.data_completeness.view',
+			'purchase.suppliers.import',
+			'inventory.catalog.import',
+			'orders.customers.import'
+		]) {
+			expect(go, name).toContain(name);
+			expect(names, name).toContain(name);
+		}
 	});
 });
 
