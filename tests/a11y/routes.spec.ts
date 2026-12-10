@@ -854,7 +854,16 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
 					status: 200,
-					body: { memberships: [] }
+					// the reset lists the current companies, and is held without one (T15 fix round 1)
+					body: {
+						memberships: [
+							fakeUserDto({
+								person_id: PERSON.id,
+								status: 'active',
+								tenant_display_name: 'Acme Pharma'
+							})
+						]
+					}
 				}
 			]);
 			await page.goto('/operator/persons');

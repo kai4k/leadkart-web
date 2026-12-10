@@ -712,7 +712,8 @@ test.describe('People (LeadKart staff)', () => {
 	}
 
 	test('Reset password uses the platform route and shows the password once', async ({ page }) => {
-		await openPerson(page);
+		// the reset is held while the person has no current company (T15 fix round 1): one is listed
+		await openPerson(page, [fakeUserDto({ person_id: PERSON.id, status: 'active' })]);
 		await registerMocks([
 			{
 				method: 'POST',
