@@ -1,9 +1,16 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
+import { reviewTable } from './helpers/review-table';
 import { fake } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
+import {
+	exampleCells,
+	sheetHeaders,
+	WORKBOOK_SHEETS,
+	type WorkbookKindKey
+} from '../../src/lib/features/imports/workbook/sheets';
 
 /**
  * The workbook kinds' import pages (importer Task 18): suppliers in Purchase, medicines and batches in Stock,
@@ -24,12 +31,37 @@ const PERMISSIONS = [
 ];
 
 const PAGES = [
-	{ path: '/purchase/import/suppliers', title: 'Import suppliers', template: 'suppliers.xlsx' },
-	{ path: '/inventory/import/medicines', title: 'Import medicines', template: 'medicines.xlsx' },
-	{ path: '/inventory/import/batches', title: 'Import batches', template: 'batches.xlsx' },
-	{ path: '/payments/import/customers', title: 'Import customers', template: 'customers.xlsx' },
-	{ path: '/payments/import/open-bills', title: 'Import open bills', template: 'open-bills.xlsx' }
-] as const;
+	{
+		kind: 'suppliers',
+		path: '/purchase/import/suppliers',
+		title: 'Import suppliers',
+		template: 'suppliers.xlsx'
+	},
+	{
+		kind: 'products',
+		path: '/inventory/import/medicines',
+		title: 'Import medicines',
+		template: 'medicines.xlsx'
+	},
+	{
+		kind: 'batches',
+		path: '/inventory/import/batches',
+		title: 'Import batches',
+		template: 'batches.xlsx'
+	},
+	{
+		kind: 'customer_accounts',
+		path: '/payments/import/customers',
+		title: 'Import customers',
+		template: 'customers.xlsx'
+	},
+	{
+		kind: 'opening_bills',
+		path: '/payments/import/open-bills',
+		title: 'Import open bills',
+		template: 'open-bills.xlsx'
+	}
+] as const satisfies ReadonlyArray<{ kind: WorkbookKindKey; [k: string]: string }>;
 
 type Body = {
 	dry_run: boolean;
@@ -124,6 +156,47 @@ const batchAnswer = () => [
 		notes: []
 	})
 ];
+
+/** A v1 sheet of `n` rows: every column filled from the template's first example, each row its own source key. */
+function sheetFile(kind: WorkbookKindKey, n: number) {
+	const sheet = WORKBOOK_SHEETS[kind];
+	const key = sheet.columns.findIndex((c) => c.member === 'source_key');
+	const example = exampleCells(sheet)[0]!;
+	const rows = Array.from({ length: n }, (_, i) =>
+		example.map((cell, c) => (c === key ? `K${i + 1}` : cell))
+	);
+	return csvFile(`${kind}.csv`, sheetHeaders(sheet), rows);
+}
+
+/**
+ * Go's answer on `n` rows of a kind, its rows at their tallest: the first lands with a note on a value, the second is
+ * still to fix, the third lands incomplete (Missing: …), the rest land whole.
+ */
+function mixedAnswer(kind: WorkbookKindKey, n: number) {
+	const [, first, second] = WORKBOOK_SHEETS[kind].columns.map((c) => c.member);
+	return Array.from({ length: n }, (_, index) =>
+		fake(BulkLandedRow, {
+			index,
+			source_key: `K${index + 1}`,
+			state: index === 1 ? 'to_fix' : index === 2 ? 'incomplete' : 'created',
+			...(index === 1 ? { id: undefined } : {}),
+			reasons: index === 1 ? [{ code: 'required', field: first! }] : [],
+			notes: index === 0 ? [{ field: first!, code: 'invalid', original: 'x' }] : [],
+			missing_fields: index === 2 ? [{ field: second!, blocks: ['selling'] }] : []
+		})
+	);
+}
+
+/** Upload `file` on a kind's page and come to Review (through Values when the sheet has a fixed list). */
+async function toReview(page: Page, file: ReturnType<typeof csvFile>) {
+	await page.locator('input[type="file"]').setInputFiles(file);
+	const check = page.getByRole('button', { name: 'Check rows' });
+	await expect(summary(page).or(check)).toBeVisible();
+	if (await check.isVisible()) await check.click();
+	await expect(summary(page)).toBeVisible();
+}
+
+const PHONE = { width: 390, height: 844 };
 
 test.describe('Workbook kinds: import one kind from a file', () => {
 	test.describe.configure({ mode: 'parallel' });
@@ -237,6 +310,69 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 				await expectScreenFits(page, page.getByRole('button', { name: 'Next' }));
 			});
 		}
+	});
+
+	for (const { kind, path } of PAGES)
+		test(`${kind}: Review fits from the floor up; at 1280 x 768 the table shows its header and 2 rows whole`, async ({
+			page
+		}) => {
+			await page.setViewportSize(FIT_SCREENS[0]);
+			await openImport(page, path, [
+				answer(`/api${WORKBOOK_SHEETS[kind].path}`, mixedAnswer(kind, 12))
+			]);
+			await toReview(page, sheetFile(kind, 12));
+			await expect(summary(page)).toHaveText('12 rows · 11 ready · 1 needs a fix');
+			for (const screen of FIT_SCREENS) {
+				await test.step(screen.name, async () => {
+					await page.setViewportSize(screen);
+					await expectScreenFits(page, page.getByRole('row', { name: /Row 3\b/ }));
+					if (screen !== FIT_SCREENS[0]) return;
+					const table = await reviewTable(page);
+					expect(table.head, 'the header row is whole in the table').toBe(true);
+					expect(table.rows, 'rows whole in the table at the floor').toBeGreaterThanOrEqual(2);
+				});
+			}
+		});
+
+	test('batches: Done fits from the floor up', async ({ page }) => {
+		await page.setViewportSize(FIT_SCREENS[0]);
+		await openImport(page, '/inventory/import/batches', [
+			answer(BATCHES, mixedAnswer('batches', 12))
+		]);
+		await toReview(page, sheetFile('batches', 12));
+		await page.getByRole('button', { name: 'Approve 12' }).click();
+		await expect(card(page, 'To fix')).toHaveText('1');
+		for (const screen of FIT_SCREENS) {
+			await test.step(screen.name, async () => {
+				await page.setViewportSize(screen);
+				await expectScreenFits(page, page.getByRole('link', { name: 'Complete your data' }));
+			});
+		}
+	});
+
+	test('on a phone the page scrolls: Review keeps its header and 3 rows whole, and Done is reachable', async ({
+		page
+	}) => {
+		await page.setViewportSize(PHONE);
+		await openImport(page, '/inventory/import/batches', [
+			answer(BATCHES, mixedAnswer('batches', 12))
+		]);
+		await toReview(page, sheetFile('batches', 12));
+		await expectScreenReachable(page, page.getByRole('row', { name: /Row 3\b/ }));
+		const table = await reviewTable(page);
+		expect(table.head, 'the header row is in the table').toBe(true);
+		expect(table.rows, 'rows whole in the table, unsqueezed').toBeGreaterThanOrEqual(3);
+		const scrolls = await page.evaluate(() => {
+			const s = document.querySelector('[data-shell="screen"]')!;
+			return s.scrollHeight - s.clientHeight;
+		});
+		expect(scrolls, 'the screen scrolls instead of squeezing the sheet').toBeGreaterThan(0);
+
+		const approve = page.getByRole('button', { name: 'Approve 12' });
+		await approve.scrollIntoViewIfNeeded();
+		await approve.click();
+		await expect(card(page, 'To fix')).toHaveText('1');
+		await expectScreenReachable(page, page.getByRole('link', { name: 'Complete your data' }));
 	});
 
 	test('without the import permission the page is not opened and Go is not asked', async ({

@@ -145,7 +145,15 @@ describe('workbookImportKind', () => {
 		expect(kind.perRow?.inbox).toBe(WORKBOOK_PAGES[key].inbox);
 		expect(kind.perRow?.completeYourData).toBe(COMPLETE_YOUR_DATA);
 		expect(kind.perRow?.labels).toEqual(sheet.labels);
+		for (const column of sheet.columns.filter((c) => c.field))
+			expect(kind.perRow?.cellOf[column.field!]).toBe(column.member);
 		expect(kind.perRow?.keyOf({ source_key: 'K1', name: 'x' })).toBe('K1');
+	});
+
+	it("a column Go calls by its own name: Go's notes and errors on it mark that column (inventory's field names)", () => {
+		expect(workbookImportKind('products').perRow?.cellOf).toEqual({ gst_rate: 'gst_percent' });
+		expect(workbookImportKind('batches').perRow?.cellOf).toEqual({ expiry_date: 'expiry' });
+		expect(workbookImportKind('suppliers').perRow?.cellOf).toEqual({});
 	});
 
 	it('edits an email column as an address', () => {

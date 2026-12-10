@@ -102,9 +102,11 @@ describe('ImportWizard, a per-row kind', () => {
 		expect(text()).toContain('Incomplete');
 		expect(text()).toContain('Missing: Mobile.');
 		expect(text()).toContain('Already there');
-		expect(text()).toContain('Rows that need a fix go to the Import inbox');
 		const approve = await button(/^Approve/);
 		expect(approve.textContent?.trim()).toBe('Approve 4');
+		// where the rows to fix go is said beside Approve, and is its description
+		const said = document.getElementById(approve.getAttribute('aria-describedby') ?? '');
+		expect(said?.textContent?.trim()).toBe('Rows to fix go to the Import inbox.');
 	});
 
 	it("Review shows each row's result right after its number: a workbook sheet is wide", async () => {

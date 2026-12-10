@@ -6,8 +6,8 @@
 	 * asks first.
 	 *
 	 * The flow is the page's fit container (`data-app-fit`): one sheet whose step body scrolls inside itself (on
-	 * Review, only the table scrolls), so from the screen-fit floor (1280 x 768) up the page never does; below it the
-	 * sheet takes its natural height and the screen scrolls.
+	 * Review, only the table scrolls), so from the screen-fit floor (1280 x 768) up the page never does; below it, and on
+	 * a phone (`phone-natural`), the sheet takes its natural height and the screen scrolls.
 	 */
 	import { untrack, type Snippet } from 'svelte';
 	import { BackLink } from '#lib/components/data/index.ts';
@@ -83,7 +83,7 @@
 	{#snippet leading()}<BackLink href={back.href} label={back.label} />{/snippet}
 </PageHeader>
 
-<div data-app-fit>
+<div data-app-fit="phone-natural">
 	<section
 		aria-label="Import {kind.title}"
 		class="material-sheet rounded-sheet flex min-h-0 flex-col gap-(--space-fit-md) overflow-hidden p-(--space-fit-md)"

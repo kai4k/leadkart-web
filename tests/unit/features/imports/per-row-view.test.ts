@@ -44,11 +44,33 @@ describe('Review of a per-row kind', () => {
 			'held',
 			'already_there'
 		]);
-		expect(rows[0]!.notes).toEqual(['Name was too long and is left empty.']);
+		// a note sits on the cell of the value it concerns, as a field's error does
+		expect(rows[0]!.notes).toEqual([]);
+		expect(rows[0]!.fieldNotes).toEqual({ name: 'Name was too long and is left empty.' });
 		expect(rows[1]!.notes).toEqual(['Missing: Mobile, Name.']);
 		expect(rows[3]!.error).toBe('This source key is on an earlier row: the first row is imported.');
 		expect(rows[4]!.error).toBe('Name is already used by another record.');
 		expect(rows[4]!.fieldErrors).toEqual({ name: 'Name is already used by another record.' });
+	});
+
+	it("a note or an error on Go's own name of a column's field marks that column's cell; one no column carries stays with the row", () => {
+		const rows = reviewRows(
+			draftOf([
+				{
+					state: 'ready',
+					warnings: [],
+					notes: [
+						{ field: 'full_name', code: 'invalid' },
+						{ field: 'phone', code: 'invalid' }
+					]
+				},
+				{ state: 'fix', errors: { full_name: ['too_long'] } }
+			]),
+			false
+		);
+		expect(rows[0]!.fieldNotes).toEqual({ name: 'Name was not valid and is left empty.' });
+		expect(rows[0]!.notes).toEqual(['Mobile was not valid and is left empty.']);
+		expect(rows[1]!.fieldErrors).toEqual({ name: 'Name is too long.' });
 	});
 
 	it('"Ready" keeps every row Go takes; "Needs a fix" the rows to fix', () => {

@@ -125,6 +125,9 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 			keyOf: (row) => row.source_key ?? '',
 			inbox: WORKBOOK_PAGES[key].inbox,
 			completeYourData: COMPLETE_YOUR_DATA,
+			cellOf: Object.fromEntries(
+				sheet.columns.flatMap((c) => (c.field ? [[c.field, c.member] as const] : []))
+			),
 			labels: sheet.labels
 		}
 	};

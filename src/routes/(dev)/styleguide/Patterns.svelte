@@ -183,11 +183,18 @@
 		]
 	};
 	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
-	// EditableCell in a table row: the Review step's cell. A second row shows the error state.
-	type ReviewRow = { id: string; email: string; error: string | null };
+	// EditableCell in a table row: the Review step's cell. A second row shows the error state, a third a note (what an
+	// import did with the value)
+	type ReviewRow = { id: string; email: string; error: string | null; hint?: string };
 	let reviewRows = $state<ReviewRow[]>([
 		{ id: '17', email: 'asha@example.test', error: null },
-		{ id: '18', email: 'ravi.example.test', error: 'Not an email address.' }
+		{ id: '18', email: 'ravi.example.test', error: 'Not an email address.' },
+		{
+			id: '19',
+			email: 'meera@@example.test',
+			error: null,
+			hint: 'Email was not valid and is left empty.'
+		}
 	]);
 	const reviewColumns: DataTableColumn<ReviewRow>[] = [
 		{ id: 'row', header: 'Row', accessor: (r) => r.id, primary: true },
@@ -234,9 +241,10 @@
 		label="Edit email, row {r.id}"
 		value={r.email}
 		error={r.error}
+		hint={r.hint}
 		onSave={(next) =>
 			(reviewRows = reviewRows.map((x) =>
-				x.id === r.id ? { ...x, email: next, error: null } : x
+				x.id === r.id ? { ...x, email: next, error: null, hint: undefined } : x
 			))}
 	>
 		{#snippet editor({ value, set })}
@@ -328,7 +336,9 @@
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />
 
-	{@render row('EditableCell (in-place edit inside a DataTable cell; Enter saves, Escape cancels)')}
+	{@render row(
+		'EditableCell (in-place edit inside a DataTable cell; Enter saves, Escape cancels; an error, or a note)'
+	)}
 	<DataTable
 		columns={reviewColumns}
 		data={reviewRows}

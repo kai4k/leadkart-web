@@ -214,8 +214,11 @@
 				theme/layouts.css
 			</code>): a one-sheet page marked
 			<code class="font-mono">data-app-fit</code> takes its natural height, a
-			<code class="font-mono">data-fit-fill</code> region keeps its table's own cap, and the screen scrolls.
-			Width classes still decide the panes. Never a page's own height test.
+			<code class="font-mono">data-fit-fill</code> region keeps its table's own cap, and the screen
+			scrolls. On a phone a wizard's sheet (<code class="font-mono">
+				data-app-fit="phone-natural"
+			</code>, the import flow) lets go the same way. Width classes still decide the panes. Never a
+			page's own height test.
 		</p>
 		<p>
 			<strong class="text-foreground">The open record stays.</strong> Under the short screen an

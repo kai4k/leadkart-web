@@ -26,6 +26,8 @@ export interface SheetColumn {
 	aliases?: readonly string[];
 	/** An address: Review edits it as one. */
 	email?: boolean;
+	/** Go's own name of the field, where it is not the member: its notes and errors on the row name it so. */
+	field?: string;
 }
 
 /** The workbook kinds (Go's `bulkimport.Kind` less `users`). */
@@ -202,7 +204,8 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 				header: 'GST %',
 				member: 'gst_percent',
 				type: 'text',
-				aliases: ['GST', 'GST rate', 'Tax %']
+				aliases: ['GST', 'GST rate', 'Tax %'],
+				field: 'gst_rate'
 			},
 			{ header: 'Own brand', member: 'own_brand', type: 'yesno' },
 			// text in the workbook, a fixed list in Go: matched as one
@@ -287,7 +290,13 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 				required: true,
 				aliases: ['Batch', 'Batch no']
 			},
-			{ header: 'Expiry (YYYY-MM)', member: 'expiry', type: 'month', aliases: ['Expiry', 'Exp'] },
+			{
+				header: 'Expiry (YYYY-MM)',
+				member: 'expiry',
+				type: 'month',
+				aliases: ['Expiry', 'Exp'],
+				field: 'expiry_date'
+			},
 			{
 				header: 'Mfg date',
 				member: 'manufacture_date',

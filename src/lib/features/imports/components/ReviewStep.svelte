@@ -2,10 +2,11 @@
 	/**
 	 * Review: every row of the file with Go's verdict (a dry run: nothing is written). A row that needs a fix is edited
 	 * in place (each value is an `EditableCell`) and checked again at once; a row can be left out and put back.
-	 * Approve commits the ready rows (a per-row kind's rows to fix too: Go holds them in the app's Import inbox), and
-	 * waits while a check runs (its verdicts may still change what is ready). The
-	 * table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor the page
-	 * scrolls and the table keeps its own height).
+	 * Approve commits the ready rows (a per-row kind's rows to fix too: Go holds them in the app's Import inbox, as the
+	 * footer says beside it), and waits while a check runs (its verdicts may still change what is ready). Every row is
+	 * one line: its result cell holds the status and one sentence, and what Go noted of a value marks that value's cell.
+	 * The table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and on
+	 * a phone the page scrolls and the table keeps its own height).
 	 */
 	import { describeError } from '#lib/api/errors.ts';
 	import { StatusChips, type DataTableColumn } from '#lib/components/data/index.ts';
@@ -54,6 +55,7 @@
 	const toSend = $derived(draft.counts.toSend);
 	// a per-row kind sends its rows to fix too: Go holds them in the Import inbox
 	const toInbox = $derived(Boolean(draft.kind.perRow) && draft.counts.fix > 0);
+	const inboxId = $props.id();
 
 	const result: DataTableColumn<ReviewRow> = {
 		id: 'result',
@@ -88,6 +90,7 @@
 			label="Edit {field.label.toLowerCase()}, {row.rowLabel.toLowerCase()}"
 			value={row.values[key] ?? ''}
 			error={row.fieldErrors[key]}
+			hint={row.fieldNotes[key]}
 			disabled={row.landed}
 			onSave={(value) => edit(row, key, value)}
 		>
@@ -110,10 +113,13 @@
 {/snippet}
 
 {#snippet resultCell(row: ReviewRow)}
-	<div class="stack stack-tight">
+	<!-- one line: the status and its one sentence (the error to fix, or what the record misses) -->
+	<div class="flex items-center gap-2 whitespace-nowrap">
 		<StatusPill value={row.status} options={statusOptions} />
-		{#if row.error}<p class="body-sm text-destructive">{row.error}</p>{/if}
-		{#each row.notes as note (note)}<p class="body-sm text-muted-foreground">{note}</p>{/each}
+		{#if row.error}<span class="body-sm text-destructive">{row.error}</span>{/if}
+		{#if row.notes.length > 0}
+			<span class="body-sm text-muted-foreground">{row.notes.join(' ')}</span>
+		{/if}
 	</div>
 {/snippet}
 
@@ -153,12 +159,6 @@
 		/>
 	</div>
 
-	{#if toInbox}
-		<p class="body-sm text-muted-foreground shrink-0">
-			Rows that need a fix go to the Import inbox when you approve.
-		</p>
-	{/if}
-
 	{#if checking}
 		<Progress
 			variant="meter"
@@ -193,11 +193,20 @@
 	</div>
 
 	<ActionFooter>
+		{#if toInbox}
+			<p id={inboxId} class="body-sm text-muted-foreground me-auto self-center">
+				Rows to fix go to the Import inbox.
+			</p>
+		{/if}
 		<Button variant="ghost" onclick={onCancel}>Cancel import</Button>
 		{#if draft.counts.created + draft.counts.held === 0}
 			<Button variant="secondary" onclick={draft.back}>Back</Button>
 		{/if}
-		<Button disabled={checker.busy || toSend === 0} onclick={onApprove}>
+		<Button
+			disabled={checker.busy || toSend === 0}
+			aria-describedby={toInbox ? inboxId : undefined}
+			onclick={onApprove}
+		>
 			Approve {formatCount(toSend)}
 		</Button>
 	</ActionFooter>

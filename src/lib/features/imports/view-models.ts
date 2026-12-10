@@ -61,10 +61,17 @@ const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';
 const NOTE_FALLBACK_COPY = 'A value could not be kept and is left empty.';
 
-/** A field as the person knows it: its column, or the name a per-row kind gives Go's own (`gst_rate`: GST %). */
+/**
+ * A field as the person knows it: its column, the name a per-row kind gives Go's own (`expiry_date`: Expiry), or the
+ * column that carries it under another name (`cellOf`).
+ */
 function labelOf<Row>(kind: ImportKind<Row>, field: string): string {
+	const column = (key: string | undefined) => kind.fields.find((f) => f.key === key)?.label;
 	return (
-		kind.fields.find((f) => f.key === field)?.label ?? kind.perRow?.labels[field] ?? 'This value'
+		column(field) ??
+		kind.perRow?.labels[field] ??
+		column(kind.perRow?.cellOf[field]) ??
+		'This value'
 	);
 }
 
@@ -75,16 +82,39 @@ function errorCopy<Row>(kind: ImportKind<Row>, field: string, code: string): str
 	return SHARED_COPY[code]?.(labelOf(kind, field)) ?? UNKNOWN_CODE_COPY;
 }
 
-/** What Go said of a row it takes, as sentences: the fields the record misses first, then each note. */
+/** The column a field of Go's marks: its own, or the one a per-row kind carries it in (`cellOf`); none: no column. */
+function cellOf<Row>(kind: ImportKind<Row>, field: string): string | undefined {
+	const key = kind.perRow?.cellOf[field] ?? field;
+	return kind.fields.some((f) => f.key === key) ? key : undefined;
+}
+
+function noteCopy<Row>(kind: ImportKind<Row>, note: RowNote): string {
+	return NOTE_COPY[note.code]?.(labelOf(kind, note.field), note.original) ?? NOTE_FALLBACK_COPY;
+}
+
+/** A row Go takes: each note on the cell of the value it concerns (the first one there), as a field's error is. */
+function fieldNotesOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<string, string> {
+	if (verdict.state !== 'ready' && verdict.state !== 'created') return {};
+	const notes: Record<string, string> = {};
+	for (const note of verdict.notes ?? []) {
+		const cell = cellOf(kind, note.field);
+		if (cell !== undefined) notes[cell] ??= noteCopy(kind, note);
+	}
+	return notes;
+}
+
+/**
+ * What Go said of a row it takes that no cell holds, as sentences: the fields the record misses, then a note on a
+ * value no column carries.
+ */
 function takenNotes<Row>(kind: ImportKind<Row>, verdict: RowVerdict): string[] {
 	if (verdict.state !== 'ready' && verdict.state !== 'created') return [];
 	const missing = verdict.missing?.length
 		? [`Missing: ${verdict.missing.map((field) => labelOf(kind, field)).join(', ')}.`]
 		: [];
-	const notes = (verdict.notes ?? []).map(
-		(note: RowNote) =>
-			NOTE_COPY[note.code]?.(labelOf(kind, note.field), note.original) ?? NOTE_FALLBACK_COPY
-	);
+	const notes = (verdict.notes ?? [])
+		.filter((note) => cellOf(kind, note.field) === undefined)
+		.map((note) => noteCopy(kind, note));
 	return [...missing, ...notes];
 }
 
@@ -130,8 +160,10 @@ export interface ReviewRow {
 	/** Each field's first error, as a sentence (the cell it marks); none unless the row needs a fix. */
 	fieldErrors: Record<string, string>;
 	warnings: string[];
-	/** What Go said of a row it takes (a per-row kind), as sentences: the fields it misses, the values left empty. */
+	/** What Go said of a row it takes (a per-row kind) that no cell holds, as sentences: the fields it misses. */
 	notes: string[];
+	/** Each field's note (a per-row kind: what Go did with the value), as a sentence: the cell it marks. */
+	fieldNotes: Record<string, string>;
 	/** A commit answered it: it is never edited, left out or sent again. */
 	landed: boolean;
 }
@@ -141,7 +173,8 @@ function fieldErrorsOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<
 	if (verdict.state !== 'fix' && verdict.state !== 'held') return {};
 	const errors: Record<string, string> = {};
 	for (const [field, codes] of Object.entries(verdict.errors)) {
-		if (codes[0]) errors[field] = errorCopy(kind, field, codes[0]);
+		const cell = cellOf(kind, field);
+		if (codes[0] && cell !== undefined) errors[cell] ??= errorCopy(kind, field, codes[0]);
 	}
 	return errors;
 }
@@ -161,6 +194,7 @@ export function reviewRows<Row>(draft: DraftView<Row>, checking = true): ReviewR
 			fieldErrors: fix ? fieldErrorsOf(draft.kind, verdict) : {},
 			warnings: 'warnings' in verdict ? verdict.warnings : [],
 			notes: takenNotes(draft.kind, verdict),
+			fieldNotes: fieldNotesOf(draft.kind, verdict),
 			landed: isLanded(verdict)
 		};
 	});

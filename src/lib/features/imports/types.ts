@@ -214,7 +214,8 @@ export interface ImportKind<Row> {
 	/**
 	 * A kind that lands row by row (Go's `LandsPerRow`: the workbook kinds). A commit never refuses its chunk: every row
 	 * Review sends lands, rows still to fix included (Go holds them in the app's Import inbox, `inbox`; a record that
-	 * landed incomplete is finished in `completeYourData`). `keyOf` is a
+	 * landed incomplete is finished in `completeYourData`). `cellOf` names the field of a column Go calls by another
+	 * name (`gst_rate`: the GST % column's `gst_percent`), so its notes and errors mark that column's cell. `keyOf` is a
 	 * row's source key (a dry run assumes the keys earlier chunks landed); `labels` name the fields Go's notes and gaps
 	 * call by a name no field has (`gst_rate` for the GST % column). None: a strict kind, all or nothing per chunk.
 	 */
@@ -222,6 +223,7 @@ export interface ImportKind<Row> {
 		keyOf(row: Row): string;
 		inbox: string;
 		completeYourData: string;
+		cellOf: Readonly<Record<string, string>>;
 		labels: Readonly<Record<string, string>>;
 	};
 }
