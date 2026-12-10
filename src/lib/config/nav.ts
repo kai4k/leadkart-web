@@ -254,6 +254,16 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.ordersPaymentsRead)
 	},
+	// Go: POST /orders/customer-accounts/bulk, /orders/opening-bills/bulk and GET /imports?kind= need
+	// orders.customers.import (Administrator tier): the customers and open bills import pages.
+	paymentsImport: {
+		href: '/payments/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.ordersCustomersImport),
+		hidden: true
+	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
 	inventory: {
@@ -262,6 +272,16 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
+	},
+	// Go: POST /inventory/products/bulk, /inventory/batches/bulk and GET /imports?kind= need inventory.catalog.import
+	// (Administrator tier): the medicines and batches import pages.
+	inventoryImport: {
+		href: '/inventory/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.inventoryCatalogImport),
+		hidden: true
 	},
 	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
 	// members the board lists, so a rep sees their own target and a manager their team's.
@@ -358,6 +378,16 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(P.purchaseSuppliersRead)
+	},
+	// Go: POST /purchase/suppliers/bulk and GET /imports?kind=suppliers need purchase.suppliers.import (Administrator
+	// tier): the suppliers import page.
+	purchaseImport: {
+		href: '/purchase/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseSuppliersImport),
+		hidden: true
 	},
 	purchaseMaterials: {
 		href: '/purchase/materials',
@@ -545,8 +575,20 @@ export const APPS: readonly App[] = [
 		routes: ['orders', 'quotations'],
 		phonePriority: 80
 	},
-	{ key: 'payments', label: 'Payments', context: 'both', routes: ['payments'], phonePriority: 65 },
-	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
+	{
+		key: 'payments',
+		label: 'Payments',
+		context: 'both',
+		routes: ['payments', 'paymentsImport'],
+		phonePriority: 65
+	},
+	{
+		key: 'stock',
+		label: 'Stock',
+		context: 'both',
+		routes: ['inventory', 'inventoryImport'],
+		phonePriority: 60
+	},
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
 		key: 'purchase',
@@ -561,6 +603,7 @@ export const APPS: readonly App[] = [
 			'purchasePayments',
 			'purchaseReturns',
 			'purchaseSuppliers',
+			'purchaseImport',
 			'purchaseMaterials',
 			'purchaseReorder',
 			'purchaseJobWork'

@@ -20,7 +20,7 @@
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
-	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
+	import { Icon, Plus, ShoppingBag, Upload } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { sectionRows, supplierOptionsQuery } from '../queries';
@@ -49,6 +49,10 @@
 	);
 	const available = $derived(readable.some((s) => s.id === section));
 	const mayCreate = $derived(Boolean(view.create && session.canAny(view.create.permission)));
+	// the suppliers list offers their import (Go's purchase.suppliers.import, the import page's own rule)
+	const mayImport = $derived(
+		section === 'suppliers' && canSee(session.capabilities, NAV_ROUTES.purchaseImport)
+	);
 
 	// the list and its filters are built for the section the page opened on; each section is its own route, so they are
 	// rebuilt with the page. The filters live in the URL (Go's own query names), so a link keeps them.
@@ -129,6 +133,11 @@
 <PageHeader title="Purchase" />
 
 {#snippet newRecord()}
+	{#if mayImport}
+		<Button size="sm" variant="secondary" href={resolve('/(app)/purchase/import/suppliers')}>
+			<Icon icon={Upload} size="xs" /> Import
+		</Button>
+	{/if}
 	{#if mayCreate && view.create}
 		<Button size="sm" onclick={() => setCreating(true)}>
 			<Icon icon={Plus} size="xs" />

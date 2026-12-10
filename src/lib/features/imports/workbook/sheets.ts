@@ -96,7 +96,7 @@ const EMAIL: SheetColumn = {
 	email: true
 };
 
-export const WORKBOOK_SHEETS = {
+export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> = {
 	suppliers: {
 		sheet: 'Suppliers',
 		title: 'suppliers',
@@ -512,7 +512,7 @@ export const WORKBOOK_SHEETS = {
 			]
 		}
 	}
-} as const satisfies Record<WorkbookKindKey, WorkbookSheet>;
+};
 
 /** A sheet's header row as a template writes it: its columns' headers, in order (never the information columns). */
 export function sheetHeaders(sheet: WorkbookSheet): string[] {

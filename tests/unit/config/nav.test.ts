@@ -343,6 +343,42 @@ describe('routeForPath', () => {
 			false
 		);
 	});
+	it.each([
+		[
+			'/purchase/import/suppliers',
+			'purchaseImport',
+			P.purchaseSuppliersImport,
+			P.purchaseSuppliersRead
+		],
+		[
+			'/inventory/import/medicines',
+			'inventoryImport',
+			P.inventoryCatalogImport,
+			P.inventoryCatalogManage
+		],
+		[
+			'/inventory/import/batches',
+			'inventoryImport',
+			P.inventoryCatalogImport,
+			P.inventoryCatalogManage
+		],
+		['/payments/import/customers', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead],
+		['/payments/import/open-bills', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead]
+	] as const)(
+		"%s is a route of its own, guarded by the kind's import permission",
+		(path, key, importing, reading) => {
+			const route = NAV_ROUTES[key];
+			expect(routeForPath(path)).toBe(route);
+			expect(route.access).toEqual({ kind: 'any', permissions: [importing] });
+			expect(route.context).toBe('own');
+			// the app's own reader does not open its import page
+			expect(canSee(persona({ grants: [reading] }), route, false)).toBe(false);
+			expect(canSee(persona({ grants: [reading, importing] }), route, false)).toBe(true);
+		}
+	);
+	it('an app import is not its Import inbox', () => {
+		expect(routeForPath('/purchase/import-inbox')).not.toBe(NAV_ROUTES.purchaseImport);
+	});
 	it('does not match look-alike prefixes or unknown paths', () => {
 		expect(routeForPath('/leads-archive')).toBeNull();
 		expect(routeForPath('/nowhere')).toBeNull();
