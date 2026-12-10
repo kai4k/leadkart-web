@@ -13,7 +13,10 @@ import ts from 'typescript';
 
 const MARK = '/*#__PURE__*/ ';
 
-/** The outermost call of a chain: not the callee's object of a call around it. */
+/**
+ * The outermost call of a chain: not the callee's object of a call around it.
+ * @param {import('typescript').CallExpression} node
+ */
 function isChainHead(node) {
 	const parent = node.parent;
 	if (ts.isPropertyAccessExpression(parent) && parent.expression === node) {
@@ -23,16 +26,27 @@ function isChainHead(node) {
 	return true;
 }
 
-/** The innermost start of a chain: where its first callee begins (`z` of `z.string().uuid()`). */
+/**
+ * The innermost start of a chain: where its first callee begins (`z` of `z.string().uuid()`).
+ * @param {import('typescript').CallExpression} call
+ * @param {import('typescript').SourceFile} source
+ */
 function chainStart(call, source) {
 	return call.getStart(source);
 }
 
+/**
+ * @param {string} code
+ * @param {{ skip?: readonly string[] }} [options]
+ * @returns {string}
+ */
 export function markPureCalls(code, { skip = [] } = {}) {
 	const source = ts.createSourceFile('contract.ts', code, ts.ScriptTarget.Latest, true);
 	const skipped = new Set(skip);
+	/** @type {Set<number>} */
 	const at = new Set();
 
+	/** @param {import('typescript').Node} node */
 	const visit = (node) => {
 		// a function body runs later, if ever: nothing to mark inside it
 		if (ts.isArrowFunction(node) || ts.isFunctionExpression(node)) return;

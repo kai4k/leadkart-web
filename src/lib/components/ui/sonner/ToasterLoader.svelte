@@ -12,7 +12,8 @@
 	import { toast, type ToasterProps } from 'svelte-sonner';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 
-	let props: ToasterProps = $props();
+	// the root layout's one setting (the look's mode); the rest is `sonner.svelte`'s own
+	let { theme }: { theme?: ToasterProps['theme'] } = $props();
 
 	let started = $state(false);
 	let waited = $state('');
@@ -31,6 +32,6 @@
 <LazyComponent
 	load={() => import('./sonner.svelte')}
 	when={started}
-	{props}
+	props={{ theme }}
 	onload={announceWaiting}
 />

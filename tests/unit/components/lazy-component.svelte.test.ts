@@ -34,7 +34,8 @@ function host(load: Load, init: { when?: boolean; preload?: boolean; onerror?: (
 	app = mount(LazyComponent, {
 		target,
 		props: {
-			load,
+			// the generic component mounts with its default props type: the stand-in's own is narrower
+			load: load as unknown as () => Promise<{ default: Component<Record<string, unknown>> }>,
 			props: { text: 'the palette' },
 			get when() {
 				return props.when;
