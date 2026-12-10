@@ -21,7 +21,8 @@
 	 */
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { CheckboxGroup, FormDialog } from '#lib/components/form/index.ts';
+	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
+	import { FormDialog } from '#lib/components/form/index.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import { Button, toast } from '#lib/components/ui/index.ts';
 	import { ConflictError } from '#lib/api/errors.ts';

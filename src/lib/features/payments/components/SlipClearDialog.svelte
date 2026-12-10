@@ -4,7 +4,8 @@
 	 * the ones to leave out are ticked first ("all but these"). A cheque left out stays in clearing, and is handled
 	 * on its own page (cleared later, or bounced). Needs `orders.cheques.reconcile`.
 	 */
-	import { CheckboxGroup, FormDialog } from '#lib/components/form/index.ts';
+	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
+	import { FormDialog } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { clearSlipMutation } from '../queries';

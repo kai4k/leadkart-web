@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { computeAccessibleName, computeAccessibleDescription } from 'dom-accessibility-api';
-import { CheckboxGroup } from '#lib/components/form/index.ts';
+import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 import { checkboxNamed } from '../helpers/checkbox.ts';
 
 let target: HTMLElement;

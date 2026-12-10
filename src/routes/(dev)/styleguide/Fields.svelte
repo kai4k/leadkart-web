@@ -6,7 +6,6 @@
 	 */
 	import { CalendarDate } from '@internationalized/date';
 	import {
-		CheckboxGroup,
 		Combobox,
 		DatePicker,
 		DateRangePicker,
@@ -27,6 +26,7 @@
 		type LineColumn
 	} from '#lib/components/form/index.ts';
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
+	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
 	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 	import * as Field from '#lib/components/ui/field/index.ts';

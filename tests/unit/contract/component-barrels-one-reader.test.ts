@@ -20,6 +20,11 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'form/FileDropZone.svelte',
 		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Upload step
 	},
+	'form:CheckboxGroup': {
+		file: 'form/CheckboxGroup.svelte',
+		// the companies of a person to reset (Team, People) and the cheques of a deposit slip (Payments)
+		readers: ['src/lib/features/account-recovery/**', 'src/lib/features/payments/**', DEV]
+	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	'data:EditableCell': {
 		file: 'data/EditableCell.svelte',

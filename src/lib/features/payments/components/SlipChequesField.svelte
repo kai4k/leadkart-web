@@ -3,7 +3,7 @@
 	 * The cheques a deposit slip carries, as a checklist with a running total: the one picker of the slip's two forms
 	 * (make a slip, change a draft). A slip is never empty, so the form shows what is missing under the list.
 	 */
-	import { CheckboxGroup } from '#lib/components/form/index.ts';
+	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import type { SlipPickerRow } from '../view-models';
 
