@@ -8,18 +8,18 @@ import { z } from 'zod';
 
 export const PlatformAccessDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		kind: z.enum(['read', 'write']),
-		operator_person_id: z.string().uuid(),
-		operator_name: z.string().optional(),
-		tenant_id: z.string().uuid(),
-		tenant_display_name: z.string().optional(),
-		method: z.string(),
-		route: z.string(),
-		path_ids: z.record(z.string(), z.string()).optional(),
-		status: z.number().int(),
-		reason: z.string(),
-		occurred_at: z.string().datetime({ offset: true }),
-		duration_ms: z.number().int()
+		id: /*#__PURE__*/ z.string().uuid(),
+		kind: /*#__PURE__*/ z.enum(['read', 'write']),
+		operator_person_id: /*#__PURE__*/ z.string().uuid(),
+		operator_name: /*#__PURE__*/ z.string().optional(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_display_name: /*#__PURE__*/ z.string().optional(),
+		method: /*#__PURE__*/ z.string(),
+		route: /*#__PURE__*/ z.string(),
+		path_ids: /*#__PURE__*/ z.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.string()).optional(),
+		status: /*#__PURE__*/ z.number().int(),
+		reason: /*#__PURE__*/ z.string(),
+		occurred_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		duration_ms: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

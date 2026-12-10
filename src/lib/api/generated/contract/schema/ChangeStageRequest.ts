@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const ChangeStageRequest = /*#__PURE__*/ z
 	.object({
-		new_stage: z.enum(['new', 'contacted', 'interested', 'negotiation']),
-		reason: z.string().optional()
+		new_stage: /*#__PURE__*/ z.enum(['new', 'contacted', 'interested', 'negotiation']),
+		reason: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

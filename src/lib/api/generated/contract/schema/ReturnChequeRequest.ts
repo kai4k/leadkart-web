@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const ReturnChequeRequest = /*#__PURE__*/ z
-	.object({ on: z.string().optional(), reason: z.string().min(1).max(300) })
+	.object({
+		on: /*#__PURE__*/ z.string().optional(),
+		reason: /*#__PURE__*/ z.string().min(1).max(300)
+	})
 	.passthrough();

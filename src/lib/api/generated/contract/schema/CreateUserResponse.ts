@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { UserDto } from './UserDto';
 
 export const CreateUserResponse = /*#__PURE__*/ UserDto.and(
-	z.object({ person_existed: z.boolean() }).passthrough()
+	/*#__PURE__*/ z.object({ person_existed: /*#__PURE__*/ z.boolean() }).passthrough()
 );

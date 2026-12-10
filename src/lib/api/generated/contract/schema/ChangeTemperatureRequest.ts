@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const ChangeTemperatureRequest = /*#__PURE__*/ z
-	.object({ new_temperature: z.enum(['hot', 'warm', 'cold', 'dead']) })
+	.object({ new_temperature: /*#__PURE__*/ z.enum(['hot', 'warm', 'cold', 'dead']) })
 	.passthrough();

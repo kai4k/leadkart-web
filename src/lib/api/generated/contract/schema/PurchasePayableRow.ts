@@ -8,16 +8,16 @@ import { z } from 'zod';
 
 export const PurchasePayableRow = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		invoice_no: z.string(),
-		bill_date: z.string(),
-		due_on: z.string(),
-		review: z.enum(['ok', 'needs_review']),
-		total_paise: z.number().int(),
-		outstanding_paise: z.number().int(),
-		days_past_due: z.number().int()
+		id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string(),
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		supplier_name: /*#__PURE__*/ z.string(),
+		invoice_no: /*#__PURE__*/ z.string(),
+		bill_date: /*#__PURE__*/ z.string(),
+		due_on: /*#__PURE__*/ z.string(),
+		review: /*#__PURE__*/ z.enum(['ok', 'needs_review']),
+		total_paise: /*#__PURE__*/ z.number().int(),
+		outstanding_paise: /*#__PURE__*/ z.number().int(),
+		days_past_due: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

@@ -7,6 +7,6 @@
 import { z } from 'zod';
 
 export const UpdatePersonProfileRequest = /*#__PURE__*/ z
-	.object({ first_name: z.string(), last_name: z.string() })
+	.object({ first_name: /*#__PURE__*/ z.string(), last_name: /*#__PURE__*/ z.string() })
 	.partial()
 	.passthrough();

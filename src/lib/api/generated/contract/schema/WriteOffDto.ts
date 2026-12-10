@@ -8,13 +8,13 @@ import { z } from 'zod';
 
 export const WriteOffDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		invoice_id: z.string().uuid(),
-		number_display: z.string(),
-		amount_paise: z.number().int(),
-		reason: z.string(),
-		approval_request_id: z.string().uuid().optional(),
-		issued_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		order_id: /*#__PURE__*/ z.string().uuid(),
+		invoice_id: /*#__PURE__*/ z.string().uuid(),
+		number_display: /*#__PURE__*/ z.string(),
+		amount_paise: /*#__PURE__*/ z.number().int(),
+		reason: /*#__PURE__*/ z.string(),
+		approval_request_id: /*#__PURE__*/ z.string().uuid().optional(),
+		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

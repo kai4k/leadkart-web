@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const VerifyUnverifiedContactResponse = /*#__PURE__*/ z
-	.object({ platform_lead_id: z.string().uuid() })
+	.object({ platform_lead_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

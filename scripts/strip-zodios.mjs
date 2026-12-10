@@ -20,6 +20,7 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { argv } from 'node:process';
+import { markPureCalls } from './openapi/mark-pure.mjs';
 
 const path = argv[2];
 if (!path) {
@@ -70,14 +71,6 @@ let body = raw.slice(0, endpointsStart).trim();
 // (`postApiv1…_Body`) starts in lower case and is exported too: split-contract.mjs gives it a schema module of its own.
 body = body.replace(/(^|\n)const ([A-Za-z_]\w*) = /g, '$1export const $2 = ');
 
-// Each schema built by a call (`z.object(...)`, `Other.extend(...)`) is marked pure: the bundler cannot tell that a
-// Zod builder has no side effects, so without the mark every schema stays in the shared chunk whether a route reads it
-// or not. Marked, an unused schema (and the schemas only it names) tree-shakes. A plain alias needs no mark.
-body = body.replace(
-	/(^|\n)(export const (?!schemas = )[A-Za-z_]\w* = )(?=z\.|[A-Za-z_]\w*\.)/g,
-	'$1$2/*#__PURE__*/ '
-);
-
 // Zod 4 compat: z.record(V) → z.record(z.string(), V)
 body = body.replace(/z\.record\(((?:[^()]|\([^)]*\))*?)\)/g, (match, inner) => {
 	let depth = 0;
@@ -93,6 +86,13 @@ body = body.replace(/z\.record\(((?:[^()]|\([^)]*\))*?)\)/g, (match, inner) => {
 // Zod 4 compat: a nullable enum lists `null` among its values; `z.enum` takes strings only and the
 // generator already wraps the enum in `z.union([..., z.null()])`, so the stray `null` is dropped.
 body = body.replace(/z\.enum\(\[([^\]]*?),\s*null\]\)/g, 'z.enum([$1])');
+
+// Every call of each schema (`z.object(...)`, `Other.extend(...)`, and the nested `z.string().uuid()`,
+// `z.array(Other)`) is marked pure: the bundler cannot tell that a Zod builder has no side effects, so an unmarked call
+// stays, with what it names, whether a route reads the schema or not. Marked through and through, an unused schema
+// (and the schemas only it names) tree-shakes. A plain alias needs no mark (`openapi/mark-pure.mjs`). After the
+// compat patches, so the calls they add are marked too.
+body = markPureCalls(body, { skip: ['schemas'] });
 
 const cleaned = `/**
  * AUTO-GENERATED — do not edit by hand.

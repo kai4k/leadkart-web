@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const LogVerificationCallRequest = /*#__PURE__*/ z
 	.object({
-		outcome: z.enum(['verified', 'rejected', 'busy', 'no_answer', 'wrong_number']),
-		notes: z.string().optional(),
-		callback_window_start_at: z.string().datetime({ offset: true }).optional(),
-		callback_window_end_at: z.string().datetime({ offset: true }).optional()
+		outcome: /*#__PURE__*/ z.enum(['verified', 'rejected', 'busy', 'no_answer', 'wrong_number']),
+		notes: /*#__PURE__*/ z.string().optional(),
+		callback_window_start_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		callback_window_end_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

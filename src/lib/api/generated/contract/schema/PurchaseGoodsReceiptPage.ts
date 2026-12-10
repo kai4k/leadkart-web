@@ -8,22 +8,22 @@ import { z } from 'zod';
 
 export const PurchaseGoodsReceiptPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					purchase_order_id: z.string().uuid().optional(),
-					supplier_ref: z.string(),
-					received_on: z.string(),
-					billing: z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
-					created_at: z.string().datetime({ offset: true })
+					id: /*#__PURE__*/ z.string().uuid(),
+					number: /*#__PURE__*/ z.string(),
+					supplier_id: /*#__PURE__*/ z.string().uuid(),
+					supplier_name: /*#__PURE__*/ z.string(),
+					purchase_order_id: /*#__PURE__*/ z.string().uuid().optional(),
+					supplier_ref: /*#__PURE__*/ z.string(),
+					received_on: /*#__PURE__*/ z.string(),
+					billing: /*#__PURE__*/ z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

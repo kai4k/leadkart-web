@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { PaymentDto } from './PaymentDto';
 
 export const ListPaymentsResponse = /*#__PURE__*/ z
-	.object({ payments: z.array(PaymentDto) })
+	.object({ payments: /*#__PURE__*/ z.array(PaymentDto) })
 	.passthrough();

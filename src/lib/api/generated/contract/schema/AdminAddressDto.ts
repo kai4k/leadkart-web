@@ -8,12 +8,12 @@ import { z } from 'zod';
 
 export const AdminAddressDto = /*#__PURE__*/ z
 	.object({
-		street: z.string(),
-		city: z.string(),
-		district: z.string(),
-		state: z.string(),
-		state_code: z.string(),
-		pincode: z.string()
+		street: /*#__PURE__*/ z.string(),
+		city: /*#__PURE__*/ z.string(),
+		district: /*#__PURE__*/ z.string(),
+		state: /*#__PURE__*/ z.string(),
+		state_code: /*#__PURE__*/ z.string(),
+		pincode: /*#__PURE__*/ z.string()
 	})
 	.partial()
 	.passthrough();

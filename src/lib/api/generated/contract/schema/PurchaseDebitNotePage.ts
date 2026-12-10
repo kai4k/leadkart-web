@@ -8,22 +8,22 @@ import { z } from 'zod';
 
 export const PurchaseDebitNotePage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					number: z.string(),
-					supplier_id: z.string().uuid(),
-					supplier_name: z.string(),
-					bill_id: z.string().uuid().optional(),
-					reason: z.string(),
-					supplier_credit_ref: z.string(),
-					amount_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
+					id: /*#__PURE__*/ z.string().uuid(),
+					number: /*#__PURE__*/ z.string(),
+					supplier_id: /*#__PURE__*/ z.string().uuid(),
+					supplier_name: /*#__PURE__*/ z.string(),
+					bill_id: /*#__PURE__*/ z.string().uuid().optional(),
+					reason: /*#__PURE__*/ z.string(),
+					supplier_credit_ref: /*#__PURE__*/ z.string(),
+					amount_paise: /*#__PURE__*/ z.number().int(),
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

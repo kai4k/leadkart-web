@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const MarkDispatchedRequest = /*#__PURE__*/ z
-	.object({ docket_number: z.string().min(1) })
+	.object({ docket_number: /*#__PURE__*/ z.string().min(1) })
 	.passthrough();

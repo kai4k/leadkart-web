@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const PurchaseOrderLineRequest = /*#__PURE__*/ z
 	.object({
-		kind: z.enum(['product', 'material']),
-		item_id: z.string().uuid(),
-		ordered_qty: z.number().int().gte(1),
-		free_qty: z.number().int().gte(0).optional(),
-		rate_paise: z.number().int().gte(0)
+		kind: /*#__PURE__*/ z.enum(['product', 'material']),
+		item_id: /*#__PURE__*/ z.string().uuid(),
+		ordered_qty: /*#__PURE__*/ z.number().int().gte(1),
+		free_qty: /*#__PURE__*/ z.number().int().gte(0).optional(),
+		rate_paise: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

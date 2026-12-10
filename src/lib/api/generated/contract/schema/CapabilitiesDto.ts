@@ -12,23 +12,23 @@ import { PasswordRulesDto } from './PasswordRulesDto';
 
 export const CapabilitiesDto = /*#__PURE__*/ z
 	.object({
-		person_id: z.string().uuid(),
-		membership_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		tenant_slug: z.string(),
-		email: z.string().optional(),
-		first_name: z.string().optional(),
-		last_name: z.string().optional(),
-		is_platform: z.boolean(),
-		is_super_user: z.boolean(),
-		must_change_password: z.boolean(),
-		permissions: z.array(z.string()),
-		effective_permissions: z.array(z.string()),
-		roles: z.array(CapabilityRoleDto),
-		rank: z.number().int().gte(0).lte(99),
-		tier: z.enum(['owner', 'admin', 'manager', 'team_lead', 'user']),
+		person_id: /*#__PURE__*/ z.string().uuid(),
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_slug: /*#__PURE__*/ z.string(),
+		email: /*#__PURE__*/ z.string().optional(),
+		first_name: /*#__PURE__*/ z.string().optional(),
+		last_name: /*#__PURE__*/ z.string().optional(),
+		is_platform: /*#__PURE__*/ z.boolean(),
+		is_super_user: /*#__PURE__*/ z.boolean(),
+		must_change_password: /*#__PURE__*/ z.boolean(),
+		permissions: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()),
+		effective_permissions: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()),
+		roles: /*#__PURE__*/ z.array(CapabilityRoleDto),
+		rank: /*#__PURE__*/ z.number().int().gte(0).lte(99),
+		tier: /*#__PURE__*/ z.enum(['owner', 'admin', 'manager', 'team_lead', 'user']),
 		password_policy: PasswordRulesDto,
-		companies: z.array(CompanyOptionDto),
-		impersonation: ImpersonationContextDto.optional()
+		companies: /*#__PURE__*/ z.array(CompanyOptionDto),
+		impersonation: /*#__PURE__*/ ImpersonationContextDto.optional()
 	})
 	.passthrough();

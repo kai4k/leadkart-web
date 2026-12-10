@@ -8,8 +8,11 @@ import { z } from 'zod';
 
 export const HandoverSummaryResponse = /*#__PURE__*/ z
 	.object({
-		assignee_membership_id: z.string().uuid(),
-		leads_by_stage: z.record(z.string(), z.number().int()),
-		pending_reminders: z.number().int()
+		assignee_membership_id: /*#__PURE__*/ z.string().uuid(),
+		leads_by_stage: /*#__PURE__*/ z.record(
+			/*#__PURE__*/ z.string(),
+			/*#__PURE__*/ z.number().int()
+		),
+		pending_reminders: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

@@ -10,11 +10,11 @@ import { CompanySettingOption } from './CompanySettingOption';
 
 export const CompanySettingsDto = /*#__PURE__*/ z
 	.object({
-		tenant_id: z.string().uuid(),
-		version: z.number().int(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		version: /*#__PURE__*/ z.number().int(),
 		policy: CompanyCommercePolicy,
-		options: z.array(CompanySettingOption),
-		updated_at: z.string().datetime({ offset: true }).optional(),
-		updated_by_membership_id: z.string().uuid().optional()
+		options: /*#__PURE__*/ z.array(CompanySettingOption),
+		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		updated_by_membership_id: /*#__PURE__*/ z.string().uuid().optional()
 	})
 	.passthrough();

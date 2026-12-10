@@ -8,20 +8,20 @@ import { z } from 'zod';
 
 export const PurchaseLedgerPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					kind: z.enum(['bill', 'payment', 'debit_note']),
-					document_id: z.string().uuid(),
-					number: z.string(),
-					date: z.string(),
-					debit_paise: z.number().int(),
-					credit_paise: z.number().int(),
-					created_at: z.string().datetime({ offset: true })
+					kind: /*#__PURE__*/ z.enum(['bill', 'payment', 'debit_note']),
+					document_id: /*#__PURE__*/ z.string().uuid(),
+					number: /*#__PURE__*/ z.string(),
+					date: /*#__PURE__*/ z.string(),
+					debit_paise: /*#__PURE__*/ z.number().int(),
+					credit_paise: /*#__PURE__*/ z.number().int(),
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

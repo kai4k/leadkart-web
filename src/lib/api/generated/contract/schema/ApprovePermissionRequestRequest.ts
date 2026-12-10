@@ -7,6 +7,6 @@
 import { z } from 'zod';
 
 export const ApprovePermissionRequestRequest = /*#__PURE__*/ z
-	.object({ decision_reason: z.string().max(1024) })
+	.object({ decision_reason: /*#__PURE__*/ z.string().max(1024) })
 	.partial()
 	.passthrough();

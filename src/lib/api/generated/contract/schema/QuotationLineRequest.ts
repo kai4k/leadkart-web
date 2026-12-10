@@ -7,8 +7,8 @@
 import { z } from 'zod';
 
 export const QuotationLineRequest = /*#__PURE__*/ z.object({
-	product_id: z.string().uuid(),
-	quantity: z.number().int().gte(1),
-	discount_bps: z.number().int().gte(0).lte(9999).optional(),
-	unit_rate_paise: z.number().int().gte(1).optional()
+	product_id: /*#__PURE__*/ z.string().uuid(),
+	quantity: /*#__PURE__*/ z.number().int().gte(1),
+	discount_bps: /*#__PURE__*/ z.number().int().gte(0).lte(9999).optional(),
+	unit_rate_paise: /*#__PURE__*/ z.number().int().gte(1).optional()
 });

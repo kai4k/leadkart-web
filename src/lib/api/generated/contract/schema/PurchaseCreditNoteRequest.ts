@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const PurchaseCreditNoteRequest = /*#__PURE__*/ z
-	.object({ supplier_credit_ref: z.string().max(100) })
+	.object({ supplier_credit_ref: /*#__PURE__*/ z.string().max(100) })
 	.passthrough();

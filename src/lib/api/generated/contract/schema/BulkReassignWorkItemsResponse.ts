@@ -8,16 +8,20 @@ import { z } from 'zod';
 
 export const BulkReassignWorkItemsResponse = /*#__PURE__*/ z
 	.object({
-		batch_id: z.string().uuid(),
-		assigned: z.number().int(),
-		skipped: z.array(
-			z
+		batch_id: /*#__PURE__*/ z.string().uuid(),
+		assigned: /*#__PURE__*/ z.number().int(),
+		skipped: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					work_item_id: z.string().uuid(),
-					code: z.enum(['work_item_not_found', 'work_item_terminal', 'work_item_moved'])
+					work_item_id: /*#__PURE__*/ z.string().uuid(),
+					code: /*#__PURE__*/ z.enum([
+						'work_item_not_found',
+						'work_item_terminal',
+						'work_item_moved'
+					])
 				})
 				.passthrough()
 		),
-		remaining: z.number().int()
+		remaining: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

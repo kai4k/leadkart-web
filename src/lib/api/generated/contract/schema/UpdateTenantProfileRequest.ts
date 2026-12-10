@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const UpdateTenantProfileRequest = /*#__PURE__*/ z
 	.object({
-		legal_name: z.string().max(200),
-		display_name: z.string().max(200),
-		expected_version: z.number().int().gte(0).optional()
+		legal_name: /*#__PURE__*/ z.string().max(200),
+		display_name: /*#__PURE__*/ z.string().max(200),
+		expected_version: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

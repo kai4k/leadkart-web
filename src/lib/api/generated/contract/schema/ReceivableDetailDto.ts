@@ -9,5 +9,5 @@ import { PaymentReminderDto } from './PaymentReminderDto';
 import { ReceivableDto } from './ReceivableDto';
 
 export const ReceivableDetailDto = /*#__PURE__*/ ReceivableDto.and(
-	z.object({ reminders: z.array(PaymentReminderDto) }).passthrough()
+	/*#__PURE__*/ z.object({ reminders: /*#__PURE__*/ z.array(PaymentReminderDto) }).passthrough()
 );

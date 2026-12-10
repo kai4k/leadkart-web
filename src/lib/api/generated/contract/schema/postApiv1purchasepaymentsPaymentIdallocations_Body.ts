@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { PurchaseAllocation } from './PurchaseAllocation';
 
 export const postApiv1purchasepaymentsPaymentIdallocations_Body = /*#__PURE__*/ z
-	.object({ allocations: z.array(PurchaseAllocation).min(1).max(100) })
+	.object({ allocations: /*#__PURE__*/ z.array(PurchaseAllocation).min(1).max(100) })
 	.passthrough();

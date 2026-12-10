@@ -8,13 +8,13 @@ import { z } from 'zod';
 
 export const TasksHandoverSummaryResponse = /*#__PURE__*/ z
 	.object({
-		assignee_membership_id: z.string().uuid(),
-		open: z.number().int(),
-		open_by_state: z
+		assignee_membership_id: /*#__PURE__*/ z.string().uuid(),
+		open: /*#__PURE__*/ z.number().int(),
+		open_by_state: /*#__PURE__*/ z
 			.object({
-				pending: z.number().int(),
-				in_progress: z.number().int(),
-				overdue: z.number().int()
+				pending: /*#__PURE__*/ z.number().int(),
+				in_progress: /*#__PURE__*/ z.number().int(),
+				overdue: /*#__PURE__*/ z.number().int()
 			})
 			.passthrough()
 	})

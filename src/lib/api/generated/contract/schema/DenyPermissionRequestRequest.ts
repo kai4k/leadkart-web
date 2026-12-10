@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const DenyPermissionRequestRequest = /*#__PURE__*/ z
-	.object({ decision_reason: z.string().min(1).max(1024) })
+	.object({ decision_reason: /*#__PURE__*/ z.string().min(1).max(1024) })
 	.passthrough();

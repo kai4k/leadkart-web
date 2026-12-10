@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const LogReminderRequest = /*#__PURE__*/ z
 	.object({
-		channel: z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
-		note: z.string().max(500).optional()
+		channel: /*#__PURE__*/ z.enum(['whatsapp', 'call', 'email', 'visit', 'other']),
+		note: /*#__PURE__*/ z.string().max(500).optional()
 	})
 	.passthrough();

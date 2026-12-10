@@ -8,20 +8,20 @@ import { z } from 'zod';
 
 export const PermissionRequestDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		requester_membership_id: z.string().uuid(),
-		permission: z.string(),
-		duration_days: z.number().int(),
-		reason: z.string(),
-		state: z.enum(['pending', 'approved', 'denied', 'cancelled']),
-		approver_membership_id: z.string().uuid().optional(),
-		decided_at: z.string().datetime({ offset: true }).optional(),
-		decision_reason: z.string().optional(),
-		cancel_cause: z.literal('requester_left').optional(),
-		expires_at: z.string().datetime({ offset: true }).optional(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true }),
-		can_approve: z.boolean().optional()
+		id: /*#__PURE__*/ z.string().uuid(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		requester_membership_id: /*#__PURE__*/ z.string().uuid(),
+		permission: /*#__PURE__*/ z.string(),
+		duration_days: /*#__PURE__*/ z.number().int(),
+		reason: /*#__PURE__*/ z.string(),
+		state: /*#__PURE__*/ z.enum(['pending', 'approved', 'denied', 'cancelled']),
+		approver_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		decided_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		decision_reason: /*#__PURE__*/ z.string().optional(),
+		cancel_cause: /*#__PURE__*/ z.literal('requester_left').optional(),
+		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		can_approve: /*#__PURE__*/ z.boolean().optional()
 	})
 	.passthrough();

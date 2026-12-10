@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const PurchaseChallanReceiptLine = /*#__PURE__*/ z
 	.object({
-		line_no: z.number().int().gte(1),
-		qty_returned: z.number().int().gte(0).optional(),
-		qty_consumed: z.number().int().gte(0).optional(),
-		qty_lost: z.number().int().gte(0).optional()
+		line_no: /*#__PURE__*/ z.number().int().gte(1),
+		qty_returned: /*#__PURE__*/ z.number().int().gte(0).optional(),
+		qty_consumed: /*#__PURE__*/ z.number().int().gte(0).optional(),
+		qty_lost: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

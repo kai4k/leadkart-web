@@ -7,6 +7,6 @@
 import { z } from 'zod';
 
 export const ChequeComplaintRequest = /*#__PURE__*/ z
-	.object({ filed_on: z.string() })
+	.object({ filed_on: /*#__PURE__*/ z.string() })
 	.partial()
 	.passthrough();

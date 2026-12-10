@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { MovementDto } from './MovementDto';
 
 export const ProductMovementDto = /*#__PURE__*/ MovementDto.and(
-	z.object({ batch_number: z.string() }).passthrough()
+	/*#__PURE__*/ z.object({ batch_number: /*#__PURE__*/ z.string() }).passthrough()
 );

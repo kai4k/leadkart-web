@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const LoginResponse = /*#__PURE__*/ z
 	.object({
-		access_token: z.string(),
-		refresh_token: z.string(),
-		access_token_expires_at: z.string().datetime({ offset: true }),
-		token_type: z.literal('Bearer'),
-		must_change_password: z.boolean()
+		access_token: /*#__PURE__*/ z.string(),
+		refresh_token: /*#__PURE__*/ z.string(),
+		access_token_expires_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		token_type: /*#__PURE__*/ z.literal('Bearer'),
+		must_change_password: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

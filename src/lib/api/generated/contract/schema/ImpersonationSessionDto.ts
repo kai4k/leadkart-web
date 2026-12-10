@@ -8,12 +8,12 @@ import { z } from 'zod';
 
 export const ImpersonationSessionDto = /*#__PURE__*/ z
 	.object({
-		session_id: z.string().uuid(),
-		operator_id: z.string().uuid(),
-		target_tenant_id: z.string().uuid(),
-		tenant_display_name: z.string(),
-		reason: z.string(),
-		created_at: z.string().datetime({ offset: true }),
-		expires_at: z.string().datetime({ offset: true })
+		session_id: /*#__PURE__*/ z.string().uuid(),
+		operator_id: /*#__PURE__*/ z.string().uuid(),
+		target_tenant_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_display_name: /*#__PURE__*/ z.string(),
+		reason: /*#__PURE__*/ z.string(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

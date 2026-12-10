@@ -8,18 +8,18 @@ import { z } from 'zod';
 
 export const AuditEventDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		action: z.string(),
-		actor_id: z.string().uuid().optional(),
-		actor_membership_id: z.string().uuid().optional(),
-		actor_name: z.string().optional(),
-		changed_by_support: z.boolean().optional(),
-		tenant_id: z.string().uuid().optional(),
-		correlation_id: z.string().uuid().optional(),
-		occurred_at: z.string().datetime({ offset: true }),
-		duration_ms: z.number().int(),
-		succeeded: z.boolean(),
-		failure_reason: z.string().optional(),
-		payload: z.object({}).partial().passthrough().optional()
+		id: /*#__PURE__*/ z.string().uuid(),
+		action: /*#__PURE__*/ z.string(),
+		actor_id: /*#__PURE__*/ z.string().uuid().optional(),
+		actor_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		actor_name: /*#__PURE__*/ z.string().optional(),
+		changed_by_support: /*#__PURE__*/ z.boolean().optional(),
+		tenant_id: /*#__PURE__*/ z.string().uuid().optional(),
+		correlation_id: /*#__PURE__*/ z.string().uuid().optional(),
+		occurred_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		duration_ms: /*#__PURE__*/ z.number().int(),
+		succeeded: /*#__PURE__*/ z.boolean(),
+		failure_reason: /*#__PURE__*/ z.string().optional(),
+		payload: /*#__PURE__*/ z.object({}).partial().passthrough().optional()
 	})
 	.passthrough();

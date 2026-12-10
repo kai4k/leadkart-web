@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const LeadCreditBalanceResponse = /*#__PURE__*/ z
-	.object({ tenant_id: z.string().uuid(), balance: z.number().int() })
+	.object({ tenant_id: /*#__PURE__*/ z.string().uuid(), balance: /*#__PURE__*/ z.number().int() })
 	.passthrough();

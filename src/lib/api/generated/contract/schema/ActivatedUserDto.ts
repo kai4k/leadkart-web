@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const ActivatedUserDto = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		name: z.string(),
-		email: z.string().email(),
-		temporary_password: z.string().min(16).optional(),
-		person_existed: z.boolean()
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string(),
+		email: /*#__PURE__*/ z.string().email(),
+		temporary_password: /*#__PURE__*/ z.string().min(16).optional(),
+		person_existed: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

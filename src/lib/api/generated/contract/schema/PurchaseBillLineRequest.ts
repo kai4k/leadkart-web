@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const PurchaseBillLineRequest = /*#__PURE__*/ z
 	.object({
-		grn_id: z.string().uuid(),
-		grn_line_no: z.number().int().gte(1),
-		qty: z.number().int().gte(1),
-		rate_paise: z.number().int().gte(0).optional()
+		grn_id: /*#__PURE__*/ z.string().uuid(),
+		grn_line_no: /*#__PURE__*/ z.number().int().gte(1),
+		qty: /*#__PURE__*/ z.number().int().gte(1),
+		rate_paise: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

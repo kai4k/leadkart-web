@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const AssignUserRoleRequest = /*#__PURE__*/ z
-	.object({ role_id: z.string().uuid() })
+	.object({ role_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

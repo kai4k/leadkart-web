@@ -8,22 +8,22 @@ import { z } from 'zod';
 
 export const PurchaseMaterialPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					name: z.string(),
-					unit: z.string(),
-					hsn: z.string().optional(),
-					gst_rate_bps: z.number().int(),
-					reorder_level: z.number().int(),
-					quantity_on_hand: z.number().int(),
-					is_active: z.boolean(),
-					created_at: z.string().datetime({ offset: true })
+					id: /*#__PURE__*/ z.string().uuid(),
+					name: /*#__PURE__*/ z.string(),
+					unit: /*#__PURE__*/ z.string(),
+					hsn: /*#__PURE__*/ z.string().optional(),
+					gst_rate_bps: /*#__PURE__*/ z.number().int(),
+					reorder_level: /*#__PURE__*/ z.number().int(),
+					quantity_on_hand: /*#__PURE__*/ z.number().int(),
+					is_active: /*#__PURE__*/ z.boolean(),
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

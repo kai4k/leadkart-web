@@ -9,18 +9,18 @@ import { SalesTargetProduct } from './SalesTargetProduct';
 
 export const SalesTargetNode = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		person_id: z.string().uuid(),
-		name: z.string(),
-		active: z.boolean(),
-		reports_to: z.string().uuid().optional(),
-		depth: z.number().int(),
-		target_paise: z.union([z.number(), z.null()]),
-		achieved_paise: z.number().int(),
-		team_target_paise: z.union([z.number(), z.null()]),
-		team_achieved_paise: z.number().int(),
-		version: z.number().int(),
-		products: z.array(SalesTargetProduct),
-		can_set: z.boolean()
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		person_id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string(),
+		active: /*#__PURE__*/ z.boolean(),
+		reports_to: /*#__PURE__*/ z.string().uuid().optional(),
+		depth: /*#__PURE__*/ z.number().int(),
+		target_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		achieved_paise: /*#__PURE__*/ z.number().int(),
+		team_target_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
+		team_achieved_paise: /*#__PURE__*/ z.number().int(),
+		version: /*#__PURE__*/ z.number().int(),
+		products: /*#__PURE__*/ z.array(SalesTargetProduct),
+		can_set: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

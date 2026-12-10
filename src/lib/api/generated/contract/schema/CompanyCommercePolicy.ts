@@ -11,89 +11,105 @@ import { CompanyScheduleClassDto } from './CompanyScheduleClassDto';
 
 export const CompanyCommercePolicy = /*#__PURE__*/ z
 	.object({
-		expiry: z
+		expiry: /*#__PURE__*/ z
 			.object({
-				business_day_utc_offset_minutes: z.number().int().gte(-720).lte(840),
-				stop_months_before: z.number().int().gte(0).lte(24),
-				warning_days: z.array(z.number().int().gte(1).lte(730)).max(4)
+				business_day_utc_offset_minutes: /*#__PURE__*/ z.number().int().gte(-720).lte(840),
+				stop_months_before: /*#__PURE__*/ z.number().int().gte(0).lte(24),
+				warning_days: /*#__PURE__*/ z.array(/*#__PURE__*/ z.number().int().gte(1).lte(730)).max(4)
 			})
 			.passthrough(),
-		fulfilment: z
+		fulfilment: /*#__PURE__*/ z
 			.object({
-				shortage_allowed: z
-					.array(z.enum(['hold', 'refuse', 'partial_backorder', 'partial_reduce']))
+				shortage_allowed: /*#__PURE__*/ z
+					.array(/*#__PURE__*/ z.enum(['hold', 'refuse', 'partial_backorder', 'partial_reduce']))
 					.min(1),
-				shortage_default: z.enum(['hold', 'refuse', 'partial_backorder', 'partial_reduce']),
-				hold_keeps_available: z.boolean(),
-				invoice_timing: z.enum(['at_pack', 'at_dispatch'])
+				shortage_default: /*#__PURE__*/ z.enum([
+					'hold',
+					'refuse',
+					'partial_backorder',
+					'partial_reduce'
+				]),
+				hold_keeps_available: /*#__PURE__*/ z.boolean(),
+				invoice_timing: /*#__PURE__*/ z.enum(['at_pack', 'at_dispatch'])
 			})
 			.passthrough(),
-		pricing: z
+		pricing: /*#__PURE__*/ z
 			.object({
-				rate_override: z.boolean(),
-				discount_enabled: z.boolean(),
-				discount_max_bps: z.number().int().gte(0).lte(10000),
-				scheme_enabled: z.boolean(),
-				scheme_valuation: z.enum(['free_quantity', 'discount_equivalent'])
+				rate_override: /*#__PURE__*/ z.boolean(),
+				discount_enabled: /*#__PURE__*/ z.boolean(),
+				discount_max_bps: /*#__PURE__*/ z.number().int().gte(0).lte(10000),
+				scheme_enabled: /*#__PURE__*/ z.boolean(),
+				scheme_valuation: /*#__PURE__*/ z.enum(['free_quantity', 'discount_equivalent'])
 			})
 			.passthrough(),
-		invoice: z.object({ round_off: z.enum(['none', 'nearest_rupee']) }).passthrough(),
-		tax: z
+		invoice: /*#__PURE__*/ z
+			.object({ round_off: /*#__PURE__*/ z.enum(['none', 'nearest_rupee']) })
+			.passthrough(),
+		tax: /*#__PURE__*/ z
 			.object({
-				gst_rates: z.array(CompanyGstRateDto),
-				credit_note_split: z.enum(['pro_rata', 'manual_by_rate']),
-				annual_return_filed: z.record(z.string(), z.string())
+				gst_rates: /*#__PURE__*/ z.array(CompanyGstRateDto),
+				credit_note_split: /*#__PURE__*/ z.enum(['pro_rata', 'manual_by_rate']),
+				annual_return_filed: /*#__PURE__*/ z.record(
+					/*#__PURE__*/ z.string(),
+					/*#__PURE__*/ z.string()
+				)
 			})
 			.passthrough(),
-		doc: z
+		doc: /*#__PURE__*/ z
 			.object({
-				invoice_prefix: z.string().regex(/^[A-Z0-9]{1,4}$/),
-				credit_note_prefix: z.string().regex(/^[A-Z0-9]{1,4}$/)
+				invoice_prefix: /*#__PURE__*/ z.string().regex(/^[A-Z0-9]{1,4}$/),
+				credit_note_prefix: /*#__PURE__*/ z.string().regex(/^[A-Z0-9]{1,4}$/)
 			})
 			.passthrough(),
-		einvoice: z.object({ mode: z.enum(['off', 'manual_irn']) }).passthrough(),
-		eway: z.object({ enforcement: z.enum(['warn', 'block']) }).passthrough(),
-		payment: z
+		einvoice: /*#__PURE__*/ z
+			.object({ mode: /*#__PURE__*/ z.enum(['off', 'manual_irn']) })
+			.passthrough(),
+		eway: /*#__PURE__*/ z
+			.object({ enforcement: /*#__PURE__*/ z.enum(['warn', 'block']) })
+			.passthrough(),
+		payment: /*#__PURE__*/ z
 			.object({
-				cheque_bounce_charge_paise: z.number().int().gte(0),
-				cheque_in_hand_meets_gate: z.boolean(),
-				advance_mode: z.enum(['none', 'any_amount', 'percent', 'fixed']),
-				advance_value: z.number().int().gte(0),
-				part_payments: z.boolean(),
-				overpayment: z.enum(['refuse', 'customer_credit', 'refund_due']),
-				dispatch_gate: z.enum(['none', 'advance_met', 'full_payment']),
-				completion_rule: z.enum(['full_payment', 'on_delivery'])
+				cheque_bounce_charge_paise: /*#__PURE__*/ z.number().int().gte(0),
+				cheque_in_hand_meets_gate: /*#__PURE__*/ z.boolean(),
+				advance_mode: /*#__PURE__*/ z.enum(['none', 'any_amount', 'percent', 'fixed']),
+				advance_value: /*#__PURE__*/ z.number().int().gte(0),
+				part_payments: /*#__PURE__*/ z.boolean(),
+				overpayment: /*#__PURE__*/ z.enum(['refuse', 'customer_credit', 'refund_due']),
+				dispatch_gate: /*#__PURE__*/ z.enum(['none', 'advance_met', 'full_payment']),
+				completion_rule: /*#__PURE__*/ z.enum(['full_payment', 'on_delivery'])
 			})
 			.passthrough(),
-		credit: z
+		credit: /*#__PURE__*/ z
 			.object({
-				enabled: z.boolean(),
-				enforcement: z.enum(['warn', 'block']),
-				default_limit_paise: z.number().int().gte(0),
-				default_terms_days: z.number().int().gte(0).lte(365),
-				block_on_overdue: z.boolean(),
-				overdue_grace_days: z.number().int().gte(0).lte(365),
-				due_soon_days: z.number().int().gte(0).lte(30)
+				enabled: /*#__PURE__*/ z.boolean(),
+				enforcement: /*#__PURE__*/ z.enum(['warn', 'block']),
+				default_limit_paise: /*#__PURE__*/ z.number().int().gte(0),
+				default_terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365),
+				block_on_overdue: /*#__PURE__*/ z.boolean(),
+				overdue_grace_days: /*#__PURE__*/ z.number().int().gte(0).lte(365),
+				due_soon_days: /*#__PURE__*/ z.number().int().gte(0).lte(30)
 			})
 			.passthrough(),
-		drug_schedule: z
+		drug_schedule: /*#__PURE__*/ z
 			.object({
-				mode: z.enum(['off', 'optional', 'required']),
-				classes: z.array(CompanyScheduleClassDto).max(30)
+				mode: /*#__PURE__*/ z.enum(['off', 'optional', 'required']),
+				classes: /*#__PURE__*/ z.array(CompanyScheduleClassDto).max(30)
 			})
 			.passthrough(),
-		targets: z.object({ basis: z.enum(['billed', 'booked']) }).passthrough(),
-		approvals: z
+		targets: /*#__PURE__*/ z
+			.object({ basis: /*#__PURE__*/ z.enum(['billed', 'booked']) })
+			.passthrough(),
+		approvals: /*#__PURE__*/ z
 			.object({
 				discount_limit_bps: CompanyApprovalTierLimits,
 				write_off_limit_paise: CompanyApprovalTierLimits
 			})
 			.passthrough(),
-		purchase: z
+		purchase: /*#__PURE__*/ z
 			.object({
-				over_receipt_bps: z.number().int().gte(0).lte(1000),
-				rate_tolerance_bps: z.number().int().gte(0).lte(2000),
-				invoice_total_tolerance_paise: z.number().int().gte(0).lte(10000)
+				over_receipt_bps: /*#__PURE__*/ z.number().int().gte(0).lte(1000),
+				rate_tolerance_bps: /*#__PURE__*/ z.number().int().gte(0).lte(2000),
+				invoice_total_tolerance_paise: /*#__PURE__*/ z.number().int().gte(0).lte(10000)
 			})
 			.passthrough()
 	})

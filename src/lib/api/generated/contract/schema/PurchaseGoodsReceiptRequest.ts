@@ -9,11 +9,11 @@ import { PurchaseReceiptLineRequest } from './PurchaseReceiptLineRequest';
 
 export const PurchaseGoodsReceiptRequest = /*#__PURE__*/ z
 	.object({
-		supplier_id: z.string().uuid(),
-		purchase_order_id: z.string().uuid().optional(),
-		supplier_ref: z.string().max(100),
-		received_on: z.string(),
-		notes: z.string().max(1000).optional(),
-		lines: z.array(PurchaseReceiptLineRequest).min(1).max(200)
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		purchase_order_id: /*#__PURE__*/ z.string().uuid().optional(),
+		supplier_ref: /*#__PURE__*/ z.string().max(100),
+		received_on: /*#__PURE__*/ z.string(),
+		notes: /*#__PURE__*/ z.string().max(1000).optional(),
+		lines: /*#__PURE__*/ z.array(PurchaseReceiptLineRequest).min(1).max(200)
 	})
 	.passthrough();

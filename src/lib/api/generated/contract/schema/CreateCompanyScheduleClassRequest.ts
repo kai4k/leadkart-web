@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const CreateCompanyScheduleClassRequest = /*#__PURE__*/ z
-	.object({ label: z.string().max(40), reason: z.string().max(500) })
+	.object({ label: /*#__PURE__*/ z.string().max(40), reason: /*#__PURE__*/ z.string().max(500) })
 	.passthrough();

@@ -8,19 +8,19 @@ import { z } from 'zod';
 
 export const PurchaseSupplierRequest = /*#__PURE__*/ z
 	.object({
-		name: z.string().max(200),
-		kind: z.enum(['manufacturer', 'packing', 'other']),
-		gstin: z.string().min(15).max(15),
-		pan: z.string().min(10).max(10),
-		state_code: z.string().min(2).max(2),
-		address: z.string().max(500),
-		phone: z.string().max(30),
-		email: z.string().max(200),
-		payment_terms_days: z.number().int().gte(0).lte(365),
-		msme_udyam: z.string().max(30),
-		msme_category: z.enum(['', 'micro', 'small', 'medium']),
-		drug_licence: z.string().max(100),
-		mfg_licence: z.string().max(100)
+		name: /*#__PURE__*/ z.string().max(200),
+		kind: /*#__PURE__*/ z.enum(['manufacturer', 'packing', 'other']),
+		gstin: /*#__PURE__*/ z.string().min(15).max(15),
+		pan: /*#__PURE__*/ z.string().min(10).max(10),
+		state_code: /*#__PURE__*/ z.string().min(2).max(2),
+		address: /*#__PURE__*/ z.string().max(500),
+		phone: /*#__PURE__*/ z.string().max(30),
+		email: /*#__PURE__*/ z.string().max(200),
+		payment_terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365),
+		msme_udyam: /*#__PURE__*/ z.string().max(30),
+		msme_category: /*#__PURE__*/ z.enum(['', 'micro', 'small', 'medium']),
+		drug_licence: /*#__PURE__*/ z.string().max(100),
+		mfg_licence: /*#__PURE__*/ z.string().max(100)
 	})
 	.partial()
 	.passthrough();

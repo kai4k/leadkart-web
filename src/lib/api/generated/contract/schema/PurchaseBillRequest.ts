@@ -9,11 +9,11 @@ import { PurchaseBillLineRequest } from './PurchaseBillLineRequest';
 
 export const PurchaseBillRequest = /*#__PURE__*/ z
 	.object({
-		supplier_id: z.string().uuid(),
-		invoice_no: z.string().max(100),
-		bill_date: z.string(),
-		itc_eligible: z.boolean().optional().default(true),
-		invoice_total_paise: z.number().int().gte(0),
-		lines: z.array(PurchaseBillLineRequest).min(1).max(200)
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		invoice_no: /*#__PURE__*/ z.string().max(100),
+		bill_date: /*#__PURE__*/ z.string(),
+		itc_eligible: /*#__PURE__*/ z.boolean().optional().default(true),
+		invoice_total_paise: /*#__PURE__*/ z.number().int().gte(0),
+		lines: /*#__PURE__*/ z.array(PurchaseBillLineRequest).min(1).max(200)
 	})
 	.passthrough();

@@ -10,24 +10,24 @@ import { PasswordPolicyDto } from './PasswordPolicyDto';
 
 export const TenantDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		version: z.number().int().gte(0),
-		slug: z.string(),
-		legal_name: z.string(),
-		display_name: z.string(),
-		status: z.enum(['pending', 'active', 'suspended']),
-		created_at: z.string().datetime({ offset: true }),
-		activated_at: z.string().datetime({ offset: true }).optional(),
-		suspended_at: z.string().datetime({ offset: true }).optional(),
-		gst_number: z.string().optional(),
-		pan_number: z.string().optional(),
-		drug_licence_number: z.string().optional(),
-		admin_phone: z.string().optional(),
+		id: /*#__PURE__*/ z.string().uuid(),
+		version: /*#__PURE__*/ z.number().int().gte(0),
+		slug: /*#__PURE__*/ z.string(),
+		legal_name: /*#__PURE__*/ z.string(),
+		display_name: /*#__PURE__*/ z.string(),
+		status: /*#__PURE__*/ z.enum(['pending', 'active', 'suspended']),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		activated_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		suspended_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		gst_number: /*#__PURE__*/ z.string().optional(),
+		pan_number: /*#__PURE__*/ z.string().optional(),
+		drug_licence_number: /*#__PURE__*/ z.string().optional(),
+		admin_phone: /*#__PURE__*/ z.string().optional(),
 		admin_address: AdminAddressDto,
 		password_policy: PasswordPolicyDto,
-		locale: z.string().optional(),
-		time_zone: z.string().optional(),
-		date_format: z.string().optional(),
-		currency: z.string().optional()
+		locale: /*#__PURE__*/ z.string().optional(),
+		time_zone: /*#__PURE__*/ z.string().optional(),
+		date_format: /*#__PURE__*/ z.string().optional(),
+		currency: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

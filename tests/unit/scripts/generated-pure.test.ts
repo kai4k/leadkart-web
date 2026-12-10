@@ -10,6 +10,7 @@
  */
 import { globSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { markPureCalls } from '../../../scripts/openapi/mark-pure.mjs';
 import { createModuleGraph, importsOf, type ModuleGraph } from '../../support/module-graph.ts';
 
 type Files = Readonly<Record<string, string>>;
@@ -71,6 +72,13 @@ describe('the generated contract tree-shakes', () => {
 			.filter(({ init }) => !/^[A-Za-z_]\w*;$/.test(init))
 			.filter(({ init }) => !init.startsWith('/*#__PURE__*/ '))
 			.map(({ name }) => name);
+		expect(unmarked).toEqual([]);
+	});
+
+	it('marks every nested call too: no call inside a schema keeps what it names', () => {
+		const unmarked = Object.entries(schemaModules)
+			.filter(([, source]) => markPureCalls(source) !== source)
+			.map(([file]) => file);
 		expect(unmarked).toEqual([]);
 	});
 

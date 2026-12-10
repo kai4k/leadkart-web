@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const LogMovementRequest = /*#__PURE__*/ z
 	.object({
-		type: z.enum([
+		type: /*#__PURE__*/ z.enum([
 			'inbound',
 			'outbound',
 			'adjustment',
@@ -17,9 +17,9 @@ export const LogMovementRequest = /*#__PURE__*/ z
 			'write_off',
 			'return_to_maker'
 		]),
-		quantity: z.number().int().gte(1),
-		direction: z.enum(['up', 'down']).optional(),
-		reason: z.string().min(1).max(500),
-		source_reference: z.string().max(200).optional()
+		quantity: /*#__PURE__*/ z.number().int().gte(1),
+		direction: /*#__PURE__*/ z.enum(['up', 'down']).optional(),
+		reason: /*#__PURE__*/ z.string().min(1).max(500),
+		source_reference: /*#__PURE__*/ z.string().max(200).optional()
 	})
 	.passthrough();

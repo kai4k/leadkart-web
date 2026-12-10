@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const CreateImpersonationSessionRequest = /*#__PURE__*/ z
 	.object({
-		target_tenant_id: z.string().uuid(),
-		reason: z.string().min(10),
-		duration_minutes: z.number().int().gte(1).lte(240).optional().default(30)
+		target_tenant_id: /*#__PURE__*/ z.string().uuid(),
+		reason: /*#__PURE__*/ z.string().min(10),
+		duration_minutes: /*#__PURE__*/ z.number().int().gte(1).lte(240).optional().default(30)
 	})
 	.passthrough();

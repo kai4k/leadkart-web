@@ -9,20 +9,20 @@ import { PurchaseDebitNoteLine } from './PurchaseDebitNoteLine';
 
 export const PurchaseDebitNote = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		bill_id: z.string().uuid().optional(),
-		reason: z.enum(['expired', 'damaged', 'short', 'rate_difference']),
-		supplier_credit_ref: z.string(),
-		lines: z.array(PurchaseDebitNoteLine),
-		taxable_paise: z.number().int().optional(),
-		cgst_paise: z.number().int().optional(),
-		sgst_paise: z.number().int().optional(),
-		igst_paise: z.number().int().optional(),
-		amount_paise: z.number().int(),
-		version: z.number().int().optional(),
-		created_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string(),
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		supplier_name: /*#__PURE__*/ z.string(),
+		bill_id: /*#__PURE__*/ z.string().uuid().optional(),
+		reason: /*#__PURE__*/ z.enum(['expired', 'damaged', 'short', 'rate_difference']),
+		supplier_credit_ref: /*#__PURE__*/ z.string(),
+		lines: /*#__PURE__*/ z.array(PurchaseDebitNoteLine),
+		taxable_paise: /*#__PURE__*/ z.number().int().optional(),
+		cgst_paise: /*#__PURE__*/ z.number().int().optional(),
+		sgst_paise: /*#__PURE__*/ z.number().int().optional(),
+		igst_paise: /*#__PURE__*/ z.number().int().optional(),
+		amount_paise: /*#__PURE__*/ z.number().int(),
+		version: /*#__PURE__*/ z.number().int().optional(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

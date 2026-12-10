@@ -9,11 +9,15 @@ import { UserDto } from './UserDto';
 
 export const ListUsersResponse = /*#__PURE__*/ z
 	.object({
-		users: z.array(UserDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional(),
-		status_counts: z
-			.object({ active: z.number().int(), inactive: z.number().int(), left: z.number().int() })
+		users: /*#__PURE__*/ z.array(UserDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		status_counts: /*#__PURE__*/ z
+			.object({
+				active: /*#__PURE__*/ z.number().int(),
+				inactive: /*#__PURE__*/ z.number().int(),
+				left: /*#__PURE__*/ z.number().int()
+			})
 			.passthrough()
 			.optional()
 	})

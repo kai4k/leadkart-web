@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const CreateConsignmentNoteRequest = /*#__PURE__*/ z
 	.object({
-		order_id: z.string().uuid(),
-		carrier_name: z.string().min(1).max(200),
-		box_count: z.number().int().gte(1),
-		weight_grams: z.number().int().gte(1),
-		expected_delivery_at: z.string().datetime({ offset: true }).optional()
+		order_id: /*#__PURE__*/ z.string().uuid(),
+		carrier_name: /*#__PURE__*/ z.string().min(1).max(200),
+		box_count: /*#__PURE__*/ z.number().int().gte(1),
+		weight_grams: /*#__PURE__*/ z.number().int().gte(1),
+		expected_delivery_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

@@ -6,4 +6,7 @@
  */
 import { z } from 'zod';
 
-export const ChequeDayRequest = /*#__PURE__*/ z.object({ on: z.string() }).partial().passthrough();
+export const ChequeDayRequest = /*#__PURE__*/ z
+	.object({ on: /*#__PURE__*/ z.string() })
+	.partial()
+	.passthrough();

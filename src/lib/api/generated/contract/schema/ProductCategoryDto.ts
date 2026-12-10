@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const ProductCategoryDto = /*#__PURE__*/ z
-	.object({ category: z.string().min(1).max(64) })
+	.object({ category: /*#__PURE__*/ z.string().min(1).max(64) })
 	.passthrough();

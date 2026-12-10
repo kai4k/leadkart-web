@@ -10,14 +10,14 @@ import { OrderReceivableDto } from './OrderReceivableDto';
 
 export const OrderDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		number_display: z.string(),
-		approved_quotation_id: z.string().uuid(),
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		customer_phone_e164: z.string().optional(),
-		state: z.enum([
+		id: /*#__PURE__*/ z.string().uuid(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		number_display: /*#__PURE__*/ z.string(),
+		approved_quotation_id: /*#__PURE__*/ z.string().uuid(),
+		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
+		customer_name: /*#__PURE__*/ z.string(),
+		customer_phone_e164: /*#__PURE__*/ z.string().optional(),
+		state: /*#__PURE__*/ z.enum([
 			'quotation_draft',
 			'quotation_approved',
 			'token_paid',
@@ -29,38 +29,40 @@ export const OrderDto = /*#__PURE__*/ z
 			'complete',
 			'cancelled'
 		]),
-		items: z.array(OrderLineItemDto),
-		subtotal_paise: z.number().int(),
-		tax_paise: z.number().int(),
-		grand_total_paise: z.number().int(),
-		place_of_supply: z.string().regex(/^[0-9]{2}$/),
-		company_state_code: z.string().regex(/^[0-9]{2}$/),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		round_off_paise: z.number().int().gte(-50).lte(50),
-		invoice_id: z.string().uuid().optional(),
-		consignment_note_id: z.string().uuid().optional(),
-		confirmed_at: z.string().datetime({ offset: true }).optional(),
-		packed_at: z.string().datetime({ offset: true }).optional(),
-		invoiced_at: z.string().datetime({ offset: true }).optional(),
-		dispatched_at: z.string().datetime({ offset: true }).optional(),
-		delivered_at: z.string().datetime({ offset: true }).optional(),
-		completed_at: z.string().datetime({ offset: true }).optional(),
-		cancelled_at: z.string().datetime({ offset: true }).optional(),
-		cancellation_reason: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		receivable: OrderReceivableDto.optional(),
-		credit_terms_days: z.number().int().gte(0).lte(365).optional(),
-		credit_override: z
+		items: /*#__PURE__*/ z.array(OrderLineItemDto),
+		subtotal_paise: /*#__PURE__*/ z.number().int(),
+		tax_paise: /*#__PURE__*/ z.number().int(),
+		grand_total_paise: /*#__PURE__*/ z.number().int(),
+		place_of_supply: /*#__PURE__*/ z.string().regex(/^[0-9]{2}$/),
+		company_state_code: /*#__PURE__*/ z.string().regex(/^[0-9]{2}$/),
+		cgst_paise: /*#__PURE__*/ z.number().int().gte(0),
+		sgst_paise: /*#__PURE__*/ z.number().int().gte(0),
+		igst_paise: /*#__PURE__*/ z.number().int().gte(0),
+		round_off_paise: /*#__PURE__*/ z.number().int().gte(-50).lte(50),
+		invoice_id: /*#__PURE__*/ z.string().uuid().optional(),
+		consignment_note_id: /*#__PURE__*/ z.string().uuid().optional(),
+		confirmed_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		packed_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		invoiced_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		dispatched_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		delivered_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		completed_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		cancelled_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		cancellation_reason: /*#__PURE__*/ z.string().optional(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		receivable: /*#__PURE__*/ OrderReceivableDto.optional(),
+		credit_terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365).optional(),
+		credit_override: /*#__PURE__*/ z
 			.object({
-				by_membership_id: z.string().uuid(),
-				by_name: z.string(),
-				reason: z.string(),
-				at: z.string().datetime({ offset: true })
+				by_membership_id: /*#__PURE__*/ z.string().uuid(),
+				by_name: /*#__PURE__*/ z.string(),
+				reason: /*#__PURE__*/ z.string(),
+				at: /*#__PURE__*/ z.string().datetime({ offset: true })
 			})
 			.passthrough()
 			.optional(),
-		credit_warnings: z.array(z.enum(['over_limit', 'overdue', 'on_hold'])).optional()
+		credit_warnings: /*#__PURE__*/ z
+			.array(/*#__PURE__*/ z.enum(['over_limit', 'overdue', 'on_hold']))
+			.optional()
 	})
 	.passthrough();

@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const PostWriteOffResponse = /*#__PURE__*/ z
-	.object({ id: z.string().uuid(), status: z.enum(['posted', 'pending_approval']) })
+	.object({
+		id: /*#__PURE__*/ z.string().uuid(),
+		status: /*#__PURE__*/ z.enum(['posted', 'pending_approval'])
+	})
 	.passthrough();

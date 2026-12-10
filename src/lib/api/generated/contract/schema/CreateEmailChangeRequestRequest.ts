@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const CreateEmailChangeRequestRequest = /*#__PURE__*/ z
-	.object({ new_email: z.string().max(254).email(), reason: z.string().min(1).max(500) })
+	.object({
+		new_email: /*#__PURE__*/ z.string().max(254).email(),
+		reason: /*#__PURE__*/ z.string().min(1).max(500)
+	})
 	.passthrough();

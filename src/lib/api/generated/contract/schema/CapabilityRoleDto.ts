@@ -7,5 +7,9 @@
 import { z } from 'zod';
 
 export const CapabilityRoleDto = /*#__PURE__*/ z
-	.object({ id: z.string().uuid(), name: z.string(), is_super_admin: z.boolean() })
+	.object({
+		id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string(),
+		is_super_admin: /*#__PURE__*/ z.boolean()
+	})
 	.passthrough();

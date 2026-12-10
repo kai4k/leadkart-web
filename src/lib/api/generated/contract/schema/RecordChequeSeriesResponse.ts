@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const RecordChequeSeriesResponse = /*#__PURE__*/ z
-	.object({ ids: z.array(z.string().uuid()) })
+	.object({ ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()) })
 	.passthrough();

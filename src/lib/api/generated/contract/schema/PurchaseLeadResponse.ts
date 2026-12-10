@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const PurchaseLeadResponse = /*#__PURE__*/ z
-	.object({ purchase_id: z.string().uuid(), platform_lead_id: z.string().uuid() })
+	.object({
+		purchase_id: /*#__PURE__*/ z.string().uuid(),
+		platform_lead_id: /*#__PURE__*/ z.string().uuid()
+	})
 	.passthrough();

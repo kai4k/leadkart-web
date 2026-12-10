@@ -9,8 +9,8 @@ import { ProductMovementDto } from './ProductMovementDto';
 
 export const ListProductMovementsResponse = /*#__PURE__*/ z
 	.object({
-		items: z.array(ProductMovementDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		items: /*#__PURE__*/ z.array(ProductMovementDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

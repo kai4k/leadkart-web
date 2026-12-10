@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const CreateReminderRequest = /*#__PURE__*/ z
 	.object({
-		assigned_to_membership_id: z.string().uuid(),
-		due_at: z.string().datetime({ offset: true }),
-		notes: z.string().optional()
+		assigned_to_membership_id: /*#__PURE__*/ z.string().uuid(),
+		due_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		notes: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

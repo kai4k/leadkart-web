@@ -7,5 +7,9 @@
 import { z } from 'zod';
 
 export const CompanyScheduleClassDto = /*#__PURE__*/ z
-	.object({ id: z.string().uuid(), label: z.string().max(40), active: z.boolean() })
+	.object({
+		id: /*#__PURE__*/ z.string().uuid(),
+		label: /*#__PURE__*/ z.string().max(40),
+		active: /*#__PURE__*/ z.boolean()
+	})
 	.passthrough();

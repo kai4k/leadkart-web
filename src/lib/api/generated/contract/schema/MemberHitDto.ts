@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const MemberHitDto = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		display_name: z.string(),
-		designation: z.string().optional(),
-		status: z.enum(['active', 'inactive'])
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		display_name: /*#__PURE__*/ z.string(),
+		designation: /*#__PURE__*/ z.string().optional(),
+		status: /*#__PURE__*/ z.enum(['active', 'inactive'])
 	})
 	.passthrough();

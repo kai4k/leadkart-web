@@ -6,4 +6,6 @@
  */
 import { z } from 'zod';
 
-export const RefreshRequest = /*#__PURE__*/ z.object({ refresh_token: z.string() }).passthrough();
+export const RefreshRequest = /*#__PURE__*/ z
+	.object({ refresh_token: /*#__PURE__*/ z.string() })
+	.passthrough();

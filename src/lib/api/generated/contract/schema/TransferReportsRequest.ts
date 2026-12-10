@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const TransferReportsRequest = /*#__PURE__*/ z
-	.object({ manager_id: z.string().uuid().optional(), reason: z.string().min(1) })
+	.object({
+		manager_id: /*#__PURE__*/ z.string().uuid().optional(),
+		reason: /*#__PURE__*/ z.string().min(1)
+	})
 	.passthrough();

@@ -9,5 +9,5 @@ import { BulkImportRowResult } from './BulkImportRowResult';
 import { ErrorResponse } from './ErrorResponse';
 
 export const ImportChunkRefusedProblem = /*#__PURE__*/ ErrorResponse.and(
-	z.object({ results: z.array(BulkImportRowResult) }).passthrough()
+	/*#__PURE__*/ z.object({ results: /*#__PURE__*/ z.array(BulkImportRowResult) }).passthrough()
 );

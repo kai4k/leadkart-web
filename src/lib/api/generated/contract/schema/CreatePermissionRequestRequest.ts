@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const CreatePermissionRequestRequest = /*#__PURE__*/ z
 	.object({
-		permission: z.string(),
-		duration_days: z.number().int().gte(1).lte(90).optional(),
-		reason: z.string().min(10).max(1024)
+		permission: /*#__PURE__*/ z.string(),
+		duration_days: /*#__PURE__*/ z.number().int().gte(1).lte(90).optional(),
+		reason: /*#__PURE__*/ z.string().min(10).max(1024)
 	})
 	.passthrough();
