@@ -1,10 +1,10 @@
 import { expect, test, type BrowserContext, type Page } from './helpers/test';
 import { parkCompanyChoice } from './helpers/company-choice';
 import { resetMock } from './helpers/mock';
-import { FIT_SCREENS } from './helpers/screens';
+import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 
 /**
- * The auth frame fits the screen (owner rule, 2026-11-26): at any viewport from 1280 x 585 up, an auth page has no
+ * The auth frame fits the screen (owner rule, 2026-12-10): at any viewport from 1280 x 768 up, an auth page has no
  * document scroll and its whole card is inside the viewport; below that, vertical scroll is fine but nothing
  * scrolls sideways, nothing is clipped, and every control can be reached by scrolling.
  *
@@ -24,6 +24,7 @@ const ROUTES: ReadonlyArray<{
 
 /** Below the promise: widths and heights the frame still has to survive, with vertical scroll allowed. */
 const BELOW = [
+	...SHORT_SCREENS,
 	{ name: '1366 x 633 (768p laptop)', width: 1366, height: 633 },
 	{ name: '640 x 360 (1280 x 720 at 200% zoom)', width: 640, height: 360 },
 	{ name: '768 x 1024', width: 768, height: 1024 },
@@ -39,7 +40,7 @@ async function open(page: Page, route: (typeof ROUTES)[number]) {
 }
 
 for (const route of ROUTES) {
-	test.describe(`${route.name}: fits from 1280 x 585 up`, () => {
+	test.describe(`${route.name}: fits from 1280 x 768 up`, () => {
 		test.beforeEach(async () => {
 			await resetMock();
 		});

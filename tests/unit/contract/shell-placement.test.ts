@@ -130,9 +130,19 @@ describe('layouts.css: one structure, one placement', () => {
 	it('the phone is one container query on the desk, never a viewport media query', () => {
 		const app = readFileSync('src/app.css', 'utf8');
 		const phone = /@custom-variant phone \{([\s\S]*?)\n\}/.exec(app)![1];
-		expect(phone).toContain('@container desk (max-width: 640px)');
-		expect(phone).toContain('@container desk (max-width: 760px)');
+		expect(phone).toContain('@container desk (width <= 40rem)');
+		expect(phone).toContain('@container desk (width <= 47.5rem)');
 		expect(phone).not.toMatch(/@media \((min|max)-width/);
+	});
+
+	it('the short screen (below the 1280 x 768 fit floor) is one container query on the desk in rem, never a phone', () => {
+		const app = readFileSync('src/app.css', 'utf8');
+		const short = /@custom-variant short \{([\s\S]*?)\n\}/.exec(app)![1];
+		expect(short).toContain('@container desk (height < 48rem) and (width > 40rem)');
+		expect(short).toContain('@container desk (height < 48rem) and (width > 47.5rem)');
+		expect(short).not.toMatch(/\d+px/);
+		// the fit chain lets go through it, in the one place the chain is written
+		expect(code).toMatch(/\[data-app-fit\] \{\s*@variant short \{\s*display: block;/);
 	});
 
 	it("a pinned dock keeps the handle's room inside the band (a control at the end is never covered)", () => {

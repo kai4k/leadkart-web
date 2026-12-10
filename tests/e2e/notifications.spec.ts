@@ -2,7 +2,7 @@ import type { Page } from '@playwright/test';
 import { expect, settle, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks, registerOutOfContract } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { FIT_SCREENS } from './helpers/screens';
+import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { tabBarMore } from './helpers/shell';
 import { animationsEnded } from './helpers/settle';
 import { effectivePermissions } from '../support/go-personas';
@@ -441,8 +441,9 @@ test.describe('the inbox', () => {
 	});
 });
 
-for (const screen of FIT_SCREENS) {
-	test(`${screen.name}: the open inbox fits the viewport and the page does not scroll`, async ({
+// the overlay is its own surface: it fits the viewport below the floor too, where the page behind may scroll
+for (const screen of [...FIT_SCREENS, ...SHORT_SCREENS]) {
+	test(`${screen.name}: the open inbox fits the viewport and the page behind keeps its height`, async ({
 		page
 	}) => {
 		await page.setViewportSize({ width: screen.width, height: screen.height });

@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
-import { FIT_SCREENS } from './helpers/screens';
+import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { LAYOUT_UNIT } from './helpers/shell';
 import { scrollSettled } from './helpers/settle';
 
@@ -14,7 +14,8 @@ import { scrollSettled } from './helpers/settle';
  *  - `WidgetGrid` has 12 columns from 1100 px of its own width, 6 from 760 and 1 below, and a card's span is
  *    clamped to the columns that exist (8 of 12 becomes 6 of 6, then the full width);
  *  - `ListRow` keeps its title and its amount visible at 320 px;
- *  - no sideways scroll at 360 and at 1280 x 720 at 200% zoom, and no document scroll on the fit screens.
+ *  - no sideways scroll at 360 and at 1280 x 720 at 200% zoom, no document scroll on the fit screens, and no sideways
+ *    scroll on the short ones.
  *
  * "200% zoom" is what a browser at 200% shows: half the CSS pixels, twice the device pixels (1280 x 720 becomes
  * a 640 x 360 viewport at a device scale factor of 2).
@@ -445,8 +446,8 @@ for (const size of REFLOW) {
 	});
 }
 
-test.describe('screen fit: no document scroll from 1280 x 585 up', () => {
-	for (const screen of FIT_SCREENS)
+test.describe('screen fit: no document scroll from 1280 x 768 up; below it, no sideways scroll', () => {
+	for (const screen of [...FIT_SCREENS, ...SHORT_SCREENS])
 		for (const section of ['frame', 'widgets'])
 			test(`${section} at ${screen.name}`, async ({ page }) => {
 				await open(page, `?section=${section}`, screen);
@@ -455,6 +456,8 @@ test.describe('screen fit: no document scroll from 1280 x 585 up', () => {
 					y: document.documentElement.scrollHeight - document.documentElement.clientHeight
 				}));
 				expect(over.x).toBeLessThanOrEqual(0);
-				expect(over.y).toBeLessThanOrEqual(0);
+				// below the floor the page may scroll (the fixture is not in the shell: its document is the scroller)
+				if (FIT_SCREENS.some((fit) => fit.name === screen.name))
+					expect(over.y).toBeLessThanOrEqual(0);
 			});
 });

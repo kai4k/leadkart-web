@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 
@@ -11,7 +11,7 @@ import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
  *
  *   List:    Go's keyset page, the status counts on the chips, the filters in the URL and on the request
  *   Member:  opens beside the list; roles, manager, reports and history; a member outside the scope is not found
- *   Fit:     no scroll of the screen from 1280 x 585 up
+ *   Fit:     no scroll of the screen from 1280 x 768 up; below, every control reachable
  */
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000007${String(n).padStart(2, '0')}`;
@@ -135,8 +135,8 @@ test.describe('Team: the list', () => {
 });
 
 test.describe('Team: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			const meera = member(0);
 			await registerMocks([
 				...base,
@@ -166,7 +166,7 @@ test.describe('Team: fit', () => {
 				.getByRole('button', { name: /Meera Iyer/ })
 				.first()
 				.click();
-			await expectScreenFits(page, page.getByTestId('member-detail'));
+			await screen.expectScreen(page, page.getByTestId('member-detail'));
 		});
 	}
 });

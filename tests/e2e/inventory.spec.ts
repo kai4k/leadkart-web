@@ -3,7 +3,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, resetMock, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { fake, fakeGstRate } from '../support/fake/playwright';
 import {
 	AddBatchResponse,
@@ -34,7 +34,7 @@ import {
  *            Held back `quarantined=true`, Inactive `status=inactive`
  *   Gate:    without `inventory.catalog.manage` / `inventory.stock.manage` no write is offered; without stock read
  *            the medicine opens on its facts (no batch tab, no batch read)
- *   Fit:     no scroll of the screen from 1280 x 585 up
+ *   Fit:     no scroll of the screen from 1280 x 768 up; below, every control reachable
  */
 
 const P1 = 1;
@@ -582,8 +582,8 @@ test.describe('Stock: accessibility and fit', () => {
 		expect(blocking.map((v) => `${v.id}: ${v.help}`)).toEqual([]);
 	});
 
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await resetMock();
 			await registerMocks([
 				{
@@ -598,7 +598,7 @@ test.describe('Stock: accessibility and fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/inventory/medicines/${stockId(P1)}`);
-			await expectScreenFits(page, page.getByTestId('product-detail'));
+			await screen.expectScreen(page, page.getByTestId('product-detail'));
 		});
 	}
 });

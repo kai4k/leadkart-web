@@ -3,7 +3,12 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME, enterAcme } from './helpers/enter-scope';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import {
+	expectScreenFits,
+	expectScreenReachable,
+	FIT_SCREENS,
+	SHORT_SCREENS
+} from './helpers/screens';
 import { fake, fakeRole } from '../support/fake/playwright';
 import {
 	BulkImportRowResult,
@@ -113,6 +118,24 @@ const backLink = (page: Page) => page.getByRole('main').getByRole('link', { name
 const summary = (page: Page) => page.getByText(/^[\d,]+ rows? · /).first();
 
 const approve = (page: Page, n: string) => page.getByRole('button', { name: `Approve ${n}` });
+
+/**
+ * The Review table's own scroll box: is its header row whole in it, and how many body rows are whole in it (the room
+ * a person has to read rows without scrolling the table).
+ */
+const reviewTable = (page: Page) =>
+	page.locator('[data-slot="data-table-scroll"]').evaluate((box) => {
+		const clip = box.getBoundingClientRect();
+		const whole = (el: Element) => {
+			const r = el.getBoundingClientRect();
+			return r.height > 0 && r.top >= clip.top - 0.5 && r.bottom <= clip.bottom + 0.5;
+		};
+		const head = box.querySelector('thead tr');
+		return {
+			head: head !== null && whole(head),
+			rows: [...box.querySelectorAll('tbody tr')].filter(whole).length
+		};
+	});
 
 /** The number on one of Done's cards ("Created", "Left out"…). */
 const card = (page: Page, label: string) =>
@@ -311,7 +334,9 @@ test.describe('Team: import members from a file', () => {
 		expect(lines[1]).toContain('asha.2@sunrise.example');
 	});
 
-	test('the Review step fits from 1280 x 585', async ({ page }) => {
+	test('the Review step fits from the floor up; at 1280 x 768 the table shows its header and 2 rows whole', async ({
+		page
+	}) => {
 		await page.setViewportSize(FIT_SCREENS[0]);
 		await openImport(page);
 		await uploadToReview(page, csvFile(members(2000)));
@@ -320,8 +345,40 @@ test.describe('Team: import members from a file', () => {
 			await test.step(screen.name, async () => {
 				await page.setViewportSize(screen);
 				await expectScreenFits(page, page.getByRole('row', { name: /Row 2\b/ }));
+				if (screen !== FIT_SCREENS[0]) return;
+				const table = await reviewTable(page);
+				expect(table.head, 'the header row is whole in the table').toBe(true);
+				expect(table.rows, 'rows whole in the table at the floor').toBeGreaterThanOrEqual(2);
 			});
 		}
+	});
+
+	test('below the floor the page scrolls and the Review table keeps its header and 3 rows whole', async ({
+		page
+	}) => {
+		await page.setViewportSize(SHORT_SCREENS[0]);
+		await openImport(page);
+		await uploadToReview(page, csvFile(members(2000)));
+		await expect(summary(page)).toHaveText('2,000 rows · 2,000 ready · 0 need a fix');
+		for (const screen of SHORT_SCREENS) {
+			await test.step(screen.name, async () => {
+				await page.setViewportSize(screen);
+				await expectScreenReachable(page, page.getByRole('row', { name: /Row 2\b/ }));
+				await expect(approve(page, '2,000')).toBeInViewport();
+				const table = await reviewTable(page);
+				expect(table.head, 'the header row is in the table').toBe(true);
+				expect(table.rows, 'rows whole in the table, unsqueezed').toBeGreaterThanOrEqual(3);
+			});
+		}
+		await page.setViewportSize(SHORT_SCREENS[0]);
+		const scrolls = await page.evaluate(() => {
+			const s = document.querySelector('[data-shell="screen"]')!;
+			return s.scrollHeight - s.clientHeight;
+		});
+		expect(
+			scrolls,
+			'at 1280 x 585 the screen scrolls instead of squeezing the sheet'
+		).toBeGreaterThan(0);
 	});
 
 	// adapter-node refuses a body over BODY_SIZE_LIMIT (default 512K); a chunk may be up to 960,000 bytes

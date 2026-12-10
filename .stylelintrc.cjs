@@ -108,6 +108,8 @@ module.exports = {
 					'theme',
 					'utility',
 					'custom-variant',
+					// Tailwind 4: a variant applied inside a rule (`@variant short { … }`, theme/layouts.css)
+					'variant',
 					'source',
 					'layer',
 					'config',

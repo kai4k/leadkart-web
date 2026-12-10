@@ -2,7 +2,12 @@ import { expect, test, type Page } from './helpers/test';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from './helpers/sign-in';
 import { listMockCalls, registerMock } from './helpers/mock';
 import { homeSummaryAtCaps } from '../support/home-fixtures';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import {
+	expectScreenFits,
+	expectScreenReachable,
+	FIT_SCREENS,
+	SHORT_SCREENS
+} from './helpers/screens';
 
 /**
  * Home (/home), per role, against the mock's Go answers (`tests/support/home-fixtures.ts`, registered by the
@@ -216,7 +221,8 @@ test.describe('Home per role', () => {
 
 /**
  * Home is a dashboard (owner ruling 2026-11-28; the one exception to "no document scroll"): the first screen shows the
- * world and the role's most important cards WHOLE at every FIT_SCREENS size, no card ever clips or scrolls inside,
+ * world and the role's most important cards WHOLE at every FIT_SCREENS size (from 1280 x 768 up; below it, at
+ * SHORT_SCREENS, the Home scrolls with every control reachable), no card ever clips or scrolls inside,
  * the rest follows below at its natural height, and at 1920 x 945 (FHD at 100%) the whole Home fits with no scroll,
  * the owner's excepted (owner ruling 2026-12-03): its best sellers and its activity follow the first screen, so its
  * page scrolls at FHD.
@@ -292,6 +298,18 @@ test.describe('Home fits the screen', () => {
 					return s.scrollWidth - s.clientWidth;
 				});
 				expect(sideways, 'no sideways scroll').toBeLessThanOrEqual(0);
+			});
+		}
+
+		// below the floor the Home scrolls like any page: every card whole, nothing sideways, every control reachable
+		for (const screen of SHORT_SCREENS) {
+			test(`${name} at ${screen.name}: below the floor the Home scrolls, no card clips, every control is reachable`, async ({
+				page
+			}) => {
+				await page.setViewportSize({ width: screen.width, height: screen.height });
+				await open(page, who, widgetsOnly, first);
+				await expectScreenReachable(page, page.locator('[data-first-screen]').first());
+				await expect.poll(() => clippedCards(page)).toEqual([]);
 			});
 		}
 
