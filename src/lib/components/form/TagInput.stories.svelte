@@ -20,13 +20,13 @@
 </script>
 
 <Story name="Empty">
-	<div class="w-90">
+	<div class="w-80">
 		<TagInput label="Tags" value={[]} placeholder="Add a tag…" suggestions={SUGGESTIONS} />
 	</div>
 </Story>
 
 <Story name="With tags">
-	<div class="w-90">
+	<div class="w-80">
 		<TagInput
 			label="Tags"
 			value={['pharma', 'wholesale']}
@@ -37,7 +37,7 @@
 </Story>
 
 <Story name="At max-tags limit">
-	<div class="w-90">
+	<div class="w-80">
 		<TagInput
 			label="Tags (max 3)"
 			value={['pharma', 'wholesale', 'allopathic']}
@@ -48,7 +48,7 @@
 </Story>
 
 <Story name="Disabled">
-	<div class="w-90">
+	<div class="w-80">
 		<TagInput label="Tags" value={['pharma', 'wholesale']} disabled />
 	</div>
 </Story>

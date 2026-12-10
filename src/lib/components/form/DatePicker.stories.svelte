@@ -14,19 +14,19 @@
 </script>
 
 <Story name="Default (empty)">
-	<div class="w-70">
+	<div class="w-72">
 		<DatePicker label="Expiry date" />
 	</div>
 </Story>
 
 <Story name="With value">
-	<div class="w-70">
+	<div class="w-72">
 		<DatePicker label="Expiry date" value={TODAY} />
 	</div>
 </Story>
 
 <Story name="With hint">
-	<div class="w-70">
+	<div class="w-72">
 		<DatePicker
 			label="Batch expiry"
 			hint="FEFO ordering — earliest expiry ships first."
@@ -36,7 +36,7 @@
 </Story>
 
 <Story name="With error">
-	<div class="w-70">
+	<div class="w-72">
 		<DatePicker
 			label="Batch expiry"
 			value={TODAY}
@@ -46,7 +46,7 @@
 </Story>
 
 <Story name="Disabled">
-	<div class="w-70">
+	<div class="w-72">
 		<DatePicker label="Created on" value={TODAY} disabled />
 	</div>
 </Story>

@@ -10,7 +10,7 @@
 </script>
 
 <Story name="Empty (single)">
-	<div class="w-120">
+	<div class="w-full max-w-lg">
 		<FileDropZone
 			label="Upload CSV"
 			value={null}
@@ -22,7 +22,7 @@
 </Story>
 
 <Story name="Empty (multiple)">
-	<div class="w-120">
+	<div class="w-full max-w-lg">
 		<FileDropZone
 			label="Upload images"
 			value={null}
@@ -35,7 +35,7 @@
 </Story>
 
 <Story name="Disabled">
-	<div class="w-120">
+	<div class="w-full max-w-lg">
 		<FileDropZone
 			label="Upload CSV"
 			value={null}

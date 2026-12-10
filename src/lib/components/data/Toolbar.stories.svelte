@@ -14,7 +14,7 @@
 </script>
 
 <Story name="Full layout (title + search + actions + tabs)">
-	<div class="w-full max-w-270">
+	<div class="w-full">
 		<Toolbar>
 			{#snippet title()}
 				<div class="stack stack-tight">
@@ -54,7 +54,7 @@
 </Story>
 
 <Story name="Title + actions only">
-	<div class="w-full max-w-270">
+	<div class="w-full">
 		<Toolbar>
 			{#snippet title()}
 				<h1 class="h4">Products</h1>
@@ -70,7 +70,7 @@
 </Story>
 
 <Story name="Title only (simple page header)">
-	<div class="w-full max-w-270">
+	<div class="w-full">
 		<Toolbar>
 			{#snippet title()}
 				<div class="stack stack-tight">

@@ -11,7 +11,7 @@
 </script>
 
 <Story name="Bulk upload — step 2 of 3">
-	<div class="w-140">
+	<div class="w-full max-w-xl">
 		<Stepper.Root ariaLabel="Bulk upload">
 			<Stepper.Step index={1} label="Upload" state="complete" />
 			<Stepper.Step index={2} label="Preview" state="current" />
@@ -21,7 +21,7 @@
 </Story>
 
 <Story name="All states">
-	<div class="w-180">
+	<div class="w-full max-w-3xl">
 		<Stepper.Root ariaLabel="State demo">
 			<Stepper.Step index={1} label="Complete" state="complete" />
 			<Stepper.Step index={2} label="Current" state="current" />
@@ -32,7 +32,7 @@
 </Story>
 
 <Story name="With optional step">
-	<div class="w-160">
+	<div class="w-full max-w-2xl">
 		<Stepper.Root ariaLabel="Onboarding">
 			<Stepper.Step index={1} label="Tenant profile" state="complete" />
 			<Stepper.Step index={2} label="Add members" state="complete" />
@@ -43,7 +43,7 @@
 </Story>
 
 <Story name="Long labels (truncation)">
-	<div class="w-120">
+	<div class="w-full max-w-lg">
 		<Stepper.Root ariaLabel="Long-label demo">
 			<Stepper.Step index={1} label="Statutory documents collected" state="complete" />
 			<Stepper.Step index={2} label="GST verification pending" state="current" />

@@ -53,13 +53,13 @@
 	const SPACING = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32];
 	/** the rhythm that follows the screen's height, tightest at the 1280 x 768 floor (tokens.css FIT SPACING) */
 	const FIT = [
-		'space-fit-xs',
-		'space-fit-sm',
-		'space-fit-md',
-		'space-fit-lg',
-		'size-fit-chip',
-		'size-fit-icon',
-		'size-fit-mark'
+		'--space-fit-xs',
+		'--space-fit-sm',
+		'--space-fit-md',
+		'--space-fit-lg',
+		'--size-fit-chip',
+		'--size-fit-icon',
+		'--size-fit-mark'
 	];
 	/** the width steps of the size containers (tokens.css CONTAINER STEPS) */
 	const CONTAINER_STEPS = ['pane-2', 'pane-3', 'nav-row', 'bar-sm', 'bar-md', 'bar-lg'];
@@ -223,7 +223,7 @@
 		{#each FIT as name (name)}
 			<div class="flex items-center gap-3">
 				<span class="{labelClass} w-32 text-start">{name}</span>
-				<div class="bg-primary-indicator h-3 rounded-sm" style="inline-size: var(--{name});"></div>
+				<div class="bg-primary-indicator h-3 rounded-sm" style="inline-size: var({name});"></div>
 			</div>
 		{/each}
 	</div>

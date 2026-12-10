@@ -10,7 +10,7 @@
 </script>
 
 <Story name="Determinate (primary)">
-	<div class="stack stack-loose w-90">
+	<div class="stack stack-loose w-80">
 		<div class="stack stack-tight">
 			<div class="flex justify-between">
 				<span class="caption text-muted-foreground">Upload progress</span>
@@ -36,7 +36,7 @@
 </Story>
 
 <Story name="Variant semantics">
-	<div class="stack stack-loose w-90">
+	<div class="stack stack-loose w-80">
 		<div class="stack stack-tight">
 			<span class="caption text-muted-foreground">Primary (default)</span>
 			<Progress value={50} variant="primary" />
@@ -57,7 +57,7 @@
 </Story>
 
 <Story name="Indeterminate">
-	<div class="w-90">
+	<div class="w-80">
 		<div class="stack stack-tight">
 			<span class="caption text-muted-foreground">Fetching marketplace listings…</span>
 			<Progress value={null} label="Loading" />
@@ -66,7 +66,7 @@
 </Story>
 
 <Story name="Custom min/max (5/10 onboarding steps)">
-	<div class="w-90">
+	<div class="w-80">
 		<div class="stack stack-tight">
 			<div class="flex justify-between">
 				<span class="caption text-muted-foreground">Onboarding</span>

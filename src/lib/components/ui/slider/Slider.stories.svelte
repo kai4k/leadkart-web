@@ -10,7 +10,7 @@
 </script>
 
 <Story name="Default (0–100)">
-	<div class="stack stack-tight w-90">
+	<div class="stack stack-tight w-80">
 		<label class="label text-foreground" for="slider-default">Promo discount</label>
 		<Slider value={20} aria-label="Promo discount percent" />
 		<p class="caption text-muted-foreground">Drag, or use ←/→ arrows. Home/End jump to min/max.</p>
@@ -18,7 +18,7 @@
 </Story>
 
 <Story name="With step (5%)">
-	<div class="stack stack-tight w-90">
+	<div class="stack stack-tight w-80">
 		<div class="flex justify-between">
 			<span class="label text-foreground">MRP override</span>
 			<span class="label text-foreground tabular-nums">-10%</span>
@@ -29,7 +29,7 @@
 </Story>
 
 <Story name="Custom range (300–3000 ms)">
-	<div class="stack stack-tight w-90">
+	<div class="stack stack-tight w-80">
 		<div class="flex justify-between">
 			<span class="label text-foreground">Animation duration</span>
 			<span class="label text-foreground tabular-nums">800 ms</span>
@@ -39,7 +39,7 @@
 </Story>
 
 <Story name="Disabled">
-	<div class="stack stack-tight w-90">
+	<div class="stack stack-tight w-80">
 		<span class="label text-muted-foreground">Plan upgrade required</span>
 		<Slider value={40} disabled aria-label="Quota slider" />
 	</div>
