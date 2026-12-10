@@ -186,7 +186,6 @@ test.describe('Stock: the Import inbox', () => {
 			source_key: 'P77',
 			status: 'resolved',
 			payload: { source_key: 'P77', name: 'Paracetamol 500', sku: 'PCM-500' },
-			reasons: [],
 			waiting_children: []
 		});
 		await registerMocks([
