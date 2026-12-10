@@ -806,10 +806,11 @@ describe('ImportRefusedError (422 import_chunk_refused: a bulk import commit ref
 describe('the bulk import codes speak English', () => {
 	it.each([
 		[429, 'import_rate_limited', 'Too many import steps at once. Wait a moment, then continue.'],
+		[409, 'import_conflict', 'These records changed while importing. Check them and try again.'],
 		[
 			409,
-			'import_conflict',
-			'Someone else imported these records just now. Check them and try again.'
+			'inbox_row_closed',
+			'This row was resolved or dismissed just now. It has been read again.'
 		],
 		[
 			413,
