@@ -14,6 +14,7 @@ import { fakeInboxRow } from '../support/fake/playwright';
 
 const PRODUCT_ID = '00000000-0000-4000-8000-0000000f0001';
 const BATCH_ID = '00000000-0000-4000-8000-0000000f0002';
+const TWIN_ID = '00000000-0000-4000-8000-0000000f0003';
 const INBOX = '/api/v1/imports/inbox';
 /** the batch as a row that waits for the product names it (its status added per case) */
 const BATCH_REF = { id: BATCH_ID, kind: 'batches', source_key: 'B1' } as const;
@@ -141,7 +142,7 @@ test.describe('Stock: the Import inbox', () => {
 		await expect(inboxList(page).getByText('BN-001')).toBeVisible();
 	});
 
-	test('a printed month is edited and sent as Go reads it; a day Go cannot read starts empty, the cell in its hint', async ({
+	test('a printed month is sent as Go reads it; a day Go cannot read, left alone, goes back as the workbook had it', async ({
 		page
 	}) => {
 		const held = batch({
@@ -170,7 +171,74 @@ test.describe('Stock: the Import inbox', () => {
 		const retry = calls.find((c) => c.method === 'POST' && c.path.endsWith('/retry'));
 		const body = JSON.parse(retry?.body ?? '{}');
 		expect(body.payload.expiry).toBe('2027-09');
-		expect(body.payload.manufacture_date).toBe('');
+		// untouched, the unread cell is judged again by Go, never cleared
+		expect(body.payload.manufacture_date).toBe('31/03/2027');
+	});
+
+	test('a row held without a key takes one, and lands', async ({ page }) => {
+		const keyless = product({
+			source_key: '',
+			payload: { source_key: '', name: 'Paracetamol 500', sku: 'PCM-500' },
+			reasons: [{ code: 'required', field: 'source_key' }],
+			waiting_children: []
+		});
+		const landed = product({
+			source_key: 'P77',
+			status: 'resolved',
+			payload: { source_key: 'P77', name: 'Paracetamol 500', sku: 'PCM-500' },
+			reasons: [],
+			waiting_children: []
+		});
+		await registerMocks([
+			row(keyless),
+			{ method: 'POST', path: `${INBOX}/${PRODUCT_ID}/retry`, status: 200, body: landed }
+		]);
+		await open(page, `/inventory/import-inbox/${PRODUCT_ID}`);
+
+		await detail(page).getByRole('button', { name: 'Edit' }).click();
+		const sheet = page.getByRole('dialog');
+		await sheet.getByRole('button', { name: 'Retry' }).click();
+		await expect(sheet.getByLabel('Source key')).toHaveAttribute('aria-invalid', 'true');
+		await sheet.getByLabel('Source key').fill('P77');
+		await sheet.getByRole('button', { name: 'Retry' }).click();
+		await expect(sheet).toBeHidden();
+
+		const calls = await listMockCalls();
+		const retry = calls.find((c) => c.method === 'POST' && c.path.endsWith('/retry'));
+		const body = JSON.parse(retry?.body ?? '{}');
+		expect(body.payload.source_key).toBe('P77');
+		expect(body.payload.name).toBe('Paracetamol 500');
+	});
+
+	test('the twin row link in the edit sheet opens that row and closes the sheet', async ({
+		page
+	}) => {
+		const twin = product({
+			id: TWIN_ID,
+			source_key: 'P10',
+			payload: { source_key: 'P10', name: 'Paracetamol 501', sku: 'PCM-501' },
+			waiting_children: []
+		});
+		await registerMocks([
+			row(twin),
+			{
+				method: 'POST',
+				path: `${INBOX}/${PRODUCT_ID}/retry`,
+				status: 409,
+				body: { error: 'inbox_row_duplicate', twin_row_id: TWIN_ID }
+			}
+		]);
+		await open(page, `/inventory/import-inbox/${PRODUCT_ID}`);
+
+		await detail(page).getByRole('button', { name: 'Edit' }).click();
+		const sheet = page.getByRole('dialog');
+		await sheet.getByLabel('SKU').fill('PCM-501');
+		await sheet.getByRole('button', { name: 'Retry' }).click();
+		await sheet.getByTestId('import-row-twin').getByRole('link', { name: 'Open that row' }).click();
+
+		await expect(page).toHaveURL(new RegExp(`/inventory/import-inbox/${TWIN_ID}$`));
+		await expect(page.getByRole('dialog')).toBeHidden();
+		await expect(detail(page)).toContainText('Paracetamol 501');
 	});
 
 	test('Dismiss asks for a reason; the row stays under Dismissed with it', async ({ page }) => {
