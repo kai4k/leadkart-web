@@ -16,7 +16,8 @@ export type LandingPath =
 	| '/v1/orders/customer-accounts/bulk'
 	| '/v1/orders/opening-bills/bulk';
 
-type LandedRow = ReturnType<typeof BulkLandingAnswer.parse>['results'][number];
+/** One row as Go landed it (or would: a dry run): its state, record, reasons, notes and gaps. */
+export type LandedRow = ReturnType<typeof BulkLandingAnswer.parse>['results'][number];
 
 /** A per-row row: its state, its reasons by field (`''`: a reason that names no field), notes and gaps. */
 function landedAnswer(row: LandedRow): RowAnswer {
@@ -36,16 +37,15 @@ function landedAnswer(row: LandedRow): RowAnswer {
 }
 
 /**
- * POST one chunk of a per-row kind. `commandId` as `sendChunk`'s (`../api.ts`). A commit is never refused for its rows:
- * each row lands on its own (to-fix rows are held in the Import inbox), so every answer is `{ refused: false, results }`;
- * any failure (409 `import_conflict`, 413, 429…) stays an error. The chunk always names its import (the draft's id, a dry
- * run's too: Go mints one only when a dry run names none), so an answer for another import is not the contract.
+ * POST one chunk of a per-row kind: every row as Go landed it. `commandId` as `sendChunk`'s (`../api.ts`). Any failure
+ * (409 `import_conflict`, 413, 429…) stays an error. The chunk always names its import (the draft's id, a dry run's
+ * too: Go mints one only when a dry run names none), so an answer for another import is not the contract.
  */
-export async function sendLandingChunk<Row>(
+export async function landRows<Row>(
 	path: LandingPath,
 	body: BulkImportBody<Row>,
 	commandId: string
-): Promise<ChunkAnswer> {
+): Promise<LandedRow[]> {
 	const { import_id, results } = await api.postJson(path, body, BulkLandingAnswer, {
 		headers: { 'X-Command-Id': commandId }
 	});
@@ -53,5 +53,17 @@ export async function sendLandingChunk<Row>(
 		throw new SchemaError(path, [
 			{ path: 'import_id', message: `answered import ${import_id}, sent ${body.import_id}` }
 		]);
-	return { refused: false, results: results.map(landedAnswer) };
+	return results;
+}
+
+/**
+ * One chunk of a per-row kind as the wizard reads it (`landRows`). A commit is never refused for its rows: each row
+ * lands on its own (to-fix rows are held in the Import inbox), so every answer is `{ refused: false, results }`.
+ */
+export async function sendLandingChunk<Row>(
+	path: LandingPath,
+	body: BulkImportBody<Row>,
+	commandId: string
+): Promise<ChunkAnswer> {
+	return { refused: false, results: (await landRows(path, body, commandId)).map(landedAnswer) };
 }

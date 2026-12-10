@@ -5,7 +5,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { SchemaError } from '#lib/api/errors.ts';
-import { sendLandingChunk } from '#lib/features/imports/workbook/api.ts';
+import { landRows, sendLandingChunk } from '#lib/features/imports/workbook/api.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -118,5 +118,27 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 		await expect(
 			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
 		).rejects.toBeInstanceOf(SchemaError);
+		answer({ import_id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', results: [] });
+		await expect(landRows('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)).rejects.toBeInstanceOf(
+			SchemaError
+		);
+	});
+
+	it('lands rows as Go wrote them: reasons with their refs, gaps with what they block', async () => {
+		const row = fake(BulkLandedRow, {
+			index: 0,
+			state: 'to_fix',
+			reasons: [
+				{ code: 'waiting_for', field: 'product_key', ref: { kind: 'products', source_key: 'P9' } }
+			],
+			missing_fields: [{ field: 'expiry_date', blocks: ['selling'] }]
+		});
+		const fetchMock = answer({ import_id: IMPORT_ID, results: [row] });
+		const rows = await landRows('/v1/inventory/batches/bulk', BODY, COMMAND_ID);
+		expect(rows).toEqual([
+			expect.objectContaining({ reasons: row.reasons, missing_fields: row.missing_fields })
+		]);
+		const [, init] = fetchMock.mock.calls[0]!;
+		expect(new Headers((init as RequestInit).headers).get('X-Command-Id')).toBe(COMMAND_ID);
 	});
 });

@@ -9,7 +9,7 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import { ReadFileError } from '../read-file.ts';
-	import { MAX_FILE_BYTES } from '../types.ts';
+	import { MAX_FILE_BYTES, type ReadFailure } from '../types.ts';
 	import { READ_FAILURE_COPY } from '../view-models.ts';
 	import PastImports from './PastImports.svelte';
 
@@ -37,7 +37,8 @@
 			await load(next);
 		} catch (failure) {
 			if (mine !== picks) return;
-			error = READ_FAILURE_COPY[failure instanceof ReadFileError ? failure.reason : 'unreadable'];
+			const reason: ReadFailure = failure instanceof ReadFileError ? failure.reason : 'unreadable';
+			error = READ_FAILURE_COPY[reason];
 		}
 	}
 </script>

@@ -1,0 +1,151 @@
+/**
+ * What the whole-workbook import says: why a workbook is refused, what each sheet will do (Review), where each sheet
+ * stands while the run goes and after it (running, Done), where Done sends the person next, and the result workbook.
+ * Pure: a failure is put in words by the caller's `describe` (the API's error copy is not a view-model's import).
+ */
+import { formatCount } from '#lib/utils/format.ts';
+import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '../workbook/pages.ts';
+import { WORKBOOK_SHEETS, type WorkbookKindKey } from '../workbook/sheets.ts';
+import type { Book, BookRefusal, BookSheet } from './book.ts';
+import type { SheetRun, SheetRunState } from './book-run.svelte.ts';
+import type { BookReadFailure, ResultSheet } from './raw.ts';
+import { resultSheets } from './result.ts';
+
+/** Why a file gave no workbook, as Upload says it. */
+export const BOOK_READ_COPY: Record<BookReadFailure, string> = {
+	not_xlsx: 'This is not an .xlsx workbook. Save it as .xlsx and try again.',
+	unreadable: 'This workbook could not be read. Save it again as .xlsx and try again.',
+	too_many_rows: 'A sheet has more than 20,000 rows. Split it into smaller workbooks.'
+};
+
+export function refusalText(refusal: BookRefusal): string {
+	if (refusal === 'no_read_me')
+		return 'This is not a LeadKart workbook: it has no "Read me" sheet.';
+	if (refusal === 'no_version')
+		return 'The Read me names no workbook version. This importer reads version 1.';
+	return `This is a version ${refusal.version} workbook. This importer reads version 1.`;
+}
+
+const rowsText = (n: number) => `${formatCount(n)} ${n === 1 ? 'row' : 'rows'}`;
+const denied = (key: WorkbookKindKey) =>
+	`Not imported: you can't import ${WORKBOOK_SHEETS[key].title}`;
+
+/** Why a sheet is not sent, if it is not. */
+function notSent(sheet: BookSheet): string | undefined {
+	if (sheet.denied) return denied(sheet.key);
+	if (sheet.refused) return `Refused: ${sheet.refused}`;
+	if (sheet.rows.length === 0) return 'No rows';
+	return undefined;
+}
+
+const warningsOf = (sheet: BookSheet) =>
+	sheet.warnings.length + sheet.rows.reduce((n, row) => n + row.warnings.length, 0);
+
+export interface ReviewSheet {
+	key: WorkbookKindKey;
+	name: string;
+	rows: number;
+	warnings: number;
+	action: string;
+	/** The sheet's own notes (an unknown column, merged cells); a cell's are in the result workbook. */
+	notes: readonly string[];
+}
+
+/** Review: each sheet, its rows read, its warnings, and what it will do. */
+export function reviewSheets(sheets: readonly BookSheet[]): ReviewSheet[] {
+	return sheets.map((sheet) => ({
+		key: sheet.key,
+		name: sheet.name,
+		rows: sheet.rows.length,
+		warnings: warningsOf(sheet),
+		action: notSent(sheet) ?? `Imports ${rowsText(sheet.rows.length)}`,
+		notes: sheet.warnings
+	}));
+}
+
+/** The workbook's own notes, as Review lists them (a sheet that is not v1, a cut-over date that does not read). */
+export function bookNotes(book: Book): string[] {
+	return book.warnings.map((note) => note.replace(/^./, (first) => first.toUpperCase()));
+}
+
+export interface RunSheet {
+	key: WorkbookKindKey;
+	name: string;
+	created: number;
+	incomplete: number;
+	alreadyThere: number;
+	toFix: number;
+	status: string;
+}
+
+const chunksText = ({ chunks, of }: SheetRun['sent']) =>
+	`${formatCount(chunks)} of ${formatCount(of)} ${of === 1 ? 'chunk' : 'chunks'}`;
+
+/** How a failure reads; the caller passes the API's `describeError`. */
+export type Describe = (error: unknown) => string;
+
+/** Where a sheet stands, in words. */
+const STATUS: Record<SheetRunState, (run: SheetRun, describe: Describe) => string> = {
+	waiting: () => 'Waiting',
+	// dry-run, waiting for its commit
+	checked: () => 'Waiting',
+	checking: (run) => `Checking: ${chunksText(run.sent)}`,
+	importing: (run) => `Importing: ${chunksText(run.sent)}`,
+	done: () => 'Imported',
+	failed: (run, describe) => `Failed: ${describe(run.failure)}`,
+	stopped: (run) => `Not imported: ${run.stoppedBy ?? 'a sheet it links to'} was not imported`,
+	skipped: (run) => notSent(run.sheet) ?? 'Not imported'
+};
+
+const statusOf = (run: SheetRun, describe: Describe): string => STATUS[run.state](run, describe);
+
+/** While the run goes and after: each sheet's counts and where it stands. */
+export function runSheets(runs: readonly SheetRun[], describe: Describe): RunSheet[] {
+	return runs.map((run) => ({
+		key: run.key,
+		name: run.name,
+		...run.counts,
+		status: statusOf(run, describe)
+	}));
+}
+
+const APP_NAMES = { purchase: 'Purchase', stock: 'Stock', payments: 'Payments' } as const;
+
+/** Done's links: each app's Import inbox that holds rows to fix, then Complete your data when a record landed incomplete. */
+export function doneLinks(runs: readonly SheetRun[]): Array<{ href: string; label: string }> {
+	const links = new Map<string, string>();
+	for (const run of runs) {
+		if (run.counts.toFix === 0) continue;
+		const page = WORKBOOK_PAGES[run.key];
+		links.set(page.inbox, `Open the ${APP_NAMES[page.app.key]} Import inbox`);
+	}
+	if (runs.some((run) => run.counts.incomplete > 0))
+		links.set(COMPLETE_YOUR_DATA, 'Complete your data');
+	return [...links].map(([href, label]) => ({ href, label }));
+}
+
+/** Why a sheet the run did not land says so on every row of the result. */
+function resultNote(run: SheetRun, describe: Describe): string | undefined {
+	if (run.state === 'stopped' || run.state === 'failed' || run.sheet.denied)
+		return statusOf(run, describe).replace(/^./, (first) => first.toLowerCase());
+	return undefined;
+}
+
+/** The result workbook's sheets: every sheet as read, each row with what LeadKart made of it. */
+export function bookResult(
+	fileName: string,
+	runs: readonly SheetRun[],
+	describe: Describe
+): ResultSheet[] {
+	return resultSheets(
+		fileName,
+		runs.map((run) => {
+			const note = resultNote(run, describe);
+			return { sheet: run.sheet, outcomes: run.outcomes, ...(note ? { note } : {}) };
+		})
+	);
+}
+
+export function resultFileName(fileName: string): string {
+	return `${fileName.replace(/\.[^.]*$/, '') || 'workbook'}-result.xlsx`;
+}

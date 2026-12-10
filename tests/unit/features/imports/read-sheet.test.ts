@@ -21,7 +21,12 @@ vi.mock('xlsx', async (importOriginal) => {
 });
 import { MAX_FILE_BYTES, MAX_FILE_ROWS, type CellReading } from '#lib/features/imports/types.ts';
 import { parseWorkbook } from '#lib/features/imports/read-sheet.ts';
-import { readSpreadsheet, ReadFileError } from '#lib/features/imports/read-file.ts';
+import {
+	readBookFile,
+	readSpreadsheet,
+	ReadFileError,
+	writeResultFile
+} from '#lib/features/imports/read-file.ts';
 import { importsOf, resolveSpec } from '../../../support/module-graph.ts';
 
 /** A one-sheet workbook of `rows`, written as `bookType`, as the bytes a file input hands over. */
@@ -284,7 +289,9 @@ describe('readSpreadsheet', () => {
 	 * A stand-in for the browser's Worker that answers what `answer` gives for the bytes (the real worker answers
 	 * `parseWorkbook`), fails as a worker does when its script throws (FAIL), or never answers (NEVER).
 	 */
-	function stubWorker(answer: (bytes: ArrayBuffer, cells?: CellReading) => unknown): Made[] {
+	function stubWorker(
+		answer: (bytes: ArrayBuffer, cells?: CellReading, message?: Record<string, unknown>) => unknown
+	): Made[] {
 		const made: Made[] = [];
 		vi.stubGlobal(
 			'Worker',
@@ -299,12 +306,12 @@ describe('readSpreadsheet', () => {
 				made.push(record);
 				this.terminate = () => (record.terminated = true);
 				this.postMessage = (
-					message: { bytes: ArrayBuffer; cells: CellReading },
+					message: { bytes: ArrayBuffer; cells: CellReading } & Record<string, unknown>,
 					transfer: unknown[]
 				) => {
 					record.transfer = transfer;
 					record.cells = message.cells;
-					const data = answer(message.bytes, message.cells);
+					const data = answer(message.bytes, message.cells, message);
 					if (data === NEVER) return;
 					queueMicrotask(() =>
 						data === FAIL
@@ -375,6 +382,49 @@ describe('readSpreadsheet', () => {
 		await expect(readSpreadsheet(big)).rejects.toMatchObject({ reason: 'unreadable' });
 		expect(made).toEqual([]);
 	});
+
+	const workbook = (bytes: ArrayBuffer) => new File([bytes], 'company.xlsx');
+
+	it('reads a whole workbook in the worker: the sheets asked for, and every name', async () => {
+		let asked: unknown;
+		const made = stubWorker((_bytes, _cells, message) => {
+			asked = message?.book;
+			return { sheetNames: ['Suppliers'], sheets: [] };
+		});
+		const book = await readBookFile(workbook(text('x')), ['Suppliers', 'Products']);
+		expect(book).toEqual({ sheetNames: ['Suppliers'], sheets: [] });
+		expect(asked).toEqual(['Suppliers', 'Products']);
+		expect(made[0]).toMatchObject({ transfer: [expect.any(ArrayBuffer)], terminated: true });
+	});
+
+	it('a whole workbook is an .xlsx: another file is refused unread', async () => {
+		const made = stubWorker(() => ({ sheetNames: [], sheets: [] }));
+		const csv = new File([text('Source key')], 'company.csv');
+		await expect(readBookFile(csv, ['Suppliers'])).rejects.toMatchObject({ reason: 'not_xlsx' });
+		expect(made).toEqual([]);
+	});
+
+	it('rejects with the reason the worker gave for a workbook', async () => {
+		stubWorker(() => 'too_many_rows');
+		await expect(readBookFile(workbook(text('x')), ['Suppliers'])).rejects.toMatchObject({
+			reason: 'too_many_rows'
+		});
+	});
+
+	it('writes the result workbook in the worker, and ends it', async () => {
+		let asked: unknown;
+		const bytes = new ArrayBuffer(4);
+		const made = stubWorker((_bytes, _cells, message) => {
+			asked = message?.result;
+			return bytes;
+		});
+		const sheets = [{ name: 'Suppliers', rows: [['Title']] }];
+		const blob = await writeResultFile(sheets);
+		expect(asked).toEqual(sheets);
+		expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		expect(blob.size).toBe(4);
+		expect(made[0]!.terminated).toBe(true);
+	});
 });
 
 describe('the parser stays in the worker', () => {
@@ -385,14 +435,17 @@ describe('the parser stays in the worker', () => {
 	const importers = (wanted: (spec: string, from: string) => boolean) =>
 		files.filter((f) => importsOf(readFileSync(f, 'utf8'), f).some(({ spec }) => wanted(spec, f)));
 
-	it('only read-sheet.ts imports xlsx, and only the worker imports read-sheet.ts', () => {
-		expect(importers((spec) => spec === 'xlsx' || spec.startsWith('xlsx/'))).toEqual([
-			'src/lib/features/imports/read-sheet.ts'
-		]);
-		expect(
-			importers(
-				(spec, from) => resolveSpec(from, spec, isFile) === 'src/lib/features/imports/read-sheet.ts'
-			)
-		).toEqual(['src/lib/features/imports/read-sheet.worker.ts']);
+	it('only the readers import xlsx, and only the worker imports them', () => {
+		const SHEET = 'src/lib/features/imports/read-sheet.ts';
+		const BOOK = 'src/lib/features/imports/book/book-file.ts';
+		const WORKER = 'src/lib/features/imports/read-sheet.worker.ts';
+		expect(importers((spec) => spec === 'xlsx' || spec.startsWith('xlsx/')).sort()).toEqual(
+			[BOOK, SHEET].sort()
+		);
+		const of = (file: string) =>
+			importers((spec, from) => resolveSpec(from, spec, isFile) === file).sort();
+		// the workbook reader shares the sheet reader's cell reading
+		expect(of(SHEET)).toEqual([BOOK, WORKER].sort());
+		expect(of(BOOK)).toEqual([WORKER]);
 	});
 });

@@ -1,6 +1,7 @@
 /**
  * The file reader: bytes of an .xlsx, .xls (BIFF2-8) or .csv file → the table they hold. Pure; runs in the worker
- * (`read-sheet.worker.ts` is its only importer, so SheetJS never joins a main-thread chunk).
+ * (`read-sheet.worker.ts` and the whole-workbook reader it runs, `book/book-file.ts`, are its only importers, so SheetJS
+ * never joins a main-thread chunk).
  *
  * A text file (no zip, OLE or BIFF signature) is decoded here, not by SheetJS: UTF-8 (a BOM is dropped) or, when it is not
  * valid UTF-8, Windows-1252 (Excel's "CSV" on Windows). SheetJS alone would read a UTF-8 CSV without a BOM as Latin-1.
@@ -12,7 +13,7 @@
 import { read, SSF, utils, type CellObject, type Range, type WorkBook, type WorkSheet } from 'xlsx';
 import { MAX_FILE_ROWS, type CellReading, type ReadFailure, type SourceTable } from './types.ts';
 
-const ZIP = [0x50, 0x4b, 0x03, 0x04]; // .xlsx, .ods
+export const ZIP = [0x50, 0x4b, 0x03, 0x04]; // .xlsx, .ods
 const OLE = [0xd0, 0xcf, 0x11, 0xe0]; // .xls (BIFF5-8, Excel 95 and later)
 /** The BOF record that opens a bare BIFF2, BIFF3 or BIFF4 .xls (Excel 2-4, older exports). */
 const BIFF = [
@@ -23,7 +24,7 @@ const BIFF = [
 /** The control bytes a text file may hold: TAB, LF, FF, CR and the DOS end-of-file mark. Any other one is binary. */
 const TEXT_CONTROLS = new Set([0x09, 0x0a, 0x0c, 0x0d, 0x1a]);
 
-function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
+export function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
 	return signature.every((b, i) => bytes[i] === b);
 }
 
@@ -69,7 +70,7 @@ function nameHeaders(raw: readonly string[]): string[] {
  * The cells that hold a value, as a range. Not the sheet's own `!ref`: Excel's often reaches far past the data (a
  * formatted column runs to row 1,048,576), and a value-less cell is not data.
  */
-function usedRange(ws: WorkSheet): Range | undefined {
+export function usedRange(ws: WorkSheet): Range | undefined {
 	let used: Range | undefined;
 	for (const [address, cell] of Object.entries(ws)) {
 		if (address.startsWith('!')) continue;
@@ -92,7 +93,15 @@ interface SheetRow {
 }
 
 /** Excel's error values: each reads as empty. */
-const ERROR_VALUES = new Set(['#N/A', '#REF!', '#VALUE!', '#DIV/0!', '#NAME?', '#NUM!', '#NULL!']);
+export const ERROR_VALUES = new Set([
+	'#N/A',
+	'#REF!',
+	'#VALUE!',
+	'#DIV/0!',
+	'#NAME?',
+	'#NUM!',
+	'#NULL!'
+]);
 const SIGNIFICANT_DIGITS = 15;
 
 /** A number format without its quoted text, bracketed parts and escapes, lower case: what says date or percent. */
@@ -105,7 +114,7 @@ function formatCode(code: string): string {
 }
 
 /** A date format: a day or a year, or a month without hours or seconds (`mm` alone is a month, `h:mm` a minute). */
-function isDateFormat(code: string): boolean {
+export function isDateFormat(code: string): boolean {
 	const plain = formatCode(code);
 	return /[dy]/.test(plain) || (plain.includes('m') && !/[hs]/.test(plain));
 }
@@ -119,7 +128,7 @@ function digits(value: number): string {
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
 /** A cell's value with Excel's formatting undone (`CellReading` `values`). */
-function valueOf(cell: CellObject | undefined, date1904: boolean): string {
+export function valueOf(cell: CellObject | undefined, date1904: boolean): string {
 	if (!cell || cell.v === undefined || cell.v === null || cell.t === 'e' || cell.t === 'z')
 		return '';
 	if (cell.t === 'b') return cell.v ? 'TRUE' : 'FALSE';

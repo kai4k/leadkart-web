@@ -58,13 +58,13 @@ const LISTS: Partial<Record<ImportKindKey, () => QueryKey[]>> = {
 };
 
 /** Re-read after a run that wrote something: the kind's lists and the import log. */
-const listsOf = (kind: ImportKindKey): QueryKey[] => [
+export const listsOf = (kind: ImportKindKey): QueryKey[] => [
 	...(LISTS[kind]?.() ?? []),
 	queryRoots.imports
 ];
 
 /** Go answered the chunk with a refusal: the run stops. Any other failure leaves the chunk unanswered. */
-const answeredBy = (error: unknown): boolean =>
+export const answeredBy = (error: unknown): boolean =>
 	isApiError(error) && !isTransientError(error) && error.code !== SCHEMA_MISMATCH_CODE;
 
 interface ChunkVars<Row> {
