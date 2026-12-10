@@ -138,7 +138,9 @@ export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
 	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
 
 /** An Indian mobile in groups ("+91 98765 43210"); any other number as given. */
-export function phoneLabel(e164: string): string {
+/** An imported customer may have no phone (Go 5q): then empty, and the caller leaves it out. */
+export function phoneLabel(e164: string | null): string {
+	if (!e164) return '';
 	const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
 	return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }

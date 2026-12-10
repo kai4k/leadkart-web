@@ -198,11 +198,19 @@ function buckets(prefix: 'quantity' | 'stock'): Refine<Rec> {
 
 /** A batch's dates: it expires at the end of its printed month and is sold until the end of the month before. */
 const batchDates: Refine<Rec> = (v, c) => {
+	// a batch an import left without an expiry has no dates from it and is not sellable (BFF 5q, Task 2)
+	if (v.expiry_month === null) {
+		for (const key of ['expiry_date', 'last_sellable_day']) set(v, c, key, null);
+		set(v, c, 'past_printed_expiry', false);
+		set(v, c, 'sellable', false);
+		return;
+	}
 	const [y, m] = (v.expiry_month as string).split('-').map(Number) as [number, number];
 	set(v, c, 'expiry_date', new Date(Date.UTC(y, m, 0)).toISOString());
 	set(v, c, 'last_sellable_day', new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10));
 	set(v, c, 'past_printed_expiry', Date.UTC(y, m, 0) < FAKE_NOW);
-	set(v, c, 'purchase_price_paise', Math.round((v.mrp_paise as number) * 0.6));
+	if (v.mrp_paise !== null)
+		set(v, c, 'purchase_price_paise', Math.round((v.mrp_paise as number) * 0.6));
 };
 
 /** A record is updated after it is created. */
@@ -211,8 +219,11 @@ const touched: Refine<Rec> = (v, c) => {
 		set(v, c, 'updated_at', later(v.created_at, c.f.number.int({ min: 1, max: 72 })));
 };
 
-/** The label Go prints for a GST rate is its percentage. */
-const gstLabel: Refine<Rec> = (v, c) => set(v, c, 'gst_rate_label', `${v.gst_rate_bps / 100}%`);
+/** The label Go prints for a GST rate is its percentage; a medicine an import left without a rate has none. */
+const gstLabel: Refine<Rec> = (v, c) =>
+	v.gst_rate_bps === null
+		? drop(v, c, 'gst_rate_label')
+		: set(v, c, 'gst_rate_label', `${v.gst_rate_bps / 100}%`);
 
 /** An overdue task was due before the clock. */
 const overdue: Refine<Rec> = (v, c) => {
@@ -378,10 +389,24 @@ const receivableAddsUp: Refine<Rec> = (v, c) =>
 		'outstanding_paise',
 		v.billed_paise - v.received_paise - v.credited_paise - v.written_off_paise + v.charges_paise
 	);
+/**
+ * A receivable row is one document (BFF 5q, Task 9): an invoice (`invoice_id` and `order_id`, no opening receivable)
+ * or an opening receivable (`opening_receivable_id`, no invoice or order); `document_id` is that document's id. An
+ * invoice unless the test names an opening.
+ */
+const receivableDocument: Refine<Rec> = (v, c) => {
+	const opening = c.isGiven('document_kind')
+		? v.document_kind === 'opening'
+		: c.isGiven('opening_receivable_id') && v.opening_receivable_id !== null;
+	set(v, c, 'document_kind', opening ? 'opening' : 'invoice');
+	for (const key of opening ? ['invoice_id', 'order_id'] : ['opening_receivable_id'])
+		set(v, c, key, null);
+	set(v, c, 'document_id', opening ? v.opening_receivable_id : v.invoice_id);
+};
 /** What a customer owes on one invoice: a due date as `YYYY-MM-DD` and a status that matches it is the test's to set. */
 export const fakeReceivable = factory(ReceivableDto, {
 	hints: DOC('INV'),
-	refine: receivableAddsUp
+	refine: both(receivableDocument, receivableAddsUp)
 });
 /** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
 export const fakeCheque = factory(ChequeDto);

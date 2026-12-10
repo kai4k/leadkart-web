@@ -202,7 +202,8 @@ export function batchStatus(
 	thresholdDays: number = EXPIRING_SOON_DAYS
 ): ProductStatusVm {
 	if (b.past_printed_expiry) return { label: 'Expired', variant: 'danger' };
-	if (!b.sellable) return { label: 'Not sellable', variant: 'warning' };
+	// a batch an import left without an expiry has no last sale day and is not sellable (Go 5q)
+	if (!b.sellable || !b.last_sellable_day) return { label: 'Not sellable', variant: 'warning' };
 	if (b.quantity_quarantined > 0) return { label: 'Held back', variant: 'warning' };
 	const days = daysBetween(businessDay(now), b.last_sellable_day);
 	if (days <= thresholdDays) {
@@ -309,7 +310,8 @@ export function movementLine(
 		variant: MOVEMENT[m.type].variant,
 		change,
 		after: formatCount(m.quantity_on_hand_after),
-		by: nameOf(m.actor_membership_id),
+		// an opening stock LeadKart staff imported names no member (Go: `operator_person_id`, never shown to the company)
+		by: m.actor_membership_id ? nameOf(m.actor_membership_id) : 'LeadKart support',
 		reason: m.reason,
 		at: m.occurred_at,
 		reference: m.source_reference
@@ -377,6 +379,8 @@ export function addBatchBody(v: AddBatchForm): AddBatchBody {
 	};
 }
 
+const NO_GST_RATE = 'No GST rate yet: set it in Stock to sell it';
+
 /**
  * The product typeahead's options: a product by name, then its SKU and pack, and (a SELLING document asks for it) its
  * default sale rate. A buying document leaves the sale rate out.
@@ -391,8 +395,12 @@ export function productOptions(
 		description: [
 			p.sku,
 			p.pack_size,
-			...(saleRate ? [formatMoney(p.default_sale_rate_paise)] : [])
-		].join(' · ')
+			...(saleRate ? [formatMoney(p.default_sale_rate_paise)] : []),
+			// a medicine an import left without a GST rate is never quoted (Go: `missing_field`, never priced at 0%)
+			saleRate && p.gst_rate_bps === null ? NO_GST_RATE : null
+		]
+			.filter(Boolean)
+			.join(' · ')
 	}));
 }
 

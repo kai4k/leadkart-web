@@ -85,6 +85,13 @@ describe('what other cheques already cover', () => {
 		expect(targets.map((t) => [t.order_id, t.owed_paise])).toEqual([['o9', 40_000]]);
 	});
 
+	it('never offers an opening receivable: a cheque pays orders only', () => {
+		const opening = fakeReceivable({ document_kind: 'opening', outstanding_paise: 40_000 });
+		expect(
+			allocationTargets([opening, due('o1', 'INV-1', 60_000)], []).map((t) => t.order_id)
+		).toEqual(['o1']);
+	});
+
 	it('offers the order the cheque is for first, whatever its due date', () => {
 		const dues = [
 			due('o1', 'INV-1', 60_000),

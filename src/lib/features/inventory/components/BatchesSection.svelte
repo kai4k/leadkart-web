@@ -80,7 +80,11 @@
 			primary: true,
 			class: 'font-mono'
 		},
-		{ id: 'expiry', header: 'Expires', accessor: (b) => formatExpiryMonth(b.expiry_month) },
+		{
+			id: 'expiry',
+			header: 'Expires',
+			accessor: (b) => (b.expiry_month ? formatExpiryMonth(b.expiry_month) : '—')
+		},
 		{
 			id: 'available',
 			header: 'Available',

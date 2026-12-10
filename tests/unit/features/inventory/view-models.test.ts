@@ -193,6 +193,13 @@ describe('productOptions (the one product typeahead)', () => {
 			'PCM-650 · 10x10 · ₹125.50'
 		);
 	});
+	it('a medicine an import left without a pack or a GST rate: no empty part, and a sale says it cannot be sold', () => {
+		const gap = p({ ...hit, pack_size: null, gst_rate_bps: null });
+		expect(productOptions([gap])[0]?.description).toBe('PCM-650');
+		expect(productOptions([gap], { saleRate: true })[0]?.description).toBe(
+			'PCM-650 · ₹125.50 · No GST rate yet: set it in Stock to sell it'
+		);
+	});
 });
 
 describe('days and expiry months', () => {
@@ -230,6 +237,12 @@ describe('a batch status (FEFO)', () => {
 			label: 'Not sellable',
 			variant: 'warning'
 		});
+	});
+
+	it('a batch an import left without an expiry has no last sale day and is not sellable', () => {
+		expect(batchStatus(b({ expiry_month: null, last_sellable_day: null }), NOW).label).toBe(
+			'Not sellable'
+		);
 	});
 
 	it('stock held back says so', () => {
@@ -369,6 +382,12 @@ describe('the ledger', () => {
 			reason: 'Water damage',
 			after: '1,220'
 		});
+	});
+
+	it('an opening stock LeadKart staff imported names no member', () => {
+		expect(
+			movementLine(m({ actor_membership_id: undefined, operator_person_id: U(6) }), nameOf).by
+		).toBe('LeadKart support');
 	});
 
 	it('a line of the product ledger carries its batch number', () => {

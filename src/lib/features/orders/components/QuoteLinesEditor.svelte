@@ -32,7 +32,8 @@
 
 	function add(productId: string) {
 		const p = picker.hits.find((h) => h.id === productId);
-		if (!p || lines.some((l) => l.product_id === p.id)) return;
+		// a medicine without a GST rate cannot be quoted: its option says so (Go refuses it with `missing_field`)
+		if (!p || p.gst_rate_bps === null || lines.some((l) => l.product_id === p.id)) return;
 		lines = [
 			...lines,
 			{

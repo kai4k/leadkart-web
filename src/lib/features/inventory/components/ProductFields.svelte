@@ -30,7 +30,12 @@
 {#snippet productFields(
 	form: ProductFormLike,
 	refs: ProductFieldRefs,
-	fixed?: { sku: string; dosage_form: string; pack_size: string; hsn_code: string }
+	fixed?: {
+		sku: string;
+		dosage_form: string | null;
+		pack_size: string | null;
+		hsn_code: string | null;
+	}
 )}
 	<TextField
 		label="Medicine name"

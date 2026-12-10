@@ -55,7 +55,9 @@
 	const chargeOrders = $derived(
 		pays
 			? cheque.allocations.map((a) => ({ value: a.order_id, label: allocationLabel(a) }))
-			: (dues.data ?? []).map((d) => ({ value: d.order_id, label: `Invoice ${d.invoice_number}` }))
+			: (dues.data ?? []).flatMap((d) =>
+					d.order_id ? [{ value: d.order_id, label: `Invoice ${d.invoice_number}` }] : []
+				)
 	);
 </script>
 

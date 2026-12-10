@@ -35,7 +35,17 @@ import {
 
 export const receivableSchema = GoReceivable;
 export type ReceivableDto = z.output<typeof receivableSchema>;
-export const receivableDetailSchema = GoReceivableDetail;
+/**
+ * `GET /orders/receivables/{invoiceId}` answers one invoice's receivable: it names its invoice and its order (an
+ * opening receivable, `document_kind: opening`, is another resource, `GET /orders/opening-receivables/{id}`).
+ */
+export const receivableDetailSchema = GoReceivableDetail.and(
+	z.object({
+		document_kind: z.literal('invoice'),
+		invoice_id: z.string().uuid(),
+		order_id: z.string().uuid()
+	})
+);
 export type ReceivableDetail = z.output<typeof receivableDetailSchema>;
 export const listReceivablesResponseSchema = GoListReceivablesResponse;
 export type ReceivableStatus = ReceivableDto['status'];

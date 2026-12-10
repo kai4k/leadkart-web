@@ -17,7 +17,9 @@
 	type Props = { list: InfiniteList<T>; showBatch?: boolean; caption: string };
 	let { list, showBatch = false, caption }: Props = $props();
 
-	const names = memberNamesQuery(() => list.items.map((m) => m.actor_membership_id));
+	const names = memberNamesQuery(() =>
+		list.items.flatMap((m) => (m.actor_membership_id ? [m.actor_membership_id] : []))
+	);
 	// one view-model per loaded movement, built once per change of the list or the names
 	const lines = $derived(
 		new Map(

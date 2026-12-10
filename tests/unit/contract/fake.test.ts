@@ -265,15 +265,15 @@ describe('the factories keep their DTO invariants', () => {
 			expect(
 				b.quantity_reserved + b.quantity_quarantined + b.quantity_available + b.quantity_unsellable
 			).toBe(b.quantity_on_hand);
-			expect(b.purchase_price_paise).toBeLessThanOrEqual(b.mrp_paise);
+			expect(b.purchase_price_paise).toBeLessThanOrEqual(b.mrp_paise!);
 			const p = fakeProduct({}, { seed });
 			expect(p.stock_reserved + p.stock_quarantined + p.stock_available + p.stock_unsellable).toBe(
 				p.stock_on_hand
 			);
-			expect(p.gst_rate_label).toBe(`${p.gst_rate_bps / 100}%`);
+			expect(p.gst_rate_label).toBe(`${p.gst_rate_bps! / 100}%`);
 			for (const r of [b, p])
 				expect(Date.parse(r.updated_at)).toBeGreaterThanOrEqual(Date.parse(r.created_at));
-			expect(Date.parse(b.expiry_date)).toBeGreaterThan(FAKE_NOW);
+			expect(Date.parse(b.expiry_date!)).toBeGreaterThan(FAKE_NOW);
 		}
 		const stale = fakeBatch({ sellable: false, quantity_on_hand: 100, quantity_reserved: 10 });
 		expect([stale.quantity_available, stale.quantity_unsellable]).toEqual([0, 90]);
@@ -322,6 +322,21 @@ describe('the factories keep their DTO invariants', () => {
 			charges_paise: 50_000
 		});
 		expect(charged.outstanding_paise).toBe(50_000);
+	});
+
+	it("a receivable is one document: an invoice unless the test names an opening, keyed by that document's id", () => {
+		for (const seed of SEEDS) {
+			const r = fakeReceivable({}, { seed });
+			expect(r.document_kind).toBe('invoice');
+			expect(r.order_id).not.toBeNull();
+			expect(r.opening_receivable_id).toBeNull();
+			expect(r.document_id).toBe(r.invoice_id);
+		}
+		const id = crypto.randomUUID();
+		const opening = fakeReceivable({ opening_receivable_id: id });
+		expect(opening).toMatchObject({ document_kind: 'opening', document_id: id });
+		expect([opening.invoice_id, opening.order_id]).toEqual([null, null]);
+		expect(fakeReceivable({ document_kind: 'opening' }).invoice_id).toBeNull();
 	});
 
 	it('the remaining factories make what their schema takes', () => {

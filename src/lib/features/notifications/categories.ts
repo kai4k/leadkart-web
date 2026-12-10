@@ -114,6 +114,9 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		// an invoice falling due, or overdue: its row in the Payments app's Due list
 		invoice: (t) =>
 			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due', id: recordId(t) }),
+		// an opening receivable falling due (what a customer owed at the cut-over): the Due list, where its row shows
+		opening_receivable: () =>
+			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' }),
 		cheque: (t) =>
 			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
 				view: 'bounced',
@@ -126,6 +129,8 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		product: (t) => stockView('low', recordId(t)),
 		purchase_order: (t) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: recordId(t) }),
 		purchase_bill: (t) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: recordId(t) }),
+		// an opening payable falling due: the payables page (Go sends no id)
+		purchase_payables: () => resolve('/(app)/purchase/payables/[[id=uuid]]', {}),
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),

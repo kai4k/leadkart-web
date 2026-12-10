@@ -438,6 +438,7 @@ export const RETURN_REASON_LABEL: Readonly<Record<string, string>> = {
 };
 export const KIND_LABEL: Readonly<Record<string, string>> = {
 	manufacturer: 'Manufacturer',
+	supplier: 'Trader or distributor',
 	packing: 'Packing supplier',
 	other: 'Supplier'
 };

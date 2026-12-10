@@ -155,6 +155,8 @@ export type ChallanReceiptBody = z.input<typeof PurchaseChallanReceiptRequest>;
 
 export const SUPPLIER_KINDS = [
 	{ value: 'manufacturer', label: 'Manufacturer' },
+	// a trader or distributor the company buys finished goods from (Go 5q): needs its drug licence
+	{ value: 'supplier', label: 'Trader or distributor' },
 	{ value: 'packing', label: 'Packing material supplier' },
 	{ value: 'other', label: 'Other supplier' }
 ] as const;
@@ -203,7 +205,7 @@ const pan = z
 
 export const supplierFormSchema = z.object({
 	name: requiredText(200),
-	kind: z.enum(['manufacturer', 'packing', 'other']),
+	kind: z.enum(['manufacturer', 'supplier', 'packing', 'other']),
 	gstin,
 	pan,
 	state_code: z

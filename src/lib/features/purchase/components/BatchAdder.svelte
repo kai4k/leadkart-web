@@ -23,8 +23,8 @@
 		batchNumber: string;
 		/** the units held back in this batch: the most that can go back */
 		held: number;
-		/** what the batch cost per unit, in paise (the supplier's rate on the return) */
-		costPaise: number;
+		/** what the batch cost per unit, in paise (the supplier's rate on the return); null when an import left it out */
+		costPaise: number | null;
 	}
 
 	let { onPick }: { onPick: (batch: PickedBatch) => void } = $props();

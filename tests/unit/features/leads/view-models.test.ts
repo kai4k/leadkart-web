@@ -98,6 +98,8 @@ describe('display helpers', () => {
 	it('writes an Indian mobile in groups, and leaves anything else as given', () => {
 		expect(phoneLabel('+919876543210')).toBe('+91 98765 43210');
 		expect(phoneLabel('+14155550123')).toBe('+14155550123');
+		// an imported customer may have no phone
+		expect(phoneLabel(null)).toBe('');
 	});
 });
 

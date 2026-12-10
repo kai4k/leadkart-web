@@ -54,6 +54,7 @@ describe('the due rows', () => {
 			outstanding_paise: 75_800
 		});
 		expect(dueRow(r)).toMatchObject({
+			id: r.document_id,
 			title: 'Sharma Medicos',
 			sub: 'INV/2026-27/00041',
 			meta: '3 days late',
@@ -79,6 +80,7 @@ describe('the due rows', () => {
 		expect(link).toMatch(/^https:\/\/wa\.me\/919800000001\?text=/);
 		expect(decodeURIComponent(link ?? '')).toContain('INV-41');
 		expect(whatsappReminderLink({ ...r, customer_phone_e164: '' })).toBeNull();
+		expect(whatsappReminderLink({ ...r, customer_phone_e164: undefined })).toBeNull();
 	});
 
 	it('words the reminder by whether the invoice is late: "was due" only when it is overdue (RCV-M26)', () => {

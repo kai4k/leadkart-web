@@ -126,7 +126,8 @@ export interface PaymentRowVm {
 }
 
 export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
-	id: r.invoice_id,
+	// Go keys a row by its document: the invoice, or an opening receivable (5q, Task 9)
+	id: r.document_id,
 	title: r.customer_name || 'Customer',
 	sub: r.invoice_number,
 	meta: dueDistance(r),
@@ -185,7 +186,7 @@ export function whatsappReminderLink(
 		| 'status'
 	>
 ): string | null {
-	const digits = r.customer_phone_e164.replace(/\D/g, '');
+	const digits = (r.customer_phone_e164 ?? '').replace(/\D/g, '');
 	if (!digits) return null;
 	const when = r.status === 'overdue' ? 'was due on' : 'is due on';
 	const text =
@@ -319,14 +320,21 @@ export function allocationTargets(
 	{ first, promised = {} }: { first?: string; promised?: Record<string, number> } = {}
 ): AllocationTarget[] {
 	const targets: AllocationTarget[] = [
+		// a cheque pays orders only (`ChequeAllocationDto.order_id`): an opening receivable names none and is not offered
 		...dues
-			.map((d) => ({
-				order_id: d.order_id,
-				label: `Invoice ${d.invoice_number}`,
-				// what other cheques already promise is not asked of this one again
-				owed_paise: Math.max(d.outstanding_paise - d.in_cheques_paise, 0),
-				kind: 'invoice' as const
-			}))
+			.flatMap(({ order_id, ...d }) =>
+				order_id
+					? [
+							{
+								order_id,
+								label: `Invoice ${d.invoice_number}`,
+								// what other cheques already promise is not asked of this one again
+								owed_paise: Math.max(d.outstanding_paise - d.in_cheques_paise, 0),
+								kind: 'invoice' as const
+							}
+						]
+					: []
+			)
 			.filter((t) => t.owed_paise > 0),
 		...tokenOrders
 			.map((o) => ({
@@ -366,7 +374,7 @@ export function editTargets(
 		dues.map((d) => ({
 			...d,
 			in_cheques_paise: counted
-				? Math.max(d.in_cheques_paise - (own.get(d.order_id) ?? 0), 0)
+				? Math.max(d.in_cheques_paise - ((d.order_id && own.get(d.order_id)) || 0), 0)
 				: d.in_cheques_paise
 		})),
 		tokenOrders,

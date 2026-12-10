@@ -217,7 +217,7 @@
 					title="Due"
 					noun="invoices"
 					testId="due-list"
-					rowKey={(r) => r.invoice_id}
+					rowKey={(r) => r.document_id}
 					{toolbar}
 					empty={filters.hasActive || search.value || customerLeadId
 						? { title: 'No invoice matches', description: 'Try a different filter.' }

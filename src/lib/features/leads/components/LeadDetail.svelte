@@ -155,7 +155,7 @@
 			{#snippet title()}<span data-testid="lead-name">{lead.contact_name}</span>{/snippet}
 			{#snippet meta()}
 				<p>
-					{phoneLabel(lead.phone_e164)}{locationLabel(lead) ? ` · ${locationLabel(lead)}` : ''}
+					{[phoneLabel(lead.phone_e164), locationLabel(lead)].filter(Boolean).join(' · ')}
 				</p>
 			{/snippet}
 			{#snippet badge()}
