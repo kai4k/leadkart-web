@@ -6,7 +6,6 @@
 import { api } from '#lib/api/client.ts';
 import { BulkLandingAnswer } from '#lib/api/generated/contract/purchase.ts';
 import { SchemaError } from '#lib/api/errors.ts';
-import type { z } from 'zod';
 import type { BulkImportBody, ChunkAnswer, RowAnswer } from '../types.ts';
 
 /** The per-row bulk endpoints (the workbook kinds, ADR 0081). */
@@ -17,7 +16,7 @@ export type LandingPath =
 	| '/v1/orders/customer-accounts/bulk'
 	| '/v1/orders/opening-bills/bulk';
 
-type LandedRow = z.output<typeof BulkLandingAnswer>['results'][number];
+type LandedRow = ReturnType<typeof BulkLandingAnswer.parse>['results'][number];
 
 /** A per-row row: its state, its reasons by field (`''`: a reason that names no field), notes and gaps. */
 function landedAnswer(row: LandedRow): RowAnswer {
