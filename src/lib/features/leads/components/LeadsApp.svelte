@@ -6,7 +6,7 @@
 	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
 	 * state (the owner with a named chip).
 	 */
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import { Combobox } from '#lib/components/form/index.ts';
@@ -36,7 +36,9 @@
 		LEAD_URL_FILTERS,
 		type LeadUrlFilters
 	} from '../filter-fields';
+	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
 	import { leadBookHandover } from '../handover/config';
+	import type { HandoverLead } from '../handover/schemas';
 	import { leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
@@ -114,6 +116,17 @@
 	);
 	const canAssignBook = $derived(Boolean(bookId) && session.canAny(...ACTION.leadAssign));
 	let assigningBook = $state(false);
+	// the book's handover dialog, fetched when first opened: typed by what it is handed here, so the generic dialog
+	// takes the leads' result and rows (a dynamic import does not carry a component's type parameters)
+	const loadBookHandover = (): Promise<{
+		default: Component<{
+			open: boolean;
+			onOpenChange: (open: boolean) => void;
+			config: typeof leadBookHandover;
+			selection: HandoverSelection;
+			rows: ReadonlyArray<HandoverLead>;
+		}>;
+	}> => import('#lib/components/data/HandoverDialog.svelte');
 
 	// the name typed in the search box: page state, never the URL (a contact's name stays out of the address bar)
 	const search = createListSearch();
@@ -256,7 +269,7 @@
 <!-- the book's handover dialog is fetched when first opened: its code stays out of the list's first load -->
 {#if bookId}
 	<LazyComponent
-		load={() => import('#lib/components/data/HandoverDialog.svelte')}
+		load={loadBookHandover}
 		when={assigningBook}
 		onerror={() => (assigningBook = false)}
 		props={{
