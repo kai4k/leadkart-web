@@ -26,6 +26,8 @@ describe('TEMPLATES', () => {
 		(key, sheet) => {
 			const template = TEMPLATES[key as keyof typeof WORKBOOK_SHEETS];
 			expect(template.file).toBe(sheet.template.file);
+			// named as its v1 sheet: the templates make a v1 workbook side by side
+			expect(template.sheet).toBe(sheet.sheet);
 			expect(template.headers).toEqual(sheetHeaders(sheet));
 			expect(template.example).toEqual(exampleCells(sheet));
 			expect(template.example.length).toBeGreaterThan(0);
@@ -47,7 +49,8 @@ describe('TEMPLATES', () => {
 			const book = read(readFileSync(join(process.cwd(), 'static', template.file)), {
 				cellStyles: true
 			});
-			const sheet = book.Sheets[book.SheetNames[0]];
+			expect(book.SheetNames).toEqual([template.sheet]);
+			const sheet = book.Sheets[template.sheet];
 			const rows = utils.sheet_to_json<string[]>(sheet, { header: 1, defval: '' });
 			expect(rows[0]).toEqual(template.headers);
 			expect(rows.slice(1)).toEqual(template.example);
