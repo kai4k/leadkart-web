@@ -15,6 +15,8 @@ import { fakeInboxRow } from '../support/fake/playwright';
 const PRODUCT_ID = '00000000-0000-4000-8000-0000000f0001';
 const BATCH_ID = '00000000-0000-4000-8000-0000000f0002';
 const INBOX = '/api/v1/imports/inbox';
+/** the batch as a row that waits for the product names it (its status added per case) */
+const BATCH_REF = { id: BATCH_ID, kind: 'batches', source_key: 'B1' } as const;
 const PERMISSIONS = ['inventory.catalog.read', 'inventory.catalog.import'];
 
 const product = (over: Record<string, unknown> = {}) =>
@@ -26,7 +28,7 @@ const product = (over: Record<string, unknown> = {}) =>
 		version: 2,
 		payload: { source_key: 'P9', name: 'Paracetamol 500', sku: 'PCM-500' },
 		reasons: [{ code: 'clashes_with', field: 'sku' }],
-		waiting_children: [{ id: BATCH_ID, kind: 'batches', source_key: 'B1', status: 'open' }],
+		waiting_children: [{ ...BATCH_REF, status: 'open' }],
 		...over
 	});
 
@@ -100,9 +102,8 @@ test.describe('Stock: the Import inbox', () => {
 
 		const landedProduct = product({
 			status: 'resolved',
-			version: 3,
 			payload: { source_key: 'P9', name: 'Paracetamol 500', sku: 'PCM-500-B' },
-			waiting_children: [{ id: BATCH_ID, kind: 'batches', source_key: 'B1', status: 'resolved' }]
+			waiting_children: [{ ...BATCH_REF, status: 'resolved' }]
 		});
 		const landedBatch = batch({ status: 'resolved' });
 		await registerMocks([
