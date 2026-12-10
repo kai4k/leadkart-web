@@ -270,6 +270,10 @@ describe('the typed editors', () => {
 		const schema = rowFormSchema('batches');
 		const values = { ...editValues(batch) };
 		expect(schema.safeParse({ ...values, expiry: 'March' }).success).toBe(false);
+		// a catalogue key, as every schema message (the batch form's own copy for a printed month)
+		expect(schema.safeParse({ ...values, expiry: 'March' }).error?.issues[0]?.message).toBe(
+			'form.errors.expiryMonthInvalid'
+		);
 		expect(schema.safeParse({ ...values, expiry: '' }).success).toBe(true);
 		expect(schema.safeParse({ ...values, expiry: '03/2028' }).success).toBe(true);
 	});

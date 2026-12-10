@@ -166,14 +166,15 @@ export const ROW_FIELDS: Readonly<Record<InboxKind, readonly RowField[]>> = {
 	opening_bills: OPENING_BILLS
 };
 
-/** How a typed month is checked before it goes (Go reads `YYYY-MM`; a printed `09/2027` is written back so). */
-const MONTH_UNREAD = 'Write the month as 2027-09, or as printed: 09/2027.';
+/** A typed month goes empty or when it reads (Go reads `YYYY-MM`; a printed `09/2027` is written back so). */
+const monthReads = (v: string) => v.trim().length === 0 || parseExpiryMonth(v) !== undefined;
 
-/** A cell's check in the edit form, where its input kind has one (a keyed table); every other cell is any text. */
+/**
+ * A cell's check in the edit form, where its input kind has one (a keyed table); every other cell is any text. Its
+ * message is a catalogue key, the batch form's own for a printed month.
+ */
 const CELL_SCHEMA: Partial<Record<RowInput, z.ZodType<string, string>>> = {
-	month: z
-		.string()
-		.refine((v) => v.trim() === '' || parseExpiryMonth(v) !== undefined, MONTH_UNREAD)
+	month: z.string().refine(monthReads, 'form.errors.expiryMonthInvalid')
 };
 
 /** The edit form of a kind's row: one string per editable member, checked as its input kind needs. */
