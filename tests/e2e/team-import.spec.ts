@@ -190,6 +190,31 @@ test.describe('Team: import members from a file', () => {
 		expect(sent.flatMap((r) => r.role_ids)).toEqual([ROLE_ID]);
 	});
 
+	test('a Role edited in Review to a company role the file never spelled is matched, and the row is ready', async ({
+		page
+	}) => {
+		await openImport(page);
+		const rows = members(1);
+		rows[0][3] = 'Area Head';
+		await uploadToReview(page, csvFile(rows));
+		await expect(summary(page)).toContainText('1 needs a fix');
+
+		// from the keyboard: a one-row table leaves the cell under the sticky header in Firefox's hit test
+		await page.getByRole('button', { name: /Edit role, row 2/ }).focus();
+		await page.keyboard.press('Enter');
+		const editor = page.getByRole('dialog', { name: 'Edit role, row 2' });
+		const roles = editor.getByLabel('Role');
+		await roles.press('Backspace');
+		await roles.fill('  sales REP ');
+		await roles.press('Enter');
+		await editor.getByRole('button', { name: 'Save' }).click();
+
+		await expect(approve(page, '1')).toBeEnabled();
+		const recheck = (await bulkCalls()).at(-1)!.body;
+		expect(recheck.dry_run).toBe(true);
+		expect(recheck.rows.map((r) => r.role_ids)).toEqual([[ROLE_ID]]);
+	});
+
 	test('a refused chunk stops the import', async ({ page }) => {
 		await openImport(page);
 		await uploadToReview(page, csvFile(members(600)));

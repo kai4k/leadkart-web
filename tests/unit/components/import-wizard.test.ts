@@ -38,7 +38,7 @@ vi.mock('#lib/features/imports/queries.ts', () => ({
 }));
 vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 
-import { ConflictError, NetworkError } from '#lib/api/errors.ts';
+import { AuthError, ConflictError, NetworkError } from '#lib/api/errors.ts';
 import { ImportWizard } from '#lib/features/imports/app.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import type {
@@ -413,71 +413,124 @@ describe('ImportWizard', () => {
 		await until(() => expect(one.value).toBe('t1'));
 	});
 
-	it('a list still loading says so, and Check rows waits for it', async () => {
-		const list = reactiveProps({
-			loading: true,
-			options: [] as Array<{ value: string; label: string }>
-		});
+	/** A list-backed tag set read from `list` as a query (the shape `QueryState` reads). */
+	function listKind(list: {
+		isPending: boolean;
+		isError: boolean;
+		error: unknown;
+		data: Array<{ value: string; label: string }> | undefined;
+		isFetching?: boolean;
+		refetch?: () => unknown;
+	}) {
 		const { kind, send } = fakeKind();
-		const loadingKind = {
+		const listed = {
 			...kind,
 			valueSets: kind.valueSets.map((set) => ({
 				...set,
 				target: {
 					kind: 'options' as const,
-					options: () => list.options,
-					loading: () => list.loading
+					options: () => list.data ?? [],
+					query: list
 				}
 			}))
 		};
-		render(loadingKind);
+		return { kind: listed, send };
+	}
+	const TAGS = [{ value: 't1', label: 'Tag one' }];
+
+	it('a list still loading says so (the shared loading state), and Check rows waits for it', async () => {
+		const list = reactiveProps({
+			isPending: true,
+			isError: false,
+			error: null as unknown,
+			data: undefined as typeof TAGS | undefined
+		});
+		const { kind, send } = listKind(list);
+		render(kind);
 		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
 
-		const one = await selectLabelled('Tag one');
 		const check = await button('Check rows');
-		expect(text()).toContain('Loading tags…');
-		expect(one.disabled).toBe(true);
+		expect(target.querySelector('[role="status"]')?.textContent).toContain('Loading tags');
 		expect(check.disabled).toBe(true);
 		check.click();
 		flushSync();
 		expect(dryRuns(send)).toHaveLength(0);
 
-		list.options = [{ value: 't1', label: 'Tag one' }];
-		list.loading = false;
+		list.data = TAGS;
+		list.isPending = false;
 		flushSync();
 		await until(() => expect(check.disabled).toBe(false));
-		expect(text()).not.toContain('Loading tags…');
-		expect(one.disabled).toBe(false);
+		const one = await selectLabelled('Tag one');
 		await until(() => expect(one.value).toBe('t1'));
 	});
 
-	it('a list that failed to load says so, offers Try again, and Check rows waits for it', async () => {
-		const list = reactiveProps({ failed: true });
-		const retry = vi.fn(() => (list.failed = false));
-		const { kind, send } = fakeKind();
-		const failingKind = {
-			...kind,
-			valueSets: kind.valueSets.map((set) => ({
-				...set,
-				target: {
-					kind: 'options' as const,
-					options: () => (list.failed ? [] : [{ value: 't1', label: 'Tag one' }]),
-					failed: () => list.failed,
-					retry
-				}
-			}))
-		};
-		render(failingKind);
+	it('a list that failed with nothing loaded: the shared failure, Try again with its progress, Check rows waits', async () => {
+		const list = reactiveProps({
+			isPending: false,
+			isError: true,
+			error: new NetworkError(new TypeError('x')) as unknown,
+			data: undefined as typeof TAGS | undefined,
+			isFetching: false,
+			refetch: (): void => {}
+		});
+		const refetch = vi.fn(() => (list.isFetching = true));
+		list.refetch = refetch;
+		const { kind, send } = listKind(list);
+		render(kind);
 		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
 
 		const check = await button('Check rows');
-		expect(text()).toContain('The tags could not be loaded.');
+		expect(text()).toContain("Couldn't load tags");
 		expect(check.disabled).toBe(true);
 		await press('Try again');
-		expect(retry).toHaveBeenCalledOnce();
+		expect(refetch).toHaveBeenCalledOnce();
+		expect((await button('Try again')).getAttribute('aria-busy')).toBe('true');
+
+		list.data = TAGS;
+		list.isError = false;
+		list.error = null;
+		list.isFetching = false;
+		flushSync();
 		await until(() => expect(check.disabled).toBe(false));
-		expect(text()).not.toContain('could not be loaded');
+		expect(text()).not.toContain("Couldn't load");
 		expect(dryRuns(send)).toHaveLength(0);
+	});
+
+	it('a background refetch that failed keeps the loaded list, and Check rows stays open', async () => {
+		const list = reactiveProps({
+			isPending: false,
+			isError: true,
+			error: new NetworkError(new TypeError('x')) as unknown,
+			data: TAGS as typeof TAGS | undefined,
+			refetch: vi.fn()
+		});
+		const { kind } = listKind(list);
+		render(kind);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
+
+		const one = await selectLabelled('Tag one');
+		expect(one.value).toBe('t1');
+		expect((await button('Check rows')).disabled).toBe(false);
+	});
+
+	it('a list the person may not read says so with no Try again, and Check rows waits', async () => {
+		const list = reactiveProps({
+			isPending: false,
+			isError: true,
+			error: new AuthError(403, 'forbidden') as unknown,
+			data: undefined as typeof TAGS | undefined,
+			refetch: vi.fn()
+		});
+		const { kind } = listKind(list);
+		render(kind);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
+
+		const check = await button('Check rows');
+		expect(text()).toContain('No access');
+		expect(
+			[...target.querySelectorAll('button')].some((b) => b.textContent?.includes('Try again'))
+		).toBe(false);
+		expect(check.disabled).toBe(true);
 	});
 
 	it('a search still running holds Check rows (a pick may still change what a row sends)', async () => {

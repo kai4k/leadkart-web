@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
 		data: undefined as { roles: Array<{ id: string; name: string }> } | undefined,
 		isPending: true,
 		isError: false,
+		error: null,
 		refetch: vi.fn()
 	}
 }));
@@ -112,24 +113,16 @@ describe('teamImportKind', () => {
 		expect(manager?.skip?.('Arjun Patel')).toBe(false);
 	});
 
-	it('the roles are the company’s, by name; the list says while it loads, and when it failed', () => {
+	it('the roles are the company’s, by name; the list is the roles query (its loading and failure states)', () => {
 		const roles = kind.valueSets.find((set) => set.key === 'roles');
 		if (roles?.target.kind !== 'options') throw new Error('roles is a list');
 		expect(roles.plural).toBe('roles');
 		expect(roles.split?.test('A;B')).toBe(true);
-		expect(roles.target.loading?.()).toBe(true);
+		expect(roles.target.query).toBe(h.roles);
 		expect(roles.target.options()).toEqual([]);
 
 		h.roles.isPending = false;
-		h.roles.isError = true;
-		expect(roles.target.loading?.()).toBe(false);
-		expect(roles.target.failed?.()).toBe(true);
-		roles.target.retry?.();
-		expect(h.roles.refetch).toHaveBeenCalledOnce();
-
-		h.roles.isError = false;
 		h.roles.data = { roles: [{ id: MR, name: 'MR' }] };
-		expect(roles.target.failed?.()).toBe(false);
 		expect(roles.target.options()).toEqual([{ value: MR, label: 'MR' }]);
 	});
 

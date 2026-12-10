@@ -269,7 +269,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 				withRow(index, (r) => ({
 					...r,
 					values: fieldValues,
-					row: kind.toRow(fieldValues, matchOf(maps)),
+					row: kind.toRow(fieldValues, matchOf(maps, kind.valueSets)),
 					verdict: UNCHECKED
 				}))
 			);

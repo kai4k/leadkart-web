@@ -19,6 +19,7 @@ interface FakeQuery {
 	isError: boolean;
 	error: unknown;
 	data: Lead | undefined;
+	isFetching?: boolean;
 	refetch?: () => unknown;
 }
 
@@ -114,6 +115,30 @@ describe('QueryState', () => {
 		expect(retry).toBeDefined();
 		retry?.click();
 		expect(refetch).toHaveBeenCalledTimes(1);
+	});
+
+	it('Try again shows its progress while the retry runs: busy, inert and still focusable, the alert stays', () => {
+		const refetch = vi.fn();
+		const props = render(
+			q({ isError: true, error: new NetworkError(new TypeError('x')), refetch: vi.fn() })
+		);
+		props.query = q({
+			isError: true,
+			error: new NetworkError(new TypeError('x')),
+			refetch,
+			isFetching: true
+		});
+		flushSync();
+		const retry = [...target.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('Try again')
+		);
+		expect(retry?.getAttribute('aria-busy')).toBe('true');
+		expect(retry?.getAttribute('aria-disabled')).toBe('true');
+		// it keeps the focus the press gave it (a disabled button would drop it to <body>)
+		expect(retry?.disabled).toBe(false);
+		retry?.click();
+		expect(refetch).not.toHaveBeenCalled();
+		expect(target.querySelector('[role="alert"]')).not.toBeNull();
 	});
 
 	it('a 429 that survived the retry says to wait, with the seconds, never "Something went wrong"', () => {

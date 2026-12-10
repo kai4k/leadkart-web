@@ -194,13 +194,7 @@ function valueSets(): ValueSet[] {
 			plural: 'roles',
 			column: 'role_ids',
 			split: ROLE_SPLIT,
-			target: {
-				kind: 'options',
-				options,
-				loading: () => roles.isPending,
-				failed: () => roles.isError,
-				retry: () => void roles.refetch()
-			},
+			target: { kind: 'options', options, query: roles },
 			required: true
 		},
 		{

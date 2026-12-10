@@ -33,4 +33,27 @@ describe('matchOf', () => {
 		expect(match('roles', 'Zonal Head')).toBeUndefined();
 		expect(match('manager', 'Arjun')).toBeUndefined();
 	});
+
+	it('a value the maps never saw (a Review edit) is matched by a list label; a choice in the maps stands', () => {
+		const sets = [
+			{
+				key: 'roles',
+				target: {
+					kind: 'options' as const,
+					options: () => [
+						{ value: 'r1', label: 'Area Manager' },
+						{ value: 'r2', label: 'MR' }
+					]
+				}
+			},
+			{ key: 'manager', target: { kind: 'search' as const, picker: () => ({}) as never } }
+		];
+		const match = matchOf({ roles: { 'area mgr': 'r1', mr: '' } }, sets);
+		expect(match('roles', '  area MANAGER ')).toBe('r1');
+		expect(match('roles', 'Area Mgr')).toBe('r1');
+		// the person chose Not matched for MR: the label does not override it
+		expect(match('roles', 'mr')).toBeUndefined();
+		expect(match('roles', 'Zonal Head')).toBeUndefined();
+		expect(match('manager', 'Area Manager')).toBeUndefined();
+	});
 });

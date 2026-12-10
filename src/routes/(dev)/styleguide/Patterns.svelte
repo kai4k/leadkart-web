@@ -30,7 +30,7 @@
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
-	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
+	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
@@ -316,6 +316,12 @@
 			{/snippet}
 		</EmptyState>
 	</div>
+
+	{@render row(
+		'LoadingState',
+		'A part of the page still loading: an announced status over a skeleton (QueryState pending, a lazy page).'
+	)}
+	<LoadingState label="Loading orders" />
 
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />

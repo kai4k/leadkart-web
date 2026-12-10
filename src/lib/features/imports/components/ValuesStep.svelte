@@ -4,13 +4,15 @@
 	 * the file with how many rows carry it, and what the company has that it means: a pick from a list, or a search
 	 * (the members). What a value left unmatched means is the kind's (the team kind flags a row naming a role the
 	 * company does not have). "Check rows" opens Review with Go's dry run once every list the file's values need has
-	 * loaded and no search is still running (until then a value would read unmatched); a list that failed says so and
-	 * offers Try again.
+	 * loaded and no search is still running (until then a value would read unmatched). A list read by a query shows the
+	 * shared states (`QueryState`): loading, a failure with Try again when a retry may help; a refetch that failed over
+	 * a list already loaded keeps it, and the check.
 	 */
 	import { untrack } from 'svelte';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Combobox, Select } from '#lib/components/form/index.ts';
-	import { Alert, Button } from '#lib/components/ui/index.ts';
+	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { PickerLike, ValueSet } from '../types.ts';
 	import { valueRows } from '../view-models.ts';
@@ -36,13 +38,14 @@
 			.filter(({ values }) => values.length > 0)
 	);
 
-	const loading = (set: ValueSet): boolean =>
-		set.target.kind === 'options' && (set.target.loading?.() ?? false);
-	const failed = (set: ValueSet): boolean =>
-		set.target.kind === 'options' && (set.target.failed?.() ?? false);
-	// a list still loading or failed, or a search still running, holds the check: its values would read unmatched
+	// a list with nothing loaded yet (still loading, or failed before its first answer) holds the check, and so does a
+	// search still running: their values would read unmatched. A failed refetch over a loaded list holds nothing.
+	const listMissing = (set: ValueSet): boolean => {
+		const query = set.target.kind === 'options' ? set.target.query : undefined;
+		return query !== undefined && (query.isPending || (query.isError && query.data === undefined));
+	};
 	const waiting = $derived(
-		sets.some(({ set }) => loading(set) || failed(set) || (pickers[set.key]?.loading ?? false))
+		sets.some(({ set }) => listMissing(set) || (pickers[set.key]?.loading ?? false))
 	);
 
 	function choose(set: ValueSet, value: string, target: string): void {
@@ -58,50 +61,13 @@
 		{#each sets as { set, values }, i (set.key)}
 			<section aria-labelledby="{sectionId}-{i}" class="stack stack-tight">
 				<h2 id="{sectionId}-{i}" class="h6">{set.label}</h2>
-				{#if loading(set)}
-					<p role="status" class="body-sm text-muted-foreground">Loading {set.plural}…</p>
-				{:else if failed(set) && set.target.kind === 'options'}
-					{@const retry = set.target.retry}
-					<Alert variant="tray" tone="danger">
-						<div class="flex flex-wrap items-center justify-between gap-(--space-fit-sm)">
-							<p>The {set.plural} could not be loaded.</p>
-							{#if retry}
-								<Button variant="secondary" size="sm" onclick={retry}>Try again</Button>
-							{/if}
-						</div>
-					</Alert>
+				{#if set.target.kind === 'options' && set.target.query}
+					<QueryState query={set.target.query} noun={set.plural}>
+						{@render matches(set, values)}
+					</QueryState>
+				{:else}
+					{@render matches(set, values)}
 				{/if}
-				<div
-					aria-busy={loading(set)}
-					class="grid gap-(--space-fit-sm) sm:grid-cols-2 xl:grid-cols-3"
-				>
-					{#each values as row (row.key)}
-						{#if set.target.kind === 'options'}
-							<Select
-								label={row.value}
-								hint={row.rows}
-								options={[...set.target.options(), NOT_MATCHED]}
-								disabled={loading(set)}
-								bind:value={() => row.target, (target) => choose(set, row.value, target)}
-							/>
-						{:else}
-							{@const picker = pickers[set.key]}
-							<Combobox
-								label={row.value}
-								hint={row.rows}
-								placeholder={NOT_MATCHED.label}
-								options={picker?.options ?? []}
-								value={row.target}
-								selectedLabel={chosen[`${set.key}:${row.target}`]}
-								onValueChange={(target) => choose(set, row.value, target)}
-								onInput={picker?.setQuery}
-								loading={picker?.loading}
-								emptyState={picker?.emptyState}
-								clearable
-							/>
-						{/if}
-					{/each}
-				</div>
 			</section>
 		{:else}
 			<p class="body-sm text-muted-foreground">Nothing in this file needs matching.</p>
@@ -113,3 +79,33 @@
 		<Button onclick={onNext} disabled={waiting}>Check rows</Button>
 	</ActionFooter>
 </div>
+
+{#snippet matches(set: ValueSet, values: ReturnType<typeof valueRows>)}
+	<div class="grid gap-(--space-fit-sm) sm:grid-cols-2 xl:grid-cols-3">
+		{#each values as row (row.key)}
+			{#if set.target.kind === 'options'}
+				<Select
+					label={row.value}
+					hint={row.rows}
+					options={[...set.target.options(), NOT_MATCHED]}
+					bind:value={() => row.target, (target) => choose(set, row.value, target)}
+				/>
+			{:else}
+				{@const picker = pickers[set.key]}
+				<Combobox
+					label={row.value}
+					hint={row.rows}
+					placeholder={NOT_MATCHED.label}
+					options={picker?.options ?? []}
+					value={row.target}
+					selectedLabel={chosen[`${set.key}:${row.target}`]}
+					onValueChange={(target) => choose(set, row.value, target)}
+					onInput={picker?.setQuery}
+					loading={picker?.loading}
+					emptyState={picker?.emptyState}
+					clearable
+				/>
+			{/if}
+		{/each}
+	</div>
+{/snippet}

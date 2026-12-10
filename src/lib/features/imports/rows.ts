@@ -35,7 +35,7 @@ export function buildRows<Row>(
 	edits: RowEdits,
 	excluded: (index: number) => boolean
 ): DraftRow<Row>[] {
-	const match = matchOf(maps);
+	const match = matchOf(maps, kind.valueSets);
 	return table.rows.map((source, index) => {
 		const values = valuesOf(kind, columns, source, edits[index]);
 		return {

@@ -10,6 +10,7 @@ import type {
 } from '#lib/api/generated/contract/imports.ts';
 import type { BulkImportRowResult as BulkImportRowResultSchema } from '#lib/api/generated/contract/users.ts';
 import type { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
+import type { QueryLike } from '#lib/components/feedback/index.ts';
 
 /** What can be imported; Go's `ImportKind` is the list. */
 export type ImportKindKey = z.infer<typeof ImportKind>;
@@ -59,7 +60,7 @@ export type PickerLike = ReturnType<
 /**
  * The values of one column the person maps to what the company has (roles by name, a manager by name). `column` is
  * the FIELD whose column holds them; `split` cuts a cell holding several (`Role A, Role B`); `skip` leaves a value out
- * of the list (an email that needs no mapping). `plural` names what the target lists ("roles"): "Loading roles…".
+ * of the list (an email that needs no mapping). `plural` names what the target lists ("roles"): "Couldn't load roles".
  */
 export interface ValueSet {
 	key: string;
@@ -72,11 +73,11 @@ export interface ValueSet {
 		| {
 				kind: 'options';
 				options: () => ReadonlyArray<{ value: string; label: string }>;
-				/** The list is still loading: its values wait, and so does the check (a value would read unmatched). */
-				loading?: () => boolean;
-				/** The list could not be read: the check waits until `retry` brings it. */
-				failed?: () => boolean;
-				retry?: () => void;
+				/**
+				 * The query that reads the list: Values shows its loading and failure states (`QueryState`), and the check
+				 * waits while it has no list yet (a value would read unmatched). None: the list is at hand.
+				 */
+				query?: QueryLike<unknown>;
 		  }
 		| {
 				kind: 'search';

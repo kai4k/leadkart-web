@@ -37,9 +37,37 @@ export function valueKey(value: string): string {
 	return value.trim().toLowerCase();
 }
 
-/** The lookup a kind builds its rows with: `maps` read by `valueKey`; an empty target is no match. */
-export function matchOf(maps: ValueMaps): ValueMatch {
-	return (set, source) => maps[set]?.[valueKey(source)] || undefined;
+/**
+ * The lookup a kind builds its rows with: `maps` read by `valueKey`, where an empty target is no match (the person
+ * chose Not matched). A value the maps never saw (a Review edit the file never spelled) falls back, for a list-backed
+ * set of `sets`, to the list's own label by the same rule Values pre-fills with: the company's "Area Manager" typed
+ * in a cell is that role. Each list's label index is built once per lookup, on its first use.
+ */
+export function matchOf(
+	maps: ValueMaps,
+	sets: ReadonlyArray<Pick<ValueSet, 'key' | 'target'>> = []
+): ValueMatch {
+	const labels = new Map<string, Map<string, string>>();
+	const labelIndex = (key: string): Map<string, string> | undefined => {
+		const target = sets.find((set) => set.key === key)?.target;
+		if (target?.kind !== 'options') return undefined;
+		let index = labels.get(key);
+		if (!index) {
+			index = new Map();
+			for (const option of target.options()) {
+				const label = valueKey(option.label);
+				if (!index.has(label)) index.set(label, option.value);
+			}
+			labels.set(key, index);
+		}
+		return index;
+	};
+	return (set, source) => {
+		const key = valueKey(source);
+		const mapped = maps[set]?.[key];
+		if (mapped !== undefined) return mapped || undefined;
+		return labelIndex(set)?.get(key);
+	};
 }
 
 /**

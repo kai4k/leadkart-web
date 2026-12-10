@@ -5,6 +5,8 @@
 		isError: boolean;
 		error: unknown;
 		data: T | undefined;
+		/** A fetch is running (TanStack's `isFetching`): a retry after a failure shows its progress on Try again. */
+		isFetching?: boolean;
 		refetch?: () => unknown;
 	}
 </script>
@@ -12,7 +14,8 @@
 <script lang="ts" generics="T">
 	import { _ } from 'svelte-i18n';
 	import type { Snippet } from 'svelte';
-	import { Alert, Button, EmptyState, Skeleton } from '#lib/components/ui/index.ts';
+	import { Alert, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import LoadingState from './LoadingState.svelte';
 	import { Inbox } from '#lib/icons/index.ts';
 	import { AuthError, isTransientError, NotFoundError } from '#lib/api/errors.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
@@ -56,7 +59,14 @@
 			<p>{message}</p>
 			{#if canRetry}
 				<div>
-					<Button variant="ghost" size="sm" onclick={() => query.refetch?.()}>
+					<!-- a retry keeps the error up until it answers: the button shows it is running, and keeps its focus -->
+					<Button
+						variant="ghost"
+						size="sm"
+						loading={query.isFetching ?? false}
+						focusableWhileLoading
+						onclick={() => query.refetch?.()}
+					>
 						{$_('common.query.tryAgain')}
 					</Button>
 				</div>
@@ -66,17 +76,7 @@
 {/snippet}
 
 {#if query.isPending}
-	<!-- A div with aria-label and no role is ignored by screen readers: a status region with real text. -->
-	<!-- No aria-busy: on a live region it lets assistive technology hold back the very announcement this is for. -->
-	<div class="stack stack-relaxed" role="status">
-		<span class="sr-only">{$_('common.query.loadingNoun', { values: { noun } })}</span>
-		{#if skeleton}
-			{@render skeleton()}
-		{:else}
-			<Skeleton class="h-7 w-1/2" />
-			<Skeleton class="h-32 w-full rounded-md" />
-		{/if}
-	</div>
+	<LoadingState label={$_('common.query.loadingNoun', { values: { noun } })} children={skeleton} />
 {:else if query.data === undefined}
 	{#if query.isError}
 		{@render failure(title)}

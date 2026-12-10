@@ -78,6 +78,28 @@ describe('createImportDraft', () => {
 		expect(draft.rows[0]!.row).toEqual({ name: 'Asha Rao', tag: 't1' });
 	});
 
+	it('an edit to a value the file never spelled is matched against the whole list', async () => {
+		const list = reactiveProps({
+			options: [
+				{ value: 't1', label: 'Tag one' },
+				{ value: 't2', label: 'Tag two' }
+			]
+		});
+		const { kind } = fakeKind();
+		const sets = kind.valueSets.map((set) => ({
+			...set,
+			target: { kind: 'options' as const, options: () => list.options }
+		}));
+		const table = tableOf(['Asha']);
+		table.rows[0]![2] = 'Tag one';
+		const draft = await loaded({ ...kind, valueSets: sets }, table);
+		draft.next();
+		expect(draft.rows[0]!.row.tag).toBe('t1');
+
+		draft.edit(0, 'tag', '  tag TWO ');
+		expect(draft.rows[0]!.row.tag).toBe('t2');
+	});
+
 	it('an edit rebuilds the row and its local checks; the row waits for a recheck', async () => {
 		const { kind } = fakeKind({ valueSets: [] });
 		const draft = await loaded(kind, tableOf(['Asha', 'asha']));
