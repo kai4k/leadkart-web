@@ -2,7 +2,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { computeAccessibleName, computeAccessibleDescription } from 'dom-accessibility-api';
 import { CheckboxGroup } from '#lib/components/form/index.ts';
+import { checkboxNamed } from '../helpers/checkbox.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -18,7 +20,7 @@ afterEach(() => {
 
 const OPTIONS = [
 	{ id: 'a', label: 'Acme Pharma', meta: 'Owner' },
-	{ id: 'b', label: 'Beta Labs', aside: '₹ 500', ariaLabel: 'Beta Labs, ₹ 500' }
+	{ id: 'b', label: 'Beta Labs', aside: '₹ 500' }
 ];
 
 function setup(props: Record<string, unknown> = {}) {
@@ -37,17 +39,20 @@ function setup(props: Record<string, unknown> = {}) {
 }
 
 describe('CheckboxGroup', () => {
-	it('is a fieldset named by its legend, one checkbox per option named by its own label', () => {
+	it('is a fieldset named by its legend, one checkbox per option named by its own visible label', () => {
 		const { boxes } = setup();
 		expect(target.querySelector('fieldset legend')?.textContent).toContain('Companies');
+		// WCAG 2.5.3: the accessible name IS the visible label, never an override.
+		expect(boxes().map((b) => computeAccessibleName(b))).toEqual(['Acme Pharma', 'Beta Labs']);
+		expect(boxes().some((b) => b.hasAttribute('aria-label'))).toBe(false);
+		expect(checkboxNamed('Beta Labs')).toBe(boxes()[1]);
+	});
+
+	it('describes each checkbox by its secondary line and its trailing figure', () => {
+		const { boxes } = setup();
 		const [a, b] = boxes();
-		const labelFor = (box: HTMLElement) =>
-			target.querySelector(`label[for="${box.id}"]`)?.textContent?.trim();
-		expect(labelFor(a!)).toBe('Acme Pharma');
-		expect(a!.hasAttribute('aria-label')).toBe(false);
-		expect(b!.getAttribute('aria-label')).toBe('Beta Labs, ₹ 500');
-		expect(target.textContent).toContain('Owner');
-		expect(target.textContent).toContain('₹ 500');
+		expect(computeAccessibleDescription(a!)).toBe('Owner');
+		expect(computeAccessibleDescription(b!)).toBe('₹ 500');
 	});
 
 	it('ticks the picked ids and reports every change', () => {

@@ -40,8 +40,7 @@
 			options={inClearing.map((c) => ({
 				id: c.cheque_id,
 				label: `${c.drawer_name} · ${c.number}`,
-				aside: formatMoney(c.amount_paise),
-				ariaLabel: `Cheque ${c.number} of ${c.drawer_name} was not paid`
+				aside: formatMoney(c.amount_paise)
 			}))}
 			value={form.values.except_cheque_ids}
 			onValueChange={(ids) => (form.values.except_cheque_ids = ids)}

@@ -595,7 +595,7 @@ test.describe('Payments: deposit slips', () => {
 		await open(page, `/payments/slips/${U(60)}`);
 		await page.getByRole('button', { name: 'Clear cheques' }).click();
 		const dialog = page.getByRole('dialog');
-		await dialog.getByRole('checkbox', { name: /Drawer 1 was not paid/ }).click();
+		await dialog.getByRole('checkbox', { name: /Drawer 1/ }).click();
 		await dialog.getByRole('button', { name: 'Clear cheques' }).click();
 		await expect(page.getByText('Cheques cleared')).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/clearances'))!;

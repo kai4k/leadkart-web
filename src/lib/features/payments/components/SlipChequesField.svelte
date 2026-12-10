@@ -27,8 +27,7 @@
 			id: c.id,
 			label: `${c.drawer_name} · ${c.number}`,
 			meta: `${c.drawee_bank} · dated ${formatDate(c.cheque_date)}`,
-			aside: formatMoney(c.amount_paise),
-			ariaLabel: `Cheque ${c.number} of ${c.drawer_name}`
+			aside: formatMoney(c.amount_paise)
 		}))
 	);
 </script>
