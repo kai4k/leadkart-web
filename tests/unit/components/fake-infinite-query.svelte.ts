@@ -45,7 +45,10 @@ export function installFakeIntersectionObserver() {
 	const instances: FakeObserver[] = [];
 	class FakeObserver {
 		disconnected = false;
-		constructor(private readonly cb: (entries: { isIntersecting: boolean }[]) => void) {
+		constructor(
+			private readonly cb: (entries: { isIntersecting: boolean }[]) => void,
+			readonly options?: IntersectionObserverInit
+		) {
 			instances.push(this);
 		}
 		observe() {}

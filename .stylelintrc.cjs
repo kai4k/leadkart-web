@@ -51,14 +51,14 @@ module.exports = {
 		},
 		{
 			// The token sources define the product's lengths, px included (a hairline width, a shadow's offsets, a blur
-			// radius): everything else reads them (unit-disallowed-list below). Not an allowlist of sites: the files
-			// whose job is to hold the literals.
+			// radius), in their custom properties only: everything else reads them. A selector rule in these files is
+			// read like any other (review M-3). Not an allowlist of sites: the declarations whose job is to hold them.
 			files: [
 				'src/styles/tokens.css',
 				'src/styles/theme/materials.css',
 				'src/styles/theme/materials-fallbacks.css'
 			],
-			rules: { 'unit-disallowed-list': null }
+			rules: { 'unit-disallowed-list': [['px'], { ignoreProperties: { px: ['/^--/'] } }] }
 		},
 		{
 			// The `dark` custom variant (Tailwind 4 `@custom-variant` with `@slot`) nests `&` by design.

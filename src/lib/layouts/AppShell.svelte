@@ -57,6 +57,22 @@
 	// its children (the page, the banners, the footer): the content grows without the screen resizing.
 	const screenStop = createScrollFocusStop({ watchChildren: true });
 
+	// The banners' block size on the screen (`--screen-banners-block`, a measurement in px): the screen's sticky start
+	// sits under them (layouts.css), and a banner may wrap to two rows, which CSS cannot read across the tree.
+	function measureBanners(banners: HTMLElement) {
+		const screen = banners.parentElement;
+		if (!screen) return;
+		const write = () =>
+			screen.style.setProperty('--screen-banners-block', `${banners.offsetHeight}px`);
+		const observer = new ResizeObserver(write);
+		observer.observe(banners);
+		write();
+		return () => {
+			observer.disconnect();
+			screen.style.removeProperty('--screen-banners-block');
+		};
+	}
+
 	// The Look and feel dialog is opened on demand (most sessions never open it): its code and the tiles' CSS
 	// load on the first ask; focus returns to what opened it when it closes.
 	let LookCmp = $state<Component<{
@@ -84,8 +100,9 @@
 		class="focus-visible:ring-ring outline-none focus-visible:ring-2 focus-visible:ring-inset"
 	>
 		<!-- The context banners (acting in a tenant, impersonating): the first thing in the screen, not scrolled
-		     away, never hidden; they read committed page data. layouts.css places them. -->
-		<div data-shell="banners">
+		     away, never hidden; they read committed page data. layouts.css places them; their measured height is the
+		     screen's sticky start (a banner may wrap to two rows). -->
+		<div data-shell="banners" {@attach measureBanners}>
 			<TenantContextBanner />
 			{@render banner?.()}
 		</div>

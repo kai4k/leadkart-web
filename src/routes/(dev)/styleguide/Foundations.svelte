@@ -59,7 +59,10 @@
 		'--space-fit-lg',
 		'--size-fit-chip',
 		'--size-fit-icon',
-		'--size-fit-mark'
+		'--size-fit-mark',
+		'--size-fit-wordmark',
+		'--text-fit-headline',
+		'--size-fit-world'
 	];
 	/** the width steps of the size containers (tokens.css CONTAINER STEPS) */
 	const CONTAINER_STEPS = ['pane-2', 'pane-3', 'nav-row', 'bar-sm', 'bar-md', 'bar-lg'];
@@ -204,11 +207,23 @@
 			<strong class="text-foreground">The short screen</strong> is one shared condition,
 			<code class="font-mono">@custom-variant short</code> in
 			<code class="font-mono">src/app.css</code>: a
-			<code class="font-mono">desk</code> under 48rem tall that is not a phone. Under it the fit
-			chain lets go (<code class="font-mono">theme/layouts.css</code>): a one-sheet page marked
+			<code class="font-mono">desk</code> under the floor's 48rem height that is not a phone (a
+			narrower screen follows the width classes). Under it the fit chain lets go (<code
+				class="font-mono"
+			>
+				theme/layouts.css
+			</code>): a one-sheet page marked
 			<code class="font-mono">data-app-fit</code> takes its natural height, a
 			<code class="font-mono">data-fit-fill</code> region keeps its table's own cap, and the screen scrolls.
 			Width classes still decide the panes. Never a page's own height test.
+		</p>
+		<p>
+			<strong class="text-foreground">The open record stays.</strong> Under the short screen an
+			AppFrame's detail pane sticks in the screen, under the context banners (their measured
+			height), and scrolls inside itself: its heading and its ActionFooter are in sight with the
+			screen at its top and at the end of a long list. Its room,
+			<code class="font-mono">--app-frame-pane-block</code>, assumes only the page's end, the footer
+			and the gutter follow the sheet (PageContainer, Footer).
 		</p>
 		<p>
 			<strong class="text-foreground">No hardcoded px.</strong> Sizes, gaps and type are tokens or

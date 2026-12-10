@@ -11,11 +11,15 @@
  *   - inline `style` attributes and `style:` directives
  *   - `.ts` style strings
  *   - `@container` / `@media` conditions in CSS and `<style>` blocks (Stylelint does not read their px)
+ *   - px built in code from a literal number: `{320}px`, `\`${320}px\``, `12 + 'px'` (any case: `12PX`)
+ *   - an icon sized by a number (`<Check size={16} />`): an icon takes a class or the `Icon` size token
  *
- * Scanned: `src/lib/**` and `src/routes/**` (`.svelte`, `.ts`, `.css`; tests excluded), `src/app.css` and
- * `src/styles/**` except the token sources (`tokens.css`, `theme/materials.css`, `theme/materials-fallbacks.css`),
- * whose job is to hold the literals. Comments are not read. There is no allowlist: a length that must stay a fixed
- * px becomes a token. A measured px written at runtime (`${height}px` from a measurement) is not a literal and is not
+ * Scanned: `src/app.html`, `src/*.{ts,js}` (the hooks), `src/lib/**` and `src/routes/**` (`.svelte`, `.ts`, `.js`,
+ * `.css`; tests excluded), `src/app.css` and `src/styles/**`. In the token sources (`tokens.css`,
+ * `theme/materials.css`, `theme/materials-fallbacks.css`) only their custom-property declarations (`--*: …`) may
+ * hold a px: that is their job; a selector rule there is read like any other. Comments are not read (a `//` or `/*`
+ * inside a string is not a comment). There is no allowlist: a length that must stay a fixed px becomes a token. A
+ * measured px written at runtime (`${height}px`, `width + 'px'` from a measurement) is not a literal and is not
  * matched.
  *
  * Exit code: 0 on clean, 1 on any px literal.
@@ -27,8 +31,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
 export const SCAN_GLOBS = [
-	'src/lib/**/*.{svelte,ts,css}',
-	'src/routes/**/*.{svelte,ts,css}',
+	'src/app.html',
+	'src/*.{ts,js}',
+	'src/lib/**/*.{svelte,ts,js,css}',
+	'src/routes/**/*.{svelte,ts,js,css}',
 	'src/app.css',
 	'src/styles/**/*.css'
 ];
@@ -42,30 +48,71 @@ export const TOKEN_SOURCES = [
 
 const SKIP = [/\.(test|spec)\.ts$/, /^src\/lib\/api\/generated\//, /\.d\.ts$/];
 
+const NUM = String.raw`-?(?:\d+(?:\.\d+)?|\.\d+)`;
 /** A px literal: a number then `px`, not part of a longer word (`px-2`, `h-px` and `${n}px` never match). */
-const PX = /(?<![A-Za-z0-9.$}])-?(?:\d+(?:\.\d+)?|\.\d+)px(?![A-Za-z0-9])/g;
+const PX = new RegExp(`(?<![A-Za-z0-9.$}])${NUM}px(?![A-Za-z0-9])`, 'gi');
+/** A literal number interpolated before `px`: `{320}px` (Svelte), `${320}px` (a template). */
+const BUILT = new RegExp(`\\$?\\{\\s*${NUM}\\s*\\}px(?![A-Za-z0-9])`, 'gi');
+/** A literal number added to a `'px'` string. */
+const SUM = new RegExp(`(?<![A-Za-z0-9.$_])${NUM}\\s*\\+\\s*(['"\`])px\\1`, 'gi');
+/** A component (a capitalised tag) given a numeric `size`: an icon is sized by a class or the `Icon` size token. */
+const NUMERIC_SIZE = /<[A-Z][\w.]*\b[^>]*?\b(size=(?:\{\s*[\d.]+\s*\}|"[\d.]+"|'[\d.]+'))/dg;
 
-/** The text with its comments blanked (newlines kept, so line numbers hold). */
+const blank = (m) => m.replace(/[^\n]/g, ' ');
+
+/**
+ * The text with its comments blanked (newlines kept, so line numbers hold). Strings are read as strings: a `//` or
+ * `/*` inside quotes is not a comment. A `'` or `"` string ends at its line (markup text may hold a lone
+ * apostrophe), a template at its backtick. A `//` after `:` is a URL's (`url(https://…)`), not a comment.
+ */
 export function withoutComments(src) {
-	const blank = (m) => m.replace(/[^\n]/g, ' ');
-	return (
-		src
-			.replace(/<!--[\s\S]*?-->/g, blank)
-			.replace(/\/\*[\s\S]*?\*\//g, blank)
-			// a line comment: `//` at a line's start or after whitespace (never the `//` of a URL, which follows `:`)
-			.replace(/(^|[\s;{}(),])\/\/[^\n]*/gm, (m, lead) => lead + blank(m.slice(lead.length)))
-	);
+	const text = src.replace(/<!--[\s\S]*?-->/g, blank);
+	let out = '';
+	let i = 0;
+	while (i < text.length) {
+		const c = text[i];
+		const next = text[i + 1];
+		let end = i + 1;
+		if (c === '"' || c === "'" || c === '`') {
+			while (end < text.length && text[end] !== c && (c === '`' || text[end] !== '\n'))
+				end += text[end] === '\\' ? 2 : 1;
+			out += text.slice(i, end + 1);
+			i = end + 1;
+			continue;
+		}
+		if (c === '/' && next === '*') {
+			const close = text.indexOf('*/', i + 2);
+			end = close < 0 ? text.length : close + 2;
+			out += blank(text.slice(i, end));
+		} else if (c === '/' && next === '/' && text[i - 1] !== ':') {
+			const eol = text.indexOf('\n', i);
+			end = eol < 0 ? text.length : eol;
+			out += blank(text.slice(i, end));
+		} else out += c;
+		i = end;
+	}
+	return out;
 }
+
+/** A token source with its custom-property values blanked: the one place a px may stand. */
+const withoutCustomProperties = (text) =>
+	text.replace(
+		/(^|[;{\s])(--[\w-]+\s*:)([^;}]*)/g,
+		(m, lead, name, value) => lead + name + blank(value)
+	);
 
 /** @returns {Array<{ line: number, literal: string }>} */
 export function findPx(rel, src) {
 	const norm = rel.replaceAll('\\', '/');
-	if (TOKEN_SOURCES.includes(norm) || SKIP.some((re) => re.test(norm))) return [];
-	const text = withoutComments(src);
-	const found = [];
-	for (const m of text.matchAll(PX))
-		found.push({ line: text.slice(0, m.index).split('\n').length, literal: m[0] });
-	return found;
+	if (SKIP.some((re) => re.test(norm))) return [];
+	let text = withoutComments(src);
+	if (TOKEN_SOURCES.includes(norm)) text = withoutCustomProperties(text);
+	const hits = [];
+	for (const re of [PX, BUILT, SUM]) for (const m of text.matchAll(re)) hits.push([m.index, m[0]]);
+	for (const m of text.matchAll(NUMERIC_SIZE)) hits.push([m.indices[1][0], m[1]]);
+	return hits
+		.sort((a, b) => a[0] - b[0])
+		.map(([at, literal]) => ({ line: text.slice(0, at).split('\n').length, literal }));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {

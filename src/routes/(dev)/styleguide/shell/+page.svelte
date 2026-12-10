@@ -10,6 +10,8 @@
 	 *   ?new=0                 a viewer who may create nothing (no New in the tab bar)
 	 *   ?bar=1                 the real top bar above the screen (on a phone: title, search and bell)
 	 *   ?inbox=ready|more|empty|pending|error   the inbox body (`InboxPanel`) in that state, on sample notices
+	 *   ?frame=footer          the screen's rows are an AppFrame instead: a long list, a record open in a DetailPane
+	 *                          (its footer) and the frame's own `footer` row (below the floor the pane sticks)
 	 *
 	 * A click on a dock item is a real client-side navigation to `?app=<key>`. On a phone (`phone`, src/app.css)
 	 * the dock gives way to the tab bar, and ticking a row swaps the bulk bar in for it.
@@ -25,7 +27,10 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Input } from '#lib/components/ui/input/index.ts';
-	import { BulkActionBar } from '#lib/components/data/index.ts';
+	import { BulkActionBar, ListRow } from '#lib/components/data/index.ts';
+	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
+	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import { APPS, type AppKey } from '#lib/config/nav.ts';
 	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { createBulkSelection } from '#lib/hooks/index.ts';
@@ -92,6 +97,7 @@
 			? { orders: { n: 7, urgent: false }, leads: { n: 3, urgent: true } }
 			: {}
 	);
+	const frame = $derived(params.get('frame') === 'footer');
 	// Home is a short screen; every other app has a long one that scrolls
 	const rows = $derived(current === 'home' ? 3 : 60);
 
@@ -135,47 +141,84 @@
 	<!-- the screen scrolls inside the desk; a scroll region must be reachable by keyboard -->
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex -->
 	<main data-shell="screen" data-screen={current} tabindex="0" aria-label={label}>
-		<!-- the first control sits flush at the screen's top, start and end edges: the ring there must not be clipped -->
-		<Input aria-label="Typing test" class="w-full" />
-		<h1 class="my-4 text-xl font-semibold">{label}</h1>
-		{#if inbox}
-			<!-- on glass, as the bell shows it, at the overlay's size -->
-			<div
-				data-fixture="inbox"
-				class="material-glass my-2 flex max-h-(--inbox-block) w-full max-w-(--inbox-inline) flex-col rounded-xl p-2"
-			>
-				<InboxPanel
-					groups={INBOX_PHASES[inbox] === 'ready' ? inboxSampleGroups() : []}
-					phase={INBOX_PHASES[inbox]}
-					error={inbox === 'error' ? 'The server is busy. Try again in a moment.' : null}
-					unread={INBOX_PHASES[inbox] === 'ready' ? 2 : 0}
-					hasMore={inbox === 'more'}
-					onOpen={() => {}}
-					onDismiss={() => {}}
-					onMarkAllRead={() => {}}
-					onMore={() => {}}
-					onRetry={() => {}}
-				/>
+		{#if frame}
+			<!-- the frame first, as a page's sheet under a short head is: its sticky pane's room is the binding one -->
+			<h1 class="sr-only">{label}</h1>
+		{:else}
+			<!-- the first control sits flush at the screen's top, start and end edges: the ring there must not be clipped -->
+			<Input aria-label="Typing test" class="w-full" />
+			<h1 class="my-4 text-xl font-semibold">{label}</h1>
+			{#if inbox}
+				<!-- on glass, as the bell shows it, at the overlay's size -->
+				<div
+					data-fixture="inbox"
+					class="material-glass my-2 flex max-h-(--inbox-block) w-full max-w-(--inbox-inline) flex-col rounded-xl p-2"
+				>
+					<InboxPanel
+						groups={INBOX_PHASES[inbox] === 'ready' ? inboxSampleGroups() : []}
+						phase={INBOX_PHASES[inbox]}
+						error={inbox === 'error' ? 'The server is busy. Try again in a moment.' : null}
+						unread={INBOX_PHASES[inbox] === 'ready' ? 2 : 0}
+						hasMore={inbox === 'more'}
+						onOpen={() => {}}
+						onDismiss={() => {}}
+						onMarkAllRead={() => {}}
+						onMore={() => {}}
+						onRetry={() => {}}
+					/>
+				</div>
+			{/if}
+			<div class="my-2 flex gap-4">
+				{#each ROWS as row (row.id)}
+					<Checkbox
+						aria-label="Select row {row.id.toUpperCase()}"
+						checked={selection.isSelected(row.id)}
+						onCheckedChange={() => selection.toggle(row.id)}
+					/>
+				{/each}
 			</div>
+			<BulkActionBar
+				{selection}
+				actions={[{ id: 'archive', label: 'Archive', onClick: () => selection.clear() }]}
+			/>
 		{/if}
-		<div class="my-2 flex gap-4">
-			{#each ROWS as row (row.id)}
-				<Checkbox
-					aria-label="Select row {row.id.toUpperCase()}"
-					checked={selection.isSelected(row.id)}
-					onCheckedChange={() => selection.toggle(row.id)}
-				/>
-			{/each}
-		</div>
-		<BulkActionBar
-			{selection}
-			actions={[{ id: 'archive', label: 'Archive', onClick: () => selection.clear() }]}
-		/>
-		<ul class="stack stack-tight">
-			{#each { length: rows } as _row, i (i)}
-				<li class="material-clay-sm rounded-lg px-4 py-3 text-sm">{label} row {i + 1}</li>
-			{/each}
-		</ul>
+		{#if frame}
+			<!-- a block, as a page's container is, so the frame takes its natural height in the screen's column -->
+			<div>
+				<AppFrame detailOpen>
+					{#snippet list()}
+						{#each { length: 30 } as _row, i (i)}
+							<ListRow href="/styleguide/shell?frame=footer&row={i + 1}">
+								{#snippet title()}Order {1042 - i}{/snippet}
+								{#snippet sub()}Sharma Medical Hall{/snippet}
+							</ListRow>
+						{/each}
+					{/snippet}
+					{#snippet detail()}
+						<DetailPane testId="frame-detail">
+							{#snippet title()}Order 1042{/snippet}
+							<p>Twelve lines, packed and waiting for the van.</p>
+							{#snippet footer()}
+								<Button variant="secondary">Hold</Button>
+								<Button>Dispatch</Button>
+							{/snippet}
+						</DetailPane>
+					{/snippet}
+					{#snippet footer()}
+						<ActionFooter align="between">
+							<Button variant="secondary">Cancel order</Button>
+							<Button>Dispatch all</Button>
+						</ActionFooter>
+					{/snippet}
+				</AppFrame>
+			</div>
+		{:else}
+			<ul class="stack stack-tight">
+				{#each { length: rows } as _row, i (i)}
+					<li class="material-clay-sm rounded-lg px-4 py-3 text-sm">{label} row {i + 1}</li>
+				{/each}
+			</ul>
+		{/if}
 		<!-- the last control of the screen: focusing it at the end of the scroll must leave it uncovered -->
 		<Button variant="secondary" class="mt-4 w-full" data-testid="last-control">Last control</Button>
 	</main>

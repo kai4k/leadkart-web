@@ -159,7 +159,7 @@ describe('materials-fallbacks.css', () => {
 
 	it('has the five whole-surface fallbacks and the coarse-pointer one', () => {
 		expect(blocks.map((b) => b.at)).toEqual([
-			'@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))',
+			'@supports not ((backdrop-filter: blur(0.0625rem)) or (-webkit-backdrop-filter: blur(0.0625rem)))',
 			'@media (prefers-reduced-transparency: reduce)',
 			'@media (prefers-contrast: more)',
 			'@media (forced-colors: active)',

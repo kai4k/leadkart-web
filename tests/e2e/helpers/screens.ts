@@ -1,42 +1,9 @@
 import { expect, type Locator, type Page } from '@playwright/test';
 import { LAYOUT_UNIT } from './shell';
+import { FIT_SCREENS, SHORT_SCREENS } from './screen-sizes';
 
-/**
- * Screen-fit samples (owner rule, 2026-12-10, replacing the 1280 x 585 floor of 2026-11-26): "we will target the
- * lowest resolution on Desktop which is 1280 * 768, rest for screens below we can go with mobile screen or tablet
- * view and make it responsive". At any viewport from 1280 x 768 up a page needs no document scroll; below it (shorter
- * than 768 or narrower than 1280) it is the tablet or phone view: the page may scroll, but nothing scrolls sideways,
- * nothing is clipped and every control is reachable.
- *
- * These are TEST SAMPLES of that promise, not design targets: the layout is one fluid layout and never knows which
- * screen it is on. The sizes are CSS viewports (the browser area after the taskbar and the browser's own bars), and
- * scaling only changes the CSS viewport, so no sample carries a device scale factor.
- *
- *   1280 x 768    the floor: the smallest desktop the promise covers
- *   1920 x 945    FHD 24" monitor at 100%
- *   2048 x 1010   2K 27" monitor at 125%
- *   2560 x 1305   4K 27" monitor at 150%
- *
- * Reuse this list in every page's fit test, with `expectScreenFits` below, naming the content the page must show.
- */
-export const FIT_SCREENS = [
-	{ name: '1280 x 768', width: 1280, height: 768 },
-	{ name: '1920 x 945', width: 1920, height: 945 },
-	{ name: '2048 x 1010', width: 2048, height: 1010 },
-	{ name: '2560 x 1305', width: 2560, height: 1305 }
-] as const;
-
-/**
- * Below the floor (the `short` screen, src/app.css): the page may scroll, so these are checked with
- * `expectScreenReachable` instead. Every fit test runs them too.
- *
- *   1280 x 585    FHD 14" laptop at 150%
- *   1536 x 730    FHD 15.6" laptop at 125%
- */
-export const SHORT_SCREENS = [
-	{ name: '1280 x 585', width: 1280, height: 585 },
-	{ name: '1536 x 730', width: 1536, height: 730 }
-] as const;
+// the samples (owner rule, 2026-12-10: the floor is 1280 x 768) live with no fixtures beside them, for the configs
+export { FIT_SCREENS, SHORT_SCREENS } from './screen-sizes';
 
 /**
  * Every sample a fit test runs, with the check that holds there and its words for a test title: from the floor up the
@@ -134,55 +101,97 @@ export async function expectScreenReachable(page: Page, content: Locator): Promi
 		.last();
 	await last.scrollIntoViewIfNeeded();
 	// what of it is in sight through every box that scrolls it, the screen last: all of it, or, for a control taller
-	// than such a box (a tab panel in a sticky record pane), as much as that box shows
+	// than such a box (a tab panel in a sticky record pane), as much as that box shows. That box's room is its padding
+	// box as laid out (fractional; clientHeight rounds), and a scroll offset snaps to a device pixel, so a control
+	// filling it may sit that pixel off its edge
 	const sight = await last.evaluate((el) => {
 		const box = el.getBoundingClientRect();
 		let [top, bottom, end, room] = [box.top, box.bottom, box.right, Infinity];
 		for (let p = el.parentElement; p; p = p.parentElement) {
-			if (!/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) continue;
+			const style = getComputedStyle(p);
+			if (!/auto|scroll|hidden|clip/.test(style.overflowY)) continue;
 			const clip = p.getBoundingClientRect();
 			[top, bottom, end] = [
 				Math.max(top, clip.top),
 				Math.min(bottom, clip.bottom),
 				Math.min(end, clip.right)
 			];
-			room = Math.min(room, p.clientHeight);
+			// only a box that scrolls lets a taller control be reached a part at a time; one that clips cuts it
+			const scrolls = /auto|scroll/.test(style.overflowY) && p.scrollHeight > p.clientHeight;
+			const padding =
+				clip.height - parseFloat(style.borderTopWidth) - parseFloat(style.borderBottomWidth);
+			if (scrolls) room = Math.min(room, padding);
 			if (p.getAttribute('data-shell') === 'screen') break;
 		}
-		return { shown: bottom - top, whole: Math.min(box.height, room), cut: box.right - end };
+		const fills = room < box.height;
+		return {
+			shown: bottom - top,
+			whole: fills ? room : box.height,
+			slack: fills ? 1 / devicePixelRatio : 0,
+			cut: box.right - end
+		};
 	});
 	expect(
 		sight.shown,
 		'the last control is in sight, whole or filling the box that scrolls it'
-	).toBeGreaterThanOrEqual(sight.whole - LAYOUT_UNIT);
+	).toBeGreaterThanOrEqual(sight.whole - sight.slack - LAYOUT_UNIT);
 	expect(sight.cut, 'the last control is not past the inline end').toBeLessThanOrEqual(LAYOUT_UNIT);
 }
 
-/** `target` lies fully inside the screen's clip (what of the one scroller is in sight), to a layout unit. */
+/**
+ * `target` lies fully inside what of the screen is in sight, to a layout unit: the one scroller's clip, under the
+ * context banners that stick to its top (a control under them is covered).
+ */
 async function expectInsideScreen(page: Page, target: Locator, what: string): Promise<void> {
-	const [clip, box] = await Promise.all([
-		page.locator('[data-shell="screen"]').boundingBox(),
+	const [sight, box] = await Promise.all([
+		page.evaluate(() => {
+			const clip = document.querySelector('[data-shell="screen"]')!.getBoundingClientRect();
+			const banners = document.querySelector('[data-shell="banners"]')?.getBoundingClientRect();
+			return {
+				top: Math.max(clip.top, banners?.bottom ?? clip.top),
+				bottom: clip.bottom,
+				end: clip.right
+			};
+		}),
 		target.boundingBox()
 	]);
-	expect(clip, 'the screen is laid out').not.toBeNull();
 	expect(box, `${what} is laid out`).not.toBeNull();
-	expect(box!.y, `${what} starts inside the screen`).toBeGreaterThanOrEqual(clip!.y - LAYOUT_UNIT);
+	expect(box!.y, `${what} starts inside the screen, under its banners`).toBeGreaterThanOrEqual(
+		sight.top - LAYOUT_UNIT
+	);
 	expect(box!.y + box!.height, `${what} ends inside the screen`).toBeLessThanOrEqual(
-		clip!.y + clip!.height + LAYOUT_UNIT
+		sight.bottom + LAYOUT_UNIT
 	);
 	expect(box!.x + box!.width, `${what} is not past the inline end`).toBeLessThanOrEqual(
-		clip!.x + clip!.width + LAYOUT_UNIT
+		sight.end + LAYOUT_UNIT
 	);
 }
 
 /**
  * Below the floor a list beside an open record scrolls as one screen, and the record's pane stays where it is
- * (sticky in the screen): scrolls the screen to the end of the list, then the list's last control, the record's
- * heading and its reserved footer (`ActionFooter`) are all in sight. `detail` is the record the page must show.
+ * (sticky in the screen, under the context banners): with the screen at its top and again scrolled to the end of the
+ * list, the record's heading and its reserved footer (`ActionFooter`) are in sight, and at the end so is the list's
+ * last control. `detail` is the record the page must show.
  */
 export async function expectOpenRecordStays(page: Page, detail: Locator): Promise<void> {
 	await settledScreen(page, detail);
-	const scrolled = await page.locator('[data-shell="screen"]').evaluate((s) => {
+	const screen = page.locator('[data-shell="screen"]');
+	const pane = page.locator('[data-region="detail"]');
+	const record = async (when: string) => {
+		await expectInsideScreen(
+			page,
+			pane.getByRole('heading', { level: 2 }).first(),
+			`${when}, the record's heading`
+		);
+		await expectInsideScreen(
+			page,
+			pane.locator('[data-part="footer"]'),
+			`${when}, the record's footer`
+		);
+	};
+	await screen.evaluate((s) => s.scrollTo({ top: 0, behavior: 'instant' }));
+	await record('at the top');
+	const scrolled = await screen.evaluate((s) => {
 		s.scrollTo({ top: s.scrollHeight, behavior: 'instant' });
 		return s.scrollTop;
 	});
@@ -193,11 +202,5 @@ export async function expectOpenRecordStays(page: Page, detail: Locator): Promis
 		list.locator(CONTROLS).filter({ visible: true }).last(),
 		"the list's end"
 	);
-	const pane = page.locator('[data-region="detail"]');
-	await expectInsideScreen(
-		page,
-		pane.getByRole('heading', { level: 2 }).first(),
-		"the record's heading"
-	);
-	await expectInsideScreen(page, pane.locator('[data-part="footer"]'), "the record's footer");
+	await record("at the list's end");
 }

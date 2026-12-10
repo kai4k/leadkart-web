@@ -317,6 +317,9 @@
 	--density-row: 3rem;
 	--density-pad: 1rem;
 	--density-cell-py: 0.875rem;
+	/* how far ahead of an infinite list's end its next page is asked for (an IntersectionObserver root margin, read
+	   at runtime in px from the root font size: use-infinite-list.svelte.ts). A rem length: the reader assumes rem */
+	--infinite-list-prefetch: 12.5rem;
 }
 /* `:root[…]` is the preference; a bare `[data-density]` is a component's local override (a table
    whose page passes `density`), so `default` also restores the comfortable values inside a compact root. */

@@ -1,6 +1,6 @@
 import type { Locator } from '@playwright/test';
 import { expect, test, type Page } from './helpers/test';
-import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
+import { expectOpenRecordStays, FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { LAYOUT_UNIT } from './helpers/shell';
 import { scrollSettled } from './helpers/settle';
 
@@ -460,4 +460,18 @@ test.describe('screen fit: no document scroll from 1280 x 768 up; below it, no s
 				if (FIT_SCREENS.some((fit) => fit.name === screen.name))
 					expect(over.y).toBeLessThanOrEqual(0);
 			});
+});
+
+test.describe('below the floor, the sticky detail pane and the frame footer', () => {
+	// review M-6: the frame's own footer row ends the detail pane's grid area above it, so the pane's room takes it
+	// off; on the shell fixture (the real desk and screen), a long list, a record open and the frame's footer
+	test(`${SHORT_SCREENS[0].name}: the open record stays in sight at the top and at the end of the list`, async ({
+		page
+	}) => {
+		await page.setViewportSize(SHORT_SCREENS[0]);
+		await page.goto('/styleguide/shell?app=orders&frame=footer');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await expect(page.locator('[data-region="footer"]')).toBeVisible();
+		await expectOpenRecordStays(page, page.getByTestId('frame-detail'));
+	});
 });

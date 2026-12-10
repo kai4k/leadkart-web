@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import config from '../../../playwright.live.config.ts';
+import { FLOOR_VIEWPORT } from '../../e2e/helpers/screen-sizes.ts';
 
 /**
  * A browser that goes away takes the rest of the worker with it: the next file dies in `browser.newContext` ("Target
@@ -39,5 +40,10 @@ describe('the live suite config', () => {
 	it('runs one worker, without retries', () => {
 		expect(config.workers).toBe(1);
 		expect(config.retries).toBe(0);
+	});
+
+	// the e2e suite's viewport (owner rule, 2026-12-10): the live suite proves the layout the e2e suite proves
+	it('runs at the screen-fit floor, 1280 x 768, not the device default below it', () => {
+		expect(config.projects?.map((p) => p.use?.viewport)).toEqual([FLOOR_VIEWPORT]);
 	});
 });

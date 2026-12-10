@@ -145,6 +145,22 @@ describe('layouts.css: one structure, one placement', () => {
 		expect(code).toMatch(/\[data-app-fit\] \{\s*@variant short \{\s*display: block;/);
 	});
 
+	it('a step written twice (a container query cannot read a variable) equals its token (review M-7)', () => {
+		const tokens = readFileSync('src/styles/tokens.css', 'utf8');
+		const token = (name: string) => new RegExp(`${name}:\\s*([\\d.]+rem);`).exec(tokens)![1];
+		// the short screen's edge is the screen-fit floor
+		const app = readFileSync('src/app.css', 'utf8');
+		const short = /@custom-variant short \{([\s\S]*?)\n\}/.exec(app)![1];
+		const edges = [...short.matchAll(/height < ([\d.]+rem)/g)].map((m) => m[1]);
+		expect(edges).toHaveLength(2);
+		for (const edge of edges) expect(edge).toBe(token('--screen-fit-floor'));
+		// AppFrame's one-pane measure (its Sheet is JavaScript) is the two-pane container step
+		const frame = readFileSync('src/lib/components/layout/AppFrame.svelte', 'utf8');
+		expect(`${/ONE_PANE_BELOW_REM = ([\d.]+);/.exec(frame)![1]}rem`).toBe(
+			token('--container-pane-2')
+		);
+	});
+
 	it("a pinned dock keeps the handle's room inside the band (a control at the end is never covered)", () => {
 		expect(code).toMatch(
 			/--shell-dock-band-pinned:\s*calc\(var\(--shell-dock-band-full\) \+ var\(--dock-handle-h\) \+ var\(--shell-gut-v\)\)/

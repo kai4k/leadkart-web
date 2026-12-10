@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { findPx, TOKEN_SOURCES } from '../../../scripts/arch/check-no-px.mjs';
+import { findPx, SCAN_GLOBS, TOKEN_SOURCES } from '../../../scripts/arch/check-no-px.mjs';
 
 /** Self-test of the no-px gate (owner rule, 2026-12-10): fixtures, not the repository. */
 const FEATURE = 'src/lib/features/x/X.svelte';
@@ -18,7 +18,19 @@ describe('check-no-px', () => {
 		["const span = '@min-[1100px]/widgets:col-span-4';", ['1100px']],
 		// the `//` of a URL is not a comment: what follows it on the line is still read
 		["const href = 'https://example.com'; const w = '3px';", ['3px']],
-		['<style>\n@container (max-width: 388px) { .a { color: red; } }\n</style>', ['388px']]
+		['<style>\n@container (max-width: 388px) { .a { color: red; } }\n</style>', ['388px']],
+		// px built in code from a literal number (review M-1): an interpolation, a template, a sum, any case
+		['<div style="width: {320}px"></div>', ['{320}px']],
+		['const w = `${320}px`;', ['${320}px']],
+		["const w = 12 + 'px';", ["12 + 'px'"]],
+		['const w = 12+"px";', ['12+"px"']],
+		['<div class="h-[12PX]"></div>', ['12PX']],
+		// a `//` inside a string is not a comment (review M-2): the rest of the line is still read
+		['const s = "a // b"; const w = "3px";', ['3px']],
+		["const s = 'see http: //x'; const w = '4px';", ['4px']],
+		// an icon is sized by a class or token, never a number (review M-1)
+		['<ArrowUp size={14} aria-hidden="true" />', ['size={14}']],
+		['<Check\n\tsize="16"\n/>', ['size="16"']]
 	])('finds the px in %j', (src, found) => {
 		expect(literals(src)).toEqual(found);
 	});
@@ -30,7 +42,10 @@ describe('check-no-px', () => {
 		'<!-- a 12px label -->',
 		'// the thumb clears the track by 2px',
 		'/* the 1px edge */',
-		'<div class="@min-pane-3/app-frame:p-6 ring-3"></div>'
+		'<div class="@min-pane-3/app-frame:p-6 ring-3"></div>',
+		"const w = width + 'px';",
+		'<Icon icon={Check} size="sm" />',
+		"<Spinner size={busy ? 'lg' : 'md'} />"
 	])('leaves %j alone (a token, a measured value, a comment)', (src) => {
 		expect(literals(src)).toEqual([]);
 	});
@@ -42,8 +57,23 @@ describe('check-no-px', () => {
 		]);
 	});
 
-	it('does not read the token sources, the tests or the generated client', () => {
-		for (const file of TOKEN_SOURCES) expect(findPx(file, '--x: 3px;')).toEqual([]);
+	it('reads the token sources but their custom-property declarations (review M-3)', () => {
+		for (const file of TOKEN_SOURCES) {
+			expect(findPx(file, ':root {\n\t--x: 3px;\n\t--y: calc(\n\t\t1px + 2px\n\t);\n}')).toEqual(
+				[]
+			);
+			expect(findPx(file, '.a {\n\t--x: 3px;\n\tpadding: 12px;\n}').map((h) => h.literal)).toEqual([
+				'12px'
+			]);
+		}
+	});
+
+	it('scans the app shell, the hooks and .js sources (review M-2)', () => {
+		for (const glob of ['src/app.html', 'src/*.{ts,js}', 'src/lib/**/*.{svelte,ts,js,css}'])
+			expect(SCAN_GLOBS).toContain(glob);
+	});
+
+	it('does not read the tests or the generated client', () => {
 		expect(findPx('src/lib/features/x/x.test.ts', "const a = '3px';")).toEqual([]);
 		expect(findPx('src/lib/api/generated/x.ts', "const a = '3px';")).toEqual([]);
 		expect(findPx('src/styles/utilities.css', '.a { inline-size: 3px; }')).toHaveLength(1);

@@ -21,9 +21,13 @@
 	 *
 	 * Below the screen-fit floor (the `short` screen, src/app.css) the sheet takes its natural height and the screen
 	 * scrolls, so a long list scrolls the page: the detail pane then sticks in the screen (under its banners,
-	 * `--screen-sticky-start`), no taller than the screen in sight (`--screen-sticky-block`), and scrolls inside
-	 * itself with its DetailPane's footer at its end, so the open record never scrolls away. The sheet clips instead of
-	 * hiding its overflow there: a clip is not a scroll container, so the pane sticks to the screen, not the sheet.
+	 * `--screen-sticky-start`), and scrolls inside itself with its DetailPane's footer at its end, so the open record
+	 * never scrolls away. It is no taller than `--app-frame-pane-block` (theme/layouts.css): the screen in sight less
+	 * what follows the sheet (the page's end) and, before the first scroll, less what is above the panes (measured
+	 * here), so its heading and footer are in sight at the top and at the end of the list. It sticks within the grid,
+	 * so this frame's own `footer` row is room it travels through, not room it loses (the shell fixture's
+	 * `?frame=footer`, app-frame-reflow.spec.ts). The sheet clips instead of hiding its overflow there: a clip is not
+	 * a scroll container, so the pane sticks to the screen, not the sheet.
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -81,6 +85,28 @@
 	});
 	const panes = $derived(1 + (nav ? 1 : 0) + (detail ? 1 : 0));
 
+	// Where the panes start, from the top of the screen that scrolls them (the banners, the page's head and the
+	// section nav above): a sticky detail pane below the floor is no taller than the screen under it, so its footer is
+	// in sight before the first scroll (`--app-frame-pane-block`). Read from the list pane, which never sticks, and
+	// again whenever the screen or anything in it changes size. Not in a screen (a fixture), nothing is written.
+	function measurePaneOffset(list: HTMLElement) {
+		const el = list.closest<HTMLElement>('[data-slot="app-frame"]');
+		const screen = list.closest<HTMLElement>('[data-shell="screen"]');
+		if (!el || !screen) return;
+		const write = () => {
+			const offset =
+				list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop;
+			el.style.setProperty('--app-frame-pane-offset', `${offset}px`);
+		};
+		const observer = new ResizeObserver(write);
+		for (const box of [screen, ...screen.children]) observer.observe(box);
+		write();
+		return () => {
+			observer.disconnect();
+			el.style.removeProperty('--app-frame-pane-offset');
+		};
+	}
+
 	const pane = 'min-h-0 min-w-0 overflow-y-auto';
 	const onePaneHidden = '@max-pane-2/app-frame:hidden';
 </script>
@@ -117,6 +143,7 @@
 			</div>
 		{/if}
 		<div
+			{@attach measurePaneOffset}
 			data-region="list"
 			class={cn(
 				pane,
@@ -134,7 +161,7 @@
 				class={cn(
 					pane,
 					'focus-visible:ring-ring @min-pane-3/app-frame:row-start-1 row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-					'short:sticky short:top-(--screen-sticky-start) short:flex short:max-h-(--screen-sticky-block) short:flex-col short:self-start',
+					'short:sticky short:top-(--screen-sticky-start) short:flex short:max-h-(--app-frame-pane-block) short:flex-col short:self-start',
 					onePaneHidden
 				)}
 				role={detailStop.needed ? 'region' : undefined}

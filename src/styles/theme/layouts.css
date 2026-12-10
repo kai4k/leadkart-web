@@ -446,16 +446,23 @@
 	display: flex;
 	flex-direction: column;
 	padding: var(--shell-pad);
+	/* the banners that stick at its top (below): AppShell measures them (`--screen-banners-block`, a banner may wrap
+	   to two rows); before that, one row each (`--screen-banners-rows`) */
+	--screen-banners-rows: 0rem;
 	/* the screen's sticky start: where a control brought into view lands, and where an open record's pane sticks
-	   (below the screen-fit floor, AppFrame): the gutter, under the banners that stick at its top (below) */
-	--screen-sticky-start: var(--shell-pad);
-	/* the most a sticky pane takes: the screen in sight (the desk, the size container, less the top bar's and the
-	   dock's bands) under that start, less what follows the page's sheet at the screen's end (the sheet's border, the
-	   page's end room, the footer and the end gutter). A sticky box never leaves its sheet, so at the end of a long
-	   list a taller pane would be pushed up by them and its heading out of sight */
+	   (below the screen-fit floor, AppFrame): the gutter, under the banners */
+	--screen-sticky-start: calc(
+		var(--shell-pad) + var(--screen-banners-block, var(--screen-banners-rows))
+	);
+	/* the screen in sight: the desk (the size container) less the top bar's and the dock's bands */
+	--screen-view-block: calc(100cqh - var(--shell-bar-band) - var(--shell-dock-band));
+	/* the most a sticky pane takes: the screen in sight under that start, less what follows the page's sheet at the
+	   screen's end (the sheet's border, the page's end room, the footer and the end gutter). A sticky box never
+	   leaves its sheet, so at the end of a long list a taller pane would be pushed up by them and its heading out of
+	   sight. An AppFrame's pane also keeps under the screen at its top (`--app-frame-pane-block`, below) */
 	--screen-sticky-block: calc(
-		100cqh - var(--shell-bar-band) - var(--shell-dock-band) - var(--screen-sticky-start) -
-			var(--border-thin) - var(--shell-page-end) - var(--shell-footer-height) - var(--shell-pad)
+		var(--screen-view-block) - var(--screen-sticky-start) - var(--border-thin) -
+			var(--shell-page-end) - var(--shell-footer-height) - var(--shell-pad)
 	);
 	scroll-padding: var(--shell-pad);
 	scroll-padding-block-start: var(--screen-sticky-start);
@@ -466,11 +473,24 @@
 	/* the context banners stick to its top while it scrolls (below the screen-fit floor any page may): a control
 	   brought into view lands below them, never under them (WCAG 2.4.11) */
 	&:has([data-shell='banner']) {
-		--screen-sticky-start: calc(var(--shell-pad) + var(--shell-banner-block));
+		--screen-banners-rows: var(--shell-banner-block);
 	}
 	&:has([data-shell='banner'] ~ [data-shell='banner']) {
-		--screen-sticky-start: calc(var(--shell-pad) + 2 * var(--shell-banner-block));
+		--screen-banners-rows: calc(2 * var(--shell-banner-block));
 	}
+}
+
+/* Below the screen-fit floor an AppFrame's detail pane sticks in the screen (AppFrame.svelte). The most it takes is
+   the least of: the screen's sticky block (at the end of a long list), and, with the screen at its top, the screen in
+   sight under where the panes start (`--app-frame-pane-offset`, from the screen's top: the banners, the page's
+   head, the section nav; AppFrame measures it) less the end gutter, so its footer is in sight before the first
+   scroll too. Unmeasured, nothing is taken off. The pane sticks within its frame's grid, so the frame's own footer
+   row is not taken off: the pane travels through it. */
+[data-slot='app-frame'] {
+	--app-frame-pane-block: min(
+		var(--screen-sticky-block),
+		calc(var(--screen-view-block) - var(--app-frame-pane-offset, 0rem) - var(--shell-pad))
+	);
 }
 
 /* ── THE PHONE SHELL ──────────────────────────────────────────────────────────
