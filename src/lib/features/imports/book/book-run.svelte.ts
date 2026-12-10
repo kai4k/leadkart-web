@@ -7,7 +7,8 @@
  * and Go replays what it already did (nothing is posted twice).
  *
  * Unlike the CLI, which stops the whole run at the first failure, a sheet that fails (Go answered the chunk with a
- * failure, a dry run's or a commit's) stops only the sheets that link to it, and says which; the others go on. Any
+ * failure, a dry run's or a commit's) stops only the sheets whose rows name a key of it, and says which; the others
+ * go on. Any
  * other failure (network, timeout, 5xx, 429, an answer that is not the contract) leaves the chunk unanswered: the run
  * is `offline` and only `retry()` goes on. A sheet that is refused, that the person may not import, or that has no
  * rows is not sent; it stops nothing (Go judges the keys its dependents name).
@@ -19,7 +20,15 @@ import type { LandedRow } from '../workbook/api.ts';
 import type { WorkbookRow } from '../workbook/kind.ts';
 import type { WorkbookKindKey } from '../workbook/sheets.ts';
 import type { BookRow, BookSheet } from './book.ts';
-import { addKey, assumeKeys, chunksOf, noKeys, parentsOf, sendable, SOURCE_KEY } from './links.ts';
+import {
+	addKey,
+	assumeKeys,
+	chunksOf,
+	linkedKinds,
+	noKeys,
+	sendable,
+	SOURCE_KEY
+} from './links.ts';
 
 /** One chunk to a kind's bulk endpoint: every row as Go landed it (`workbook/api.ts` `landRows`). */
 export type LandChunk = (
@@ -204,9 +213,9 @@ export function createBookRun(
 	let pending: Pending | undefined;
 	const passed = noKeys();
 
-	/** The sheet that stops `run`'s: a parent sheet that failed or stopped. */
-	const stopper = (key: WorkbookKindKey) => {
-		const parents = parentsOf(key);
+	/** The sheet that stops `sheet`: one its rows name a key of that failed or stopped. */
+	const stopper = (sheet: BookSheet) => {
+		const parents = linkedKinds(sheet);
 		return runs.find(
 			(r) => parents.has(r.view.key) && (r.view.state === 'failed' || r.view.state === 'stopped')
 		);
@@ -272,7 +281,7 @@ export function createBookRun(
 				const ready = phase === 'check' ? 'waiting' : 'checked';
 				if (chunk === 0 && pending === undefined) {
 					if (sheet.view.state !== ready) continue;
-					const by = stopper(sheet.view.key);
+					const by = stopper(sheet.view.sheet);
 					if (by) {
 						sheet.stop(by.view.name);
 						continue;

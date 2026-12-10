@@ -180,10 +180,13 @@ describe('createBookRun', () => {
 		const run = createBookRun(
 			[
 				sheetOf('suppliers', keys(2, 'S')),
-				sheetOf('products', keys(2, 'P')),
-				sheetOf('batches', keys(2, 'B')),
+				sheetOf('products', [{ source_key: 'P1', manufacturer_key: 'S1' }]),
+				sheetOf('batches', [{ source_key: 'B1', product_key: 'P9', manufacturer_key: 'S2' }]),
 				sheetOf('customer_accounts', keys(2, 'C')),
-				sheetOf('opening_bills', keys(2, 'O'))
+				sheetOf('opening_bills', [
+					{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' },
+					{ source_key: 'O2', party_kind: 'Supplier', party_key: 'S1' }
+				])
 			],
 			'company.xlsx',
 			land
@@ -206,12 +209,34 @@ describe('createBookRun', () => {
 		expect(run.state).toBe('done');
 	});
 
+	it('a sheet whose rows name no key of the failed sheet goes on', async () => {
+		const { land, calls } = goLanding({
+			fail: (c) => (c.key === 'suppliers' ? new ConflictError() : undefined)
+		});
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', keys(1, 'S')),
+				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol' }]),
+				sheetOf('customer_accounts', keys(1, 'C')),
+				sheetOf('opening_bills', [{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' }])
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		expect(run.sheets.map((s) => s.state)).toEqual(['failed', 'done', 'done', 'done']);
+		expect(summary(calls)).toContain('opening_bills:commit:1:last');
+	});
+
 	it("a sheet whose commit fails stops its dependents' commits", async () => {
 		const { land, calls } = goLanding({
 			fail: (c) => (c.key === 'products' && !c.body.dry_run ? new ConflictError() : undefined)
 		});
 		const run = createBookRun(
-			[sheetOf('products', keys(1, 'P')), sheetOf('batches', keys(1, 'B'))],
+			[
+				sheetOf('products', keys(1, 'P')),
+				sheetOf('batches', [{ source_key: 'B1', product_key: 'P1', batch_number: 'X' }])
+			],
 			'company.xlsx',
 			land
 		);

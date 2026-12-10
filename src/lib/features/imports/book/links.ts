@@ -91,9 +91,16 @@ export function chunksOf(sheet: BookSheet, fileName: string): BookRow[][] {
 export const sendable = (sheet: BookSheet) =>
 	!sheet.refused && !sheet.denied && sheet.rows.length > 0;
 
-/** The parents a sheet's links name. */
-export const parentsOf = (key: WorkbookKindKey) =>
-	new Set((LINKS[key] ?? []).flatMap((link) => link.kinds));
+/** The kinds a sheet's rows name a key of (a product with no manufacturer key names no supplier). */
+export function linkedKinds(sheet: BookSheet): Set<WorkbookKindKey> {
+	const kinds = new Set<WorkbookKindKey>();
+	for (const { row } of sheet.rows)
+		for (const link of LINKS[sheet.key] ?? []) {
+			const kind = link.parent(row);
+			if (kind && row[link.member]) kinds.add(kind);
+		}
+	return kinds;
+}
 
 /** An empty set of keys, by kind. */
 export const noKeys = (): Keys => new Map();
