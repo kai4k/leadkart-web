@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
-import QueryState from '#lib/components/feedback/QueryState.svelte';
+import QueryState, { showsData } from '#lib/components/feedback/QueryState.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import {
 	ApiError,
@@ -236,5 +236,20 @@ describe('QueryState', () => {
 		flushSync();
 		expect(target.querySelector('[data-testid="content"]')?.textContent).toBe('Hello Zed');
 		expect(target.querySelector('[role="status"]')).toBeNull();
+	});
+
+	it('showsData is the one rule for whether the data is on screen (the gate a caller holds on reads it too)', () => {
+		const lead = { name: 'Asha' };
+		expect(showsData(q({ isPending: true }))).toBe(false);
+		expect(showsData(q({ data: lead }))).toBe(true);
+		expect(showsData(q({ isError: true, error: new NetworkError(new TypeError('x')) }))).toBe(
+			false
+		);
+		// a refetch that may pass keeps the data; a 403 / 404 over it does not
+		expect(
+			showsData(q({ isError: true, error: new NetworkError(new TypeError('x')), data: lead }))
+		).toBe(true);
+		expect(showsData(q({ isError: true, error: new AuthError(403), data: lead }))).toBe(false);
+		expect(showsData(q({ isError: true, error: new NotFoundError('/x'), data: lead }))).toBe(false);
 	});
 });

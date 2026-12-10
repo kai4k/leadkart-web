@@ -11,6 +11,7 @@
 	 * to them without a pointer.
 	 */
 	import { _ } from 'svelte-i18n';
+	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
 	import { Alert, Button, EmptyState, Skeleton } from '#lib/components/ui/index.ts';
 	import { ListRow } from '#lib/components/data/index.ts';
 	import { Check, Icon, Inbox, X } from '#lib/icons/index.ts';
@@ -105,12 +106,11 @@
 
 	<div bind:this={rootRef} class="-mx-1 min-h-0 flex-1 overflow-y-auto px-1">
 		{#if phase === 'pending'}
-			<div class="stack stack-tight p-2" role="status">
-				<span class="sr-only">{$_('notifications.loading')}</span>
+			<LoadingState label={$_('notifications.loading')} class="stack-tight p-2">
 				<Skeleton class="h-10 w-full" shape="rect" />
 				<Skeleton class="h-10 w-full" shape="rect" />
 				<Skeleton class="h-10 w-3/4" shape="rect" />
-			</div>
+			</LoadingState>
 		{:else if phase === 'error'}
 			<Alert variant="destructive" title={$_('notifications.couldntLoad')}>
 				<div class="stack stack-tight">

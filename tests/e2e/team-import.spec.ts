@@ -199,9 +199,7 @@ test.describe('Team: import members from a file', () => {
 		await uploadToReview(page, csvFile(rows));
 		await expect(summary(page)).toContainText('1 needs a fix');
 
-		// from the keyboard: a one-row table leaves the cell under the sticky header in Firefox's hit test
-		await page.getByRole('button', { name: /Edit role, row 2/ }).focus();
-		await page.keyboard.press('Enter');
+		await page.getByRole('button', { name: /Edit role, row 2/ }).click();
 		const editor = page.getByRole('dialog', { name: 'Edit role, row 2' });
 		const roles = editor.getByLabel('Role');
 		await roles.press('Backspace');

@@ -9,6 +9,7 @@
 	import { SvelteSet } from 'svelte/reactivity';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 	import { ListRow } from '#lib/components/data/index.ts';
+	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
 	import { Alert, Button, Skeleton, StatusPill } from '#lib/components/ui/index.ts';
 	import { ChevronRight, Icon } from '#lib/icons/index.ts';
 	import { displayName, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
@@ -45,11 +46,10 @@
 </script>
 
 {#if list.state === 'pending'}
-	<div class="flex flex-col gap-1" role="status">
-		<span class="sr-only">Loading members</span>
+	<LoadingState label="Loading members" class="gap-1">
 		<Skeleton class="h-12 w-full rounded-md" />
 		<Skeleton class="h-12 w-full rounded-md" />
-	</div>
+	</LoadingState>
 {:else if list.state === 'error'}
 	<Alert variant="destructive" title="Couldn't load members">
 		<div class="stack stack-tight">

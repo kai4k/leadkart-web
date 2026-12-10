@@ -11,7 +11,7 @@
 	import { untrack } from 'svelte';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Combobox, Select } from '#lib/components/form/index.ts';
-	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { QueryState, showsData } from '#lib/components/feedback/index.ts';
 	import { Button } from '#lib/components/ui/index.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { PickerLike, ValueSet } from '../types.ts';
@@ -38,11 +38,11 @@
 			.filter(({ values }) => values.length > 0)
 	);
 
-	// a list with nothing loaded yet (still loading, or failed before its first answer) holds the check, and so does a
-	// search still running: their values would read unmatched. A failed refetch over a loaded list holds nothing.
+	// a list not on screen (still loading, failed before its first answer, or a 403 / 404 over it: `showsData`, the rule
+	// QueryState shows by) holds the check, and so does a search still running: their values would read unmatched
 	const listMissing = (set: ValueSet): boolean => {
 		const query = set.target.kind === 'options' ? set.target.query : undefined;
-		return query !== undefined && (query.isPending || (query.isError && query.data === undefined));
+		return query !== undefined && !showsData(query);
 	};
 	const waiting = $derived(
 		sets.some(({ set }) => listMissing(set) || (pickers[set.key]?.loading ?? false))

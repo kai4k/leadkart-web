@@ -513,6 +513,28 @@ describe('ImportWizard', () => {
 		expect((await button('Check rows')).disabled).toBe(false);
 	});
 
+	it('a refetch the person may no longer read hides the loaded list, and Check rows waits as the list shows', async () => {
+		const list = reactiveProps({
+			isPending: false,
+			isError: false,
+			error: null as unknown,
+			data: TAGS as typeof TAGS | undefined,
+			refetch: vi.fn()
+		});
+		const { kind } = listKind(list);
+		render(kind);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
+		const check = await button('Check rows');
+		expect(check.disabled).toBe(false);
+
+		list.isError = true;
+		list.error = new AuthError(403);
+		flushSync();
+		expect(text()).toContain('No access');
+		expect(target.querySelector('select')).toBeNull();
+		expect(check.disabled).toBe(true);
+	});
+
 	it('a list the person may not read says so with no Try again, and Check rows waits', async () => {
 		const list = reactiveProps({
 			isPending: false,

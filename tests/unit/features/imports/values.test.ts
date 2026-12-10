@@ -42,7 +42,9 @@ describe('matchOf', () => {
 					kind: 'options' as const,
 					options: () => [
 						{ value: 'r1', label: 'Area Manager' },
-						{ value: 'r2', label: 'MR' }
+						{ value: 'r2', label: 'MR' },
+						// a label two roles share is the first's, as Values pre-fills
+						{ value: 'r3', label: 'area manager' }
 					]
 				}
 			},

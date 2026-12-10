@@ -3,5 +3,5 @@
  */
 export { default as ChangedElsewhere } from './ChangedElsewhere.svelte';
 export { default as LoadingState } from './LoadingState.svelte';
-export { default as QueryState, type QueryLike } from './QueryState.svelte';
+export { default as QueryState, showsData, type QueryLike } from './QueryState.svelte';
 export { default as ReasonConfirmDialog } from './ReasonConfirmDialog.svelte';

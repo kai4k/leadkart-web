@@ -50,7 +50,14 @@ interface DataTableBaseProps<T> {
 	/** QueryState copy: "people" reads as "Loading people", "No people yet". */
 	noun: string;
 	/** Omit for static data. In `cursor` paging the list's own query is used when this is omitted. */
-	query?: { isPending: boolean; isError: boolean; error: unknown; refetch?: () => unknown };
+	query?: {
+		isPending: boolean;
+		isError: boolean;
+		error: unknown;
+		/** A fetch is running: a retry after a failure shows its progress on Try again. */
+		isFetching?: boolean;
+		refetch?: () => unknown;
+	};
 	/**
 	 * Selection is keyed by `getRowId(row)`. Ids of rows that are no longer in `data` are dropped
 	 * (not in `offset` paging, where `data` is one page of a longer list).

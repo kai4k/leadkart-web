@@ -47,17 +47,13 @@ export function matchOf(
 	maps: ValueMaps,
 	sets: ReadonlyArray<Pick<ValueSet, 'key' | 'target'>> = []
 ): ValueMatch {
-	const labels = new Map<string, Map<string, string>>();
-	const labelIndex = (key: string): Map<string, string> | undefined => {
+	const labels = new Map<string, ReadonlyMap<string, string>>();
+	const labelsOf = (key: string): ReadonlyMap<string, string> | undefined => {
 		const target = sets.find((set) => set.key === key)?.target;
 		if (target?.kind !== 'options') return undefined;
 		let index = labels.get(key);
 		if (!index) {
-			index = new Map();
-			for (const option of target.options()) {
-				const label = valueKey(option.label);
-				if (!index.has(label)) index.set(label, option.value);
-			}
+			index = labelIndex(target.options());
 			labels.set(key, index);
 		}
 		return index;
@@ -66,7 +62,7 @@ export function matchOf(
 		const key = valueKey(source);
 		const mapped = maps[set]?.[key];
 		if (mapped !== undefined) return mapped || undefined;
-		return labelIndex(set)?.get(key);
+		return labelsOf(set)?.get(key);
 	};
 }
 
@@ -84,6 +80,18 @@ export function sourceValues(
 	return distinctValues(table.rows, column, set.split).filter(({ value }) => !set.skip?.(value));
 }
 
+/** A list's targets by label (`valueKey`); a label two targets share is the first's. The one label rule of Values. */
+function labelIndex(
+	options: ReadonlyArray<{ value: string; label: string }>
+): ReadonlyMap<string, string> {
+	const byLabel = new Map<string, string>();
+	for (const option of options) {
+		const key = valueKey(option.label);
+		if (!byLabel.has(key)) byLabel.set(key, option.value);
+	}
+	return byLabel;
+}
+
 /**
  * The targets whose label is one of `values` (trimmed, case-insensitive), by the value's key: "area manager" in the
  * file pre-selects the company's "Area Manager". A label two targets share matches the first.
@@ -92,11 +100,7 @@ export function matchByLabel(
 	options: ReadonlyArray<{ value: string; label: string }>,
 	values: ReadonlyArray<{ value: string }>
 ): Record<string, string> {
-	const byLabel = new Map<string, string>();
-	for (const option of options) {
-		const key = valueKey(option.label);
-		if (!byLabel.has(key)) byLabel.set(key, option.value);
-	}
+	const byLabel = labelIndex(options);
 	const matched: Record<string, string> = {};
 	for (const { value } of values) {
 		const target = byLabel.get(valueKey(value));

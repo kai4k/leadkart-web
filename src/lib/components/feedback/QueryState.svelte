@@ -1,4 +1,6 @@
 <script lang="ts" module>
+	import { AuthError, isTransientError, NotFoundError } from '#lib/api/errors.ts';
+
 	/** The slice of a TanStack query result `QueryState` reads. The caller creates the query. */
 	export interface QueryLike<T> {
 		isPending: boolean;
@@ -9,6 +11,19 @@
 		isFetching?: boolean;
 		refetch?: () => unknown;
 	}
+
+	/**
+	 * Whether the query's data is on screen: it has arrived, and no failure stands over it that means it may be gone
+	 * (a refetch that failed may pass, network, timeout, 5xx, 429, and keeps it; a 403 or 404 does not). A caller that
+	 * holds an action on the data (Check rows on a list) reads this, so the gate and the screen agree.
+	 */
+	export function showsData(query: QueryLike<unknown>): boolean {
+		return (
+			!query.isPending &&
+			query.data !== undefined &&
+			(!query.isError || isTransientError(query.error))
+		);
+	}
 </script>
 
 <script lang="ts" generics="T">
@@ -17,7 +32,6 @@
 	import { Alert, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import LoadingState from './LoadingState.svelte';
 	import { Inbox } from '#lib/icons/index.ts';
-	import { AuthError, isTransientError, NotFoundError } from '#lib/api/errors.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 
 	type Props = {
@@ -47,9 +61,9 @@
 				: $_('common.query.couldntLoad', { values: { noun } })
 	);
 	const message = $derived(getListErrorMessage(query.error, noun, notFound));
-	// A failed refetch keeps the data on screen only when the failure may pass (network, timeout, 5xx,
-	// 429). A 403 / 404 / other answer means the record may be gone or the access lost: not the old data.
-	const keepsData = $derived(!query.isError || isTransientError(query.error));
+	// A failed refetch keeps the data on screen only when the failure may pass (`showsData`): a 403 / 404 / other answer
+	// means the record may be gone or the access lost, not the old data.
+	const shown = $derived(showsData(query));
 	const canRetry = $derived(!missing && !forbidden && query.refetch !== undefined);
 </script>
 
@@ -77,12 +91,10 @@
 
 {#if query.isPending}
 	<LoadingState label={$_('common.query.loadingNoun', { values: { noun } })} children={skeleton} />
-{:else if query.data === undefined}
+{:else if !shown || query.data === undefined}
 	{#if query.isError}
 		{@render failure(title)}
 	{/if}
-{:else if !keepsData}
-	{@render failure(title)}
 {:else}
 	<!-- A failed refetch that may pass keeps the data on screen (still the last good answer) with a notice. -->
 	{#if query.isError}

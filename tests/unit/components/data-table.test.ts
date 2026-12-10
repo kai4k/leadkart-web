@@ -3,7 +3,7 @@ import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
 import type { DataTableColumn } from '#lib/components/data/data-table/types.ts';
 import { createBulkSelection } from '#lib/hooks/index.ts';
-import { NotFoundError } from '#lib/api/errors.ts';
+import { NetworkError, NotFoundError } from '#lib/api/errors.ts';
 
 type Person = { id: string; name: string; role: string; age: number };
 
@@ -260,6 +260,23 @@ describe('DataTable core', () => {
 			query: { isPending: false, isError: true, error: new NotFoundError('gone') }
 		});
 		expect(target.textContent).toContain('Not found');
+	});
+
+	it("a failed list retrying shows Try again busy (the query's isFetching reaches QueryState)", () => {
+		render({
+			data: [],
+			query: {
+				isPending: false,
+				isError: true,
+				error: new NetworkError(new TypeError('offline')),
+				isFetching: true,
+				refetch: () => {}
+			}
+		});
+		const retry = [...target.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('Try again')
+		);
+		expect(retry?.getAttribute('aria-busy')).toBe('true');
 	});
 
 	it('no rows renders the empty state with the noun', () => {
