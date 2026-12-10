@@ -11,7 +11,7 @@ import { suggestColumns } from './columns.ts';
 import { readSpreadsheet } from './read-file.ts';
 import { applyLocalChecks, buildRows, valuesOf, type RowEdits } from './rows.ts';
 import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
-import { matchByLabel, sourceValues, valueKey, type SourceValue } from './values.ts';
+import { matchByLabel, matchOf, sourceValues, valueKey, type SourceValue } from './values.ts';
 
 type ImportStep = 'upload' | 'columns' | 'values' | 'review' | 'done';
 
@@ -269,7 +269,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 				withRow(index, (r) => ({
 					...r,
 					values: fieldValues,
-					row: kind.toRow(fieldValues, maps),
+					row: kind.toRow(fieldValues, matchOf(maps)),
 					verdict: UNCHECKED
 				}))
 			);

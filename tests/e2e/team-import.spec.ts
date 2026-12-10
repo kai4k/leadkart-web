@@ -173,6 +173,23 @@ test.describe('Team: import members from a file', () => {
 		expect(recheck.rows.map((r) => r.email)).toEqual(['asha.one@sunrise.example']);
 	});
 
+	test('a row naming a role the company does not have is flagged here and never sent', async ({
+		page
+	}) => {
+		await openImport(page);
+		const rows = members(2);
+		rows[1][3] = 'Area Head';
+		await uploadToReview(page, csvFile(rows));
+		await expect(summary(page)).toHaveText('2 rows · 1 ready · 1 needs a fix');
+		await expect(
+			page.getByRole('cell', { name: /^Needs a fix No such role in your company\./ })
+		).toBeVisible();
+
+		const sent = (await bulkCalls()).flatMap((c) => c.body.rows);
+		expect(sent.map((r) => r.email)).toEqual(['asha.0@sunrise.example']);
+		expect(sent.flatMap((r) => r.role_ids)).toEqual([ROLE_ID]);
+	});
+
 	test('a refused chunk stops the import', async ({ page }) => {
 		await openImport(page);
 		await uploadToReview(page, csvFile(members(600)));
@@ -301,6 +318,7 @@ test.describe('Team: import members from a file', () => {
 		await registerMocks(pageReads());
 		await page.goto('/operator/scope/members/import');
 		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page).toHaveTitle(`Import team · ${ACME.display_name} · LeadKart`);
 		await uploadToReview(page, csvFile(members(1)));
 		await approve(page, '1').click();
 		await expect(card(page, 'Created')).toHaveText('1');

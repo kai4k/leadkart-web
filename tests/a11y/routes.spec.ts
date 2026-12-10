@@ -902,6 +902,24 @@ function defineRoutes() {
 				await expectClean(page, '[data-shell="screen"]');
 			}
 		});
+
+		// Plan 2 web Task 12: the operator's team import inside the company's scope, at Upload
+		test('company scope — team import', async ({ page }) => {
+			await enterAcme(page, {}, 1280);
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				}
+			]);
+			await page.goto('/operator/scope/members/import');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			await expect(page.getByRole('region', { name: 'Import team' })).toBeVisible();
+			await expectClean(page, '[data-shell="screen"]');
+		});
 	});
 
 	test.describe('@a11y CRM list routes', () => {

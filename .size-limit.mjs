@@ -27,10 +27,6 @@ const AREAS = [
 	['(app)/dispatch/', 'dispatch'],
 	['(app)/purchase/', 'purchase'],
 	['(app)/reports/', 'reports'],
-	// the team import: one area for its two pages (a company's own Team, the operator's company scope), so the import
-	// page and the team kind they share are counted once, apart from Team's and Companies' own chunks
-	['(app)/settings/users/import/', 'teamImport'],
-	['(app)/operator/scope/members/import/', 'teamImport'],
 	['(app)/settings/users/', 'team'],
 	['(app)/settings/roles/', 'team'],
 	['(app)/operator/persons/', 'people'],
@@ -59,7 +55,8 @@ const AREAS = [
  */
 const LIMITS = {
 	// measured 2026-12-04 on Linux (node:22, as CI) and Windows alike, after the operator app.ts entries
-	shared: '490 kB', // 487.79 (2026-12-08, Plan 1 fix wave, NODE_ENV=production: +0.81 the regenerated contract, the signed-in-elsewhere notice that opens the member as page state, the activation leave guard; over 485, so 490 stays, the ratchet waits for 485.00 or less); 486.98 before it (2026-12-07, Tasks 11-13 fix round: +0.40 the activation result returns focus to its opener's place and the member pane's Activate is busy while its chunk loads); 486.58 before it (2026-12-07, +0.53 company picker / switch company); 486.05 (2026-12-07, activate members: the activation sheet, result dialog, csv writer and PickTable are reached by Team and the operator's Companies scope; owner raised 485 -> 490 for the rest of Plan 1, ratchet down after it lands); 480.92 before it (2026-12-07, fix round: SwitchOffDialog is a thin wrapper over the shared ReasonConfirmDialog, still over 480, so the limit stays 485); 480.87 (2026-12-07, account states: the member pane's switch-off / activate / mark-as-left actions and the lazy SwitchOffDialog are read by Team and the operator's Companies; owner raised 480 -> 485 for Plan 1, ratchet down after it lands); 479.24 before it; 478.94 (2026-12-05, account recovery: the recovery actions and their two lazy dialogs are read by Team, People and Companies, the email-change pane by People and Approvals, +3.7); 471.24 before it (the dock and section-nav scroll cue is shell code every app loads)
+	// owner 2026-12-10: team import (Plan 2 T12); zod/mini size pass in backlog
+	shared: '495 kB', // 490.49 (2026-12-10, Plan 2 T12 fix round 1, NODE_ENV=production: the team import pages' lazy loader and the imports gateway Team's Import filter reads); 487.79 (2026-12-08, Plan 1 fix wave, NODE_ENV=production: +0.81 the regenerated contract, the signed-in-elsewhere notice that opens the member as page state, the activation leave guard; over 485, so 490 stays, the ratchet waits for 485.00 or less); 486.98 before it (2026-12-07, Tasks 11-13 fix round: +0.40 the activation result returns focus to its opener's place and the member pane's Activate is busy while its chunk loads); 486.58 before it (2026-12-07, +0.53 company picker / switch company); 486.05 (2026-12-07, activate members: the activation sheet, result dialog, csv writer and PickTable are reached by Team and the operator's Companies scope; owner raised 485 -> 490 for the rest of Plan 1, ratchet down after it lands); 480.92 before it (2026-12-07, fix round: SwitchOffDialog is a thin wrapper over the shared ReasonConfirmDialog, still over 480, so the limit stays 485); 480.87 (2026-12-07, account states: the member pane's switch-off / activate / mark-as-left actions and the lazy SwitchOffDialog are read by Team and the operator's Companies; owner raised 480 -> 485 for Plan 1, ratchet down after it lands); 479.24 before it; 478.94 (2026-12-05, account recovery: the recovery actions and their two lazy dialogs are read by Team, People and Companies, the email-change pane by People and Approvals, +3.7); 471.24 before it (the dock and section-nav scroll cue is shell code every app loads)
 	home: '20 kB', // 19.07
 	leads: '10 kB', // 9.54
 	orders: '15 kB', // 13.93
@@ -69,7 +66,8 @@ const LIMITS = {
 	purchase: '45 kB', // 41.72 (was 40: its schemas and contract left the shared chunks; Home read them for one summary)
 	reports: '10 kB', // 9.04
 	team: '10 kB', // 5.89
-	companies: '15 kB', // 14.63 (13.81 before its pages read app.ts entries: a page loads less, the app sums more chunks)
+	// owner 2026-12-10: team import (Plan 2 T12); zod/mini size pass in backlog
+	companies: '20 kB', // 15.26 (2026-12-10: the operator's scope team import page); 14.63 (13.81 before its pages read app.ts entries: a page loads less, the app sums more chunks)
 	people: '10 kB', // 6.18 (was 5 at 4.13: its own staff queue of email-change requests and the staff gateway calls)
 	settings: '25 kB', // 20.98 (was 20: the company profile sections and its own contract left the shared chunks)
 	auth: '10 kB', // 7.18 (was 15 at 10.43: the email-link pages are gone, account recovery is admin-managed)
@@ -77,18 +75,17 @@ const LIMITS = {
 	// Task 11, NODE_ENV=production): 14.42, the wizard itself (its five steps, the past imports table, EditableCell and
 	// FileDropZone by file, the draft, dry-run checker, chunk runner and reader client), measured with a probe route that
 	// loads `imports/app.ts` lazily as Task 12's pages do. Task 8's 5 kB was a placeholder over the reader client
-	// alone (0.41). Task 12 mounts it from the team import pages: 14.82
-	imports: '15 kB',
-	// the team import pages and the team kind (Plan 2 Task 12, first measurement 2026-12-10, NODE_ENV=production): 4.39
-	teamImport: '5 kB'
+	// alone (0.41). Task 12 mounts it from the team import pages, with the team kind's own lazy entry: 17.77
+	// measured (2026-12-10, NODE_ENV=production)
+	// owner 2026-12-10: team import (Plan 2 T12); zod/mini size pass in backlog
+	imports: '20 kB'
 	// no catalogue entry: the dev-only style catalogue (/styleguide) answers 404 in production (owner, 2026-12-03)
 };
 
 const LABELS = {
 	shared: 'Shared chunks: shell, design system, contract, libraries',
 	auth: 'Sign-in pages',
-	imports: 'Bulk import wizard, its own lazy chunks',
-	teamImport: 'Team import pages and the team kind, their own route chunks'
+	imports: 'Bulk import wizard, its own lazy chunks'
 };
 
 function areaOf(nodeSource) {
@@ -110,13 +107,13 @@ function plan() {
 	// a route reaches what it imports and what it loads lazily; Kit's own entry loads every route lazily, so a walk
 	// never enters another route's node (else every route would read as shared)
 	const isNode = (key) => manifest[key]?.name?.startsWith('nodes/') ?? false;
-	// the bulk import wizard is loaded lazily by more than one app (Team, the operator's company scope): its own
-	// chunks are one area of their own, `imports`, walked from each lazy entry under src/lib/features/imports/, and a
-	// route's walk stops at them as it does at another route's node
+	// the bulk import is loaded lazily by more than one app (Team, the operator's company scope): its own chunks are one
+	// area of their own, `imports`, walked from each lazy entry of the import: the wizard's (under
+	// src/lib/features/imports/) and each kind's import page (a feature's `import-app.ts`, which only import routes
+	// load). A route's walk stops at them as it does at another route's node
+	const IMPORT_ENTRY = /^src\/lib\/features\/(imports\/|[^/]+\/import-app\.ts$)/;
 	const isImports = (key) =>
-		(manifest[key]?.isDynamicEntry &&
-			(manifest[key].src ?? key).startsWith('src/lib/features/imports/')) ??
-		false;
+		(manifest[key]?.isDynamicEntry && IMPORT_ENTRY.test(manifest[key].src ?? key)) ?? false;
 	const isArea = (key) => isNode(key) || isImports(key);
 	const walk = (key, area, seen) => {
 		const entry = manifest[key];

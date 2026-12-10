@@ -4,6 +4,7 @@
  * state.
  */
 import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
+import { matchOf } from './values.ts';
 
 const UNCHECKED: RowVerdict = { state: 'unchecked' };
 
@@ -34,13 +35,14 @@ export function buildRows<Row>(
 	edits: RowEdits,
 	excluded: (index: number) => boolean
 ): DraftRow<Row>[] {
+	const match = matchOf(maps);
 	return table.rows.map((source, index) => {
 		const values = valuesOf(kind, columns, source, edits[index]);
 		return {
 			index,
 			source,
 			values,
-			row: kind.toRow(values, maps),
+			row: kind.toRow(values, match),
 			verdict: UNCHECKED,
 			excluded: excluded(index)
 		};

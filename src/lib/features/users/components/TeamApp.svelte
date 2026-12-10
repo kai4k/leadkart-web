@@ -26,7 +26,7 @@
 		EmptyState,
 		StatusPill
 	} from '#lib/components/ui/index.ts';
-	import { FileText, Icon, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
+	import { Icon, Upload, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
 	import {
 		createDialogState,
 		createPaneSelection,
@@ -220,7 +220,7 @@
 								? resolve('/(app)/operator/scope/members/import')
 								: resolve('/(app)/settings/users/import')}
 						>
-							<Icon icon={FileText} size="xs" /> Import team
+							<Icon icon={Upload} size="xs" /> Import team
 						</Button>
 					{/if}
 					{#if may.create}

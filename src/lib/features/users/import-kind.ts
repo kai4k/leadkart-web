@@ -5,8 +5,9 @@
  *
  * Rows are sent managers first (`orderTeamRows`), so a manager in the file exists before the people who report to
  * them; a reporting cycle in the file travels as one group, for Go to name it. Field keys are Go's row fields
- * (`role_ids`, `manager_email`), so Go's errors land on their cells. Call `teamImportKind` while a component
- * initialises: the roles list is a query.
+ * (`role_ids`, `manager_email`), so Go's errors land on their cells. `role_ids` carries role ids only, as Go's
+ * contract says: a row naming a role the company does not have is flagged here (`unknown_role`) and never sent. Call
+ * `teamImportKind` while a component initialises: the roles list is a query.
  */
 import { resolve } from '$app/paths';
 import {
@@ -78,11 +79,15 @@ const ERROR_COPY: Record<string, string> = {
 	staff_email: 'This address belongs to LeadKart staff.'
 };
 
-/**
- * Text as it is compared: trimmed, lower case. An email as Go compares addresses, and a source value as the wizard keys
- * its value maps (the imports feature's `valueKey`; the kind's test holds them equal).
- */
-const textKey = (text: string | undefined): string => (text ?? '').trim().toLowerCase();
+/** An address as Go compares them: trimmed, lower case. */
+const emailKey = (email: string | undefined): string => (email ?? '').trim().toLowerCase();
+
+/** The roles a cell names, each once trimmed (`MR, Area Manager`). */
+const rolesIn = (text: string | undefined): string[] =>
+	(text ?? '')
+		.split(ROLE_SPLIT)
+		.map((role) => role.trim())
+		.filter(Boolean);
 
 /** Written as an address (`name@domain.tld`): a manager by email needs no matching. */
 const looksLikeEmail = (value: string): boolean => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim());
@@ -96,7 +101,7 @@ function rowsByEmail(rows: Rows): ReadonlyMap<string, number> {
 	if (!found) {
 		const map = new Map<string, number>();
 		for (const row of rows) {
-			const key = textKey(row.row.email);
+			const key = emailKey(row.row.email);
 			if (key && !map.has(key)) map.set(key, row.index);
 		}
 		byEmailCache.set(rows, map);
@@ -107,7 +112,7 @@ function rowsByEmail(rows: Rows): ReadonlyMap<string, number> {
 
 /** The row index of `row`'s manager in `rows`, if their manager is a row of the file (never the row itself). */
 function managerRow(row: DraftRow<TeamRow>, byEmail: ReadonlyMap<string, number>) {
-	const at = byEmail.get(textKey(row.row.manager_email));
+	const at = byEmail.get(emailKey(row.row.manager_email));
 	return at === undefined || at === row.index ? undefined : at;
 }
 
@@ -120,19 +125,18 @@ export function orderTeamRows(rows: Rows): {
 	order: number[];
 	groupOf: (row: DraftRow<TeamRow>) => string | undefined;
 } {
-	const byEmail = new Map<string, number>();
-	for (const row of rows) {
-		const key = textKey(row.row.email);
-		if (key && !byEmail.has(key)) byEmail.set(key, row.index);
-	}
-	// each row's manager among these rows (a self-report is a loop of one), and who reports to each
+	const byEmail = rowsByEmail(rows);
+	// each row's manager among these rows (a self-report counts here: it is a loop of one, unlike `managerRow`), and
+	// who reports to each, appended in place (one pass over the rows)
 	const manager = new Map<number, number>();
 	const reports = new Map<number, number[]>();
 	for (const row of rows) {
-		const at = byEmail.get(textKey(row.row.manager_email));
+		const at = byEmail.get(emailKey(row.row.manager_email));
 		if (at === undefined) continue;
 		manager.set(row.index, at);
-		reports.set(at, [...(reports.get(at) ?? []), row.index]);
+		const under = reports.get(at);
+		if (under) under.push(row.index);
+		else reports.set(at, [row.index]);
 	}
 
 	const order: number[] = [];
@@ -148,19 +152,22 @@ export function orderTeamRows(rows: Rows): {
 	};
 	place(rows.filter((row) => !manager.has(row.index)).map((row) => row.index));
 
-	// what is left reports, up its chain, into a loop: each loop is one group, then the rows under the loops
+	// what is left reports, up its chain, into a loop: each loop is one group, then the rows under the loops. A row is
+	// walked once: a walk stops at a row an earlier walk passed (its loop, if any, is found already)
 	const group = new Map<number, string>();
+	const walked = new Set<number>();
 	for (const row of rows) {
-		if (placed.has(row.index) || group.has(row.index)) continue;
+		if (placed.has(row.index) || walked.has(row.index)) continue;
 		const chain: number[] = [];
 		const step = new Map<number, number>();
 		let at: number | undefined = row.index;
-		while (at !== undefined && !step.has(at) && !group.has(at)) {
+		while (at !== undefined && !walked.has(at)) {
+			walked.add(at);
 			step.set(at, chain.length);
 			chain.push(at);
 			at = manager.get(at);
 		}
-		if (at === undefined || group.has(at)) continue; // a chain into a loop already found
+		if (at === undefined || !step.has(at)) continue; // a chain into a loop an earlier walk found
 		const loop = chain.slice(step.get(at));
 		const key = `loop:${Math.min(...loop)}`;
 		for (const index of loop) group.set(index, key);
@@ -184,14 +191,22 @@ function valueSets(): ValueSet[] {
 		{
 			key: 'roles',
 			label: 'Role',
+			plural: 'roles',
 			column: 'role_ids',
 			split: ROLE_SPLIT,
-			target: { kind: 'options', options, loading: () => roles.isPending },
+			target: {
+				kind: 'options',
+				options,
+				loading: () => roles.isPending,
+				failed: () => roles.isError,
+				retry: () => void roles.refetch()
+			},
 			required: true
 		},
 		{
 			key: 'manager',
 			label: 'Reports to',
+			plural: 'members',
 			column: 'manager_email',
 			skip: looksLikeEmail,
 			target: { kind: 'search', picker: createImportManagerPicker },
@@ -228,14 +243,11 @@ export function teamImportKind(): ImportKind<TeamRow> {
 			return same ? Object.fromEntries(FIELDS.map((field, i) => [field.key, i])) : null;
 		},
 
-		toRow(values, maps) {
-			const roleIds = (values.role_ids ?? '')
-				.split(ROLE_SPLIT)
-				.map((role) => role.trim())
-				.filter(Boolean)
-				.map((role) => maps.roles?.[textKey(role)] ?? role);
+		toRow(values, match) {
+			// the matched roles only (one id per role named; `localChecks` flags a row whose roles did not all match)
+			const roleIds = rolesIn(values.role_ids).flatMap((role) => match('roles', role) ?? []);
 			const manager = (values.manager_email ?? '').trim();
-			const managerEmail = manager ? (maps.manager?.[textKey(manager)] ?? manager) : '';
+			const managerEmail = manager ? (match('manager', manager) ?? manager) : '';
 			return {
 				first_name: (values.first_name ?? '').trim(),
 				last_name: (values.last_name ?? '').trim(),
@@ -257,8 +269,10 @@ export function teamImportKind(): ImportKind<TeamRow> {
 		recheckSet(index, rows) {
 			const byEmail = rowsByEmail(rows);
 			const chain = [index];
+			const seen = new Set(chain);
 			for (let at = rows[index] && managerRow(rows[index], byEmail); at !== undefined;) {
-				if (chain.includes(at)) break;
+				if (seen.has(at)) break;
+				seen.add(at);
 				chain.push(at);
 				const next = rows[at];
 				at = next && managerRow(next, byEmail);
@@ -270,10 +284,14 @@ export function teamImportKind(): ImportKind<TeamRow> {
 			const seen = new Set<string>();
 			const found = new Map<number, Record<string, string[]>>();
 			for (const row of rows) {
-				const key = textKey(row.values.email);
-				if (!key) continue;
-				if (seen.has(key)) found.set(row.index, { email: ['duplicate_in_import'] });
-				seen.add(key);
+				const errors: Record<string, string[]> = {};
+				const key = emailKey(row.values.email);
+				if (key && seen.has(key)) errors.email = ['duplicate_in_import'];
+				if (key) seen.add(key);
+				// a role named that matched none of the company's: never sent as text (Go's role_ids are ids)
+				if (row.row.role_ids.length < rolesIn(row.values.role_ids).length)
+					errors.role_ids = ['unknown_role'];
+				if (Object.keys(errors).length > 0) found.set(row.index, errors);
 			}
 			return found;
 		},

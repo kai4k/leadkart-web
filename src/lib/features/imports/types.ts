@@ -59,11 +59,12 @@ export type PickerLike = ReturnType<
 /**
  * The values of one column the person maps to what the company has (roles by name, a manager by name). `column` is
  * the FIELD whose column holds them; `split` cuts a cell holding several (`Role A, Role B`); `skip` leaves a value out
- * of the list (an email that needs no mapping).
+ * of the list (an email that needs no mapping). `plural` names what the target lists ("roles"): "Loading roles…".
  */
 export interface ValueSet {
 	key: string;
 	label: string;
+	plural: string;
 	column: string;
 	split?: RegExp;
 	skip?: (value: string) => boolean;
@@ -71,8 +72,11 @@ export interface ValueSet {
 		| {
 				kind: 'options';
 				options: () => ReadonlyArray<{ value: string; label: string }>;
-				/** The list is still loading: its values wait, and so does the check (an unmatched value would be sent). */
+				/** The list is still loading: its values wait, and so does the check (a value would read unmatched). */
 				loading?: () => boolean;
+				/** The list could not be read: the check waits until `retry` brings it. */
+				failed?: () => boolean;
+				retry?: () => void;
 		  }
 		| {
 				kind: 'search';
@@ -84,6 +88,12 @@ export interface ValueSet {
 
 /** Per value set, each source value (by `valueKey`: trimmed, lower case) and what it maps to. */
 export type ValueMaps = Readonly<Record<string, Readonly<Record<string, string>>>>;
+
+/**
+ * What one source value of value set `set` is matched to now (`undefined`: unmatched), as the draft resolves it: a
+ * kind reads its matches through this, never by keying the maps itself.
+ */
+export type ValueMatch = (set: string, source: string) => string | undefined;
 
 /** The request every kind's bulk endpoint takes (the generated `BulkImportUsersRequest` for the users kind). */
 export type BulkImportBody<Row> = {
@@ -132,7 +142,7 @@ export interface ImportKind<Row> {
 	valueSets: readonly ValueSet[];
 	template: { file: string; headers: readonly string[]; example: readonly string[][] };
 	recognise(headers: readonly string[]): Record<string, number> | null;
-	toRow(values: Record<string, string>, maps: ValueMaps): Row;
+	toRow(values: Record<string, string>, match: ValueMatch): Row;
 	order(rows: readonly DraftRow<Row>[]): {
 		order: number[];
 		groupOf: (row: DraftRow<Row>) => string | undefined;

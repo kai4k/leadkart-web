@@ -1,4 +1,4 @@
-import type { SourceTable, ValueSet } from './types.ts';
+import type { SourceTable, ValueMaps, ValueMatch, ValueSet } from './types.ts';
 
 /** One distinct value of a column, as first spelled, and how many rows carry it. */
 export interface SourceValue {
@@ -35,6 +35,11 @@ export function distinctValues(
 /** How a source value is matched (and a `ValueMaps` entry keyed): trimmed, lower case. */
 export function valueKey(value: string): string {
 	return value.trim().toLowerCase();
+}
+
+/** The lookup a kind builds its rows with: `maps` read by `valueKey`; an empty target is no match. */
+export function matchOf(maps: ValueMaps): ValueMatch {
+	return (set, source) => maps[set]?.[valueKey(source)] || undefined;
 }
 
 /**

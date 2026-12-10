@@ -2,14 +2,15 @@
 	/**
 	 * Values: for each value set of the kind (roles by name, a manager by name), every distinct value of its column in
 	 * the file with how many rows carry it, and what the company has that it means: a pick from a list, or a search
-	 * (the members). A value left unmatched is sent as written; Go says whether its rows need a fix. "Check rows" opens
-	 * Review with Go's dry run, once every list the file's values need has loaded (until then a value would read
-	 * unmatched and be sent as written).
+	 * (the members). What a value left unmatched means is the kind's (the team kind flags a row naming a role the
+	 * company does not have). "Check rows" opens Review with Go's dry run once every list the file's values need has
+	 * loaded and no search is still running (until then a value would read unmatched); a list that failed says so and
+	 * offers Try again.
 	 */
 	import { untrack } from 'svelte';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Combobox, Select } from '#lib/components/form/index.ts';
-	import { Button } from '#lib/components/ui/index.ts';
+	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { PickerLike, ValueSet } from '../types.ts';
 	import { valueRows } from '../view-models.ts';
@@ -37,8 +38,12 @@
 
 	const loading = (set: ValueSet): boolean =>
 		set.target.kind === 'options' && (set.target.loading?.() ?? false);
-	// a list still loading holds the check: its values would read unmatched
-	const waiting = $derived(sets.some(({ set }) => loading(set)));
+	const failed = (set: ValueSet): boolean =>
+		set.target.kind === 'options' && (set.target.failed?.() ?? false);
+	// a list still loading or failed, or a search still running, holds the check: its values would read unmatched
+	const waiting = $derived(
+		sets.some(({ set }) => loading(set) || failed(set) || (pickers[set.key]?.loading ?? false))
+	);
 
 	function choose(set: ValueSet, value: string, target: string): void {
 		const picker = pickers[set.key];
@@ -54,9 +59,17 @@
 			<section aria-labelledby="{sectionId}-{i}" class="stack stack-tight">
 				<h2 id="{sectionId}-{i}" class="h6">{set.label}</h2>
 				{#if loading(set)}
-					<p role="status" class="body-sm text-muted-foreground">
-						Loading {set.label.toLowerCase()}…
-					</p>
+					<p role="status" class="body-sm text-muted-foreground">Loading {set.plural}…</p>
+				{:else if failed(set) && set.target.kind === 'options'}
+					{@const retry = set.target.retry}
+					<Alert variant="tray" tone="danger">
+						<div class="flex flex-wrap items-center justify-between gap-(--space-fit-sm)">
+							<p>The {set.plural} could not be loaded.</p>
+							{#if retry}
+								<Button variant="secondary" size="sm" onclick={retry}>Try again</Button>
+							{/if}
+						</div>
+					</Alert>
 				{/if}
 				<div
 					aria-busy={loading(set)}

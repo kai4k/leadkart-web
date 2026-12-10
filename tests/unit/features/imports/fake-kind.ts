@@ -11,7 +11,6 @@ import type {
 	ImportKind,
 	SourceTable
 } from '#lib/features/imports/types.ts';
-import { valueKey } from '#lib/features/imports/values.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 export interface FakeRow {
@@ -55,6 +54,7 @@ export function fakeKind(overrides: Partial<ImportKind<FakeRow>> = {}) {
 			{
 				key: 'tags',
 				label: 'Tags',
+				plural: 'tags',
 				column: 'tag',
 				target: { kind: 'options', options: () => [{ value: 't1', label: 'Tag one' }] },
 				required: false
@@ -65,10 +65,10 @@ export function fakeKind(overrides: Partial<ImportKind<FakeRow>> = {}) {
 			headers.join('|').toLowerCase() === HEADERS.join('|').toLowerCase()
 				? { name: 0, boss: 1, tag: 2 }
 				: null,
-		toRow: (values, maps) => ({
+		toRow: (values, match) => ({
 			name: values.name ?? '',
 			...(values.boss ? { boss: values.boss } : {}),
-			...(values.tag ? { tag: maps.tags?.[valueKey(values.tag)] ?? values.tag } : {})
+			...(values.tag ? { tag: match('tags', values.tag) ?? values.tag } : {})
 		}),
 		order: (rows) => ({ order: rows.map((r) => r.index).reverse(), groupOf: () => undefined }),
 		context: (row) => row.row,

@@ -1,14 +1,17 @@
 /**
  * The team kind of import: its template is recognised, a row maps roles by name and a manager by email, managers are
  * sent before their reports (a reporting loop travels as one group), a manager sent in an earlier request is marked
- * `manager_in_import`, a recheck carries the row's manager chain, and a repeated email is flagged before Go sees it.
+ * `manager_in_import`, a recheck carries the row's manager chain, and a repeated email or a role the company does not
+ * have is flagged before Go sees it (role_ids carries role ids only, as Go's contract says).
  */
 import { describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
 	roles: {
 		data: undefined as { roles: Array<{ id: string; name: string }> } | undefined,
-		isPending: true
+		isPending: true,
+		isError: false,
+		refetch: vi.fn()
 	}
 }));
 vi.mock('#lib/features/roles/index.ts', () => ({ rolesListQuery: () => h.roles }));
@@ -16,7 +19,7 @@ vi.mock('#lib/features/roles/index.ts', () => ({ rolesListQuery: () => h.roles }
 import { resolve } from '$app/paths';
 import { TEMPLATES } from '#lib/features/imports/templates.ts';
 import type { DraftRow } from '#lib/features/imports/types.ts';
-import { valueKey } from '#lib/features/imports/values.ts';
+import { matchOf } from '#lib/features/imports/values.ts';
 import { orderTeamRows, teamImportKind, teamImportLink } from '#lib/features/users/import-kind.ts';
 import { fileManagerOptions } from '#lib/features/users/import-manager-picker.svelte.ts';
 import type { BulkImportUserRow } from '#lib/features/users/types.ts';
@@ -43,7 +46,7 @@ function rowsOf(people: readonly Person[]): DraftRow<BulkImportUserRow>[] {
 			index,
 			source: [],
 			values,
-			row: kind.toRow(values, { roles: { mr: MR } }),
+			row: kind.toRow(values, matchOf({ roles: { mr: MR } })),
 			verdict: { state: 'unchecked' },
 			excluded: false
 		};
@@ -72,11 +75,11 @@ describe('teamImportKind', () => {
 	});
 
 	it('maps a row with roles by name and a manager by email', () => {
-		// keyed as the wizard keys its value maps
-		const maps = {
-			roles: { [valueKey('Area Manager')]: AREA_MANAGER, [valueKey('MR')]: MR },
-			manager: { [valueKey('Arjun Patel')]: 'arjun@sunrisepharma.in' }
-		};
+		// the value maps as the draft holds them, read through the draft's own match
+		const match = matchOf({
+			roles: { 'area manager': AREA_MANAGER, mr: MR },
+			manager: { 'arjun patel': 'arjun@sunrisepharma.in' }
+		});
 		expect(
 			kind.toRow(
 				{
@@ -86,20 +89,20 @@ describe('teamImportKind', () => {
 					role_ids: 'Area Manager; mr, Unknown',
 					manager_email: 'Boss@SunrisePharma.in'
 				},
-				maps
+				match
 			)
 		).toEqual({
 			first_name: 'Meera',
 			last_name: 'Sharma',
 			email: 'meera@sunrisepharma.in',
-			// an unmatched role is sent as written: Go answers unknown_role on its cell
-			role_ids: [AREA_MANAGER, MR, 'Unknown'],
+			// role ids only: an unmatched role is never sent (the local checks flag its row)
+			role_ids: [AREA_MANAGER, MR],
 			manager_email: 'Boss@SunrisePharma.in'
 		});
 		// a manager written by name maps to an email; none is no manager at all
-		const byName = kind.toRow({ email: 'a@b.in', manager_email: 'Arjun Patel' }, maps);
+		const byName = kind.toRow({ email: 'a@b.in', manager_email: 'Arjun Patel' }, match);
 		expect(byName.manager_email).toBe('arjun@sunrisepharma.in');
-		expect(kind.toRow({ email: 'a@b.in', manager_email: ' ' }, maps)).not.toHaveProperty(
+		expect(kind.toRow({ email: 'a@b.in', manager_email: ' ' }, match)).not.toHaveProperty(
 			'manager_email'
 		);
 
@@ -109,16 +112,24 @@ describe('teamImportKind', () => {
 		expect(manager?.skip?.('Arjun Patel')).toBe(false);
 	});
 
-	it('the roles are the company’s, by name; the list says while it loads', () => {
+	it('the roles are the company’s, by name; the list says while it loads, and when it failed', () => {
 		const roles = kind.valueSets.find((set) => set.key === 'roles');
 		if (roles?.target.kind !== 'options') throw new Error('roles is a list');
+		expect(roles.plural).toBe('roles');
 		expect(roles.split?.test('A;B')).toBe(true);
 		expect(roles.target.loading?.()).toBe(true);
 		expect(roles.target.options()).toEqual([]);
 
 		h.roles.isPending = false;
-		h.roles.data = { roles: [{ id: MR, name: 'MR' }] };
+		h.roles.isError = true;
 		expect(roles.target.loading?.()).toBe(false);
+		expect(roles.target.failed?.()).toBe(true);
+		roles.target.retry?.();
+		expect(h.roles.refetch).toHaveBeenCalledOnce();
+
+		h.roles.isError = false;
+		h.roles.data = { roles: [{ id: MR, name: 'MR' }] };
+		expect(roles.target.failed?.()).toBe(false);
 		expect(roles.target.options()).toEqual([{ value: MR, label: 'MR' }]);
 	});
 
@@ -164,6 +175,36 @@ describe('teamImportKind', () => {
 		]);
 	});
 
+	it('orderTeamRows stays linear on a 20,000-row file: one manager over everyone, a long chain under a loop', () => {
+		const N = 20_000;
+		const wide = rowsOf(
+			Array.from({ length: N }, (_, i) =>
+				i === 0 ? { email: 'boss@x.in' } : { email: `p${i}@x.in`, manager: 'boss@x.in' }
+			)
+		);
+		// a loop of two, and a chain of N - 2 rows hanging under it (each reports to the row before)
+		const deep = rowsOf(
+			Array.from({ length: N }, (_, i) =>
+				i === 0
+					? { email: 'a@x.in', manager: 'b@x.in' }
+					: i === 1
+						? { email: 'b@x.in', manager: 'a@x.in' }
+						: { email: `c${i}@x.in`, manager: i === 2 ? 'a@x.in' : `c${i - 1}@x.in` }
+			)
+		);
+		const started = performance.now();
+		const flat = orderTeamRows(wide);
+		const chained = orderTeamRows(deep);
+		// a quadratic pass over 20,000 rows takes seconds; a linear one a few milliseconds
+		expect(performance.now() - started).toBeLessThan(1_000);
+		expect(flat.order[0]).toBe(0);
+		expect(flat.order).toHaveLength(N);
+		expect(chained.order.slice(0, 3)).toEqual([0, 1, 2]);
+		expect(chained.order).toHaveLength(N);
+		expect(chained.groupOf(deep[1])).toBe('loop:0');
+		expect(chained.groupOf(deep[2])).toBeUndefined();
+	});
+
 	it('context marks manager_in_import only for a manager sent earlier', () => {
 		const rows = rowsOf([
 			{ email: 'boss@x.in' },
@@ -204,6 +245,31 @@ describe('teamImportKind', () => {
 		const found = kind.localChecks(rows);
 		expect([...found.keys()]).toEqual([1, 4]);
 		expect(found.get(1)).toEqual({ email: ['duplicate_in_import'] });
+	});
+
+	it('flags a role the company does not have locally: the row is never sent with it', () => {
+		const rows = rowsOf([
+			{ email: 'meera@x.in' },
+			{ email: 'arjun@x.in' },
+			{ email: 'MEERA@x.in' }
+		]);
+		// rows 1 and 2 name a role no list entry matches
+		for (const index of [1, 2]) {
+			const values = { ...rows[index].values, role_ids: 'MR, Zonal Head' };
+			rows[index] = {
+				...rows[index],
+				values,
+				row: kind.toRow(values, matchOf({ roles: { mr: MR } }))
+			};
+		}
+		expect(rows[1].row.role_ids).toEqual([MR]);
+		const found = kind.localChecks(rows);
+		expect(found.get(0)).toBeUndefined();
+		expect(found.get(1)).toEqual({ role_ids: ['unknown_role'] });
+		expect(found.get(2)).toEqual({
+			email: ['duplicate_in_import'],
+			role_ids: ['unknown_role']
+		});
 	});
 
 	it("says each of Go's team codes in words", () => {

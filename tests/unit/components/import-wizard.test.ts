@@ -41,7 +41,12 @@ vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 import { ConflictError, NetworkError } from '#lib/api/errors.ts';
 import { ImportWizard } from '#lib/features/imports/app.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
-import type { BulkImportBody, ChunkAnswer, SourceTable } from '#lib/features/imports/types.ts';
+import type {
+	BulkImportBody,
+	ChunkAnswer,
+	PickerLike,
+	SourceTable
+} from '#lib/features/imports/types.ts';
 import { saveFile } from '#lib/utils/save-file.ts';
 import {
 	deferred,
@@ -444,6 +449,67 @@ describe('ImportWizard', () => {
 		expect(text()).not.toContain('Loading tags…');
 		expect(one.disabled).toBe(false);
 		await until(() => expect(one.value).toBe('t1'));
+	});
+
+	it('a list that failed to load says so, offers Try again, and Check rows waits for it', async () => {
+		const list = reactiveProps({ failed: true });
+		const retry = vi.fn(() => (list.failed = false));
+		const { kind, send } = fakeKind();
+		const failingKind = {
+			...kind,
+			valueSets: kind.valueSets.map((set) => ({
+				...set,
+				target: {
+					kind: 'options' as const,
+					options: () => (list.failed ? [] : [{ value: 't1', label: 'Tag one' }]),
+					failed: () => list.failed,
+					retry
+				}
+			}))
+		};
+		render(failingKind);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Tag one']] });
+
+		const check = await button('Check rows');
+		expect(text()).toContain('The tags could not be loaded.');
+		expect(check.disabled).toBe(true);
+		await press('Try again');
+		expect(retry).toHaveBeenCalledOnce();
+		await until(() => expect(check.disabled).toBe(false));
+		expect(text()).not.toContain('could not be loaded');
+		expect(dryRuns(send)).toHaveLength(0);
+	});
+
+	it('a search still running holds Check rows (a pick may still change what a row sends)', async () => {
+		const search = reactiveProps({ loading: false });
+		const picker = {
+			get options() {
+				return [];
+			},
+			get loading() {
+				return search.loading;
+			},
+			setQuery: () => {}
+		} as unknown as PickerLike;
+		const { kind } = fakeKind();
+		const searchKind = {
+			...kind,
+			valueSets: kind.valueSets.map((set) => ({
+				...set,
+				target: { kind: 'search' as const, picker: () => picker }
+			}))
+		};
+		render(searchKind);
+		await pick({ ...tableOf(['a']), rows: [['a', '', 'Arjun']] });
+
+		const check = await button('Check rows');
+		expect(check.disabled).toBe(false);
+		search.loading = true;
+		flushSync();
+		expect(check.disabled).toBe(true);
+		search.loading = false;
+		flushSync();
+		expect(check.disabled).toBe(false);
 	});
 
 	it('rows a failed dry run left read Not checked, and Check rows sends them again', async () => {

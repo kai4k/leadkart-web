@@ -22,6 +22,7 @@
  * from a `.svelte` file or anything that ends up in the client graph.
  */
 import {
+	BODY_SIZE_LIMIT,
 	GO_API_URL,
 	HOST_HEADER,
 	NODE_ENV,
@@ -57,6 +58,17 @@ function isLocalOrigin(origin: string | undefined): boolean {
 
 /** Empty env values (`KEY=` in a copied .env file) mean "unset". */
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
+
+/** The request body a bulk import chunk needs (up to 960,000 bytes, `features/imports/chunks.ts`): 1M. */
+const MIN_BODY_BYTES = 1024 * 1024;
+
+/** BODY_SIZE_LIMIT in bytes, read as adapter-node reads it (a number with an optional K, M or G; NaN when not one). */
+function bodyBytes(value: string): number {
+	const multiplier = { K: 1024, M: 1024 * 1024, G: 1024 * 1024 * 1024 }[
+		value.at(-1)?.toUpperCase() ?? ''
+	];
+	return multiplier ? Number(value.slice(0, -1)) * multiplier : Number(value);
+}
 
 /**
  * `allowDevSecret` is Kit's `dev` flag (vite dev server). Only then may the
@@ -115,6 +127,22 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			),
 
 			/**
+			 * The largest request body adapter-node accepts (its default is 512K). A bulk import sends chunks of up to
+			 * 960,000 bytes through the BFF, so a server that takes them needs at least 1M: set, it is checked in every
+			 * environment; production requires it (superRefine). The dev server is not adapter-node.
+			 */
+			BODY_SIZE_LIMIT: z.preprocess(
+				emptyToUndefined,
+				z
+					.string()
+					.refine(
+						(v) => bodyBytes(v) >= MIN_BODY_BYTES,
+						'BODY_SIZE_LIMIT must be at least 1M (adapter-node notation, e.g. 1M): a bulk import chunk is up to 960,000 bytes'
+					)
+					.optional()
+			),
+
+			/**
 			 * adapter-node reads these to build the request origin behind a
 			 * TLS-terminating proxy. Validated here only for presence: production
 			 * needs ORIGIN or both, or Kit's origin check rejects every form action.
@@ -164,6 +192,14 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 				});
 			}
 			if (v.NODE_ENV !== 'production') return;
+			if (!v.BODY_SIZE_LIMIT) {
+				ctx.addIssue({
+					code: 'custom',
+					path: ['BODY_SIZE_LIMIT'],
+					message:
+						"BODY_SIZE_LIMIT is required in production: at least 1M (e.g. BODY_SIZE_LIMIT=1M); adapter-node's 512K default refuses a bulk import chunk"
+				});
+			}
 			if (!v.PUBLIC_SITE_URL) {
 				ctx.addIssue({
 					code: 'custom',
@@ -224,6 +260,7 @@ export type Config = z.infer<typeof configSchema>;
 function load(): Config {
 	const parsed = createConfigSchema({ allowDevSecret: dev }).safeParse({
 		GO_API_URL,
+		BODY_SIZE_LIMIT,
 		// Schema default is 'production' (fail closed); under `vite dev` a fresh
 		// clone without .env.local should still work.
 		NODE_ENV: NODE_ENV || (dev ? 'development' : undefined),

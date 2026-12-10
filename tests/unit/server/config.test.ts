@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { configSchema, createConfigSchema } from '#lib/server/config.ts';
 
-const base = { GO_API_URL: 'http://localhost:8080' };
+// every built server takes a bulk import chunk (BODY_SIZE_LIMIT at least 1M)
+const base = { GO_API_URL: 'http://localhost:8080', BODY_SIZE_LIMIT: '1M' };
 // NODE_ENV=test is refused without a localhost ORIGIN.
 const local = { ORIGIN: 'http://localhost:4173' };
 const withSecret = { ...base, SCOPE_COOKIE_SECRET: 'x'.repeat(32) };
@@ -277,5 +278,42 @@ describe('NODE_ENV=test needs a localhost ORIGIN (a deployment cannot boot with 
 	it('does not touch development or production', () => {
 		expect(ok({ ...withSecret, NODE_ENV: 'development' })).toBe(true);
 		expect(ok({ ...withSecret, ...prodOrigin, NODE_ENV: 'production' })).toBe(true);
+	});
+});
+
+describe('configSchema: BODY_SIZE_LIMIT (adapter-node refuses a larger request body; a bulk import chunk is up to 960,000 bytes)', () => {
+	const prod = { ...withSecret, ...prodOrigin, NODE_ENV: 'production' };
+
+	it('is REQUIRED in production, with a clear message', () => {
+		for (const value of [undefined, '']) {
+			const out = configSchema.safeParse({ ...prod, BODY_SIZE_LIMIT: value });
+			expect(out.success).toBe(false);
+			expect(issuesOf(out).join()).toMatch(
+				/BODY_SIZE_LIMIT is required in production: at least 1M \(e\.g\. BODY_SIZE_LIMIT=1M\)/
+			);
+		}
+	});
+
+	it("is at least 1M wherever it is set, in adapter-node's own notation", () => {
+		const ok = (BODY_SIZE_LIMIT: string) =>
+			configSchema.safeParse({ ...prod, BODY_SIZE_LIMIT }).success;
+		for (const value of ['1M', '1m', '2M', '1048576', '1024K', '1G', 'Infinity']) {
+			expect(ok(value), value).toBe(true);
+		}
+		for (const value of ['512K', '1000000', '0.5M', '1MB', 'big', '-1M']) {
+			expect(ok(value), value).toBe(false);
+		}
+		const out = configSchema.safeParse({
+			...withSecret,
+			NODE_ENV: 'test',
+			...local,
+			BODY_SIZE_LIMIT: '512K'
+		});
+		expect(issuesOf(out).join()).toMatch(/BODY_SIZE_LIMIT must be at least 1M/);
+	});
+
+	it('may be unset outside production (the dev server is not adapter-node)', () => {
+		const { BODY_SIZE_LIMIT: _, ...rest } = withSecret;
+		expect(configSchema.safeParse({ ...rest, NODE_ENV: 'development' }).success).toBe(true);
 	});
 });

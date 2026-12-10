@@ -1,6 +1,6 @@
 /**
- * The team import page (`TeamImport`), for the two import routes only (a company's own Team, the operator's company
- * scope): they are one size area of their own (`.size-limit.mjs`, `teamImport`), so neither Team's chunks, Companies'
- * nor the shared ones carry the kind. The wizard it mounts is fetched apart (`loadImportWizard`).
+ * The team import page (`TeamImport`: the page and the team kind), a lazy entry of the import area (`.size-limit.mjs`):
+ * only the two import routes load it (`src/routes/(app)/team-import.ts`, which also loads the wizard it mounts), so
+ * neither Team's chunks, Companies' nor the shared ones carry the kind.
  */
 export { default as TeamImport } from './components/TeamImport.svelte';
