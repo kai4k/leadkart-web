@@ -28,7 +28,7 @@
 
 <script lang="ts" generics="T">
 	import { _ } from 'svelte-i18n';
-	import type { Snippet } from 'svelte';
+	import { tick, type Snippet } from 'svelte';
 	import { Alert, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import LoadingState from './LoadingState.svelte';
 	import { Inbox } from '#lib/icons/index.ts';
@@ -65,6 +65,35 @@
 	// means the record may be gone or the access lost, not the old data.
 	const shown = $derived(showsData(query));
 	const canRetry = $derived(!missing && !forbidden && query.refetch !== undefined);
+
+	// A Try again that worked removes the alert, and the button focus was on with it: focus would fall to <body>. It
+	// moves to the content that took the alert's place instead (made programmatically focusable), unless the person has
+	// moved it elsewhere meanwhile. `marker` (hidden) is where this component's output starts.
+	let marker: HTMLElement | null = null;
+	const mark = (el: HTMLElement) => {
+		marker = el;
+		return () => {
+			marker = null;
+		};
+	};
+	let retried = false;
+	function retry(): void {
+		retried = true;
+		query.refetch?.();
+	}
+	$effect(() => {
+		if (query.isError || query.isFetching || query.isPending || !shown) return;
+		if (!retried) return;
+		retried = false;
+		void tick().then(() => {
+			const active = document.activeElement;
+			if (active && active !== document.body) return;
+			const content = marker?.nextElementSibling;
+			if (!(content instanceof HTMLElement)) return;
+			if (!content.hasAttribute('tabindex')) content.setAttribute('tabindex', '-1');
+			content.focus();
+		});
+	});
 </script>
 
 {#snippet failure(heading: string)}
@@ -79,7 +108,7 @@
 						size="sm"
 						loading={query.isFetching ?? false}
 						focusableWhileLoading
-						onclick={() => query.refetch?.()}
+						onclick={retry}
 					>
 						{$_('common.query.tryAgain')}
 					</Button>
@@ -89,6 +118,7 @@
 	</Alert>
 {/snippet}
 
+<span hidden {@attach mark}></span>
 {#if query.isPending}
 	<LoadingState label={$_('common.query.loadingNoun', { values: { noun } })} children={skeleton} />
 {:else if !shown || query.data === undefined}

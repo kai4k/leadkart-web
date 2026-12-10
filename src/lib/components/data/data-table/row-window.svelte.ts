@@ -124,6 +124,7 @@ export function createRowWindow(options: RowWindowOptions): RowWindow {
 			driver.$observe(el.querySelector('tbody'), el);
 			return () => {
 				headObserver?.disconnect();
+				el.style.removeProperty('--data-table-head');
 				driver.$dispose();
 				scrollEl = null;
 			};

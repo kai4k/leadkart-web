@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import QueryState, { showsData } from '#lib/components/feedback/QueryState.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import {
@@ -251,5 +251,56 @@ describe('QueryState', () => {
 		).toBe(true);
 		expect(showsData(q({ isError: true, error: new AuthError(403), data: lead }))).toBe(false);
 		expect(showsData(q({ isError: true, error: new NotFoundError('/x'), data: lead }))).toBe(false);
+	});
+
+	describe('focus after a Try again that worked (the button it was on is gone)', () => {
+		const retryButton = () =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!;
+		const failed = (over: Partial<FakeQuery> = {}) =>
+			q({ isError: true, error: new NetworkError(new TypeError('x')), refetch: vi.fn(), ...over });
+
+		it('moves to the content that replaced the alert, never to <body>', async () => {
+			const props = render(failed());
+			retryButton().focus();
+			retryButton().click();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			const content = target.querySelector<HTMLElement>('[data-testid="content"]')!;
+			expect(document.activeElement).toBe(content);
+			expect(content.getAttribute('tabindex')).toBe('-1');
+		});
+
+		it('moves to the content when the "Couldn\'t refresh" notice goes', async () => {
+			const props = render(failed({ data: { name: 'Asha' } }));
+			retryButton().focus();
+			retryButton().click();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(target.querySelector('[data-testid="content"]'));
+		});
+
+		it('leaves focus alone when the person has moved on, and when the retry failed again', async () => {
+			const outside = document.body.appendChild(document.createElement('button'));
+			const props = render(failed());
+			retryButton().click();
+			outside.focus();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(outside);
+			outside.remove();
+
+			unmount(component!);
+			target.remove();
+			const again = render(failed());
+			retryButton().focus();
+			retryButton().click();
+			again.query = failed({ isFetching: false });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(retryButton());
+		});
 	});
 });

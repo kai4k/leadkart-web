@@ -70,5 +70,9 @@ describe('DataTable sticky header', () => {
 		expect(head).toBeDefined();
 		head!.cb([], {} as ResizeObserver);
 		expect(scroller.style.getPropertyValue('--data-table-head')).toBe('64px');
+
+		unmount(component);
+		component = undefined;
+		expect(scroller.style.getPropertyValue('--data-table-head')).toBe('');
 	});
 });
