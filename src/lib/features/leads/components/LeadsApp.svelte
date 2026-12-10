@@ -9,9 +9,9 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
-	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
 	import {
@@ -253,13 +253,19 @@
 	{/if}
 </div>
 
+<!-- the book's handover dialog is fetched when first opened: its code stays out of the list's first load -->
 {#if bookId}
-	<HandoverDialog
-		bind:open={assigningBook}
-		onOpenChange={(o) => (assigningBook = o)}
-		config={leadBookHandover}
-		selection={{ kind: 'batch', batchId: bookId, holders: bookHolders(leads.items) }}
-		rows={leads.items}
+	<LazyComponent
+		load={() => import('#lib/components/data/HandoverDialog.svelte')}
+		when={assigningBook}
+		onerror={() => (assigningBook = false)}
+		props={{
+			open: assigningBook,
+			onOpenChange: (o: boolean) => (assigningBook = o),
+			config: leadBookHandover,
+			selection: { kind: 'batch', batchId: bookId, holders: bookHolders(leads.items) },
+			rows: leads.items
+		}}
 	/>
 {/if}
 

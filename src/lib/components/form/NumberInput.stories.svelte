@@ -10,25 +10,25 @@
 </script>
 
 <Story name="Default (integer)">
-	<div class="w-60">
+	<div class="w-64">
 		<NumberInput label="Quantity" value={1} min={1} step={1} />
 	</div>
 </Story>
 
 <Story name="With prefix (currency)">
-	<div class="w-60">
+	<div class="w-64">
 		<NumberInput label="Unit price" value={120.5} prefix="₹" precision={2} step={0.01} />
 	</div>
 </Story>
 
 <Story name="With suffix (percentage)">
-	<div class="w-60">
+	<div class="w-64">
 		<NumberInput label="GST %" value={18} suffix="%" min={0} max={28} step={0.1} precision={1} />
 	</div>
 </Story>
 
 <Story name="With min/max + error">
-	<div class="w-60">
+	<div class="w-64">
 		<NumberInput
 			label="Token validity (minutes)"
 			value={120}
@@ -40,7 +40,7 @@
 </Story>
 
 <Story name="Disabled">
-	<div class="w-60">
+	<div class="w-64">
 		<NumberInput label="Quantity" value={1} disabled />
 	</div>
 </Story>

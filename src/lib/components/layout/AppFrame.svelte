@@ -27,7 +27,8 @@
 	 * here), so its heading and footer are in sight at the top and at the end of the list. It sticks within the grid,
 	 * so this frame's own `footer` row is room it travels through, not room it loses (the shell fixture's
 	 * `?frame=footer`, app-frame-reflow.spec.ts). The sheet clips instead of hiding its overflow there: a clip is not
-	 * a scroll container, so the pane sticks to the screen, not the sheet.
+	 * a scroll container, so the pane sticks to the screen, not the sheet. Both rules are theme/layouts.css's, under its
+	 * one `@variant short` (a `short:` utility per declaration would repeat the condition for each).
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -115,7 +116,7 @@
 	bind:this={frame}
 	data-slot="app-frame"
 	class={cn(
-		'material-sheet rounded-sheet short:overflow-clip @container/app-frame size-full min-h-0 overflow-hidden',
+		'material-sheet rounded-sheet @container/app-frame size-full min-h-0 overflow-hidden',
 		className
 	)}
 >
@@ -161,7 +162,6 @@
 				class={cn(
 					pane,
 					'focus-visible:ring-ring @min-pane-3/app-frame:row-start-1 row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
-					'short:sticky short:top-(--screen-sticky-start) short:flex short:max-h-(--app-frame-pane-block) short:flex-col short:self-start',
 					onePaneHidden
 				)}
 				role={detailStop.needed ? 'region' : undefined}

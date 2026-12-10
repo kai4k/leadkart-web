@@ -324,7 +324,7 @@ Non-CLI composites (the shadcn-svelte registry has no `date-field` entry in the 
 Sizes come from tokens or relative units; `scripts/arch/check-no-px.mjs` and Stylelint's `unit-disallowed-list` refuse a
 px literal anywhere but the token sources. The normaliser's step 10 (`pxToRem`) rewrites the CLI's px so a
 regeneration lands clean: a px length inside an arbitrary value becomes rem (16 px = 1 rem), a 1 px hairline
-`var(--border-thin)` (negative: `calc(-1*var(--border-thin))`), and the 3 px arbitrary ring the scale's `ring-3`. Applied to
+`var(--border-thin)` (negative: `calc(-1*var(--border-thin))`), and the 3 px arbitrary ring the scale's 3 (`focus-visible:ring-3`). Applied to
 `dropdown-menu/dropdown-menu-sub-content` (`min-w-[6rem]`), `scroll-area/scroll-area`, `select/select-trigger`,
 `table/table-row` (the selected row's start bar `inset_0.1875rem`), `tabs/tabs-list`, `tabs/tabs-trigger`,
 `toggle/toggle`, `toggle-group/toggle-group` and `tooltip/tooltip-content`. LeadKart's own: `spinner/Spinner.svelte` takes

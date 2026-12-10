@@ -491,6 +491,23 @@
 		var(--screen-sticky-block),
 		calc(var(--screen-view-block) - var(--app-frame-pane-offset, 0rem) - var(--shell-pad))
 	);
+	/* the sheet clips instead of hiding its overflow: a clip is not a scroll container, so the pane sticks to the
+	   screen, not the sheet */
+	@variant short {
+		overflow: clip;
+	}
+}
+/* the detail pane: sticky under the banners, a column (a DetailPane scrolls its body, its footer at the end), no
+   taller than its room */
+[data-slot='app-frame'] > [data-pane-count] > [data-region='detail'] {
+	@variant short {
+		position: sticky;
+		inset-block-start: var(--screen-sticky-start);
+		display: flex;
+		flex-direction: column;
+		align-self: start;
+		max-block-size: var(--app-frame-pane-block);
+	}
 }
 
 /* ── THE PHONE SHELL ──────────────────────────────────────────────────────────

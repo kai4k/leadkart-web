@@ -293,11 +293,12 @@ describe('an invoice that is owed', () => {
 			expect(text()).toContain('On hold: Cheque bounced twice');
 		});
 
-		it('"Change credit" is for a caller who manages credit', () => {
+		it('"Change credit" is for a caller who manages credit', async () => {
 			held.account = fakeCustomerAccount({ state: 'ok', customer_name: 'Sharma Medicos' });
 			render(DueDetail);
 			click('Change credit');
-			expect(text()).toContain('Credit for Sharma Medicos');
+			// the sheet is fetched when first opened (LazyComponent)
+			await vi.waitFor(() => expect(text()).toContain('Credit for Sharma Medicos'));
 			unmount(component!);
 			document.body.innerHTML = '';
 			target = document.body.appendChild(document.createElement('div'));
