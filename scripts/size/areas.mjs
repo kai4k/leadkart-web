@@ -163,21 +163,38 @@ function staticChain(manifest, key, seen = new Set()) {
 }
 
 /**
- * The critical path: everything the first page needs before it renders and hydrates. JS: the entry (`entry/app`) and
- * the root layout (`nodes/0`, which every page renders), each with its static imports; route nodes and lazy chunks
- * are dynamic imports, so not in it. CSS: the render-blocking stylesheets of that same chain, which every page links.
- * Without a root layout in the manifest it throws: its chunks must never fall out of the cap unnoticed.
+ * A route's page in Kit's server manifest (`.svelte-kit/output/server/manifest.js`, `routes[].page`): the node indexes
+ * of its layouts, root first (a level without a layout is a hole), and of its page.
+ * @typedef {{ layouts: Array<number | undefined | null>, leaf: number }} RoutePage
+ */
+
+/**
+ * The critical path of a route: everything needed to show its first page, as Kit loads it before hydration.
+ *   - JS: Kit's start entry (`entry/start`) and the client it loads at once (its dynamic imports), the app entry
+ *     (`entry/app`), every layout on the route (root, then group layouts) and the page node, each with its static
+ *     imports, each file once. What those load lazily is not in it. This is the list Kit modulepreloads.
+ *   - CSS: the render-blocking stylesheets of that chain.
+ * A missing entry or node throws: no piece may fall out of the cap unnoticed.
  * @param {Manifest} manifest
+ * @param {RoutePage} page
  * @returns {{ js: string[], css: string[] }}
  */
-export function criticalPath(manifest) {
+export function criticalPath(manifest, page) {
 	/** @param {string} name */
 	const keyOf = (name) => {
 		const key = Object.entries(manifest).find(([, e]) => e.name === name)?.[0];
 		if (!key) throw new Error(`the manifest has no \`${name}\``);
 		return key;
 	};
-	const chain = staticChain(manifest, keyOf('nodes/0'), staticChain(manifest, keyOf('entry/app')));
+	const start = keyOf('entry/start');
+	const nodes = [...page.layouts, page.leaf].filter((n) => n !== undefined && n !== null);
+	const roots = [
+		start,
+		...(manifest[start]?.dynamicImports ?? []),
+		keyOf('entry/app'),
+		...nodes.map((n) => keyOf(`nodes/${n}`))
+	];
+	const chain = roots.reduce((seen, key) => staticChain(manifest, key, seen), new Set());
 	const entries = [...chain].flatMap((k) => manifest[k] ?? []);
 	return {
 		js: entries.map((e) => e.file).filter((f) => f.endsWith('.js')),

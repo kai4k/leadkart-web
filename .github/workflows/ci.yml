@@ -24,6 +24,11 @@ on:
   # dispatches it after its baseline commit, because a GITHUB_TOKEN push starts no workflow run.
   workflow_dispatch:
 
+# The token's scope for every job: read the repo. A job widens only what it needs (size: pull-requests: write, for its
+# one PR comment).
+permissions:
+  contents: read
+
 # Cancel in-flight runs on the same branch when a new commit lands.
 # Saves runner minutes when developers push rapid follow-ups.
 concurrency:

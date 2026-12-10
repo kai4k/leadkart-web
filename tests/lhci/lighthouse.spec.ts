@@ -8,9 +8,11 @@ import { registerMocks } from '../e2e/helpers/mock';
 import { HOME_GREETING, signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { fakeLead, fakePage } from '../support/fake/playwright.ts';
+import { KEY_ROUTES } from '../../scripts/size/key-routes.mjs';
 
 /**
- * Lighthouse CI on the key routes (`npm run test:lhci`; the policy: docs/performance/size-budget-policy.md). This
+ * Lighthouse CI on the key routes (`npm run test:lhci`; the policy: docs/performance/size-budget-policy.md). The routes
+ * are scripts/size/key-routes.mjs, the same list whose first load `npm run size:critical` caps. This
  * worker's BFF runs the production build against its mock Go API (helpers/servers.ts); Playwright signs in through the
  * form, and Lighthouse (lighthouserc.cjs) loads each route 3 times per preset with that session's cookies, asserting
  * the median run: LCP above 2.5 s (desktop; mobile warns until the first-load performance task lands) or CLS above
@@ -102,20 +104,17 @@ for (const preset of PRESETS) {
 			.join('; ');
 
 		const env = { LK_LH_PRESET: preset };
+		const urls = (signedIn: boolean) =>
+			KEY_ROUTES.filter((r) => r.signedIn === signedIn).map((r) => `--url=${baseURL}${r.path}`);
 		const runs = [
-			await lhci(['collect', `--url=${baseURL}/signin`], env),
-			await lhci(['collect', '--additive', `--url=${baseURL}/home`, `--url=${baseURL}/leads/all`], {
-				...env,
-				LK_LH_COOKIE: cookie
-			})
+			await lhci(['collect', ...urls(false)], env),
+			await lhci(['collect', '--additive', ...urls(true)], { ...env, LK_LH_COOKIE: cookie })
 		];
 		for (const run of runs) expect(run.code, run.output).toBe(0);
 		const saved = savedRuns();
-		expect(saved.map((r) => r.path).sort()).toEqual([
-			...Array(3).fill('/home'),
-			...Array(3).fill('/leads/all'),
-			...Array(3).fill('/signin')
-		]);
+		expect(saved.map((r) => r.path).sort()).toEqual(
+			KEY_ROUTES.flatMap((r) => Array<string>(3).fill(r.path)).sort()
+		);
 
 		const assert = await lhci(['assert'], env);
 		await lhci(['upload', `--outputDir=${join(LHCI_DIR, preset)}`], env);

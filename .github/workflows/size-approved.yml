@@ -1,7 +1,9 @@
 name: size-approved
 # When the owner adds the `size-approved` label to a PR, re-run the failed jobs of the PR's latest CI run: its size job
-# reads the labels live (_size.yml), so the re-run passes, and CI pass with it. Only the owner applies the label
-# (docs/performance/size-budget-policy.md). Uses the built-in GITHUB_TOKEN alone.
+# reads the labels live (_size.yml) and counts the label only when a repo admin applied it after the head was pushed,
+# so the re-run passes for the owner's approval alone, and CI pass with it (docs/performance/size-budget-policy.md).
+# Uses the built-in GITHUB_TOKEN alone. A fork's token is read-only here: the owner re-runs a fork PR's jobs by hand.
+# The label name is scripts/size/diff.mjs's; the owner creates the label once in the repo.
 
 on:
   pull_request:

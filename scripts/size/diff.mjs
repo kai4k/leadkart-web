@@ -10,8 +10,8 @@
  * the +10 kB rule and the label still apply.
  */
 
-export const WARN_PCT = 5;
-export const FAIL_PCT = 10;
+const WARN_PCT = 5;
+const FAIL_PCT = 10;
 /** 10 kB, in bytes (kB = 1000 bytes, as the report's). */
 export const FAIL_BYTES = 10_000;
 /** The noise floor (bytes): an area under this size fails +10% only from a change of NOISE_DELTA_BYTES up. */
@@ -19,8 +19,10 @@ export const NOISE_AREA_BYTES = 20_000;
 /** The noise floor's smallest change that can fail +10% (bytes). */
 export const NOISE_DELTA_BYTES = 1_000;
 /** The first line of the PR comment: CI finds its own comment by it and updates it (one sticky comment). */
+/** .github/workflows/_size.yml finds its sticky comment by this marker (the workflow repeats it). */
 export const SIZE_DIFF_MARKER = '<!-- size-diff -->';
-export const APPROVAL_LABEL = 'size-approved';
+/** The owner's approval label (the workflows repeat it: _size.yml, size-approved.yml). */
+const APPROVAL_LABEL = 'size-approved';
 
 /**
  * @typedef {{ areas: Record<string, { label: string, gzip: number }> }} SizeReport

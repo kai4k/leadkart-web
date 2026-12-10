@@ -72,6 +72,6 @@
 
 The owner adopted this policy on 2026-12-10, with three changes recorded in [size-budget-policy.md](size-budget-policy.md):
 
-- **The critical path is measured in full:** the entry, the root layout and their static imports (all the JS the first page needs before hydration), plus render-blocking CSS. That came to 234.56 KB on 2026-12-10, 200.61 KB of it JS, so it is already above web.dev's 170 KB. The cap is set at today's size, with no headroom. The first-load performance task targets JS ≤ 170 KB and lowers the cap as it lands.
+- **The cap covers the whole first load of the key routes** (`/signin`, `/home`, `/leads/all`, the routes Lighthouse CI loads). That is Kit's start entry and its client, the app entry, every layout on the route and the page, each with its static imports, plus their render-blocking CSS. The largest route came to 441.36 kB on 2026-12-10 (`/leads/all`: 406.28 kB JS), far above web.dev's 170 kB. The cap is set at today's size, with no headroom. The first-load performance task targets JS ≤ 170 kB and lowers the cap as it lands.
 - **Mobile LCP warns** against its 2500 ms budget until that task lands (it measured about 6 s on Home and Leads). Desktop LCP and CLS fail.
 - **The size diff has a noise floor:** an area under 20 kB fails the +10% rule only on a change of 1 kB or more.
