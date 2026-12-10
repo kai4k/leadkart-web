@@ -81,6 +81,8 @@ export const P = {
 	ordersOrdersReadAll: 'orders.orders.read_all',
 	ordersOrdersManage: 'orders.orders.manage',
 	ordersInvoicesRead: 'orders.invoices.read',
+	// The workbook import of customers and their open bills (ADR 0081; Administrator tier only).
+	ordersCustomersImport: 'orders.customers.import',
 	ordersPaymentsRead: 'orders.payments.read',
 	ordersPaymentsRecord: 'orders.payments.record',
 	/** Sets the monthly sales targets of the members under the caller (never their own). */
@@ -99,6 +101,8 @@ export const P = {
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',
 	inventoryCatalogManage: 'inventory.catalog.manage',
+	// The workbook import of products and batches (ADR 0081; Administrator tier only).
+	inventoryCatalogImport: 'inventory.catalog.import',
 	inventoryStockRead: 'inventory.stock.read',
 	inventoryStockManage: 'inventory.stock.manage',
 
@@ -109,6 +113,8 @@ export const P = {
 	// Purchase (the supplier side: orders, goods in, bills, payments, packing material, job work).
 	purchaseSuppliersRead: 'purchase.suppliers.read',
 	purchaseSuppliersManage: 'purchase.suppliers.manage',
+	// The workbook import of suppliers (ADR 0081; Administrator tier only).
+	purchaseSuppliersImport: 'purchase.suppliers.import',
 	purchaseOrdersRead: 'purchase.orders.read',
 	purchaseOrdersManage: 'purchase.orders.manage',
 	purchaseReceiptsManage: 'purchase.receipts.manage',

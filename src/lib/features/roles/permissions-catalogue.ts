@@ -179,6 +179,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'inventory'
 	},
 	{
+		name: 'inventory.catalog.import',
+		description: 'Import products and batches from a file',
+		group: 'inventory'
+	},
+	{
 		name: 'inventory.stock.read',
 		description: 'View batches and stock movements',
 		group: 'inventory'
@@ -229,6 +234,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'purchase.suppliers.manage',
 		description: 'Add and change suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.suppliers.import',
+		description: 'Import suppliers from a file',
 		group: 'purchase'
 	},
 	{
@@ -318,6 +328,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Confirm, pack, invoice, cancel and complete orders',
 		group: 'orders'
 	},
+	{
+		name: 'orders.customers.import',
+		description: 'Import customers and their open bills from a file',
+		group: 'orders'
+	},
 	{ name: 'orders.payments.read', description: 'View payments', group: 'orders' },
 	{ name: 'orders.payments.record', description: 'Record a payment receipt', group: 'orders' },
 	{ name: 'orders.invoices.read', description: 'View invoices and credit notes', group: 'orders' },
@@ -385,6 +400,13 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		name: 'notifications.inbox.manage',
 		description: 'Mark own notifications read or dismissed',
 		group: 'notifications'
+	},
+
+	// --- Home ---
+	{
+		name: 'home.data_completeness.view',
+		description: "See what the company's records are missing",
+		group: 'home'
 	}
 ];
 
@@ -424,7 +446,10 @@ export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
 	'identity.users.create',
 	'identity.users.import',
 	'company_settings.manage',
-	'company_settings.tax.manage'
+	'company_settings.tax.manage',
+	'purchase.suppliers.import',
+	'inventory.catalog.import',
+	'orders.customers.import'
 ]);
 
 /**
