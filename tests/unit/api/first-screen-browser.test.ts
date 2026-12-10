@@ -22,7 +22,8 @@ const event = (
 	fetch,
 	parent,
 	url: new URL('http://localhost/thing'),
-	params: {}
+	params: {},
+	route: { id: '/(app)/thing' }
 });
 
 describe('loadFirstScreen in the browser', () => {
@@ -36,6 +37,23 @@ describe('loadFirstScreen in the browser', () => {
 		const out = await loadFirstScreen(event(fetch), ({ via }) => [seedQuery(read(via))]);
 		expect(signal?.aborted).toBe(true);
 		expect(out.firstScreen?.queries[0]?.state.data).toEqual({ n: 3 });
+	});
+
+	it("dates the answers by this browser's clock, so a skewed clock never makes them stale on arrival", async () => {
+		// the server's clock says 12:00; this browser's runs an hour ahead
+		vi.useFakeTimers({ now: new Date('2026-12-10T13:00:00Z'), toFake: ['Date'] });
+		try {
+			const fetch = vi.fn().mockResolvedValue(
+				new Response(JSON.stringify({ n: 3 }), {
+					status: 200,
+					headers: { date: 'Thu, 10 Dec 2026 12:00:00 GMT' }
+				})
+			);
+			const out = await loadFirstScreen(event(fetch), ({ via }) => [seedQuery(read(via))]);
+			expect(out.firstScreen?.queries[0]?.state.dataUpdatedAt).toBe(Date.now());
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('with nothing to replay, reads nothing (the page renders as the server did)', async () => {

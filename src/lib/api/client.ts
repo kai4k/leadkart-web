@@ -19,7 +19,8 @@ import {
 	ScopeChangedError,
 	SchemaError,
 	TimeoutError,
-	type ApiErrorBody
+	type ApiErrorBody,
+	type ResponseHead
 } from './errors.ts';
 import { resetPending } from './hard-reset.ts';
 import { anySignal, requestSignal } from './abort.ts';
@@ -266,12 +267,19 @@ async function send(
 		dispose();
 		caller.cleanup();
 	}
-	// The BFF renewed the session for this call: the caller's permissions may be new (a load's read is followed by the
-	// layout's own fresh capabilities).
+	// The BFF renewed the session for this call: the caller's permissions may be new. A load's read does not ask: the
+	// (app) layout read the capabilities for this same request, after the hook's renewal. A renewal inside the load's
+	// own read (Go refused the access token the layout's reads still took) leaves the page on the layout's slightly
+	// older capabilities until the next renewal or navigation: what the person sees, never what Go allows (accepted,
+	// security review 2026-12-10 M2).
 	if (!via && response.headers.has(SESSION_RENEWED_HEADER)) void refreshCapabilities();
 	if (blob !== undefined) return blob;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
-	if (!response.ok) throw ApiError.fromResponse(response, (data ?? null) as ApiErrorBody | null);
+	if (!response.ok)
+		throw ApiError.fromResponse(
+			via ? loadResponseHead(response) : response,
+			(data ?? null) as ApiErrorBody | null
+		);
 	if (expectJson === true && data === undefined)
 		throw new SchemaError(`${method} ${path}`, [], {
 			message: `expected a JSON body, got ${response.status} with an empty/non-JSON body`
@@ -283,6 +291,16 @@ async function send(
 			message: `expected a JSON body or none, got ${response.status} with a non-JSON body`
 		});
 	return data;
+}
+
+/**
+ * A load's failed answer, as its error reads it. On the server Kit guards the headers of a load's response (reading
+ * one the page does not serialise throws `load_response_header_not_serialized`, so the browser's replay cannot read a
+ * header the server read). A failed read is never part of the first screen, so its correlation id and `Retry-After`
+ * are read from a copy: the error keeps its type and its trace id for the log (`first-screen.ts`).
+ */
+function loadResponseHead(response: Response): ResponseHead {
+	return { status: response.status, url: response.url, headers: new Headers(response.headers) };
 }
 
 export function parseWith<S extends z.ZodType>(

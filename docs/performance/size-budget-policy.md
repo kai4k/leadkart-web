@@ -58,6 +58,34 @@ The cap is the measured size with no headroom. The first-load performance task (
 
 The measure must not lose a piece of the path. `criticalPath` throws when an entry or any node of a key route is missing from the manifest. `tests/unit/scripts/size-areas.test.ts` holds that moving an import from the root layout into a group layout does not lower the measure, and that lazy chunks stay out.
 
+## The server-rendered first screen
+
+A page's first screen is read by its universal load on the server (`src/lib/api/first-screen.ts`) and is in the
+HTML, so the largest paint is in the first response.
+
+- **Budget.** The load waits at most 1.5 s for its reads, then renders without them. A read that is missing for any
+  reason leaves the page to its own query, as before.
+- **Logs.** The server logs each read it left out (`[first-screen] read left out`). Each entry gives:
+  - the route id and the query's name;
+  - the outcome: `timeout`, `status` with the problem code, `parse` or `transport`;
+  - the trace id when there is one.
+
+  It never logs a body, a header or a query string. A plan that throws is logged (`[first-screen] plan failed`) and
+  seeds nothing; it never fails the page.
+
+- **Breaker** (`src/lib/api/seed-breaker.ts`, per process). After 3 loads in a row run out of time, the server reads
+  nothing for 30 s; then one load tries, and its result decides:
+  - in time: the reads are back on;
+  - out of time: another 30 s off.
+
+  A slow Go therefore costs each page at most the budget a few times, not on every page, and the browser's own
+  reads are not doubled by aborted server reads. The breaker holds only counters and a time.
+
+- **Clock.** The browser replays the load and dates the answers by its own clock. A browser clock ahead of the
+  server's never makes them stale on arrival.
+- **Accepted edges.** See the BFF cookie-auth ADR, addendum 2026-12-10 (M1 lost rotation on abort, M2 stale
+  capabilities after a renewal inside the read).
+
 ## Next step after launch: field data
 
 Pre-launch there is no field data. After launch, collect Core Web Vitals per route with `web-vitals` (RUM), and check them against the CWV thresholds at p75: LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1. Alert on a regression from a ratcheting baseline with hysteresis: LinkedIn escalates at +30% and resolves at +5%. The field is the outcome the lab and byte gates stand in for.

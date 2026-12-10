@@ -18,7 +18,15 @@
  *   browser, started   nothing: a later navigation renders and reads as it always did
  *
  * A read that fails (Go down, 401, 403, 409 scope, a slow answer) is simply not in the cache: the page renders its
- * loading state and the component's query reads it, as before. A load never throws for it.
+ * loading state and the component's query reads it, as before. A load never throws for it, nor for a plan that throws.
+ * The server logs each failure (`[first-screen]`: route id, the query's name, the outcome: timeout, status and problem
+ * code, a contract mismatch; the trace id when there is one; never a body, a header or a query string), so a
+ * systematic failure (a fingerprint regression answering 409 everywhere, a slow Go) shows in the logs and not only as
+ * lost speed. A slow Go turns the reads off for a while (`seed-breaker.ts`: 3 loads in a row out of time, 30 s off,
+ * then one load tries).
+ *
+ * The answers are dated by the clock of the side that hydrates them: the browser replays the load and builds its own
+ * cache from the replay, so a browser clock ahead of the server's never makes them stale on arrival.
  */
 import { browser } from '$app/env';
 import { dehydrate, type DehydratedState, type QueryClient } from '@tanstack/svelte-query';
@@ -27,6 +35,7 @@ import { appStarted } from './app-started.ts';
 import type { LoadTransport } from './client.ts';
 import { nextPageParam, type Page } from './pagination.ts';
 import { createPrefetchClient } from './query-client.ts';
+import { seedBreaker } from './seed-breaker.ts';
 
 /** How long the server waits for the first screen's reads before it renders without them. */
 export const FIRST_SCREEN_BUDGET_MS = 1500;
@@ -102,6 +111,57 @@ interface FirstScreenEvent<D, P> {
 	parent: () => Promise<D>;
 	url: URL;
 	params: P;
+	route: { id: string | null };
+}
+
+/** What the server logs for a read that is not in the first screen: no body, header, id or query string. */
+type SeedFailure =
+	| { outcome: 'timeout' }
+	| { outcome: 'parse'; traceId?: string }
+	| { outcome: 'status'; status: number; code?: string; traceId?: string }
+	| { outcome: 'transport'; error: string };
+
+/** The error's own fields, read by name (an abort's `DOMException` is no `ApiError`). */
+function failureOf(error: unknown): SeedFailure {
+	const e = (error ?? {}) as {
+		name?: unknown;
+		status?: unknown;
+		code?: unknown;
+		traceId?: unknown;
+	};
+	const traceId = typeof e.traceId === 'string' ? { traceId: e.traceId } : {};
+	if (e.name === 'TimeoutError') return { outcome: 'timeout' };
+	if (e.name === 'SchemaError') return { outcome: 'parse', ...traceId };
+	if (typeof e.status === 'number')
+		return {
+			outcome: 'status',
+			status: e.status,
+			...(typeof e.code === 'string' ? { code: e.code } : {}),
+			...traceId
+		};
+	return { outcome: 'transport', error: nameOf(error) };
+}
+
+/** An error's class name, read by name (a plan's error is any code's, never an `ApiError`). */
+function nameOf(error: unknown): string {
+	const name = (error as { name?: unknown } | null)?.name;
+	return typeof name === 'string' ? name : 'unknown';
+}
+
+/** A query's name in the log: its key's root (the feature's word, never an id or a filter). */
+function queryName(queryKey: readonly unknown[]): string {
+	return typeof queryKey[0] === 'string' ? queryKey[0] : 'query';
+}
+
+function logFailedSeeds(client: QueryClient, route: string | null): void {
+	for (const query of client.getQueryCache().getAll()) {
+		if (query.state.status !== 'error') continue;
+		console.warn('[first-screen] read left out', {
+			route,
+			query: queryName(query.queryKey),
+			...failureOf(query.state.error)
+		});
+	}
 }
 
 /**
@@ -117,6 +177,7 @@ export async function loadFirstScreen<
 ): Promise<FirstScreenData> {
 	if (browser && appStarted()) return {};
 	const data = await event.parent();
+	if (!browser && !seedBreaker.allow()) return {};
 	const deadline = browser ? undefined : deadlineSignal(undefined, FIRST_SCREEN_BUDGET_MS);
 	const via: LoadTransport = {
 		fetch: event.fetch,
@@ -124,13 +185,27 @@ export async function loadFirstScreen<
 		signal: deadline?.signal ?? AbortSignal.abort()
 	};
 	const client = createPrefetchClient();
+	let seeds: readonly Seed[] = [];
 	try {
+		seeds = plan({ data, url: event.url, params: event.params, via });
 		// prefetch never rejects: a failed read leaves no query behind (only answered ones are dehydrated)
-		const seeds = plan({ data, url: event.url, params: event.params, via });
 		await Promise.all(seeds.map((seed) => seed.prefetch(client)));
+		if (!browser) logFailedSeeds(client, event.route.id);
 		return { firstScreen: dehydrate(client) };
+	} catch (error) {
+		// a plan is code: one that throws is a bug to see in the logs, never a page that fails
+		if (!browser)
+			console.warn('[first-screen] plan failed', {
+				route: event.route.id,
+				outcome: 'plan',
+				error: nameOf(error)
+			});
+		return {};
 	} finally {
-		deadline?.dispose();
+		if (deadline) {
+			seedBreaker.record(seeds.length === 0 ? 'none' : deadline.timedOut() ? 'timeout' : 'ok');
+			deadline.dispose();
+		}
 		client.clear();
 	}
 }
