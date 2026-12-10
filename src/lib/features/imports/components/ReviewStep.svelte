@@ -2,7 +2,8 @@
 	/**
 	 * Review: every row of the file with Go's verdict (a dry run: nothing is written). A row that needs a fix is edited
 	 * in place (each value is an `EditableCell`) and checked again at once; a row can be left out and put back.
-	 * Approve commits the ready rows, and waits while a check runs (its verdicts may still change what is ready). The
+	 * Approve commits the ready rows (a per-row kind's rows to fix too: Go holds them in the app's Import inbox), and
+	 * waits while a check runs (its verdicts may still change what is ready). The
 	 * table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor the page
 	 * scrolls and the table keeps its own height).
 	 */
@@ -17,6 +18,7 @@
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import {
+		inReviewFilter,
 		ofText,
 		REVIEW_STATUS_LABELS,
 		REVIEW_STATUS_OPTIONS,
@@ -43,10 +45,15 @@
 	// one list for every row's pill; the Result column sorts and reads by its label
 	const statusOptions = [...REVIEW_STATUS_OPTIONS];
 	const rows = $derived(reviewRows(draft, checker.busy));
-	const shown = $derived(filter === null ? rows : rows.filter((row) => row.status === filter));
+	const shown = $derived.by(() => {
+		const keep = filter;
+		return keep === null ? rows : rows.filter((row) => inReviewFilter(row, keep));
+	});
 	const progress = $derived(checker.progress);
 	const checking = $derived(checker.busy && progress.done < progress.total);
-	const ready = $derived(draft.counts.ready);
+	const toSend = $derived(draft.counts.toSend);
+	// a per-row kind sends its rows to fix too: Go holds them in the Import inbox
+	const toInbox = $derived(Boolean(draft.kind.perRow) && draft.counts.fix > 0);
 
 	const columns: DataTableColumn<ReviewRow>[] = $derived([
 		{ id: 'row', header: 'Row', accessor: (row) => row.rowLabel, class: 'w-24 whitespace-nowrap' },
@@ -77,7 +84,7 @@
 			label="Edit {field.label.toLowerCase()}, {row.rowLabel.toLowerCase()}"
 			value={row.values[key] ?? ''}
 			error={row.fieldErrors[key]}
-			disabled={row.status === 'created'}
+			disabled={row.landed}
 			onSave={(value) => edit(row, key, value)}
 		>
 			{#snippet editor({ value, set })}
@@ -102,11 +109,12 @@
 	<div class="stack stack-tight">
 		<StatusPill value={row.status} options={statusOptions} />
 		{#if row.error}<p class="body-sm text-destructive">{row.error}</p>{/if}
+		{#each row.notes as note (note)}<p class="body-sm text-muted-foreground">{note}</p>{/each}
 	</div>
 {/snippet}
 
 {#snippet rowActions(row: ReviewRow)}
-	{#if row.status !== 'created'}
+	{#if !row.landed}
 		{@const excluded = row.status === 'excluded'}
 		<Button
 			variant="ghost"
@@ -140,6 +148,13 @@
 			onChange={(next) => (filter = next === 'ready' || next === 'fix' ? next : null)}
 		/>
 	</div>
+
+	{#if toInbox}
+		<p class="body-sm text-muted-foreground shrink-0">
+			Rows that need a fix go to the Import inbox when you approve: fix them there, or here first.
+			Leave a row out to skip it.
+		</p>
+	{/if}
 
 	{#if checking}
 		<Progress
@@ -176,11 +191,11 @@
 
 	<ActionFooter>
 		<Button variant="ghost" onclick={onCancel}>Cancel import</Button>
-		{#if draft.counts.created === 0}
+		{#if draft.counts.created + draft.counts.held === 0}
 			<Button variant="secondary" onclick={draft.back}>Back</Button>
 		{/if}
-		<Button disabled={checker.busy || ready === 0} onclick={onApprove}>
-			Approve {formatCount(ready)}
+		<Button disabled={checker.busy || toSend === 0} onclick={onApprove}>
+			Approve {formatCount(toSend)}
 		</Button>
 	</ActionFooter>
 </div>

@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest';
+import {
+	doneCards,
+	inReviewFilter,
+	reviewRows,
+	rowErrorText
+} from '#lib/features/imports/view-models.ts';
+import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
+import { fakeKind, perRowKind, type KeyedRow } from './fake-kind.ts';
+
+const ID = '5d9c8a1e-2b3f-4a5b-8c6d-7e8f9a0b1c2d';
+const { kind } = perRowKind();
+
+function draftOf(verdicts: RowVerdict[]) {
+	const rows: DraftRow<KeyedRow>[] = verdicts.map((verdict, index) => ({
+		index,
+		source: [`k${index}`, 'N'],
+		values: { source_key: `k${index}`, name: 'N' },
+		row: { source_key: `k${index}`, name: 'N' },
+		verdict,
+		excluded: false
+	}));
+	return { kind, table: undefined, rows };
+}
+
+describe('Review of a per-row kind', () => {
+	it('says how each row lands, with what Go noted and what the record misses', () => {
+		const rows = reviewRows(
+			draftOf([
+				{ state: 'ready', warnings: [], notes: [{ field: 'name', code: 'too_long' }] },
+				{ state: 'ready', warnings: [], lands: 'incomplete', missing: ['phone', 'name'] },
+				{ state: 'ready', warnings: [], lands: 'already_there' },
+				{ state: 'fix', errors: { '': ['duplicate_in_workbook'] } },
+				{ state: 'held', errors: { name: ['clashes_with'] } },
+				{ state: 'created', id: ID, warnings: [], lands: 'already_there' }
+			]),
+			false
+		);
+		expect(rows.map((row) => row.status)).toEqual([
+			'ready',
+			'incomplete',
+			'already_there',
+			'fix',
+			'held',
+			'already_there'
+		]);
+		expect(rows[0]!.notes).toEqual(['Name was too long and is left empty.']);
+		expect(rows[1]!.notes).toEqual(['Missing: Mobile, Name.']);
+		expect(rows[3]!.error).toBe('This source key is on an earlier row: the first row is imported.');
+		expect(rows[4]!.error).toBe('Name is already used by another record.');
+		expect(rows[4]!.fieldErrors).toEqual({ name: 'Name is already used by another record.' });
+	});
+
+	it('"Ready" keeps every row Go takes; "Needs a fix" the rows to fix', () => {
+		const rows = reviewRows(
+			draftOf([
+				{ state: 'ready', warnings: [] },
+				{ state: 'ready', warnings: [], lands: 'incomplete' },
+				{ state: 'ready', warnings: [], lands: 'already_there' },
+				{ state: 'fix', errors: { name: ['invalid'] } }
+			]),
+			false
+		);
+		expect(rows.filter((row) => inReviewFilter(row, 'ready')).map((r) => r.index)).toEqual([
+			0, 1, 2
+		]);
+		expect(rows.filter((row) => inReviewFilter(row, 'fix')).map((r) => r.index)).toEqual([3]);
+	});
+
+	it('the shared codes of the per-row contract read as sentences', () => {
+		const copy = (field: string, code: string) =>
+			rowErrorText(kind, { state: 'fix', errors: { [field]: [code] } });
+		expect(copy('name', 'waiting_for')).toBe('Name names a record that is not imported yet.');
+		expect(copy('name', 'not_whole')).toBe('Name must be a whole number.');
+		expect(copy('name', 'invalid_characters')).toBe('Name holds a character that cannot be saved.');
+		expect(copy('name', 'parent_dismissed')).toBe(
+			'Name names a record that was dismissed from the Import inbox.'
+		);
+	});
+});
+
+describe('Done cards', () => {
+	const summary = { created: 5, incomplete: 2, alreadyThere: 1, toFix: 3, skipped: 4, failed: 0 };
+
+	it('a strict kind: created, left out, not imported (as the team import always showed)', () => {
+		expect(doneCards(fakeKind().kind, summary)).toEqual([
+			{ key: 'created', label: 'Created', value: 5 },
+			{ key: 'skipped', label: 'Left out', value: 4 },
+			{ key: 'failed', label: 'Not imported', value: 0 }
+		]);
+	});
+
+	it("a per-row kind: the contract's four states", () => {
+		expect(doneCards(kind, summary)).toEqual([
+			{ key: 'created', label: 'Created', value: 5 },
+			{ key: 'incomplete', label: 'Incomplete', value: 2 },
+			{ key: 'alreadyThere', label: 'Already there', value: 1 },
+			{ key: 'toFix', label: 'To fix', value: 3 }
+		]);
+	});
+});

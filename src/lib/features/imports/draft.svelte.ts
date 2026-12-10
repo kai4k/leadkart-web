@@ -9,7 +9,7 @@
  */
 import { suggestColumns } from './columns.ts';
 import { readSpreadsheet } from './read-file.ts';
-import { applyLocalChecks, buildRows, valuesOf, type RowEdits } from './rows.ts';
+import { applyLocalChecks, buildRows, isLanded, valuesOf, type RowEdits } from './rows.ts';
 import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
 import { matchByLabel, matchOf, sourceValues, valueKey, type SourceValue } from './values.ts';
 
@@ -17,11 +17,16 @@ type ImportStep = 'upload' | 'columns' | 'values' | 'review' | 'done';
 
 interface ImportCounts {
 	all: number;
-	/** Judged importable and not left out: what Approve sends. */
+	/** Judged importable and not left out. */
 	ready: number;
 	fix: number;
 	excluded: number;
+	/** Landed by a commit (a record, or a key already there). */
 	created: number;
+	/** Held by a commit in the Import inbox (a per-row kind). */
+	held: number;
+	/** What Approve sends: the ready rows, and for a per-row kind the rows to fix too (Go holds them in the inbox). */
+	toSend: number;
 }
 
 export interface ImportDraft<Row> {
@@ -65,8 +70,8 @@ export interface ImportDraft<Row> {
 	edit(index: number, field: string, value: string): void;
 	exclude(index: number, on: boolean): void;
 	/**
-	 * The checker's and the runner's verdicts, by row index. A created row keeps its verdict; a row left out or flagged
-	 * takes only `created`.
+	 * The checker's and the runner's verdicts, by row index. A landed row keeps its verdict; a row left out or flagged
+	 * takes only a landing (`created`, `held`).
 	 */
 	setVerdicts(verdicts: ReadonlyMap<number, RowVerdict>): void;
 	reset(): void;
@@ -102,13 +107,23 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 	let reading: AbortController | undefined;
 
 	const counts = $derived.by(() => {
-		const c: ImportCounts = { all: rows.length, ready: 0, fix: 0, excluded: 0, created: 0 };
+		const c: ImportCounts = {
+			all: rows.length,
+			ready: 0,
+			fix: 0,
+			excluded: 0,
+			created: 0,
+			held: 0,
+			toSend: 0
+		};
 		for (const row of rows) {
 			if (row.verdict.state === 'created') c.created++;
+			else if (row.verdict.state === 'held') c.held++;
 			else if (row.excluded) c.excluded++;
 			else if (row.verdict.state === 'ready') c.ready++;
 			else if (row.verdict.state === 'fix') c.fix++;
 		}
+		c.toSend = c.ready + (kind.perRow ? c.fix : 0);
 		return c;
 	});
 	// each value set's distinct source values: a pick does not rescan the rows
@@ -213,7 +228,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		get canNext() {
 			if (step === 'upload') return table !== undefined;
 			if (step === 'columns') return columnsDone;
-			if (step === 'review') return counts.ready > 0;
+			if (step === 'review') return counts.toSend > 0;
 			return step === 'values';
 		},
 
@@ -250,7 +265,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		back() {
 			if (step === 'columns') step = 'upload';
 			else if (step === 'values') step = 'columns';
-			else if (step === 'review' && counts.created === 0) {
+			else if (step === 'review' && counts.created + counts.held === 0) {
 				// what was imported fixed the columns and the values: only an import with nothing created goes back
 				step = kind.valueSets.length > 0 ? 'values' : 'columns';
 			} else if (step === 'done') step = 'review';
@@ -262,7 +277,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 
 		edit(index, field, value) {
 			const row = rows[index];
-			if (!row || row.verdict.state === 'created') return;
+			if (!row || isLanded(row.verdict)) return;
 			edits = { ...edits, [index]: { ...edits[index], [field]: value } };
 			const fieldValues = { ...row.values, [field]: value };
 			setChecked(
@@ -276,7 +291,8 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 		},
 
 		exclude(index, on) {
-			if (rows[index]?.excluded !== !on) return;
+			const row = rows[index];
+			if (!row || row.excluded !== !on || isLanded(row.verdict)) return;
 			setChecked(withRow(index, (row) => ({ ...row, excluded: on })));
 		},
 
@@ -284,9 +300,9 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 			if (verdicts.size === 0) return;
 			rows = rows.map((row) => {
 				const verdict = verdicts.get(row.index);
-				// what a commit created stays created; a row left out or flagged keeps its own verdict, whatever Go said
-				if (!verdict || row.verdict.state === 'created') return row;
-				if (verdict.state !== 'created' && (row.excluded || flagged.has(row.index))) return row;
+				// what a commit landed stays landed; a row left out or flagged keeps its own verdict, whatever Go said
+				if (!verdict || isLanded(row.verdict)) return row;
+				if (!isLanded(verdict) && (row.excluded || flagged.has(row.index))) return row;
 				return verdict.state === 'created'
 					? { ...row, verdict, createdId: verdict.id }
 					: { ...row, verdict };

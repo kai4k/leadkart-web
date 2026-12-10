@@ -1,20 +1,39 @@
 <script lang="ts" generics="Row">
 	/**
-	 * Done: the commit, chunk after chunk, then what it did (created, left out, not imported). A stopped import (a chunk
-	 * Go refused or answered with a failure) says at which chunk and why, and goes on only through a re-check; a lost
-	 * connection offers the same chunk again. The rows not imported download as a
-	 * CSV to fix and import again; the page's own links follow.
+	 * Done: the commit, chunk after chunk, then what it did: a strict kind's created, left out and not imported; a per-row
+	 * kind's four states (created, incomplete, already there, to fix), with the Import inbox its rows to fix wait in and
+	 * "Complete your data" for the incomplete records. A stopped import (a chunk Go refused or answered with a failure)
+	 * says at which chunk and why, and goes on only through a re-check; a lost connection offers the same chunk again.
+	 * The rows not imported download as a CSV to fix and import again; the page's own links follow.
 	 */
 	import type { Snippet } from 'svelte';
 	import { describeError } from '#lib/api/errors.ts';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Alert, Button, Progress, StatCard } from '#lib/components/ui/index.ts';
-	import { Ban, UserPlus, XCircle } from '#lib/icons/index.ts';
+	import {
+		AlertCircle,
+		Ban,
+		CircleCheck,
+		Copy,
+		Inbox,
+		UserPlus,
+		XCircle,
+		type LucideIcon
+	} from '#lib/icons/index.ts';
 	import { saveFile } from '#lib/utils/save-file.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { Runner } from '../runner.svelte.ts';
-	import { doneSummary, notImportedCsv, notImportedFileName, stoppedText } from '../view-models.ts';
+	import {
+		COMPLETE_YOUR_DATA,
+		doneCards,
+		doneSummary,
+		notImportedCsv,
+		notImportedFileName,
+		rowsLeftText,
+		stoppedText,
+		type DoneSummary
+	} from '../view-models.ts';
 
 	type Props = {
 		draft: ImportDraft<Row>;
@@ -28,6 +47,12 @@
 	let { draft, runner, afterLinks, onRetry, onRecheck, onCancel, onRestart }: Props = $props();
 
 	const REFUSED = 'A row in it needs a fix.';
+	/** Each card's icon, by the kind's landing (a strict kind's created are people: the team). */
+	const ICONS: Record<'strict' | 'perRow', Partial<Record<keyof DoneSummary, LucideIcon>>> = {
+		strict: { created: UserPlus, skipped: Ban, failed: XCircle },
+		perRow: { created: CircleCheck, incomplete: AlertCircle, alreadyThere: Copy, toFix: Inbox }
+	};
+	const perRow = $derived(draft.kind.perRow);
 
 	// while stopped, only the chunk that stopped the run is not imported: the rows after it go on after the re-check
 	const summary = $derived(
@@ -37,11 +62,10 @@
 	const sending = $derived(runner.state === 'sending');
 	// the chunk being sent, or the one that stopped the run: the chunks before it were imported
 	const chunk = $derived(runner.sent.chunks + 1);
-	const cards = $derived([
-		{ label: 'Created', value: summary.created, icon: UserPlus },
-		{ label: 'Left out', value: summary.skipped, icon: Ban },
-		{ label: 'Not imported', value: summary.failed, icon: XCircle }
-	]);
+	const cards = $derived(doneCards(draft.kind, summary));
+	const icons = $derived(ICONS[perRow ? 'perRow' : 'strict']);
+	// a per-row kind's cards are the four states: the rows left out or never sent are said in a line
+	const rowsLeft = $derived(perRow ? rowsLeftText(summary) : '');
 
 	function download(): void {
 		const csv = new Blob([notImportedCsv(draft)], { type: 'text/csv;charset=utf-8' });
@@ -70,17 +94,32 @@
 			{:else if runner.state === 'offline'}
 				<Alert variant="tray" tone="warning">Connection lost while importing.</Alert>
 			{/if}
-			<div class="grid gap-(--space-fit-sm) sm:grid-cols-3">
-				{#each cards as card (card.label)}
+			<div
+				class={perRow
+					? 'grid gap-(--space-fit-sm) sm:grid-cols-2 lg:grid-cols-4'
+					: 'grid gap-(--space-fit-sm) sm:grid-cols-3'}
+			>
+				{#each cards as card (card.key)}
 					<StatCard
 						label={card.label}
 						value={formatCount(card.value)}
 						timeframe="This import"
-						icon={card.icon}
+						icon={icons[card.key]}
 					/>
 				{/each}
 			</div>
+			{#if rowsLeft}<p class="body-sm text-muted-foreground">{rowsLeft}</p>{/if}
 			{#if runner.state === 'done'}
+				{#if perRow && (summary.toFix > 0 || summary.incomplete > 0)}
+					<div class="flex flex-wrap gap-(--space-fit-sm)">
+						{#if summary.toFix > 0}
+							<Button variant="secondary" href={perRow.inbox}>Open the Import inbox</Button>
+						{/if}
+						{#if summary.incomplete > 0}
+							<Button variant="secondary" href={COMPLETE_YOUR_DATA}>Complete your data</Button>
+						{/if}
+					</div>
+				{/if}
 				{@render afterLinks?.({ importId: draft.importId })}
 			{/if}
 		{/if}

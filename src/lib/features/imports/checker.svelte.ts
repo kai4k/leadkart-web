@@ -5,15 +5,16 @@
  *
  * `recheck(index)` after an edit sends the kind's recheck set (the row and the rows its verdict depends on) with every
  * row still waiting (one whose local flag cleared). Edits made while a call runs join one queued call, and an answer
- * for values edited since it was sent is dropped: the latest edit wins.
+ * for values edited since it was sent is dropped: the latest edit wins. A per-row kind's dry run assumes the source keys
+ * the rows before it land (`assumedKeys`), so a repeat is to fix before the commit says so.
  */
 import type { ImportDraft } from './draft.svelte.ts';
-import { planRequests, requestBody, verdictsOf } from './requests.ts';
-import { createdIndices, recheckIndices } from './rows.ts';
+import { assumedKeys, planRequests, requestBody, verdictsOf } from './requests.ts';
+import { isLanded, landedIndices, recheckIndices } from './rows.ts';
 import type { DraftRow } from './types.ts';
 
 export interface Checker {
-	/** Every row that can be sent and is not created yet. */
+	/** Every row that can be sent and has not landed yet. */
 	checkAll(): Promise<void>;
 	recheck(index: number): void;
 	/**
@@ -39,10 +40,7 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 	let waiting: number[] | undefined;
 
 	const sendable = (row: DraftRow<Row> | undefined): row is DraftRow<Row> =>
-		row !== undefined &&
-		!row.excluded &&
-		row.verdict.state !== 'created' &&
-		!draft.flagged.has(row.index);
+		row !== undefined && !row.excluded && !isLanded(row.verdict) && !draft.flagged.has(row.index);
 
 	/** One call after another: a job starts when the one before it settled. */
 	function enqueue(job: () => Promise<void>): Promise<void> {
@@ -77,11 +75,13 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 			rows: draft.rows
 		};
 		const chunks = planRequests(source, rows);
-		const earlier = createdIndices(draft.rows);
+		const earlier = landedIndices(draft.rows);
 		for (const [n, chunk] of chunks.entries()) {
+			// the verdicts as they are now: the chunks before this one were answered
 			const body = requestBody(source, chunk, earlier, {
 				dryRun: true,
-				last: n === chunks.length - 1
+				last: n === chunks.length - 1,
+				assume: assumedKeys(draft.kind, draft.rows, chunk)
 			});
 			const { results } = await draft.kind.send(body, crypto.randomUUID());
 			if (draft.importId !== source.importId) return;
