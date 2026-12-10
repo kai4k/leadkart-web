@@ -78,7 +78,7 @@
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Medicine">
 		{#snippet nav()}<SectionNav
-				items={stockViews(session.capabilities)}
+				items={stockViews(session.capabilities, session.inTenantContext)}
 				label={STOCK_NAV_LABEL}
 			/>{/snippet}
 

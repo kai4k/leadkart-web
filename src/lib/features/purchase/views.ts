@@ -7,4 +7,5 @@ import { appViews, type Caps } from '#lib/config/nav.ts';
 
 export const PURCHASE_NAV_LABEL = 'Purchase sections';
 
-export const purchaseViews = (caps: Caps) => appViews('purchase', caps);
+export const purchaseViews = (caps: Caps, inTenantContext = false) =>
+	appViews('purchase', caps, inTenantContext);

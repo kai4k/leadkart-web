@@ -10,5 +10,8 @@
 <ImportInboxRoute
 	app="purchase"
 	id={params.id}
-	views={{ items: purchaseViews(session.capabilities), label: PURCHASE_NAV_LABEL }}
+	views={{
+		items: purchaseViews(session.capabilities, session.inTenantContext),
+		label: PURCHASE_NAV_LABEL
+	}}
 />

@@ -136,7 +136,10 @@
 		detailTitle={slips ? 'Deposit slip' : cheques ? 'Cheque' : customers ? 'Customer' : 'Invoice'}
 	>
 		{#snippet nav()}
-			<SectionNav items={paymentViews(session.capabilities)} label={PAYMENTS_NAV_LABEL} />
+			<SectionNav
+				items={paymentViews(session.capabilities, session.inTenantContext)}
+				label={PAYMENTS_NAV_LABEL}
+			/>
 		{/snippet}
 
 		{#snippet list()}

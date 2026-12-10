@@ -23,7 +23,12 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	session: {
 		canAny: (...p: string[]) => p.some((x) => held.set.has(x)),
 		can: (x: string) => held.set.has(x),
-		principal: { membershipId: 'me' }
+		principal: { membershipId: 'me' },
+		// the section nav reads the grants as capabilities (its views for a reader, the Import inbox for an importer)
+		get capabilities() {
+			return { effective_permissions: [...held.set], is_super_user: false };
+		},
+		inTenantContext: false
 	}
 }));
 vi.mock(
@@ -111,6 +116,7 @@ const lastAsked = (list: string) => state.asked.filter((a) => a.list === list).a
 
 describe('the section nav', () => {
 	it('offers Due, Customers, every cheque list and the deposit slips, each as a link of its own', () => {
+		held.set = new Set(['orders.payments.read']);
 		open('due');
 		const hrefs = [
 			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Payments views"] a')
@@ -128,6 +134,15 @@ describe('the section nav', () => {
 			'/payments/returned',
 			'/payments/slips'
 		]);
+	});
+
+	it('ends with the Import inbox for a caller who may import customer accounts', () => {
+		held.set = new Set(['orders.payments.read', 'orders.customers.import']);
+		open('due');
+		const links = [
+			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Payments views"] a')
+		];
+		expect(links.at(-1)?.getAttribute('href')).toBe('/payments/import-inbox');
 	});
 
 	it('names the open section in the page title', () => {

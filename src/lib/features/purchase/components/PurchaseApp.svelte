@@ -162,7 +162,10 @@
 	{:else}
 		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={meta.record}>
 			{#snippet nav()}
-				<SectionNav items={purchaseViews(session.capabilities)} label={PURCHASE_NAV_LABEL} />
+				<SectionNav
+					items={purchaseViews(session.capabilities, session.inTenantContext)}
+					label={PURCHASE_NAV_LABEL}
+				/>
 			{/snippet}
 
 			{#snippet list()}

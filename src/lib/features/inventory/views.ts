@@ -4,7 +4,7 @@
  * the app's own code.
  */
 import { resolve } from '$app/paths';
-import { visibleViews, type Caps } from '#lib/config/nav.ts';
+import { NAV_ROUTES, canSee, visibleViews, type Caps } from '#lib/config/nav.ts';
 
 export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
 
@@ -25,12 +25,20 @@ export const STOCK_VIEWS: ReadonlyArray<{ id: StockView; label: string }> = [
 
 export const STOCK_NAV_LABEL = 'Stock views';
 
-export function stockViews(caps: Caps): Array<{ href: string; label: string }> {
+/**
+ * The views for a caller who may read Stock, then the Import inbox for one who may import medicines (never inside a
+ * company's scope: `inTenantContext`, where the guard refuses it).
+ */
+export function stockViews(
+	caps: Caps,
+	inTenantContext = false
+): Array<{ href: string; label: string }> {
+	const views = canSee(caps, NAV_ROUTES.inventory, inTenantContext) ? STOCK_VIEWS : [];
 	return [
-		...STOCK_VIEWS.map((v) => ({
+		...views.map((v) => ({
 			href: resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: v.id }),
 			label: v.label
 		})),
-		...visibleViews(['stockImportInbox'], caps)
+		...visibleViews(['stockImportInbox'], caps, inTenantContext)
 	];
 }
