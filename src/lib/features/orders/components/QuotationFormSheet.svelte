@@ -86,7 +86,8 @@
 		} catch (e) {
 			if (e instanceof MissingFieldError) refused = e.missing;
 			// longer terms than the customer's standard need `orders.credit.manage`: said on the terms field
-			// and a medicine that misses a field (`items[i].product_id`) is said under the lines, with the line it is on
+			// and a refused line (`items[i]`) is said under the lines; one that misses a field stays a MissingFieldError,
+			// so the note above says it once (`says={saidByNote}`)
 			throw onLines(onField(e, { credit_terms_need_manage: 'credit_terms_days' }), 'items');
 		}
 	}

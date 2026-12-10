@@ -2,6 +2,7 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { DATA_GAPS } from './helpers/completeness-fixtures';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { CATALOG_LOOKUPS, EMPTY_STOCK_PAGE, stockId, stockProduct } from './helpers/stock-fixtures';
 
 /**
@@ -12,6 +13,7 @@ import { CATALOG_LOOKUPS, EMPTY_STOCK_PAGE, stockId, stockProduct } from './help
  *   Page:   the company's gaps, each field some records miss (in Go's order), the rows waiting in an Import inbox;
  *           a line opens the list its number counts (`?missing=`), and Go is asked for exactly those rows
  *   Record: a medicine an import left without an HSN code names the gap and what it blocks, and its edit asks for it
+ *   Fit:    the page's sheet does not scroll the screen from 1280 x 768 up; below, every control is reachable
  */
 
 async function ownerWithGaps(page: Page) {
@@ -109,4 +111,20 @@ test.describe('Complete your data', () => {
 		await gaps.getByRole('button', { name: 'Fill in' }).click();
 		await expect(page.getByRole('textbox', { name: /HSN code/ })).toBeVisible();
 	});
+});
+
+test.describe('Complete your data: screen fit', () => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await ownerWithGaps(page);
+			await page.goto('/home/complete-your-data');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			// every group on the sheet, the inbox last: the sheet scrolls inside itself, never the screen
+			await screen.expectScreen(
+				page,
+				page.getByRole('region', { name: 'Waiting in an Import inbox' })
+			);
+		});
+	}
 });

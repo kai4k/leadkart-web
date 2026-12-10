@@ -4,7 +4,8 @@
  * under the quote's lines.
  */
 import { describe, expect, it } from 'vitest';
-import { ApiError, describeError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, describeError, MissingFieldError, ValidationError } from '#lib/api/errors.ts';
+import { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 import { onField, onLines } from '#lib/api/on-field.ts';
 import {
 	creditLineChoices,
@@ -347,5 +348,27 @@ describe('a medicine that misses a field (missing_field), named under the quote 
 		expect(onLines(plain, 'items')).toBe(plain);
 		const other = new ValidationError({ note: 'too_long' }, 422);
 		expect(onLines(other, 'items')).toBe(other);
+	});
+
+	it('a missing_field refusal on a line stays a MissingFieldError, so its note is the one thing said (N-1)', () => {
+		const missing = {
+			kind: 'product',
+			record_id: '00000000-0000-4000-8000-000000000050',
+			record_name: 'Amoxil 500',
+			field: 'hsn_code',
+			action: 'quoting'
+		};
+		const e = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'missing_field',
+			missing,
+			errors: { 'items[0].product_id': ['missing_field'] }
+		});
+		expect(e).toBeInstanceOf(MissingFieldError);
+		const out = onLines(e, 'items');
+		expect(out).toBeInstanceOf(MissingFieldError);
+		expect(saidByNote(out)).toBe(true);
+		expect((out as MissingFieldError).missing).toEqual(missing);
+		expect((out as MissingFieldError).fields['items.0']).toBe('missing_field');
+		expect((out as MissingFieldError).code).toBe('missing_field');
 	});
 });

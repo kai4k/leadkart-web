@@ -56,7 +56,11 @@ export type FormOpts = {
 	open: () => boolean;
 	/** The caller's own banner line per status (403 / 404 / 409), read when a submit fails. */
 	errorLines?: () => DescribeErrorOptions['status'];
-	/** A refusal the form says itself beside its fields: it sets no banner and no field error. */
+	/**
+	 * A refusal the form says itself beside its fields: it sets no banner and no field error, and focus stays where it
+	 * is. So the form must render it itself (`says={saidByNote}` with a `MissingFieldNote` from the same mutation's
+	 * error, which is the alert); one that passes `says` without rendering the note fails silently.
+	 */
 	says?: (err: unknown) => boolean;
 };
 

@@ -1014,7 +1014,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				},
 				times: 1
 			},
-			// first of all, a medicine an import left without its HSN code (Task 14): the sentence names it
+			// first of all, a medicine an import left without its HSN code (Task 14), named on the line Go points at
+			// (`errors`): the sentence names it, and it is the one thing said (no field line under the lines, no banner)
 			{
 				method: 'POST',
 				path: '/api/v1/orders/quotations',
@@ -1028,7 +1029,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 						record_name: 'Amoxil 500',
 						field: 'hsn_code',
 						action: 'quoting'
-					}
+					},
+					errors: { 'items[0].product_id': ['missing_field'] }
 				},
 				times: 1
 			}
@@ -1061,6 +1063,10 @@ test.describe('Quotations: the one create action, and a revision', () => {
 			'href',
 			`/inventory/${U(50)}`
 		);
+		// the note is the refusal's one message: no field line under the lines, no generic banner beside it
+		const sheet = page.getByRole('dialog');
+		await expect(sheet.getByRole('alert')).toHaveCount(1);
+		await expect(sheet.getByText('A record this needs is missing a field')).toHaveCount(0);
 
 		await page.getByRole('button', { name: 'Create quotation' }).click();
 		await expect(refusal).toContainText('Add a GSTIN to the company profile to quote');
