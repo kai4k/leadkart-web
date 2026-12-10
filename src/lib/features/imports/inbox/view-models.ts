@@ -6,7 +6,9 @@
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { formatDate } from '#lib/utils/format.ts';
-import { ROW_FIELDS } from './row-fields';
+import { fromDateOnly } from '#lib/utils/date-only.ts';
+import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
+import { ROW_FIELDS, fieldChoices, type RowField, type RowInput } from './row-fields';
 import type {
 	InboxKind,
 	InboxPayload,
@@ -222,19 +224,83 @@ export function fieldReasons(row: Pick<InboxRowDto, 'kind' | 'reasons'>): Record
 	return byField;
 }
 
-/** The edit form's values: every editable member of the row as its text ('' when the cell was empty). */
-export function editValues(row: Pick<InboxRowDto, 'kind' | 'payload'>): InboxPayload {
-	const p = row.payload as Record<string, unknown>;
-	return Object.fromEntries(ROW_FIELDS[row.kind].map((f) => [f.member, text(p[f.member])]));
+/** A held cell as its editor starts: its typed value, or empty with the cell kept when it does not read. */
+interface HeldCell {
+	value: string;
+	/** the cell as the workbook had it, when it does not read as its input kind */
+	unread?: string;
 }
 
-/** What a retry sends: the whole row (Go replaces it), its own key kept, the edited cells over it. */
+/** Letters only, lower case: how Go compares a chosen cell ("Opening difference", "opening-difference"). */
+const choiceKey = (s: string): string => s.toLowerCase().replace(/[^\p{L}]/gu, '');
+
+/** How each input kind reads a held cell (a keyed table): `undefined` when the cell is not that kind's. */
+const READ_CELL: Readonly<Record<RowInput, (cell: string, field: RowField) => string | undefined>> =
+	{
+		text: (cell) => cell,
+		whole: (cell) => cell,
+		money: (cell) => cell,
+		month: (cell) => parseExpiryMonth(cell),
+		date: (cell) => (fromDateOnly(cell.trim()) ? cell.trim() : undefined),
+		choice: (cell, field) => fieldChoices(field).find((c) => choiceKey(c) === choiceKey(cell)),
+		yesno: (cell, field) => fieldChoices(field).find((c) => choiceKey(c) === choiceKey(cell))
+	};
+
+function heldCell(field: RowField, payload: Record<string, unknown>): HeldCell {
+	const cell = text(payload[field.member]);
+	if (cell.trim() === '') return { value: '' };
+	const value = READ_CELL[field.input](cell, field);
+	return value === undefined ? { value: '', unread: cell } : { value };
+}
+
+const heldCells = (row: Pick<InboxRowDto, 'kind' | 'payload'>) =>
+	ROW_FIELDS[row.kind].map(
+		(f) => [f, heldCell(f, row.payload as Record<string, unknown>)] as const
+	);
+
+/**
+ * The edit form's values: every editable member as its editor starts. A month reads as Go's `YYYY-MM`, a choice as the
+ * workbook's word; a cell that does not read as its kind starts empty (`unreadCells` keeps it for the hint).
+ */
+export function editValues(row: Pick<InboxRowDto, 'kind' | 'payload'>): InboxPayload {
+	return Object.fromEntries(heldCells(row).map(([f, held]) => [f.member, held.value]));
+}
+
+/** The held cells that did not read as their kind, by member: shown in their field's hint, so nothing Go read is hidden. */
+export function unreadCells(row: Pick<InboxRowDto, 'kind' | 'payload'>): Record<string, string> {
+	return Object.fromEntries(
+		heldCells(row).flatMap(([f, held]) =>
+			held.unread === undefined ? [] : [[f.member, held.unread]]
+		)
+	);
+}
+
+/** How an input kind writes its edited cell back, where Go reads it other than as typed. */
+const WRITE_CELL: Partial<Record<RowInput, (value: string) => string | undefined>> = {
+	month: (value) => parseExpiryMonth(value)
+};
+
+/**
+ * What a retry sends: the whole row (Go replaces it), its own key kept, the edited cells over it, each as Go reads it
+ * (a month typed as printed, `09/2027`, goes as `2027-09`).
+ */
 export function retryPayload(
-	row: Pick<InboxRowDto, 'payload'>,
+	row: Pick<InboxRowDto, 'kind' | 'payload'>,
 	values: InboxPayload
 ): InboxPayload {
 	const kept = Object.entries(row.payload as Record<string, unknown>).filter(
 		(entry): entry is [string, string] => typeof entry[1] === 'string'
 	);
-	return { ...Object.fromEntries(kept), ...values };
+	const edited = ROW_FIELDS[row.kind].flatMap((f) => {
+		const value = values[f.member];
+		if (value === undefined) return [];
+		return [[f.member, WRITE_CELL[f.input]?.(value) ?? value] as const];
+	});
+	return { ...Object.fromEntries(kept), ...values, ...Object.fromEntries(edited) };
+}
+
+/** The reasons the edit sheet lists above its fields: those no field shows (none named, or a member not edited). */
+export function sheetReasons(row: Pick<InboxRowDto, 'kind' | 'reasons'>): InboxReason[] {
+	const edited = new Set(ROW_FIELDS[row.kind].map((f) => f.member));
+	return row.reasons.filter((r) => !r.field || !edited.has(r.field));
 }

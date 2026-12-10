@@ -20,7 +20,6 @@ export const ROW_REFUSED = {
 
 export interface InboxRowActions {
 	readonly retrying: boolean;
-	readonly dismissing: boolean;
 	/** why the last plain Retry failed, null when it did not */
 	readonly failure: string | null;
 	/** the open row the last edit would have repeated (409 `inbox_row_duplicate`) */
@@ -52,9 +51,6 @@ export function createInboxRowActions(): InboxRowActions {
 	return {
 		get retrying() {
 			return retryMutation.isPending;
-		},
-		get dismissing() {
-			return dismissMutation.isPending;
 		},
 		get failure() {
 			return failure;

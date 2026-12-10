@@ -12,6 +12,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { ListPane, StatusChips, StatusListRow } from '#lib/components/data/index.ts';
 	import { EmptyState } from '#lib/components/ui/index.ts';
+	import { APPS } from '#lib/config/nav.ts';
 	import { Inbox } from '#lib/icons/index.ts';
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -31,11 +32,8 @@
 	};
 	let { app, id, views }: Props = $props();
 
-	const TITLES: Readonly<Record<InboxApp, string>> = {
-		purchase: 'Purchase',
-		stock: 'Stock',
-		payments: 'Payments'
-	};
+	// the app's own name, as its dock entry says it
+	const title = $derived(APPS.find((a) => a.key === app)?.label ?? '');
 
 	let status = $state<InboxStatus>('open');
 	const rows = inboxList(
@@ -51,8 +49,8 @@
 	});
 </script>
 
-<svelte:head><title>Import inbox · {TITLES[app]} · LeadKart</title></svelte:head>
-<PageHeader title={TITLES[app]} />
+<svelte:head><title>Import inbox · {title} · LeadKart</title></svelte:head>
+<PageHeader {title} />
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Import row">

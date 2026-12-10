@@ -105,12 +105,11 @@
 
 			<DescriptionList items={rowFacts(row)} />
 
-			{#if row.waiting_children.length > 0 || row.record_id}
+			{@const links = related(row)}
+			{#if links.length > 0}
 				<section class="flex flex-col gap-2" aria-labelledby="import-row-related-{row.id}">
-					<h3 id="import-row-related-{row.id}" class="h6">
-						{row.waiting_children.length > 0 ? 'Rows waiting for this one' : 'Imported as'}
-					</h3>
-					<LinkedRecords label="Related rows" items={related(row)} />
+					<h3 id="import-row-related-{row.id}" class="h6">Related</h3>
+					<LinkedRecords label="Related" items={links} />
 				</section>
 			{/if}
 		</DetailPane>
@@ -130,6 +129,7 @@
 			onOpenChange={editing.onOpenChange}
 			{row}
 			onRetry={(values) => actions.retryEdited(row, values)}
+			twinId={actions.twinId}
 		/>
 		<ReasonConfirmDialog
 			bind:open={dismissing.open}

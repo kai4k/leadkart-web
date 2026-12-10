@@ -4,11 +4,14 @@
  * name they filled in. The source key is never here: a row's key is how the import knows it, and Go refuses to change
  * it (`not_editable`); the kind is the inbox's own.
  *
- * Every value is the text of a cell, as Go parses it (rupees as `1250.50`, whole numbers as `4`, months `2027-03`,
- * dates `2026-04-01`, Yes or No): the form edits the text, so a value Go could not read is still there to correct. The
- * input kind says which keyboard and which hint a field gets (`ROW_INPUTS`), never a branch in a component.
+ * Every value is the text of a cell as Go parses it, and Go's parsers are strict: a date is `YYYY-MM-DD`, a month
+ * `YYYY-MM`, a choice one of the workbook's words, Yes or No. So each input kind has its editor (`ROW_EDITORS`): a date
+ * is picked or typed in the date field (written back as `toDateOnly` writes it), a choice or Yes / No is chosen from the
+ * workbook's own words, a month is typed as printed (`09/2027`) and written back as Go reads it. Free text, rupees
+ * (`1250.50`) and whole numbers stay text: Go's format for them is the plain one a person types. The input kind also
+ * says which keyboard and which hint a text field gets (`ROW_INPUTS`): keyed tables, never a branch in a component.
  */
-import type { z } from 'zod';
+import { z } from 'zod';
 import type {
 	BulkImportBatchRow,
 	BulkImportProductRow
@@ -18,6 +21,7 @@ import type {
 	BulkImportOpeningBillRow
 } from '#lib/api/generated/contract/orders.ts';
 import type { BulkImportSupplierRow } from '#lib/api/generated/contract/purchase.ts';
+import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import type { TextFormat } from '#lib/utils/indian-formats.ts';
 import type { InboxKind } from './schemas';
 
@@ -29,8 +33,8 @@ export interface RowField<Member extends string = string> {
 	/** the workbook column */
 	label: string;
 	input: RowInput;
-	/** the values a choice takes, as the workbook lists them */
-	choices?: string;
+	/** the values a choice takes, as the workbook spells them (Go compares them by their letters only) */
+	choices?: readonly string[];
 	/** a keyboard and tidy-up of its own (GSTIN, PAN, phone, PIN, email) */
 	format?: TextFormat;
 }
@@ -42,11 +46,29 @@ export const ROW_INPUTS: Readonly<
 	text: { inputmode: 'text' },
 	choice: { inputmode: 'text' },
 	whole: { inputmode: 'numeric', hint: 'A whole number, as 4' },
-	yesno: { inputmode: 'text', hint: 'Yes or No' },
+	yesno: { inputmode: 'text' },
 	money: { inputmode: 'decimal', hint: 'Rupees, as 1250.50' },
-	month: { inputmode: 'numeric', hint: 'Year and month, as 2027-03' },
-	date: { inputmode: 'numeric', hint: 'As 2026-04-01' }
+	month: { inputmode: 'numeric', hint: 'As 2027-09, or as printed: 09/2027' },
+	date: { inputmode: 'numeric' }
 };
+
+/** The editor of each input kind. */
+export type RowEditor = 'text' | 'date' | 'select';
+export const ROW_EDITORS: Readonly<Record<RowInput, RowEditor>> = {
+	text: 'text',
+	whole: 'text',
+	money: 'text',
+	month: 'text',
+	date: 'date',
+	choice: 'select',
+	yesno: 'select'
+};
+
+const YES_NO = ['Yes', 'No'] as const;
+
+/** The words a chosen cell takes: a choice's own, Yes or No; none for a typed cell. */
+export const fieldChoices = (field: RowField): readonly string[] =>
+	field.input === 'yesno' ? YES_NO : (field.choices ?? []);
 
 /** The members of a bulk row a person may edit: all but its source key. */
 type Editable<S extends z.ZodType> = Exclude<keyof z.input<S> & string, 'source_key'>;
@@ -57,7 +79,7 @@ const SUPPLIERS: readonly RowField<Editable<typeof BulkImportSupplierRow>>[] = [
 		member: 'kind',
 		label: 'Kind',
 		input: 'choice',
-		choices: 'Manufacturer, Supplier, Packing or Other'
+		choices: ['Manufacturer', 'Supplier', 'Packing', 'Other']
 	},
 	{ member: 'address_1', label: 'Address 1', input: 'text' },
 	{ member: 'address_2', label: 'Address 2', input: 'text' },
@@ -72,7 +94,7 @@ const SUPPLIERS: readonly RowField<Editable<typeof BulkImportSupplierRow>>[] = [
 	{ member: 'phone', label: 'Mobile', input: 'text', format: 'phone' },
 	{ member: 'email', label: 'Email', input: 'text', format: 'email' },
 	{ member: 'payment_terms_days', label: 'Payment terms (days)', input: 'whole' },
-	{ member: 'status', label: 'Status', input: 'choice', choices: 'Active or Inactive' }
+	{ member: 'status', label: 'Status', input: 'choice', choices: ['Active', 'Inactive'] }
 ];
 
 const PRODUCTS: readonly RowField<Editable<typeof BulkImportProductRow>>[] = [
@@ -126,9 +148,9 @@ const CUSTOMER_ACCOUNTS: readonly RowField<Editable<typeof BulkImportCustomerRow
 ];
 
 const OPENING_BILLS: readonly RowField<Editable<typeof BulkImportOpeningBillRow>>[] = [
-	{ member: 'party_kind', label: 'Party kind', input: 'choice', choices: 'Customer or Supplier' },
+	{ member: 'party_kind', label: 'Party kind', input: 'choice', choices: ['Customer', 'Supplier'] },
 	{ member: 'party_key', label: 'Party key', input: 'text' },
-	{ member: 'entry', label: 'Entry', input: 'choice', choices: 'Bill or Opening difference' },
+	{ member: 'entry', label: 'Entry', input: 'choice', choices: ['Bill', 'Opening difference'] },
 	{ member: 'bill_number', label: 'Bill number', input: 'text' },
 	{ member: 'bill_date', label: 'Bill date', input: 'date' },
 	{ member: 'due_date', label: 'Due date', input: 'date' },
@@ -143,3 +165,21 @@ export const ROW_FIELDS: Readonly<Record<InboxKind, readonly RowField[]>> = {
 	customer_accounts: CUSTOMER_ACCOUNTS,
 	opening_bills: OPENING_BILLS
 };
+
+/** How a typed month is checked before it goes (Go reads `YYYY-MM`; a printed `09/2027` is written back so). */
+const MONTH_UNREAD = 'Write the month as 2027-09, or as printed: 09/2027.';
+
+/** A cell's check in the edit form, where its input kind has one (a keyed table); every other cell is any text. */
+const CELL_SCHEMA: Partial<Record<RowInput, z.ZodType<string, string>>> = {
+	month: z
+		.string()
+		.refine((v) => v.trim() === '' || parseExpiryMonth(v) !== undefined, MONTH_UNREAD)
+};
+
+/** The edit form of a kind's row: one string per editable member, checked as its input kind needs. */
+export function rowFormSchema(kind: InboxKind) {
+	const shape: Record<string, z.ZodType<string, string>> = Object.fromEntries(
+		ROW_FIELDS[kind].map((f) => [f.member, CELL_SCHEMA[f.input] ?? z.string()])
+	);
+	return z.object(shape);
+}
