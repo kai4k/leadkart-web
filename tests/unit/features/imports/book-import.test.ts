@@ -18,7 +18,8 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 import { createBookImport } from '#lib/features/imports/book/book-import.svelte.ts';
 import type { RawBook } from '#lib/features/imports/book/raw.ts';
 import { ReadFileError } from '#lib/features/imports/read-file.ts';
-import type { LandedRow } from '#lib/features/imports/workbook/api.ts';
+import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 beforeEach(() => {
 	h.qc = new QueryClient();
@@ -45,11 +46,9 @@ const RAW: RawBook = {
 
 const created = vi.fn((_key: string, body: { rows: Array<Record<string, string>> }) =>
 	Promise.resolve(
-		body.rows.map((row, index): LandedRow => ({
-			index,
-			source_key: row.source_key ?? '',
-			state: 'created'
-		}))
+		body.rows.map((row, index) =>
+			fake(BulkLandedRow, { index, source_key: row.source_key ?? '', state: 'created' })
+		)
 	)
 );
 

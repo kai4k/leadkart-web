@@ -6,7 +6,9 @@
 import { describe, expect, it } from 'vitest';
 import { RESULT_COLUMNS, resultSheets } from '#lib/features/imports/book/result.ts';
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
+import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import type { LandedRow } from '#lib/features/imports/workbook/api.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 const BATCHES: BookSheet = {
 	key: 'batches',
@@ -33,7 +35,8 @@ const BATCHES: BookSheet = {
 const RECORD = '5d9c8a1e-2b3f-4a5b-8c6d-7e8f9a0b1c2d';
 
 const landed = (row: Partial<LandedRow>): LandedRow =>
-	({ index: 0, source_key: '', state: 'created', ...row }) as LandedRow;
+	// every column the result writes is set here: the test reads them all
+	fake(BulkLandedRow, { reasons: [], notes: [], missing_fields: [], id: undefined, ...row });
 
 describe('resultSheets', () => {
 	it("writes each source row with what LeadKart made of it, as the CLI's result workbook does", () => {
