@@ -90,7 +90,7 @@ describe('parseBook', () => {
 						{
 							number: 2,
 							cells: ['S1', '401', '2025-12-31', '', 'ok'],
-							marks: { 1: 'number', 3: { error: '#REF!' } }
+							marks: { 1: 'number', 2: 'date', 3: { error: '#REF!' } }
 						},
 						{
 							number: 3,
@@ -100,6 +100,17 @@ describe('parseBook', () => {
 					]
 				}
 			]
+		});
+	});
+
+	it('marks a TRUE/FALSE cell, whose undo depends on its column', () => {
+		const ws = utils.aoa_to_sheet([
+			['Source key', 'Own brand', 'Name'],
+			['P1', true, 'TRUE']
+		]);
+		const book = parseBook(xlsx({ Products: ws }), ['Products']);
+		expect(book).toMatchObject({
+			sheets: [{ rows: [{ cells: ['P1', 'TRUE', 'TRUE'], marks: { 1: 'bool' } }] }]
 		});
 	});
 

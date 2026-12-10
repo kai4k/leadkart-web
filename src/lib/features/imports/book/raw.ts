@@ -2,9 +2,13 @@
  * What the worker reads out of a whole workbook (`book-file.ts`) and what it writes back (the result workbook): plain
  * data across the worker boundary. The v1 rules are the main thread's (`book.ts`).
  */
+import type { StoredAs } from '../workbook/kind.ts';
 
-/** How a cell was stored, where it matters to a warning: an Excel error value, a formula with no stored value, a number. */
-export type CellMark = { error: string } | 'formula' | 'number';
+/**
+ * How a cell was stored, where it matters: to a warning (an Excel error value, a formula with no stored value, a
+ * number), or to the undo (a date, a TRUE/FALSE: `workbookRow`).
+ */
+export type CellMark = { error: string } | 'formula' | 'number' | StoredAs;
 
 /** One row under a sheet's header: its number in the sheet (the header is row 1), each cell's value, its marks. */
 export interface RawRow {

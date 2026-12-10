@@ -7,7 +7,7 @@
  * values (column B) as stored; each sheet asked for from its first row, the header (row 1, whatever it holds), with the
  * rows under it numbered as Excel shows them. A cell is its value with Excel's formatting undone, and nothing more; the
  * storage a warning names is marked (an error value, a formula with no stored value, a number where a leading zero may
- * have been lost). Which sheets, headers and rows count is the main thread's (`book.ts`).
+ * have been lost), and so is a date or a TRUE/FALSE, whose undo depends on the column (`workbookRow`). Which sheets, headers and rows count is the main thread's (`book.ts`).
  */
 import { read, utils, write, type CellObject, type WorkBook, type WorkSheet } from 'xlsx';
 import { ERROR_VALUES, isDateFormat, startsWith, usedRange, valueOf, ZIP } from '../read-sheet.ts';
@@ -24,7 +24,9 @@ function markOf(cell: CellObject | undefined): CellMark | undefined {
 	if (!cell) return undefined;
 	if (cell.f && stored(cell) === '') return 'formula';
 	if (cell.t === 'e') return { error: cell.w ?? stored(cell) };
-	if (cell.t === 'n' && !(cell.z && isDateFormat(String(cell.z)))) return 'number';
+	if (cell.t === 'n') return cell.z && isDateFormat(String(cell.z)) ? 'date' : 'number';
+	if (cell.t === 'd') return 'date';
+	if (cell.t === 'b') return 'bool';
 	const text = stored(cell);
 	return cell.t === 's' && ERROR_VALUES.has(text.toUpperCase()) ? { error: text } : undefined;
 }

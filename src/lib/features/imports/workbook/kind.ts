@@ -10,7 +10,7 @@
 import { sendLandingChunk } from './api.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from './pages.ts';
 import { TEMPLATES } from '../templates.ts';
-import type { DraftRow, ImportField, ImportKind, ValueSet } from '../types.ts';
+import type { DraftRow, ImportField, ImportKind, ValueMatch, ValueSet } from '../types.ts';
 import {
 	INFO_HEADERS,
 	WORKBOOK_SHEETS,
@@ -37,6 +37,55 @@ const TIDY: Readonly<Record<CellType, (value: string) => string>> = {
 	date: (value) => (value.includes('T') && ISO_DATE.test(value) ? value.slice(0, 10) : value),
 	month: (value) => ISO_DATE.exec(value)?.[1] ?? value
 };
+
+/** How Excel stored a cell where the CLI's undo depends on it: a date, or a TRUE/FALSE (`normalise.go` cell kinds). */
+export type StoredAs = 'date' | 'bool';
+
+const ISO_DATE_TIME = /^(\d{4}-\d{2})-\d{2}T/;
+
+/**
+ * The CLI's undo when how each cell was stored is known (a whole workbook, `book.ts`): a date cell is cut to its month
+ * in a month column and a TRUE/FALSE cell is yes or no in a yes/no column; text keeps what the typist wrote but its
+ * case in a yes/no (`TRUE` is sent `true`, for Go to judge) and an ISO date-time's time. `TIDY` stays the looser undo
+ * of a file whose storage is not known (a CSV, a per-kind upload).
+ */
+const STORED: Readonly<Record<CellType, (value: string, as: StoredAs | undefined) => string>> = {
+	...TIDY,
+	yesno: (value, as) => (as === 'bool' ? (value === 'TRUE' ? 'yes' : 'no') : value.toLowerCase()),
+	date: (value, as) => (as ? value : TIDY.date(value)),
+	month: (value, as) =>
+		as === 'date' ? value.slice(0, 7) : (ISO_DATE_TIME.exec(value)?.[1] ?? value)
+};
+
+/** The row of `values`: each column's value tidied, a choice matched by `match` (none: as written), empty ones left out. */
+function rowOf(
+	columns: readonly SheetColumn[],
+	values: Readonly<Record<string, string>>,
+	tidy: (column: SheetColumn, value: string) => string,
+	match: ValueMatch
+): WorkbookRow {
+	const row: Record<string, string> = {};
+	for (const column of columns) {
+		const value = tidy(column, (values[column.member] ?? '').trim());
+		if (value === '') continue;
+		row[column.member] = column.choices ? (match(column.member, value) ?? value) : value;
+	}
+	return row;
+}
+
+/** A whole workbook's row of sheet `key`: undone as the CLI does, by how each member's cell was `stored`; a choice as written. */
+export function workbookRow(
+	key: WorkbookKindKey,
+	values: Readonly<Record<string, string>>,
+	stored: Readonly<Record<string, StoredAs>>
+): WorkbookRow {
+	return rowOf(
+		WORKBOOK_SHEETS[key].columns,
+		values,
+		(column, value) => STORED[column.type](value, stored[column.member]),
+		() => undefined
+	);
+}
 
 const fieldOf = (column: SheetColumn): ImportField => ({
 	key: column.member,
@@ -105,15 +154,8 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 			return at;
 		},
 
-		toRow(values, match) {
-			const row: Record<string, string> = {};
-			for (const column of columns) {
-				const value = TIDY[column.type]((values[column.member] ?? '').trim());
-				if (value === '') continue;
-				row[column.member] = column.choices ? (match(column.member, value) ?? value) : value;
-			}
-			return row;
-		},
+		toRow: (values, match) =>
+			rowOf(columns, values, (column, value) => TIDY[column.type](value), match),
 
 		order: (rows) => ({ order: rows.map((row) => row.index), groupOf: () => undefined }),
 		context: (row) => row.row,

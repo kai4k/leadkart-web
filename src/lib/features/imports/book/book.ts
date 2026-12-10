@@ -12,7 +12,7 @@
  *   as a number) or looks wrong (a choice outside its list: Go decides). A row is a row when it has a member value.
  * - A sheet the person may not import is read (the result workbook lists it) and not sent.
  */
-import { workbookImportKind, type WorkbookRow } from '../workbook/kind.ts';
+import { workbookRow, type StoredAs, type WorkbookRow } from '../workbook/kind.ts';
 import {
 	INFO_HEADERS,
 	LINK_ORDER,
@@ -96,7 +96,6 @@ function cellWarning(column: SheetColumn, value: string, mark: CellMark | undefi
 /** One v1 sheet: its headers by the rules, then its rows. */
 function sheetOf(key: WorkbookKindKey, raw: RawSheet, denied: boolean): BookSheet {
 	const sheet = WORKBOOK_SHEETS[key];
-	const kind = workbookImportKind(key);
 	const byHeader = new Map(sheet.columns.map((column) => [column.header, column]));
 	const known = (name: string) =>
 		byHeader.has(name) || (INFO_HEADERS as readonly string[]).includes(name);
@@ -129,16 +128,19 @@ function sheetOf(key: WorkbookKindKey, raw: RawSheet, denied: boolean): BookShee
 
 	const rowOf = ({ number, cells, marks }: RawRow): BookRow => {
 		const values: Record<string, string> = {};
+		const stored: Record<string, StoredAs> = {};
 		const rowWarnings: string[] = [];
 		names.forEach((name, i) => {
 			const column = name === undefined ? undefined : byHeader.get(name);
 			if (!column) return;
 			values[column.member] = cells[i] ?? '';
+			const mark = marks?.[i];
+			if (mark === 'date' || mark === 'bool') stored[column.member] = mark;
 			const warning = cellWarning(column, (cells[i] ?? '').trim(), marks?.[i]);
 			if (warning) rowWarnings.push(`${raw.name}!${columnName(i)}${number}: ${warning}`);
 		});
 		// Go parses every value: a choice is sent as written
-		const row = kind.toRow(values, () => undefined);
+		const row = workbookRow(key, values, stored);
 		const byName: Record<string, string> = {};
 		names.forEach((name, i) => {
 			if (name === undefined) return;

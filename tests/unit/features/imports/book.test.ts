@@ -129,6 +129,36 @@ describe('readBook', () => {
 		);
 	});
 
+	it('a month or a yes/no is undone only as Excel stored it: text is sent as typed, as the CLI sends it', () => {
+		const book = readBook(
+			bookOf([
+				sheet(
+					'Batches',
+					['Source key', 'Product key', 'Batch number', 'Expiry (YYYY-MM)'],
+					[
+						{ number: 2, cells: ['B1', 'P1', 'X1', '2027-03-15'], marks: { 3: 'date' } },
+						{ number: 3, cells: ['B2', 'P1', 'X2', '2027-03-15'] },
+						{ number: 4, cells: ['B3', 'P1', 'X3', '2027-03-15T10:00:00'] }
+					]
+				),
+				sheet(
+					'Products',
+					['Source key', 'Name', 'Own brand'],
+					[
+						{ number: 2, cells: ['P1', 'A', 'FALSE'], marks: { 2: 'bool' } },
+						{ number: 3, cells: ['P2', 'B', 'TRUE'] },
+						{ number: 4, cells: ['P3', 'C', 'Yes'] }
+					]
+				)
+			]),
+			all
+		);
+		if (!('sheets' in book)) throw new Error('refused');
+		const [products, batches] = book.sheets;
+		expect(batches!.rows.map((r) => r.row.expiry)).toEqual(['2027-03', '2027-03-15', '2027-03']);
+		expect(products!.rows.map((r) => r.row.own_brand)).toEqual(['no', 'true', 'yes']);
+	});
+
 	it("undoes a typist's formatting and warns where a value may have been lost", () => {
 		const book = readBook(
 			bookOf([
@@ -144,7 +174,7 @@ describe('readBook', () => {
 						{
 							number: 2,
 							cells: ['P1', 'Paracetamol', '3004', '₹1,250.50', 'TRUE'],
-							marks: { 2: 'number', 3: { error: '#REF!' } }
+							marks: { 2: 'number', 3: { error: '#REF!' }, 4: 'bool' }
 						}
 					]
 				)
