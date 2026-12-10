@@ -128,6 +128,6 @@ describe('ImportWizard, a per-row kind', () => {
 		expect(card('Created')).toBeDefined();
 		expect(text()).toContain('Already there');
 		expect(link('Open the Import inbox')?.getAttribute('href')).toBe('/people/import-inbox');
-		expect(link('Complete your data')?.getAttribute('href')).toBe('/home/complete-your-data');
+		expect(link('Complete your data')?.getAttribute('href')).toBe('/people/complete-your-data');
 	});
 });

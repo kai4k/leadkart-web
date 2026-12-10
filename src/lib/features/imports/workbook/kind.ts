@@ -8,6 +8,7 @@
  * every row by its source key, so a repeat of an earlier key is Go's to flag (`duplicate_in_workbook`).
  */
 import { sendLandingChunk } from './api.ts';
+import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from './pages.ts';
 import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueSet } from '../types.ts';
 import {
@@ -122,7 +123,8 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 		send: (body, commandId) => sendLandingChunk(sheet.path, body, commandId),
 		perRow: {
 			keyOf: (row) => row.source_key ?? '',
-			inbox: sheet.inbox,
+			inbox: WORKBOOK_PAGES[key].inbox,
+			completeYourData: COMPLETE_YOUR_DATA,
 			labels: sheet.labels
 		}
 	};

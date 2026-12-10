@@ -39,8 +39,6 @@ export interface WorkbookSheet {
 	title: string;
 	noun: string;
 	path: LandingPath;
-	/** The owning app's Import inbox, where Go holds the rows still to fix. */
-	inbox: string;
 	columns: readonly SheetColumn[];
 	/** Go's names for fields no column carries (a note's or a gap's), as the person reads them. */
 	labels: Readonly<Record<string, string>>;
@@ -102,7 +100,6 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		title: 'suppliers',
 		noun: 'supplier',
 		path: '/v1/purchase/suppliers/bulk',
-		inbox: '/purchase/import-inbox',
 		columns: [
 			/*#__PURE__*/ sourceKey('Supplier code', 'Party code', 'Code'),
 			{
@@ -188,7 +185,6 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		title: 'medicines',
 		noun: 'medicine',
 		path: '/v1/inventory/products/bulk',
-		inbox: '/inventory/import-inbox',
 		columns: [
 			/*#__PURE__*/ sourceKey('Item code', 'Product code', 'Code'),
 			{
@@ -275,7 +271,6 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		title: 'batches',
 		noun: 'batch',
 		path: '/v1/inventory/batches/bulk',
-		inbox: '/inventory/import-inbox',
 		columns: [
 			/*#__PURE__*/ sourceKey('Batch code'),
 			{
@@ -355,7 +350,6 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		title: 'customers',
 		noun: 'customer',
 		path: '/v1/orders/customer-accounts/bulk',
-		inbox: '/payments/import-inbox',
 		columns: [
 			/*#__PURE__*/ sourceKey('Customer code', 'Party code', 'Code'),
 			{
@@ -440,7 +434,6 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		title: 'open bills',
 		noun: 'open bill',
 		path: '/v1/orders/opening-bills/bulk',
-		inbox: '/payments/import-inbox',
 		columns: [
 			/*#__PURE__*/ sourceKey('Bill code'),
 			{

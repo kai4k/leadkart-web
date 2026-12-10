@@ -170,6 +170,7 @@ export function perRowKind(overrides: Partial<ImportKind<KeyedRow>> = {}) {
 		perRow: {
 			keyOf: (row) => row.source_key,
 			inbox: '/people/import-inbox',
+			completeYourData: '/people/complete-your-data',
 			labels: { phone: 'Mobile' }
 		},
 		...overrides

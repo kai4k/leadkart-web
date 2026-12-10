@@ -17,6 +17,7 @@ import { BulkImportSupplierRow } from '#lib/api/generated/contract/schema/BulkIm
 import { sendLandingChunk } from '#lib/features/imports/workbook/api.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
 import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '#lib/features/imports/workbook/pages.ts';
 import {
 	INFO_HEADERS,
 	LINK_ORDER,
@@ -141,7 +142,8 @@ describe('workbookImportKind', () => {
 		}
 		expect(kind.template.headers).toEqual(sheetHeaders(sheet));
 		expect(kind.cells).toBe('values');
-		expect(kind.perRow?.inbox).toBe(sheet.inbox);
+		expect(kind.perRow?.inbox).toBe(WORKBOOK_PAGES[key].inbox);
+		expect(kind.perRow?.completeYourData).toBe(COMPLETE_YOUR_DATA);
 		expect(kind.perRow?.labels).toEqual(sheet.labels);
 		expect(kind.perRow?.keyOf({ source_key: 'K1', name: 'x' })).toBe('K1');
 	});

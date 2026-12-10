@@ -213,13 +213,15 @@ export interface ImportKind<Row> {
 	send(body: BulkImportBody<Row>, commandId: string): Promise<ChunkAnswer>;
 	/**
 	 * A kind that lands row by row (Go's `LandsPerRow`: the workbook kinds). A commit never refuses its chunk: every row
-	 * Review sends lands, rows still to fix included (Go holds them in the app's Import inbox, `inbox`). `keyOf` is a
+	 * Review sends lands, rows still to fix included (Go holds them in the app's Import inbox, `inbox`; a record that
+	 * landed incomplete is finished in `completeYourData`). `keyOf` is a
 	 * row's source key (a dry run assumes the keys earlier chunks landed); `labels` name the fields Go's notes and gaps
 	 * call by a name no field has (`gst_rate` for the GST % column). None: a strict kind, all or nothing per chunk.
 	 */
 	perRow?: {
 		keyOf(row: Row): string;
 		inbox: string;
+		completeYourData: string;
 		labels: Readonly<Record<string, string>>;
 	};
 }

@@ -312,12 +312,6 @@ export function doneSummary<Row>(draft: DraftView<Row>, refused?: readonly numbe
 	return summary;
 }
 
-/**
- * "Complete your data" (Home): where every incomplete record is listed. A plain path until its route exists (Task 14
- * builds it); then `resolve()`.
- */
-export const COMPLETE_YOUR_DATA = '/home/complete-your-data';
-
 /** The rows a per-row kind's cards leave out: "3 rows left out · 2 rows not imported"; empty when none. */
 export function rowsLeftText(summary: Pick<DoneSummary, 'skipped' | 'failed'>): string {
 	return [

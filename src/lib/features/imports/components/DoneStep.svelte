@@ -25,7 +25,6 @@
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { Runner } from '../runner.svelte.ts';
 	import {
-		COMPLETE_YOUR_DATA,
 		doneCards,
 		doneSummary,
 		notImportedCsv,
@@ -116,7 +115,7 @@
 							<Button variant="secondary" href={perRow.inbox}>Open the Import inbox</Button>
 						{/if}
 						{#if summary.incomplete > 0}
-							<Button variant="secondary" href={COMPLETE_YOUR_DATA}>Complete your data</Button>
+							<Button variant="secondary" href={perRow.completeYourData}>Complete your data</Button>
 						{/if}
 					</div>
 				{/if}
