@@ -196,6 +196,22 @@ describe('ImportWizard', () => {
 		expect(text()).toContain('Row 2');
 	});
 
+	it('Columns asks which of two same-named columns is the field, and says why', async () => {
+		const { kind } = fakeKind();
+		render(kind);
+		await pick({
+			sheet: 'Sheet1',
+			headers: ['Full name', 'Full name (2)'],
+			rows: [['Asha', 'Asha Verma']],
+			rowNumbers: [2]
+		});
+		const name = await selectLabelled('Name');
+		expect(name.value).toBe('');
+		expect(text()).toContain('Full name appears twice: choose its column');
+		const said = document.getElementById(name.getAttribute('aria-describedby')!.split(' ')[0]!);
+		expect(said?.textContent).toBe('Full name appears twice: choose its column');
+	});
+
 	it('Approve is disabled until at least one row is ready, and names the count', async () => {
 		const { kind, send } = fakeKind();
 		const answer = deferred<ReturnType<typeof judge>>();
