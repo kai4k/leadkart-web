@@ -7,7 +7,7 @@
  * by row (`perRow`): Go judges each row (four states), holds a row still to fix in the app's Import inbox, and keys
  * every row by its source key, so a repeat of an earlier key is Go's to flag (`duplicate_in_workbook`).
  */
-import { sendLandingChunk } from '../api.ts';
+import { sendLandingChunk } from './api.ts';
 import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueSet } from '../types.ts';
 import {

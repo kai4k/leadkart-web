@@ -9,7 +9,7 @@
  * `required` follows Go only: what Go refuses a row without (the source key, the sheet's name column, a batch's product
  * key, an opening bill's party, date and open amount). Nothing is required because a source lacks it.
  */
-import type { LandingPath } from '../api.ts';
+import type { LandingPath } from './api.ts';
 
 /** How a cell is read (Go's `workbook.Type`): Go parses every value; the web only undoes Excel's formatting. */
 export type CellType = 'text' | 'money' | 'whole' | 'date' | 'month' | 'yesno' | 'choice';

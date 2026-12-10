@@ -7,14 +7,14 @@ import { spawnSync } from 'node:child_process';
 import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-vi.mock('#lib/features/imports/api.ts', () => ({ sendLandingChunk: vi.fn() }));
+vi.mock('#lib/features/imports/workbook/api.ts', () => ({ sendLandingChunk: vi.fn() }));
 import SOURCE from '#lib/api/generated/SOURCE.json';
 import { BulkImportBatchRow } from '#lib/api/generated/contract/schema/BulkImportBatchRow.ts';
 import { BulkImportCustomerRow } from '#lib/api/generated/contract/schema/BulkImportCustomerRow.ts';
 import { BulkImportOpeningBillRow } from '#lib/api/generated/contract/schema/BulkImportOpeningBillRow.ts';
 import { BulkImportProductRow } from '#lib/api/generated/contract/schema/BulkImportProductRow.ts';
 import { BulkImportSupplierRow } from '#lib/api/generated/contract/schema/BulkImportSupplierRow.ts';
-import { sendLandingChunk } from '#lib/features/imports/api.ts';
+import { sendLandingChunk } from '#lib/features/imports/workbook/api.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
 import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import {

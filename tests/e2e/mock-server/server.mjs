@@ -23,7 +23,7 @@
 import http from 'node:http';
 import { URL } from 'node:url';
 
-/** @type {Array<{method:string,path:string,query?:Record<string,string>,status:number,body?:unknown,headers?:Record<string,string>,times?:number,used?:number}>} */
+/** @type {Array<{method:string,path:string,query?:Record<string,string>,status:number,body?:unknown,headers?:Record<string,string>,times?:number,echo?:string[],used?:number}>} */
 const fixtures = [];
 /** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,'x-command-id':string|null,at:number}>} */
 const calls = [];
@@ -181,8 +181,28 @@ const server = http.createServer(async (req, res) => {
 	fixture.used = (fixture.used ?? 0) + 1;
 	const headers = { 'content-type': 'application/json', ...(fixture.headers ?? {}) };
 	res.writeHead(fixture.status, headers);
-	res.end(fixture.body !== undefined ? JSON.stringify(fixture.body) : '');
+	res.end(fixture.body !== undefined ? JSON.stringify(answerOf(fixture, body)) : '');
 });
+
+/**
+ * The fixture's body, with each `echo` member taken from the request's JSON body (Go answering with what the caller
+ * named, as a bulk chunk's `import_id`); a member the request lacks keeps the fixture's value.
+ * @param {{body?: unknown, echo?: string[]}} fixture
+ * @param {string} requestBody
+ */
+function answerOf(fixture, requestBody) {
+	if (!fixture.echo?.length || typeof fixture.body !== 'object' || fixture.body === null)
+		return fixture.body;
+	let sent;
+	try {
+		sent = JSON.parse(requestBody);
+	} catch {
+		return fixture.body;
+	}
+	const out = { .../** @type {Record<string, unknown>} */ (fixture.body) };
+	for (const member of fixture.echo) if (sent && member in sent) out[member] = sent[member];
+	return out;
+}
 
 const port = Number(process.env.MOCK_PORT);
 if (!Number.isInteger(port) || port <= 0)

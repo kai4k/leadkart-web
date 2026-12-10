@@ -51,6 +51,8 @@ const answer = (path: string, results: unknown[]): MockFixture => ({
 	path,
 	status: 200,
 	headers: { 'cache-control': 'no-store' },
+	// Go answers with the import the chunk names
+	echo: ['import_id'],
 	body: { import_id: '00000000-0000-4000-8000-00000000f001', results }
 });
 

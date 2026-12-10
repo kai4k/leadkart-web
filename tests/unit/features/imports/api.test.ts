@@ -1,14 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ImportLogEntry } from '#lib/api/generated/contract/imports.ts';
-import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import { NotFoundError } from '#lib/api/errors.ts';
-import {
-	getImport,
-	listImportsPage,
-	sendChunk,
-	sendLandingChunk
-} from '#lib/features/imports/api.ts';
+import { getImport, listImportsPage, sendChunk } from '#lib/features/imports/api.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -132,97 +126,5 @@ describe('imports gateway: one chunk', () => {
 	it('refuses an answer that is not the contract', async () => {
 		answer({ results: [{ index: -1, ok: 'yes' }] });
 		await expect(sendChunk('/v1/users/bulk', BODY, COMMAND_ID)).rejects.toThrow();
-	});
-});
-
-describe('imports gateway: one chunk of a per-row kind', () => {
-	const COMMAND_ID = '0f8a3c4e-5b6d-4e7f-8a9b-1c2d3e4f5a6b';
-	const BODY = {
-		dry_run: true,
-		import_id: IMPORT_ID,
-		file_name: 'suppliers.xlsx',
-		last_chunk: true,
-		assume_keys: { suppliers: ['S1'] },
-		rows: [{ source_key: 'S1', name: 'Asha Pharma' }]
-	};
-	const RECORD = '5d9c8a1e-2b3f-4a5b-8c6d-7e8f9a0b1c2d';
-
-	it("posts the body with X-Command-Id to the kind's route", async () => {
-		const fetchMock = answer({ import_id: IMPORT_ID, results: [] });
-		await sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID);
-		const [url, init] = fetchMock.mock.calls[0]!;
-		expect(new URL(String(url), 'http://x').pathname).toBe('/api/v1/purchase/suppliers/bulk');
-		expect(new Headers((init as RequestInit).headers).get('X-Command-Id')).toBe(COMMAND_ID);
-		expect(JSON.parse(String((init as RequestInit).body))).toEqual(BODY);
-	});
-
-	it('answers every state as one row shape: reasons by field (the row itself under ""), notes, the missing fields', async () => {
-		answer({
-			import_id: IMPORT_ID,
-			results: [
-				fake(BulkLandedRow, {
-					index: 0,
-					state: 'incomplete',
-					id: RECORD,
-					missing_fields: [{ field: 'drug_licence', blocks: ['receiving_goods'] }],
-					notes: [{ field: 'gstin', code: 'invalid', original: '27ABC' }],
-					reasons: undefined
-				}),
-				fake(BulkLandedRow, {
-					index: 1,
-					state: 'to_fix',
-					id: undefined,
-					reasons: [
-						{ code: 'required', field: 'name' },
-						{ code: 'too_long', field: 'name' },
-						{ code: 'duplicate_in_workbook', ref: { kind: 'suppliers', source_key: 'S1' } }
-					],
-					notes: undefined,
-					missing_fields: undefined
-				}),
-				fake(BulkLandedRow, {
-					index: 2,
-					state: 'already_there',
-					id: RECORD,
-					reasons: undefined,
-					notes: undefined,
-					missing_fields: undefined
-				})
-			]
-		});
-		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
-		).resolves.toEqual({
-			refused: false,
-			results: [
-				{
-					index: 0,
-					state: 'incomplete',
-					id: RECORD,
-					notes: [{ field: 'gstin', code: 'invalid', original: '27ABC' }],
-					missing: ['drug_licence']
-				},
-				{
-					index: 1,
-					state: 'to_fix',
-					errors: { name: ['required', 'too_long'], '': ['duplicate_in_workbook'] }
-				},
-				{ index: 2, state: 'already_there', id: RECORD }
-			]
-		});
-	});
-
-	it('a per-row commit is never refused: any failure stays an error', async () => {
-		answer({ type: 'about:blank', status: 409, error: 'import_conflict' }, 409);
-		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
-		).rejects.toMatchObject({ code: 'import_conflict' });
-	});
-
-	it('refuses an answer that is not the contract', async () => {
-		answer({ import_id: IMPORT_ID, results: [{ index: 0, source_key: 'S1', state: 'maybe' }] });
-		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
-		).rejects.toThrow();
 	});
 });

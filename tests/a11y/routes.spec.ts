@@ -607,6 +607,7 @@ function defineRoutes() {
 					path: '/api/v1/inventory/batches/bulk',
 					status: 200,
 					headers: { 'cache-control': 'no-store' },
+					echo: ['import_id'],
 					body: {
 						import_id: '00000000-0000-4000-8000-00000000f001',
 						results: states.map((state, index) =>

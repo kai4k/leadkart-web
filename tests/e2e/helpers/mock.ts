@@ -31,6 +31,11 @@ export interface MockFixture {
 	headers?: Record<string, string>;
 	/** Serve this fixture for its first N hits only, then fall back to the previous one. */
 	times?: number;
+	/**
+	 * Top-level members of the answer taken from the request's JSON body (Go answering with what the caller named: a bulk
+	 * chunk's `import_id`). `body` still holds a contract-valid value for each, for the contract guard.
+	 */
+	echo?: string[];
 }
 
 export async function resetMock(): Promise<void> {
