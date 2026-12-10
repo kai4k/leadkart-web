@@ -31,6 +31,8 @@ export type FormSurfaceProps<S extends AnyObjectSchema, R = void> = {
 	validateOn?: 'submit' | 'blur';
 	/** The form's own banner line per status (403 / 404 / 409), for a failure that is not a field error. */
 	errorLines?: DescribeErrorOptions['status'];
+	/** A refusal the form says itself beside its fields (a `MissingFieldNote`): no banner and no field line for it. */
+	says?: (err: unknown) => boolean;
 	fields: Snippet<[Form<S>]>;
 	/** The `<form id>`: the submit button lives in the footer and points at it with `form=`. */
 	formId: string;
@@ -59,6 +61,7 @@ type Source<S extends AnyObjectSchema, R> = Pick<
 	| 'closeOnSuccess'
 	| 'validateOn'
 	| 'errorLines'
+	| 'says'
 >;
 
 export interface FormSurface<S extends AnyObjectSchema, R = void> {
@@ -96,7 +99,8 @@ export function createFormSurface<S extends AnyObjectSchema, R = void>(
 		{
 			open: () => source().open,
 			validateOn: first.validateOn,
-			errorLines: () => source().errorLines
+			errorLines: () => source().errorLines,
+			says: (err) => source().says?.(err) === true
 		}
 	);
 

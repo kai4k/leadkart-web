@@ -6,9 +6,10 @@
  * The web decides only what to OFFER (a status, the movements a batch may take); Go decides every write and answers
  * 409 (`insufficient_stock`, `batch_expired`) when the screen was stale.
  */
+import { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
-import { formatCount, formatMoney } from '#lib/utils/format.ts';
+import { formatBps, formatCount, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
@@ -18,6 +19,8 @@ import type {
 	Batch,
 	CreateProductBody,
 	CreateProductForm,
+	FillBatchBody,
+	FillBatchForm,
 	ListProductsParams,
 	LogMovementBody,
 	LogMovementForm,
@@ -26,7 +29,8 @@ import type {
 	MovementType,
 	Product,
 	UpdateProductBody,
-	UpdateProductForm
+	UpdateProductForm,
+	ProductMissingFilter
 } from './schemas';
 
 // ── Views and the list query ────────────────────────────────────────
@@ -82,7 +86,27 @@ export const STOCK_NO_MATCH = {
 export type ProductUrlFilters = {
 	category?: string;
 	dosage_form?: string;
+	/** a gap an import left (a "Complete your data" line opens the list on it) */
+	missing?: string;
 };
+
+/** The gaps the products list filters on, with the words of each ("No HSN", "A batch with no MRP"). */
+export const PRODUCT_MISSING_FILTERS: ReadonlyArray<{
+	value: ProductMissingFilter;
+	label: string;
+}> = [
+	...Object.entries(PRODUCT_WORDS).map(([field, w]) => ({
+		value: field as ProductMissingFilter,
+		label: `No ${w.name}`
+	})),
+	...Object.entries(BATCH_WORDS).map(([field, w]) => ({
+		value: `batch.${field}` as ProductMissingFilter,
+		label: `A batch with no ${w.name}`
+	}))
+];
+/** A gap the products list filters on (Go refuses any other). */
+export const isProductMissingFilter = (value: string): value is ProductMissingFilter =>
+	PRODUCT_MISSING_FILTERS.some((m) => m.value === value);
 
 /** A text Go reads: no NUL (Go's 400 `invalid_query`) and no longer than the field it filters on. */
 export const goText =
@@ -112,6 +136,7 @@ export function productListParams(
 	if (search) params.search = search;
 	if (category) params.category = category;
 	if (dosageForm) params.dosage_form = dosageForm;
+	if (filters.missing && isProductMissingFilter(filters.missing)) params.missing = filters.missing;
 	return params;
 }
 
@@ -169,11 +194,53 @@ export function productRow(p: Product, now: Date, view?: StockView): ProductRowV
 	return {
 		id: p.id,
 		title: p.name,
-		sub: [p.sku, p.dosage_form, p.pack_size].join(' · '),
+		sub: productMeta(p),
 		onHand: formatCount(p.stock_on_hand),
 		statusLabel: status.label,
 		statusVariant: status.variant
 	};
+}
+
+/** The medicine's one meta line: SKU, dosage form and pack, leaving out what an import left missing. */
+export const productMeta = (p: Product): string =>
+	[p.sku, p.dosage_form, p.pack_size].filter(Boolean).join(' · ');
+
+export interface ProductFact {
+	label: string;
+	value: string | null;
+	mono?: boolean;
+	span?: 2;
+	multiline?: boolean;
+}
+
+/**
+ * What is fixed about a medicine, for its detail pane. The fields an import may leave missing (HSN, GST rate) are
+ * always listed, with no value when missing (drawn "—", never blank); an optional fact nobody gave is left out.
+ */
+export function productFacts(p: Product): ProductFact[] {
+	const always: ProductFact[] = [
+		{ label: 'HSN code', value: p.hsn_code, mono: true },
+		{
+			label: 'GST rate',
+			value: p.gst_rate_label ?? (p.gst_rate_bps === null ? null : formatBps(p.gst_rate_bps))
+		}
+	];
+	const optional: ProductFact[] = [
+		{ label: 'Category', value: p.product_category },
+		{ label: 'Drug schedule', value: p.drug_schedule_label ?? null },
+		{ label: 'Manufacturer', value: p.manufacturer ?? null },
+		{ label: 'Generic name', value: p.generic_name ?? null },
+		{ label: 'Composition', value: p.composition ?? null, span: 2, multiline: true },
+		{ label: 'Storage', value: p.storage_condition ?? null, span: 2 },
+		{
+			label: 'Sale rate per pack',
+			value: p.default_sale_rate_paise > 0 ? formatMoney(p.default_sale_rate_paise) : null
+		},
+		{ label: 'Reorder level', value: p.reorder_level > 0 ? String(p.reorder_level) : null },
+		{ label: 'Expiry alert', value: `${p.expiry_alert_threshold_days} days before` },
+		{ label: 'Earliest expiry', value: p.earliest_expiry ? formatDate(p.earliest_expiry) : null }
+	];
+	return [...always, ...optional.filter((f) => f.value)];
 }
 
 export interface StockFigure {
@@ -339,7 +406,11 @@ export function createProductBody(v: CreateProductForm): CreateProductBody {
 		...(v.drug_schedule && { drug_schedule: v.drug_schedule }),
 		...(v.product_category && { product_category: v.product_category }),
 		reorder_level: v.reorder_level,
-		expiry_alert_threshold_days: v.expiry_alert_threshold_days
+		expiry_alert_threshold_days: v.expiry_alert_threshold_days,
+		// fill-only: what an import left missing is sent once filled; a blank one is not sent (Go never clears it)
+		...(v.dosage_form && { dosage_form: v.dosage_form }),
+		...(v.pack_size && { pack_size: v.pack_size }),
+		...(v.hsn_code && { hsn_code: v.hsn_code })
 	};
 }
 
@@ -361,7 +432,11 @@ export function updateProductBody(v: UpdateProductForm): UpdateProductBody {
 		drug_schedule: v.drug_schedule,
 		product_category: v.product_category,
 		reorder_level: v.reorder_level,
-		expiry_alert_threshold_days: v.expiry_alert_threshold_days
+		expiry_alert_threshold_days: v.expiry_alert_threshold_days,
+		// fill-only: what an import left missing is sent once filled; a blank one is not sent (Go never clears it)
+		...(v.dosage_form && { dosage_form: v.dosage_form }),
+		...(v.pack_size && { pack_size: v.pack_size }),
+		...(v.hsn_code && { hsn_code: v.hsn_code })
 	};
 }
 
@@ -376,6 +451,35 @@ export function addBatchBody(v: AddBatchForm): AddBatchBody {
 		mrp_paise: rupeesToPaise(v.mrp_rupees),
 		purchase_price_paise: rupeesToPaise(v.purchase_rupees),
 		...(v.initial_quantity !== undefined && { initial_quantity: v.initial_quantity })
+	};
+}
+
+/** Which of a batch's fields its fill form asks for: the ones it has no value for. */
+export function batchAsks(b: Batch) {
+	return {
+		expiry: b.expiry_month === null,
+		manufacture_date: b.manufacture_date === null,
+		manufacturer_name: !b.manufacturer_name,
+		manufacturing_licence_number: !b.manufacturing_licence_number,
+		mrp: b.mrp_paise === null,
+		purchase_price: b.purchase_price_paise === null
+	};
+}
+
+/** What a fill sends: only what was filled in (Go never clears a field). */
+export function fillBatchBody(v: FillBatchForm): FillBatchBody {
+	const expiry = v.expiry_month ? parseExpiryMonth(v.expiry_month) : undefined;
+	return {
+		...(expiry && { expiry }),
+		...(v.manufacture_date && { manufacture_date: businessInstant(v.manufacture_date, '00:00') }),
+		...(v.manufacturer_name && { manufacturer_name: v.manufacturer_name }),
+		...(v.manufacturing_licence_number && {
+			manufacturing_licence_number: v.manufacturing_licence_number
+		}),
+		...(v.mrp_rupees !== undefined && { mrp_paise: rupeesToPaise(v.mrp_rupees) }),
+		...(v.purchase_rupees !== undefined && {
+			purchase_price_paise: rupeesToPaise(v.purchase_rupees)
+		})
 	};
 }
 

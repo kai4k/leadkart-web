@@ -1,6 +1,6 @@
 /** The filter bar of the products list: the category names come from Go's reference list, the dosage form is typed. */
 import type { FilterBarField } from '#lib/components/data/index.ts';
-import { goText } from './view-models';
+import { goText, isProductMissingFilter, PRODUCT_MISSING_FILTERS } from './view-models';
 
 export function productFilterFields(categories: readonly string[]): FilterBarField[] {
 	return [
@@ -10,7 +10,13 @@ export function productFilterFields(categories: readonly string[]): FilterBarFie
 			type: 'select',
 			options: categories.map((c) => ({ value: c, label: c }))
 		},
-		{ key: 'dosage_form', label: 'Dosage form', type: 'text', placeholder: 'Tablet, Syrup' }
+		{ key: 'dosage_form', label: 'Dosage form', type: 'text', placeholder: 'Tablet, Syrup' },
+		{
+			key: 'missing',
+			label: 'Missing',
+			type: 'select',
+			options: [...PRODUCT_MISSING_FILTERS]
+		}
 	];
 }
 
@@ -21,5 +27,6 @@ export function productFilterFields(categories: readonly string[]): FilterBarFie
  */
 export const productFilterAccept = {
 	category: goText(64),
-	dosage_form: goText(50)
+	dosage_form: goText(50),
+	missing: isProductMissingFilter
 };

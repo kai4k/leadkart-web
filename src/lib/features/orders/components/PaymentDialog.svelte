@@ -1,7 +1,9 @@
 <script lang="ts">
 	/**
 	 * Record a receipt on an order: the token on a quoted order (`kind="token"`, its own Go route) or the balance after
-	 * delivery (`kind="full"`). The amount is typed in rupees and sent in paise; `suggested` pre-fills what is due.
+	 * delivery (`kind="full"`). Or, with `opening`, a receipt on what a customer owed before LeadKart (an opening
+	 * receivable, imported): `full` on its own route, never by cheque. The amount is typed in rupees and sent in paise;
+	 * `suggested` pre-fills what is due.
 	 */
 	import { FormDialog, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
@@ -9,12 +11,17 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
-	import { recordPaymentMutation, recordTokenPaymentMutation } from '../queries';
+	import {
+		recordOpeningPaymentMutation,
+		recordPaymentMutation,
+		recordTokenPaymentMutation
+	} from '../queries';
 	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
-	type Props = {
-		orderId: string;
+	/** What the receipt is on: an order, or an opening receivable (`kind` is `full`, and a cheque is never offered). */
+	type On = { orderId: string; opening?: never } | { opening: string; orderId?: never };
+	type Props = On & {
 		kind: 'token' | 'full';
 		/** the amount to offer, in paise (what is due) */
 		suggested?: number;
@@ -31,6 +38,7 @@
 	};
 	let {
 		orderId,
+		opening,
 		kind,
 		suggested,
 		customer,
@@ -41,14 +49,17 @@
 
 	const token = recordTokenPaymentMutation();
 	const balance = recordPaymentMutation();
-	useResetOnChange(() => open, token, balance);
+	const onOpening = recordOpeningPaymentMutation();
+	useResetOnChange(() => open, token, balance, onOpening);
 
+	// a cheque is handed to the register for an order's customer; an opening receivable never takes one
+	const offersCheque = $derived(Boolean(customer && orderId && !opening));
 	const methods = $derived(
-		customer ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m !== 'cheque')
+		offersCheque ? PAYMENT_METHODS : PAYMENT_METHODS.filter((m) => m !== 'cheque')
 	);
 
 	function handOffCheque(amountRupees: number) {
-		if (!customer) return;
+		if (!customer || !orderId) return;
 		onOpenChange(false);
 		const paise = rupeesToPaise(amountRupees || 0);
 		const at =
@@ -85,8 +96,11 @@
 			notes: v.notes || undefined
 		};
 		try {
-			if (kind === 'token') await token.mutateAsync({ id: orderId, req: body });
-			else await balance.mutateAsync({ id: orderId, req: { kind: 'full', ...body } });
+			// the props hold exactly one of the two (`On`)
+			const order = orderId as string;
+			if (opening) await onOpening.mutateAsync({ id: opening, req: { kind: 'full', ...body } });
+			else if (kind === 'token') await token.mutateAsync({ id: order, req: body });
+			else await balance.mutateAsync({ id: order, req: { kind: 'full', ...body } });
 		} catch (e) {
 			// a cheque is a register entry, not a receipt: said on the method
 			throw onField(e, { cheque_payment_use_register: 'method' });
@@ -111,7 +125,7 @@
 		<PaymentFields
 			{methods}
 			bind:method={() => form.values.method as string, (v) => (form.values.method = v as never)}
-			methodHint={customer
+			methodHint={offersCheque
 				? 'A cheque is logged in the cheque register: it is money once it clears.'
 				: undefined}
 			onMethodChange={(m) => {

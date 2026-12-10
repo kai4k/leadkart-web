@@ -56,6 +56,8 @@ export type FormOpts = {
 	open: () => boolean;
 	/** The caller's own banner line per status (403 / 404 / 409), read when a submit fails. */
 	errorLines?: () => DescribeErrorOptions['status'];
+	/** A refusal the form says itself beside its fields: it sets no banner and no field error. */
+	says?: (err: unknown) => boolean;
 };
 
 /** Passed to the submit callback: false once the form has moved on (closed, reopened, reset). */
@@ -174,7 +176,7 @@ export function useForm<TSchema extends AnyObjectSchema>(
 		try {
 			await submitFn(result.data as z.output<TSchema>, current);
 		} catch (err) {
-			if (!current()) return;
+			if (!current() || opts.says?.(err)) return;
 			if (err instanceof ValidationError && err.hasFieldErrors) {
 				// the API names a refused field with a code (`too_long`, `invalid_characters`): the field shows its message;
 				// a field this form does not render has nowhere to show it, so the banner says something instead of nothing

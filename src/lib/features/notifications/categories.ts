@@ -114,9 +114,13 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		// an invoice falling due, or overdue: its row in the Payments app's Due list
 		invoice: (t) =>
 			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due', id: recordId(t) }),
-		// an opening receivable falling due (what a customer owed at the cut-over): the Due list, where its row shows
-		opening_receivable: () =>
-			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' }),
+		// an opening receivable falling due (what a customer owed at the cut-over): its own record beside the Due list
+		opening_receivable: (t) => {
+			const id = recordId(t);
+			return id
+				? resolve('/(app)/payments/due/opening/[id=uuid]', { id })
+				: resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' });
+		},
 		cheque: (t) =>
 			resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
 				view: 'bounced',

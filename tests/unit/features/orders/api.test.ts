@@ -14,6 +14,7 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
+	recordOpeningPayment,
 	recordPayment,
 	recordTokenPayment,
 	requestDiscountApproval
@@ -71,6 +72,15 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 		await expect(
 			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
 		).resolves.toBeNull();
+	});
+
+	it('records a receipt on an opening receivable (owed before LeadKart) on its own route', async () => {
+		const f = answer({ payment_id: U(6) }, 201);
+		await expect(
+			recordOpeningPayment(U(1), { kind: 'full', method: 'upi', amount_paise: 20_000 })
+		).resolves.toEqual({ payment_id: U(6) });
+		expect(urlOf(f)).toContain(`/api/v1/orders/opening-receivables/${U(1)}/payments`);
+		expect(bodyOf(f)).toEqual({ kind: 'full', method: 'upi', amount_paise: 20_000 });
 	});
 
 	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {

@@ -16,6 +16,7 @@ import type {
 	AddBatchBody,
 	Batch,
 	CreateProductBody,
+	FillBatchBody,
 	ListProductsParams,
 	LogMovementBody,
 	Movement,
@@ -155,7 +156,8 @@ function productWrite<V extends { id: string }>(
 	return createResourceMutation({
 		fn,
 		writes: (v: V, product) => [[keys.detail(v.id), product]],
-		invalidate: () => [keys.lists()],
+		// a filled gap leaves "Complete your data"
+		invalidate: () => [keys.lists(), queryRoots.completeness],
 		successToast,
 		inlineErrors
 	});
@@ -191,6 +193,20 @@ export function addBatchMutation() {
 		invalidate: (v) => [keys.product(v.productId), keys.lists()],
 		successToast: 'Batch added',
 		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}
+
+/**
+ * Fill what an import left missing on a batch: its product's batches, FEFO order and detail (the medicine's gaps) are
+ * re-read, with the lists and "Complete your data". The batch answer is not written: it lives in pages of lists.
+ */
+export function fillBatchMutation() {
+	return createResourceMutation({
+		fn: (v: { productId: string; batchId: string; body: FillBatchBody }) =>
+			api.fillBatch(v.batchId, v.body),
+		invalidate: (v) => [keys.product(v.productId), keys.lists(), queryRoots.completeness],
+		successToast: 'Batch saved',
 		inlineErrors: true
 	});
 }

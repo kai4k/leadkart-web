@@ -56,6 +56,8 @@ export const HOME_CRUMB_ICON: LucideIcon = House;
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	home: LayoutDashboard,
+	// "Complete your data": what the records miss, a list to work down (a hidden route: only its breadcrumb draws it)
+	homeCompleteness: ClipboardList,
 	tenants: Building2,
 	persons: UsersRound,
 	staffEmailChanges: Mail,

@@ -264,7 +264,8 @@ export function generateInvoiceMutation() {
 		fn: (v: { id: string }) => api.generateInvoice(v.id),
 		invalidate: (v) => orderRecords(v.id),
 		successToast: (_v, r) => issued('Invoice', r),
-		inlineErrors: false
+		// a refusal is said on the order itself (a record the invoice needs misses a field: the note names it)
+		inlineErrors: true
 	});
 }
 
@@ -272,6 +273,16 @@ export function recordPaymentMutation() {
 	return createResourceMutation({
 		fn: (v: { id: string; req: RecordPaymentBody }) => api.recordPayment(v.id, v.req),
 		invalidate: (v) => orderRecords(v.id),
+		successToast: 'Payment recorded',
+		inlineErrors: true
+	});
+}
+
+/** A receipt on an opening receivable: what customers owe (the Payments app's receivables and the opening) is re-read. */
+export function recordOpeningPaymentMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; req: RecordPaymentBody }) => api.recordOpeningPayment(v.id, v.req),
+		invalidate: () => [queryRoots.payments],
 		successToast: 'Payment recorded',
 		inlineErrors: true
 	});

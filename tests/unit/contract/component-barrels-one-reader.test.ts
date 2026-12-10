@@ -84,7 +84,34 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/EditableCell.svelte',
 		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
 	},
-	'data:WidgetGrid': { file: 'data/WidgetGrid.svelte', readers: ['src/lib/features/home/**', DEV] },
+	'data:WidgetGrid': {
+		file: 'data/WidgetGrid.svelte',
+		// the Home board, and the tiles of "Complete your data" (Home's own page)
+		readers: ['src/lib/features/home/**', 'src/lib/features/completeness/**', DEV]
+	},
+	// what an import left out of a record (workbook importer): the record panes of Stock, Leads, Purchase and the
+	// company settings (Leads, Purchase and the settings fetch it lazily)
+	'feedback:MissingFieldsTray': {
+		file: 'feedback/MissingFieldsTray.svelte',
+		readers: [
+			'src/lib/features/inventory/**',
+			'src/lib/features/leads/**',
+			'src/lib/features/purchase/**',
+			'src/routes/(app)/settings/tenant/**',
+			DEV
+		]
+	},
+	// what an action Go refused for a missing field says: quoting and invoicing (Orders), dispatching (Dispatch), buying
+	// (Purchase)
+	'feedback:MissingFieldNote': {
+		file: 'feedback/MissingFieldNote.svelte',
+		readers: [
+			'src/lib/features/orders/**',
+			'src/lib/features/dispatch/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
+	},
 	'data:MoneyCell': {
 		file: 'data/MoneyCell.svelte',
 		readers: ['src/lib/features/targets/**', DEV] // Reports (the targets grid)

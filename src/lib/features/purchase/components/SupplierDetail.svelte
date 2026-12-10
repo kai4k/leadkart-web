@@ -38,6 +38,9 @@
 	const mayManage = $derived(session.canAny(P.purchaseSuppliersManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
 
+	// what an import left out (a licence its kind needs): the shared tray, fetched only when a gap is there
+	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
+
 	function facts(s: Supplier): DescriptionItem[] {
 		return [
 			{ label: 'Kind', value: KIND_LABEL[s.kind] ?? s.kind },
@@ -90,6 +93,9 @@
 				</dl>
 			{/if}
 
+			{#if s.missing_fields.length > 0}
+				<LazyComponent load={loadGaps} props={{ kind: 'supplier', gaps: s.missing_fields }} />
+			{/if}
 			<DescriptionList items={facts(s)} />
 
 			{#if mayReadMoney}

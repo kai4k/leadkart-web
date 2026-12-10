@@ -7,6 +7,7 @@ import {
 	addBatch,
 	createProduct,
 	deactivateProduct,
+	fillBatch,
 	getProduct,
 	listBatchMovements,
 	listBatches,
@@ -167,6 +168,17 @@ describe('batches and stock movements', () => {
 		expect(urlOf(f)).toBe(`/api/v1/inventory/products/${U(1)}/batches`);
 		expect(bodyOf(f)).toMatchObject({ expiry_month: '2027-09', initial_quantity: 1240 });
 		expect(out.warnings).toEqual(['past_sellable_cutoff']);
+	});
+
+	it('a batch an import left incomplete is filled with a PATCH: Go answers the batch, or 204 as null', async () => {
+		const f = answer(batch({ expiry_month: '2027-09' }));
+		const out = await fillBatch(U(50), { expiry: '2027-09' });
+		expect(urlOf(f)).toBe(`/api/v1/inventory/batches/${U(50)}`);
+		expect(initOf(f).method).toBe('PATCH');
+		expect(bodyOf(f)).toEqual({ expiry: '2027-09' });
+		expect(out?.expiry_month).toBe('2027-09');
+		answer(null, 204);
+		expect(await fillBatch(U(50), { mrp_paise: 5200 })).toBeNull();
 	});
 
 	it('write-off and quarantine are movement types on the batch, not routes of their own', async () => {

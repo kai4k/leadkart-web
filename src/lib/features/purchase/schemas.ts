@@ -272,7 +272,13 @@ const receiptLineFormSchema = z.object({
 	rate_rupees: rupees,
 	received_qty: z.number().int().min(0).max(10_000_000),
 	free_qty: z.number().int().min(0).max(10_000_000),
-	rejected_qty: z.number().int().min(0).max(10_000_000)
+	rejected_qty: z.number().int().min(0).max(10_000_000),
+	/**
+	 * Who made a medicine bought from a trader or distributor, and their licence: Go needs both for a new batch (it
+	 * takes the medicine's own maker when the name is left blank). Blank is not sent.
+	 */
+	manufacturer_name: z.string().trim().max(200).optional(),
+	manufacturing_licence_number: z.string().trim().max(100).optional()
 });
 export type ReceiptLineForm = z.output<typeof receiptLineFormSchema>;
 

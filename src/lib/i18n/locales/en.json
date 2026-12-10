@@ -399,6 +399,7 @@
 		},
 		"items": {
 			"home": "Home",
+			"homeCompleteness": "Complete your data",
 			"tenants": "Tenants",
 			"persons": "People",
 			"staffEmailChanges": "Email changes",
@@ -484,10 +485,8 @@
 			"search_query_too_long": "That search is too long. Use at most 100 characters.",
 			"search_too_broad": "That matches too many suppliers. Type more of the name.",
 			"not_a_gst_slab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",
-			"product_hsn_missing": "This product has no HSN code. Set it in the product master first.",
+			"missing_field": "A record this needs is missing a field. Fill it in, then try again.",
 			"state_code_invalid": "Pick the state from the list.",
-			"customer_state_missing": "This customer has no state. Pick the state on the lead first: GST is worked out from it.",
-			"company_gstin_missing": "Your company has no GSTIN, so it can't charge or claim GST. Record the GSTIN in the company profile first.",
 			"credit_note_exceeds_invoice": "That is more than the invoice, or a line of it, still stands for. Lower the value credited.",
 			"credit_note_invalid": "Credit each line of the invoice once, with a value above zero.",
 			"invalid_email": "That email address is not valid. Check it and try again.",
@@ -653,9 +652,8 @@
 			"exceedsOutstanding": "That is more than the bill still owes.",
 			"dateInFuture": "That date can't be after today.",
 			"notAGstSlab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",
-			"productHsnMissing": "This product has no HSN code. Set it in the product master first.",
+			"missingField": "A record this needs is missing a field: fill it first.",
 			"stateCodeInvalid": "Pick the state from the list.",
-			"customerStateMissing": "This customer has no state. Pick it on the lead first: GST is worked out from it.",
 			"creditNoteExceedsLine": "That is more than the line still stands for. Lower the value credited.",
 			"creditNoteLineInvalid": "Credit each line of the invoice once, with a value above zero.",
 			"ifsc": "IFSC looks like HDFC0001234.",
@@ -900,6 +898,9 @@
 			"meta": "{count} overdue",
 			"empty": "No overdue payments.",
 			"sub": "{ref} · was due {due}"
+		},
+		"completeness": {
+			"title": "Complete your data"
 		},
 		"purchase": {
 			"title": "Purchase",

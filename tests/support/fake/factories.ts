@@ -21,6 +21,7 @@ import {
 	CrmLeadDto,
 	CustomerAccountDto,
 	CustomerAccountRowDto,
+	DataCompleteness,
 	InvoiceTaxLineDto,
 	DepositSlipDto,
 	HandoverPreviewDto,
@@ -50,6 +51,7 @@ import {
 	PurchaseSupplier,
 	QuotationDto,
 	ReceivableDto,
+	OpeningReceivableDto,
 	ReminderDto,
 	RoleDto,
 	SearchPersonHit,
@@ -408,6 +410,8 @@ export const fakeReceivable = factory(ReceivableDto, {
 	hints: DOC('INV'),
 	refine: both(receivableDocument, receivableAddsUp)
 });
+/** What a customer owed at the cut-over, imported from the old books (one bill, or the ledger difference). */
+export const fakeOpeningReceivable = factory(OpeningReceivableDto);
 /** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
 export const fakeCheque = factory(ChequeDto);
 /** The Section 138 clock of a bounced cheque. */
@@ -652,6 +656,9 @@ export const fakeWorkItem = factory(WorkItemDto, {
 });
 
 export const fakeHomeSummary = factory(HomeSummary);
+
+/** What the company's data misses (`GET /data-completeness`); a test names the fields, the company's gaps and the inbox. */
+export const fakeDataCompleteness = factory(DataCompleteness);
 
 // ── keyset pages ────────────────────────────────────────────────────
 

@@ -6,6 +6,7 @@
  * "due soon" is amber.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
@@ -20,6 +21,7 @@ import type {
 	DepositSlipDto,
 	ListChequesParams,
 	ListReceivablesParams,
+	OpeningReceivable,
 	OrderOfCustomer,
 	PaymentView,
 	ReceivableDto,
@@ -113,6 +115,40 @@ export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 
 	}
 	if (r.status === 'due_today') return 'due today';
 	return `due ${formatDate(r.due_on)}`;
+}
+
+const OPENING_KIND: Readonly<Record<OpeningReceivable['kind'], string>> = {
+	bill: 'Open bill from the old books',
+	difference: 'Ledger difference from the old books'
+};
+
+/**
+ * The facts of an opening receivable (owed before LeadKart). A field the import left out (the bill amount, the
+ * customer's mobile) stays in the list with no value, drawn as missing; a negative opening is a credit the customer
+ * holds, so nothing is owed.
+ */
+export function openingFacts(r: OpeningReceivable): DescriptionItem[] {
+	const money = (paise: number) => (paise ? formatMoney(paise) : null);
+	return [
+		{ label: 'What it is', value: OPENING_KIND[r.kind] },
+		{
+			label: 'Owed',
+			value: r.outstanding_paise > 0 ? formatMoney(r.outstanding_paise) : 'Nothing'
+		},
+		{
+			label: 'Opening',
+			value:
+				r.open_paise < 0 ? `Credit of ${formatMoney(-r.open_paise)}` : formatMoney(r.open_paise)
+		},
+		{
+			label: 'Bill amount',
+			value: r.bill_amount_paise === null ? null : formatMoney(r.bill_amount_paise)
+		},
+		{ label: 'Received', value: money(r.received_paise) },
+		{ label: 'Credits applied', value: money(r.credit_applied_paise) },
+		{ label: 'Terms', value: `${r.terms_days} days` },
+		{ label: 'Mobile', value: r.customer_phone_e164 ?? null }
+	];
 }
 
 /** One row of any list of the app (an invoice, a cheque, a deposit slip): the same six things. */

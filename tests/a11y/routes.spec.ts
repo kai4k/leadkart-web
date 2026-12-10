@@ -7,6 +7,7 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
@@ -35,6 +36,7 @@ import {
 	fakeDepositSlip,
 	fakeInvoice,
 	fakeLead,
+	fakeOpeningReceivable,
 	fakeOrder,
 	fakeOrderLine,
 	fakePerson,
@@ -283,6 +285,26 @@ function defineRoutes() {
 				permissions: ['tenant.admin']
 			});
 			await page.goto('/home');
+			await expectClean(page, 'main');
+		});
+
+		test('Complete your data (/home/complete-your-data), with gaps in every section', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/data-completeness',
+					status: 200,
+					body: DATA_GAPS
+				}
+			]);
+			await page.goto('/home/complete-your-data');
+			await expect(page.getByRole('region', { name: 'Your records' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
 
@@ -1061,6 +1083,43 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/payments/due/${invoice.invoice_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — an opening balance open beside the Due list (/payments/due/opening/{id})', async ({
+			page
+		}) => {
+			const id = '00000000-0000-4000-8000-000000000a05';
+			const opening = fakeOpeningReceivable(
+				{ id, status: 'overdue', outstanding_paise: 50_000, payments: [] },
+				{ seed: 'a11y-payments-opening' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'orders.payments.read',
+					'orders.payments.record',
+					'orders.orders.read',
+					'crm.leads.read'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receivables',
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/opening-receivables/${id}`,
+					status: 200,
+					body: opening
+				}
+			]);
+			await page.goto(`/payments/due/opening/${id}`);
+			await expect(page.getByTestId('opening-detail')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

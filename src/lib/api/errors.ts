@@ -38,6 +38,8 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	tolerance_paise?: number;
 	/** 422 `import_chunk_refused` (Go's `ImportChunkRefusedProblem`): the verdict of every row; parsed before use. */
 	results?: unknown;
+	/** 422 `missing_field` (Go's completeness problem): the record and the field the action needs; parsed before use. */
+	missing?: unknown;
 };
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
@@ -56,6 +58,8 @@ export const SCHEMA_MISMATCH_CODE = 'schema_mismatch';
 export const CSRF_MISMATCH_CODE = 'csrf_mismatch';
 /** 422 from Go's bulk import: a commit chunk with at least one failing row; nothing was written. */
 export const IMPORT_CHUNK_REFUSED_CODE = 'import_chunk_refused';
+/** 422 from any action that needs a field an imported record misses (it replaces the per-field codes). */
+export const MISSING_FIELD_CODE = 'missing_field';
 /**
  * Go (authn/tenant_scope.go) answers these when the BFF-injected X-Tenant-Id is unusable: the
  * scope is dead, so the session guard exits it. The other tenant-scope codes are ordinary
@@ -178,9 +182,14 @@ export class ApiError extends Error {
 		}
 		switch (response.status) {
 			case 400:
-			case 422:
-				err = new ValidationError(flattenFieldErrors(body?.errors), response.status, text, traceId);
+			case 422: {
+				const missing = code === MISSING_FIELD_CODE ? missingOf(body) : undefined;
+				const fields = flattenFieldErrors(body?.errors);
+				err = missing
+					? new MissingFieldError(missing, fields, text, traceId)
+					: new ValidationError(fields, response.status, text, traceId);
 				break;
+			}
 			case 401:
 				err = new AuthError(401, traceId, text);
 				break;
@@ -270,6 +279,55 @@ export function codeOnField(err: unknown, code: string, field: string): unknown 
 	named.code = code;
 	named.retryAfterSeconds = err.retryAfterSeconds;
 	return named;
+}
+
+/** The kinds of record a gap belongs to (Go `completeness.Kind`). */
+export type MissingKind = 'product' | 'batch' | 'supplier' | 'customer' | 'company';
+/** The actions a missing field blocks (Go `completeness.Action`, the contract's `MissingFieldGap.blocks`). */
+export type MissingAction = components['schemas']['MissingFieldGap']['blocks'][number];
+/** What a `missing_field` refusal names: the record, the field it misses and the action that needs it. */
+export interface MissingField {
+	readonly kind: MissingKind;
+	readonly record_id: string;
+	readonly record_name: string;
+	readonly field: string;
+	readonly action: MissingAction;
+}
+
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * The `missing` member of a `missing_field` body, typed; one without a kind, an action, a field or a record is dropped.
+ * A kind or an action Go adds later is kept: the words have a fallback for it (`missing-field-copy.ts`).
+ */
+function missingOf(body: ApiErrorBody | null): MissingField | undefined {
+	const m = body?.missing as Partial<Record<keyof MissingField, unknown>> | null | undefined;
+	return m && [m.kind, m.action, m.field, m.record_id].every(text)
+		? ({ ...m, record_name: text(m.record_name) ? m.record_name : '' } as MissingField)
+		: undefined;
+}
+
+/**
+ * 422 `missing_field`: an action stopped because a record it needs misses a field (an imported product without an
+ * HSN, a customer without a state or a phone, a batch without an expiry, the company without a GSTIN). `missing` names
+ * the record and the field; the feature that shows it words the sentence and links the record
+ * (`MissingFieldNote`, over `missing-field-copy.ts`). A validation error too: `fields` keeps the request member Go names
+ * (`items[1].product_id`), so a form says it on the line. `message` is fixed copy.
+ */
+export class MissingFieldError extends ValidationError {
+	declare readonly status: 422;
+	readonly missing: MissingField;
+	constructor(
+		missing: MissingField,
+		fields: Record<string, string>,
+		detail?: string,
+		traceId?: string
+	) {
+		super(fields, 422, detail, traceId);
+		this.name = 'MissingFieldError';
+		this.code = MISSING_FIELD_CODE;
+		this.missing = missing;
+	}
 }
 
 type ImportChunkRefusedProblem = components['schemas']['ImportChunkRefusedProblem'];

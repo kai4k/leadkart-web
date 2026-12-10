@@ -198,6 +198,18 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 						body: PURCHASE_SUMMARY
 					}
 				]),
+		// the owner Home's "Complete your data" card reads what the company's data misses itself: nothing by default
+		// (every record complete); a spec about the gaps registers its own (last match wins)
+		...(homeKind === 'platform'
+			? []
+			: [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/data-completeness',
+						status: 200,
+						body: { kinds: [], fields: [], to_fix: [], company: { missing: [] } }
+					}
+				]),
 		// the rep Home's "My reminders" reads the caller's own reminders from the leads gateway (not the summary)
 		...(homeKind === 'rep'
 			? [

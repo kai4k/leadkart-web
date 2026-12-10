@@ -202,11 +202,11 @@ describe('GST slabs', () => {
 		expect(materialFormInitial(m).gst_rate_slab).toBe('500');
 	});
 
-	it('says a rate outside the slabs, and a product with no HSN, on its field', () => {
+	it('says a rate outside the slabs, and a record that misses a field, on its field', () => {
 		expect(fieldErrorCopy('not_a_gst_slab')).toContain('0%, 5%, 18% or 40%');
-		expect(fieldErrorCopy('product_hsn_missing')).toContain('HSN');
+		expect(fieldErrorCopy('missing_field')).toContain('missing a field');
 		expect(codeCopy('not_a_gst_slab')).toContain('18%');
-		expect(codeCopy('product_hsn_missing')).toContain('HSN');
+		expect(codeCopy('missing_field')).toContain('missing a field');
 	});
 });
 

@@ -35,6 +35,7 @@ const paymentsKeys = {
 	receivableLists: () => [...root, 'receivable-list'] as const,
 	receivableList: (p: ListReceivablesParams) => [...paymentsKeys.receivableLists(), p] as const,
 	receivable: (id: string) => [...root, 'receivable', id] as const,
+	opening: (id: string) => [...root, 'opening', id] as const,
 	chequeLists: () => [...root, 'cheque-list'] as const,
 	chequeList: (p: ListChequesParams) => [...paymentsKeys.chequeLists(), p] as const,
 	cheque: (id: string) => [...root, 'cheque', id] as const,
@@ -72,6 +73,15 @@ export function receivableQuery(getId: () => string) {
 	return createQuery(() => ({
 		queryKey: paymentsKeys.receivable(getId()),
 		queryFn: ({ signal }) => api.getReceivable(getId(), signal),
+		enabled: Boolean(getId())
+	}));
+}
+
+/** An opening receivable (owed before LeadKart): a receipt on it is an Orders write under the Payments root. */
+export function openingReceivableQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: paymentsKeys.opening(getId()),
+		queryFn: ({ signal }) => api.getOpeningReceivable(getId(), signal),
 		enabled: Boolean(getId())
 	}));
 }

@@ -5,6 +5,7 @@
  *
  * The request schemas here are the FORMS: what a person types, mapped to Go's body by the gateway.
  */
+import type { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import { z } from 'zod';
 import {
 	AssignLeadRequest,
@@ -67,7 +68,12 @@ export interface ListLeadsParams {
 	name?: string;
 	/** "The book X left": the leads one handover (or bulk call) moved, by its id (ADR 0077). Not with `unassigned`. */
 	handover?: string;
+	/** The customers missing this field (a gap `missing_fields` names; "Complete your data" links here). */
+	missing?: CustomerMissingFilter;
 }
+
+/** The customer gaps Go's `missing` filter takes (an import left them out): the customer's gap fields. */
+type CustomerMissingFilter = keyof typeof CUSTOMER_WORDS;
 
 /** `purchased` from the marketplace, `manual` typed in by the company. */
 type LeadSource = CrmLeadDto['source'];

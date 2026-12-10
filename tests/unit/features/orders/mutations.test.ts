@@ -18,6 +18,7 @@ vi.mock('#lib/components/ui/index.ts', () => ({ toast }));
 const gw = vi.hoisted(() => ({
 	generateInvoice: vi.fn(),
 	recordPayment: vi.fn(),
+	recordOpeningPayment: vi.fn(),
 	mintCreditNote: vi.fn()
 }));
 vi.mock('#lib/features/orders/api.ts', () => gw);
@@ -27,6 +28,7 @@ vi.mock('#lib/features/inventory/index.ts', () => ({ listProducts: vi.fn() }));
 import {
 	generateInvoiceMutation,
 	mintCreditNoteMutation,
+	recordOpeningPaymentMutation,
 	recordPaymentMutation
 } from '#lib/features/orders/queries.ts';
 import { fake } from '../../../support/fake/vitest.ts';
@@ -102,5 +104,17 @@ describe.each([
 		expect(toast.success).toHaveBeenCalledWith(committed, undefined);
 		expect(toast.error).not.toHaveBeenCalled();
 		for (const key of OWN_READS) expect(invalidated).toContainEqual(key);
+	});
+});
+
+describe('a receipt on an opening receivable (owed before LeadKart)', () => {
+	it('is a success, and what customers owe (the Payments root) is re-read', async () => {
+		gw.recordOpeningPayment.mockResolvedValue({ payment_id: 'p1' });
+		await run(recordOpeningPaymentMutation(), {
+			id: 'ob1',
+			req: { kind: 'full', method: 'upi', amount_paise: 100 }
+		});
+		expect(toast.success).toHaveBeenCalledWith('Payment recorded', undefined);
+		expect(invalidated).toContainEqual(['payments']);
 	});
 });

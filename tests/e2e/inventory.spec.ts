@@ -4,19 +4,13 @@ import { listMockCalls, registerMocks, resetMock, type MockFixture } from './hel
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
-import { fake, fakeGstRate } from '../support/fake/playwright';
-import {
-	AddBatchResponse,
-	CompanyScheduleClassDto,
-	CompanyScheduleClassesDto,
-	ListCompanyGstRatesResponse,
-	LogMovementResponse
-} from '../../src/lib/api/generated/openapi-zod';
+import { fake } from '../support/fake/playwright';
+import { AddBatchResponse, LogMovementResponse } from '../../src/lib/api/generated/openapi-zod';
 import {
 	ACTOR_ID,
+	CATALOG_LOOKUPS,
 	EMPTY_STOCK_PAGE,
 	GST_12_ID,
-	SCHEDULE_H_ID,
 	STOCK_MANAGE,
 	STOCK_READ,
 	stockBatch,
@@ -40,25 +34,6 @@ import {
 const P1 = 1;
 const B1 = 11;
 const NAV = 'Stock views';
-
-const GST = fake(
-	ListCompanyGstRatesResponse,
-	{
-		policy_version: 3,
-		items: [fakeGstRate({ id: GST_12_ID, rate_bps: 1800, label: '18%', active: true })]
-	},
-	{ seed: 'gst-policy' }
-);
-const SCHEDULES = fake(
-	CompanyScheduleClassesDto,
-	{
-		policy_version: 3,
-		mode: 'optional',
-		items: [fake(CompanyScheduleClassDto, { id: SCHEDULE_H_ID, label: 'Schedule H', active: true })]
-	},
-	{ seed: 'schedule-policy' }
-);
-const CATEGORIES = { items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] };
 
 const listOf = (...items: unknown[]) => ({ items, has_more: false });
 
@@ -275,19 +250,7 @@ test.describe('Stock: writes', () => {
 	}) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
-			{
-				method: 'GET',
-				path: '/api/v1/company/drug-schedule-classes',
-				status: 200,
-				body: SCHEDULES
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/inventory/product-categories',
-				status: 200,
-				body: CATEGORIES
-			},
+			...CATALOG_LOOKUPS,
 			{
 				method: 'POST',
 				path: '/api/v1/inventory/products',
@@ -322,19 +285,7 @@ test.describe('Stock: writes', () => {
 	test('a SKU used by an inactive medicine is said in words', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
-			{
-				method: 'GET',
-				path: '/api/v1/company/drug-schedule-classes',
-				status: 200,
-				body: SCHEDULES
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/inventory/product-categories',
-				status: 200,
-				body: CATEGORIES
-			},
+			...CATALOG_LOOKUPS,
 			{
 				method: 'POST',
 				path: '/api/v1/inventory/products',
@@ -360,19 +311,7 @@ test.describe('Stock: writes', () => {
 	}) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
-			{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
-			{
-				method: 'GET',
-				path: '/api/v1/company/drug-schedule-classes',
-				status: 200,
-				body: SCHEDULES
-			},
-			{
-				method: 'GET',
-				path: '/api/v1/inventory/product-categories',
-				status: 200,
-				body: CATEGORIES
-			},
+			...CATALOG_LOOKUPS,
 			...productMocks(),
 			{
 				method: 'PATCH',

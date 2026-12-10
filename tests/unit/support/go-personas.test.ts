@@ -33,11 +33,17 @@ describe("go-personas: Go's effective_permissions rules", () => {
 		expect(eff).not.toContain(P.identityTenantsSuspend);
 	});
 
-	it('a platform operator holding platform.tenants.view also gets identity.tenants.view, and nothing else', () => {
+	it('a platform operator holding platform.tenants.view also gets identity.tenants.view, the commerce policy and the completeness checklist, and nothing else', () => {
 		const eff = OPERATOR_ONE_PERMISSION.effective_permissions;
 		expect(eff).toEqual(
-			// a company's commerce policy is read-only to an operator who may view the company (Go C5-2)
-			[P.companySettingsRead, P.identityTenantsView, P.platformTenantsView].sort()
+			// a company's commerce policy is read-only to an operator who may view the company (Go C5-2), and so is
+			// its "Complete your data" checklist (workbook importer Task 12)
+			[
+				P.companySettingsRead,
+				P.homeDataCompletenessView,
+				P.identityTenantsView,
+				P.platformTenantsView
+			].sort()
 		);
 	});
 

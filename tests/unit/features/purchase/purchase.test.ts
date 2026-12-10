@@ -271,6 +271,44 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 		});
 	});
 
+	it('a medicine line from a trader names its maker and the maker licence (a new batch needs them); blank is not sent', () => {
+		const line = {
+			kind: 'product' as const,
+			item_id: U(2),
+			label: 'Paracetamol',
+			po_line_no: 0,
+			batch_number: 'B-77',
+			mfg_date: '2026-09-01',
+			expiry_month: '08/2028',
+			mrp_rupees: 29.99,
+			rate_rupees: 12.5,
+			received_qty: 90,
+			free_qty: 0,
+			rejected_qty: 0
+		};
+		const body = toReceiptBody({
+			supplier_id: U(1),
+			purchase_order_id: '',
+			supplier_ref: 'CH-22',
+			received_on: '2026-11-30',
+			notes: '',
+			lines: [
+				{
+					...line,
+					manufacturer_name: 'Zenith Remedies',
+					manufacturing_licence_number: 'HP/MNB/2019/0457'
+				},
+				{ ...line, manufacturer_name: '', manufacturing_licence_number: '' }
+			]
+		});
+		expect(body.lines[0]).toMatchObject({
+			manufacturer_name: 'Zenith Remedies',
+			manufacturing_licence_number: 'HP/MNB/2019/0457'
+		});
+		expect(body.lines[1]?.manufacturer_name).toBeUndefined();
+		expect(body.lines[1]?.manufacturing_licence_number).toBeUndefined();
+	});
+
 	it('the printed expiry month ends on the real last day of that month', () => {
 		expect(expiryMonthEnd('02/2028')).toBe('2028-02-29');
 		expect(expiryMonthEnd('02/2027')).toBe('2027-02-28');

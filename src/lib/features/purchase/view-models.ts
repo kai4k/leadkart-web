@@ -4,6 +4,7 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import { SUPPLIER_WORDS } from '#lib/components/feedback/supplier-words.ts';
 import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
@@ -309,7 +310,17 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 	returns: [supplierFilter],
 	suppliers: [
 		{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS },
-		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS }
+		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS },
+		// the licence gaps Go's `missing` filter takes: a supplier missing the licence its kind needs
+		{
+			key: 'missing',
+			label: 'Missing',
+			kind: 'options',
+			options: Object.entries(SUPPLIER_WORDS).map(([value, w]) => ({
+				value,
+				label: `No ${w.name}`
+			}))
+		}
 	],
 	materials: [{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS }],
 	reorder: [],
@@ -436,12 +447,10 @@ export const RETURN_REASON_LABEL: Readonly<Record<string, string>> = {
 	short: 'Short supply',
 	rate_difference: 'Rate difference'
 };
-export const KIND_LABEL: Readonly<Record<string, string>> = {
-	manufacturer: 'Manufacturer',
-	supplier: 'Trader or distributor',
-	packing: 'Packing supplier',
-	other: 'Supplier'
-};
+/** A supplier's kind in words: the form's own labels, so the list, the detail and the form say the same. */
+export const KIND_LABEL: Readonly<Record<string, string>> = Object.fromEntries(
+	SUPPLIER_KINDS.map((k) => [k.value, k.label])
+);
 export const MOVEMENT_LABEL: Readonly<Record<string, string>> = {
 	receipt: 'Goods in',
 	job_work_out: 'Sent to job worker',
@@ -794,7 +803,9 @@ export const toReceiptBody = (f: Form<typeof receiptFormSchema>): ReceiptBody =>
 		rate_paise: rupeesToPaise(l.rate_rupees),
 		received_qty: l.received_qty,
 		free_qty: l.free_qty,
-		rejected_qty: l.rejected_qty
+		rejected_qty: l.rejected_qty,
+		manufacturer_name: blank(l.manufacturer_name),
+		manufacturing_licence_number: blank(l.manufacturing_licence_number)
 	}))
 });
 

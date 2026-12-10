@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
 	 * The Payments app: an AppFrame of section nav (Due, then the cheque lists), the list of the open section and the
-	 * record beside it. The route is `/payments/{view}/{id?}`. Due is what customers owe, oldest due date first, with a
+	 * record beside it. The route is `/payments/{view}/{id?}`; what a customer owed before LeadKart (an opening
+	 * receivable, a Due row of its own kind) opens at `/payments/due/opening/{id}` (`opening`), its own resource. Due is what customers owe, oldest due date first, with a
 	 * status Go derives on the company's business date (only overdue is red). The cheque lists are the register: to
 	 * deposit, post-dated, in clearing, bounced, cleared, handed back. A cheque is logged with the Record cheque button,
 	 * or the hand-off from "record a payment" / "Pay by cheque" opens the same sheet for a customer and an invoice
@@ -41,11 +42,16 @@
 	import ChequeDetail from './ChequeDetail.svelte';
 	import CustomerDetail from './CustomerDetail.svelte';
 	import DueDetail from './DueDetail.svelte';
+	import OpeningDetail from './OpeningDetail.svelte';
 	import RecordChequeSheet from './RecordChequeSheet.svelte';
 	import SlipDetail from './SlipDetail.svelte';
 	import SlipSheet from './SlipSheet.svelte';
 
-	let { view, id }: { view: PaymentView; id?: string } = $props();
+	let {
+		view,
+		id,
+		opening = false
+	}: { view: PaymentView; id?: string; opening?: boolean } = $props();
 
 	const cheques = $derived(isChequeView(view));
 	const slips = $derived(view === 'slips');
@@ -91,11 +97,16 @@
 
 	const pathOf = (v: PaymentView, recordId?: string) =>
 		resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: v, id: recordId });
-	const openPath = (recordId: string) => `${pathOf(view, recordId)}${page.url.search}`;
-	const selection = createPaneSelection('payment', {
-		id: () => id,
-		path: (recordId) => `${pathOf(view, recordId)}${page.url.search}`
-	});
+	// the Due rows that are opening receivables (Go keys a row by its document): each opens its own record
+	const openings = $derived(
+		new Set(dues.items.filter((r) => r.document_kind === 'opening').map((r) => r.document_id))
+	);
+	const recordPath = (recordId?: string) =>
+		recordId && (openings.has(recordId) || (opening && recordId === id))
+			? resolve('/(app)/payments/due/opening/[id=uuid]', { id: recordId })
+			: pathOf(view, recordId);
+	const openPath = (recordId?: string) => `${recordPath(recordId)}${page.url.search}`;
+	const selection = createPaneSelection('payment', { id: () => id, path: openPath });
 </script>
 
 <svelte:head><title>{title} · Payments · LeadKart</title></svelte:head>
@@ -240,7 +251,9 @@
 				{#key `${view}:${id}`}
 					{#if slips}<SlipDetail {id} />{:else if cheques}<ChequeDetail
 							{id}
-						/>{:else if customers}<CustomerDetail {id} />{:else}<DueDetail {id} />{/if}
+						/>{:else if customers}<CustomerDetail {id} />{:else if opening}<OpeningDetail
+							{id}
+						/>{:else}<DueDetail {id} />{/if}
 				{/key}
 			{:else}
 				<EmptyState

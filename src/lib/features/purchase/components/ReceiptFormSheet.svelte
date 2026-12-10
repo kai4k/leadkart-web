@@ -17,6 +17,8 @@
 	} from '#lib/components/form/index.ts';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { MissingFieldError } from '#lib/api/errors.ts';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';
 	import { awaitingOrdersQuery, postReceiptMutation, purchaseKeys } from '../queries';
@@ -77,6 +79,23 @@
 			when: lineNeedsBatch
 		},
 		{ key: 'mrp_rupees', label: 'MRP', kind: 'money', when: lineNeedsBatch },
+		// a medicine from a trader: who made it and their licence (Go needs both for a new batch)
+		{
+			key: 'manufacturer_name',
+			label: 'Maker',
+			kind: 'text',
+			hint: 'Blank takes the medicine’s own maker',
+			optional: true,
+			when: lineNeedsBatch
+		},
+		{
+			key: 'manufacturing_licence_number',
+			label: 'Maker’s licence',
+			kind: 'text',
+			hint: 'Needed for a new batch from a trader or distributor',
+			optional: true,
+			when: lineNeedsBatch
+		},
 		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' },
 		{ key: 'received_qty', label: 'Received', kind: 'integer' },
 		{ key: 'free_qty', label: 'Free', kind: 'integer', optional: true },
@@ -110,6 +129,7 @@
 			throw onField(e, { invalid_batch: 'lines', date_in_future: 'received_on' });
 		}
 	}}
+	says={saidByNote}
 	formId="goods-receipt-form"
 	validateOn="blur"
 	errorLines={{
@@ -118,6 +138,15 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
+		{@const refusal = post.error}
+		{#if refusal instanceof MissingFieldError}
+			<MissingFieldNote
+				missing={refusal.missing}
+				caps={session.capabilities}
+				inTenantContext={session.inTenantContext}
+			/>
+		{/if}
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => {

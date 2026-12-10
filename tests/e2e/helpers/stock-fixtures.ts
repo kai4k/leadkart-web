@@ -3,14 +3,25 @@
  * `fakeBatch` / `fakeMovement`): the Paracip 500 record the Stock specs were written against (`tests/support/stock-pins`)
  * with this suite's ids, every other field Go requires filled from the contract. Shared by the e2e and a11y specs.
  */
-import { fakeBatch, fakeMovement, fakeProduct, type Overrides } from '../../support/fake/index.ts';
+import {
+	fake,
+	fakeBatch,
+	fakeGstRate,
+	fakeMovement,
+	fakeProduct,
+	type Overrides
+} from '../../support/fake/index.ts';
 import { OPENING_STOCK, PARACIP_500, PCM_2211 } from '../../support/stock-pins.ts';
-import type {
-	BatchDto,
-	MovementDto,
-	ProductDto
+import {
+	CompanyScheduleClassDto,
+	CompanyScheduleClassesDto,
+	ListCompanyGstRatesResponse,
+	type BatchDto,
+	type MovementDto,
+	type ProductDto
 } from '../../../src/lib/api/generated/openapi-zod.ts';
 import { TEST_TENANT_ID } from './fake-jwt';
+import type { MockFixture } from './mock';
 
 export const stockId = (n: number) =>
 	`00000000-0000-4000-8000-0000000007${String(n).padStart(2, '0')}`;
@@ -25,6 +36,32 @@ export const STOCK_MANAGE = [
 	'inventory.catalog.manage',
 	'inventory.stock.manage',
 	'identity.users.view'
+];
+
+/** The company's catalogue policies a medicine's form reads (GST rates, drug schedules, categories). */
+const GST = fake(
+	ListCompanyGstRatesResponse,
+	{
+		policy_version: 3,
+		items: [fakeGstRate({ id: GST_12_ID, rate_bps: 1800, label: '18%', active: true })]
+	},
+	{ seed: 'gst-policy' }
+);
+const SCHEDULES = fake(
+	CompanyScheduleClassesDto,
+	{
+		policy_version: 3,
+		mode: 'optional',
+		items: [fake(CompanyScheduleClassDto, { id: SCHEDULE_H_ID, label: 'Schedule H', active: true })]
+	},
+	{ seed: 'schedule-policy' }
+);
+const CATEGORIES = { items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] };
+
+export const CATALOG_LOOKUPS: MockFixture[] = [
+	{ method: 'GET', path: '/api/v1/company/gst-rates', status: 200, body: GST },
+	{ method: 'GET', path: '/api/v1/company/drug-schedule-classes', status: 200, body: SCHEDULES },
+	{ method: 'GET', path: '/api/v1/inventory/product-categories', status: 200, body: CATEGORIES }
 ];
 
 const ONLY_NAMED = { include: [] };

@@ -75,6 +75,9 @@ describe('the category table', () => {
 		expect(open('invoice_overdue', 'invoice')).toBe('/payments/due');
 		expect(open('invoice_overdue', 'invoice', '../../x')).toBe('/payments/due');
 		expect(open('purchase_bill_due', 'purchase_bill', 'nope')).toBe('/purchase/bills');
+		// what a customer owed at the cut-over opens its own record (an opening receivable, not an invoice)
+		expect(open('invoice_overdue', 'opening_receivable', ID)).toBe(`/payments/due/opening/${ID}`);
+		expect(open('invoice_overdue', 'opening_receivable')).toBe('/payments/due');
 		// a target notice opens this month's targets
 		expect(open('target_set', 'targets')).toBe('/reports/targets/month');
 	});

@@ -21,12 +21,14 @@ import {
 	listMovementsResponseSchema,
 	listProductMovementsResponseSchema,
 	listProductsResponseSchema,
+	batchSchema,
 	productCategoriesResponseSchema,
 	productSchema,
 	scheduleClassesSchema,
 	type AddBatchBody,
 	type Batch,
 	type CreateProductBody,
+	type FillBatchBody,
 	type GstRate,
 	type ListProductsParams,
 	type LogMovementBody,
@@ -52,7 +54,8 @@ export async function listProducts(
 		manufacturer,
 		low_stock,
 		quarantined,
-		expiring_within_days
+		expiring_within_days,
+		missing
 	} = params;
 	return toPage(
 		await api.get('/v1/inventory/products', listProductsResponseSchema, {
@@ -65,6 +68,7 @@ export async function listProducts(
 				low_stock: low_stock ? 'true' : undefined,
 				quarantined: quarantined ? 'true' : undefined,
 				expiring_within_days,
+				missing,
 				...cursorQuery(params)
 			},
 			signal
@@ -138,6 +142,11 @@ export function addBatch(
 }
 
 // ── Stock movements ─────────────────────────────────────────────────
+
+/** Fill what an import left missing (fill-only: 422 `field_already_set` for one Go holds). 200 the batch, 204 `null`. */
+export function fillBatch(batchId: string, body: FillBatchBody): Promise<Batch | null> {
+	return api.patchResource(`/v1/inventory/batches/${seg(batchId)}`, body, batchSchema);
+}
 
 /** Log one movement on a batch; Go answers the new balances (201), not the batch. */
 export function logMovement(batchId: string, body: LogMovementBody) {

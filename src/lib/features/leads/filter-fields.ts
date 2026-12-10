@@ -1,8 +1,15 @@
 /** The filter bar of the leads list: static config, so the page stays declarative. The options are the enums Go accepts. */
 import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
+import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { leadStageSchema } from './schemas';
-import { STAGE_LABEL, TEMPERATURE_LABEL, TEMPERATURES, validHandoverId } from './view-models';
+import {
+	LEAD_SOURCE_LABEL,
+	STAGE_LABEL,
+	TEMPERATURE_LABEL,
+	TEMPERATURES,
+	validHandoverId
+} from './view-models';
 
 /**
  * What the URL holds for the leads list (every value a string; `leadListParams` reads them). No owner and no name
@@ -14,6 +21,8 @@ export type LeadUrlFilters = {
 	source?: string;
 	/** a handover or bulk-call id ("the book X left", ADR 0077): a link, never a filter-bar field; shown as a chip */
 	handover?: string;
+	/** a customer gap an import left ("Complete your data" links here) */
+	missing?: string;
 };
 
 export const LEAD_FILTER_FIELDS: FilterBarField[] = [
@@ -33,10 +42,13 @@ export const LEAD_FILTER_FIELDS: FilterBarField[] = [
 		key: 'source',
 		label: 'Source',
 		type: 'select',
-		options: [
-			{ value: 'purchased', label: 'Bought from the marketplace' },
-			{ value: 'manual', label: 'Added by us' }
-		]
+		options: Object.entries(LEAD_SOURCE_LABEL).map(([value, label]) => ({ value, label }))
+	},
+	{
+		key: 'missing',
+		label: 'Missing',
+		type: 'select',
+		options: Object.entries(CUSTOMER_WORDS).map(([value, w]) => ({ value, label: `No ${w.name}` }))
 	}
 ];
 
@@ -45,7 +57,8 @@ export const LEAD_URL_FILTERS: UrlFiltersSchema<LeadUrlFilters> = {
 	stage: { type: 'string', label: 'Stage' },
 	temperature: { type: 'string', label: 'Temperature' },
 	source: { type: 'string', label: 'Source' },
-	handover: { type: 'string', label: 'Handover' }
+	handover: { type: 'string', label: 'Handover' },
+	missing: { type: 'string', label: 'Missing' }
 };
 
 /** The values the URL may hold: the bar's options, and a handover id Go accepts. */

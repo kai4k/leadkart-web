@@ -6,6 +6,7 @@
  */
 import type { Component } from 'svelte';
 import CollectionsCard from './components/CollectionsCard.svelte';
+import CompletenessWidget from './components/CompletenessWidget.svelte';
 import MetersCard from './components/MetersCard.svelte';
 import MyRemindersCard from './components/MyRemindersCard.svelte';
 import NextVisitCard from './components/NextVisitCard.svelte';
@@ -24,7 +25,8 @@ const SHARED: Partial<Record<CardKey, Card>> = {
 	orders_month: OrdersMonthCard,
 	next_visit: NextVisitCard,
 	my_reminders: MyRemindersCard,
-	purchase: PurchaseCard
+	purchase: PurchaseCard,
+	data_completeness: CompletenessWidget
 };
 for (const key of ROW_WIDGET_KEYS) SHARED[key] = RowsCard;
 for (const key of METER_WIDGET_KEYS) SHARED[key] = MetersCard;

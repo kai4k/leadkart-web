@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * One medicine, in the detail pane: its state, the stock Go totals over its batches, what is fixed about it (HSN,
-	 * GST rate, pack), then the batches in the order they are sold (FEFO), all batches, and the stock ledger. The footer
+	 * GST rate, pack; what an import left missing, in the shared tray), then the batches in the order they are sold (FEFO), all batches, and the stock ledger. The footer
 	 * carries what the caller may do: add a batch, edit, make inactive or active again (a medicine is never deleted).
 	 * What the caller may do comes from their permissions; Go decides every write.
 	 */
@@ -11,15 +11,14 @@
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { createDialogState, useUrlTab } from '#lib/hooks/index.ts';
-	import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
+	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import {
 		deactivateProductMutation,
 		productLedger,
 		productQuery,
 		reactivateProductMutation
 	} from '../queries';
-	import type { Product } from '../schemas';
-	import { productStatus, stockFigures } from '../view-models';
+	import { productFacts, productMeta, productStatus, stockFigures } from '../view-models';
 	import AddBatchSheet from './AddBatchSheet.svelte';
 	import BatchesSection from './BatchesSection.svelte';
 	import LedgerTable from './LedgerTable.svelte';
@@ -58,26 +57,6 @@
 			/* reported */
 		}
 	}
-
-	function facts(p: Product) {
-		return [
-			{ label: 'HSN code', value: p.hsn_code, mono: true },
-			{ label: 'GST rate', value: p.gst_rate_label ?? formatBps(p.gst_rate_bps) },
-			{ label: 'Category', value: p.product_category },
-			{ label: 'Drug schedule', value: p.drug_schedule_label },
-			{ label: 'Manufacturer', value: p.manufacturer },
-			{ label: 'Generic name', value: p.generic_name },
-			{ label: 'Composition', value: p.composition, span: 2 as const, multiline: true },
-			{ label: 'Storage', value: p.storage_condition, span: 2 as const },
-			{
-				label: 'Sale rate per pack',
-				value: p.default_sale_rate_paise > 0 ? formatMoney(p.default_sale_rate_paise) : null
-			},
-			{ label: 'Reorder level', value: p.reorder_level > 0 ? String(p.reorder_level) : null },
-			{ label: 'Expiry alert', value: `${p.expiry_alert_threshold_days} days before` },
-			{ label: 'Earliest expiry', value: p.earliest_expiry ? formatDate(p.earliest_expiry) : null }
-		].filter((f) => f.value);
-	}
 </script>
 
 <QueryState query={detail} noun="medicine" notFound="This medicine is no longer available to you.">
@@ -88,11 +67,19 @@
 			footer={canEdit || (canStock && product.is_active) ? productActions : undefined}
 		>
 			{#snippet title()}<span data-testid="product-title">{product.name}</span>{/snippet}
-			{#snippet meta()}<p>{product.sku} · {product.dosage_form} · {product.pack_size}</p>{/snippet}
+			{#snippet meta()}<p>{productMeta(product)}</p>{/snippet}
 			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 
 			<DescriptionList cols={3} items={stockFigures(product)} />
-			<DescriptionList items={facts(product)} />
+			<!-- what an import left out, and what that blocks; filled from Edit (fill-only: Go never clears a value) -->
+			{#if product.missing_fields.length > 0}
+				<MissingFieldsTray kind="product" gaps={product.missing_fields}>
+					{#if canEdit && product.is_active}
+						<Button size="sm" variant="secondary" onclick={() => edit.show()}>Fill in</Button>
+					{/if}
+				</MissingFieldsTray>
+			{/if}
+			<DescriptionList items={productFacts(product)} />
 
 			{#if canReadStock}
 				<Tabs.Root value={section} onValueChange={tab.set}>

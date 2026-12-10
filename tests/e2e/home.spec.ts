@@ -60,6 +60,7 @@ test.describe('Home per role', () => {
 				'sales_target',
 				'orders_month',
 				'purchase',
+				'data_completeness',
 				'top_products',
 				'team_performance',
 				'recent_activity'

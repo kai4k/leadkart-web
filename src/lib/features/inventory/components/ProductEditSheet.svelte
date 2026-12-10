@@ -1,7 +1,8 @@
 <script lang="ts">
 	/**
-	 * Edit a medicine. The SKU, dosage form, pack size and HSN code are fixed once it exists (Go does not take them in a
-	 * patch), so they are shown, not asked for. Go answers the medicine, written straight into its detail.
+	 * Edit a medicine. The SKU, dosage form, pack size and HSN code are fixed once it has them, so they are shown, not
+	 * asked for; one an import left missing is asked for and filled once (Go's fill-only patch). Go answers the medicine,
+	 * written straight into its detail.
 	 */
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { FormSheet } from '#lib/components/form/index.ts';
@@ -42,7 +43,10 @@
 		drug_schedule: product.drug_schedule ?? '',
 		product_category: product.product_category,
 		reorder_level: product.reorder_level,
-		expiry_alert_threshold_days: product.expiry_alert_threshold_days
+		expiry_alert_threshold_days: product.expiry_alert_threshold_days,
+		dosage_form: '',
+		pack_size: '',
+		hsn_code: ''
 	})}
 	onSubmit={async (values) => {
 		await update.mutateAsync({ id: product.id, body: updateProductBody(values) });

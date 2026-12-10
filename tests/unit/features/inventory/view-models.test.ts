@@ -19,12 +19,17 @@ import {
 	stockFigures,
 	STOCK_EMPTY,
 	STOCK_VIEWS,
-	updateProductBody
+	updateProductBody,
+	productFacts,
+	productMeta,
+	batchAsks,
+	fillBatchBody
 } from '#lib/features/inventory/view-models.ts';
 import { formatExpiryMonth, parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { productFilterAccept } from '#lib/features/inventory/filter-fields.ts';
 import {
 	batchSchema,
+	fillBatchFormSchema,
 	logMovementFormSchema,
 	movementSchema,
 	productSchema,
@@ -417,7 +422,10 @@ describe('forms to Go requests', () => {
 			drug_schedule: '',
 			product_category: '',
 			reorder_level: 0,
-			expiry_alert_threshold_days: 90
+			expiry_alert_threshold_days: 90,
+			dosage_form: '',
+			pack_size: '',
+			hsn_code: ''
 		};
 		const required = withScheduleMode(updateProductFormSchema, 'required').safeParse(values);
 		expect(required.success).toBe(false);
@@ -483,7 +491,10 @@ describe('forms to Go requests', () => {
 				drug_schedule: U(8),
 				product_category: '',
 				reorder_level: 0,
-				expiry_alert_threshold_days: 60
+				expiry_alert_threshold_days: 60,
+				dosage_form: '',
+				pack_size: '',
+				hsn_code: ''
 			})
 		).toEqual({
 			name: 'Paracip 650',
@@ -497,6 +508,27 @@ describe('forms to Go requests', () => {
 			reorder_level: 0,
 			expiry_alert_threshold_days: 60
 		});
+	});
+
+	it('an edit fills what an import left missing (fill-only): a blank one is not sent, never cleared', () => {
+		const body = updateProductBody({
+			name: 'Nemocin 500',
+			gst_rate_id: U(300),
+			manufacturer: '',
+			generic_name: '',
+			composition: '',
+			storage_condition: '',
+			default_sale_rupees: undefined,
+			drug_schedule: '',
+			product_category: '',
+			reorder_level: 0,
+			expiry_alert_threshold_days: 60,
+			dosage_form: 'Injection',
+			pack_size: '',
+			hsn_code: '30042019'
+		});
+		expect(body).toMatchObject({ dosage_form: 'Injection', hsn_code: '30042019' });
+		expect(body).not.toHaveProperty('pack_size');
 	});
 
 	it('a batch: the printed month and the manufacture day become Go fields, rupees become paise', () => {
@@ -522,5 +554,64 @@ describe('forms to Go requests', () => {
 			purchase_price_paise: 3125,
 			initial_quantity: 1240
 		});
+	});
+});
+
+describe('a medicine an import left incomplete (workbook importer)', () => {
+	it('renders a product without HSN as missing, never as an empty string', () => {
+		const facts = productFacts(
+			product({ hsn_code: null, gst_rate_bps: null, gst_rate_label: undefined })
+		);
+		const hsn = facts.find((f) => f.label === 'HSN code');
+		const gst = facts.find((f) => f.label === 'GST rate');
+		// kept in the list, with no value: the description list draws "—"
+		expect(hsn).toBeDefined();
+		expect(hsn?.value).toBeNull();
+		expect(gst?.value).toBeNull();
+	});
+
+	it('leaves a missing dosage form or pack size out of its lines, never "null" or an empty "· ·"', () => {
+		const p = product({ sku: 'PCM-500', dosage_form: null, pack_size: null });
+		expect(productMeta(p)).toBe('PCM-500');
+		expect(productRow(p, new Date()).sub).toBe('PCM-500');
+	});
+
+	it('opens the medicines a completeness line counts (`?missing=`), a field or a batch field', () => {
+		expect(productListParams('medicines', { missing: 'hsn_code' }).missing).toBe('hsn_code');
+		expect(productListParams('medicines', { missing: 'batch.expiry_date' }).missing).toBe(
+			'batch.expiry_date'
+		);
+		// a value Go would refuse (400 invalid_missing_filter) is read as absent
+		expect(productFilterAccept.missing('batch.colour')).toBe(false);
+		expect(productFilterAccept.missing('pack_size')).toBe(true);
+	});
+});
+
+describe('a batch an import left incomplete: filled once (PATCH /inventory/batches/{id}, fill-only)', () => {
+	it('asks only for what the batch is missing', () => {
+		const b = batchSchema.parse(
+			batch({ expiry_month: null, expiry_date: null, mrp_paise: null, manufacturer_name: 'Zenith' })
+		);
+		expect(batchAsks(b)).toMatchObject({
+			expiry: true,
+			mrp: true,
+			manufacturer_name: false
+		});
+	});
+
+	it('sends what was filled in, as Go fields; a blank one is not sent', () => {
+		const values = fillBatchFormSchema.parse({
+			expiry_month: '09/2027',
+			manufacture_date: '',
+			manufacturer_name: '',
+			manufacturing_licence_number: '',
+			mrp_rupees: 52
+		});
+		expect(fillBatchBody(values)).toEqual({ expiry: '2027-09', mrp_paise: 5200 });
+	});
+
+	it('a printed month it cannot read is an error, never sent', () => {
+		const out = fillBatchFormSchema.safeParse({ expiry_month: '13/27' });
+		expect(out.success).toBe(false);
 	});
 });
