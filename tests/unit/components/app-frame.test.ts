@@ -73,8 +73,8 @@ describe('AppFrame', () => {
 	it('writes the step-downs on the grid: 3 panes from 1100 px, 2 from 760 px, 1 below', async () => {
 		await render();
 		expect(grid().getAttribute('data-pane-count')).toBe('3');
-		expect(grid().className).toContain('@min-[760px]/app-frame:grid-cols-[');
-		expect(grid().className).toContain('@min-[1100px]/app-frame:grid-cols-[');
+		expect(grid().className).toContain('@min-pane-2/app-frame:grid-cols-[');
+		expect(grid().className).toContain('@min-pane-3/app-frame:grid-cols-[');
 	});
 
 	it('panes scroll inside themselves, never the frame sideways', async () => {

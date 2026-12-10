@@ -526,7 +526,9 @@ describe('DataTable columns and markup', () => {
 	it('the header edge is drawn on the cells, so it stays when the header sticks', () => {
 		render(base({ data: items(2) }));
 		for (const th of target.querySelectorAll('thead th')) {
-			expect(th.className).toContain('shadow-[inset_0_-1px_0_0_var(--border)]');
+			expect(th.className).toContain(
+				'shadow-[inset_0_calc(-1*var(--border-thin))_0_0_var(--border)]'
+			);
 		}
 	});
 

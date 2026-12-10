@@ -3,7 +3,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { resetMock, registerMocks, registerMock, listMockCalls } from './helpers/mock';
 import { handoverPreviewRead, holdingsReads, memberReads } from './helpers/member-reads';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { FIT_SCREENS } from './helpers/screens';
+import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 import { fakeUserHandover } from '../support/fake/playwright';
 
 /**
@@ -97,7 +97,8 @@ test.describe('Leaver handover', () => {
 		});
 	});
 
-	for (const screen of FIT_SCREENS) {
+	// a dialog is its own surface: it fits the viewport below the floor too
+	for (const screen of [...FIT_SCREENS, ...SHORT_SCREENS]) {
 		test(`${screen.name}: the deactivate dialog fits the screen with every field drawn`, async ({
 			page
 		}) => {

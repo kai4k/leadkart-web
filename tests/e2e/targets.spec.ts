@@ -1,7 +1,7 @@
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
 import { FAKE_NOW, fake, type Overrides } from '../support/fake/playwright';
 import {
@@ -23,7 +23,7 @@ import { formatPeriodLong as monthName } from '../../src/lib/utils/format';
  *            answers the saved board. "Copy last month" never clears a member who had none.
  *   Spread:  one call across the quarter's open months, all or nothing.
  *   Gate:    "Set targets" is offered, and routed, to `orders.targets.manage` only.
- *   Fit:     no scroll of the screen from 1280 x 585 up, the month view and the grid.
+ *   Fit:     no scroll of the screen from 1280 x 768 up (below, every control reachable): the month view and the grid.
  *
  * The month is the company's (`calendarAt`, the app's own business clock), never the browser's.
  */
@@ -366,25 +366,23 @@ test.describe('Targets', () => {
 		await expect(page.getByText('No targets yet')).toBeVisible();
 	});
 
-	for (const screen of FIT_SCREENS) {
-		test(`the month view fits ${screen.name} with no scroll of the screen`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`the month view at ${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
 			await registerMocks([{ method: 'GET', path: BOARD, status: 200, body: board() }]);
 			await page.goto('/reports/targets/month');
-			await expectScreenFits(page, page.getByTestId('targets-list').getByText('Asha Rao'));
+			await screen.expectScreen(page, page.getByTestId('targets-list').getByText('Asha Rao'));
 		});
 
-		test(`the set-targets grid fits ${screen.name} with no scroll of the screen`, async ({
-			page
-		}) => {
+		test(`the set-targets grid at ${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
 			const reopens = board();
 			reopens.may_edit_past = true; // the tallest toolbar: the earlier-month picker too
 			await registerMocks([{ method: 'GET', path: BOARD, status: 200, body: reopens }]);
 			await page.goto('/reports/targets/set');
-			await expectScreenFits(page, page.getByRole('spinbutton', { name: 'Bina Shah' }));
+			await screen.expectScreen(page, page.getByRole('spinbutton', { name: 'Bina Shah' }));
 		});
 	}
 });

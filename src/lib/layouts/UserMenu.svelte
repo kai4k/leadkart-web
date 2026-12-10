@@ -74,11 +74,11 @@
 <Dropdown.Root>
 	<Dropdown.Trigger
 		bind:ref={pill}
-		class="material-clay-sm text-foreground focus-visible:ring-ring inline-flex h-11 items-center gap-2 rounded-full ps-1 pe-1 text-sm font-semibold outline-none focus-visible:ring-2 @min-[1000px]/bar:pe-4"
+		class="material-clay-sm text-foreground focus-visible:ring-ring @min-bar-lg/bar:pe-4 inline-flex h-11 items-center gap-2 rounded-full ps-1 pe-1 text-sm font-semibold outline-none focus-visible:ring-2"
 		aria-label={pillLabel}
 	>
 		<Avatar initials={monogram} size="sm" class="size-9" />
-		<span class="hidden @min-[1000px]/bar:inline">{firstName}</span>
+		<span class="@min-bar-lg/bar:inline hidden">{firstName}</span>
 	</Dropdown.Trigger>
 	<Dropdown.Menu align="end" class="w-64">
 		<div class="border-border mb-1 border-b px-3 py-2.5">

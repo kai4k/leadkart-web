@@ -140,23 +140,31 @@
 	--size-auth-headline: 26ch;
 
 	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
-	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,
-	 * paddings, mark size and headline size from these. They shrink as the viewport gets shorter and stop at
-	 * their ceiling on a tall one, so one layout fits every height with nothing hidden. Width never enters. */
+	 * A frame that has to fit the screen (no document scroll from the 1280 x 768 floor up: the auth pages, Home's first
+	 * screen) takes its gaps, paddings, mark size and headline size from these. They shrink as the viewport gets shorter
+	 * and stop at their ceiling on a tall one, so one layout fits every height from the floor up with nothing hidden.
+	 * Width never enters. Each one is tightest AT the floor (owner rule, 2026-12-10): its least is what its slope gives
+	 * at 48rem tall (`--fit-floor-svh`), so above 768 the rhythm is exactly what it was, and below it (the short
+	 * screen, which scrolls) nothing gets tighter than at the floor. */
 	/* `svh`, the small viewport: a phone's URL bar collapsing does not re-lay-out the page while it scrolls, and on a
 	   desktop svh is dvh, so the fit promise is unchanged. */
-	--space-fit-xs: clamp(0.25rem, 0.8svh, 0.5rem);
-	--space-fit-sm: clamp(0.5rem, 1.4svh, 0.875rem);
-	--space-fit-md: clamp(0.75rem, 2.2svh, 1.5rem);
-	--space-fit-lg: clamp(1rem, 3.6svh, 2.5rem);
-	--size-fit-mark: clamp(3rem, 8.5svh, 5rem);
+	/* the screen-fit floor's height (1280 x 768): the `short` condition's edge in src/app.css (a container query cannot
+	   read a variable, so it writes the same 48rem), and the least an auth frame with its brand panel is given */
+	--screen-fit-floor: 48rem;
+	/* one svh at the floor */
+	--fit-floor-svh: calc(var(--screen-fit-floor) / 100);
+	--space-fit-xs: clamp(calc(0.8 * var(--fit-floor-svh)), 0.8svh, 0.5rem);
+	--space-fit-sm: clamp(calc(1.4 * var(--fit-floor-svh)), 1.4svh, 0.875rem);
+	--space-fit-md: clamp(calc(2.2 * var(--fit-floor-svh)), 2.2svh, 1.5rem);
+	--space-fit-lg: clamp(calc(3.6 * var(--fit-floor-svh)), 3.6svh, 2.5rem);
+	--size-fit-mark: clamp(calc(8.5 * var(--fit-floor-svh)), 8.5svh, 5rem);
 	--size-fit-wordmark: calc(var(--size-fit-mark) * 0.4);
-	--size-fit-chip: clamp(2rem, 4.5svh, 2.25rem);
+	--size-fit-chip: clamp(calc(4.5 * var(--fit-floor-svh)), 4.5svh, 2.25rem);
 	/* the icon chip that heads an auth card */
-	--size-fit-icon: clamp(2.5rem, 6svh, 3.5rem);
+	--size-fit-icon: clamp(calc(6 * var(--fit-floor-svh)), 6svh, 3.5rem);
 	/* the most block size a world drawing (the Home campus) takes, so the cards under it stay on screen */
-	--size-fit-world: clamp(12rem, 34svh, 22rem);
-	--text-fit-headline: clamp(1.5rem, 4.4svh, 2.25rem);
+	--size-fit-world: clamp(calc(34 * var(--fit-floor-svh)), 34svh, 22rem);
+	--text-fit-headline: clamp(calc(4.4 * var(--fit-floor-svh)), 4.4svh, 2.25rem);
 
 	/* ═══ BORDER WIDTH — explicit named tokens ═════════════════════ */
 	--border-thin: 1px;
@@ -241,16 +249,16 @@
 	 * raises by 1px + scales 1.01 for the "magnetic" pull feel. */
 	--press-scale: 0.96;
 	--motion-hover-scale: 1.01;
-	--lift: 2px;
+	--lift: 0.125rem;
 	/* the cross-fade between apps; nothing in the product loops */
 	--duration-app: 150ms;
 
 	/* ═══ ICON SIZES — replaces inline `size={N}` magic numbers ═══ */
-	--icon-xs: 14px;
-	--icon-sm: 16px;
-	--icon-md: 20px;
-	--icon-lg: 24px;
-	--icon-xl: 32px;
+	--icon-xs: 0.875rem;
+	--icon-sm: 1rem;
+	--icon-md: 1.25rem;
+	--icon-lg: 1.5rem;
+	--icon-xl: 2rem;
 
 	/* ═══ Z-INDEX SCALE — explicit, named, no magic numbers ═══════ */
 	--z-base: 0;
@@ -272,11 +280,27 @@
 	--page-width-xl: 80rem;
 	--page-width-2xl: 96rem;
 
+	/* ═══ CONTAINER STEPS ═══════════════════════════════════════
+	 * The width steps of the product's size containers, read as Tailwind container variants
+	 * (`@min-pane-3/app-frame:`, `@max-bar-md/bar:`): a step is a token, never a px literal in a class.
+	 * Unique names, so the `max-w-*` utilities Tailwind also derives from `--container-*` change nothing. */
+	/* an AppFrame's two panes and a 6-column WidgetGrid (AppFrame's one-pane Sheet reads the same step) */
+	--container-pane-2: 47.5rem;
+	/* an AppFrame's three panes and a 12-column WidgetGrid */
+	--container-pane-3: 68.75rem;
+	/* a SectionNav's own width from which its sections are one segmented row instead of a menu */
+	--container-nav-row: 40rem;
+	/* the top bar's steps: its wider gaps; the search field's text and New's label; the crumbs and the person's name */
+	--container-bar-sm: 35rem;
+	--container-bar-md: 43.75rem;
+	--container-bar-lg: 62.5rem;
+
 	/* ═══ APP FRAME ═════════════════════════════════════════════
-	 * The section-nav pane of an AppFrame at three panes (container 1100 px and up). */
+	 * The section-nav pane of an AppFrame at three panes (container `pane-3` and up). */
 	--app-frame-nav-width: 14rem;
-	/* the least a page that is ONE AppFrame (`data-app-fit`, theme/layouts.css) is given: the screen is taller than
-	   this from 1280 x 585 up, so the frame fills it and nothing scrolls but its panes; shorter, the screen scrolls */
+	/* the least a page that is ONE AppFrame (`data-app-fit`, theme/layouts.css) is given from the screen-fit floor up
+	   (1280 x 768): the screen is taller than this there, so the frame fills it and nothing scrolls but its panes.
+	   Below the floor (the `short` screen, src/app.css) the frame takes its natural height and the screen scrolls */
 	--app-fit-min-block: 22rem;
 }
 
@@ -293,6 +317,9 @@
 	--density-row: 3rem;
 	--density-pad: 1rem;
 	--density-cell-py: 0.875rem;
+	/* how far ahead of an infinite list's end its next page is asked for (an IntersectionObserver root margin, read
+	   at runtime in px from the root font size: use-infinite-list.svelte.ts). A rem length: the reader assumes rem */
+	--infinite-list-prefetch: 12.5rem;
 }
 /* `:root[…]` is the preference; a bare `[data-density]` is a component's local override (a table
    whose page passes `density`), so `default` also restores the comfortable values inside a compact root. */
@@ -311,7 +338,7 @@
 @media (prefers-reduced-motion: reduce) {
 	:root {
 		--press-scale: 1;
-		--lift: 0px;
+		--lift: 0rem;
 		--duration-app: 0ms;
 	}
 }
@@ -387,8 +414,8 @@
 	--color-wall-3: var(--wall-3);
 	--color-app-accent: var(--app-accent);
 	--color-app-glyph: var(--app-glyph);
-	--radius-sm: calc(var(--radius) - 4px);
-	--radius-md: calc(var(--radius) - 2px);
+	--radius-sm: calc(var(--radius) - 0.25rem);
+	--radius-md: calc(var(--radius) - 0.125rem);
 	--radius-lg: var(--radius);
-	--radius-xl: calc(var(--radius) + 4px);
+	--radius-xl: calc(var(--radius) + 0.25rem);
 }

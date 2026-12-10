@@ -4,7 +4,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { fakeConsignmentNote, type Overrides } from '../support/fake/playwright';
 import type { ConsignmentNoteDto } from '../../src/lib/api/generated/openapi-zod';
 
@@ -17,7 +17,7 @@ import type { ConsignmentNoteDto } from '../../src/lib/api/generated/openapi-zod
  *   Steps:   dispatch needs a docket; failing needs a reason; each answers the updated note (ADR 0074).
  *   Gate:    without `dispatch.consignment_notes.manage` the steps are not offered.
  *   Links:   the old `/dispatch/{id}` opens the note beside the list of every note.
- *   Fit:     no scroll of the screen from 1280 x 585 up.
+ *   Fit:     no scroll of the screen from 1280 x 768 up; below, every control reachable.
  */
 
 const NOTE_ID = '00000000-0000-4000-8000-0000000000a1';
@@ -231,8 +231,8 @@ test.describe('Dispatch', () => {
 });
 
 test.describe('Dispatch: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await serve(
 				note({ status: 'dispatched', docket_number: 'DKT-1' }),
 				Array.from({ length: 30 }, (_, i) =>
@@ -242,7 +242,7 @@ test.describe('Dispatch: fit', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 			await page.goto(`/dispatch/all/${NOTE_ID}`);
-			await expectScreenFits(page, page.getByTestId('consignment-note-detail'));
+			await screen.expectScreen(page, page.getByTestId('consignment-note-detail'));
 		});
 	}
 });

@@ -4,7 +4,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import {
 	fakeChallan,
 	fakeDebitNote,
@@ -27,7 +27,7 @@ import type { PurchaseOrder } from '../../src/lib/api/generated/openapi-zod';
  *   Bills:    a bill held for a rate difference says so and is released by accepting it; paying waits until then.
  *   Suppliers: a GSTIN fills the state code; the create answers the supplier, opened beside the list.
  *   Payments: the amount is put against bills (oldest first); Go's cash warning is said, the payment is recorded.
- *   Fit:      no scroll of the screen from 1280 x 585 up.
+ *   Fit:      no scroll of the screen from 1280 x 768 up; below, every control reachable.
  */
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -679,8 +679,8 @@ function ageing() {
 }
 
 test.describe('Purchase: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await serveOrder(
 				order({ state: 'placed' }),
 				Array.from({ length: 30 }, (_, i) => order({ id: U(0x100 + i), number: `PO-${1000 + i}` }))
@@ -688,7 +688,7 @@ test.describe('Purchase: fit', () => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
 			await page.goto(`/purchase/orders/${ORDER_ID}`);
-			await expectScreenFits(page, page.getByTestId('purchase-order-detail'));
+			await screen.expectScreen(page, page.getByTestId('purchase-order-detail'));
 		});
 	}
 });

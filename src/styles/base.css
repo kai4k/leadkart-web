@@ -43,11 +43,11 @@
 	   notched / home-indicator iOS + Android devices. Components
 	   consume `max(value, var(--safe-*))` for fixed-position edge
 	   offsets so content never sits under the notch or the home bar.
-	   No-op (0px) on non-mobile / non-notched devices. */
-	--safe-top: env(safe-area-inset-top, 0px);
-	--safe-right: env(safe-area-inset-right, 0px);
-	--safe-bottom: env(safe-area-inset-bottom, 0px);
-	--safe-left: env(safe-area-inset-left, 0px);
+	   No-op (0) on non-mobile / non-notched devices. */
+	--safe-top: env(safe-area-inset-top, 0rem);
+	--safe-right: env(safe-area-inset-right, 0rem);
+	--safe-bottom: env(safe-area-inset-bottom, 0rem);
+	--safe-left: env(safe-area-inset-left, 0rem);
 }
 
 @layer base {

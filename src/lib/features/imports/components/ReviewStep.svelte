@@ -3,7 +3,8 @@
 	 * Review: every row of the file with Go's verdict (a dry run: nothing is written). A row that needs a fix is edited
 	 * in place (each value is an `EditableCell`) and checked again at once; a row can be left out and put back.
 	 * Approve commits the ready rows, and waits while a check runs (its verdicts may still change what is ready). The
-	 * table is the step's one scrolling region: it fills what the sheet leaves it.
+	 * table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor the page
+	 * scrolls and the table keeps its own height).
 	 */
 	import { describeError } from '#lib/api/errors.ts';
 	import { StatusChips, type DataTableColumn } from '#lib/components/data/index.ts';
@@ -159,8 +160,9 @@
 		</Alert>
 	{/if}
 
-	<!-- the size container hands the table the room left: its own scroller is the step's only one -->
-	<div class="[container-type:size] min-h-0 flex-1 [--data-table-max-height:100cqh]">
+	<!-- the fit region hands the table the room left (its own scroller is the step's only one); below the screen-fit
+	     floor the sheet is natural and the table keeps its own cap (`data-fit-fill`, theme/layouts.css) -->
+	<div data-fit-fill>
 		<DataTable
 			{columns}
 			data={shown}

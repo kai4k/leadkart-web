@@ -28,7 +28,7 @@
 
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { ArrowDown, ArrowUp, iconSize } from '#lib/icons/index.ts';
+	import { ArrowDown, ArrowUp, Icon } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import * as Card from './card';
 	import { Skeleton } from './skeleton';
@@ -115,9 +115,9 @@
 						)}
 					>
 						{#if trend === 'up'}
-							<ArrowUp size={iconSize('xs')} aria-hidden="true" />
+							<Icon icon={ArrowUp} size="xs" />
 						{:else if trend === 'down'}
-							<ArrowDown size={iconSize('xs')} aria-hidden="true" />
+							<Icon icon={ArrowDown} size="xs" />
 						{/if}
 						<span class="sr-only">
 							{trend === 'up'
@@ -141,9 +141,9 @@
 				)}
 				aria-hidden="true"
 			>
-				<!-- IconComp is caller-supplied (typed `any`); pass the token-mapped pixel size so even
+				<!-- IconComp is caller-supplied (typed `any`); the Icon wrapper sizes it by the md token, so even
 				     consumer-provided icons honour the icon-size scale. -->
-				<IconComp size={iconSize('md')} />
+				<Icon icon={IconComp} size="md" />
 			</span>
 		{/if}
 	</div>

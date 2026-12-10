@@ -77,7 +77,7 @@
 		position: fixed;
 		inset-block-start: 0;
 		inset-inline: 0;
-		block-size: 2px;
+		block-size: var(--border-medium);
 		z-index: var(--z-toast, 1000);
 		pointer-events: none;
 		opacity: 0;
@@ -93,7 +93,7 @@
 		transform-origin: left;
 		transform: scaleX(0);
 		transition: transform 0.4s cubic-bezier(0.22, 1, 0.36, 1);
-		box-shadow: 0 0 8px var(--primary-indicator);
+		box-shadow: 0 0 0.5rem var(--primary-indicator);
 	}
 	@media (prefers-reduced-motion: reduce) {
 		.lk-nav-progress {

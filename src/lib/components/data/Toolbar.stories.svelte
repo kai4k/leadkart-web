@@ -14,7 +14,7 @@
 </script>
 
 <Story name="Full layout (title + search + actions + tabs)">
-	<div style="width: 100%; max-width: 1080px;">
+	<div class="w-full">
 		<Toolbar>
 			{#snippet title()}
 				<div class="stack stack-tight">
@@ -27,15 +27,15 @@
 			{/snippet}
 			{#snippet actions()}
 				<Button variant="secondary">
-					<Filter size={14} />
+					<Filter class="size-(--icon-xs)" />
 					Filters
 				</Button>
 				<Button variant="secondary">
-					<Download size={14} />
+					<Download class="size-(--icon-xs)" />
 					Export
 				</Button>
 				<Button>
-					<Plus size={14} />
+					<Plus class="size-(--icon-xs)" />
 					Add tenant
 				</Button>
 			{/snippet}
@@ -54,14 +54,14 @@
 </Story>
 
 <Story name="Title + actions only">
-	<div style="width: 100%; max-width: 1080px;">
+	<div class="w-full">
 		<Toolbar>
 			{#snippet title()}
 				<h1 class="h4">Products</h1>
 			{/snippet}
 			{#snippet actions()}
 				<Button>
-					<Plus size={14} />
+					<Plus class="size-(--icon-xs)" />
 					Add product
 				</Button>
 			{/snippet}
@@ -70,7 +70,7 @@
 </Story>
 
 <Story name="Title only (simple page header)">
-	<div style="width: 100%; max-width: 1080px;">
+	<div class="w-full">
 		<Toolbar>
 			{#snippet title()}
 				<div class="stack stack-tight">

@@ -11,12 +11,11 @@
  *   import { Icon, ChevronRight } from '#lib/icons/index.ts';
  *   <Icon icon={ChevronRight} size="sm" aria-hidden="true" />
  *
- * Or, when the lucide component supports `size` directly + you want
- * inline arbitrary size, import the named icon directly + pass the
- * `iconSize('md')` helper.
+ * A named icon used directly is sized by a class (`class="size-4"`, `size-(--icon-sm)`), never a numeric `size`
+ * (owner rule, 2026-12-10: no hardcoded px; `check-no-px` refuses one).
  */
 
-export { default as Icon, iconSize, type IconSize } from './Icon.svelte';
+export { default as Icon, type IconSize } from './Icon.svelte';
 
 // Lucide re-exports — add icons here as features need them. Keeps the
 // import surface curated; stops random Lucide icons appearing in the

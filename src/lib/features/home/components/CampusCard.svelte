@@ -369,7 +369,7 @@
 		inline-size: 0.875rem;
 		block-size: 0.625rem;
 		border-radius: 0.1875rem;
-		border: 1px solid var(--border);
+		border: var(--border-thin) solid var(--border);
 	}
 	.swatch.plain {
 		background: var(--card);

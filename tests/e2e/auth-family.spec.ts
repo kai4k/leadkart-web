@@ -10,7 +10,7 @@ import { appOrigin } from './helpers/worker-ports';
  * out and suspended (a forgotten password is the company admin's to reset: no screen of its own).
  *
  * It is rendered on the server (SSR on for the group), so the frame and the form are in the first response with no
- * JavaScript at all. Fit (no document scroll from 1280 x 585 up) is `auth-fit.spec.ts`; this file is the frame, the
+ * JavaScript at all. Fit (no document scroll from 1280 x 768 up) is `auth-fit.spec.ts`; this file is the frame, the
  * screens and their accessibility. Needs `npm run build` first, like every e2e spec.
  */
 

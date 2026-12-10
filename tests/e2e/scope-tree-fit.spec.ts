@@ -1,13 +1,13 @@
 import { expect, test, type Page } from './helpers/test';
 import { registerMocks } from './helpers/mock';
 import { ACME, enterAcme } from './helpers/enter-scope';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { fakeRole } from '../support/fake/playwright';
 
 /**
- * The company scope tree fits the screen (owner rule: no screen scroll from 1280 x 585 up). Its header is the
+ * The company scope tree fits the screen (owner rule: no screen scroll from 1280 x 768 up). Its header is the
  * tenant-context banner, where the company's name is the page's one <h1> beside Exit; every section is ONE sheet
  * under it whose nav pane lists the sections (the AppFrame pattern, like Settings). The Team and Roles lists keep
  * rows to click at the smallest size. The company stays out of the address bar (CLAUDE.md rule 10). The record-open
@@ -73,8 +73,8 @@ async function openSection(page: Page, name: (typeof SECTIONS)[number]) {
 	);
 }
 
-for (const screen of FIT_SCREENS) {
-	test.describe(`${screen.name}: the company scope tree fits`, () => {
+for (const screen of SCREEN_SAMPLES) {
+	test.describe(`${screen.name}, the company scope tree: ${screen.promise}`, () => {
 		test.beforeEach(async ({ page }) => {
 			await enterAcme(page, {}, screen.width, screen.height);
 			await scopeMocks();
@@ -93,7 +93,7 @@ for (const screen of FIT_SCREENS) {
 				await expect(banner.getByRole('button', { name: 'Exit context' })).toBeVisible();
 				// the sections are the sheet's nav pane, not a row above it
 				await expect(page.locator('[data-slot="app-frame"]')).toHaveCount(1);
-				await expectScreenFits(page, page.locator('[data-slot="app-frame"]'));
+				await screen.expectScreen(page, page.locator('[data-slot="app-frame"]'));
 				const { pathname, search } = new URL(page.url());
 				expect(`${pathname}${search}`.toLowerCase(), `address bar on ${name}`).not.toContain(
 					'acme'
@@ -114,7 +114,9 @@ for (const screen of FIT_SCREENS) {
 					.filter({ hasText: first })
 					.first();
 				// a real click: nothing covers the row and it is inside the pane's clip
-				await expectScreenFits(page, row);
+				await screen.expectScreen(page, row);
+				// below the floor the screen scrolls: a person brings the row into view first (it lands below the banner)
+				await row.scrollIntoViewIfNeeded();
 				// the row is clickable: its centre hits the row itself (nothing covers it, it is inside the pane's
 				// clip); opening it is people-admin-fit's record-open case
 				const hit = await row.evaluate((el) => {

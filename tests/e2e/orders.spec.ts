@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	FAKE_NOW,
@@ -40,7 +40,7 @@ import {
  *   Money:     token payment, confirm, invoice (a 204 is committed), balance at what is due after credit notes,
  *              a payment's 204, credit note; payments never read without orders.payments.read
  *   Quotation: created on a lead with a product (opens), revised, rejected with a reason, approved (opens the order)
- *   Fit:       no scroll of the screen from 1280 x 585 up
+ *   Fit:       no scroll of the screen from 1280 x 768 up; below, every control reachable
  */
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000006${String(n).padStart(2, '0')}`;
@@ -1218,8 +1218,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 });
 
 test.describe('Orders: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await registerMocks([
 				{
 					method: 'GET',
@@ -1242,7 +1242,7 @@ test.describe('Orders: fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/orders/orders/${U(1)}`);
-			await expectScreenFits(page, page.getByTestId('order-detail'));
+			await screen.expectScreen(page, page.getByTestId('order-detail'));
 		});
 	}
 });

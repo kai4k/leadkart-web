@@ -102,7 +102,7 @@
 		{onclick}
 		{...restProps as HTMLAnchorAttributes}
 	>
-		{#if loading}<Spinner size={size === 'lg' ? 18 : 16} aria-hidden="true" />{/if}
+		{#if loading}<Spinner size={size === 'lg' ? 'lg' : 'md'} aria-hidden="true" />{/if}
 		{@render children?.()}
 	</a>
 {:else}
@@ -117,7 +117,7 @@
 		onclick={inertWhileLoading ? undefined : onclick}
 		{...restProps as HTMLButtonAttributes}
 	>
-		{#if loading}<Spinner size={size === 'lg' ? 18 : 16} aria-hidden="true" />{/if}
+		{#if loading}<Spinner size={size === 'lg' ? 'lg' : 'md'} aria-hidden="true" />{/if}
 		{@render children?.()}
 	</button>
 {/if}

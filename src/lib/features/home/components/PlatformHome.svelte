@@ -70,7 +70,7 @@
 			value: (s) => s.memberships_active
 		}
 	];
-	const TILE_SPAN = '@min-[760px]/widgets:col-span-3 @min-[1100px]/widgets:col-span-4';
+	const TILE_SPAN = '@min-pane-2/widgets:col-span-3 @min-pane-3/widgets:col-span-4';
 </script>
 
 {#if canView}

@@ -170,7 +170,10 @@
 				{#each apps as app, i (app.key)}
 					{@const count = countOf(app)}
 					{#if i === settingsAt && i > 0}
-						<span aria-hidden="true" class="bg-border mx-2 my-1 flex-[0_0_1px] self-stretch"></span>
+						<span
+							aria-hidden="true"
+							class="bg-border mx-2 my-1 flex-[0_0_var(--border-thin)] self-stretch"
+						></span>
 					{/if}
 					<a
 						href={href(app)}

@@ -2,12 +2,12 @@ import { expect, test } from './helpers/test';
 import { signInAsTier, type SignInOpts } from './helpers/sign-in';
 import { registerMocks } from './helpers/mock';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 
 /**
  * The settings frame: Account settings are one working sheet. The sections are the frame's nav, the current
- * one marked; the page itself does not scroll at 1280 x 585, the open section scrolls inside its pane.
+ * one marked; from 1280 x 768 up the page itself does not scroll, the open section scrolls inside its pane.
  */
 
 test.describe('Account settings frame', () => {
@@ -24,8 +24,9 @@ test.describe('Account settings frame', () => {
 });
 
 /**
- * Screen fit over every FIT_SCREENS sample, for the account frame, the company frame and Business rules (a long form
- * in a pane): neither the document nor the shell's one scroller scrolls; the open section scrolls inside its pane.
+ * Screen fit over every SCREEN_SAMPLES sample, for the account frame, the company frame and Business rules (a long form
+ * in a pane): the document never scrolls; from the floor up neither does the shell's one scroller (the open section
+ * scrolls inside its pane), and below it the screen scrolls with every control reachable.
  */
 const TENANT = fakeTenantDto({ id: TEST_TENANT_ID, slug: 'acme', display_name: 'Acme' });
 const PAGES: ReadonlyArray<{
@@ -63,10 +64,8 @@ const PAGES: ReadonlyArray<{
 
 test.describe('Settings fit the screen', () => {
 	for (const p of PAGES) {
-		for (const screen of FIT_SCREENS) {
-			test(`${p.path} at ${screen.name}: nothing scrolls but the section pane`, async ({
-				page
-			}) => {
+		for (const screen of SCREEN_SAMPLES) {
+			test(`${p.path} at ${screen.name}: ${screen.promise}`, async ({ page }) => {
 				await page.setViewportSize({ width: screen.width, height: screen.height });
 				await signInAsTier(page, p.who);
 				await registerMocks([
@@ -79,7 +78,7 @@ test.describe('Settings fit the screen', () => {
 					}
 				]);
 				await page.goto(p.path);
-				await expectScreenFits(page, page.getByRole('heading', p.ready));
+				await screen.expectScreen(page, page.getByRole('heading', p.ready));
 				// and the document behind the shell does not scroll either
 				const documentOverflow = await page.evaluate(
 					() => document.documentElement.scrollHeight - document.documentElement.clientHeight

@@ -9,7 +9,7 @@
 				variant: {
 					// the tray; the active trigger is the clay thumb (tabs-trigger)
 					segmented: `${segmentedTrack} group-data-horizontal/tabs:h-10`,
-					line: 'gap-1 rounded-none bg-transparent p-[3px] group-data-horizontal/tabs:h-8'
+					line: 'gap-1 rounded-none bg-transparent p-[0.1875rem] group-data-horizontal/tabs:h-8'
 				}
 			},
 			defaultVariants: {

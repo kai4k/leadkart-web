@@ -57,7 +57,7 @@
 	<div class="flex items-start gap-3">
 		<span class={cn(timelineIconVariants({ accent: iconAccent }))} aria-hidden="true">
 			{#if IconComp}
-				<IconComp size={16} />
+				<IconComp class="size-(--icon-sm)" />
 			{:else}
 				<span
 					class={cn(

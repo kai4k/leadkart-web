@@ -17,16 +17,36 @@
 	}
 }
 
-/* The phone shell (spec 6.4, a breakpoint is a container query): 640 px of `desk` container width or less, or a
- * coarse pointer up to 760 px. The desk is the shell's fixed full-viewport container (layouts.css), and every part
- * that reads this (the top bar, the dock, the tab bar, the bulk-action bar, the screen) is inside it. ONE
+/* The phone shell (spec 6.4, a breakpoint is a container query): 40rem (640 px) of `desk` container width or less, or
+ * a coarse pointer up to 47.5rem (760 px). The desk is the shell's fixed full-viewport container (layouts.css), and
+ * every part that reads this (the top bar, the dock, the tab bar, the bulk-action bar, the screen) is inside it. ONE
  * definition: `phone:hidden` in a component and `@apply phone:…` in styles/theme/layouts.css both read it. */
 @custom-variant phone {
-	@container desk (max-width: 640px) {
+	@container desk (width <= 40rem) {
 		@slot;
 	}
 	@media (pointer: coarse) {
-		@container desk (max-width: 760px) {
+		@container desk (width <= 47.5rem) {
+			@slot;
+		}
+	}
+}
+
+/* The short screen (owner rule, 2026-12-10): a `desk` under 48rem (768 px) tall that is not a phone. The screen-fit
+ * floor is 1280 x 768: from there up a page needs no document scroll. Below it the page is the tablet view: a
+ * one-sheet page (`data-app-fit`) takes its natural height instead of being squeezed into the screen, and the screen
+ * scrolls (nothing clipped, nothing sideways, every control reachable). Width classes still decide the layout; this
+ * decides only whether the sheet fills the screen. ONE definition, read through `@variant short` in
+ * styles/theme/layouts.css (the fit chain) and `short:` in a component; never a page's own height test. A phone keeps
+ * its own shell (`phone` above), so the two never overlap. */
+@custom-variant short {
+	@media not (pointer: coarse) {
+		@container desk (height < 48rem) and (width > 40rem) {
+			@slot;
+		}
+	}
+	@media (pointer: coarse) {
+		@container desk (height < 48rem) and (width > 47.5rem) {
 			@slot;
 		}
 	}

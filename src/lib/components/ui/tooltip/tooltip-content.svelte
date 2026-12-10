@@ -38,7 +38,7 @@
 				<div {...props}>
 					<div
 						class={cn(
-							'bg-popover fill-popover z-(--z-tooltip) size-2.5 translate-y-[calc(-50%_-_2px)] translate-y-[calc(-50%_-_2px)] rotate-45 rounded-[2px] border-s border-t border-(--solid-edge)',
+							'bg-popover fill-popover z-(--z-tooltip) size-2.5 translate-y-[calc(-50%_-_0.125rem)] translate-y-[calc(-50%_-_0.125rem)] rotate-45 rounded-[0.125rem] border-s border-t border-(--solid-edge)',
 							arrowClasses
 						)}
 						data-side={props['data-side']}

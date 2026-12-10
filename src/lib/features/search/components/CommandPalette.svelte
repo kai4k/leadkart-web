@@ -83,7 +83,7 @@
 		autocomplete="off"
 		aria-label="Search"
 	/>
-	<Command.List class="max-h-[clamp(200px,60vh,80vh)]">
+	<Command.List class="max-h-[clamp(12.5rem,60vh,80vh)]">
 		{#if pages.length > 0}
 			<Command.Group heading="Pages">
 				{#each pages as item (item.href)}

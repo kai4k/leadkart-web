@@ -78,7 +78,7 @@ describe('SectionNav', () => {
 
 	it('is a vertical list when the app frame has three panes', () => {
 		render();
-		expect(document.querySelector('ul')!.className).toContain('@min-[1100px]/app-frame:flex-col');
+		expect(document.querySelector('ul')!.className).toContain('@min-pane-3/app-frame:flex-col');
 	});
 });
 
@@ -119,7 +119,7 @@ describe('SectionNav: narrow', () => {
 		expect(scroller.className).toContain('overflow-x-auto');
 		const label = document.querySelector('li > a > span')!;
 		expect(label.className).toContain('whitespace-nowrap');
-		expect(label.className).toContain('@min-[1100px]/app-frame:whitespace-normal');
+		expect(label.className).toContain('@min-pane-3/app-frame:whitespace-normal');
 	});
 
 	it('the popover trigger says it is the section navigation (M-L5)', () => {
@@ -143,7 +143,7 @@ describe('SectionNav: narrow', () => {
 	it('more than four: a popover trigger names the current item and shows below 640 px of nav width', () => {
 		renderMany(many);
 		expect(trigger()!.textContent).toContain('Two');
-		expect(trigger()!.className).toContain('@min-[640px]/section-nav:hidden');
+		expect(trigger()!.className).toContain('@min-nav-row/section-nav:hidden');
 		expect(trigger()!.getAttribute('aria-label') ?? trigger()!.textContent).toBeTruthy();
 	});
 
@@ -151,14 +151,14 @@ describe('SectionNav: narrow', () => {
 		renderMany(many);
 		const tray = document.querySelector('[data-section-nav-row]')!;
 		expect(tray.classList.contains('hidden')).toBe(true);
-		expect(tray.className).toContain('@min-[640px]/section-nav:flex');
-		expect(tray.className).toContain('@min-[1100px]/app-frame:flex');
+		expect(tray.className).toContain('@min-nav-row/section-nav:flex');
+		expect(tray.className).toContain('@min-pane-3/app-frame:flex');
 		expect(document.querySelector('ul')!.classList.contains('flex-wrap')).toBe(false);
 	});
 
 	it('more than four: the trigger is hidden in a 3-pane frame, where the list is vertical', () => {
 		renderMany(many);
-		expect(trigger()!.className).toContain('@min-[1100px]/app-frame:hidden');
+		expect(trigger()!.className).toContain('@min-pane-3/app-frame:hidden');
 	});
 
 	it('opening the popover lists every item as a link, the current one aria-current="page"', async () => {

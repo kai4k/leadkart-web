@@ -34,7 +34,7 @@
 	};
 	let { columns, sortMode, sort, onSort, selectAll, hasActions, sticky, widths }: Props = $props();
 
-	const edge = 'shadow-[inset_0_-1px_0_0_var(--border)]';
+	const edge = 'shadow-[inset_0_calc(-1*var(--border-thin))_0_0_var(--border)]';
 
 	function ariaSort(col: DataTableColumn<T>): 'ascending' | 'descending' | 'none' {
 		if (sort?.id !== col.id) return 'none';

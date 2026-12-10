@@ -26,6 +26,8 @@
  *      the command root is transparent (the dialog or popover around it is the material)
  *   9. FAILS on any `/<alpha>` modifier left on a text, ring, border-input or solid-fill colour
  *      (the same rule as the `check-tokens` arch gate; no alpha is allowed: the scrim is `bg-scrim`)
+ *  10. no hardcoded px (owner rule 2026-12-10, `check-no-px`): a px length inside an arbitrary value becomes rem
+ *      (16 px = 1 rem), a 1 px hairline the `--border-thin` token, and `ring-[3px]` the scale's `ring-3`
  *
  * Only class strings are rewritten: `class="…"`, `class={…}` and the arguments of `cn(…)` / `cva(…)`,
  * and inside those only string literals. A comment, a JS string or a placement such as `left-start`
@@ -287,6 +289,18 @@ function splitVariants(token) {
 	return cut < 0 ? ['', token] : [token.slice(0, cut), token.slice(cut + 1)];
 }
 
+/** Step 10: the px lengths inside a token's arbitrary values, as rem or the hairline token (idempotent). */
+function pxToRem(token) {
+	const ring = /^(.*?)ring-\[(\d+)px\]$/.exec(token);
+	if (ring) return `${ring[1]}ring-${ring[2]}`;
+	return token.replace(/\[[^\]]*\]/g, (value) =>
+		value.replace(/(-?)(\d+(?:\.\d+)?|\.\d+)px(?![A-Za-z0-9])/g, (_, minus, n) => {
+			if (Number(n) === 1) return minus ? 'calc(-1*var(--border-thin))' : 'var(--border-thin)';
+			return `${minus}${Number((Number(n) / 16).toFixed(4))}rem`;
+		})
+	);
+}
+
 function rewriteToken(token, z = Z_FLOATING, family, role, custom) {
 	const [variants, utility] = splitVariants(token);
 	if (custom?.swap?.[token]) return custom.swap[token];
@@ -333,7 +347,7 @@ function rewriteToken(token, z = Z_FLOATING, family, role, custom) {
 			break;
 		}
 	}
-	return next === utility ? token : variants ? `${variants}:${next}` : next;
+	return pxToRem(next === utility ? token : variants ? `${variants}:${next}` : next);
 }
 
 /** Rewrites every class-like token in `text` (the inside of a class string). */

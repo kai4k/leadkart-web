@@ -50,9 +50,9 @@ export type InfiniteListOptions<T, M = unknown> = InfiniteListRead<T, M> & {
 	 */
 	continuesAfter?: (lastPage: Page<T, M>) => boolean;
 	/**
-	 * IntersectionObserver root margin — bump for earlier prefetch.
-	 * Defaults to `200px` so the next page is requested ~one viewport
-	 * before the user reaches the sentinel.
+	 * IntersectionObserver root margin — bump for earlier prefetch. Defaults to the `--infinite-list-prefetch` token
+	 * (tokens.css, in rem) as px from the root font size: a root margin takes only px or %, and no px is written here
+	 * (check-no-px), so the next page is requested that far before the user reaches the sentinel.
 	 */
 	rootMargin?: string;
 };
@@ -87,11 +87,21 @@ export interface InfiniteList<T, M = unknown> {
 	readonly truncated: boolean;
 }
 
+/**
+ * The `--infinite-list-prefetch` token (a rem length) in px, from the root font size: an IntersectionObserver reads
+ * px or %, never rem. Without the token (no stylesheet) the margin is 0.
+ */
+function prefetchMargin(): string {
+	const style = getComputedStyle(document.documentElement);
+	const rem = parseFloat(style.getPropertyValue('--infinite-list-prefetch'));
+	return Number.isFinite(rem) ? `${rem * parseFloat(style.fontSize)}px` : '0%';
+}
+
 export function createInfiniteList<T, M = unknown>(
 	options: InfiniteListOptions<T, M>
 ): InfiniteList<T, M> {
 	const enabled = options.enabled ?? (() => true);
-	const rootMargin = options.rootMargin ?? '200px';
+	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
 	const readOf = (): SeedListRead<T, M> =>
@@ -140,7 +150,7 @@ export function createInfiniteList<T, M = unknown>(
 					}
 				}
 			},
-			{ root, rootMargin }
+			{ root, rootMargin: rootMargin() }
 		);
 		observer.observe(el);
 		return () => observer.disconnect();

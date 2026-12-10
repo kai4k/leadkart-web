@@ -4,7 +4,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { stockBatch, stockId, stockProduct } from './helpers/stock-fixtures';
 import {
 	fakeChallan,
@@ -926,8 +926,8 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 	});
 
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: Payables and Job work do not scroll the screen`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}, Payables and Job work: ${screen.promise}`, async ({ page }) => {
 			const rows = Array.from({ length: 30 }, (_, i) =>
 				fakePayable({
 					id: U(0x400 + i),
@@ -975,9 +975,9 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await page.goto('/purchase/payables');
-			await expectScreenFits(page, page.getByTestId('payables-overview'));
+			await screen.expectScreen(page, page.getByTestId('payables-overview'));
 			await page.goto('/purchase/job-work');
-			await expectScreenFits(page, page.getByTestId('job-work-overview'));
+			await screen.expectScreen(page, page.getByTestId('job-work-overview'));
 		});
 	}
 

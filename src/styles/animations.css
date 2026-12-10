@@ -164,12 +164,12 @@
 	100% {
 		box-shadow:
 			0 0 0 0 var(--brand-glow-rest),
-			0 4px 12px -2px var(--brand-glow-rest-shadow);
+			0 0.25rem 0.75rem -0.125rem var(--brand-glow-rest-shadow);
 	}
 	50% {
 		box-shadow:
-			0 0 0 8px var(--brand-glow-fade),
-			0 8px 20px -2px var(--brand-glow-peak-shadow);
+			0 0 0 0.5rem var(--brand-glow-fade),
+			0 0.5rem 1.25rem -0.125rem var(--brand-glow-peak-shadow);
 	}
 }
 

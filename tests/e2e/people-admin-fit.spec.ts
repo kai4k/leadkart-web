@@ -2,15 +2,15 @@ import { test } from './helpers/test';
 import { registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { ACME, enterAcme } from './helpers/enter-scope';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { fake, fakePerson, fakeRole } from '../support/fake/playwright';
 import { SearchResponse } from '../../src/lib/api/generated/openapi-zod';
 
 /**
- * Screen fit of the people and admin apps with a record open (RW3-I6; owner rule: no screen scroll from 1280 x 585
- * up, one fluid layout): Roles (own and inside a company), Companies, People, the Hierarchy, and Team under the
+ * Screen fit of the people and admin apps with a record open (RW3-I6; owner rule: no screen scroll from 1280 x 768
+ * up, below it the screen scrolls with every control reachable; one fluid layout): Roles (own and inside a company), Companies, People, the Hierarchy, and Team under the
  * scope tree, where the scope layout's own header and section nav sit above the app's. Every fixture is a Go answer.
  */
 
@@ -61,8 +61,8 @@ const openMember = (m: ReturnType<typeof member>) => [
 	...memberReads(m.membership_id)
 ];
 
-for (const screen of FIT_SCREENS) {
-	test.describe(`${screen.name}: the screen does not scroll with a record open`, () => {
+for (const screen of SCREEN_SAMPLES) {
+	test.describe(`${screen.name}, a record open: ${screen.promise}`, () => {
 		test.beforeEach(async ({ page }) => {
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 		});
@@ -77,7 +77,7 @@ for (const screen of FIT_SCREENS) {
 				{ method: 'GET', path: `/api/v1/roles/${U(0)}`, status: 200, body: ROLES[0] }
 			]);
 			await page.goto(`/settings/roles/${U(0)}`);
-			await expectScreenFits(page, page.getByTestId('role-detail'));
+			await screen.expectScreen(page, page.getByTestId('role-detail'));
 		});
 
 		test('Companies, a company open', async ({ page }) => {
@@ -112,7 +112,7 @@ for (const screen of FIT_SCREENS) {
 				.getByRole('button', { name: /Company 3 / })
 				.first()
 				.click();
-			await expectScreenFits(page, page.getByTestId('company-detail'));
+			await screen.expectScreen(page, page.getByTestId('company-detail'));
 		});
 
 		test('People, a person open', async ({ page }) => {
@@ -150,7 +150,7 @@ for (const screen of FIT_SCREENS) {
 			await page.goto('/operator/persons');
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await page.getByRole('button', { name: /Asha Rao/ }).click();
-			await expectScreenFits(page, page.getByTestId('person-detail'));
+			await screen.expectScreen(page, page.getByTestId('person-detail'));
 		});
 
 		test('Hierarchy, a level expanded and a member open', async ({ page }) => {
@@ -198,7 +198,7 @@ for (const screen of FIT_SCREENS) {
 				.getByRole('button')
 				.first()
 				.click();
-			await expectScreenFits(page, page.getByTestId('member-detail'));
+			await screen.expectScreen(page, page.getByTestId('member-detail'));
 		});
 
 		test('Team under the scope tree, a member open', async ({ page }) => {
@@ -223,7 +223,7 @@ for (const screen of FIT_SCREENS) {
 				.getByRole('button', { name: /Meera Iyer/ })
 				.first()
 				.click();
-			await expectScreenFits(page, page.getByTestId('member-detail'));
+			await screen.expectScreen(page, page.getByTestId('member-detail'));
 		});
 
 		test('Roles under the scope tree, a role open', async ({ page }) => {
@@ -233,7 +233,7 @@ for (const screen of FIT_SCREENS) {
 				{ method: 'GET', path: `/api/v1/roles/${U(0)}`, status: 200, body: ROLES[0] }
 			]);
 			await page.goto(`/operator/scope/roles/${U(0)}`);
-			await expectScreenFits(page, page.getByTestId('role-detail'));
+			await screen.expectScreen(page, page.getByTestId('role-detail'));
 		});
 	});
 }
