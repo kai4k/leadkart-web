@@ -4,7 +4,7 @@
  * it, or 204 when the caller cannot read it (ADR 0074): the gateway returns the member or `null`.
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
 import { sendChunk, type BulkImportBody, type ChunkAnswer } from '#lib/features/imports/index.ts';
 import {
@@ -70,7 +70,8 @@ async function readUsersPage(
 	p: CursorParams,
 	status: UserStatusFilter,
 	signal?: AbortSignal,
-	filters: UserFilters = {}
+	filters: UserFilters = {},
+	via?: LoadTransport
 ): Promise<{ page: Page<UserDto, UserStatusCounts>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
 		query: {
@@ -83,7 +84,8 @@ async function readUsersPage(
 			role: filters.role,
 			import_id: filters.import_id
 		},
-		signal
+		signal,
+		via
 	});
 	const counts = envelope.status_counts;
 	return {
@@ -99,9 +101,10 @@ export async function listUsersPage(
 	p: CursorParams,
 	signal?: AbortSignal,
 	status: UserStatusFilter = 'active',
-	filters: UserFilters = {}
+	filters: UserFilters = {},
+	via?: LoadTransport
 ): Promise<Page<UserDto, UserStatusCounts>> {
-	const { page, counts } = await readUsersPage(p, status, signal, filters);
+	const { page, counts } = await readUsersPage(p, status, signal, filters, via);
 	return counts ? { ...page, meta: counts } : page;
 }
 
@@ -112,7 +115,8 @@ export async function listUsersPage(
 export async function listAllUsers(
 	status: UserStatusFilter = 'active',
 	signal?: AbortSignal,
-	filters: UserFilters = {}
+	filters: UserFilters = {},
+	via?: LoadTransport
 ): Promise<UsersRead> {
 	let counts: UserStatusCounts | undefined;
 	const all = await fetchAllPages(
@@ -121,7 +125,8 @@ export async function listAllUsers(
 				{ cursor, page_size: MAX_PAGE_SIZE },
 				status,
 				signal,
-				filters
+				filters,
+				via
 			);
 			if (cursor === undefined) counts = read.counts;
 			return read.page;

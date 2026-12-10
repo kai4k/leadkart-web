@@ -7,6 +7,7 @@
  * an approval changes the member's email, so the members' lists re-read too.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -22,15 +23,21 @@ const emailChangeKeys = {
 };
 
 /** Every page of one scope, loaded as the list scrolls; `getRole` is read reactively. */
+/** One box's list read: its key and its page read (the list, and the first screen a load reads). */
+export const emailChangesRead = (role: EmailChangeRole, via?: LoadTransport) => ({
+	queryKey: emailChangeKeys.list(role),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listEmailChangeRequests({ role, cursor }, signal, via)
+});
+
 export function emailChangeList(
 	getRole: () => EmailChangeRole,
 	/** holds the list back while another section of the Approvals app is the open one */
 	enabled: () => boolean = () => true
 ): InfiniteList<EmailChangeRequest> {
 	return createInfiniteList<EmailChangeRequest>({
-		queryKey: () => emailChangeKeys.list(getRole()),
-		queryFn: ({ cursor, signal }) =>
-			api.listEmailChangeRequests({ role: getRole(), cursor }, signal),
+		queryKey: () => emailChangesRead(getRole()).queryKey,
+		queryFn: (ctx) => emailChangesRead(getRole()).queryFn(ctx),
 		enabled
 	});
 }

@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
@@ -53,11 +53,13 @@ export interface ListTenantsParams extends CursorParams {
  */
 export async function listTenantsPage(
 	params: ListTenantsParams,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<TenantDto, TenantStatusCounts>> {
 	const envelope = await api.get('/v1/platform/tenants', listAllTenantsResponseSchema, {
 		query: { status: params.status, q: params.q, ...cursorQuery(params) },
-		signal
+		signal,
+		via
 	});
 	const page = toPage<'tenants', TenantDto, TenantStatusCounts>(envelope, 'tenants');
 	if (envelope.status_counts) page.meta = envelope.status_counts;

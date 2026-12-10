@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { listRolesResponseSchema, roleDtoSchema, createRoleResponseSchema } from './schemas';
 import type {
 	ListRolesResponse,
@@ -15,10 +15,12 @@ import type {
 /** The active roles by default (no parameter sent), or the status named. */
 export function listRoles(
 	params: { status?: RoleStatus } = {},
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<ListRolesResponse> {
 	return api.get('/v1/roles', listRolesResponseSchema, {
 		signal,
+		via,
 		query: { status: params.status === 'active' ? undefined : params.status }
 	});
 }

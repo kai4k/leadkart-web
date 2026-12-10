@@ -39,7 +39,10 @@ const FREE_TEXT_KEY = /^(q|search|query|term|text|name|keyword|email|phone)$/;
 /** The keys of the schema object every `createUrlFilters(...)` call in `source` declares. */
 export function urlFilterKeys(source: string): string[] {
 	const keys: string[] = [];
-	for (const m of source.matchAll(/createUrlFilters\s*(?:<[^>]*>)?\s*\(\s*\{/g)) {
+	// a schema declared inline in the call, or as a typed constant the call (and the first screen) reads
+	for (const m of source.matchAll(
+		/(?:createUrlFilters\s*(?:<[^>]*>)?\s*\(|:\s*UrlFiltersSchema\s*<[^=]*>\s*=)\s*\{/g
+	)) {
 		// walk the schema object literal, braces balanced, and take its top-level keys
 		let depth = 1;
 		let i = m.index + m[0].length;
@@ -110,6 +113,14 @@ describe('no person, member, staff or company id in a route', () => {
 		);`;
 		expect(urlFilterKeys(sample)).toEqual(['q', 'assignee']);
 		expect(urlFilterKeys(sample).filter((k) => PERSON_KEY.test(k))).toEqual(['assignee']);
+	});
+
+	it('the query fence sees the keys of a schema declared as a constant', () => {
+		const sample = `export const TEAM_URL_FILTERS: UrlFiltersSchema<{ status: string | undefined }> = {
+			status: { type: 'string', label: 'Status' },
+			manager: { type: 'string', label: 'Manager' }
+		};`;
+		expect(urlFilterKeys(sample)).toEqual(['status', 'manager']);
 	});
 
 	it('the fence sees a parameter directory', () => {

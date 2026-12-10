@@ -22,7 +22,7 @@ import {
 	type ApiErrorBody
 } from './errors.ts';
 import { resetPending } from './hard-reset.ts';
-import { requestSignal } from './abort.ts';
+import { anySignal, requestSignal } from './abort.ts';
 import { DEFAULT_READ_TIMEOUT_MS } from './timeouts.ts';
 import { getCsrfToken } from './csrf.ts';
 import { page } from '$app/state';
@@ -53,6 +53,21 @@ export interface RequestOptions {
 	maxDownloadMs?: number;
 	/** `getBlob` only: cap on the body's size in bytes (default `DOWNLOAD_MAX_BYTES`; Infinity = none). */
 	maxDownloadBytes?: number;
+	/** A read made by a page's load (`first-screen.ts`), not by the committed page: reads only. */
+	via?: LoadTransport;
+}
+
+/**
+ * How a load's read reaches the BFF. A load runs before its page is committed (on the server, before anything is
+ * rendered), so it cannot use the global `fetch` or the committed page's fingerprint: it brings Kit's `fetch` (on the
+ * server it calls the BFF route in-process with the request's cookies; in the browser it replays what the server
+ * inlined) and the fingerprint of the context it loads for (the (app) layout's `scopeContext`).
+ */
+export interface LoadTransport {
+	readonly fetch: typeof fetch;
+	readonly scopeContext: string | undefined;
+	/** Ends the read: the server's time budget, or an already-aborted signal when only a replay may answer. */
+	readonly signal: AbortSignal;
 }
 interface BlobLimits {
 	idleMs: number;
@@ -164,6 +179,10 @@ async function send(
 	// leaves this page. Code outside the children the layout removed (a toast's Undo) would
 	// otherwise send under the fingerprint of the NEW context with data meant for the old one.
 	if (resetPending()) throw new ScopeChangedError();
+	const via = opts.via;
+	// a load only reads: a write always goes out from the committed page, with its CSRF token and fingerprint
+	if (via && method !== 'GET')
+		throw new TypeError(`${method} ${path}: a load's transport is for reads only`);
 	const headers = new Headers(opts.headers);
 	headers.set('Accept', asBlob ? '*/*' : 'application/json');
 	// A form goes out untouched: the browser writes the multipart content type with its boundary.
@@ -174,22 +193,27 @@ async function send(
 	headers.delete(SCOPE_CONTEXT_HEADER);
 	// Read from the data the page has COMMITTED, at send time: a load (a preload runs it without any
 	// navigation following) never moves it, only a committed navigation or invalidation does.
-	const context = (page.data as { scopeContext?: unknown } | undefined)?.scopeContext;
+	const context = via
+		? via.scopeContext
+		: (page.data as { scopeContext?: unknown } | undefined)?.scopeContext;
 	if (typeof context === 'string') headers.set(SCOPE_CONTEXT_HEADER, context);
 	// CSRF double-submit: echo the lk_csrf cookie on mutations.
 	if (method !== 'GET') {
 		const csrf = getCsrfToken();
 		if (csrf) headers.set('X-CSRF-Token', csrf);
 	}
+	const caller = via
+		? anySignal(opts.signal ? [opts.signal, via.signal] : [via.signal])
+		: { signal: opts.signal, cleanup: () => {} };
 	const { signal, timedOut, stopTimer, dispose } = requestSignal(
-		opts.signal,
+		caller.signal,
 		opts.timeoutMs ?? (method === 'GET' ? DEFAULT_TIMEOUT_MS : undefined)
 	);
 	let response: Response;
 	let text = '';
 	let blob: Blob | undefined;
 	try {
-		response = await fetch(
+		response = await (via?.fetch ?? fetch)(
 			`/api${path.startsWith('/') ? path : `/${path}`}${buildQueryString(opts.query)}`,
 			{
 				method,
@@ -228,7 +252,7 @@ async function send(
 			).text();
 		} else text = await response.text();
 	} catch (cause) {
-		if (opts.signal?.aborted) throw opts.signal.reason ?? cause;
+		if (caller.signal?.aborted) throw caller.signal.reason ?? cause;
 		if (
 			cause instanceof TimeoutError ||
 			cause instanceof DownloadTooLongError ||
@@ -240,9 +264,11 @@ async function send(
 		throw ApiError.transport(cause);
 	} finally {
 		dispose();
+		caller.cleanup();
 	}
-	// The BFF renewed the session for this call: the caller's permissions may be new.
-	if (response.headers.has(SESSION_RENEWED_HEADER)) void refreshCapabilities();
+	// The BFF renewed the session for this call: the caller's permissions may be new (a load's read is followed by the
+	// layout's own fresh capabilities).
+	if (!via && response.headers.has(SESSION_RENEWED_HEADER)) void refreshCapabilities();
 	if (blob !== undefined) return blob;
 	const data = text.length > 0 ? safeJsonParse(text) : undefined;
 	if (!response.ok) throw ApiError.fromResponse(response, (data ?? null) as ApiErrorBody | null);

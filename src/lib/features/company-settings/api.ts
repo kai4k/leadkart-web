@@ -5,7 +5,7 @@
  * Inside a company an operator reads through the scope header the BFF adds (the same call); Go refuses
  * the write there (`tenant_scope_read_only`).
  */
-import { api, type CreatedId } from '#lib/api/client.ts';
+import { api, type CreatedId, type LoadTransport } from '#lib/api/client.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	bankAccountSchema,
@@ -19,8 +19,11 @@ import {
 
 const PATH = '/v1/company/commerce-settings';
 
-export function getCompanySettings(signal?: AbortSignal): Promise<CompanySettings> {
-	return api.get(PATH, companySettingsSchema, { signal });
+export function getCompanySettings(
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<CompanySettings> {
+	return api.get(PATH, companySettingsSchema, { signal, via });
 }
 
 /**
@@ -36,9 +39,13 @@ export function patchCompanySettings(body: PatchCompanySettings): Promise<Compan
 const BANK_PATH = '/v1/company/bank-accounts';
 
 /** A company has a handful of accounts: the first hundred, newest first. */
-export async function listBankAccounts(signal?: AbortSignal): Promise<BankAccount[]> {
-	return (await api.get(BANK_PATH, listBankAccountsSchema, { query: { page_size: 100 }, signal }))
-		.items;
+export async function listBankAccounts(
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<BankAccount[]> {
+	return (
+		await api.get(BANK_PATH, listBankAccountsSchema, { query: { page_size: 100 }, signal, via })
+	).items;
 }
 
 export const addBankAccount = (body: BankAccountBody): Promise<BankAccount | CreatedId | null> =>

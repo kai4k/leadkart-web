@@ -20,6 +20,7 @@
 import type { OneShot } from '#lib/utils/one-shot.ts';
 import { createQuery } from '@tanstack/svelte-query';
 import { refreshAll } from '$app/navigation';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -55,13 +56,21 @@ const COMPANY_HITS = 20;
  * the whole platform's per status on every first page, whatever the filters, so they cost no request of their own.
  */
 export function companiesList(
-	getParams: () => Pick<api.ListTenantsParams, 'status' | 'q'>
+	getParams: () => CompaniesParams
 ): InfiniteList<TenantDto, api.TenantStatusCounts> {
 	return createInfiniteList<TenantDto, api.TenantStatusCounts>({
-		queryKey: () => [...tenantsKeys.list(), 'pages', getParams()] as const,
-		queryFn: ({ cursor, signal }) => api.listTenantsPage({ ...getParams(), cursor }, signal)
+		queryKey: () => companiesRead(getParams()).queryKey,
+		queryFn: (ctx) => companiesRead(getParams()).queryFn(ctx)
 	});
 }
+type CompaniesParams = Pick<api.ListTenantsParams, 'status' | 'q'>;
+
+/** One filter's companies read: its key and its page read (the list, and the first screen a load reads). */
+export const companiesRead = (params: CompaniesParams, via?: LoadTransport) => ({
+	queryKey: [...tenantsKeys.list(), 'pages', params] as const,
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listTenantsPage({ ...params, cursor }, signal, via)
+});
 
 export function registerTenantMutation() {
 	return createResourceMutation({

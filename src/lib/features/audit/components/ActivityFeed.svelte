@@ -4,7 +4,8 @@
 		createDirectoryPicker,
 		memberNamesQuery
 	} from '#lib/features/users/index.ts';
-	import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
+	import type { DayRange } from '#lib/utils/day-range.ts';
+	import { activityParams } from '../first-screen';
 	import { tenantActivityList } from '../queries';
 	import ActivityFilters from './ActivityFilters.svelte';
 	import ActivityTimeline from './ActivityTimeline.svelte';
@@ -28,7 +29,7 @@
 	);
 	const activity = tenantActivityList(
 		() => tenantId,
-		() => ({ actor: actor || undefined, ...dayRangeInstants(range) })
+		() => activityParams(actor, range)
 	);
 </script>
 

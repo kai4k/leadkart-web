@@ -1,7 +1,8 @@
 /** The filter bar of the leads list: static config, so the page stays declarative. The options are the enums Go accepts. */
-import type { FilterBarField } from '#lib/components/data/index.ts';
+import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
+import type { UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { leadStageSchema } from './schemas';
-import { STAGE_LABEL, TEMPERATURE_LABEL, TEMPERATURES } from './view-models';
+import { STAGE_LABEL, TEMPERATURE_LABEL, TEMPERATURES, validHandoverId } from './view-models';
 
 /**
  * What the URL holds for the leads list (every value a string; `leadListParams` reads them). No owner and no name
@@ -38,3 +39,17 @@ export const LEAD_FILTER_FIELDS: FilterBarField[] = [
 		]
 	}
 ];
+
+/** The URL's filters of the leads list: what `createUrlFilters` mirrors, and what the first screen's load reads. */
+export const LEAD_URL_FILTERS: UrlFiltersSchema<LeadUrlFilters> = {
+	stage: { type: 'string', label: 'Stage' },
+	temperature: { type: 'string', label: 'Temperature' },
+	source: { type: 'string', label: 'Source' },
+	handover: { type: 'string', label: 'Handover' }
+};
+
+/** The values the URL may hold: the bar's options, and a handover id Go accepts. */
+export const LEAD_URL_ACCEPT: UrlFilterAccept = {
+	...filterAccept(LEAD_FILTER_FIELDS),
+	handover: (value) => validHandoverId(value) !== undefined
+};

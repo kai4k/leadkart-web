@@ -10,6 +10,7 @@
  * DTO is written into the cache, the global MutationCache toasts errors).
  */
 import type { OneShot } from '#lib/utils/one-shot.ts';
+import type { LoadTransport } from '#lib/api/client.ts';
 import {
 	createQuery,
 	keepPreviousData,
@@ -116,18 +117,22 @@ const DIRECTORY_HITS = 20;
  * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
  * company's, on every first page): no read of their own.
  */
+/** The Team list's read of one status and filters: its key and its page read (the list, and the first screen). */
+export const membersRead = (
+	{ status, filters }: { status: UserStatusFilter; filters: UserFilters },
+	via?: LoadTransport
+) => ({
+	queryKey: [...usersKeys.list(status), 'pages', filters] as const,
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters, via)
+});
+
 export function membersList(
 	getParams: () => { status: UserStatusFilter; filters: UserFilters }
 ): InfiniteList<UserDto, api.UserStatusCounts> {
 	return createInfiniteList<UserDto, api.UserStatusCounts>({
-		queryKey: () => {
-			const { status, filters } = getParams();
-			return [...usersKeys.list(status), 'pages', filters] as const;
-		},
-		queryFn: ({ cursor, signal }) => {
-			const { status, filters } = getParams();
-			return api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters);
-		}
+		queryKey: () => membersRead(getParams()).queryKey,
+		queryFn: (ctx) => membersRead(getParams()).queryFn(ctx)
 	});
 }
 
@@ -135,12 +140,18 @@ export function membersList(
  * The members still reporting to a leaver (`GET /users?manager=left`): the Team list's "Manager
  * has left" flag and its "Move reports" counts. Go decides who has left.
  */
+/** Who still reports to a leaver (the read behind the "Manager left" flag). */
+export const leaverReportsRead = (via?: LoadTransport) => ({
+	queryKey: usersKeys.leaverReports(),
+	queryFn: ({ signal }: { signal: AbortSignal }) =>
+		api.listAllUsers('active', signal, { manager: 'left' }, via)
+});
+
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
-		queryKey: usersKeys.leaverReports(),
-		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'left' }),
+		...leaverReportsRead(),
 		enabled: enabled(),
-		select: (r) => r.items
+		select: (r: api.UsersRead) => r.items
 	}));
 }
 

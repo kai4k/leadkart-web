@@ -11,7 +11,7 @@
 	 */
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { isNavActive } from '#lib/config/nav.ts';
+	import { isNavActiveAt } from '#lib/config/nav.ts';
 	import PageHeader from './PageHeader.svelte';
 	import SectionFrame from './SectionFrame.svelte';
 	import SectionNav from './SectionNav.svelte';
@@ -39,7 +39,7 @@
 		children: Snippet;
 	} = $props();
 
-	const open = $derived(items.find((item) => isNavActive(page.url.pathname, item.href)));
+	const open = $derived(items.find((item) => isNavActiveAt(page.url, item.href)));
 	const trail = $derived([...crumbs, ...(open ? [{ label: open.label }] : [])]);
 </script>
 

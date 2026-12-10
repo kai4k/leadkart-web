@@ -5,3 +5,5 @@
  */
 export { default as PeopleApp } from './components/PeopleApp.svelte';
 export { default as StaffEmailChanges } from './components/StaffEmailChanges.svelte';
+/** The staff email-change queue's first-screen reads, for its route's load. */
+export { staffEmailChangesFirstScreen } from './first-screen';

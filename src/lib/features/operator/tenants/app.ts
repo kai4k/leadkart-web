@@ -6,3 +6,5 @@
 export { default as CompaniesApp } from './components/CompaniesApp.svelte';
 export { default as SuspendDialog } from './components/SuspendDialog.svelte';
 export { default as TenantActionPanel } from './components/TenantActionPanel.svelte';
+/** The Companies app's first-screen reads, for its route's load. */
+export { companiesFirstScreen } from './first-screen';

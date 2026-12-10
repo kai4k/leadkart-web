@@ -6,6 +6,7 @@
  * here writes `await mutate(); await refetch()` (`check-no-mutate-then-refetch`).
  */
 import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import type { Page } from '#lib/api/pagination.ts';
@@ -42,14 +43,21 @@ export const leadsKeys = {
 
 // ── Reads ───────────────────────────────────────────────────────────
 
+/** One view's list read: its key and its page read (the list's query, and the first screen the load reads). */
+export const leadsListRead = (params: ListLeadsParams, via?: LoadTransport) => ({
+	queryKey: leadsKeys.list(params),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listLeads({ ...params, cursor }, signal, via)
+});
+
 /** The leads of one view, loaded as the list scrolls (keyset, newest first); `enabled` holds it back. */
 export function leadsList(
 	getParams: () => ListLeadsParams,
 	enabled: () => boolean = () => true
 ): InfiniteList<CrmLeadDto> {
 	return createInfiniteList<CrmLeadDto>({
-		queryKey: () => leadsKeys.list(getParams()),
-		queryFn: ({ cursor, signal }) => api.listLeads({ ...getParams(), cursor }, signal),
+		queryKey: () => leadsListRead(getParams()).queryKey,
+		queryFn: (ctx) => leadsListRead(getParams()).queryFn(ctx),
 		enabled
 	});
 }

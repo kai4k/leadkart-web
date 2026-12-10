@@ -4,6 +4,7 @@
  * (409) re-reads the policy, so the form shows what the other admin saved over the person's edits.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
@@ -12,23 +13,28 @@ import type { BankAccountBody } from './schemas';
 
 const companySettingsKey = [...queryRoots.companySettings, 'policy'] as const;
 
+/** The policy read: its key and its read (the query, and the first screen a load reads). */
+export const companySettingsRead = (via?: LoadTransport) => ({
+	queryKey: companySettingsKey,
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.getCompanySettings(signal, via)
+});
+
 export function companySettingsQuery() {
-	return createQuery(() => ({
-		queryKey: companySettingsKey,
-		queryFn: ({ signal }) => api.getCompanySettings(signal)
-	}));
+	return createQuery(() => companySettingsRead());
 }
 
 const bankAccountsKey = [...queryRoots.companySettings, 'bank-accounts'] as const;
 
 /** The company's bank accounts; `enabled` holds it back from a caller who may not read them (Go: 403). */
 export function bankAccountsQuery(enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: bankAccountsKey,
-		queryFn: ({ signal }) => api.listBankAccounts(signal),
-		enabled: enabled()
-	}));
+	return createQuery(() => ({ ...bankAccountsRead(), enabled: enabled() }));
 }
+
+/** The bank accounts read: its key and its read (the query, and the first screen a load reads). */
+export const bankAccountsRead = (via?: LoadTransport) => ({
+	queryKey: bankAccountsKey,
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.listBankAccounts(signal, via)
+});
 
 export function addBankAccountMutation() {
 	return createResourceMutation({

@@ -20,7 +20,11 @@
  * observer whenever the sentinel ref changes, and Svelte's runtime
  * disconnects the observer on component teardown.
  */
-import { createInfiniteQuery, type CreateInfiniteQueryResult } from '@tanstack/svelte-query';
+import {
+	createInfiniteQuery,
+	type CreateInfiniteQueryResult,
+	type QueryClient
+} from '@tanstack/svelte-query';
 import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
 export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
@@ -28,8 +32,15 @@ export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
 export interface InfiniteListOptions<T, M = unknown> {
 	/** Reactive query key — recomputed on every read for proper invalidation. */
 	queryKey: () => readonly unknown[];
-	/** Page fetcher. `cursor` is the pageParam threaded by TanStack; a first page may carry `meta`. */
-	queryFn: (ctx: { cursor: string | undefined; signal: AbortSignal }) => Promise<Page<T, M>>;
+	/**
+	 * Page fetcher. `cursor` is the pageParam threaded by TanStack; a first page may carry `meta`. `client` is the
+	 * query's own client (a read shared through the cache); the same shape a first screen seeds (`first-screen.ts`).
+	 */
+	queryFn: (ctx: {
+		cursor: string | undefined;
+		signal: AbortSignal;
+		client: QueryClient;
+	}) => Promise<Page<T, M>>;
 	/** Gate the query on a reactive predicate. Defaults to `() => true`. */
 	enabled?: () => boolean;
 	/**
@@ -85,8 +96,8 @@ export function createInfiniteList<T, M = unknown>(
 
 	const query = createInfiniteQuery(() => ({
 		queryKey: options.queryKey(),
-		queryFn: ({ pageParam, signal }) =>
-			options.queryFn({ cursor: pageParam as string | undefined, signal }),
+		queryFn: ({ pageParam, signal, client }) =>
+			options.queryFn({ cursor: pageParam as string | undefined, signal, client }),
 		initialPageParam: undefined as string | undefined,
 		// The shared cursor rule: a cursor already requested (an echo, A -> B -> A) ends the list
 		// instead of re-fetching the same page for as long as the sentinel stays in view.

@@ -89,7 +89,8 @@ describe('approvalsList', () => {
 		});
 		expect(gw.listApprovals).toHaveBeenCalledWith(
 			{ box: 'mine', kind: 'write_off', cursor: 'c2' },
-			signal
+			signal,
+			undefined // no load transport: the page's own read
 		);
 	});
 

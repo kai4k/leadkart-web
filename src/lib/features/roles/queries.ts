@@ -7,7 +7,8 @@
  *
  * Cache discipline: see `#lib/api/mutations.ts`.
  */
-import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
+import { createQuery, type QueryClient } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -27,22 +28,43 @@ export const rolesKeys = {
  * want it, at the same moment on a roles page. `fetchQuery` joins a read in flight and answers a fresh one from the
  * cache, so the roles are asked for once, not once per query that shows them.
  */
-export function readRoles(qc: QueryClient, status: RoleStatus): Promise<ListRolesResponse> {
+export function readRoles(
+	qc: QueryClient,
+	status: RoleStatus,
+	via?: LoadTransport
+): Promise<ListRolesResponse> {
 	// no caller's signal: one reader leaving (a filter changed, a pane closed) must not cancel the read the others wait for
 	return qc.fetchQuery({
 		queryKey: rolesKeys.read(status),
-		queryFn: ({ signal }) => api.listRoles({ status }, signal),
+		queryFn: ({ signal }) => api.listRoles({ status }, signal, via),
 		staleTime: 30_000
 	});
 }
 
+// Each read is one key and one call, shared by the query and the first screen a page's load reads (`first-screen.ts`).
+
+/** The company's active roles (a picker's options, a member row's role names). */
+export const activeRolesRead = (via?: LoadTransport) => ({
+	queryKey: rolesKeys.list(),
+	queryFn: ({ client }: { client: QueryClient }) => readRoles(client, 'active', via)
+});
+
+/** The roles of one status as the list pane's one page; the chips' counts are its `meta`. */
+export const rolesPageRead = (status: RoleStatus, via?: LoadTransport) => ({
+	queryKey: [...rolesKeys.list(), 'pages', status] as const,
+	queryFn: async ({ client }: { client: QueryClient }) => {
+		const read = await readRoles(client, status, via);
+		return {
+			items: read.roles,
+			has_more: false,
+			...(read.status_counts ? { meta: read.status_counts } : {})
+		};
+	}
+});
+
 /** The company's active roles: what a picker offers. */
 export function rolesListQuery() {
-	const qc = useQueryClient();
-	return createQuery(() => ({
-		queryKey: rolesKeys.list(),
-		queryFn: () => readRoles(qc, 'active')
-	}));
+	return createQuery(() => activeRolesRead());
 }
 
 /**
@@ -52,17 +74,9 @@ export function rolesListQuery() {
  * `meta` (Go sends them whatever the status): the screen reads the roles once.
  */
 export function rolesList(getStatus: () => RoleStatus): InfiniteList<RoleDto, RoleStatusCounts> {
-	const qc = useQueryClient();
 	return createInfiniteList<RoleDto, RoleStatusCounts>({
-		queryKey: () => [...rolesKeys.list(), 'pages', getStatus()] as const,
-		queryFn: async () => {
-			const read = await readRoles(qc, getStatus());
-			return {
-				items: read.roles,
-				has_more: false,
-				...(read.status_counts ? { meta: read.status_counts } : {})
-			};
-		}
+		queryKey: () => rolesPageRead(getStatus()).queryKey,
+		queryFn: (ctx) => rolesPageRead(getStatus()).queryFn(ctx)
 	});
 }
 

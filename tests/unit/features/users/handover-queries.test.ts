@@ -84,7 +84,8 @@ describe('leaverReportsQuery', () => {
 		expect(o.enabled).toBe(false);
 		expect(o.queryKey).toEqual(usersKeys.leaverReports());
 		await o.queryFn({ signal } as never);
-		expect(gw.listAllUsers).toHaveBeenCalledWith('active', signal, { manager: 'left' });
+		// no load transport: the page's own read
+		expect(gw.listAllUsers).toHaveBeenCalledWith('active', signal, { manager: 'left' }, undefined);
 		expect(o.select({ items: ['row'] } as never)).toEqual(['row']);
 		leaverReportsQuery();
 		expect(last().enabled).toBe(true);

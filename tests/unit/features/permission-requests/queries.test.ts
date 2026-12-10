@@ -101,7 +101,8 @@ describe('permissionRequestsList (m10: every page is reachable)', () => {
 		await (h.list!.queryFn as (c: unknown) => Promise<unknown>)({ cursor: 'c2', signal });
 		expect(gw.listPermissionRequests).toHaveBeenCalledWith(
 			{ role: 'approver', cursor: 'c2' },
-			signal
+			signal,
+			undefined // no load transport: the page's own read
 		);
 	});
 });

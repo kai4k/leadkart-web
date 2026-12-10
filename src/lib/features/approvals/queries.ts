@@ -5,6 +5,7 @@
  * posts) and the Home's approvals card.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -19,15 +20,21 @@ const approvalsKeys = {
 };
 
 /** Every page of one box of one kind, loaded as the list scrolls; both getters are read reactively. */
+/** One box and kind's list read: its key and its page read (the list, and the first screen a load reads). */
+export const approvalsRead = (box: ApprovalBox, kind: ApprovalKind, via?: LoadTransport) => ({
+	queryKey: approvalsKeys.list(box, kind),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listApprovals({ box, kind, cursor }, signal, via)
+});
+
 export function approvalsList(
 	getBox: () => ApprovalBox,
 	getKind: () => ApprovalKind,
 	enabled: () => boolean = () => true
 ): InfiniteList<Approval> {
 	return createInfiniteList<Approval>({
-		queryKey: () => approvalsKeys.list(getBox(), getKind()),
-		queryFn: ({ cursor, signal }) =>
-			api.listApprovals({ box: getBox(), kind: getKind(), cursor }, signal),
+		queryKey: () => approvalsRead(getBox(), getKind()).queryKey,
+		queryFn: (ctx) => approvalsRead(getBox(), getKind()).queryFn(ctx),
 		enabled
 	});
 }
