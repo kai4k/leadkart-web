@@ -104,7 +104,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		path: '/v1/purchase/suppliers/bulk',
 		inbox: '/purchase/import-inbox',
 		columns: [
-			sourceKey('Supplier code', 'Party code', 'Code'),
+			/*#__PURE__*/ sourceKey('Supplier code', 'Party code', 'Code'),
 			{
 				header: 'Name',
 				member: 'name',
@@ -190,7 +190,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		path: '/v1/inventory/products/bulk',
 		inbox: '/inventory/import-inbox',
 		columns: [
-			sourceKey('Item code', 'Product code', 'Code'),
+			/*#__PURE__*/ sourceKey('Item code', 'Product code', 'Code'),
 			{
 				header: 'Name',
 				member: 'name',
@@ -277,7 +277,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		path: '/v1/inventory/batches/bulk',
 		inbox: '/inventory/import-inbox',
 		columns: [
-			sourceKey('Batch code'),
+			/*#__PURE__*/ sourceKey('Batch code'),
 			{
 				header: 'Product key',
 				member: 'product_key',
@@ -357,7 +357,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		path: '/v1/orders/customer-accounts/bulk',
 		inbox: '/payments/import-inbox',
 		columns: [
-			sourceKey('Customer code', 'Party code', 'Code'),
+			/*#__PURE__*/ sourceKey('Customer code', 'Party code', 'Code'),
 			{
 				header: 'Name',
 				member: 'name',
@@ -442,7 +442,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		path: '/v1/orders/opening-bills/bulk',
 		inbox: '/payments/import-inbox',
 		columns: [
-			sourceKey('Bill code'),
+			/*#__PURE__*/ sourceKey('Bill code'),
 			{
 				header: 'Party kind',
 				member: 'party_kind',

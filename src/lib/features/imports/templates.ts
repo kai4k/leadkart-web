@@ -18,6 +18,7 @@ const workbookTemplate = (key: WorkbookKindKey): Template => {
 	return { file: sheet.template.file, headers: sheetHeaders(sheet), example: exampleCells(sheet) };
 };
 
+// every entry is pure: a module that reads the barrel but not TEMPLATES (the users gateway, on first loads) drops it
 export const TEMPLATES = {
 	users: {
 		file: '/import-templates/team.xlsx',
@@ -27,9 +28,9 @@ export const TEMPLATES = {
 			['Arjun', 'Patel', 'arjun.patel@example.com', 'MR', 'meera.sharma@example.com']
 		]
 	},
-	suppliers: workbookTemplate('suppliers'),
-	products: workbookTemplate('products'),
-	batches: workbookTemplate('batches'),
-	customer_accounts: workbookTemplate('customer_accounts'),
-	opening_bills: workbookTemplate('opening_bills')
+	suppliers: /*#__PURE__*/ workbookTemplate('suppliers'),
+	products: /*#__PURE__*/ workbookTemplate('products'),
+	batches: /*#__PURE__*/ workbookTemplate('batches'),
+	customer_accounts: /*#__PURE__*/ workbookTemplate('customer_accounts'),
+	opening_bills: /*#__PURE__*/ workbookTemplate('opening_bills')
 } satisfies Partial<Record<ImportKindKey, Template>>;
