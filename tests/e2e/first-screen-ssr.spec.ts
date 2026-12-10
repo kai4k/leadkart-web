@@ -241,17 +241,16 @@ test.describe('the server read carries only what the BFF writes', () => {
 	});
 
 	test.describe('inside an operator scope', () => {
-		const OPERATOR: SignInOpts = {
-			tier: 'platform-super',
-			permissions: ['platform.tenants.view', 'platform.tenants.manage'],
-			is_super_user: true,
-			tenant_id: TEST_TENANT_ID,
-			tenant_slug: TEST_TENANT_SLUG
-		};
 		const REASON = 'Customer support request: first screen review';
 
 		async function inScope(page: Page, tamper = false) {
-			await signInAsTier(page, OPERATOR);
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				permissions: ['platform.tenants.view', 'platform.tenants.manage'],
+				is_super_user: true,
+				tenant_id: TEST_TENANT_ID,
+				tenant_slug: TEST_TENANT_SLUG
+			});
 			await registerMocks([
 				{ method: 'GET', path: `/api/v1/tenants/${ACME.id}`, status: 200, body: ACME },
 				{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [ACME] } },

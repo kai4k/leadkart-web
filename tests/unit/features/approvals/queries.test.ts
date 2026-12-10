@@ -61,6 +61,15 @@ beforeEach(() => {
 	h.list = undefined;
 });
 
+/** The list's read as the list gets it (`createInfiniteList({ read })`): its key and page read for the current params. */
+const listRead = () =>
+	(
+		h.list!.read as () => {
+			queryKey: unknown[];
+			queryFn: (c: { cursor?: string; signal: AbortSignal }) => Promise<unknown>;
+		}
+	)();
+
 describe('approvalsList', () => {
 	it('keys each box and kind on its own and follows both getters', () => {
 		let box: 'to_decide' | 'mine' = 'to_decide';
@@ -69,7 +78,7 @@ describe('approvalsList', () => {
 			() => box,
 			() => kind
 		);
-		const key = h.list!.queryKey as () => unknown[];
+		const key = () => listRead().queryKey;
 		expect(key()).toEqual(['approvals', 'list', 'to_decide', 'discount']);
 		box = 'mine';
 		kind = 'write_off';
@@ -83,7 +92,7 @@ describe('approvalsList', () => {
 		);
 		gw.listApprovals.mockResolvedValue({ items: [], has_more: false });
 		const signal = new AbortController().signal;
-		await (h.list!.queryFn as (c: { cursor?: string; signal: AbortSignal }) => Promise<unknown>)({
+		await listRead().queryFn({
 			cursor: 'c2',
 			signal
 		});

@@ -86,7 +86,7 @@ describe('myActivityList', () => {
 		gw.listMyActivity.mockResolvedValue(page('n2'));
 		const { dispose } = inRoot(() => myActivityList());
 		const result = await (captured.opts as Captured).queryFn({ pageParam: 'c1', signal });
-		expect(gw.listMyActivity).toHaveBeenCalledWith({ cursor: 'c1' }, signal);
+		expect(gw.listMyActivity).toHaveBeenCalledWith({ cursor: 'c1' }, signal, undefined);
 		expect(result).toMatchObject({ has_more: true, next_cursor: 'n2' });
 		dispose();
 	});

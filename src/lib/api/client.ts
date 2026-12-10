@@ -310,7 +310,10 @@ export function parseWith<S extends z.ZodType>(
 ): z.output<S> {
 	const result = schema.safeParse(data);
 	if (result.success) return result.data;
-	const issues = result.error.issues.map((i) => ({ path: i.path.join('.'), message: i.message }));
+	const issues = result.error.issues.map(({ path, message }) => ({
+		path: path.join('.'),
+		message
+	}));
 	if (import.meta.env.DEV)
 		console.error('[api] response does not match the Go contract', endpoint, issues);
 	throw new SchemaError(endpoint, issues);
