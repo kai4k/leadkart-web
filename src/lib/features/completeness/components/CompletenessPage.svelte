@@ -4,7 +4,7 @@
 	 * stops. Per kind, how many records miss a field; then the company profile's own gaps, every field some record misses
 	 * (in Go's order: blocking first, then the most records) and the rows that wait in an Import inbox. Each line opens
 	 * the list its number counts. A gap that blocks nothing is shown without alarm: an imported customer may well have
-	 * no PIN code yet.
+	 * no PIN code yet. One working sheet (the app surface) that scrolls inside itself; each group on it is a tray.
 	 */
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
@@ -13,7 +13,13 @@
 	import { formatCount } from '#lib/utils/format.ts';
 	import { dataCompletenessQuery } from '../queries.ts';
 	import type { RecordKind } from '../schemas.ts';
-	import { companyLines, completenessLines, isComplete, toFixLines } from '../view-models.ts';
+	import {
+		companyLines,
+		completenessLines,
+		isComplete,
+		toFixLines,
+		type CompletenessLine
+	} from '../view-models.ts';
 	import CompletenessLines from './CompletenessLines.svelte';
 
 	const query = dataCompletenessQuery();
@@ -32,48 +38,59 @@
 	description="What your records are missing, and what that stops. Fill a field and its line goes."
 />
 
-<QueryState {query} noun="data completeness">
-	{#snippet children(dto)}
-		{#if isComplete(dto)}
-			<EmptyState
-				title="Nothing to complete"
-				description="Every record has what quoting, invoicing, selling and dispatch need."
-			/>
-		{:else}
-			{@const company = companyLines(dto)}
-			{@const records = completenessLines(dto)}
-			{@const inbox = toFixLines(dto)}
-			<div class="stack">
-				<WidgetGrid>
-					{#each dto.kinds as k (k.kind)}
-						<StatCard
-							class={TILE_SPAN}
-							label={KIND_LABEL[k.kind].label}
-							value={formatCount(k.incomplete)}
-							timeframe="Right now"
-							hint={`of ${formatCount(k.total)} ${KIND_LABEL[k.kind].noun} miss a field`}
-						/>
-					{/each}
-				</WidgetGrid>
-				{#if company.length > 0}
-					<section class="stack stack-tight" aria-labelledby="completeness-company">
-						<h2 id="completeness-company" class="h6">Your company</h2>
-						<CompletenessLines lines={company} label="Your company" />
-					</section>
+{#snippet group(id: string, title: string, lines: readonly CompletenessLine[])}
+	<section class="material-tray rounded-card stack stack-tight p-3" aria-labelledby={id}>
+		<h2 {id} class="h6">{title}</h2>
+		<CompletenessLines {lines} label={title} />
+	</section>
+{/snippet}
+
+<div data-app-fit>
+	<div
+		class="material-sheet rounded-sheet min-h-0 overflow-y-auto p-(--space-fit-md)"
+		data-testid="completeness-sheet"
+	>
+		<QueryState {query} noun="data completeness">
+			{#snippet children(dto)}
+				{#if isComplete(dto)}
+					<EmptyState
+						title="Nothing to complete"
+						description="Every record has what quoting, invoicing, selling and dispatch need."
+					/>
+				{:else}
+					{@const company = companyLines(dto)}
+					{@const records = completenessLines(dto)}
+					{@const inbox = toFixLines(dto)}
+					<div class="stack">
+						<WidgetGrid>
+							{#each dto.kinds as k (k.kind)}
+								<StatCard
+									class={TILE_SPAN}
+									label={KIND_LABEL[k.kind].label}
+									value={formatCount(k.incomplete)}
+									timeframe="Right now"
+									hint={`of ${formatCount(k.total)} ${KIND_LABEL[k.kind].noun} miss a field`}
+								/>
+							{/each}
+						</WidgetGrid>
+						{#if company.length > 0}{@render group(
+								'completeness-company',
+								'Your company',
+								company
+							)}{/if}
+						{#if records.length > 0}{@render group(
+								'completeness-records',
+								'Your records',
+								records
+							)}{/if}
+						{#if inbox.length > 0}{@render group(
+								'completeness-inbox',
+								'Waiting in an Import inbox',
+								inbox
+							)}{/if}
+					</div>
 				{/if}
-				{#if records.length > 0}
-					<section class="stack stack-tight" aria-labelledby="completeness-records">
-						<h2 id="completeness-records" class="h6">Your records</h2>
-						<CompletenessLines lines={records} label="Your records" />
-					</section>
-				{/if}
-				{#if inbox.length > 0}
-					<section class="stack stack-tight" aria-labelledby="completeness-inbox">
-						<h2 id="completeness-inbox" class="h6">Waiting in an Import inbox</h2>
-						<CompletenessLines lines={inbox} label="Waiting in an Import inbox" />
-					</section>
-				{/if}
-			</div>
-		{/if}
-	{/snippet}
-</QueryState>
+			{/snippet}
+		</QueryState>
+	</div>
+</div>

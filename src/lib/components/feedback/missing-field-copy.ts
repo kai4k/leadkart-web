@@ -1,66 +1,37 @@
 /**
- * The words of incomplete records (workbook importer), shared by every app that shows one (`MissingFieldsTray`,
- * `MissingFieldNote`) and by "Complete your data": each field a record may miss, each action a gap blocks, and the
- * sentence an action stopped by a missing field says (422 `missing_field`). Go sends codes, never sentences; this is
- * the one place they become English. A field Go adds later keeps its own words (`fssai_licence` → "fssai licence").
+ * The sentences of incomplete records (workbook importer), shared by every app that shows one (`MissingFieldsTray`,
+ * `MissingFieldNote`) and by "Complete your data": each action a gap blocks, and the sentence an action stopped by a
+ * missing field says (422 `missing_field`), over the field names of `missing-field-words.ts`. Go sends codes, never
+ * sentences; these two files are where they become English.
  */
 import type { MissingAction, MissingField, MissingKind } from '#lib/api/errors.ts';
+import { CUSTOMER_WORDS } from './customer-words.ts';
+import { COMPANY_WORDS, type FieldWords } from './missing-field-words.ts';
+import { BATCH_WORDS, PRODUCT_WORDS } from './stock-words.ts';
+import { SUPPLIER_WORDS } from './supplier-words.ts';
 
-/** A field's name in a line ("no HSN") and with its article in a sentence ("Add an HSN"). */
-interface FieldWords {
-	readonly name: string;
-	readonly article: 'a' | 'an' | 'the';
-}
-
-const w = (name: string, article: FieldWords['article'] = 'a'): FieldWords => ({ name, article });
-
-/** Go's gap fields, per kind (the contract's `?missing=` filters and the company's `missing_fields`). */
-const FIELD_WORDS: Readonly<Record<MissingKind, Readonly<Record<string, FieldWords>>>> = {
-	product: {
-		hsn_code: w('HSN', 'an'),
-		gst_rate: w('GST rate'),
-		dosage_form: w('dosage form'),
-		pack_size: w('pack size'),
-		drug_schedule: w('drug schedule')
-	},
-	batch: {
-		expiry_date: w('expiry', 'an'),
-		mrp: w('MRP', 'an'),
-		purchase_price: w('purchase price'),
-		manufacturer_name: w('maker’s name', 'the'),
-		manufacturing_licence_number: w('maker’s licence number', 'the')
-	},
-	supplier: {
-		drug_licence: w('drug licence'),
-		mfg_licence: w('manufacturing licence')
-	},
-	customer: {
-		phone: w('mobile'),
-		pincode: w('PIN code'),
-		address: w('address', 'an'),
-		state_code: w('state')
-	},
-	company: {
-		gstin: w('GSTIN'),
-		state: w('state'),
-		pan: w('PAN'),
-		drug_licence: w('drug licence'),
-		phone: w('phone number'),
-		address: w('address', 'an')
-	}
+const WORDS: Readonly<Partial<Record<string, Readonly<Record<string, FieldWords>>>>> = {
+	product: PRODUCT_WORDS,
+	batch: BATCH_WORDS,
+	supplier: SUPPLIER_WORDS,
+	customer: CUSTOMER_WORDS,
+	company: COMPANY_WORDS
 };
 
-export function fieldWords(kind: MissingKind, field: string): FieldWords {
-	return FIELD_WORDS[kind][field] ?? w(field.replaceAll('_', ' '), 'the');
+/** A field's words; one Go added after this build keeps its own ("fssai_licence" → "the fssai licence"). */
+export function fieldWords(kind: MissingKind, field: string): Required<FieldWords> {
+	const known = WORDS[kind]?.[field];
+	return known
+		? { name: known.name, article: known.article ?? 'a' }
+		: { name: field.replaceAll('_', ' '), article: 'the' };
 }
 
 /**
  * What a gap blocks: the verb of the sentence ("to invoice it"), its noun in a line ("blocks invoicing them"), and
  * whether that noun takes the record as its object ("them").
  */
-const ACTION_WORDS: Readonly<
-	Record<MissingAction, { verb: string; noun: string; takesObject: boolean }>
-> = {
+type ActionWords = { verb: string; noun: string; takesObject: boolean };
+const ACTION_WORDS: Readonly<Record<MissingAction, ActionWords>> = {
 	quoting: { verb: 'quote {o}', noun: 'quoting', takesObject: true },
 	invoicing: { verb: 'invoice {o}', noun: 'invoicing', takesObject: true },
 	selling: { verb: 'sell {o}', noun: 'selling', takesObject: true },
@@ -74,8 +45,15 @@ const ACTION_WORDS: Readonly<
 	}
 };
 
+/** An action Go added after this build: its own words ("stock_transfer" → "stock transfer"), without an object. */
+const actionWords = (a: MissingAction): ActionWords => {
+	const known = (ACTION_WORDS as Partial<Record<string, ActionWords>>)[a];
+	const own = a.replaceAll('_', ' ');
+	return known ?? { verb: own, noun: own, takesObject: false };
+};
+
 /** How a sentence refers back to the record: the company does the action itself ("to quote"). */
-const OBJECT: Readonly<Record<MissingKind, string>> = {
+const OBJECT: Readonly<Partial<Record<string, string>>> = {
 	product: 'it',
 	batch: 'it',
 	supplier: 'them',
@@ -92,7 +70,9 @@ function recordName(m: Pick<MissingField, 'kind' | 'record_name'>): string {
 }
 
 const verbOf = (action: MissingAction, kind: MissingKind): string =>
-	ACTION_WORDS[action].verb.replace('{o}', OBJECT[kind]).trim();
+	actionWords(action)
+		.verb.replace('{o}', OBJECT[kind] ?? '')
+		.trim();
 
 /** "Add an HSN to NEMOCIN 500 INJ to invoice it": what to fill, where, and what it unblocks. */
 export function describeMissing(m: MissingField): string {
@@ -117,9 +97,9 @@ export function blocksText(
 	count: 'one' | 'many' = 'many'
 ): string {
 	if (blocks.length === 0) return 'blocks nothing';
-	const nouns = blocks.map((a) => ACTION_WORDS[a].noun);
-	const object = count === 'many' ? 'them' : OBJECT[kind];
-	const takesObject = kind !== 'company' && blocks.every((a) => ACTION_WORDS[a].takesObject);
+	const nouns = blocks.map((a) => actionWords(a).noun);
+	const object = count === 'many' ? 'them' : (OBJECT[kind] ?? 'them');
+	const takesObject = kind !== 'company' && blocks.every((a) => actionWords(a).takesObject);
 	return `blocks ${andList(nouns)}${takesObject ? ` ${object}` : ''}`;
 }
 

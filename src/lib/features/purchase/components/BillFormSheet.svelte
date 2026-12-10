@@ -7,7 +7,7 @@
 	 * twice in a financial year.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
-	import { ApiError } from '#lib/api/errors.ts';
+	import { ApiError, MissingFieldError } from '#lib/api/errors.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import {
 		DatePicker,
@@ -19,6 +19,8 @@
 		TextField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
+	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import * as api from '../api';
@@ -93,6 +95,7 @@
 			});
 		}
 	}}
+	says={saidByNote}
 	formId="purchase-bill-form"
 	validateOn="blur"
 	errorLines={{
@@ -101,6 +104,15 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
+		{@const refusal = post.error}
+		{#if refusal instanceof MissingFieldError}
+			<MissingFieldNote
+				missing={refusal.missing}
+				caps={session.capabilities}
+				inTenantContext={session.inTenantContext}
+			/>
+		{/if}
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => {

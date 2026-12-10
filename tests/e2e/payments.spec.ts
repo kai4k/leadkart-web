@@ -10,15 +10,18 @@ import {
 	fakeCustomerAccountRow,
 	fakeDepositSlip,
 	fakeLead,
+	fakeOpeningReceivable,
 	fakePage,
 	fakeReceivable
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
 import {
 	ChequeAllocationDto,
+	RecordPaymentResponse,
 	type ChequeDto,
 	type ReceivableDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
+import { answersRead, inboxPage, notice, unreadCount } from './helpers/notification-fixtures';
 
 /**
  * Payments (/payments/{due|to-deposit|post-dated|in-clearing|bounced|cleared}/{id?}): what customers owe, with the due
@@ -26,6 +29,8 @@ import {
  * Every fixture is a Go contract answer.
  *
  *   Due:     oldest due date first, the status filter reaches Go as its own parameter, the row opens its invoice
+ *   Opening: a balance owed before LeadKart opens at /payments/due/opening/{id} (from its Due row or its bell alert)
+ *            and takes a full receipt on its own route, never a cheque
  *   Cheques: a list per section (Go's `view`), the step each state offers, who may take it
  *   Fit:     no scroll of the screen from 1280 x 585 up
  */
@@ -206,6 +211,106 @@ test.describe('Payments: Due', () => {
 				)
 			)
 			.toBe(true);
+	});
+});
+
+test.describe('Payments: an opening balance (what a customer owed before LeadKart)', () => {
+	test.beforeEach(() => serveAccount());
+
+	const OPENING = U(5);
+	const opening = fakeOpeningReceivable({
+		id: OPENING,
+		customer_lead_id: U(40),
+		customer_name: 'Customer 5',
+		number: 'OB-12',
+		status: 'overdue',
+		outstanding_paise: 50_000,
+		payments: []
+	});
+	const serveOpening = () =>
+		registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				status: 200,
+				body: listOf(
+					fakeDue(1, 'overdue'),
+					fakeDue(5, 'overdue', {
+						document_kind: 'opening',
+						document_id: OPENING,
+						invoice_id: null,
+						opening_receivable_id: OPENING,
+						customer_name: 'Customer 5'
+					})
+				)
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/opening-receivables/${OPENING}`,
+				status: 200,
+				body: opening
+			}
+		]);
+	const paid = async () =>
+		(await listMockCalls()).find(
+			(c) =>
+				c.method === 'POST' && c.path === `/api/v1/orders/opening-receivables/${OPENING}/payments`
+		);
+
+	test('its Due row opens its own record, not an invoice', async ({ page }) => {
+		await serveOpening();
+		await open(page, '/payments/due');
+		await page
+			.getByTestId('due-list')
+			.getByRole('link', { name: /Customer 5/ })
+			.click();
+		await expect(page).toHaveURL(new RegExp(`/payments/due/opening/${OPENING}$`));
+		await expect(page.getByTestId('opening-detail')).toContainText('OB-12');
+	});
+
+	test('its alert opens it, and a payment goes on its own route, never by cheque', async ({
+		page
+	}) => {
+		await serveOpening();
+		await registerMocks([
+			unreadCount(1),
+			answersRead(1),
+			inboxPage([
+				notice(1, {
+					category: 'invoice_overdue',
+					title: 'Opening bill OB-12 is overdue',
+					target: { kind: 'opening_receivable', id: OPENING }
+				})
+			]),
+			{
+				method: 'POST',
+				path: `/api/v1/orders/opening-receivables/${OPENING}/payments`,
+				status: 201,
+				body: fake(RecordPaymentResponse, {})
+			}
+		]);
+		await open(page, '/payments/due', [...WRITE, 'notifications.inbox.read']);
+		await page.getByRole('button', { name: /^Notifications/ }).click();
+		await page
+			.getByRole('dialog', { name: 'Notifications' })
+			.getByRole('link', { name: /Opening bill OB-12 is overdue/ })
+			.click();
+		await expect(page).toHaveURL(new RegExp(`/payments/due/opening/${OPENING}$`));
+		await page
+			.getByTestId('opening-detail')
+			.getByRole('button', { name: 'Record payment' })
+			.click();
+		const dialog = page.getByRole('dialog', { name: 'Record payment' });
+		await expect(dialog.getByLabel('Method').locator('option', { hasText: 'Cheque' })).toHaveCount(
+			0
+		);
+		await dialog.getByRole('button', { name: 'Record payment' }).click();
+		await expect.poll(paid).toBeTruthy();
+		expect(JSON.parse((await paid())!.body)).toMatchObject({ kind: 'full', amount_paise: 50_000 });
+		const orderWrites = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.startsWith('/api/v1/orders/orders/')
+		);
+		expect(orderWrites).toHaveLength(0);
 	});
 });
 

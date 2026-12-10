@@ -4,6 +4,7 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import { SUPPLIER_WORDS } from '#lib/components/feedback/supplier-words.ts';
 import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
@@ -21,7 +22,6 @@ import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import {
 	returnTakesStock,
 	SUPPLIER_KINDS,
-	SUPPLIER_MISSING_FILTERS,
 	type AllocateBody,
 	type AllocateForm,
 	type PurchaseBillDto,
@@ -311,7 +311,16 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 	suppliers: [
 		{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS },
 		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS },
-		{ key: 'missing', label: 'Missing', kind: 'options', options: SUPPLIER_MISSING_FILTERS }
+		// the licence gaps Go's `missing` filter takes: a supplier missing the licence its kind needs
+		{
+			key: 'missing',
+			label: 'Missing',
+			kind: 'options',
+			options: Object.entries(SUPPLIER_WORDS).map(([value, w]) => ({
+				value,
+				label: `No ${w.name}`
+			}))
+		}
 	],
 	materials: [{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS }],
 	reorder: [],

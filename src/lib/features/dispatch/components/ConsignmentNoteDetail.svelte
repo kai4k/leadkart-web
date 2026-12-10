@@ -24,7 +24,7 @@
 	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import { Check, Truck } from '#lib/icons/index.ts';
 	import { MissingFieldError } from '#lib/api/errors.ts';
-	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { _ } from 'svelte-i18n';
 	import {
 		consignmentNoteQuery,
@@ -192,6 +192,7 @@
 	onSubmit={async (values) => {
 		await dispatched.mutateAsync({ id, docket: values.docket_number });
 	}}
+	says={saidByNote}
 	formId="consignment-dispatch-form"
 	errorLines={{
 		403: "You don't have permission to dispatch this note.",

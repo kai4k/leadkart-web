@@ -5,6 +5,7 @@
  *
  * The request schemas here are the FORMS: what a person types, mapped to Go's body by the gateway.
  */
+import type { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import { z } from 'zod';
 import {
 	AssignLeadRequest,
@@ -71,14 +72,8 @@ export interface ListLeadsParams {
 	missing?: CustomerMissingFilter;
 }
 
-/** The customer gaps Go's `missing` filter takes (an import left them out). */
-export const CUSTOMER_MISSING_FILTERS = [
-	{ value: 'phone', label: 'No mobile' },
-	{ value: 'pincode', label: 'No PIN code' },
-	{ value: 'address', label: 'No address' },
-	{ value: 'state_code', label: 'No state' }
-] as const;
-export type CustomerMissingFilter = (typeof CUSTOMER_MISSING_FILTERS)[number]['value'];
+/** The customer gaps Go's `missing` filter takes (an import left them out): the customer's gap fields. */
+type CustomerMissingFilter = keyof typeof CUSTOMER_WORDS;
 
 /** `purchased` from the marketplace, `manual` typed in by the company. */
 type LeadSource = CrmLeadDto['source'];

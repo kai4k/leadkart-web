@@ -206,6 +206,20 @@ describe('the lead', () => {
 		);
 	});
 
+	it('a prospect’s gaps are a quiet note; a customer’s that stop work need attention', async () => {
+		held.set = new Set([P.crmLeadsRead]);
+		const gaps = [
+			{ field: 'address', blocks: ['dispatch'] },
+			{ field: 'state_code', blocks: ['quoting', 'invoicing'] }
+		];
+		const tray = () => target.querySelector<HTMLElement>('[data-testid="missing-fields"]');
+		render(lead('new', { missing_fields: gaps }));
+		await vi.waitFor(() => expect(tray()?.dataset.tone).toBe('info'));
+		unmount(component!);
+		render(lead('converted', { missing_fields: gaps }));
+		await vi.waitFor(() => expect(tray()?.dataset.tone).toBe('warning'));
+	});
+
 	it('an unassigned lead says so and offers Assign', () => {
 		held.set = new Set([P.crmLeadsAssign]);
 		render(lead('new'));

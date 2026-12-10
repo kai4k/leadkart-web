@@ -23,11 +23,9 @@
 	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
-	type Props = {
-		/** the order the receipt is on (or `opening`) */
-		orderId?: string;
-		/** the opening receivable the receipt is on: `kind` is `full`, and a cheque is never offered */
-		opening?: string;
+	/** What the receipt is on: an order, or an opening receivable (`kind` is `full`, and a cheque is never offered). */
+	type On = { orderId: string; opening?: never } | { opening: string; orderId?: never };
+	type Props = On & {
 		kind: 'token' | 'full';
 		/** the amount to offer, in paise (what is due) */
 		suggested?: number;
@@ -102,10 +100,11 @@
 			notes: v.notes || undefined
 		};
 		try {
+			// the props hold exactly one of the two (`On`)
+			const order = orderId as string;
 			if (opening) await onOpening.mutateAsync({ id: opening, req: { kind: 'full', ...body } });
-			else if (!orderId) return;
-			else if (kind === 'token') await token.mutateAsync({ id: orderId, req: body });
-			else await balance.mutateAsync({ id: orderId, req: { kind: 'full', ...body } });
+			else if (kind === 'token') await token.mutateAsync({ id: order, req: body });
+			else await balance.mutateAsync({ id: order, req: { kind: 'full', ...body } });
 		} catch (e) {
 			// a cheque is a register entry, not a receipt: said on the method
 			throw onField(e, { cheque_payment_use_register: 'method' });

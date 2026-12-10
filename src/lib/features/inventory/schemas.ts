@@ -6,6 +6,7 @@
  * A product has no price list and no product types in Go: its rate is the company GST entry it names (`gst_rate_id`),
  * and its HSN code, SKU, dosage form and pack size are fixed once it is made.
  */
+import type { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import { z } from 'zod';
 import { requiredText } from '#lib/api/request-schema.ts';
 import type { CursorParams } from '#lib/api/pagination.ts';
@@ -69,25 +70,14 @@ export type ScheduleClasses = z.output<typeof scheduleClassesSchema>;
 
 type ProductStatus = 'active' | 'inactive' | 'all';
 
-/** The filters Go's `GET /inventory/products` reads; the order is fixed (newest first), there is no `sort`. */
 /**
  * The gaps the products list filters on (`?missing=`, workbook importer): a field the product misses, or `batch.<field>`
- * (the product has a batch that misses it). Go refuses any other value (400 `invalid_missing_filter`).
+ * (the product has a batch that misses it), the product's and the batch's gap fields. Go refuses any other value (400
+ * `invalid_missing_filter`).
  */
-export const PRODUCT_MISSING_FILTERS = [
-	{ value: 'hsn_code', label: 'HSN' },
-	{ value: 'gst_rate', label: 'GST rate' },
-	{ value: 'dosage_form', label: 'Dosage form' },
-	{ value: 'pack_size', label: 'Pack size' },
-	{ value: 'drug_schedule', label: 'Drug schedule' },
-	{ value: 'batch.expiry_date', label: 'A batch’s expiry' },
-	{ value: 'batch.mrp', label: 'A batch’s MRP' },
-	{ value: 'batch.purchase_price', label: 'A batch’s purchase price' },
-	{ value: 'batch.manufacturer_name', label: 'A batch’s maker' },
-	{ value: 'batch.manufacturing_licence_number', label: 'A batch’s maker licence' }
-] as const;
-export type ProductMissingFilter = (typeof PRODUCT_MISSING_FILTERS)[number]['value'];
+export type ProductMissingFilter = keyof typeof PRODUCT_WORDS | `batch.${keyof typeof BATCH_WORDS}`;
 
+/** The filters Go's `GET /inventory/products` reads; the order is fixed (newest first), there is no `sort`. */
 export interface ListProductsParams extends CursorParams {
 	status?: ProductStatus;
 	search?: string;

@@ -17,6 +17,8 @@
 		type LineColumn
 	} from '#lib/components/form/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { MissingFieldError } from '#lib/api/errors.ts';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';
 	import { awaitingOrdersQuery, postReceiptMutation, purchaseKeys } from '../queries';
@@ -127,6 +129,7 @@
 			throw onField(e, { invalid_batch: 'lines', date_in_future: 'received_on' });
 		}
 	}}
+	says={saidByNote}
 	formId="goods-receipt-form"
 	validateOn="blur"
 	errorLines={{
@@ -135,6 +138,15 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
+		{@const refusal = post.error}
+		{#if refusal instanceof MissingFieldError}
+			<MissingFieldNote
+				missing={refusal.missing}
+				caps={session.capabilities}
+				inTenantContext={session.inTenantContext}
+			/>
+		{/if}
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => {

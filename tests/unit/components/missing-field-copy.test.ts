@@ -32,6 +32,18 @@ describe('describeMissing', () => {
 		).toBe('Add a mobile to Sharma Medicals to call or WhatsApp them');
 	});
 
+	it('a kind, a field and an action Go adds after this build keep words of their own', () => {
+		expect(
+			describeMissing({
+				kind: 'warehouse' as never,
+				record_id: ID,
+				record_name: 'Bhiwandi',
+				field: 'fssai_licence',
+				action: 'stock_transfer' as never
+			})
+		).toBe('Add the fssai licence to Bhiwandi to stock transfer');
+	});
+
 	it('a batch is named by its number', () => {
 		expect(
 			describeMissing({

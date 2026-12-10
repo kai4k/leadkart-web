@@ -15,7 +15,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
-	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import {
 		createQuotationMutation,
 		customerAccountQuery,
@@ -120,6 +120,7 @@
 		credit_terms_days: quotation?.credit_terms_days
 	})}
 	{onSubmit}
+	says={saidByNote}
 	formId="quotation-form"
 	validateOn="blur"
 	errorLines={{

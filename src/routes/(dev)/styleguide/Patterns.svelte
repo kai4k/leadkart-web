@@ -346,7 +346,7 @@
 
 	{@render row(
 		'ListRow',
-		'Plain, a link and a button; a long title never pushes the amount out, or (wrap) takes two lines.'
+		'Plain, a link and a button; a long title never pushes the amount out, or (wrap) the title takes two lines; (wrap="all") the sub-line too.'
 	)}
 	<div class="stack stack-tight">
 		{#each [{ t: 'Sharma Medical Hall and Sons Distributors', s: 'Order 1042', a: '₹ 1,24,000.00' }, { t: 'Gupta Pharma', s: 'Order 1041', a: '₹ 8,250.00' }] as r, i (r.s)}
@@ -362,8 +362,9 @@
 			</ListRow>
 		{/each}
 		<div class="max-w-xs">
-			<ListRow wrap>
+			<ListRow wrap="all">
 				{#snippet title()}Sharma Medical Hall and Sons Distributors{/snippet}
+				{#snippet sub()}The GSTIN is missing, so this customer cannot be invoiced{/snippet}
 			</ListRow>
 		</div>
 	</div>
@@ -611,7 +612,7 @@
 
 	{@render row(
 		'MissingFieldsTray',
-		"What a record misses and what that blocks: amber when a gap stops work, calm when it only holds things up; the record's own fill action beside it."
+		"What a record misses and what that blocks: amber when a gap stops work, calm when it only holds things up (quiet: always calm, as a prospect's gaps are); the record's own fill action beside it."
 	)}
 	<div class="grid max-w-3xl gap-4 md:grid-cols-2">
 		<MissingFieldsTray

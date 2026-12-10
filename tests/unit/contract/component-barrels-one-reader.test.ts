@@ -47,10 +47,16 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			DEV
 		]
 	},
-	// what an action Go refused for a missing field says: quoting and invoicing (Orders), dispatching (Dispatch)
+	// what an action Go refused for a missing field says: quoting and invoicing (Orders), dispatching (Dispatch), buying
+	// (Purchase)
 	'feedback:MissingFieldNote': {
 		file: 'feedback/MissingFieldNote.svelte',
-		readers: ['src/lib/features/orders/**', 'src/lib/features/dispatch/**', DEV]
+		readers: [
+			'src/lib/features/orders/**',
+			'src/lib/features/dispatch/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
 	},
 	'data:MoneyCell': {
 		file: 'data/MoneyCell.svelte',

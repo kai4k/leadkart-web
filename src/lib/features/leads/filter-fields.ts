@@ -1,6 +1,7 @@
 /** The filter bar of the leads list: static config, so the page stays declarative. The options are the enums Go accepts. */
 import type { FilterBarField } from '#lib/components/data/index.ts';
-import { CUSTOMER_MISSING_FILTERS, leadStageSchema } from './schemas';
+import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
+import { leadStageSchema } from './schemas';
 import { LEAD_SOURCE_LABEL, STAGE_LABEL, TEMPERATURE_LABEL, TEMPERATURES } from './view-models';
 
 /**
@@ -40,6 +41,6 @@ export const LEAD_FILTER_FIELDS: FilterBarField[] = [
 		key: 'missing',
 		label: 'Missing',
 		type: 'select',
-		options: CUSTOMER_MISSING_FILTERS.map((m) => ({ value: m.value, label: m.label }))
+		options: Object.entries(CUSTOMER_WORDS).map(([value, w]) => ({ value, label: `No ${w.name}` }))
 	}
 ];

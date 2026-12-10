@@ -94,6 +94,25 @@ describe('ListRow', () => {
 		expect(part('amount')!.classList.contains('whitespace-nowrap')).toBe(true);
 	});
 
+	it('wrap lets the title take two lines (`all`: the sub-line too) before they are cut; off, each keeps one', () => {
+		render({ wrap: true });
+		expect(part('title')!.classList.contains('line-clamp-2')).toBe(true);
+		expect(part('sub')!.classList.contains('truncate')).toBe(true);
+		unmount(component!);
+		target.remove();
+		render({ wrap: 'all' });
+		for (const name of ['title', 'sub']) {
+			expect(part(name)!.classList.contains('line-clamp-2'), name).toBe(true);
+			expect(part(name)!.classList.contains('truncate'), name).toBe(false);
+		}
+		unmount(component!);
+		target.remove();
+		render();
+		for (const name of ['title', 'sub']) {
+			expect(part(name)!.classList.contains('truncate'), name).toBe(true);
+		}
+	});
+
 	it('secondary lines (sub, meta) use the 13 px meta step, not text-xs', () => {
 		render();
 		for (const name of ['sub', 'meta']) {

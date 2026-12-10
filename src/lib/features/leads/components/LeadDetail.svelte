@@ -227,7 +227,11 @@
 			</div>
 
 			{#if lead.missing_fields.length > 0}
-				<LazyComponent load={loadGaps} props={{ kind: 'customer', gaps: lead.missing_fields }} />
+				<!-- a prospect's gaps are a note: they need attention once it is a customer that is quoted and billed -->
+				<LazyComponent
+					load={loadGaps}
+					props={{ kind: 'customer', gaps: lead.missing_fields, quiet: lead.stage !== 'converted' }}
+				/>
 			{/if}
 			<DescriptionList items={facts(lead)} />
 			{@render credit?.(lead.id)}

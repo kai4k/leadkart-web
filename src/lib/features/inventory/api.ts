@@ -143,12 +143,12 @@ export function addBatch(
 
 // ── Stock movements ─────────────────────────────────────────────────
 
-/** Log one movement on a batch; Go answers the new balances (201), not the batch. */
 /** Fill what an import left missing (fill-only: 422 `field_already_set` for one Go holds). 200 the batch, 204 `null`. */
 export function fillBatch(batchId: string, body: FillBatchBody): Promise<Batch | null> {
 	return api.patchResource(`/v1/inventory/batches/${seg(batchId)}`, body, batchSchema);
 }
 
+/** Log one movement on a batch; Go answers the new balances (201), not the batch. */
 export function logMovement(batchId: string, body: LogMovementBody) {
 	return api.postJson(`/v1/inventory/batches/${seg(batchId)}/movements`, body, LogMovementResponse);
 }

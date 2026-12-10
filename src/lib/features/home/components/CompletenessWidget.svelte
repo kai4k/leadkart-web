@@ -7,6 +7,7 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
+	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { loadCompletenessCard } from '#lib/features/completeness/index.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
@@ -29,5 +30,10 @@
 
 <Widget {slot} {title} footer={footerOf}>
 	<!-- the body's chunk is fetched with the card: no Home carries it up front -->
-	<LazyComponent load={loadCompletenessCard} props={{}} />
+	<LazyComponent load={loadCompletenessCard} props={{}}>
+		{#snippet fallback()}<LoadingState
+				label={$_('common.query.loadingNoun', { values: { noun: 'data completeness' } })}
+				class="stack-tight"
+			/>{/snippet}
+	</LazyComponent>
 </Widget>

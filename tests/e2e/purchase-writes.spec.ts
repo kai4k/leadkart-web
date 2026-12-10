@@ -415,7 +415,7 @@ test.describe('Purchase writes', () => {
 		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1 }]);
 	});
 
-	test('a company without a GSTIN is refused in the one missing-field line, never Go’s text (missing_field)', async ({
+	test('a company without a GSTIN is told to add it to the company profile, and nothing says it twice (missing_field)', async ({
 		page
 	}) => {
 		await returnMocks();
@@ -448,9 +448,15 @@ test.describe('Purchase writes', () => {
 		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		await sheet.getByTestId('return-lines-row').getByLabel('Quantity short').fill('1');
 		await sheet.getByRole('button', { name: 'Return goods' }).click();
-		await expect(sheet.getByRole('alert').first()).toContainText(
-			'A record this needs is missing a field'
+		const note = sheet.getByTestId('missing-field');
+		await expect(note).toContainText('Add a GSTIN to the company profile to buy');
+		// a company admin may open the profile: the note links it
+		await expect(note.getByRole('link', { name: 'Open the company profile' })).toHaveAttribute(
+			'href',
+			'/settings/tenant/statutory'
 		);
+		// the note is the refusal's one message: no generic banner beside it
+		await expect(sheet.getByRole('alert')).toHaveCount(1);
 	});
 
 	test('a rate-difference note sends the difference per unit, and a note with no bill is not sent', async ({

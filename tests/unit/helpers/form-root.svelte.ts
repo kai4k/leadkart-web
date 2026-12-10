@@ -11,12 +11,20 @@ type Schema = Parameters<typeof useForm>[0];
 export function formInRoot<TSchema extends Schema>(
 	schema: TSchema,
 	initial: z.input<TSchema>,
-	opts: { validateOn?: 'submit' | 'blur'; startOpen?: boolean } = {}
+	opts: {
+		validateOn?: 'submit' | 'blur';
+		startOpen?: boolean;
+		says?: (err: unknown) => boolean;
+	} = {}
 ) {
 	const surface = $state({ open: opts.startOpen ?? true });
 	let form!: ReturnType<typeof useForm<TSchema>>;
 	const dispose = $effect.root(() => {
-		form = useForm(schema, initial, { validateOn: opts.validateOn, open: () => surface.open });
+		form = useForm(schema, initial, {
+			validateOn: opts.validateOn,
+			open: () => surface.open,
+			says: opts.says
+		});
 	});
 	flushSync();
 	return {

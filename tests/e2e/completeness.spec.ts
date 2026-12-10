@@ -58,6 +58,13 @@ test.describe('Complete your data', () => {
 		await expect(page.getByRole('region', { name: 'Waiting in an Import inbox' })).toContainText(
 			'2 products wait in the Import inbox'
 		);
+		// the page is one sheet of trays; a gap that stops work ends in its chip, one that blocks nothing has none
+		await expect(page.getByTestId('completeness-sheet')).toHaveClass(/material-sheet/);
+		await expect(page.getByRole('region', { name: 'Your company' })).toHaveClass(/material-tray/);
+		const hsn = records.locator('li', { hasText: '14 products have no HSN' });
+		await expect(hsn.locator('[data-part="amount"]')).toHaveText('Blocks work');
+		const pin = records.locator('li', { hasText: '3 customers have no PIN code' });
+		await expect(pin.locator('[data-part="amount"]')).toHaveCount(0);
 
 		await records.getByRole('link', { name: /14 products have no HSN/ }).click();
 		await expect(page).toHaveURL(/\/inventory\/medicines\?missing=hsn_code/);

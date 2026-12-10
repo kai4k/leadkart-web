@@ -74,6 +74,25 @@ describe('Form.submit — error handling', () => {
 		expect(form.bannerError).toBeNull();
 	});
 
+	it('a refusal the form says itself (`says`) sets no banner and no field line; any other still does', async () => {
+		const says = (err: unknown) => err instanceof ValidationError && err.fields.email !== undefined;
+		const form = formInRoot(
+			testSchema,
+			{ email: 'alice@example.com', name: 'Alice' },
+			{ says }
+		).form;
+
+		await form.submit(
+			makeEvent(),
+			vi.fn().mockRejectedValue(new ValidationError({ email: 'invalid_characters' }, 422))
+		);
+		expect(form.errors).toEqual({});
+		expect(form.bannerError).toBeNull();
+
+		await form.submit(makeEvent(), vi.fn().mockRejectedValue(new NetworkError(new Error('down'))));
+		expect(form.bannerError).not.toBeNull();
+	});
+
 	it('sets bannerError from ApiError subclass message (e.g. NetworkError)', async () => {
 		const form = formInRoot(testSchema, { email: 'alice@example.com', name: 'Alice' }).form;
 		const submitFn = vi.fn().mockRejectedValue(new NetworkError(new Error('socket reset')));

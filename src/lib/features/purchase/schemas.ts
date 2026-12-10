@@ -161,12 +161,6 @@ export const SUPPLIER_KINDS = [
 	{ value: 'other', label: 'Other supplier' }
 ] as const;
 
-/** The licence gaps Go's `missing` filter takes: a supplier missing the licence its kind needs (an import left it out). */
-export const SUPPLIER_MISSING_FILTERS = [
-	{ value: 'drug_licence', label: 'No drug licence' },
-	{ value: 'mfg_licence', label: 'No manufacturing licence' }
-] as const;
-
 export const MSME_CATEGORIES = [
 	{ value: '', label: 'Not registered' },
 	{ value: 'micro', label: 'Micro' },

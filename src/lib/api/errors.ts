@@ -294,46 +294,24 @@ export interface MissingField {
 	readonly action: MissingAction;
 }
 
-const MISSING_KINDS: Readonly<Record<MissingKind, true>> = {
-	product: true,
-	batch: true,
-	supplier: true,
-	customer: true,
-	company: true
-};
-const MISSING_ACTIONS: Readonly<Record<MissingAction, true>> = {
-	quoting: true,
-	invoicing: true,
-	selling: true,
-	calling: true,
-	dispatch: true,
-	purchasing: true,
-	receiving_goods: true
-};
 const text = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
 
-/** The `missing` member of a `missing_field` body, typed; one that names no known kind, action or field is dropped. */
+/**
+ * The `missing` member of a `missing_field` body, typed; one without a kind, an action, a field or a record is dropped.
+ * A kind or an action Go adds later is kept: the words have a fallback for it (`missing-field-copy.ts`).
+ */
 function missingOf(body: ApiErrorBody | null): MissingField | undefined {
-	const m = body?.missing;
-	if (typeof m !== 'object' || m === null) return undefined;
-	const { kind, record_id, record_name, field, action } = m as Record<string, unknown>;
-	if (!text(kind) || !Object.hasOwn(MISSING_KINDS, kind)) return undefined;
-	if (!text(action) || !Object.hasOwn(MISSING_ACTIONS, action)) return undefined;
-	if (!text(field) || !text(record_id)) return undefined;
-	return {
-		kind: kind as MissingKind,
-		record_id,
-		record_name: typeof record_name === 'string' ? record_name.trim() : '',
-		field,
-		action: action as MissingAction
-	};
+	const m = body?.missing as Partial<Record<keyof MissingField, unknown>> | null | undefined;
+	return m && [m.kind, m.action, m.field, m.record_id].every(text)
+		? ({ ...m, record_name: text(m.record_name) ? m.record_name : '' } as MissingField)
+		: undefined;
 }
 
 /**
  * 422 `missing_field`: an action stopped because a record it needs misses a field (an imported product without an
  * HSN, a customer without a state or a phone, a batch without an expiry, the company without a GSTIN). `missing` names
  * the record and the field; the feature that shows it words the sentence and links the record
- * (`features/completeness` `describeMissing`). A validation error too: `fields` keeps the request member Go names
+ * (`MissingFieldNote`, over `missing-field-copy.ts`). A validation error too: `fields` keeps the request member Go names
  * (`items[1].product_id`), so a form says it on the line. `message` is fixed copy.
  */
 export class MissingFieldError extends ValidationError {

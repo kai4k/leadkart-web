@@ -33,6 +33,7 @@
 		closeOnSuccess = true,
 		validateOn,
 		errorLines,
+		says,
 		done
 	}: FormSurfaceProps<S, R> = $props();
 
@@ -45,7 +46,8 @@
 		guardLeave,
 		closeOnSuccess,
 		validateOn,
-		errorLines
+		errorLines,
+		says
 	}));
 	const form = $derived(surface.form);
 </script>

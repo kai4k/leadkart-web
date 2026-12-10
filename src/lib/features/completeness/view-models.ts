@@ -5,9 +5,13 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import type { AppKey } from '#lib/config/nav.ts';
+import {
+	companyHref,
+	KIND_PLACE,
+	type FillPlace
+} from '#lib/components/feedback/missing-field-links.ts';
 import { formatCount } from '#lib/utils/format.ts';
 import { blocksText, fieldWords } from '#lib/components/feedback/missing-field-copy.ts';
-import { companyHref } from '#lib/components/feedback/missing-field-links.ts';
 import { inboxHref, listHref } from './links.ts';
 import type { DataCompleteness, FieldGap, RecordKind, ToFixKind } from './schemas.ts';
 
@@ -20,21 +24,21 @@ export interface CompletenessLine {
 	readonly href: ResolvedPathname;
 	/** The gap stops an action (the line is marked); a gap that blocks nothing is only shown, without alarm. */
 	readonly blocking: boolean;
-	/** The app the line opens (a caller who may not open it gets the line without a link). */
-	readonly app: AppKey;
+	/** Where the line leads (an app, or the company profile): a caller who may not open it gets it without a link. */
+	readonly place: FillPlace;
 }
 
 const plural = (n: number, one: string, many: string) =>
 	`${formatCount(n)} ${n === 1 ? one : many}`;
 const has = (n: number) => (n === 1 ? 'has' : 'have');
 
-/** Each kind's words and the app its list lives in (`links.ts` builds the list's address). */
-const KIND_LIST: Readonly<Record<RecordKind, { one: string; many: string; app: AppKey }>> = {
-	product: { one: 'product', many: 'products', app: 'stock' },
+/** Each kind's words (`links.ts` builds the list's address; `KIND_PLACE` names its app). */
+const KIND_LIST: Readonly<Record<RecordKind, { one: string; many: string }>> = {
+	product: { one: 'product', many: 'products' },
 	// a batch field counts the PRODUCTS with such a batch (Go: `?missing=batch.<field>` on the products list)
-	batch: { one: 'product', many: 'products', app: 'stock' },
-	supplier: { one: 'supplier', many: 'suppliers', app: 'purchase' },
-	customer: { one: 'customer', many: 'customers', app: 'leads' }
+	batch: { one: 'product', many: 'products' },
+	supplier: { one: 'supplier', many: 'suppliers' },
+	customer: { one: 'customer', many: 'customers' }
 };
 
 function fieldLine(g: FieldGap): CompletenessLine {
@@ -47,7 +51,7 @@ function fieldLine(g: FieldGap): CompletenessLine {
 		blocks: blocksText(g.blocks, g.kind),
 		href: listHref(g.kind, g.field),
 		blocking: g.blocks.length > 0,
-		app: list.app
+		place: KIND_PLACE[g.kind]
 	};
 }
 
@@ -64,7 +68,7 @@ export function companyLines(dto: DataCompleteness): CompletenessLine[] {
 		blocks: blocksText(g.blocks, 'company'),
 		href: companyHref(g.field),
 		blocking: g.blocks.length > 0,
-		app: 'settings'
+		place: 'company'
 	}));
 }
 
@@ -87,7 +91,7 @@ export function toFixLines(dto: DataCompleteness): CompletenessLine[] {
 			blocks: 'not in your books until fixed',
 			href: inboxHref(r.kind),
 			blocking: true,
-			app: inbox.app
+			place: inbox.app
 		};
 	});
 }

@@ -24,10 +24,11 @@
 		/** the record this row names is the one open beside the list (`aria-current`, a tinted row) */
 		current?: boolean;
 		/**
-		 * The title wraps to a second line before it is cut (a dashboard card in a narrow lane must show its key words
-		 * and numbers whole); off, it keeps one line and truncates.
+		 * The title wraps to a second line before it is cut (a dashboard card in a narrow lane must show its key words and
+		 * numbers whole); `all`, the sub-line does too (a line whose second half says what it means). Off, each keeps one
+		 * line and truncates.
 		 */
-		wrap?: boolean;
+		wrap?: boolean | 'all';
 		class?: string;
 	};
 	let {
@@ -44,6 +45,7 @@
 		class: className
 	}: Props = $props();
 
+	const clamp = 'line-clamp-2 break-words';
 	// the block padding follows the screen height (Screen fit): 8 px from a ~1000 px tall screen, less below it
 	const body =
 		'rounded-control flex min-w-0 flex-1 items-center gap-3 px-3 py-(--space-fit-xs) text-start';
@@ -57,15 +59,17 @@
 	<span class="flex min-w-[8ch] flex-1 flex-col">
 		<span
 			data-part="title"
-			class={cn(
-				'text-foreground min-w-[8ch] text-sm font-medium',
-				wrap ? 'line-clamp-2 break-words' : 'truncate'
-			)}
+			class={cn('text-foreground min-w-[8ch] text-sm font-medium', wrap ? clamp : 'truncate')}
 		>
 			{@render title()}
 		</span>
 		{#if sub}
-			<span data-part="sub" class="text-muted-foreground text-meta truncate">{@render sub()}</span>
+			<span
+				data-part="sub"
+				class={cn('text-muted-foreground text-meta', wrap === 'all' ? clamp : 'truncate')}
+			>
+				{@render sub()}
+			</span>
 		{/if}
 	</span>
 	{#if meta}

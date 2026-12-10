@@ -52,6 +52,15 @@ describe('MissingFieldsTray', () => {
 		expect(tray().dataset.tone).toBe('info');
 	});
 
+	it('stays a quiet note when asked to, even if a gap blocks an action (a prospect still being worked)', () => {
+		render({
+			kind: 'customer',
+			gaps: [{ field: 'state_code', blocks: ['quoting', 'invoicing'] }],
+			quiet: true
+		});
+		expect(tray().dataset.tone).toBe('info');
+	});
+
 	it('carries the record’s own action to fill it', () => {
 		render({
 			kind: 'batch',

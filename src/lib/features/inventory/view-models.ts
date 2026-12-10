@@ -6,31 +6,31 @@
  * The web decides only what to OFFER (a status, the movements a batch may take); Go decides every write and answers
  * 409 (`insufficient_stock`, `batch_expired`) when the screen was stale.
  */
+import { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
 import { formatBps, formatCount, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
-import {
-	PRODUCT_MISSING_FILTERS,
-	type ProductMissingFilter,
-	type AddBatchBody,
-	type AddBatchForm,
-	type Batch,
-	type CreateProductBody,
-	type CreateProductForm,
-	type FillBatchBody,
-	type FillBatchForm,
-	type ListProductsParams,
-	type LogMovementBody,
-	type LogMovementForm,
-	type LoggableMovement,
-	type Movement,
-	type MovementType,
-	type Product,
-	type UpdateProductBody,
-	type UpdateProductForm
+import type {
+	AddBatchBody,
+	AddBatchForm,
+	Batch,
+	CreateProductBody,
+	CreateProductForm,
+	FillBatchBody,
+	FillBatchForm,
+	ListProductsParams,
+	LogMovementBody,
+	LogMovementForm,
+	LoggableMovement,
+	Movement,
+	MovementType,
+	Product,
+	UpdateProductBody,
+	UpdateProductForm,
+	ProductMissingFilter
 } from './schemas';
 
 // ── Views and the list query ────────────────────────────────────────
@@ -90,10 +90,23 @@ export type ProductUrlFilters = {
 	missing?: string;
 };
 
-const MISSING_FILTERS: ReadonlySet<string> = new Set(PRODUCT_MISSING_FILTERS.map((m) => m.value));
+/** The gaps the products list filters on, with the words of each ("No HSN", "A batch with no MRP"). */
+export const PRODUCT_MISSING_FILTERS: ReadonlyArray<{
+	value: ProductMissingFilter;
+	label: string;
+}> = [
+	...Object.entries(PRODUCT_WORDS).map(([field, w]) => ({
+		value: field as ProductMissingFilter,
+		label: `No ${w.name}`
+	})),
+	...Object.entries(BATCH_WORDS).map(([field, w]) => ({
+		value: `batch.${field}` as ProductMissingFilter,
+		label: `A batch with no ${w.name}`
+	}))
+];
 /** A gap the products list filters on (Go refuses any other). */
 export const isProductMissingFilter = (value: string): value is ProductMissingFilter =>
-	MISSING_FILTERS.has(value);
+	PRODUCT_MISSING_FILTERS.some((m) => m.value === value);
 
 /** A text Go reads: no NUL (Go's 400 `invalid_query`) and no longer than the field it filters on. */
 export const goText =
