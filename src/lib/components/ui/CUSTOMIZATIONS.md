@@ -64,6 +64,9 @@ p-0`, `sm:max-w-lg`) instead of the nova `grid p-4 sm:max-w-sm`, so Header/Body/
 - `sonner/sonner.svelte`: takes `theme` from the root layout (no mode-watcher), `position
 bottom-right`, `richColors`, `closeButton`, token classes only; icons via `#lib/icons`. The old
   `Toaster.svelte` is gone; `index.ts` still exports `Toaster` and `toast`.
+- `sonner/ToasterLoader.svelte` (2026-12-10, first-load task): `index.ts` exports it as `Toaster`; it loads
+  `sonner.svelte` once the page has mounted (`createLazyComponent`), so svelte-sonner's toaster is not in any page's
+  first load. `toast` is still svelte-sonner's own, static.
 - Normaliser rewrites worth knowing: `bg-black/10` overlays are `bg-black/50` (the one allowed scrim);
   `ring-foreground/10` is `ring-border`; the dropdown's destructive hover is `bg-destructive-soft`.
 - Duplicate imports from one module are merged (eslint `no-duplicate-imports`).
