@@ -23,6 +23,7 @@ import {
 	LINK_ORDER,
 	WORKBOOK_SHEETS,
 	sheetHeaders,
+	sheetRequiredHeaders,
 	type WorkbookKindKey
 } from '#lib/features/imports/workbook/sheets.ts';
 
@@ -31,7 +32,14 @@ const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
 const LAYOUT = 'cmd/import-workbook/workbook/layout.go';
 
 type GoColumn = { header: string; member: string; type: string; choices: string[] };
-type GoSheet = { sheet: string; kind: string; columns: GoColumn[] };
+/** `required`: the headers a sheet is not read without (Go's `Required`: Source key, and the name column when every row needs it). */
+type GoSheet = {
+	sheet: string;
+	kind: string;
+	nameColumn: string;
+	required: string[];
+	columns: GoColumn[];
+};
 
 /** Go's `V1()` at the pinned commit, read from its source: each sheet and its member columns, or null. */
 function goLayout(): GoSheet[] | null {
@@ -48,7 +56,13 @@ function goLayout(): GoSheet[] | null {
 		.split(/\bsheet\(/)
 		.slice(1)
 		.map((block) => {
-			const [, sheet, kind] = /^"([^"]+)", "([^"]+)"/.exec(block)!;
+			const [, sheet, kind, nameColumn] = /^"([^"]+)", "([^"]+)", "([^"]+)"/.exec(block)!;
+			const required = [
+				'Source key',
+				...[...block.matchAll(/required\((?:text|money|whole|date|choice)\("([^"]+)"/g)].map(
+					(m) => m[1]!
+				)
+			];
 			const columns: GoColumn[] = [
 				{ header: 'Source key', member: 'source_key', type: 'text', choices: [] }
 			];
@@ -62,7 +76,7 @@ function goLayout(): GoSheet[] | null {
 					});
 				else columns.push({ header: m[5]!, member: m[6]!, type: m[7]!.toLowerCase(), choices: [] });
 			}
-			return { sheet, kind, columns };
+			return { sheet, kind, nameColumn: nameColumn!, required, columns };
 		});
 }
 
@@ -77,6 +91,8 @@ describe('WORKBOOK_SHEETS', () => {
 			for (const s of go!) {
 				const ours = WORKBOOK_SHEETS[s.kind as WorkbookKindKey];
 				expect(ours.sheet, s.kind).toBe(s.sheet);
+				expect(ours.nameColumn, s.kind).toBe(s.nameColumn);
+				expect(sheetRequiredHeaders(ours), s.kind).toEqual(s.required);
 				expect(
 					ours.columns.map((c) => ({
 						header: c.header,
@@ -103,6 +119,18 @@ describe('WORKBOOK_SHEETS', () => {
 				WORKBOOK_SHEETS[kind].columns.map((c) => c.member),
 				kind
 			).toEqual(Object.keys(shapes[kind].shape));
+	});
+
+	// a sheet is read with only these (the CLI's rule, workbook-v1.md); a row may need more (`required`, below)
+	it('reads a sheet with its source key and, when every row needs it, its name column', () => {
+		expect(KINDS.map((kind) => sheetRequiredHeaders(WORKBOOK_SHEETS[kind]))).toEqual([
+			['Source key', 'Name'],
+			['Source key', 'Name'],
+			['Source key', 'Batch number'],
+			['Source key', 'Name'],
+			// a bill number only for a Bill: the sheet is read without it
+			['Source key']
+		]);
 	});
 
 	it('requires what Go refuses a row without, and nothing else', () => {

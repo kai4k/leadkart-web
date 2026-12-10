@@ -7,7 +7,8 @@
  * entry, a whole workbook reads them all in `LINK_ORDER`. Pure data: `scripts/imports/build-templates.mjs` reads it too.
  *
  * `required` follows Go only: what Go refuses a row without (the source key, the sheet's name column, a batch's product
- * key, an opening bill's party, date and open amount). Nothing is required because a source lacks it.
+ * key, an opening bill's party, date and open amount). Nothing is required because a source lacks it. A sheet is read
+ * with less (`sheetRequiredHeaders`: the CLI's rule): a row Go refuses is its to judge.
  */
 import type { LandingPath } from './api.ts';
 
@@ -37,6 +38,8 @@ export type WorkbookKindKey =
 export interface WorkbookSheet {
 	/** The sheet's name in a v1 workbook. */
 	sheet: string;
+	/** The column that names a row's record (Go's `NameColumn`). */
+	nameColumn: string;
 	/** "Import {title}"; `noun` names one row's record. */
 	title: string;
 	noun: string;
@@ -99,6 +102,7 @@ const EMAIL: SheetColumn = {
 export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> = {
 	suppliers: {
 		sheet: 'Suppliers',
+		nameColumn: 'Name',
 		title: 'suppliers',
 		noun: 'supplier',
 		path: '/v1/purchase/suppliers/bulk',
@@ -184,6 +188,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 	},
 	products: {
 		sheet: 'Products',
+		nameColumn: 'Name',
 		title: 'medicines',
 		noun: 'medicine',
 		path: '/v1/inventory/products/bulk',
@@ -271,6 +276,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 	},
 	batches: {
 		sheet: 'Batches',
+		nameColumn: 'Batch number',
 		title: 'batches',
 		noun: 'batch',
 		path: '/v1/inventory/batches/bulk',
@@ -356,6 +362,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 	},
 	customer_accounts: {
 		sheet: 'Customers',
+		nameColumn: 'Name',
 		title: 'customers',
 		noun: 'customer',
 		path: '/v1/orders/customer-accounts/bulk',
@@ -440,6 +447,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 	},
 	opening_bills: {
 		sheet: 'Open bills',
+		nameColumn: 'Bill number',
 		title: 'open bills',
 		noun: 'open bill',
 		path: '/v1/orders/opening-bills/bulk',
@@ -515,6 +523,15 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		}
 	}
 };
+
+/**
+ * The headers a sheet is not read without (Go's `Required`, `workbook-v1.md`): Source key, and the name column when
+ * every row needs one (an opening bill's number is a Bill's only, so that sheet is read without it).
+ */
+export function sheetRequiredHeaders(sheet: WorkbookSheet): string[] {
+	const name = sheet.columns.find((c) => c.header === sheet.nameColumn);
+	return name?.required ? ['Source key', sheet.nameColumn] : ['Source key'];
+}
 
 /** A sheet's header row as a template writes it: its columns' headers, in order (never the information columns). */
 export function sheetHeaders(sheet: WorkbookSheet): string[] {
