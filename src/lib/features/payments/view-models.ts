@@ -34,20 +34,6 @@ const CUSTOMER_SEARCH_MIN = 3;
 
 // ── The lists ───────────────────────────────────────────────────────
 
-export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
-	{ view: 'due', label: 'Due' },
-	{ view: 'customers', label: 'Customers' },
-	{ view: 'to-deposit', label: 'To deposit' },
-	{ view: 'post-dated', label: 'Post-dated' },
-	{ view: 'stale', label: 'Stale' },
-	{ view: 'in-clearing', label: 'In clearing' },
-	{ view: 'bounced', label: 'Bounced' },
-	{ view: 'settled', label: 'Settled' },
-	{ view: 'cleared', label: 'Cleared' },
-	{ view: 'returned', label: 'Handed back' },
-	{ view: 'slips', label: 'Deposit slips' }
-];
-
 /** The path name of a cheque list is Go's `view` with hyphens. */
 const chequeListView = (view: PaymentView): ChequeListView | undefined =>
 	isChequeView(view) ? (view.replace('-', '_') as ChequeListView) : undefined;

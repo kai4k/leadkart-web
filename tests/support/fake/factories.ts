@@ -26,6 +26,7 @@ import {
 	DepositSlipDto,
 	HandoverPreviewDto,
 	HomeSummary,
+	InboxRow,
 	EmailChangeRequestDto,
 	ImpersonationSessionDto,
 	InvoiceDto,
@@ -659,6 +660,25 @@ export const fakeHomeSummary = factory(HomeSummary);
 
 /** What the company's data misses (`GET /data-completeness`); a test names the fields, the company's gaps and the inbox. */
 export const fakeDataCompleteness = factory(DataCompleteness);
+
+/**
+ * A row of the Import inbox (ADR 0081): an open row has no outcome; a resolved one names the record it landed and how;
+ * a dismissed one says why; only an open row waits for a parent.
+ */
+const inboxOutcome: Refine<Rec> = (v, c) => {
+	if (v.status === 'resolved') {
+		set(v, c, 'record_id', c.f.string.uuid());
+		set(v, c, 'resolved_state', 'created');
+	} else {
+		drop(v, c, 'record_id');
+		drop(v, c, 'resolved_state');
+	}
+	if (v.status === 'dismissed') set(v, c, 'dismiss_reason', c.f.helpers.arrayElement(NOTES));
+	else drop(v, c, 'dismiss_reason');
+	if (v.status !== 'open') drop(v, c, 'waiting_for');
+};
+
+export const fakeInboxRow = factory(InboxRow, { include: [], refine: both(inboxOutcome, touched) });
 
 // ── keyset pages ────────────────────────────────────────────────────
 

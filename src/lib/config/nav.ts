@@ -265,6 +265,16 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.ordersPaymentsRead)
 	},
+	// Payments' Import inbox: the customer accounts and opening bills a workbook import held to fix (Go: GET
+	// /imports/inbox?kind=, retry and dismiss need orders.customers.import, Administrator tier). Own company only:
+	// LeadKart staff work an inbox inside an impersonation session; under X-Tenant-Id Go refuses the writes.
+	paymentsImportInbox: {
+		href: '/payments/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.ordersCustomersImport)
+	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
 	inventory: {
@@ -273,6 +283,15 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
+	},
+	// Stock's Import inbox: the products and batches a workbook import held to fix (inventory.catalog.import; see
+	// Payments').
+	stockImportInbox: {
+		href: '/inventory/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.inventoryCatalogImport)
 	},
 	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
 	// members the board lists, so a rep sees their own target and a manager their team's.
@@ -391,6 +410,14 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(P.purchaseJobworkRead)
+	},
+	// Purchase's Import inbox: the suppliers a workbook import held to fix (purchase.suppliers.import; as Payments').
+	purchaseImportInbox: {
+		href: '/purchase/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.purchaseSuppliersImport)
 	},
 
 	// The Approvals app: permission requests (Identity) and quotation discounts and write-offs (Orders), one inbox.
@@ -556,8 +583,20 @@ export const APPS: readonly App[] = [
 		routes: ['orders', 'quotations'],
 		phonePriority: 80
 	},
-	{ key: 'payments', label: 'Payments', context: 'both', routes: ['payments'], phonePriority: 65 },
-	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
+	{
+		key: 'payments',
+		label: 'Payments',
+		context: 'both',
+		routes: ['payments', 'paymentsImportInbox'],
+		phonePriority: 65
+	},
+	{
+		key: 'stock',
+		label: 'Stock',
+		context: 'both',
+		routes: ['inventory', 'stockImportInbox'],
+		phonePriority: 60
+	},
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
 		key: 'purchase',
@@ -574,7 +613,8 @@ export const APPS: readonly App[] = [
 			'purchaseSuppliers',
 			'purchaseMaterials',
 			'purchaseReorder',
-			'purchaseJobWork'
+			'purchaseJobWork',
+			'purchaseImportInbox'
 		],
 		// above Reports: buying is daily work, the reports are read now and then
 		phonePriority: 47,
@@ -710,15 +750,30 @@ export function appViews(
 	return app ? appSections(app, caps, inTenantContext) : [];
 }
 
+/**
+ * The routes of `keys` the caller may open now, as section-nav items, in that order (hidden ones never). An app whose
+ * own views are not routes of the table (Stock's medicine lists) adds its route views (the Import inbox) with it.
+ */
+export function visibleViews(
+	keys: readonly NavRouteKey[],
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: ResolvedPathname }> {
+	return keys
+		.map((k) => NAV_ROUTES[k] as NavRoute)
+		.filter((r) => !r.hidden && canSee(caps, r, inTenantContext))
+		.map(({ label, href }) => ({ label, href }));
+}
+
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */
 export function appSections(
 	app: App,
 	caps: Caps,
 	inTenantContext = false
 ): Array<{ label: string; href: ResolvedPathname }> {
-	const routes = app.routes
-		.map((k) => NAV_ROUTES[k] as NavRoute)
-		.filter((r) => !r.hidden && canSee(caps, r, inTenantContext));
 	const links = (app.links ?? []).filter((l) => meetsAccess(caps, l, inTenantContext));
-	return [...routes, ...links].map(({ label, href }) => ({ label, href }));
+	return [
+		...visibleViews(app.routes, caps, inTenantContext),
+		...links.map(({ label, href }) => ({ label, href }))
+	];
 }

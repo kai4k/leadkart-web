@@ -119,6 +119,11 @@ const CODES = [
 	'import_chunk_too_large',
 	'import_command_id_required',
 	'import_conflict',
+	// The Import inbox (BFF 5r Task 11): a row gone from the caller's inbox, one resolved or dismissed meanwhile, and an
+	// edit that makes it another open row (409 with `twin_row_id`)
+	'inbox_row_not_found',
+	'inbox_row_closed',
+	'inbox_row_duplicate',
 	// the platform person routes: no such person
 	'person_not_found',
 	// the company routes: no such member (or one of another company)

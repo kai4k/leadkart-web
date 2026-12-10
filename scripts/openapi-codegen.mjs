@@ -12,6 +12,8 @@
  *
  * Go repo ($LEADKART_GO_DIR, default ../leadkart-go): needed by --update only. Where a checkout holds the pinned commit,
  * every run also checks that the snapshot is that commit's spec byte for byte (a snapshot edited by hand fails).
+ * SOURCE.json records the repo, the commit and the spec path: the commit is the pin. No branch is recorded: a branch
+ * moves, names nothing the commit does not, and a detached checkout (a worktree at a merge commit) has none.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -75,11 +77,9 @@ if (update) {
 	if (!hasGo) fail(`leadkart-go checkout not found at ${goDir}; set LEADKART_GO_DIR`);
 	const commit = git('rev-parse', 'HEAD');
 	if (commit.status !== 0) fail(`cannot read HEAD of ${goDir}: ${commit.stderr.trim()}`);
-	const branch = git('rev-parse', '--abbrev-ref', 'HEAD');
 	source = {
 		repo: 'leadkart-go',
 		commit: commit.stdout.trim(),
-		branch: branch.stdout.trim(),
 		spec: SPEC_PATH_IN_REPO
 	};
 	const show = git('show', `${source.commit}:${source.spec}`);
@@ -126,9 +126,7 @@ if (split.status !== 0) fail('split-contract failed');
 // Deterministic: no timestamps.
 writeFileSync(SOURCE_FILE, `${JSON.stringify(source, null, '\t')}\n`);
 runPackageBin('prettier', ['--write', OUT]);
-console.log(
-	`[openapi] generated from ${source.repo}@${source.commit.slice(0, 12)} (${source.branch})`
-);
+console.log(`[openapi] generated from ${source.repo}@${source.commit.slice(0, 12)}`);
 
 if (check) {
 	const status = run('git', ['status', '--porcelain', '--', OUT]);

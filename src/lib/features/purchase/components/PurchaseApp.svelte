@@ -38,6 +38,7 @@
 		type PurchaseSection
 	} from '../view-models';
 	import { SECTION_VIEWS } from './sections';
+	import { PURCHASE_NAV_LABEL, purchaseViews } from '../views';
 
 	let { section, id }: { section: PurchaseSection; id?: string } = $props();
 
@@ -162,8 +163,8 @@
 		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={meta.record}>
 			{#snippet nav()}
 				<SectionNav
-					items={readable.map((s) => ({ href: PATHS[s.id](), label: s.label }))}
-					label="Purchase sections"
+					items={purchaseViews(session.capabilities, session.inTenantContext)}
+					label={PURCHASE_NAV_LABEL}
 				/>
 			{/snippet}
 

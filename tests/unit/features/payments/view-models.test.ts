@@ -18,10 +18,10 @@ import {
 	inChequesNote,
 	isChequeView,
 	legalSteps,
-	PAYMENT_VIEWS,
 	receivableListParams,
 	whatsappReminderLink
 } from '#lib/features/payments/view-models.ts';
+import { PAYMENT_VIEWS } from '#lib/features/payments/views.ts';
 
 describe('dueStatusView: only overdue is red', () => {
 	it.each([

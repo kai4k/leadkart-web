@@ -95,10 +95,14 @@ export const P = {
 	ordersCreditManage: 'orders.credit.manage',
 	ordersCreditOverride: 'orders.credit.override',
 	ordersChequesReconcile: 'orders.cheques.reconcile',
+	// The workbook importer (ADR 0081, Administrator tier only): customer accounts and opening bills, and their Import inbox.
+	ordersCustomersImport: 'orders.customers.import',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',
 	inventoryCatalogManage: 'inventory.catalog.manage',
+	// The workbook importer (ADR 0081, Administrator tier only): products and batches, and their Import inbox.
+	inventoryCatalogImport: 'inventory.catalog.import',
 	inventoryStockRead: 'inventory.stock.read',
 	inventoryStockManage: 'inventory.stock.manage',
 
@@ -109,6 +113,8 @@ export const P = {
 	// Purchase (the supplier side: orders, goods in, bills, payments, packing material, job work).
 	purchaseSuppliersRead: 'purchase.suppliers.read',
 	purchaseSuppliersManage: 'purchase.suppliers.manage',
+	// The workbook importer (ADR 0081, Administrator tier only): suppliers, and their Import inbox.
+	purchaseSuppliersImport: 'purchase.suppliers.import',
 	purchaseOrdersRead: 'purchase.orders.read',
 	purchaseOrdersManage: 'purchase.orders.manage',
 	purchaseReceiptsManage: 'purchase.receipts.manage',

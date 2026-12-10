@@ -209,7 +209,8 @@ export class ApiError extends Error {
 						text,
 						holdersOf(body),
 						existingLeadOf(body),
-						code === 'credit_hold' ? creditHoldOf(body) : undefined
+						code === 'credit_hold' ? creditHoldOf(body) : undefined,
+						twinRowOf(body)
 					);
 				}
 				break;
@@ -513,6 +514,8 @@ export class ConflictError extends ApiError {
 	readonly existingLeadId: string | undefined;
 	/** 409 `credit_hold`: why the confirm stopped and the position judged; undefined for any other conflict. */
 	readonly creditHold: CreditHold | undefined;
+	/** 409 `inbox_row_duplicate`: the open Import inbox row the edit would repeat (to open it); else undefined. */
+	readonly twinRowId: string | undefined;
 
 	constructor(
 		copy?: string,
@@ -520,7 +523,8 @@ export class ConflictError extends ApiError {
 		detail?: string,
 		holders?: { count?: number; names?: readonly string[] },
 		existingLeadId?: string,
-		creditHold?: CreditHold
+		creditHold?: CreditHold,
+		twinRowId?: string
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -529,8 +533,15 @@ export class ConflictError extends ApiError {
 		this.holderNames = holders?.names ?? [];
 		this.existingLeadId = existingLeadId;
 		this.creditHold = creditHold;
+		this.twinRowId = twinRowId;
 		this.message = copy ?? CONFLICT_COPY;
 	}
+}
+
+/** The inbox row an `inbox_row_duplicate` body names, when it is a real id; anything else is dropped. */
+function twinRowOf(body: ApiErrorBody | null): string | undefined {
+	const id = body?.twin_row_id;
+	return typeof id === 'string' && isUuid(id) ? id : undefined;
 }
 
 /** The lead a `duplicate_phone` body names, when it is a real id; anything else is dropped. */

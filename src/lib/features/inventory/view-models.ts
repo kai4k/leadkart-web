@@ -32,25 +32,9 @@ import type {
 	UpdateProductForm,
 	ProductMissingFilter
 } from './schemas';
+import { EXPIRING_SOON_DAYS, type StockView } from './views';
 
 // ── Views and the list query ────────────────────────────────────────
-
-export type StockView = 'medicines' | 'low' | 'expiring' | 'held' | 'inactive';
-
-/**
- * The expiring view: a sellable batch whose LAST SALE DAY falls within this many days (Go's `expiring_within_days`,
- * one window for every medicine). Its label says the window, since a row's own badge follows its own alert threshold.
- */
-export const EXPIRING_SOON_DAYS = 90;
-
-/** The app's section nav, in order. */
-export const STOCK_VIEWS: ReadonlyArray<{ id: StockView; label: string }> = [
-	{ id: 'medicines', label: 'Medicines' },
-	{ id: 'low', label: 'Running low' },
-	{ id: 'expiring', label: `Sell within ${EXPIRING_SOON_DAYS} days` },
-	{ id: 'held', label: 'Held back' },
-	{ id: 'inactive', label: 'Inactive' }
-];
 
 /** What each view says when it holds no medicine (a new view is a new entry, not another branch). */
 export const STOCK_EMPTY: Readonly<Record<StockView, { title: string; description: string }>> = {
