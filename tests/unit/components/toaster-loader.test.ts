@@ -1,4 +1,4 @@
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { toast } from 'svelte-sonner';
 
@@ -44,5 +44,40 @@ describe('the lazy toaster', () => {
 		expect(target.querySelector('[data-slot="toast-announcer"]')?.textContent).toBe(
 			"Couldn't save the lead"
 		);
+	});
+
+	describe('the announced text', () => {
+		const region = (target: Element) => target.querySelector('[data-slot="toast-announcer"]');
+		async function arrive(target: Element) {
+			await vi.advanceTimersByTimeAsync(0);
+			expect(target.querySelector('section[aria-live]')).not.toBeNull();
+			flushSync();
+		}
+		beforeEach(() => vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] }));
+		afterEach(() => vi.useRealTimers());
+
+		it('is cleared once it has been heard, the region staying', async () => {
+			toast.error('Waiting toast');
+			const target = document.body.appendChild(document.createElement('div'));
+			app = mount(Toaster, { target, props: {} });
+			await arrive(target);
+			expect(region(target)?.textContent).toBe('Waiting toast');
+			await vi.advanceTimersByTimeAsync(6999);
+			expect(region(target)?.textContent).toBe('Waiting toast');
+			await vi.advanceTimersByTimeAsync(1);
+			flushSync();
+			expect(region(target)?.textContent).toBe('');
+			expect(region(target)?.getAttribute('role')).toBe('status');
+		});
+
+		it('does not copy a toast posted after the toaster arrived', async () => {
+			const target = document.body.appendChild(document.createElement('div'));
+			app = mount(Toaster, { target, props: {} });
+			await arrive(target);
+			toast.error('Later toast');
+			flushSync();
+			await vi.advanceTimersByTimeAsync(10000);
+			expect(region(target)?.textContent).toBe('');
+		});
 	});
 });

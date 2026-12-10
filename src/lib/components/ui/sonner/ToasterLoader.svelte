@@ -6,18 +6,29 @@
 	 *
 	 * Such a toast would arrive together with the toaster's live region, and a region is only heard for what changes in
 	 * it after it exists. So this live region is in the server's HTML, and on arrival it reads out the toasts that
-	 * waited; every later toast is the toaster's own region's.
+	 * waited; every later toast is the toaster's own region's. The text is dropped after it has been heard
+	 * (`ANNOUNCE_CLEAR_MS`), as established announcers do, so it never lingers as a second copy of a toast.
 	 */
 	import { onMount } from 'svelte';
 	import { toast, type ToasterProps } from 'svelte-sonner';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+
+	// how long the announced text stays in the region (react-aria's LiveAnnouncer default)
+	const ANNOUNCE_CLEAR_MS = 7000;
 
 	// the root layout's one setting (the look's mode); the rest is `sonner.svelte`'s own
 	let { theme }: { theme?: ToasterProps['theme'] } = $props();
 
 	let started = $state(false);
 	let waited = $state('');
-	onMount(() => (started = true));
+	let clearTimer: ReturnType<typeof setTimeout> | undefined;
+	onMount(() => {
+		started = true;
+		return () => {
+			clearTimeout(clearTimer);
+			waited = '';
+		};
+	});
 
 	function announceWaiting() {
 		waited = toast
@@ -25,6 +36,8 @@
 			.map((t) => (typeof t.title === 'string' ? t.title : ''))
 			.filter(Boolean)
 			.join('. ');
+		clearTimeout(clearTimer);
+		clearTimer = setTimeout(() => (waited = ''), ANNOUNCE_CLEAR_MS);
 	}
 </script>
 
