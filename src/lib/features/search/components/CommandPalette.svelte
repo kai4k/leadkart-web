@@ -10,6 +10,7 @@
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
 	import type { SearchPersonHit, SearchTenantHit } from '#lib/features/search/schemas.ts';
+	import { pageEntries, type PageEntry } from '#lib/features/search/view-models.ts';
 
 	/**
 	 * CommandPalette — Cmd/Ctrl+K palette (Linear / Vercel canon) for every
@@ -37,11 +38,14 @@
 	// '' keeps the omni-search query disabled (it needs 2+ characters).
 	const query = omniSearchQuery(() => (canSearchDirectory ? q : ''));
 
+	// an entry whose label another shares also says its app (`pageEntries`); a search matches either
 	const pages = $derived(
-		visibleNav(session.capabilities, session.inTenantContext)
-			.flatMap((s) => s.items)
-			.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase()))
+		pageEntries(
+			visibleNav(session.capabilities, session.inTenantContext).flatMap((s) => s.items)
+		).filter((i) => matches(i, q.trim().toLowerCase()))
 	);
+	const matches = (i: PageEntry, text: string) =>
+		i.label.toLowerCase().includes(text) || (i.app?.toLowerCase().includes(text) ?? false);
 
 	const persons = $derived<SearchPersonHit[]>(query.data?.persons ?? []);
 	const tenants = $derived<SearchTenantHit[]>(query.data?.tenants ?? []);
@@ -91,6 +95,9 @@
 					<Command.LinkItem href={item.href} onSelect={() => onOpenChange(false)}>
 						<Icon icon={PageIcon} size="sm" class="text-muted-foreground" />
 						<span class="truncate font-medium">{item.label}</span>
+						{#if item.app}
+							<span class="caption text-muted-foreground ms-auto shrink-0">{item.app}</span>
+						{/if}
 					</Command.LinkItem>
 				{/each}
 			</Command.Group>
