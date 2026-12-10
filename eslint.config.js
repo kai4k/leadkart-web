@@ -454,7 +454,8 @@ export default ts.config(
 			'playwright.config.*',
 			'vitest.config.*',
 			'vite.config.*',
-			'knip.config.*'
+			'knip.config.*',
+			'lighthouserc.cjs'
 		],
 		// Disable type-aware rules — config files aren't in the TS project graph.
 		...ts.configs.disableTypeChecked,

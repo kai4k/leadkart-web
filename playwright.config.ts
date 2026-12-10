@@ -80,6 +80,17 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			workers: 1,
 			use: { ...devices['Desktop Chrome'] }
 		},
+		// ── lhci (Lighthouse CI on the key routes, chromium: `npm run test:lhci`, CI's `lighthouse` job) ──
+		// Lighthouse launches its own Chromium (Playwright's) per run and times it: one at a time, nothing beside it.
+		// LCP and CLS fail it; the size policy: docs/performance/size-budget-policy.md.
+		{
+			name: 'lhci',
+			testDir: './tests/lhci',
+			fullyParallel: false,
+			workers: 1,
+			retries: 0,
+			use: { ...devices['Desktop Chrome'] }
+		},
 		// Gecko and WebKit cost about twice Chromium's CPU per worker: at half the cores the axe scans and the heavy pages
 		// ran past their timeout (a 10 s scan took over 30 s), so locally these two take a quarter. CI keeps Firefox's 2 per
 		// shard. WebKit on Linux paints in software (one WebKit takes about three of a runner's four CPUs): two workers

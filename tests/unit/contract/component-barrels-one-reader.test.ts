@@ -5,7 +5,7 @@ import { createModuleGraph, type ModuleGraph } from '../../support/module-graph.
 /**
  * A components barrel (`src/lib/components/<group>/index.ts`) is read by the shell and by nearly every app, and a
  * Svelte component module is never tree-shaken (it registers its events when it loads), so every component a barrel
- * carries loads wherever the barrel is read: in the chunks every app shares (`.size-limit.mjs`, `shared`). A piece that
+ * carries loads wherever the barrel is read: in the chunks every app shares (`scripts/size/areas.mjs`, `shared`). A piece that
  * one app renders, or only the catalogue, is imported by its own file (or its own folder's index) and is not in the
  * barrel. `readers` are the globs of the files allowed to import it: a new reader is a reviewed edit, either widening
  * the globs or putting the piece back in the barrel with this list shrinking. Stories never ship and are not readers.

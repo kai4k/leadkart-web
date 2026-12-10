@@ -1,6 +1,6 @@
 /**
  * The module graph of the source tree, parsed (never pattern-matched), for the contract tests that pin what a module
- * loads: what a page reaches decides which chunk its bytes land in (`.size-limit.mjs`). One reader of the import
+ * loads: what a page reaches decides which chunk its bytes land in (`scripts/size/areas.mjs`). One reader of the import
  * grammar, so no gate pins a spelling instead of the property:
  *
  *   importsOf(source, file)  every import a module makes: static, side-effect, `export … from`, dynamic `import()`
