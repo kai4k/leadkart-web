@@ -8,7 +8,6 @@ import {
 	batchStatus,
 	createProductBody,
 	daysBetween,
-	EXPIRING_SOON_DAYS,
 	logMovementBody,
 	movementLine,
 	movementOptions,
@@ -18,9 +17,9 @@ import {
 	productStatus,
 	stockFigures,
 	STOCK_EMPTY,
-	STOCK_VIEWS,
 	updateProductBody
 } from '#lib/features/inventory/view-models.ts';
+import { EXPIRING_SOON_DAYS, STOCK_VIEWS } from '#lib/features/inventory/views.ts';
 import { formatExpiryMonth, parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { productFilterAccept } from '#lib/features/inventory/filter-fields.ts';
 import {

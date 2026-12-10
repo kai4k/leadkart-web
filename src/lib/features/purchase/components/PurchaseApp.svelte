@@ -8,12 +8,14 @@
 	 */
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
+	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
@@ -29,20 +31,23 @@
 		searchToQuery,
 		SECTION_FILTERS,
 		SECTION_SEARCH,
+		SECTIONS,
 		sectionMeta,
 		supplierFilterKeys,
 		type PurchaseRowVm,
 		type PurchaseSection
 	} from '../view-models';
 	import { SECTION_VIEWS } from './sections';
-	import { PURCHASE_NAV_LABEL, purchaseViews, readableSections, SECTION_PATHS } from '../views';
+	import { PURCHASE_NAV_LABEL, purchaseViews } from '../views';
 
 	let { section, id }: { section: PurchaseSection; id?: string } = $props();
 
 	const meta = $derived(sectionMeta(section));
 	const view = $derived(SECTION_VIEWS[section]);
 	// a section this person may not read (a typed link) is the same answer as one that does not exist
-	const readable = $derived(readableSections(session.capabilities));
+	const readable = $derived(
+		SECTIONS.filter((s) => canSee(session.capabilities, NAV_ROUTES[s.navKey]))
+	);
 	const available = $derived(readable.some((s) => s.id === section));
 	const mayCreate = $derived(Boolean(view.create && session.canAny(view.create.permission)));
 
@@ -76,6 +81,19 @@
 		...searchToQuery(section, search.value)
 	}));
 
+	const PATHS: Record<PurchaseSection, (recordId?: string) => string> = {
+		orders: (r) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: r }),
+		receipts: (r) => resolve('/(app)/purchase/receipts/[[id=uuid]]', { id: r }),
+		bills: (r) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: r }),
+		payables: (r) => resolve('/(app)/purchase/payables/[[id=uuid]]', { id: r }),
+		payments: (r) => resolve('/(app)/purchase/payments/[[id=uuid]]', { id: r }),
+		returns: (r) => resolve('/(app)/purchase/returns/[[id=uuid]]', { id: r }),
+		suppliers: (r) => resolve('/(app)/purchase/suppliers/[[id=uuid]]', { id: r }),
+		materials: (r) => resolve('/(app)/purchase/materials/[[id=uuid]]', { id: r }),
+		reorder: (r) => resolve('/(app)/purchase/reorder/[[id=uuid]]', { id: r }),
+		'job-work': (r) => resolve('/(app)/purchase/job-work/[[id=uuid]]', { id: r })
+	};
+
 	// the list's own filters travel with every path of this section's list and records (the open record's id does not)
 	function filterQuery(): string {
 		const q = new SvelteURLSearchParams();
@@ -83,7 +101,7 @@
 		const text = q.toString();
 		return text ? `?${text}` : '';
 	}
-	const recordPath = (recordId?: string) => `${SECTION_PATHS[section](recordId)}${filterQuery()}`;
+	const recordPath = (recordId?: string) => `${PATHS[section](recordId)}${filterQuery()}`;
 
 	// the open record is the route's id; opening and closing it are history entries (Back closes it)
 	const selection = createPaneSelection('purchase-record', {
@@ -104,7 +122,7 @@
 
 	function created(recordId: string) {
 		// not-a-guard: opens the record that was just made
-		void goto(SECTION_PATHS[view.create?.opens ?? section](recordId) as ResolvedPathname);
+		void goto(PATHS[view.create?.opens ?? section](recordId) as ResolvedPathname);
 	}
 </script>
 

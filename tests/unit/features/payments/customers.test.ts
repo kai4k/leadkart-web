@@ -8,9 +8,9 @@ import {
 	chequeListParams,
 	customerRow,
 	customerStanding,
-	isChequeView,
-	PAYMENT_VIEWS
+	isChequeView
 } from '#lib/features/payments/view-models.ts';
+import { PAYMENT_VIEWS } from '#lib/features/payments/views.ts';
 import { fakeCustomerAccountRow } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());

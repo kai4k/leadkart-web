@@ -25,7 +25,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
-	import { PAYMENTS_NAV_LABEL, paymentViews } from '../views';
+	import { PAYMENT_VIEWS, PAYMENTS_NAV_LABEL, paymentViews } from '../views';
 	import type { PaymentView } from '../schemas';
 	import {
 		chequeListParams,
@@ -34,7 +34,6 @@
 		customerRow,
 		dueRow,
 		isChequeView,
-		PAYMENT_VIEWS,
 		receivableListParams,
 		slipRow,
 		type PaymentRowVm

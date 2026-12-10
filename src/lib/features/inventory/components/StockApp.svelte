@@ -25,15 +25,13 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { productFilterAccept, productFilterFields } from '../filter-fields';
 	import { categoriesQuery, productsList } from '../queries';
-	import { STOCK_NAV_LABEL, stockViews } from '../views';
+	import { STOCK_NAV_LABEL, STOCK_VIEWS, stockViews, type StockView } from '../views';
 	import {
 		productListParams,
 		productRow,
 		STOCK_EMPTY,
 		STOCK_NO_MATCH,
-		STOCK_VIEWS,
-		type ProductUrlFilters,
-		type StockView
+		type ProductUrlFilters
 	} from '../view-models';
 	import ProductCreateSheet from './ProductCreateSheet.svelte';
 	import ProductDetail from './ProductDetail.svelte';
