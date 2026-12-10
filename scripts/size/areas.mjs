@@ -163,27 +163,24 @@ function staticChain(manifest, key, seen = new Set()) {
 }
 
 /**
- * The critical path every page pays before it renders and starts: the entry (`entry/app`) and the chunks it imports
- * statically (the SvelteKit bootstrap; route nodes and lazy chunks are dynamic imports, so not in it), and the
- * render-blocking stylesheets every page links: the entry chain's and the root layout's (`nodes/0`, its static chain).
+ * The critical path: everything the first page needs before it renders and hydrates. JS: the entry (`entry/app`) and
+ * the root layout (`nodes/0`, which every page renders), each with its static imports; route nodes and lazy chunks
+ * are dynamic imports, so not in it. CSS: the render-blocking stylesheets of that same chain, which every page links.
+ * Without a root layout in the manifest it throws: its chunks must never fall out of the cap unnoticed.
  * @param {Manifest} manifest
  * @returns {{ js: string[], css: string[] }}
  */
 export function criticalPath(manifest) {
 	/** @param {string} name */
-	const keyOf = (name) => Object.entries(manifest).find(([, e]) => e.name === name)?.[0];
-	/** @param {Iterable<string>} keys */
-	const entries = (keys) => [...keys].flatMap((k) => manifest[k] ?? []);
-	const entry = keyOf('entry/app');
-	if (!entry) throw new Error('the manifest has no `entry/app`');
-	const rootLayout = keyOf('nodes/0');
-	const js = entries(staticChain(manifest, entry))
-		.map((e) => e.file)
-		.filter((f) => f.endsWith('.js'));
-	const styled = new Set([
-		...staticChain(manifest, entry),
-		...(rootLayout ? staticChain(manifest, rootLayout) : [])
-	]);
-	const css = [...new Set(entries(styled).flatMap((e) => e.css ?? []))];
-	return { js, css };
+	const keyOf = (name) => {
+		const key = Object.entries(manifest).find(([, e]) => e.name === name)?.[0];
+		if (!key) throw new Error(`the manifest has no \`${name}\``);
+		return key;
+	};
+	const chain = staticChain(manifest, keyOf('nodes/0'), staticChain(manifest, keyOf('entry/app')));
+	const entries = [...chain].flatMap((k) => manifest[k] ?? []);
+	return {
+		js: entries.map((e) => e.file).filter((f) => f.endsWith('.js')),
+		css: [...new Set(entries.flatMap((e) => e.css ?? []))]
+	};
 }

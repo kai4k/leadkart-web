@@ -40,7 +40,7 @@ jobs:
       - name: Verify built service worker
         run: npx vitest run tests/unit/service-worker
 
-      - name: Critical-path cap (entry + static imports + render-blocking CSS, gzip; the one hard byte cap)
+      - name: Critical-path cap (entry + root-layout JS + render-blocking CSS, gzip; the one hard byte cap)
         run: npm run size:critical
 
       - name: Size report (every area, report only)

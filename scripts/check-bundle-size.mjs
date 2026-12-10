@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 /**
  * `npm run size:critical` (after `npm run build`): the ONE hard byte cap of the size policy
- * (docs/performance/size-budget-policy.md). It sums the gzip size of the critical path every page pays before it
- * renders and starts (scripts/size/areas.mjs `criticalPath`):
- *   - JS: the SvelteKit entry (`entry/app`) and the chunks it imports statically. Route nodes, the vendor chunks
- *     vite.config.ts defers and the lazy compounds are dynamic imports, so not in it.
- *   - CSS: the render-blocking stylesheets every page links, the entry chain's and the root layout's.
+ * (docs/performance/size-budget-policy.md). It sums the gzip size of the true critical path, everything the first page
+ * needs before it renders and hydrates (scripts/size/areas.mjs `criticalPath`, from Vite's manifest):
+ *   - JS: the SvelteKit entry (`entry/app`) and the root layout (`nodes/0`), each with its static imports. Route
+ *     nodes, the vendor chunks vite.config.ts defers and the lazy compounds are dynamic imports, so not in it.
+ *   - CSS: the render-blocking stylesheets of that chain, which every page links.
  * Everything else is reported per PR, not capped (`npm run size:report`, scripts/size-diff.mjs).
  */
 import { existsSync, readFileSync } from 'node:fs';
@@ -18,9 +18,9 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const BUILD_DIR = join(ROOT, 'build/client');
 const MANIFEST = join(ROOT, '.svelte-kit/output/client/.vite/manifest.json');
 
-// owner 2026-12-10: critical path +25% headroom (web.dev ≤ 170 KB); raise only by owner-reviewed edit.
-// Measured 2026-12-10 (NODE_ENV=production): 40.88 KB JS + 33.95 KB CSS = 74.83 KB; × 1.25 = 93.54, rounded up.
-const MAX_CRITICAL_KB = 94;
+// owner 2026-12-10: true critical path, capped at today; perf task targets JS <= 170 KB and lowers this cap.
+// Measured 2026-12-10 (NODE_ENV=production): 200.61 KB JS + 33.95 KB CSS = 234.56 KB, rounded up to the next KB.
+const MAX_CRITICAL_KB = 235;
 
 if (!existsSync(MANIFEST)) {
 	console.error('Manifest not found. Run `npm run build` first.');
@@ -39,7 +39,9 @@ const sum = (ext) =>
 const totalKb = kb(sum('.js') + sum('.css'));
 const over = totalKb > MAX_CRITICAL_KB;
 
-console.log('\nCritical path (entry + static imports, render-blocking CSS), gzip:');
+console.log(
+	'\nCritical path (entry + root layout with their static imports, render-blocking CSS), gzip:'
+);
 console.log('─'.repeat(60));
 for (const f of files) console.log(`  ${kb(f.size).toFixed(1).padStart(6)} KB  ${f.file}`);
 console.log('─'.repeat(60));

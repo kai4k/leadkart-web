@@ -6,12 +6,18 @@
  *   warn  above +5% (Codecov's default warning), or a new area
  *   fail  above +10% or above +10 kB (monosize's default), a new area above +10 kB; the PR fails unless it carries
  *         the owner's `size-approved` label
+ * Noise floor (owner 2026-12-10): an area under 20 kB does not fail the +10% rule on a change under 1 kB (it warns);
+ * the +10 kB rule and the label still apply.
  */
 
 export const WARN_PCT = 5;
 export const FAIL_PCT = 10;
 /** 10 kB, in bytes (kB = 1000 bytes, as the report's). */
 export const FAIL_BYTES = 10_000;
+/** The noise floor (bytes): an area under this size fails +10% only from a change of NOISE_DELTA_BYTES up. */
+export const NOISE_AREA_BYTES = 20_000;
+/** The noise floor's smallest change that can fail +10% (bytes). */
+export const NOISE_DELTA_BYTES = 1_000;
 /** The first line of the PR comment: CI finds its own comment by it and updates it (one sticky comment). */
 export const SIZE_DIFF_MARKER = '<!-- size-diff -->';
 export const APPROVAL_LABEL = 'size-approved';
@@ -35,7 +41,8 @@ function levelOf(base, delta) {
 	// a new area (or one that was empty) has no percentage: only the absolute rule judges it
 	if (!base) return delta > 0 ? 'warn' : 'ok';
 	const pct = (delta / base) * 100;
-	if (pct > FAIL_PCT) return 'fail';
+	const noise = base < NOISE_AREA_BYTES && delta < NOISE_DELTA_BYTES;
+	if (pct > FAIL_PCT && !noise) return 'fail';
 	return pct > WARN_PCT ? 'warn' : 'ok';
 }
 
@@ -123,7 +130,7 @@ export function renderMarkdown(result, baseRef) {
 				`| ${r.label} | ${r.base === null ? '—' : kB(r.base)} | ${r.pr === null ? '—' : kB(r.pr)} | ${signed(kB(r.delta), r.delta)} | ${pctCell(r)} | ${r.level} |`
 		),
 		'',
-		`Warn above +${WARN_PCT}%; fail above +${FAIL_PCT}% or +${FAIL_BYTES / 1000} kB. The critical path has its own hard cap (\`npm run size:critical\`). Policy: docs/performance/size-budget-policy.md.`
+		`Warn above +${WARN_PCT}%; fail above +${FAIL_PCT}% or +${FAIL_BYTES / 1000} kB (an area under ${NOISE_AREA_BYTES / 1000} kB fails +${FAIL_PCT}% only from +${NOISE_DELTA_BYTES / 1000} kB). The critical path has its own hard cap (\`npm run size:critical\`). Policy: docs/performance/size-budget-policy.md.`
 	];
 	return `${lines.join('\n')}\n`;
 }

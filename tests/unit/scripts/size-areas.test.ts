@@ -31,8 +31,15 @@ const manifest = {
 	...chunk('_core.js', 'chunks/core.js', { imports: ['_runtime.js'] }),
 	...chunk('_runtime.js', 'chunks/runtime.js'),
 	// the root layout: every page links its stylesheet
-	...node(0, 'nodes/0.js', { imports: ['_shell.js'], css: ['assets/0.css'] }),
-	...chunk('_shell.js', 'chunks/shell.js', { css: ['assets/shell.css'] }),
+	...node(0, 'nodes/0.js', {
+		imports: ['_shell.js', '_core.js'],
+		dynamicImports: ['_palette.js'],
+		css: ['assets/0.css']
+	}),
+	...chunk('_shell.js', 'chunks/shell.js', { imports: ['_dock.js'], css: ['assets/shell.css'] }),
+	...chunk('_dock.js', 'chunks/dock.js'),
+	// the root layout's lazy piece: loaded after the first render, so not on the critical path
+	...chunk('_palette.js', 'chunks/palette.js'),
 	// leads and home share a chunk; each has its own
 	...node(2, 'nodes/2.js', { imports: ['_list.js', '_leads-own.js'] }),
 	...node(3, 'nodes/3.js', { imports: ['_list.js', '_home-own.js'] }),
@@ -95,6 +102,8 @@ describe('size areas: the files each area owns', () => {
 				'chunks/runtime.js',
 				'nodes/0.js',
 				'chunks/shell.js',
+				'chunks/dock.js',
+				'chunks/palette.js',
 				'chunks/list.js'
 			].sort()
 		);
@@ -112,10 +121,28 @@ describe('size areas: the files each area owns', () => {
 });
 
 describe('size areas: the critical path', () => {
-	it('is the entry’s static imports and the stylesheets every page links (the root layout’s)', () => {
+	it('is every JS the first page needs before hydration (the entry and the root layout, with their static imports, each once) and the stylesheets every page links', () => {
 		expect(criticalPath(manifest)).toEqual({
-			js: ['entry/app.js', 'chunks/core.js', 'chunks/runtime.js'],
+			js: [
+				'entry/app.js',
+				'chunks/core.js',
+				'chunks/runtime.js',
+				'nodes/0.js',
+				'chunks/shell.js',
+				'chunks/dock.js'
+			],
 			css: ['assets/0.css', 'assets/shell.css']
 		});
+	});
+
+	it('leaves out what the root layout loads lazily', () => {
+		expect(criticalPath(manifest).js).not.toContain('chunks/palette.js');
+	});
+
+	it('fails rather than measure without the root layout (its chunks must never fall out of the cap)', () => {
+		const withoutRoot = Object.fromEntries(
+			Object.entries(manifest).filter(([key]) => key !== `${GEN}/nodes/0.js`)
+		);
+		expect(() => criticalPath(withoutRoot)).toThrow(/nodes\/0/);
 	});
 });

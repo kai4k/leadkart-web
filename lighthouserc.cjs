@@ -6,17 +6,20 @@
  *   LK_LH_COOKIE  the signed-in session's Cookie header (Lighthouse's documented way into a signed-in page)
  *   CHROME_PATH  Playwright's Chromium
  * Each URL runs 3 times; the assertion reads the median run. LCP and CLS are the Core Web Vitals thresholds
- * (web.dev: LCP <= 2.5 s, CLS <= 0.1) and fail the run; TBT, the lab proxy for INP, warns above Lighthouse's own
- * "good" mark (200 ms).
+ * (web.dev: LCP <= 2.5 s, CLS <= 0.1) and fail the run, except mobile LCP, which warns for now (owner 2026-12-10:
+ * "warn now, fix next"; it measured 6.0 s on Home and 6.2 s on Leads). It keeps the 2500 ms budget so the warning
+ * shows the gap, and flips to error when the first-load performance task lands. TBT, the lab proxy for INP, warns
+ * above Lighthouse's own "good" mark (200 ms).
  */
 const median = { aggregationMethod: 'median' };
+const desktop = process.env.LK_LH_PRESET === 'desktop';
 
 module.exports = {
 	ci: {
 		collect: {
 			numberOfRuns: 3,
 			settings: {
-				...(process.env.LK_LH_PRESET === 'desktop' ? { preset: 'desktop' } : {}),
+				...(desktop ? { preset: 'desktop' } : {}),
 				onlyCategories: ['performance'],
 				// a container runs Chromium as a user without a sandbox, as Playwright does
 				chromeFlags: '--headless=new --no-sandbox',
@@ -25,7 +28,10 @@ module.exports = {
 		},
 		assert: {
 			assertions: {
-				'largest-contentful-paint': ['error', { ...median, maxNumericValue: 2500 }],
+				'largest-contentful-paint': [
+					desktop ? 'error' : 'warn',
+					{ ...median, maxNumericValue: 2500 }
+				],
 				'cumulative-layout-shift': ['error', { ...median, maxNumericValue: 0.1 }],
 				'total-blocking-time': ['warn', { ...median, maxNumericValue: 200 }]
 			}

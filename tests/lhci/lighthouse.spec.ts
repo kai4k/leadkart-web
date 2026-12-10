@@ -13,7 +13,8 @@ import { fakeLead, fakePage } from '../support/fake/playwright.ts';
  * Lighthouse CI on the key routes (`npm run test:lhci`; the policy: docs/performance/size-budget-policy.md). This
  * worker's BFF runs the production build against its mock Go API (helpers/servers.ts); Playwright signs in through the
  * form, and Lighthouse (lighthouserc.cjs) loads each route 3 times per preset with that session's cookies, asserting
- * the median run: LCP <= 2.5 s and CLS <= 0.1 fail, TBT above 200 ms warns.
+ * the median run: LCP above 2.5 s (desktop; mobile warns until the first-load performance task lands) or CLS above
+ * 0.1 fails, TBT above 200 ms warns.
  *
  *   /signin       the first page anyone loads (signed out)
  *   /home         the owner's Home (the heaviest board)
