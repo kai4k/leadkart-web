@@ -6,7 +6,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { utils, write, type BookType } from 'xlsx';
-import { MAX_FILE_BYTES, MAX_FILE_ROWS } from '#lib/features/imports/types.ts';
+import { MAX_FILE_BYTES, MAX_FILE_ROWS, type CellReading } from '#lib/features/imports/types.ts';
 import { parseWorkbook } from '#lib/features/imports/read-sheet.ts';
 import { readSpreadsheet, ReadFileError } from '#lib/features/imports/read-file.ts';
 import { importsOf, resolveSpec } from '../../../support/module-graph.ts';
@@ -167,6 +167,75 @@ describe('parseWorkbook', () => {
 	});
 });
 
+describe("parseWorkbook, cells read as values (the workbook kinds: the CLI's reading rules)", () => {
+	/** A one-sheet .xlsx whose second row holds `cells`, each with its number format. */
+	function formatted(cells: Array<{ v: unknown; z?: string; t?: string }>): ArrayBuffer {
+		const ws = utils.aoa_to_sheet([cells.map((_, i) => `C${i}`), cells.map((c) => c.v)]);
+		cells.forEach((cell, i) => {
+			const at = ws[utils.encode_cell({ r: 1, c: i })] as { z?: string; t?: string };
+			if (cell.z) at.z = cell.z;
+			if (cell.t) at.t = cell.t;
+		});
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, ws, 'Suppliers');
+		return write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+	}
+	const rowOf = (bytes: ArrayBuffer) => {
+		const table = parseWorkbook(bytes, 'values');
+		if (typeof table === 'string') throw new Error(table);
+		return table.rows[0];
+	};
+
+	it('undoes Excel formatting only: a date is ISO, a percent its percent, a number its digits', () => {
+		expect(
+			rowOf(
+				formatted([
+					{ v: 46022, z: 'dd/mm/yyyy' },
+					{ v: 46022, z: 'mmm-yy' },
+					{ v: 0.12, z: '0%' },
+					{ v: 1234567.5, z: '#,##0.00' },
+					{ v: 0.1 + 0.2 },
+					{ v: 30049099 },
+					{ v: 98290123456789 },
+					{ v: -0 },
+					{ v: 'Mumbai' }
+				])
+			)
+		).toEqual([
+			'2025-12-31',
+			'2025-12-31',
+			'12',
+			'1234567.5',
+			'0.3',
+			'30049099',
+			'98290123456789',
+			'0',
+			'Mumbai'
+		]);
+	});
+
+	it('a TRUE/FALSE cell reads TRUE or FALSE; an error value reads empty', () => {
+		expect(
+			rowOf(formatted([{ v: true }, { v: false }, { v: 0x2a, t: 'e' }, { v: '#N/A' }, { v: 'x' }]))
+		).toEqual(['TRUE', 'FALSE', '', '', 'x']);
+	});
+
+	it("the shown mode is unchanged: Excel's own text", () => {
+		const table = parseWorkbook(
+			formatted([
+				{ v: 46022, z: 'dd/mm/yyyy' },
+				{ v: 0.12, z: '0%' }
+			])
+		);
+		expect(typeof table !== 'string' && table.rows[0]).toEqual(['31/12/2025', '12%']);
+	});
+
+	it('a CSV reads as written in either mode', () => {
+		const csv = text('Date,Rate\r\n31/12/2025,"1,234.50"\r\n');
+		expect(parseWorkbook(csv, 'values')).toMatchObject({ rows: [['31/12/2025', '1,234.50']] });
+	});
+});
+
 describe('readSpreadsheet', () => {
 	const FAIL = Symbol('fail');
 	const NEVER = Symbol('never');
@@ -174,23 +243,34 @@ describe('readSpreadsheet', () => {
 		url: string;
 		options?: WorkerOptions;
 		transfer: unknown[];
+		cells: CellReading | undefined;
 		terminated: boolean;
 	}
 	/**
 	 * A stand-in for the browser's Worker that answers what `answer` gives for the bytes (the real worker answers
 	 * `parseWorkbook`), fails as a worker does when its script throws (FAIL), or never answers (NEVER).
 	 */
-	function stubWorker(answer: (bytes: ArrayBuffer) => unknown): Made[] {
+	function stubWorker(answer: (bytes: ArrayBuffer, cells?: CellReading) => unknown): Made[] {
 		const made: Made[] = [];
 		vi.stubGlobal(
 			'Worker',
 			function FakeWorker(this: Record<string, unknown>, url: URL, options?: WorkerOptions) {
-				const record: Made = { url: String(url), options, transfer: [], terminated: false };
+				const record: Made = {
+					url: String(url),
+					options,
+					transfer: [],
+					cells: undefined,
+					terminated: false
+				};
 				made.push(record);
 				this.terminate = () => (record.terminated = true);
-				this.postMessage = (bytes: ArrayBuffer, transfer: unknown[]) => {
+				this.postMessage = (
+					message: { bytes: ArrayBuffer; cells: CellReading },
+					transfer: unknown[]
+				) => {
 					record.transfer = transfer;
-					const data = answer(bytes);
+					record.cells = message.cells;
+					const data = answer(message.bytes, message.cells);
 					if (data === NEVER) return;
 					queueMicrotask(() =>
 						data === FAIL
@@ -217,9 +297,16 @@ describe('readSpreadsheet', () => {
 				url: expect.stringContaining('read-sheet.worker.ts'),
 				options: { type: 'module' },
 				transfer: [expect.any(ArrayBuffer)],
+				cells: 'shown',
 				terminated: true
 			}
 		]);
+	});
+
+	it('asks the worker for the cells as values when the import reads them so', async () => {
+		const made = stubWorker(parseWorkbook);
+		await readSpreadsheet(file(text('Email\r\na@x.in\r\n')), undefined, 'values');
+		expect(made[0]!.cells).toBe('values');
 	});
 
 	it('rejects with the reason the worker gave, and ends the worker', async () => {

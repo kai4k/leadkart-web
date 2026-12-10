@@ -46,6 +46,15 @@ const FILE: ReadonlyArray<readonly [string, string]> = [
 ];
 
 describe('a per-row kind', () => {
+	it('reads the file as its kind says (the workbook kinds read values)', async () => {
+		const { kind } = perRowKind({ cells: 'values' });
+		vi.mocked(readSpreadsheet).mockResolvedValueOnce(keyedTable([['k1', 'Asha']]));
+		const draft = createImportDraft(kind);
+		const file = new File(['x'], 'people.xlsx');
+		await draft.load(file);
+		expect(readSpreadsheet).toHaveBeenCalledWith(file, expect.any(AbortSignal), 'values');
+	});
+
 	it('Review counts every row Go takes as ready; Approve sends them and the rows to fix', async () => {
 		const { draft } = await checked(FILE);
 		expect(draft.counts).toMatchObject({ all: 5, ready: 4, fix: 1, toSend: 5 });

@@ -4,7 +4,7 @@
  * MAX_FILE_BYTES is not read at all (the upload refuses it first, with its own copy; this keeps a caller that skipped
  * that from loading it whole into memory).
  */
-import { MAX_FILE_BYTES, type ReadFailure, type SourceTable } from './types.ts';
+import { MAX_FILE_BYTES, type CellReading, type ReadFailure, type SourceTable } from './types.ts';
 
 /** A file gave no table; `reason` says why (the upload step shows its copy). */
 export class ReadFileError extends Error {
@@ -17,10 +17,14 @@ export class ReadFileError extends Error {
 }
 
 /**
- * The table in `file`. `signal` abandons the read (the person picked another file or left): the worker ends and the
- * promise rejects with the signal's reason.
+ * The table in `file`, its cells read as `cells` says. `signal` abandons the read (the person picked another file or
+ * left): the worker ends and the promise rejects with the signal's reason.
  */
-export async function readSpreadsheet(file: File, signal?: AbortSignal): Promise<SourceTable> {
+export async function readSpreadsheet(
+	file: File,
+	signal?: AbortSignal,
+	cells: CellReading = 'shown'
+): Promise<SourceTable> {
 	signal?.throwIfAborted();
 	if (file.size > MAX_FILE_BYTES) throw new ReadFileError('unreadable');
 	let bytes: ArrayBuffer;
@@ -43,7 +47,7 @@ export async function readSpreadsheet(file: File, signal?: AbortSignal): Promise
 				reject(new ReadFileError('unreadable'));
 			};
 			worker.onmessageerror = () => reject(new ReadFileError('unreadable'));
-			worker.postMessage(bytes, [bytes]);
+			worker.postMessage({ bytes, cells }, [bytes]);
 		});
 	} finally {
 		if (abandon) signal?.removeEventListener('abort', abandon);

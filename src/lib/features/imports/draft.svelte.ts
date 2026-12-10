@@ -236,7 +236,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 			reading?.abort();
 			const controller = new AbortController();
 			reading = controller;
-			const read = await readSpreadsheet(file, controller.signal);
+			const read = await readSpreadsheet(file, controller.signal, kind.cells);
 			if (reading !== controller) return; // another file was picked meanwhile
 			reading = undefined;
 			clear();

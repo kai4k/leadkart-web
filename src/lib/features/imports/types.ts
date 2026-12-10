@@ -27,6 +27,14 @@ export interface SourceTable {
 	rowNumbers: number[];
 }
 
+/**
+ * How the reader reads a cell: `shown`, as Excel shows it (the team import); `values`, Excel's formatting undone and
+ * nothing else (the workbook kinds, `docs/import/workbook-v1.md` "Value formats", as the CLI reads them): a date cell
+ * is `YYYY-MM-DD`, a percent its percent, a number its digits (15 significant, no grouping or exponent), TRUE/FALSE as
+ * written, an error value empty. Go parses every value.
+ */
+export type CellReading = 'shown' | 'values';
+
 /** Why a file gave no table: not a spreadsheet, nothing in it, or more rows than one import takes. */
 export type ReadFailure = 'unreadable' | 'empty' | 'too_many_rows';
 
@@ -185,6 +193,8 @@ export interface ImportKind<Row> {
 	fields: readonly ImportField[];
 	valueSets: readonly ValueSet[];
 	template: { file: string; headers: readonly string[]; example: readonly string[][] };
+	/** How the file's cells are read (`CellReading`); none: as Excel shows them. */
+	cells?: CellReading;
 	recognise(headers: readonly string[]): Record<string, number> | null;
 	toRow(values: Record<string, string>, match: ValueMatch): Row;
 	order(rows: readonly DraftRow<Row>[]): {
