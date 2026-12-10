@@ -7,20 +7,18 @@
  *   npm run openapi:codegen              regenerate from the snapshot
  *   npm run openapi:codegen -- --update  re-pin to the Go repo's current HEAD commit: refresh the snapshot from it,
  *                                        regenerate
- *   npm run openapi:codegen -- --update --branch <name>
- *                                        the same from a detached checkout: names the branch the commit is on (or set
- *                                        LEADKART_GO_BRANCH); a detached checkout that names none is refused
  *   npm run openapi:check                regenerate from the snapshot, fail if the working tree under generated/
  *                                        changed (incl. untracked files)
  *
  * Go repo ($LEADKART_GO_DIR, default ../leadkart-go): needed by --update only. Where a checkout holds the pinned commit,
  * every run also checks that the snapshot is that commit's spec byte for byte (a snapshot edited by hand fails).
+ * SOURCE.json records the repo, the commit and the spec path: the commit is the pin. No branch is recorded: a branch
+ * moves, names nothing the commit does not, and a detached checkout (a worktree at a merge commit) has none.
  */
 import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
-import { branchArg, pinnedBranch } from './openapi-pin.mjs';
 
 const OUT = 'src/lib/api/generated';
 const SOURCE_FILE = `${OUT}/SOURCE.json`;
@@ -79,21 +77,9 @@ if (update) {
 	if (!hasGo) fail(`leadkart-go checkout not found at ${goDir}; set LEADKART_GO_DIR`);
 	const commit = git('rev-parse', 'HEAD');
 	if (commit.status !== 0) fail(`cannot read HEAD of ${goDir}: ${commit.stderr.trim()}`);
-	const abbrevRef = git('rev-parse', '--abbrev-ref', 'HEAD').stdout;
-	let branch;
-	try {
-		branch = pinnedBranch({
-			abbrevRef,
-			flag: branchArg(process.argv.slice(2)),
-			env: process.env.LEADKART_GO_BRANCH
-		});
-	} catch (err) {
-		fail(err.message);
-	}
 	source = {
 		repo: 'leadkart-go',
 		commit: commit.stdout.trim(),
-		branch,
 		spec: SPEC_PATH_IN_REPO
 	};
 	const show = git('show', `${source.commit}:${source.spec}`);
@@ -140,9 +126,7 @@ if (split.status !== 0) fail('split-contract failed');
 // Deterministic: no timestamps.
 writeFileSync(SOURCE_FILE, `${JSON.stringify(source, null, '\t')}\n`);
 runPackageBin('prettier', ['--write', OUT]);
-console.log(
-	`[openapi] generated from ${source.repo}@${source.commit.slice(0, 12)} (${source.branch})`
-);
+console.log(`[openapi] generated from ${source.repo}@${source.commit.slice(0, 12)}`);
 
 if (check) {
 	const status = run('git', ['status', '--porcelain', '--', OUT]);
