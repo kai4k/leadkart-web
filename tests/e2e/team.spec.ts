@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { SCREEN_SAMPLES } from './helpers/screens';
+import { expectOpenRecordStays, SCREEN_SAMPLES, SHORT_SCREENS } from './helpers/screens';
 import { fakeUserDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { memberReads, NO_LEAVER_REPORTS } from './helpers/member-reads';
 
@@ -135,40 +135,52 @@ test.describe('Team: the list', () => {
 });
 
 test.describe('Team: fit', () => {
+	/** 30 members with Meera open, on a screen of the given size */
+	async function openMeera(page: Page, screen: { width: number; height: number }) {
+		const meera = member(0);
+		await registerMocks([
+			...base,
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: {
+					users: Array.from({ length: 30 }, (_, i) => member(i)),
+					has_more: false,
+					status_counts: COUNTS
+				}
+			},
+			{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
+			...memberReads(U(0)),
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: U(0) },
+				status: 200,
+				body: { users: [], has_more: false }
+			}
+		]);
+		await page.setViewportSize({ width: screen.width, height: screen.height });
+		await open(page, '/settings/users');
+		await page
+			.getByRole('button', { name: /Meera Iyer/ })
+			.first()
+			.click();
+	}
+
 	for (const screen of SCREEN_SAMPLES) {
 		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
-			const meera = member(0);
-			await registerMocks([
-				...base,
-				{
-					method: 'GET',
-					path: '/api/v1/users',
-					status: 200,
-					body: {
-						users: Array.from({ length: 30 }, (_, i) => member(i)),
-						has_more: false,
-						status_counts: COUNTS
-					}
-				},
-				{ method: 'GET', path: `/api/v1/users/${U(0)}`, status: 200, body: meera },
-				...memberReads(U(0)),
-				{
-					method: 'GET',
-					path: '/api/v1/users',
-					query: { reports_to: U(0) },
-					status: 200,
-					body: { users: [], has_more: false }
-				}
-			]);
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await open(page, '/settings/users');
-			await page
-				.getByRole('button', { name: /Meera Iyer/ })
-				.first()
-				.click();
+			await openMeera(page, screen);
 			await screen.expectScreen(page, page.getByTestId('member-detail'));
 		});
 	}
+
+	test(`${SHORT_SCREENS[0].name}: the open member stays in sight while the list scrolls to its end`, async ({
+		page
+	}) => {
+		await openMeera(page, SHORT_SCREENS[0]);
+		await expectOpenRecordStays(page, page.getByTestId('member-detail'));
+	});
 });
 
 test.describe('Team: the open member is a history entry (RW3-I1)', () => {

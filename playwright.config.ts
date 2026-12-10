@@ -1,5 +1,12 @@
 import { defineConfig, devices } from '@playwright/test';
+import { FIT_SCREENS } from './tests/e2e/helpers/screens.ts';
 import type { FixedClock } from './tests/e2e/helpers/servers.ts';
+
+// The browser viewport of every behaviour project: the screen-fit floor (owner rule, 2026-12-10), the smallest desktop
+// with no document scroll. A device's own 1280 x 720 is below it (the short, scrolling view), so a spec that does not
+// size its screen gets the desktop layout; a spec about a short screen or a phone sets its size (FIT_SCREENS'
+// SHORT_SCREENS beside it).
+const FLOOR = { width: FIT_SCREENS[0].width, height: FIT_SCREENS[0].height };
 
 /**
  * Playwright config — multi-browser e2e + chromium-only visual regression.
@@ -67,7 +74,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			testDir: './tests/e2e',
 			// timing benches are annotations on shared hardware: they run in the `perf` project, never in CI's chromium
 			testIgnore: /[.]perf[.]spec[.]ts$/,
-			use: { ...devices['Desktop Chrome'] }
+			use: { ...devices['Desktop Chrome'], viewport: FLOOR }
 		},
 		// ── perf (CPU-throttled timing benches, chromium only, on demand: `npm run test:perf`) ──
 		// Numbers go to test annotations; nothing here asserts on a timing comparison, so it cannot fail CI on noise.
@@ -78,7 +85,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			// frame timings under CPU throttling: a second browser on the same CPUs would be in every sample
 			fullyParallel: false,
 			workers: 1,
-			use: { ...devices['Desktop Chrome'] }
+			use: { ...devices['Desktop Chrome'], viewport: FLOOR }
 		},
 		// ── lhci (Lighthouse CI on the key routes, chromium: `npm run test:lhci`, CI's `lighthouse` job) ──
 		// Lighthouse launches its own Chromium (Playwright's) per run and times it: one at a time, nothing beside it.
@@ -101,14 +108,14 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 			testDir: './tests/e2e',
 			testIgnore: /[.]perf[.]spec[.]ts$/,
 			workers: process.env.CI ? undefined : '25%',
-			use: { ...devices['Desktop Firefox'] }
+			use: { ...devices['Desktop Firefox'], viewport: FLOOR }
 		},
 		{
 			name: 'webkit',
 			testDir: './tests/e2e',
 			testIgnore: /[.]perf[.]spec[.]ts$/,
 			workers: process.env.CI ? 1 : '25%',
-			use: { ...devices['Desktop Safari'] }
+			use: { ...devices['Desktop Safari'], viewport: FLOOR }
 		},
 		// ── a11y deep (axe-core on every route, chromium only) ───────
 		// Separate project so `npx playwright test --project=a11y` runs
@@ -118,7 +125,7 @@ export default defineConfig<{ fixedClock: FixedClock }>({
 		{
 			name: 'a11y',
 			testDir: './tests/a11y',
-			use: { ...devices['Desktop Chrome'] }
+			use: { ...devices['Desktop Chrome'], viewport: FLOOR }
 		},
 		// ── visual (pixel-diff, chromium only) ────────────────────────
 		// Same browser engine as `chromium` above, but the testDir is

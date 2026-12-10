@@ -116,8 +116,8 @@ const CONTROLS =
 
 /**
  * Below the floor, once the page has SETTLED: the page may scroll, but nothing scrolls sideways, the named content is
- * visible once scrolled into view, and the page's last control is reachable by scrolling the screen (it comes fully
- * inside the screen's clip, so no inner box hides it).
+ * visible once scrolled into view, and the page's last control is reachable by scrolling (it comes fully inside the
+ * screen's clip, so no inner box hides it; one taller than the box that scrolls it fills that box).
  */
 export async function expectScreenReachable(page: Page, content: Locator): Promise<void> {
 	const settled = await settledScreen(page, content);
@@ -127,19 +127,77 @@ export async function expectScreenReachable(page: Page, content: Locator): Promi
 	await expect(content.first(), 'the content the page must show, scrolled into view').toBeVisible();
 	await expect(content.first()).toBeInViewport();
 
-	const screen = page.locator('[data-shell="screen"]');
-	const last = screen.locator(CONTROLS).filter({ visible: true }).last();
+	const last = page
+		.locator('[data-shell="screen"]')
+		.locator(CONTROLS)
+		.filter({ visible: true })
+		.last();
 	await last.scrollIntoViewIfNeeded();
-	const [clip, box] = await Promise.all([screen.boundingBox(), last.boundingBox()]);
+	// what of it is in sight through every box that scrolls it, the screen last: all of it, or, for a control taller
+	// than such a box (a tab panel in a sticky record pane), as much as that box shows
+	const sight = await last.evaluate((el) => {
+		const box = el.getBoundingClientRect();
+		let [top, bottom, end, room] = [box.top, box.bottom, box.right, Infinity];
+		for (let p = el.parentElement; p; p = p.parentElement) {
+			if (!/auto|scroll|hidden|clip/.test(getComputedStyle(p).overflowY)) continue;
+			const clip = p.getBoundingClientRect();
+			[top, bottom, end] = [
+				Math.max(top, clip.top),
+				Math.min(bottom, clip.bottom),
+				Math.min(end, clip.right)
+			];
+			room = Math.min(room, p.clientHeight);
+			if (p.getAttribute('data-shell') === 'screen') break;
+		}
+		return { shown: bottom - top, whole: Math.min(box.height, room), cut: box.right - end };
+	});
+	expect(
+		sight.shown,
+		'the last control is in sight, whole or filling the box that scrolls it'
+	).toBeGreaterThanOrEqual(sight.whole - LAYOUT_UNIT);
+	expect(sight.cut, 'the last control is not past the inline end').toBeLessThanOrEqual(LAYOUT_UNIT);
+}
+
+/** `target` lies fully inside the screen's clip (what of the one scroller is in sight), to a layout unit. */
+async function expectInsideScreen(page: Page, target: Locator, what: string): Promise<void> {
+	const [clip, box] = await Promise.all([
+		page.locator('[data-shell="screen"]').boundingBox(),
+		target.boundingBox()
+	]);
 	expect(clip, 'the screen is laid out').not.toBeNull();
-	expect(box, 'the last control is laid out').not.toBeNull();
-	expect(box!.y, 'the last control starts inside the screen').toBeGreaterThanOrEqual(
-		clip!.y - LAYOUT_UNIT
-	);
-	expect(box!.y + box!.height, 'the last control ends inside the screen').toBeLessThanOrEqual(
+	expect(box, `${what} is laid out`).not.toBeNull();
+	expect(box!.y, `${what} starts inside the screen`).toBeGreaterThanOrEqual(clip!.y - LAYOUT_UNIT);
+	expect(box!.y + box!.height, `${what} ends inside the screen`).toBeLessThanOrEqual(
 		clip!.y + clip!.height + LAYOUT_UNIT
 	);
-	expect(box!.x + box!.width, 'the last control is not past the inline end').toBeLessThanOrEqual(
+	expect(box!.x + box!.width, `${what} is not past the inline end`).toBeLessThanOrEqual(
 		clip!.x + clip!.width + LAYOUT_UNIT
 	);
+}
+
+/**
+ * Below the floor a list beside an open record scrolls as one screen, and the record's pane stays where it is
+ * (sticky in the screen): scrolls the screen to the end of the list, then the list's last control, the record's
+ * heading and its reserved footer (`ActionFooter`) are all in sight. `detail` is the record the page must show.
+ */
+export async function expectOpenRecordStays(page: Page, detail: Locator): Promise<void> {
+	await settledScreen(page, detail);
+	const scrolled = await page.locator('[data-shell="screen"]').evaluate((s) => {
+		s.scrollTo({ top: s.scrollHeight, behavior: 'instant' });
+		return s.scrollTop;
+	});
+	expect(scrolled, 'the list makes the screen scroll').toBeGreaterThan(0);
+	const list = page.locator('[data-region="list"]');
+	await expectInsideScreen(
+		page,
+		list.locator(CONTROLS).filter({ visible: true }).last(),
+		"the list's end"
+	);
+	const pane = page.locator('[data-region="detail"]');
+	await expectInsideScreen(
+		page,
+		pane.getByRole('heading', { level: 2 }).first(),
+		"the record's heading"
+	);
+	await expectInsideScreen(page, pane.locator('[data-part="footer"]'), "the record's footer");
 }

@@ -20,6 +20,8 @@
 
 	/* follows the block size like the fit tokens: a shorter screen gives the page the room (Home fits FHD with it) */
 	--shell-footer-height: clamp(2.25rem, 4svh, 3.5rem);
+	/* the room under a page's content, above the footer (PageContainer) */
+	--shell-page-end: var(--spacing-5);
 	/* a context banner's one row (its small control and its padding): the least it takes, and what a page under
 	   it gives back from the sheet's floor (`--app-fit-min-block`, below) */
 	--shell-banner-block: 3.25rem;
@@ -444,7 +446,19 @@
 	display: flex;
 	flex-direction: column;
 	padding: var(--shell-pad);
+	/* the screen's sticky start: where a control brought into view lands, and where an open record's pane sticks
+	   (below the screen-fit floor, AppFrame): the gutter, under the banners that stick at its top (below) */
+	--screen-sticky-start: var(--shell-pad);
+	/* the most a sticky pane takes: the screen in sight (the desk, the size container, less the top bar's and the
+	   dock's bands) under that start, less what follows the page's sheet at the screen's end (the sheet's border, the
+	   page's end room, the footer and the end gutter). A sticky box never leaves its sheet, so at the end of a long
+	   list a taller pane would be pushed up by them and its heading out of sight */
+	--screen-sticky-block: calc(
+		100cqh - var(--shell-bar-band) - var(--shell-dock-band) - var(--screen-sticky-start) -
+			var(--border-thin) - var(--shell-page-end) - var(--shell-footer-height) - var(--shell-pad)
+	);
 	scroll-padding: var(--shell-pad);
+	scroll-padding-block-start: var(--screen-sticky-start);
 	overflow: auto;
 	/* a phone on its side: the notch's room is padding too, so nothing is clipped at the edge */
 	@apply phone:ps-[max(var(--shell-pad),var(--safe-left))] phone:pe-[max(var(--shell-pad),var(--safe-right))] phone:scroll-ps-[max(var(--shell-pad),var(--safe-left))] phone:scroll-pe-[max(var(--shell-pad),var(--safe-right))];
@@ -452,10 +466,10 @@
 	/* the context banners stick to its top while it scrolls (below the screen-fit floor any page may): a control
 	   brought into view lands below them, never under them (WCAG 2.4.11) */
 	&:has([data-shell='banner']) {
-		scroll-padding-block-start: calc(var(--shell-pad) + var(--shell-banner-block));
+		--screen-sticky-start: calc(var(--shell-pad) + var(--shell-banner-block));
 	}
 	&:has([data-shell='banner'] ~ [data-shell='banner']) {
-		scroll-padding-block-start: calc(var(--shell-pad) + 2 * var(--shell-banner-block));
+		--screen-sticky-start: calc(var(--shell-pad) + 2 * var(--shell-banner-block));
 	}
 }
 

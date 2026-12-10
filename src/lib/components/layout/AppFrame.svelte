@@ -18,6 +18,12 @@
 	 *
 	 * The grid is one fluid layout with no per-screen code. Each pane scrolls inside itself, never the frame, and
 	 * nothing scrolls sideways (`min-w-0` panes). A region that is not given is not rendered and takes no room.
+	 *
+	 * Below the screen-fit floor (the `short` screen, src/app.css) the sheet takes its natural height and the screen
+	 * scrolls, so a long list scrolls the page: the detail pane then sticks in the screen (under its banners,
+	 * `--screen-sticky-start`), no taller than the screen in sight (`--screen-sticky-block`), and scrolls inside
+	 * itself with its DetailPane's footer at its end, so the open record never scrolls away. The sheet clips instead of
+	 * hiding its overflow there: a clip is not a scroll container, so the pane sticks to the screen, not the sheet.
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -83,7 +89,7 @@
 	bind:this={frame}
 	data-slot="app-frame"
 	class={cn(
-		'material-sheet rounded-sheet @container/app-frame size-full min-h-0 overflow-hidden',
+		'material-sheet rounded-sheet short:overflow-clip @container/app-frame size-full min-h-0 overflow-hidden',
 		className
 	)}
 >
@@ -128,6 +134,7 @@
 				class={cn(
 					pane,
 					'focus-visible:ring-ring @min-pane-3/app-frame:row-start-1 row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+					'short:sticky short:top-(--screen-sticky-start) short:flex short:max-h-(--screen-sticky-block) short:flex-col short:self-start',
 					onePaneHidden
 				)}
 				role={detailStop.needed ? 'region' : undefined}
