@@ -25,6 +25,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
+	import { PAYMENTS_NAV_LABEL, paymentViews } from '../views';
 	import type { PaymentView } from '../schemas';
 	import {
 		chequeListParams,
@@ -136,10 +137,7 @@
 		detailTitle={slips ? 'Deposit slip' : cheques ? 'Cheque' : customers ? 'Customer' : 'Invoice'}
 	>
 		{#snippet nav()}
-			<SectionNav
-				items={PAYMENT_VIEWS.map((v) => ({ href: pathOf(v.view), label: v.label }))}
-				label="Payments views"
-			/>
+			<SectionNav items={paymentViews(session.capabilities)} label={PAYMENTS_NAV_LABEL} />
 		{/snippet}
 
 		{#snippet list()}

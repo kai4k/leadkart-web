@@ -8,10 +8,12 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
 	NAV_ROUTES,
+	appForPath,
 	canSee,
 	meetsAccess,
 	routeForPath,
 	visibleNav,
+	visibleViews,
 	type NavRoute
 } from '#lib/config/nav.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
@@ -53,10 +55,14 @@ const OWN_ALL_TENANT_PAGES = [
 	'/leads',
 	'/orders',
 	'/payments',
+	// each app's Import inbox (the workbook importer's held rows), by its import permission
+	'/payments/import-inbox',
 	'/inventory',
+	'/inventory/import-inbox',
 	'/reports/targets',
 	'/dispatch',
 	...PURCHASE_PAGES,
+	'/purchase/import-inbox',
 	'/approvals',
 	'/settings/account'
 ];
@@ -163,10 +169,13 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/leads',
 				'/orders',
 				'/payments',
+				'/payments/import-inbox',
 				'/inventory',
+				'/inventory/import-inbox',
 				'/reports/targets',
 				'/dispatch',
 				...PURCHASE_PAGES,
+				'/purchase/import-inbox',
 				'/approvals',
 				'/settings/account'
 			],
@@ -386,5 +395,36 @@ describe('meetsAccess: the one permission rule behind canSee', () => {
 	it('the scope entry is what may enter (or stay in) a tenant context: platform.tenants.view', () => {
 		expect(meetsAccess(OPERATOR_ONE_PERMISSION, NAV_ROUTES.scope)).toBe(true);
 		expect(meetsAccess(NEW_TENANT_ADMIN, NAV_ROUTES.scope)).toBe(false);
+	});
+});
+
+describe('the Import inbox of each app (workbook importer)', () => {
+	const CASES = [
+		['purchase', 'purchaseImportInbox', '/purchase/import-inbox', P.purchaseSuppliersImport],
+		['stock', 'stockImportInbox', '/inventory/import-inbox', P.inventoryCatalogImport],
+		['payments', 'paymentsImportInbox', '/payments/import-inbox', P.ordersCustomersImport]
+	] as const;
+
+	it.each(CASES)(
+		'%s: a view of its own, guarded by the import permission',
+		(app, key, href, perm) => {
+			const route = NAV_ROUTES[key];
+			expect(route.href).toBe(href);
+			expect(route.access).toEqual({ kind: 'any', permissions: [perm] });
+			expect(routeForPath(`${href}/00000000-0000-4000-8000-0000000000e1`)).toBe(route);
+			expect(appForPath(href)?.key).toBe(app);
+			expect(canSee(persona({ grants: [perm] }), route, false)).toBe(true);
+			expect(canSee(persona({ grants: [] }), route, false)).toBe(false);
+			// an operator works the inbox inside an impersonation session, never through X-Tenant-Id (writes are refused)
+			expect(canSee(persona({ grants: [perm] }), route, true)).toBe(false);
+		}
+	);
+
+	it('visibleViews lists only the views the caller may open', () => {
+		const keys = ['stockImportInbox', 'purchaseImportInbox'] as const;
+		expect(visibleViews(keys, persona({ grants: [P.inventoryCatalogImport] }))).toEqual([
+			{ label: 'Import inbox', href: '/inventory/import-inbox' }
+		]);
+		expect(visibleViews(keys, persona({ grants: [P.inventoryCatalogRead] }))).toEqual([]);
 	});
 });

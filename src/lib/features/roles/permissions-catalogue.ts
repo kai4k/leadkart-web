@@ -179,6 +179,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		group: 'inventory'
 	},
 	{
+		name: 'inventory.catalog.import',
+		description: 'Import products and batches from a workbook',
+		group: 'inventory'
+	},
+	{
 		name: 'inventory.stock.read',
 		description: 'View batches and stock movements',
 		group: 'inventory'
@@ -229,6 +234,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'purchase.suppliers.manage',
 		description: 'Add and change suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.suppliers.import',
+		description: 'Import suppliers from a workbook',
 		group: 'purchase'
 	},
 	{
@@ -357,6 +367,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Deposit, clear and bounce cheques',
 		group: 'orders'
 	},
+	{
+		name: 'orders.customers.import',
+		description: 'Import customer accounts and opening bills from a workbook',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{
@@ -424,7 +439,11 @@ export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
 	'identity.users.create',
 	'identity.users.import',
 	'company_settings.manage',
-	'company_settings.tax.manage'
+	'company_settings.tax.manage',
+	// the workbook importer (ADR 0081): an import moves a company's whole records in
+	'purchase.suppliers.import',
+	'inventory.catalog.import',
+	'orders.customers.import'
 ]);
 
 /**

@@ -32,7 +32,9 @@ export const queryRoots = {
 	/** The caller's inbox: the unread badge and the notice list. */
 	notifications: ['notifications'],
 	/** The company's import log (each file imported, by kind). */
-	imports: ['imports']
+	imports: ['imports'],
+	/** What the company's data misses ("Complete your data"): a write that fills a field re-reads it. */
+	completeness: ['completeness']
 } as const;
 
 /**

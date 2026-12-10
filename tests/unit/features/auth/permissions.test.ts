@@ -191,7 +191,10 @@ describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07
 				'identity.users.create',
 				'identity.users.import',
 				'company_settings.manage',
-				'company_settings.tax.manage'
+				'company_settings.tax.manage',
+				'purchase.suppliers.import',
+				'inventory.catalog.import',
+				'orders.customers.import'
 			].sort()
 		);
 	});
