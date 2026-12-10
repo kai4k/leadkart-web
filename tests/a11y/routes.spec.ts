@@ -33,6 +33,7 @@ import {
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
 	fakeDepositSlip,
+	fakeInboxRow,
 	fakeInvoice,
 	fakeLead,
 	fakeOrder,
@@ -1605,6 +1606,83 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/inventory/medicines/${STOCK_PRODUCT.id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// the Import inbox of each app (workbook importer): a held row open beside the rows still to fix, and an empty inbox
+		const INBOX_ROW = (id: string, kind: 'products' | 'customer_accounts', sourceKey: string) =>
+			fakeInboxRow(
+				{
+					id,
+					kind,
+					source_key: sourceKey,
+					status: 'open',
+					reasons: [{ code: 'required', field: 'name' }],
+					waiting_children: []
+				},
+				{ seed: `a11y-inbox-${kind}` }
+			);
+
+		test('stock import inbox — a held medicine open beside the rows to fix', async ({ page }) => {
+			const row = INBOX_ROW(RECORD(70), 'products', 'P9');
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['inventory.catalog.read', 'inventory.catalog.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [row], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/imports/inbox/${row.id}`, status: 200, body: row }
+			]);
+			await page.goto(`/inventory/import-inbox/${row.id}`);
+			await expect(page.getByTestId('import-row-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments import inbox — a held customer account open beside the rows to fix', async ({
+			page
+		}) => {
+			const row = INBOX_ROW(RECORD(71), 'customer_accounts', 'C9');
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.payments.read', 'orders.customers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [row], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/imports/inbox/${row.id}`, status: 200, body: row }
+			]);
+			await page.goto(`/payments/import-inbox/${row.id}`);
+			await expect(page.getByTestId('import-row-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('purchase import inbox — nothing to fix', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['purchase.suppliers.read', 'purchase.suppliers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/purchase/import-inbox');
+			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
