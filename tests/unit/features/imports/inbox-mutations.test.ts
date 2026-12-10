@@ -1,7 +1,8 @@
 /**
- * Retry and Dismiss answer the row as its GET (ADR 0074): the answer fills the row's detail, which is not read again;
- * a 204 reads it again. Both re-read the inbox lists and "Complete your data" (its open-rows count changes); a retry
- * also re-reads the rows that waited for this one, the import log (its counts move) and the records the row landed.
+ * Retry and Dismiss answer the row as its GET (ADR 0074): the answer fills the row's detail; a 204 reads it again.
+ * Both re-read the inbox lists and "Complete your data" (its open-rows count changes). A retry also re-reads every
+ * inbox row (Go lands the whole chain of rows that waited below it, not only the ones the answer names), the import
+ * log (its counts move) and the records the row landed.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
@@ -20,6 +21,7 @@ vi.mock('#lib/features/imports/inbox/api.ts', () => gw);
 vi.mock('#lib/features/imports/inbox/api', () => gw);
 
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { importsKeys } from '#lib/features/imports/keys.ts';
 import { dismissRow, inboxKeys, retryRow } from '#lib/features/imports/inbox/queries.ts';
 import { fakeInboxRow } from '../../../support/fake/vitest.ts';
 
@@ -58,9 +60,11 @@ describe('retryRow', () => {
 		expect(h.qc.getQueryData(inboxKeys.row(ID))).toEqual(answer);
 		expect(invalidated).not.toContainEqual(inboxKeys.row(ID));
 		expect(invalidated).toContainEqual(inboxKeys.lists());
-		expect(invalidated).toContainEqual(inboxKeys.row(CHILD));
+		// every row is read again, not only the waiting rows the answer names: Go lands the whole chain under them
+		expect(invalidated).toContainEqual(inboxKeys.rows());
 		expect(invalidated).toContainEqual([...queryRoots.completeness]);
-		expect(invalidated).toContainEqual([...queryRoots.imports, 'list']);
+		expect(invalidated).toContainEqual(importsKeys.lists());
+		expect(invalidated).toContainEqual(importsKeys.details());
 		// the product and the batch it unlocked landed: Stock re-reads them
 		expect(invalidated).toContainEqual([...queryRoots.inventory]);
 	});
