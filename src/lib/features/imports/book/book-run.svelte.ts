@@ -122,9 +122,11 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 			state = next;
 			chunks = 0;
 		},
-		fail(error: unknown) {
+		/** Go refused a chunk: a dry run's answers are not what landed, they go; a commit's earlier chunks landed, they stay. */
+		fail(error: unknown, landed: boolean) {
 			state = 'failed';
 			failure = error;
+			if (!landed) outcomes = sheet.rows.map(() => undefined);
 		},
 		/** Not sent on: nothing of it landed (a dry run's answers are not what landed). */
 		stop(by: string) {
@@ -239,7 +241,7 @@ export function createBookRun(
 				return false;
 			}
 			pending = undefined;
-			run.fail(error);
+			run.fail(error, !dryRun);
 			return true;
 		}
 		pending = undefined;
@@ -321,7 +323,7 @@ export function createBookRun(
 				try {
 					r.plan();
 				} catch (error) {
-					r.fail(error);
+					r.fail(error, false);
 				}
 			}
 			await run();

@@ -19,16 +19,18 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 import { ConflictError, NetworkError } from '#lib/api/errors.ts';
+import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
 import {
 	createBookLanding,
 	createBookRun as createRun,
 	type LandChunk
 } from '#lib/features/imports/book/book-run.svelte.ts';
+import { bookResult, doneLinks } from '#lib/features/imports/book/view-models.ts';
 import type { BulkImportBody } from '#lib/features/imports/types.ts';
-import type { LandedRow } from '#lib/features/imports/workbook/api.ts';
 import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import type { WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 /** The run over its one mutation, as the page makes them. */
 const createBookRun = (sheets: readonly BookSheet[], fileName: string, land: LandChunk) =>
@@ -73,11 +75,13 @@ function goLanding(opts: { toFix?: string[]; fail?: (call: Call) => Error | unde
 		const error = opts.fail?.(call);
 		if (error) return Promise.reject(error);
 		return Promise.resolve(
-			body.rows.map((row, index): LandedRow => ({
-				index,
-				source_key: row.source_key ?? '',
-				state: opts.toFix?.includes(row.source_key ?? '') ? 'to_fix' : 'created'
-			}))
+			body.rows.map((row, index) =>
+				fake(BulkLandedRow, {
+					index,
+					source_key: row.source_key ?? '',
+					state: opts.toFix?.includes(row.source_key ?? '') ? 'to_fix' : 'created'
+				})
+			)
 		);
 	});
 	return { land, calls };
@@ -223,6 +227,48 @@ describe('createBookRun', () => {
 		]);
 		// the dry run's answers are not what landed
 		expect(run.sheets[1]!.outcomes).toEqual([undefined]);
+	});
+
+	it('a sheet whose dry run fails part-way lands nothing: no counts, outcomes, inbox links or result states', async () => {
+		const { land, calls } = goLanding({
+			toFix: ['S1'],
+			fail: (c) => (c.body.dry_run && c.body.last_chunk ? new ConflictError() : undefined)
+		});
+		const run = createBookRun([sheetOf('suppliers', keys(600, 'S'))], 'company.xlsx', land);
+		await run.start();
+		expect(summary(calls)).toEqual(['suppliers:dry:500', 'suppliers:dry:100:last']);
+		const [suppliers] = run.sheets;
+		expect(suppliers?.state).toBe('failed');
+		expect(suppliers?.counts).toEqual({ created: 0, incomplete: 0, alreadyThere: 0, toFix: 0 });
+		expect(suppliers?.outcomes.every((o) => o === undefined)).toBe(true);
+		expect(doneLinks(run.sheets)).toEqual([]);
+		const [result] = bookResult('company.xlsx', run.sheets, () => 'refused');
+		const states = result?.rows.slice(2).map((row) => row.at(-6));
+		const warnings = result?.rows.slice(2).map((row) => row.at(-2));
+		expect(new Set(states)).toEqual(new Set(['']));
+		expect(new Set(warnings)).toEqual(new Set(['sheet failed: refused']));
+	});
+
+	it('a sheet whose commit fails part-way keeps what its earlier commit chunks landed', async () => {
+		const { land, calls } = goLanding({
+			toFix: ['S1'],
+			fail: (c) => (!c.body.dry_run && c.body.last_chunk ? new ConflictError() : undefined)
+		});
+		const run = createBookRun([sheetOf('suppliers', keys(600, 'S'))], 'company.xlsx', land);
+		await run.start();
+		expect(summary(calls).slice(2)).toEqual(['suppliers:commit:500', 'suppliers:commit:100:last']);
+		const [suppliers] = run.sheets;
+		expect(suppliers?.state).toBe('failed');
+		expect(suppliers?.counts).toEqual({ created: 499, incomplete: 0, alreadyThere: 0, toFix: 1 });
+		expect(suppliers?.outcomes.slice(0, 500).every((o) => o !== undefined)).toBe(true);
+		expect(suppliers?.outcomes.slice(500).every((o) => o === undefined)).toBe(true);
+		expect(doneLinks(run.sheets)).toEqual([
+			{ href: '/purchase/import-inbox', label: 'Open the Purchase Import inbox' }
+		]);
+		const [result] = bookResult('company.xlsx', run.sheets, () => 'refused');
+		const states = result?.rows.slice(2).map((row) => row.at(-6));
+		expect(states?.slice(0, 2)).toEqual(['to fix', 'created']);
+		expect(new Set(states?.slice(500))).toEqual(new Set(['']));
 	});
 
 	it('a dropped connection waits for a retry, which sends the same chunk with the same command id', async () => {
