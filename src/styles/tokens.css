@@ -140,23 +140,31 @@
 	--size-auth-headline: 26ch;
 
 	/* ═══ FIT SPACING — vertical rhythm that follows the available BLOCK size
-	 * A frame that has to fit the screen (the auth pages: no document scroll from 1280 x 585 up) takes its gaps,
-	 * paddings, mark size and headline size from these. They shrink as the viewport gets shorter and stop at
-	 * their ceiling on a tall one, so one layout fits every height with nothing hidden. Width never enters. */
+	 * A frame that has to fit the screen (no document scroll from the 1280 x 768 floor up: the auth pages, Home's first
+	 * screen) takes its gaps, paddings, mark size and headline size from these. They shrink as the viewport gets shorter
+	 * and stop at their ceiling on a tall one, so one layout fits every height from the floor up with nothing hidden.
+	 * Width never enters. Each one is tightest AT the floor (owner rule, 2026-12-10): its least is what its slope gives
+	 * at 48rem tall (`--fit-floor-svh`), so above 768 the rhythm is exactly what it was, and below it (the short
+	 * screen, which scrolls) nothing gets tighter than at the floor. */
 	/* `svh`, the small viewport: a phone's URL bar collapsing does not re-lay-out the page while it scrolls, and on a
 	   desktop svh is dvh, so the fit promise is unchanged. */
-	--space-fit-xs: clamp(0.25rem, 0.8svh, 0.5rem);
-	--space-fit-sm: clamp(0.5rem, 1.4svh, 0.875rem);
-	--space-fit-md: clamp(0.75rem, 2.2svh, 1.5rem);
-	--space-fit-lg: clamp(1rem, 3.6svh, 2.5rem);
-	--size-fit-mark: clamp(3rem, 8.5svh, 5rem);
+	/* the screen-fit floor's height (1280 x 768): the `short` condition's edge in src/app.css (a container query cannot
+	   read a variable, so it writes the same 48rem), and the least an auth frame with its brand panel is given */
+	--screen-fit-floor: 48rem;
+	/* one svh at the floor */
+	--fit-floor-svh: calc(var(--screen-fit-floor) / 100);
+	--space-fit-xs: clamp(calc(0.8 * var(--fit-floor-svh)), 0.8svh, 0.5rem);
+	--space-fit-sm: clamp(calc(1.4 * var(--fit-floor-svh)), 1.4svh, 0.875rem);
+	--space-fit-md: clamp(calc(2.2 * var(--fit-floor-svh)), 2.2svh, 1.5rem);
+	--space-fit-lg: clamp(calc(3.6 * var(--fit-floor-svh)), 3.6svh, 2.5rem);
+	--size-fit-mark: clamp(calc(8.5 * var(--fit-floor-svh)), 8.5svh, 5rem);
 	--size-fit-wordmark: calc(var(--size-fit-mark) * 0.4);
-	--size-fit-chip: clamp(2rem, 4.5svh, 2.25rem);
+	--size-fit-chip: clamp(calc(4.5 * var(--fit-floor-svh)), 4.5svh, 2.25rem);
 	/* the icon chip that heads an auth card */
-	--size-fit-icon: clamp(2.5rem, 6svh, 3.5rem);
+	--size-fit-icon: clamp(calc(6 * var(--fit-floor-svh)), 6svh, 3.5rem);
 	/* the most block size a world drawing (the Home campus) takes, so the cards under it stay on screen */
-	--size-fit-world: clamp(12rem, 34svh, 22rem);
-	--text-fit-headline: clamp(1.5rem, 4.4svh, 2.25rem);
+	--size-fit-world: clamp(calc(34 * var(--fit-floor-svh)), 34svh, 22rem);
+	--text-fit-headline: clamp(calc(4.4 * var(--fit-floor-svh)), 4.4svh, 2.25rem);
 
 	/* ═══ BORDER WIDTH — explicit named tokens ═════════════════════ */
 	--border-thin: 1px;
