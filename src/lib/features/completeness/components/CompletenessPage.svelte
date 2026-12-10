@@ -1,0 +1,79 @@
+<script lang="ts">
+	/**
+	 * "Complete your data" (`/home/complete-your-data`): what the company's records miss after an import and what that
+	 * stops. Per kind, how many records miss a field; then the company profile's own gaps, every field some record misses
+	 * (in Go's order: blocking first, then the most records) and the rows that wait in an Import inbox. Each line opens
+	 * the list its number counts. A gap that blocks nothing is shown without alarm: an imported customer may well have
+	 * no PIN code yet.
+	 */
+	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import WidgetGrid from '#lib/components/data/WidgetGrid.svelte';
+	import { QueryState } from '#lib/components/feedback/index.ts';
+	import { EmptyState, StatCard } from '#lib/components/ui/index.ts';
+	import { formatCount } from '#lib/utils/format.ts';
+	import { dataCompletenessQuery } from '../queries.ts';
+	import type { RecordKind } from '../schemas.ts';
+	import { companyLines, completenessLines, isComplete, toFixLines } from '../view-models.ts';
+	import CompletenessLines from './CompletenessLines.svelte';
+
+	const query = dataCompletenessQuery();
+
+	const KIND_LABEL: Readonly<Record<RecordKind, { label: string; noun: string }>> = {
+		product: { label: 'Products', noun: 'active products' },
+		batch: { label: 'Batches', noun: 'batches' },
+		supplier: { label: 'Suppliers', noun: 'active suppliers' },
+		customer: { label: 'Customers', noun: 'customers' }
+	};
+	const TILE_SPAN = '@min-[760px]/widgets:col-span-3';
+</script>
+
+<PageHeader
+	title="Complete your data"
+	description="What your records are missing, and what that stops. Fill a field and its line goes."
+/>
+
+<QueryState {query} noun="data completeness">
+	{#snippet children(dto)}
+		{#if isComplete(dto)}
+			<EmptyState
+				title="Nothing to complete"
+				description="Every record has what quoting, invoicing, selling and dispatch need."
+			/>
+		{:else}
+			{@const company = companyLines(dto)}
+			{@const records = completenessLines(dto)}
+			{@const inbox = toFixLines(dto)}
+			<div class="stack">
+				<WidgetGrid>
+					{#each dto.kinds as k (k.kind)}
+						<StatCard
+							class={TILE_SPAN}
+							label={KIND_LABEL[k.kind].label}
+							value={formatCount(k.incomplete)}
+							timeframe="Right now"
+							hint={`of ${formatCount(k.total)} ${KIND_LABEL[k.kind].noun} miss a field`}
+						/>
+					{/each}
+				</WidgetGrid>
+				{#if company.length > 0}
+					<section class="stack stack-tight" aria-labelledby="completeness-company">
+						<h2 id="completeness-company" class="h6">Your company</h2>
+						<CompletenessLines lines={company} label="Your company" />
+					</section>
+				{/if}
+				{#if records.length > 0}
+					<section class="stack stack-tight" aria-labelledby="completeness-records">
+						<h2 id="completeness-records" class="h6">Your records</h2>
+						<CompletenessLines lines={records} label="Your records" />
+					</section>
+				{/if}
+				{#if inbox.length > 0}
+					<section class="stack stack-tight" aria-labelledby="completeness-inbox">
+						<h2 id="completeness-inbox" class="h6">Waiting in an Import inbox</h2>
+						<CompletenessLines lines={inbox} label="Waiting in an Import inbox" />
+					</section>
+				{/if}
+			</div>
+		{/if}
+	{/snippet}
+</QueryState>

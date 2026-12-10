@@ -31,6 +31,8 @@
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
+	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
+	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
@@ -605,6 +607,45 @@
 	)}
 	<div class="max-w-xl">
 		<ChangedElsewhere noun="role" onReload={() => {}} />
+	</div>
+
+	{@render row(
+		'MissingFieldsTray',
+		"What a record misses and what that blocks: amber when a gap stops work, calm when it only holds things up; the record's own fill action beside it."
+	)}
+	<div class="grid max-w-3xl gap-4 md:grid-cols-2">
+		<MissingFieldsTray
+			kind="product"
+			gaps={[
+				{ field: 'hsn_code', blocks: ['quoting', 'invoicing'] },
+				{ field: 'dosage_form', blocks: [] }
+			]}
+		>
+			<Button size="sm" variant="secondary">Fill in</Button>
+		</MissingFieldsTray>
+		<MissingFieldsTray
+			kind="company"
+			title="Missing from the company profile"
+			gaps={[{ field: 'pan', blocks: [] }]}
+		/>
+	</div>
+
+	{@render row(
+		'MissingFieldNote',
+		'What an action Go refused for a missing field says: the field, the record and the action, with the way to the record for a caller who may open it.'
+	)}
+	<div class="max-w-xl">
+		<MissingFieldNote
+			missing={{
+				kind: 'product',
+				record_id: '3f2c9d6e-1b7a-4c3d-9e51-0a8f6d2b7c41',
+				record_name: 'NEMOCIN 500 INJ',
+				field: 'hsn_code',
+				action: 'invoicing'
+			}}
+			caps={null}
+			inTenantContext={false}
+		/>
 	</div>
 
 	{@render row(

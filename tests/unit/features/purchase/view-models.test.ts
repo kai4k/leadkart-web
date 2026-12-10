@@ -199,7 +199,9 @@ describe('rows: one shape for every list', () => {
 		});
 		const vm = supplierRow(s);
 		expect(vm.title).toBe('Alpha Labs');
-		expect(vm.sub).toBe('Packing supplier · 27AAAAA0000A1Z5 · 9876543210');
+		// one word for a kind everywhere: the form's, the list's, the detail's
+		expect(vm.sub).toBe('Packing material supplier · 27AAAAA0000A1Z5 · 9876543210');
+		expect(supplierRow({ ...s, kind: 'other' }).sub).toMatch(/^Other supplier · /);
 		expect(vm.meta).toBe('45 days');
 		expect(supplierRow({ ...s, payment_terms_days: 0 }).meta).toBe('');
 		expect(supplierRow({ ...s, is_active: false }).badge.label).toBe('Inactive');
@@ -262,6 +264,13 @@ describe('filters', () => {
 		expect(supplierFilterKeys('materials')).toEqual([]);
 	});
 	it('the query keeps only the section keys, and an empty value is not sent', () => {
+		// "Complete your data" opens the active suppliers missing a licence their kind needs
+		expect(
+			filtersToQuery('suppliers', { missing: 'drug_licence', active: 'active' })
+		).toMatchObject({
+			missing: 'drug_licence',
+			active: 'active'
+		});
 		expect(filtersToQuery('job-work', { open: 'true', job_worker_id: '', other: 'x' })).toEqual({
 			open: 'true',
 			job_worker_id: undefined

@@ -77,6 +77,23 @@
 			when: lineNeedsBatch
 		},
 		{ key: 'mrp_rupees', label: 'MRP', kind: 'money', when: lineNeedsBatch },
+		// a medicine from a trader: who made it and their licence (Go needs both for a new batch)
+		{
+			key: 'manufacturer_name',
+			label: 'Maker',
+			kind: 'text',
+			hint: 'Blank takes the medicine’s own maker',
+			optional: true,
+			when: lineNeedsBatch
+		},
+		{
+			key: 'manufacturing_licence_number',
+			label: 'Maker’s licence',
+			kind: 'text',
+			hint: 'Needed for a new batch from a trader or distributor',
+			optional: true,
+			when: lineNeedsBatch
+		},
 		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' },
 		{ key: 'received_qty', label: 'Received', kind: 'integer' },
 		{ key: 'free_qty', label: 'Free', kind: 'integer', optional: true },

@@ -415,7 +415,7 @@ test.describe('Purchase writes', () => {
 		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1 }]);
 	});
 
-	test('a company without a GSTIN is told to record it, in the words the sales side uses (company_gstin_missing)', async ({
+	test('a company without a GSTIN is refused in the one missing-field line, never Go’s text (missing_field)', async ({
 		page
 	}) => {
 		await returnMocks();
@@ -425,7 +425,17 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/debit-notes`,
 				status: 422,
-				body: { error: 'company_gstin_missing', message: 'raw' }
+				body: {
+					error: 'missing_field',
+					message: 'raw',
+					missing: {
+						kind: 'company',
+						record_id: '00000000-0000-4000-8000-000000000001',
+						record_name: 'Test Pharma',
+						field: 'gstin',
+						action: 'purchasing'
+					}
+				}
 			}
 		]);
 		await page.goto('/purchase/returns');
@@ -439,7 +449,7 @@ test.describe('Purchase writes', () => {
 		await sheet.getByTestId('return-lines-row').getByLabel('Quantity short').fill('1');
 		await sheet.getByRole('button', { name: 'Return goods' }).click();
 		await expect(sheet.getByRole('alert').first()).toContainText(
-			"Your company has no GSTIN, so it can't charge or claim GST"
+			'A record this needs is missing a field'
 		);
 	});
 

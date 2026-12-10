@@ -64,7 +64,12 @@ import { P } from '#lib/features/auth/permissions.ts';
 import PaymentsApp from '#lib/features/payments/components/PaymentsApp.svelte';
 import type { PaymentView } from '#lib/features/payments/schemas.ts';
 import { resetMutations, resetState, state } from './queries-double.ts';
-import { fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
+import {
+	fakeCheque,
+	fakeDepositSlip,
+	fakeOpeningReceivable,
+	fakeReceivable
+} from '../../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const INVOICE = U(11);
@@ -96,8 +101,8 @@ afterEach(() => {
 	target.remove();
 	document.body.innerHTML = '';
 });
-const open = (view: PaymentView, id?: string) => {
-	component = mount(PaymentsApp, { target, props: { view, id } });
+const open = (view: PaymentView, id?: string, opening?: boolean) => {
+	component = mount(PaymentsApp, { target, props: { view, id, opening } });
 	flushSync();
 };
 const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -171,6 +176,25 @@ describe('Due', () => {
 		open('due', INVOICE);
 		expect(link('due-list').getAttribute('aria-current')).toBe('true');
 		expect(document.querySelector('[data-testid="due-detail"]')).not.toBeNull();
+	});
+
+	it('an opening receivable (owed before LeadKart) opens its own record, never the invoice one', () => {
+		const OPENING = U(15);
+		state.rows.receivables = [
+			fakeReceivable({
+				document_kind: 'opening',
+				opening_receivable_id: OPENING,
+				customer_name: 'Gupta Pharma'
+			})
+		];
+		open('due');
+		expect(link('due-list').getAttribute('href')).toBe(`/payments/due/opening/${OPENING}`);
+		unmount(component!);
+		state.opening = fakeOpeningReceivable({ id: OPENING, customer_name: 'Gupta Pharma' });
+		open('due', OPENING, true);
+		expect(link('due-list').getAttribute('aria-current')).toBe('true');
+		expect(document.querySelector('[data-testid="opening-detail"]')).not.toBeNull();
+		expect(document.querySelector('[data-testid="due-detail"]')).toBeNull();
 	});
 
 	it('asks Go for a known status and the customer a lead link names; anything else is dropped', () => {

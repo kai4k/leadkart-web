@@ -2,6 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { tenantDisplayName, tenantStatus } from '#lib/features/tenant/view-models.ts';
@@ -13,12 +14,14 @@
 	 *
 	 * The company comes from +layout.server.ts (form-shaped routes: load functions + form actions).
 	 * The business rules are the one section that reads Go's commerce policy itself, so it appears only for
-	 * a caller who may read it.
+	 * a caller who may read it. What the profile misses (an import, or a company never finished) is named above every
+	 * section with what it blocks; the shared tray, fetched only when a gap is there.
 	 */
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
 
 	const tenantData = $derived(data.tenant);
 	const badge = $derived(tenantStatus(tenantData.status));
+	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
 
 	const tabs = $derived([
 		{ href: resolve('/(app)/settings/tenant/profile'), label: $_('pages.tenant.tabs.profile') },
@@ -65,5 +68,15 @@
 	{#snippet meta()}
 		<Badge variant={badge.variant}>{badge.label}</Badge>
 	{/snippet}
+	{#if tenantData.missing_fields.length > 0}
+		<LazyComponent
+			load={loadGaps}
+			props={{
+				kind: 'company',
+				gaps: tenantData.missing_fields,
+				title: 'Missing from the company profile'
+			}}
+		/>
+	{/if}
 	{@render children()}
 </SettingsFrame>

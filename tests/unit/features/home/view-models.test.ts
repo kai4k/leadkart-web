@@ -79,10 +79,20 @@ describe('visibleBoard', () => {
 			'sales_target',
 			'orders_month',
 			'purchase',
+			'data_completeness',
 			'top_products',
 			'team_performance',
 			'recent_activity'
 		]);
+	});
+
+	it('draws "Complete your data" for whoever may read the company-wide counts (Go: home.data_completeness.view)', () => {
+		// tenant.admin implies it: the Company Owner, the Administrator, the Office Administrator
+		expect(webCardsFor(OWNER).has('data_completeness')).toBe(true);
+		expect(webCardsFor(caps([P.homeDataCompletenessView])).has('data_completeness')).toBe(true);
+		// a team- or own-scope role is refused by Go: no card, never an error card
+		expect(webCardsFor(SALES_MANAGER).has('data_completeness')).toBe(false);
+		expect(webCardsFor(null).has('data_completeness')).toBe(false);
 	});
 
 	it('draws a web card only where its own read is open (the Purchase card: any purchase read)', () => {
@@ -111,7 +121,7 @@ describe('visibleBoard', () => {
 		expect(board.lanes.map((lane) => lane.map((s) => s.key))).toEqual([
 			['today', 'approvals'],
 			['payments_age', 'sales_target', 'orders_month'],
-			['purchase', 'top_products'],
+			['purchase', 'data_completeness', 'top_products'],
 			['team_performance', 'recent_activity']
 		]);
 	});

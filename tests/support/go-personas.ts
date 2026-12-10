@@ -67,6 +67,8 @@ export const PLATFORM_EQUIVALENTS: Readonly<Record<string, readonly string[]>> =
 	[P.identityRolesView]: [P.platformRolesView, P.platformRolesManage],
 	// C5-2: an operator who may view a company may read its commerce policy (never write it)
 	[P.companySettingsRead]: [P.platformTenantsView, P.platformTenantsManage],
+	// Task 12: an operator who may view a company may read what its data misses, inside its scope
+	[P.homeDataCompletenessView]: [P.platformTenantsView, P.platformTenantsManage],
 	...Object.fromEntries(
 		[
 			P.identityUsersUpdate,

@@ -170,6 +170,15 @@ describe('the list query', () => {
 		expect(leadListParams('all', { handover: 'not-an-id' }, me)).toEqual({});
 	});
 
+	it('the customers an import left without a field (`?missing=`, "Complete your data"); an unknown gap is dropped', () => {
+		expect(leadListParams('all', { missing: 'phone' }, me)).toEqual({ missing: 'phone' });
+		expect(leadListParams('all', { missing: 'gstin' }, me)).toEqual({});
+	});
+
+	it('an imported lead is a source of its own', () => {
+		expect(leadListParams('all', { source: 'imported' }, me)).toEqual({ source: 'imported' });
+	});
+
 	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {
 		expect(leadListParams('all', { assignee: U(4) } as never, me)).toEqual({});
 		expect(leadListParams('all', { q: 'mahesh' } as never, me)).toEqual({});

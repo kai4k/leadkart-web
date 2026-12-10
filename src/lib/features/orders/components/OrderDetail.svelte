@@ -20,7 +20,14 @@
 		Skeleton,
 		Stepper
 	} from '#lib/components/ui/index.ts';
-	import { ApiError, ConflictError, describeError, type CreditHold } from '#lib/api/errors.ts';
+	import {
+		ApiError,
+		ConflictError,
+		describeError,
+		MissingFieldError,
+		type CreditHold
+	} from '#lib/api/errors.ts';
+	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -259,6 +266,21 @@
 				/>
 			{:else if confirmFailure}
 				<Alert variant="destructive" data-testid="confirm-failure">{confirmFailure}</Alert>
+			{/if}
+			<!-- the invoice is refused while a record it needs misses a field (the company's GSTIN or state, the customer's
+			     state, a batch's MRP): the note names the record; any other refusal is said here too -->
+			{#if makeInvoice.error instanceof MissingFieldError}
+				<Alert variant="tray" tone="warning" role="note" data-testid="invoice-failure">
+					<MissingFieldNote
+						missing={makeInvoice.error.missing}
+						caps={session.capabilities}
+						inTenantContext={session.inTenantContext}
+					/>
+				</Alert>
+			{:else if makeInvoice.error}
+				<Alert variant="destructive" data-testid="invoice-failure">
+					{describeError(makeInvoice.error)}
+				</Alert>
 			{/if}
 			{#if order.credit_warnings?.length}
 				<Alert variant="tray" tone="warning" data-testid="credit-warning">

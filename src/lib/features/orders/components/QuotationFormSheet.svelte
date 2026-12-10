@@ -4,7 +4,7 @@
 	 * answers 404 `lead_not_found` for any other, which the form shows as "lead not found".
 	 */
 	import { resolve } from '$app/paths';
-	import { ApiError, ValidationError } from '#lib/api/errors.ts';
+	import { MissingFieldError, type MissingField } from '#lib/api/errors.ts';
 	import { onField, onLines } from '#lib/api/on-field.ts';
 	import {
 		FormSheet,
@@ -13,9 +13,9 @@
 		TypeaheadField
 	} from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createLeadPicker } from '#lib/features/leads/index.ts';
+	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import {
 		createQuotationMutation,
 		customerAccountQuery,
@@ -59,19 +59,12 @@
 			: "Blank quotes the customer's standard terms."
 	);
 
-	// Go quotes nothing without the customer's state (GOR-I1) or the company's GSTIN (GOR-I2): each refusal says where
-	// it is put right. A lead picked without a state says so before the quote is sent. Both follow the lead they are
-	// about (FWR-M3): the picked lead's state is read when it is picked (the search's hits change as text is typed), and
-	// a refusal remembers the lead it refused, so it does not follow the next one picked.
-	const failure = $derived(quotation ? revise.error : create.error);
-	const gstinMissing = $derived(
-		failure instanceof ApiError && failure.code === 'company_gstin_missing'
-	);
-	// the company profile is the caller's own company's page and needs identity.tenants.view (FWR-M2)
-	const mayRecordGstin = $derived(
-		canSee(session.capabilities, NAV_ROUTES.tenantSettings, session.inTenantContext)
-	);
-	let refusedLead = $state<string | null>(null);
+	// Go quotes nothing a record it needs misses a field for (422 `missing_field`): the customer's state (GOR-I1), the
+	// company's GSTIN (GOR-I2), a medicine's HSN or GST rate, a batch's MRP. The refusal names the record and the field,
+	// and says where it is put right. A lead picked without a state says so before the quote is sent. Both follow the
+	// lead they are about (FWR-M3): the picked lead's state is read when it is picked (the search's hits change as text is
+	// typed), and a refusal about a customer names the lead it refused, so it does not follow the next one picked.
+	let refused = $state<MissingField | null>(null);
 	let pickedWithoutState = $state(false);
 
 	async function onSubmit(v: {
@@ -85,6 +78,7 @@
 			note: v.note || undefined,
 			credit_terms_days: v.credit_terms_days
 		};
+		refused = null;
 		try {
 			// a revision is whole: the terms it carries are the quotation's current ones unless the person changed them
 			if (quotation) {
@@ -94,10 +88,9 @@
 			const made = await create.mutateAsync({ customer_lead_id: v.customer_lead_id, ...req });
 			onCreated?.(made.quotation_id);
 		} catch (e) {
-			if (e instanceof ValidationError && e.fields.customer_lead_id === 'customer_state_missing')
-				refusedLead = quotation?.customer_lead_id ?? v.customer_lead_id;
+			if (e instanceof MissingFieldError) refused = e.missing;
 			// longer terms than the customer's standard need `orders.credit.manage`: said on the terms field
-			// and a product with no HSN (`items[i].product_id`) is said under the lines, with the line it is on
+			// and a medicine that misses a field (`items[i].product_id`) is said under the lines, with the line it is on
 			throw onLines(onField(e, { credit_terms_need_manage: 'credit_terms_days' }), 'items');
 		}
 	}
@@ -108,7 +101,7 @@
 	onOpenChange={(o) => {
 		if (!o) {
 			customerId = '';
-			refusedLead = null;
+			refused = null;
 			pickedWithoutState = false;
 		}
 		onOpenChange(o);
@@ -135,17 +128,6 @@
 	}}
 >
 	{#snippet fields(form)}
-		{#if gstinMissing}
-			<p class="body-sm">
-				{#if mayRecordGstin}
-					<a class="link" href={resolve('/(app)/settings/tenant/statutory')}>
-						Record the GSTIN in the company profile
-					</a>
-				{:else}
-					Ask an administrator to record the GSTIN in the company profile.
-				{/if}
-			</p>
-		{/if}
 		{#if quotation}
 			<p class="text-sm">Customer: <strong>{recordTitle(quotation)}</strong></p>
 		{:else}
@@ -165,10 +147,16 @@
 			/>
 		{/if}
 		{@const customerLeadId = quotation?.customer_lead_id ?? form.values.customer_lead_id}
-		{@const stateRefused = refusedLead !== null && refusedLead === customerLeadId}
-		{#if customerLeadId && (stateRefused || (!quotation && pickedWithoutState))}
+		<!-- a refusal about a customer holds while that customer is the one picked -->
+		{#if refused && (refused.kind !== 'customer' || refused.record_id === customerLeadId)}
+			<MissingFieldNote
+				missing={refused}
+				caps={session.capabilities}
+				inTenantContext={session.inTenantContext}
+			/>
+		{:else if customerLeadId && !quotation && pickedWithoutState}
 			<p class="body-sm" data-testid="customer-state-missing">
-				{#if !stateRefused}This lead has no state yet, and GST is worked out from it.{/if}
+				This lead has no state yet, and GST is worked out from it.
 				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: customerLeadId })}>
 					Open the lead to pick its state
 				</a>

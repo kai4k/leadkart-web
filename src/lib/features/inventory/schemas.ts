@@ -22,6 +22,7 @@ import {
 	type ProductMovementDto,
 	type AddBatchRequest,
 	type CreateProductRequest,
+	type FillBatchRequest,
 	type LogMovementRequest,
 	type UpdateProductRequest
 } from '#lib/api/generated/contract/inventory.ts';
@@ -69,6 +70,24 @@ export type ScheduleClasses = z.output<typeof scheduleClassesSchema>;
 type ProductStatus = 'active' | 'inactive' | 'all';
 
 /** The filters Go's `GET /inventory/products` reads; the order is fixed (newest first), there is no `sort`. */
+/**
+ * The gaps the products list filters on (`?missing=`, workbook importer): a field the product misses, or `batch.<field>`
+ * (the product has a batch that misses it). Go refuses any other value (400 `invalid_missing_filter`).
+ */
+export const PRODUCT_MISSING_FILTERS = [
+	{ value: 'hsn_code', label: 'HSN' },
+	{ value: 'gst_rate', label: 'GST rate' },
+	{ value: 'dosage_form', label: 'Dosage form' },
+	{ value: 'pack_size', label: 'Pack size' },
+	{ value: 'drug_schedule', label: 'Drug schedule' },
+	{ value: 'batch.expiry_date', label: 'A batch’s expiry' },
+	{ value: 'batch.mrp', label: 'A batch’s MRP' },
+	{ value: 'batch.purchase_price', label: 'A batch’s purchase price' },
+	{ value: 'batch.manufacturer_name', label: 'A batch’s maker' },
+	{ value: 'batch.manufacturing_licence_number', label: 'A batch’s maker licence' }
+] as const;
+export type ProductMissingFilter = (typeof PRODUCT_MISSING_FILTERS)[number]['value'];
+
 export interface ListProductsParams extends CursorParams {
 	status?: ProductStatus;
 	search?: string;
@@ -79,6 +98,8 @@ export interface ListProductsParams extends CursorParams {
 	/** Only products with stock held back (C-7). */
 	quarantined?: boolean;
 	expiring_within_days?: number;
+	/** Only the products with this gap (an import left it out). */
+	missing?: ProductMissingFilter;
 }
 
 // ── Forms ───────────────────────────────────────────────────────────
@@ -131,8 +152,16 @@ export const createProductFormSchema = z.object({
 });
 export type CreateProductForm = z.output<typeof createProductFormSchema>;
 
-/** Edit: SKU, dosage form, pack size and HSN code are fixed once a product exists (Go's `UpdateProductRequest`). */
-export const updateProductFormSchema = z.object(productFormFields);
+/**
+ * Edit: SKU, dosage form, pack size and HSN code are fixed once a product has them (Go's `UpdateProductRequest`). One an
+ * import left missing is filled here once (fill-only): blank leaves it missing.
+ */
+export const updateProductFormSchema = z.object({
+	...productFormFields,
+	dosage_form: optionalText(50),
+	pack_size: optionalText(100),
+	hsn_code: z.union([z.literal(''), hsnField])
+});
 export type UpdateProductForm = z.output<typeof updateProductFormSchema>;
 
 /**
@@ -170,6 +199,25 @@ export const addBatchFormSchema = z.object({
 });
 export type AddBatchForm = z.output<typeof addBatchFormSchema>;
 export type AddBatchBody = z.input<typeof AddBatchRequest>;
+
+/**
+ * Fill what an import left missing on a batch (Go's fill-only `FillBatchRequest`): the form asks only for what is
+ * missing, a blank one is not sent, and a value Go already holds is never changed.
+ */
+export const fillBatchFormSchema = z.object({
+	expiry_month: z
+		.string()
+		.trim()
+		.refine((v) => !v || parseExpiryMonth(v) !== undefined, 'form.errors.expiryMonthInvalid')
+		.default(''),
+	manufacture_date: z.string().default(''),
+	manufacturer_name: optionalText(200).default(''),
+	manufacturing_licence_number: optionalText(100).default(''),
+	mrp_rupees: z.number().positive('form.errors.amountPositive').max(MAX_RUPEES).optional(),
+	purchase_rupees: z.number().positive('form.errors.amountPositive').max(MAX_RUPEES).optional()
+});
+export type FillBatchForm = z.output<typeof fillBatchFormSchema>;
+export type FillBatchBody = z.input<typeof FillBatchRequest>;
 
 /** The movements a person may log by hand: the order saga's `reservation` and `release` are not offered. */
 const LOGGABLE_MOVEMENTS = [

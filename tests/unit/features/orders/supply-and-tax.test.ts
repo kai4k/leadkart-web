@@ -269,16 +269,18 @@ describe("GST's refusals, each said where it belongs (BFF 5k)", () => {
 		expect(fieldErrorCopy(out.fields.state_code!)).toContain('Pick the state from the list');
 	});
 
-	it("a customer with no state is said on the quotation's customer", () => {
+	it("a customer with no state is said on the quotation's customer (missing_field)", () => {
 		const e = problem({
-			error: 'customer_state_missing',
-			errors: { customer_lead_id: ['customer_state_missing'] }
+			error: 'missing_field',
+			errors: { customer_lead_id: ['missing_field'] }
 		}) as ValidationError;
-		expect(fieldErrorCopy(e.fields.customer_lead_id!)).toContain('has no state');
+		expect(fieldErrorCopy(e.fields.customer_lead_id!)).toContain('missing a field');
 	});
 
-	it('a company without a GSTIN is the banner, worded the same on sales and purchase', () => {
-		expect(describeError(problem({ error: 'company_gstin_missing' }), {})).toContain('GSTIN');
+	it('a missing field is one banner on sales and purchase, never Go’s text', () => {
+		expect(
+			describeError(problem({ error: 'missing_field', message: 'add gstin to x' }), {})
+		).toContain('missing a field');
 	});
 
 	it("a credit note's refused line is said under the lines, past what it still stands for or not a line", () => {
@@ -302,11 +304,11 @@ describe("GST's refusals, each said where it belongs (BFF 5k)", () => {
 	});
 });
 
-describe('a product with no HSN, named under the quote lines', () => {
+describe('a medicine that misses a field (missing_field), named under the quote lines', () => {
 	const refused = () => {
 		const e = ApiError.fromResponse(new Response(null, { status: 422 }), {
 			error: 'validation_failed',
-			errors: { 'items[1].product_id': ['product_hsn_missing'] }
+			errors: { 'items[1].product_id': ['missing_field'] }
 		});
 		expect(e).toBeInstanceOf(ValidationError);
 		return e;
@@ -315,25 +317,25 @@ describe('a product with no HSN, named under the quote lines', () => {
 	it('lands on the lines and on the line it names (its place in the request), with the catalogue line', () => {
 		const out = onLines(refused(), 'items') as ValidationError;
 		expect(Object.keys(out.fields).sort()).toEqual(['items', 'items.1']);
-		expect(fieldErrorCopy(out.fields['items.1']!)).toContain('no HSN code');
+		expect(fieldErrorCopy(out.fields['items.1']!)).toContain('missing a field');
 		expect(out.fields.items).toBe(out.fields['items.1']);
 		expect(out.code).toBe('validation_failed');
 	});
 
 	it('names every refused line, not only the first (FWR-I1)', () => {
 		const two = new ValidationError(
-			{ 'items[0].product_id': 'product_hsn_missing', 'items[3].quantity': 'too_large' },
+			{ 'items[0].product_id': 'missing_field', 'items[3].quantity': 'too_large' },
 			422
 		);
 		const out = (onLines(two, 'items') as ValidationError).fields;
-		expect(out['items.0']).toBe('product_hsn_missing');
+		expect(out['items.0']).toBe('missing_field');
 		expect(out['items.3']).toBe('too_large');
-		expect(out.items).toBe('product_hsn_missing');
+		expect(out.items).toBe('missing_field');
 	});
 
 	it('keeps every other field, and an error that is not a field refusal', () => {
 		const mixed = new ValidationError(
-			{ 'items[0].product_id': 'product_hsn_missing', credit_terms_days: 'too_large' },
+			{ 'items[0].product_id': 'missing_field', credit_terms_days: 'too_large' },
 			422
 		);
 		expect(Object.keys((onLines(mixed, 'items') as ValidationError).fields).sort()).toEqual([

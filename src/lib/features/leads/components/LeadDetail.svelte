@@ -7,6 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -52,6 +53,11 @@
 	import ReminderDialog from './ReminderDialog.svelte';
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
+	const uid = $props.id();
+
+	// what an import left out: the shared tray, fetched only for a lead with a gap (Leads is a key route; the tray and
+	// its words are not on its critical path)
+	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
 
 	const detail = leadDetailQuery(() => id);
 	const owner = memberNamesQuery(() =>
@@ -220,6 +226,9 @@
 				{/if}
 			</div>
 
+			{#if lead.missing_fields.length > 0}
+				<LazyComponent load={loadGaps} props={{ kind: 'customer', gaps: lead.missing_fields }} />
+			{/if}
 			<DescriptionList items={facts(lead)} />
 			{@render credit?.(lead.id)}
 			<LinkedRecords label="Related records" items={related(lead)} />
@@ -227,15 +236,24 @@
 			<LeadActivity
 				leadId={lead.id}
 				{canManage}
-				canLogCall={canManage && !isTerminal(lead.stage)}
+				canLogCall={canManage && !isTerminal(lead.stage) && Boolean(lead.phone_e164)}
 				onLogCall={() => (logCall = true)}
 				onSetReminder={() => (reminder = true)}
 			/>
 		</DetailPane>
 
 		{#snippet leadActions()}
+			{#if !lead.phone_e164}
+				<p id="{uid}-no-phone" class="caption text-muted-foreground">
+					Add a mobile to call or WhatsApp.
+				</p>
+			{/if}
 			<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
-			<Button onclick={() => (logCall = true)}>
+			<Button
+				onclick={() => (logCall = true)}
+				disabled={!lead.phone_e164}
+				aria-describedby={lead.phone_e164 ? undefined : `${uid}-no-phone`}
+			>
 				<Icon icon={Phone} size="sm" /> Log call
 			</Button>
 		{/snippet}

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fakeCheque, fakeChequeLegal, fakeReceivable } from '../../../support/fake/vitest.ts';
+import {
+	fakeCheque,
+	fakeChequeLegal,
+	fakeOpeningReceivable,
+	fakeReceivable
+} from '../../../support/fake/vitest.ts';
 import {
 	chequeListParams,
 	chequeRow,
@@ -8,6 +13,7 @@ import {
 	customerLink,
 	dueDistance,
 	dueRow,
+	openingFacts,
 	dueStatusView,
 	inChequesNote,
 	isChequeView,
@@ -232,5 +238,38 @@ describe('cheques', () => {
 		);
 		expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'ahead']);
 		expect(steps.map((s) => s.urgent)).toEqual([false, true, false]);
+	});
+});
+
+describe('an opening receivable (owed before LeadKart, imported)', () => {
+	const value = (facts: ReturnType<typeof openingFacts>, label: string) =>
+		facts.find((f) => f.label === label)?.value;
+
+	it('says what it is and what is owed; a missing bill amount or phone is kept, drawn as missing', () => {
+		const facts = openingFacts(
+			fakeOpeningReceivable({
+				kind: 'difference',
+				bill_amount_paise: null,
+				customer_phone_e164: undefined,
+				open_paise: 90_000,
+				received_paise: 20_000,
+				credit_applied_paise: 5_000,
+				outstanding_paise: 65_000
+			})
+		);
+		expect(value(facts, 'What it is')).toBe('Ledger difference from the old books');
+		expect(value(facts, 'Owed')).toBe('₹650.00');
+		expect(value(facts, 'Credits applied')).toBe('₹50.00');
+		expect(facts.find((f) => f.label === 'Bill amount')).toBeDefined();
+		expect(value(facts, 'Bill amount')).toBeNull();
+		expect(value(facts, 'Mobile')).toBeNull();
+	});
+
+	it('a negative opening is a credit the customer holds, never a debt', () => {
+		const facts = openingFacts(
+			fakeOpeningReceivable({ kind: 'bill', open_paise: -5_000, outstanding_paise: -5_000 })
+		);
+		expect(value(facts, 'Opening')).toBe('Credit of ₹50.00');
+		expect(value(facts, 'Owed')).toBe('Nothing');
 	});
 });

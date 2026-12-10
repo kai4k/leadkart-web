@@ -21,7 +21,7 @@ import type { ResolvedPathname } from '$app/types';
 import { canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
 
-type Caps = Capabilities | null | undefined;
+export type Caps = Capabilities | null | undefined;
 
 /** The apps of the dock: each has an identity colour (`--app-<key>`, scope class `.app-<key>`). */
 export type AppKey =
@@ -64,6 +64,17 @@ export const NAV_ROUTES = {
 		section: 'main',
 		context: 'both',
 		access: AUTHENTICATED
+	},
+	// "Complete your data", the owner Home card's page. Go: GET /data-completeness needs home.data_completeness.view
+	// (tenant.admin implies it: the counts are company-wide, so only full-scope roles hold it). Own company only: an
+	// operator's Home is the staff Home.
+	homeCompleteness: {
+		href: '/home/complete-your-data',
+		label: 'Complete your data',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.homeDataCompletenessView),
+		hidden: true
 	},
 
 	// Operator — Go: GET /platform/tenants + /platform/stats need platform.tenants.view,
@@ -525,7 +536,7 @@ export const APPS: readonly App[] = [
 		key: 'home',
 		label: 'Home',
 		context: 'both',
-		routes: ['home'],
+		routes: ['home', 'homeCompleteness'],
 		phonePriority: 100
 	},
 	{ key: 'leads', label: 'Leads', context: 'both', routes: ['leads'], phonePriority: 90 },

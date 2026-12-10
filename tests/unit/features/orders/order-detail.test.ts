@@ -40,7 +40,9 @@ const q = vi.hoisted(() => ({
 	creditNotes: undefined as unknown,
 	// the order's write-offs (they count as settled in what is due)
 	writeOffs: undefined as unknown,
-	paymentsEnabled: [] as boolean[]
+	paymentsEnabled: [] as boolean[],
+	/** what the invoice's generation last failed with */
+	invoiceError: null as unknown
 }));
 const mutation = vi.hoisted(() => () => ({
 	isPending: false,
@@ -61,9 +63,10 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	postWriteOffMutation: mutation,
 	confirmOrderMutation: mutation,
 	completeOrderMutation: mutation,
-	generateInvoiceMutation: mutation,
+	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
 	recordPaymentMutation: mutation,
+	recordOpeningPaymentMutation: mutation,
 	recordTokenPaymentMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
@@ -82,6 +85,7 @@ import {
 } from '../../../support/fake/vitest.ts';
 type OrderState = ReturnType<typeof fakeOrder>['state'];
 import { P } from '#lib/features/auth/permissions.ts';
+import { ApiError } from '#lib/api/errors.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 // 10 packs at ₹125 and 18% GST: ₹1,475 in all (the bill's money is generated from its lines)
@@ -106,6 +110,7 @@ beforeEach(() => {
 	q.creditNotes = ready([]);
 	q.writeOffs = ready([]);
 	q.paymentsEnabled = [];
+	q.invoiceError = null;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -262,5 +267,26 @@ describe('the title', () => {
 		expect(target.querySelector('[data-testid="order-title"]')?.textContent?.trim()).toBe(
 			'SO-0412'
 		);
+	});
+});
+
+describe('an invoice Go refuses for a missing field (422 missing_field)', () => {
+	it('names the record and the field on the order, never Go’s text', () => {
+		q.invoiceError = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'missing_field',
+			message: 'add mrp to PCM-2211 to continue invoicing',
+			missing: {
+				kind: 'batch',
+				record_id: U(50),
+				record_name: 'PCM-2211',
+				field: 'mrp',
+				action: 'invoicing'
+			}
+		});
+		q.order = ready(order('packed'));
+		render();
+		const failure = target.querySelector('[data-testid="invoice-failure"]');
+		expect(failure?.textContent).toContain('Add an MRP to batch PCM-2211 to invoice it');
+		expect(failure?.textContent).not.toContain('continue invoicing');
 	});
 });

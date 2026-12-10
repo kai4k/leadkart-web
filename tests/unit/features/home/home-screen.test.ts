@@ -145,6 +145,7 @@ describe('Home for the owner', () => {
 			'sales_target',
 			'orders_month',
 			'purchase',
+			'data_completeness',
 			'top_products',
 			'team_performance',
 			'recent_activity'
@@ -208,7 +209,7 @@ describe('Home for the owner', () => {
 		expect(lane('world')).toEqual(['campus']);
 		expect(lane('0')).toEqual(['today', 'approvals']);
 		expect(lane('1')).toEqual(['payments_age', 'sales_target', 'orders_month']);
-		expect(lane('2')).toEqual(['purchase', 'top_products']);
+		expect(lane('2')).toEqual(['purchase', 'data_completeness', 'top_products']);
 		expect(lane('3')).toEqual(['team_performance', 'recent_activity']);
 		const first = [...target.querySelectorAll('[data-first-screen]')].map((e) =>
 			e.getAttribute('data-widget')

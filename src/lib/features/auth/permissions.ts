@@ -133,7 +133,11 @@ export const P = {
 
 	// Notifications.
 	notificationsRead: 'notifications.inbox.read',
-	notificationsManage: 'notifications.inbox.manage'
+	notificationsManage: 'notifications.inbox.manage',
+
+	// Home. "Complete your data" (GET /data-completeness): company-wide counts, so Go gives it to the full-scope roles
+	// only (tenant.admin implies it).
+	homeDataCompletenessView: 'home.data_completeness.view'
 } as const;
 
 /**

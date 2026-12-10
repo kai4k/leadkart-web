@@ -38,13 +38,13 @@ const CODE_KEYS: Record<string, string> = {
 	// the whole-address fallback under `address`
 	invalid_address: 'form.errors.addressInvalid',
 	// a date after the business day (`errors.received_on`, `bill_date`, `paid_on`, a challan's date), and a GST rate
-	// outside the slabs (`errors.rate_bps`), and a quotation line whose product has no HSN
+	// outside the slabs (`errors.rate_bps`)
 	date_in_future: 'form.errors.dateInFuture',
 	not_a_gst_slab: 'form.errors.notAGstSlab',
-	product_hsn_missing: 'form.errors.productHsnMissing',
-	// GST law (BFF 5k): a quotation's customer with no state; a credit note's line past what it still stands for, or not
-	// a line of the invoice
-	customer_state_missing: 'form.errors.customerStateMissing',
+	// a line or a customer whose record misses a field the action needs (a product without an HSN, a customer without a
+	// state): the form names the record and the field above the fields (`MissingFieldError.missing`)
+	missing_field: 'form.errors.missingField',
+	// a credit note's line past what it still stands for, or not a line of the invoice
 	credit_note_exceeds_invoice: 'form.errors.creditNoteExceedsLine',
 	credit_note_invalid: 'form.errors.creditNoteLineInvalid',
 	invalid_batch: 'form.errors.invalidBatch',

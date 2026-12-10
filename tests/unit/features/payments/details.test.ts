@@ -54,6 +54,7 @@ import {
 import { P } from '#lib/features/auth/permissions.ts';
 import ChequeDetail from '#lib/features/payments/components/ChequeDetail.svelte';
 import DueDetail from '#lib/features/payments/components/DueDetail.svelte';
+import OpeningDetail from '#lib/features/payments/components/OpeningDetail.svelte';
 import SlipDetail from '#lib/features/payments/components/SlipDetail.svelte';
 import { muts, resetMutations, resetState, state } from './queries-double.ts';
 import {
@@ -62,6 +63,8 @@ import {
 	fakeCheque,
 	fakeCustomerAccount,
 	fakeDepositSlip,
+	fakeOpeningReceivable,
+	fakePayment,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
 
@@ -103,6 +106,85 @@ const click = (label: string) => {
 };
 const probe = () =>
 	JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
+
+// ── An opening receivable ───────────────────────────────────────────
+
+describe('what a customer owed before LeadKart (an opening receivable, imported from the old books)', () => {
+	const owed = (over: Parameters<typeof fakeOpeningReceivable>[0] = {}) =>
+		fakeOpeningReceivable({
+			id: ID,
+			customer_lead_id: LEAD,
+			customer_name: 'Gupta Pharma',
+			customer_phone_e164: undefined,
+			kind: 'bill',
+			number: 'OB-7',
+			bill_date: '2026-09-01',
+			due_on: '2026-10-01',
+			status: 'overdue',
+			days_past_due: 40,
+			open_paise: 90_000,
+			received_paise: 20_000,
+			credit_applied_paise: 0,
+			outstanding_paise: 70_000,
+			payments: [],
+			...over
+		});
+	beforeEach(() => {
+		held.set = new Set([P.ordersPaymentsRecord]);
+		state.opening = owed();
+	});
+
+	it('opens its own record: the bill from the old books, what is owed and how late', () => {
+		render(OpeningDetail);
+		const t = text();
+		expect(t).toContain('Gupta Pharma');
+		expect(t).toContain('OB-7');
+		expect(t).toContain('₹700.00');
+		expect(t).toContain('Overdue');
+		// no phone on an imported customer: drawn as missing, never blank
+		expect(document.querySelector('[data-testid="opening-detail"]')).not.toBeNull();
+	});
+
+	it('"Record payment" opens the payment dialog for this opening, never for an order, with what is owed', () => {
+		render(OpeningDetail);
+		click('Record payment');
+		expect(probe()).toMatchObject({ opening: ID, suggested: 70_000, open: true });
+		expect(probe().orderId).toBeUndefined();
+	});
+
+	it('lists the payments received against it', () => {
+		state.opening = owed({
+			payments: [fakePayment({ amount_paise: 20_000, method: 'upi', kind: 'full' })]
+		});
+		render(OpeningDetail);
+		expect(text()).toContain('₹200.00');
+	});
+
+	it('a credit (an advance in the old books) or a paid one offers no payment; a reader sees no step', () => {
+		state.opening = owed({ open_paise: -5_000, outstanding_paise: -5_000, status: 'paid' });
+		render(OpeningDetail);
+		expect(button('Record payment')).toBeUndefined();
+		cleanupOpening();
+		held.set = new Set();
+		state.opening = owed();
+		render(OpeningDetail);
+		expect(button('Record payment')).toBeUndefined();
+	});
+
+	it('says one outside the caller scope is not available', () => {
+		state.opening = undefined;
+		state.readError = new NotFoundError('opening receivable');
+		render(OpeningDetail);
+		expect(text()).toContain('no longer available');
+	});
+});
+
+function cleanupOpening() {
+	if (component) unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+	target = document.body.appendChild(document.createElement('div'));
+}
 
 // ── The receivable ──────────────────────────────────────────────────
 

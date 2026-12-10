@@ -476,9 +476,24 @@ describe('supplier', () => {
 		expect(root.querySelector('[data-testid="supplier-outstanding"]')?.textContent).toContain(
 			'1,234.00'
 		);
-		expect(root.textContent).toContain('Packing supplier');
+		expect(root.textContent).toContain('Packing material supplier');
 		expect(root.textContent).toContain('small · UDYAM-1');
 		expect(button(root, 'Change')).toBeUndefined();
+	});
+
+	it('a supplier an import left without its licence shows the gap and what it blocks', async () => {
+		world.data.supplier = fakePurchaseSupplier({
+			kind: 'supplier',
+			drug_licence: undefined,
+			missing_fields: [{ field: 'drug_licence', blocks: ['receiving_goods'] }]
+		});
+		hold();
+		const root = mountIn(SupplierDetail, { id: ID });
+		await vi.waitFor(() =>
+			expect(root.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+				'drug licence'
+			)
+		);
 	});
 
 	it('a manager switches it off; an inactive supplier cannot be paid', () => {

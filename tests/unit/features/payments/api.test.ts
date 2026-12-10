@@ -10,6 +10,7 @@ import {
 	fake,
 	fakeCheque,
 	fakeDepositSlip,
+	fakeOpeningReceivable,
 	fakeOrder,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
@@ -77,6 +78,12 @@ describe('receivables', () => {
 		const g = answer({ ...fakeReceivable(), reminders: [] });
 		await gw.getReceivable('a/b');
 		expect(urlOf(g)).toBe('/api/v1/orders/receivables/a%2Fb');
+	});
+
+	it('reads an opening receivable (owed before LeadKart) from its own resource, with its payments', async () => {
+		const f = answer(fakeOpeningReceivable({ id: ID, number: 'OB-7' }));
+		await expect(gw.getOpeningReceivable(ID)).resolves.toMatchObject({ id: ID, number: 'OB-7' });
+		expect(urlOf(f)).toBe(`/api/v1/orders/opening-receivables/${ID}`);
 	});
 
 	it('a due-date change posts the new day and the reason; 204 is null, never a SchemaError', async () => {

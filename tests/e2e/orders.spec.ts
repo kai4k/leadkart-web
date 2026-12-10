@@ -985,21 +985,60 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				path: '/api/v1/orders/quotations',
 				status: 422,
 				body: {
-					error: 'customer_state_missing',
+					error: 'missing_field',
 					message: 'raw',
-					errors: { customer_lead_id: ['customer_state_missing'] }
+					missing: {
+						kind: 'customer',
+						record_id: U(40),
+						record_name: 'Gupta Pharma',
+						field: 'state_code',
+						action: 'quoting'
+					},
+					errors: { customer_lead_id: ['missing_field'] }
 				}
 			},
 			{
 				method: 'POST',
 				path: '/api/v1/orders/quotations',
 				status: 422,
-				body: { error: 'company_gstin_missing', message: 'raw' },
+				body: {
+					error: 'missing_field',
+					message: 'raw',
+					missing: {
+						kind: 'company',
+						record_id: TEST_TENANT_ID,
+						record_name: 'Test Pharma',
+						field: 'gstin',
+						action: 'quoting'
+					}
+				},
+				times: 1
+			},
+			// first of all, a medicine an import left without its HSN code (Task 14): the sentence names it
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: {
+					error: 'missing_field',
+					message: 'raw',
+					missing: {
+						kind: 'product',
+						record_id: U(50),
+						record_name: 'Amoxil 500',
+						field: 'hsn_code',
+						action: 'quoting'
+					}
+				},
 				times: 1
 			}
 		]);
 		// a caller who may open the company profile is led there (FWR-M2: the link needs identity.tenants.view)
-		await open(page, '/orders/quotations', [...PERMS, 'identity.tenants.view']);
+		await open(page, '/orders/quotations', [
+			...PERMS,
+			'identity.tenants.view',
+			'inventory.catalog.read'
+		]);
 		await page.getByRole('button', { name: 'New quotation' }).click();
 		await page.getByRole('combobox', { name: /Customer/ }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
@@ -1016,18 +1055,26 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await page.getByRole('option', { name: /Amoxil 500/ }).click();
 
 		await page.getByRole('button', { name: 'Create quotation' }).click();
-		await expect(page.getByText('Your company has no GSTIN')).toBeVisible();
-		await expect(
-			page.getByRole('link', { name: 'Record the GSTIN in the company profile' })
-		).toHaveAttribute('href', '/settings/tenant/statutory');
+		const refusal = page.getByTestId('missing-field');
+		await expect(refusal).toContainText('Add an HSN to Amoxil 500 to quote it');
+		await expect(refusal.getByRole('link', { name: 'Open the medicine' })).toHaveAttribute(
+			'href',
+			`/inventory/${U(50)}`
+		);
 
 		await page.getByRole('button', { name: 'Create quotation' }).click();
-		await expect(
-			page.getByText('This customer has no state. Pick it on the lead first')
-		).toBeVisible();
-		await expect(
-			stateNote.getByRole('link', { name: 'Open the lead to pick its state' })
-		).toBeVisible();
+		await expect(refusal).toContainText('Add a GSTIN to the company profile to quote');
+		await expect(refusal.getByRole('link', { name: 'Open the company profile' })).toHaveAttribute(
+			'href',
+			'/settings/tenant/statutory'
+		);
+
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(refusal).toContainText('Add a state to Gupta Pharma to quote them');
+		await expect(refusal.getByRole('link', { name: 'Open the lead' })).toHaveAttribute(
+			'href',
+			`/leads/${U(40)}`
+		);
 	});
 
 	test("a draft's revision sends its lines as product, quantity and discount, and the answer fills the page", async ({

@@ -23,6 +23,7 @@ import {
 	type LogReminderRequest,
 	ReceivableDetailDto as GoReceivableDetail,
 	ReceivableDto as GoReceivable,
+	OpeningReceivableDto as GoOpeningReceivable,
 	type SetDepositSlipChequesRequest,
 	type RecordChequeRequest,
 	RecordChequeSeriesResponse,
@@ -47,6 +48,13 @@ export const receivableDetailSchema = GoReceivableDetail.and(
 	})
 );
 export type ReceivableDetail = z.output<typeof receivableDetailSchema>;
+/**
+ * What a customer owed at the cut-over to LeadKart, imported from the old books (workbook importer): one open bill
+ * (`kind: bill`) or the ledger difference. It takes receipts (`full`, `refund`), never a cheque allocation; a
+ * negative `open_paise` is an opening credit (an advance received).
+ */
+export const openingReceivableSchema = GoOpeningReceivable;
+export type OpeningReceivable = z.output<typeof openingReceivableSchema>;
 export const listReceivablesResponseSchema = GoListReceivablesResponse;
 export type ReceivableStatus = ReceivableDto['status'];
 type AgeingBucket = ReceivableDto['bucket'];

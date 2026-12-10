@@ -62,7 +62,8 @@
 			stage: { type: 'string', label: 'Stage' },
 			temperature: { type: 'string', label: 'Temperature' },
 			source: { type: 'string', label: 'Source' },
-			handover: { type: 'string', label: 'Handover' }
+			handover: { type: 'string', label: 'Handover' },
+			missing: { type: 'string', label: 'Missing' }
 		},
 		{
 			accept: {

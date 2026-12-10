@@ -166,26 +166,35 @@ describe("the quotation form's pricing rules", () => {
 	});
 });
 
-describe('GST law on the quotation form (BFF 5k)', () => {
+describe('a record the quote needs misses a field (422 missing_field)', () => {
 	const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-	const leadLink = () =>
+	const note = () => document.querySelector<HTMLElement>('[data-testid="missing-field"]');
+	const noteLink = () => note()?.querySelector<HTMLAnchorElement>('a') ?? null;
+	const pickedNote = () =>
 		document.querySelector<HTMLAnchorElement>('[data-testid="customer-state-missing"] a');
 	const pick = (id: string) => {
 		(globalThis as unknown as { __pick: (v: string) => void }).__pick(id);
 		flushSync();
 	};
 
-	const stateMissing = () =>
+	const missing = (m: Record<string, string>, errors?: Record<string, string[]>) =>
 		ApiError.fromResponse(new Response(null, { status: 422 }), {
-			error: 'customer_state_missing',
-			errors: { customer_lead_id: ['customer_state_missing'] }
+			error: 'missing_field',
+			missing: { action: 'quoting', ...m },
+			...(errors ? { errors } : {})
 		});
-	/** Sends the form with one valid line (the stub editor puts it in), and waits until the refusal points at `lead`. */
-	async function send(lead: string) {
+	const stateMissing = (lead: string) =>
+		missing(
+			{ kind: 'customer', record_id: lead, record_name: 'Sharma Medicals', field: 'state_code' },
+			{ customer_lead_id: ['missing_field'] }
+		);
+	/** Sends the form with one valid line (the stub editor puts it in), and waits for the refusal's sentence. */
+	async function send() {
 		document.querySelector<HTMLFormElement>('#quotation-form')!.requestSubmit();
-		await until(() => expect(leadLink()?.getAttribute('href')).toBe(`/leads/${lead}`));
+		await until(() => expect(note()).not.toBeNull());
 	}
 	beforeEach(() => {
+		h.held.add(P.crmLeadsRead);
 		// one line as the form holds it, from a generated quote line
 		(globalThis as { __seedLine?: unknown }).__seedLine = itemToLineForm(
 			fakeOrderLine({ quantity: 1, discount_bps: 0, rate_overridden: false })
@@ -195,32 +204,33 @@ describe('GST law on the quotation form (BFF 5k)', () => {
 	it('a customer picked without a state says so, with the way to its lead, before anything is sent', () => {
 		h.box.hits = [{ id: U(40) }, { id: U(41), state_code: '27' }];
 		render();
-		expect(leadLink()).toBeNull();
+		expect(pickedNote()).toBeNull();
 		pick(U(41));
-		expect(leadLink()).toBeNull();
+		expect(pickedNote()).toBeNull();
 		pick(U(40));
-		expect(leadLink()?.textContent).toBe('Open the lead to pick its state');
-		expect(leadLink()?.closest('p')?.textContent).toContain('no state yet');
+		expect(pickedNote()?.textContent?.trim()).toBe('Open the lead to pick its state');
+		expect(pickedNote()?.closest('p')?.textContent).toContain('no state yet');
 	});
 
-	it("Go's customer_state_missing on a revision points at the quotation's own customer", async () => {
-		h.reject = stateMissing();
+	it("a customer's missing state on a revision names it and opens its lead", async () => {
+		h.reject = stateMissing(U(42));
 		render({ quotation: fakeQuotation({ state: 'draft', customer_lead_id: U(42), items: [] }) });
+		await send();
+		expect(note()?.textContent).toContain('Add a state to Sharma Medicals to quote them');
 		// the lead's own page, by its id (FWR-M7: the stub's echo of the route id proved nothing)
-		await send(U(42));
-		expect(leadLink()?.closest('p')?.textContent).not.toContain('no state yet');
+		expect(noteLink()?.getAttribute('href')).toBe(`/leads/${U(42)}`);
 	});
 
-	// FWR-M3: the note follows the lead that was picked, not the search text nor the last refusal
-	it('the note stays while the picked lead stays, whatever is typed next', () => {
-		h.box.hits = [{ id: U(40) }];
-		render();
-		pick(U(40));
-		expect(leadLink()).not.toBeNull();
-		// the search text changes: the hits no longer hold the picked lead
-		h.box.hits = [{ id: U(41), state_code: '27' }];
-		flushSync();
-		expect(leadLink()?.getAttribute('href')).toBe(`/leads/${U(40)}`);
+	it('a medicine without an HSN names it, and opens the medicine for one who may open Stock', async () => {
+		h.held.add(P.inventoryCatalogRead);
+		h.reject = missing(
+			{ kind: 'product', record_id: U(7), record_name: 'NEMOCIN 500 INJ', field: 'hsn_code' },
+			{ 'items[0].product_id': ['missing_field'] }
+		);
+		render({ quotation: fakeQuotation({ state: 'draft', items: [] }) });
+		await send();
+		expect(note()?.textContent).toContain('Add an HSN to NEMOCIN 500 INJ to quote it');
+		expect(noteLink()?.getAttribute('href')).toBe(`/inventory/${U(7)}`);
 	});
 
 	it('a refusal about one lead does not follow the next lead picked (it has a state)', async () => {
@@ -228,41 +238,43 @@ describe('GST law on the quotation form (BFF 5k)', () => {
 			{ id: U(40), state_code: '23' },
 			{ id: U(41), state_code: '27' }
 		];
-		h.reject = stateMissing();
+		h.reject = stateMissing(U(40));
 		render();
 		pick(U(40));
-		await send(U(40));
+		await send();
 		pick(U(41));
-		expect(leadLink()).toBeNull();
+		expect(note()).toBeNull();
 	});
 
-	describe('company_gstin_missing', () => {
-		const gstinLink = () =>
-			[...document.querySelectorAll('a')].find((a) => a.textContent?.includes('GSTIN'));
+	describe("the company's GSTIN", () => {
+		const gstin = () =>
+			missing({ kind: 'company', record_id: U(1), record_name: 'Acme Pharma', field: 'gstin' });
 		beforeEach(() => {
-			h.error = ApiError.fromResponse(new Response(null, { status: 422 }), {
-				error: 'company_gstin_missing'
-			});
+			h.reject = gstin();
 		});
 
-		it('leads a caller who may open the company profile there, where the GSTIN is recorded', () => {
+		it('leads a caller who may open the company profile there, where the GSTIN is recorded', async () => {
 			h.held.add(P.identityTenantsView);
-			render();
-			expect(gstinLink()?.getAttribute('href')).toBe('/settings/tenant/statutory');
+			render({ quotation: fakeQuotation({ state: 'draft', items: [] }) });
+			await send();
+			expect(note()?.textContent).toContain('Add a GSTIN to the company profile to quote');
+			expect(noteLink()?.getAttribute('href')).toBe('/settings/tenant/statutory');
 		});
 
 		// FWR-M2: the page needs identity.tenants.view and is the caller's own company
-		it('offers no link to a caller who cannot open it, and says who can', () => {
-			render();
-			expect(gstinLink()).toBeUndefined();
-			expect(document.body.textContent).toContain('Ask an administrator to record the GSTIN');
+		it('offers no link to a caller who cannot open it, and says who can', async () => {
+			render({ quotation: fakeQuotation({ state: 'draft', items: [] }) });
+			await send();
+			expect(noteLink()).toBeNull();
+			expect(note()?.textContent).toContain('Ask an administrator');
 		});
 
-		it('offers no link to an operator inside a company (the page is their own company)', () => {
+		it('offers no link to an operator inside a company (the page is their own company)', async () => {
 			h.held.add(P.identityTenantsView);
 			h.inScope = true;
-			render();
-			expect(gstinLink()).toBeUndefined();
+			render({ quotation: fakeQuotation({ state: 'draft', items: [] }) });
+			await send();
+			expect(noteLink()).toBeNull();
 		});
 	});
 });

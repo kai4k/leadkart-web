@@ -17,6 +17,7 @@ import {
 	listDepositSlipsResponseSchema,
 	listOrdersResponseSchema,
 	listReceivablesResponseSchema,
+	openingReceivableSchema,
 	receivableDetailSchema,
 	receivableSchema,
 	recordChequeSeriesResponseSchema,
@@ -28,6 +29,7 @@ import {
 	type ListChequesParams,
 	type ListReceivablesParams,
 	type LogReminderBody,
+	type OpeningReceivable,
 	type OrderOfCustomer,
 	type ReceivableDetail,
 	type ReceivableDto,
@@ -57,6 +59,13 @@ export async function listReceivables(
 
 export const getReceivable = (invoiceId: string, signal?: AbortSignal): Promise<ReceivableDetail> =>
 	api.get(`/v1/orders/receivables/${seg(invoiceId)}`, receivableDetailSchema, { signal });
+
+/** One opening receivable (owed before LeadKart) with its payments: its own resource, never an invoice's. */
+export const getOpeningReceivable = (
+	id: string,
+	signal?: AbortSignal
+): Promise<OpeningReceivable> =>
+	api.get(`/v1/orders/opening-receivables/${seg(id)}`, openingReceivableSchema, { signal });
 
 /** Moves the CURRENT due date (the printed one never changes); answers the receivable, or null on a 204. */
 export const changeDueDate = (

@@ -55,6 +55,7 @@ function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
 		medicine_system: params.medicine_system,
 		name: params.name,
 		handover: params.handover,
+		missing: params.missing,
 		...cursorQuery(params)
 	};
 }

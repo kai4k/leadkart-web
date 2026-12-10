@@ -327,6 +327,14 @@ describe('routeForPath', () => {
 		expect(routeForPath('/leads/abc')?.href).toBe('/leads');
 		expect(routeForPath('/operator/scope/members')?.href).toBe('/operator/scope/members');
 	});
+	it('"Complete your data" is a hidden page under Home, guarded by Go\'s own permission for its read', () => {
+		expect(routeForPath('/home/complete-your-data')).toBe(NAV_ROUTES.homeCompleteness);
+		expect(NAV_ROUTES.homeCompleteness.hidden).toBe(true);
+		expect(NAV_ROUTES.homeCompleteness.access).toEqual({
+			kind: 'any',
+			permissions: [P.homeDataCompletenessView]
+		});
+	});
 	it('the team import pages are routes of their own, guarded by the import permission', () => {
 		expect(routeForPath('/settings/users/import')).toBe(NAV_ROUTES.teamImport);
 		expect(routeForPath('/operator/scope/members/import')).toBe(NAV_ROUTES.scopeMembersImport);

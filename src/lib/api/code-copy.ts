@@ -197,14 +197,13 @@ const CODES = [
 	'search_query_too_short',
 	'search_query_too_long',
 	'search_too_broad',
-	// GST 2.0: a rate is one of the slabs; a sale line needs its product's HSN
+	// GST 2.0: a rate is one of the slabs
 	'not_a_gst_slab',
-	'product_hsn_missing',
-	// GST law (BFF 5k): the state of a lead from the one list; nothing is quoted without the state of the customer or
-	// the GSTIN of the company (one code for it on the sales and purchase sides); the lines of a credit note
+	// the workbook importer: an action stopped by a field an imported record misses (a product without an HSN or a GST
+	// rate, a customer without a state, a company without a GSTIN): one code for them all, the feature names the record
+	'missing_field',
+	// GST law (BFF 5k): the state of a lead from the one list; the lines of a credit note
 	'state_code_invalid',
-	'customer_state_missing',
-	'company_gstin_missing',
 	'credit_note_exceeds_invoice',
 	'credit_note_invalid'
 ] as const;

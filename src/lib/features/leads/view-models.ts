@@ -12,8 +12,10 @@ import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
+	CUSTOMER_MISSING_FILTERS,
 	leadStageSchema,
 	leadTemperatureSchema,
+	type CustomerMissingFilter,
 	type BusinessType,
 	type BuyTimeline,
 	type CallLogDto,
@@ -27,6 +29,8 @@ import {
 	type ReminderDto,
 	type ReminderKind
 } from './schemas';
+
+type LeadSourceValue = CrmLeadDto['source'];
 
 // ── Stage ───────────────────────────────────────────────────────────
 
@@ -213,7 +217,22 @@ export interface LeadFilterValues {
 	city?: string;
 	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
 	handover?: string;
+	/** a customer gap ("Complete your data"); anything Go does not take is read as absent */
+	missing?: string;
 }
+
+/** A gap the `missing` filter takes, else absent. */
+const customerMissingOf = (v: string | undefined): CustomerMissingFilter | undefined =>
+	CUSTOMER_MISSING_FILTERS.find((m) => m.value === v)?.value;
+
+/** Where a lead came from, as the filter offers it. */
+export const LEAD_SOURCE_LABEL: Readonly<Record<LeadSourceValue, string>> = {
+	purchased: 'Bought from the marketplace',
+	manual: 'Added by us',
+	imported: 'Imported from a workbook'
+};
+const isLeadSource = (v: string | undefined): v is LeadSourceValue =>
+	v !== undefined && Object.hasOwn(LEAD_SOURCE_LABEL, v);
 
 const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
 
@@ -262,7 +281,7 @@ export function leadListParams(
 ): ListLeadsParams {
 	const stage = leadStageSchema.safeParse(f.stage);
 	const temperature = leadTemperatureSchema.safeParse(f.temperature);
-	const source = f.source === 'purchased' || f.source === 'manual' ? f.source : undefined;
+	const source = isLeadSource(f.source) ? f.source : undefined;
 	const params: ListLeadsParams = {
 		stage: stage.success ? stage.data : undefined,
 		temperature: temperature.success ? temperature.data : undefined,
@@ -270,7 +289,8 @@ export function leadListParams(
 		source,
 		city: clean(f.city),
 		name: clean(name),
-		handover: bookIdOf(view, f.handover)
+		handover: bookIdOf(view, f.handover),
+		missing: customerMissingOf(f.missing)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
 	if (view === 'handover') params.assignee_status = 'left';

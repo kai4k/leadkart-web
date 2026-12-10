@@ -67,7 +67,18 @@ export interface ListLeadsParams {
 	name?: string;
 	/** "The book X left": the leads one handover (or bulk call) moved, by its id (ADR 0077). Not with `unassigned`. */
 	handover?: string;
+	/** The customers missing this field (a gap `missing_fields` names; "Complete your data" links here). */
+	missing?: CustomerMissingFilter;
 }
+
+/** The customer gaps Go's `missing` filter takes (an import left them out). */
+export const CUSTOMER_MISSING_FILTERS = [
+	{ value: 'phone', label: 'No mobile' },
+	{ value: 'pincode', label: 'No PIN code' },
+	{ value: 'address', label: 'No address' },
+	{ value: 'state_code', label: 'No state' }
+] as const;
+export type CustomerMissingFilter = (typeof CUSTOMER_MISSING_FILTERS)[number]['value'];
 
 /** `purchased` from the marketplace, `manual` typed in by the company. */
 type LeadSource = CrmLeadDto['source'];

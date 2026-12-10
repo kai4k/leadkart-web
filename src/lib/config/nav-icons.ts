@@ -7,6 +7,7 @@ import {
 	Activity,
 	Boxes,
 	Building2,
+	ClipboardCheck,
 	ClipboardList,
 	Coins,
 	FileText,
@@ -56,6 +57,8 @@ export const HOME_CRUMB_ICON: LucideIcon = House;
 
 export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	home: LayoutDashboard,
+	// "Complete your data": what the records miss, a checklist to work down
+	homeCompleteness: ClipboardCheck,
 	tenants: Building2,
 	persons: UsersRound,
 	staffEmailChanges: Mail,

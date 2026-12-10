@@ -7,6 +7,7 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
@@ -283,6 +284,26 @@ function defineRoutes() {
 				permissions: ['tenant.admin']
 			});
 			await page.goto('/home');
+			await expectClean(page, 'main');
+		});
+
+		test('Complete your data (/home/complete-your-data), with gaps in every section', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/data-completeness',
+					status: 200,
+					body: DATA_GAPS
+				}
+			]);
+			await page.goto('/home/complete-your-data');
+			await expect(page.getByRole('region', { name: 'Your records' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
 

@@ -42,7 +42,8 @@
 	const filters = createUrlFilters<ProductUrlFilters>(
 		{
 			category: { type: 'string', label: 'Category' },
-			dosage_form: { type: 'string', label: 'Dosage form' }
+			dosage_form: { type: 'string', label: 'Dosage form' },
+			missing: { type: 'string', label: 'Missing' }
 		},
 		{ accept: productFilterAccept }
 	);

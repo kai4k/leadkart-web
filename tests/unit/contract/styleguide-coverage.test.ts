@@ -25,7 +25,10 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		// the dock's scroll cue, shared by the section nav and the tab bar (2026-12-04)
 		'ScrollCue',
 		// the import wizard's in-place cell edit (Plan 2 Task 10)
-		'EditableCell'
+		'EditableCell',
+		// what a record misses and what that blocks (workbook importer Task 14): every record pane with gaps
+		'MissingFieldsTray',
+		'MissingFieldNote'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});
