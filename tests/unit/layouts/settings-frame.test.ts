@@ -83,3 +83,25 @@ describe('SettingsFrame', () => {
 		);
 	});
 });
+
+describe('SettingsFrame actions', () => {
+	it("puts the area's actions in its page header", () => {
+		if (component) unmount(component);
+		component = mount(SettingsFrame, {
+			target,
+			props: {
+				items,
+				label: 'Company settings sections',
+				title: 'Acme',
+				crumbs: [{ label: 'Settings' }],
+				actions: createRawSnippet(() => ({
+					render: () => '<a href="/settings/import">Import a workbook</a>'
+				})),
+				children: createRawSnippet(() => ({ render: () => '<p>Profile</p>' }))
+			}
+		});
+		flushSync();
+		const link = target.querySelector('[data-page-heading] a[href="/settings/import"]');
+		expect(link?.textContent).toBe('Import a workbook');
+	});
+});

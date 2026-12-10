@@ -3,6 +3,7 @@ import { read, utils, write } from 'xlsx';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { fake } from '../support/fake/playwright';
@@ -393,5 +394,34 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await expect(
 			page.locator('[data-shell="screen"]').getByRole('link', { name: 'Home', exact: true })
 		).toHaveAttribute('href', '/home');
+	});
+
+	test('Settings leads to it with an import permission, and not without', async ({ page }) => {
+		const tenant = {
+			method: 'GET' as const,
+			path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+			status: 200,
+			body: fakeTenantDto({ id: TEST_TENANT_ID, display_name: 'Acme' })
+		};
+		const entry = page.getByRole('link', { name: 'Import a workbook' });
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['identity.tenants.view', 'orders.customers.import']
+		});
+		await registerMocks([tenant]);
+		await page.goto('/settings/tenant/profile');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(entry).toHaveAttribute('href', '/settings/import');
+		await entry.click();
+		await expect(
+			page.getByRole('heading', { level: 1, name: 'Import a company workbook' })
+		).toBeVisible();
+
+		await signInAsTier(page, { tier: 'tenant-user', permissions: ['identity.tenants.view'] });
+		await registerMocks([tenant]);
+		await page.goto('/settings/tenant/profile');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByRole('heading', { level: 1, name: 'Acme' })).toBeVisible();
+		await expect(entry).toHaveCount(0);
 	});
 });

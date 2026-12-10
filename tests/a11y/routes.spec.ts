@@ -481,6 +481,26 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// importer Task 19: the company's way into Import a workbook, in the settings header
+		test('tenant/profile — with Import a workbook', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['identity.tenants.view', 'purchase.suppliers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				}
+			]);
+			await page.goto('/settings/tenant/profile');
+			await page.waitForLoadState('networkidle');
+			await expect(page.getByRole('link', { name: 'Import a workbook' })).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
 		test('tenant/statutory', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([

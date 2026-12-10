@@ -86,12 +86,13 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'data:ImportAction': {
 		file: 'data/ImportAction.svelte',
-		// the apps with an import page: Team, Stock, Payments, Purchase
+		// the apps with an import page: Team, Stock, Payments, Purchase; and company settings (Import a workbook)
 		readers: [
 			'src/lib/features/users/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/payments/**',
 			'src/lib/features/purchase/**',
+			'src/routes/(app)/settings/tenant/**',
 			DEV
 		]
 	},
