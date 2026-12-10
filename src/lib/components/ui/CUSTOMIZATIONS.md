@@ -314,3 +314,15 @@ Non-CLI composites (the shadcn-svelte registry has no `date-field` entry in the 
 
 - `date-field/{date-field-label,date-field-input,date-field-segment}.svelte`: the label, the segment group and the segment. The group (`role="group"`) holds three `role="spinbutton"` segments in the locale's order (`utils/typed-date.ts`: pure rules for typing, stepping, padding and resolving; no DOM). `value` is a real date inside the year bounds or nothing; `resolved` (`empty` | `partial` | `valid` | `invalid` + reason) is bindable for the picker. The group takes `describedBy`, `invalid`, `labelledBy` / `ariaLabel`. A start and an end are two groups (the range picker uses the same component twice). Virtual keyboards deliver digits through `beforeinput`. Segments are 24 x 24 at least (WCAG 2.5.8); the literal separator is zero-width and its glyph overflows into the empty sides of the neighbours, so the date reads as compactly as a typed one.
 - `form/DatePicker.svelte` and `form/DateRangePicker.svelte` compose these with `ui/calendar` / `ui/range-calendar` in a `ui/popover` (a pane) and own the messages (does not exist, year range, complete date). `utils/date-only.ts` is the date-only wire format (`toDateOnly`, `fromDateOnly`, never `Date`).
+
+## No hardcoded px (owner rule, 2026-12-10)
+
+Sizes come from tokens or relative units; `scripts/arch/check-no-px.mjs` and Stylelint's `unit-disallowed-list` refuse a
+px literal anywhere but the token sources. The normaliser's step 10 (`pxToRem`) rewrites the CLI's px so a
+regeneration lands clean: a px length inside an arbitrary value becomes rem (16 px = 1 rem), a 1 px hairline
+`var(--border-thin)` (negative: `calc(-1*var(--border-thin))`), and `ring-[3px]` the scale's `ring-3`. Applied to
+`dropdown-menu/dropdown-menu-sub-content` (`min-w-[6rem]`), `scroll-area/scroll-area`, `select/select-trigger`,
+`table/table-row` (the selected row's start bar `inset_0.1875rem`), `tabs/tabs-list`, `tabs/tabs-trigger`,
+`toggle/toggle`, `toggle-group/toggle-group` and `tooltip/tooltip-content`. LeadKart's own: `spinner/Spinner.svelte` takes
+`size="md" | "lg"` (`--icon-sm` or 1.125rem) instead of a px number; `stepper/StepperStep` and `timeline/TimelineItem`
+size their icons with `size-(--icon-sm)` instead of a px `size` prop.

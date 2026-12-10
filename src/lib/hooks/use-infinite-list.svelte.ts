@@ -39,9 +39,9 @@ export interface InfiniteListOptions<T, M = unknown> {
 	 */
 	continuesAfter?: (lastPage: Page<T, M>) => boolean;
 	/**
-	 * IntersectionObserver root margin — bump for earlier prefetch.
-	 * Defaults to `200px` so the next page is requested ~one viewport
-	 * before the user reaches the sentinel.
+	 * IntersectionObserver root margin — bump for earlier prefetch. Only px and % are valid here, and no length is
+	 * written in px (check-no-px): defaults to `25%` of the root (the viewport, or the table's scroller), so the next
+	 * page is requested about a quarter of a screen before the user reaches the sentinel.
 	 */
 	rootMargin?: string;
 }
@@ -80,7 +80,7 @@ export function createInfiniteList<T, M = unknown>(
 	options: InfiniteListOptions<T, M>
 ): InfiniteList<T, M> {
 	const enabled = options.enabled ?? (() => true);
-	const rootMargin = options.rootMargin ?? '200px';
+	const rootMargin = options.rootMargin ?? '25%';
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
 	const query = createInfiniteQuery(() => ({

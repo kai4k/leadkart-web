@@ -6,7 +6,8 @@
 	 *   ?section=frame|widgets|list|settings|sections   which pattern (default frame): the list pane
 	 *                            (`?state=ready|pending|error|empty`), the settings frame (its own page header, the
 	 *                            sections, the pane) and the section frame alone (the sheet, no header)
-	 *   ?width=<px>              the box's own width (default: the page's); the steps follow the BOX, not the viewport
+	 *   ?width=<px>              the box's own width in CSS px at the default 16 px root, written in rem (default: the
+	 *                            page's); the steps follow the BOX, not the viewport
 	 *   ?detail=open             one-pane mode starts with the record open (the sheet)
 	 *   ?views=<n>               how many section-nav items (3 to 6; more than 4 collapse to a popover when narrow)
 	 *   ?paneFooter=1            a form footer INSIDE the list pane (the stack follows the pane, not the viewport)
@@ -71,7 +72,7 @@
 <main class="p-4">
 	<!-- the settings frame brings its own page header (the area's h1) -->
 	{#if section !== 'settings'}<h1 class="sr-only">Layout patterns</h1>{/if}
-	<div data-testid="box" style:inline-size={width ? `${width}px` : undefined}>
+	<div data-testid="box" style:inline-size={width ? `${width / 16}rem` : undefined}>
 		{#if section === 'settings'}
 			<SettingsFrame
 				items={settingsSections}

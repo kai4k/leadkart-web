@@ -592,3 +592,33 @@ describe('shadcn normaliser: the hand-written roots of dialog and sheet (busy ve
 		expect(out).toBe(committed);
 	});
 });
+
+describe('shadcn normaliser: no hardcoded px (step 10, owner rule 2026-12-10)', () => {
+	it.each([
+		['min-w-[96px]', 'min-w-[6rem]'],
+		['p-[3px]', 'p-[0.1875rem]'],
+		['focus-visible:ring-[3px]', 'focus-visible:ring-3'],
+		[
+			'data-[size=sm]:rounded-[min(var(--radius-md),10px)]',
+			'data-[size=sm]:rounded-[min(var(--radius-md),0.625rem)]'
+		],
+		['h-[calc(100%_-_1px)]', 'h-[calc(100%_-_var(--border-thin))]'],
+		[
+			'shadow-[inset_0_-1px_0_0_var(--border)]',
+			'shadow-[inset_0_calc(-1*var(--border-thin))_0_0_var(--border)]'
+		],
+		[
+			'group-data-horizontal/tabs:after:bottom-[-5px]',
+			'group-data-horizontal/tabs:after:bottom-[-0.3125rem]'
+		],
+		['translate-y-[calc(-50%_-_2px)]', 'translate-y-[calc(-50%_-_0.125rem)]']
+	])('%s -> %s', (from, to) => {
+		expect(normalizeClasses(from)).toBe(to);
+		expect(normalizeClasses(to)).toBe(to);
+	});
+
+	it('leaves px utilities and rem values alone', () => {
+		for (const c of ['px-2', 'h-px', 'w-[2.5rem]', 'ring-3', 'data-[size=sm]:p-1'])
+			expect(normalizeClasses(c)).toBe(c);
+	});
+});

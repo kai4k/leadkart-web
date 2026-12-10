@@ -193,7 +193,7 @@ describe('fix round D: the utilities and the gate describe the same surfaces (it
 		for (const name of SOLID) {
 			const body = utilities.find((m) => m[1] === name)![2];
 			expect(body, name).not.toMatch(/backdrop-filter|--material-/);
-			expect(body, name).toContain('border: 1px solid var(--solid-edge)');
+			expect(body, name).toContain('border: var(--border-thin) solid var(--solid-edge)');
 		}
 	});
 

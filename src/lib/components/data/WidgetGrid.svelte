@@ -14,7 +14,7 @@
 <div data-slot="widget-grid" class="@container/widgets">
 	<div
 		class={cn(
-			'grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-4 [--cols:1] @min-[760px]/widgets:[--cols:6] @min-[1100px]/widgets:[--cols:12]',
+			'@min-pane-2/widgets:[--cols:6] @min-pane-3/widgets:[--cols:12] grid grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-4 [--cols:1]',
 			className
 		)}
 	>

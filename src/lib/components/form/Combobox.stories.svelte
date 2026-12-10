@@ -18,19 +18,19 @@
 </script>
 
 <Story name="Empty">
-	<div style="width: 360px;">
+	<div class="w-90">
 		<Combobox label="Product" options={PRODUCTS} placeholder="Search product…" />
 	</div>
 </Story>
 
 <Story name="With value">
-	<div style="width: 360px;">
+	<div class="w-90">
 		<Combobox label="Product" options={PRODUCTS} value="p_3" />
 	</div>
 </Story>
 
 <Story name="With hint">
-	<div style="width: 360px;">
+	<div class="w-90">
 		<Combobox
 			label="Product"
 			hint="Type at least 2 characters to filter."
@@ -41,7 +41,7 @@
 </Story>
 
 <Story name="With error">
-	<div style="width: 360px;">
+	<div class="w-90">
 		<Combobox
 			label="Product"
 			options={PRODUCTS}
@@ -52,13 +52,13 @@
 </Story>
 
 <Story name="Loading">
-	<div style="width: 360px;">
+	<div class="w-90">
 		<Combobox label="Product" options={[]} loading placeholder="Searching…" />
 	</div>
 </Story>
 
 <Story name="Empty state (no matches)">
-	<div style="width: 360px;">
+	<div class="w-90">
 		<Combobox
 			label="Product"
 			options={[]}

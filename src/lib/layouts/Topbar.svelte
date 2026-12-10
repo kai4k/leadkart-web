@@ -55,7 +55,7 @@
 	// the phone bar names the page: the last crumb, else the app, else Home
 	const phoneTitle = $derived(shell.crumbs.at(-1)?.label ?? (inApp && app ? app.label : homeLabel));
 
-	const crumbText = '@max-[999px]/bar:sr-only @max-[999px]/bar:focus-within:not-sr-only';
+	const crumbText = '@max-bar-lg/bar:sr-only @max-bar-lg/bar:focus-within:not-sr-only';
 	const crumbItem =
 		'inline-flex h-9 items-center gap-1.5 rounded-full px-2 text-sm font-semibold focus-visible:ring-ring outline-none focus-visible:ring-2';
 </script>
@@ -64,7 +64,7 @@
 
 <header
 	data-shell="topbar"
-	class="material-bar text-foreground @container/bar flex items-center gap-1 px-2 @min-[560px]/bar:gap-2"
+	class="material-bar text-foreground @min-bar-sm/bar:gap-2 @container/bar flex items-center gap-1 px-2"
 >
 	<a
 		href={resolve('home')}
@@ -142,11 +142,11 @@
 			onclick={() => (paletteOpen = true)}
 		>
 			<Icon icon={Search} size="sm" class="shrink-0" />
-			<span class="min-w-0 flex-1 truncate text-start @max-[699px]/bar:hidden">
+			<span class="@max-bar-md/bar:hidden min-w-0 flex-1 truncate text-start">
 				{$_('shell.searchPlaceholder')}
 			</span>
 			<kbd
-				class="border-border text-muted-foreground inline-flex items-center gap-0.5 rounded-sm border px-1.5 font-mono text-xs @max-[699px]/bar:hidden"
+				class="border-border text-muted-foreground @max-bar-md/bar:hidden inline-flex items-center gap-0.5 rounded-sm border px-1.5 font-mono text-xs"
 			>
 				<Icon icon={Command} size="xs" />K
 			</kbd>

@@ -39,8 +39,8 @@ describe('WidgetGrid', () => {
 		const cls = inner.className;
 		expect(cls).toContain('grid-cols-[repeat(var(--cols),minmax(0,1fr))]');
 		expect(cls).toContain('[--cols:1]');
-		expect(cls).toContain('@min-[760px]/widgets:[--cols:6]');
-		expect(cls).toContain('@min-[1100px]/widgets:[--cols:12]');
+		expect(cls).toContain('@min-pane-2/widgets:[--cols:6]');
+		expect(cls).toContain('@min-pane-3/widgets:[--cols:12]');
 	});
 });
 

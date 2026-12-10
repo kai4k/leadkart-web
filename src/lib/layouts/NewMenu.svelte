@@ -31,10 +31,10 @@
 			<Dropdown.Trigger
 				{variant}
 				size="md"
-				class="phone:hidden ps-4 @max-[699px]/bar:size-11 @max-[699px]/bar:px-0"
+				class="phone:hidden @max-bar-md/bar:size-11 @max-bar-md/bar:px-0 ps-4"
 			>
 				<Icon icon={Plus} size="sm" />
-				<span class="@max-[699px]/bar:sr-only">{$_('shell.new')}</span>
+				<span class="@max-bar-md/bar:sr-only">{$_('shell.new')}</span>
 			</Dropdown.Trigger>
 		{:else}
 			<Dropdown.Trigger

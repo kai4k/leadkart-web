@@ -19,7 +19,7 @@
 <div data-app-fit>
 	<AppFrame {nav}>
 		{#snippet list()}
-			<div class="p-4 @min-[760px]/app-frame:p-6">
+			<div class="@min-pane-2/app-frame:p-6 p-4">
 				<NestedPageHeaders>
 					{@render children()}
 				</NestedPageHeaders>

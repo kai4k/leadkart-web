@@ -50,7 +50,7 @@
 </script>
 
 <Story name="Lead pipeline">
-	<div style="width: 100%; max-width: 1080px;">
+	<div class="w-full max-w-270">
 		<Kanban.Board ariaLabel="Lead pipeline" onCardMove={() => {}}>
 			<Kanban.Column id="new" label="New" count={NEW_LEADS.length} accent="info">
 				{#each NEW_LEADS as lead (lead.id)}
@@ -116,7 +116,7 @@
 </Story>
 
 <Story name="Empty column">
-	<div style="width: 720px;">
+	<div class="w-180">
 		<Kanban.Board ariaLabel="Empty board demo" onCardMove={() => {}}>
 			<Kanban.Column id="new" label="New" count={0} accent="info" />
 			<Kanban.Column id="active" label="Active" count={1} accent="primary">
