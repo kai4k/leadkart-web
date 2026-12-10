@@ -33,9 +33,16 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 		rows: [{ source_key: 'S1', name: 'Asha Pharma' }]
 	};
 	const RECORD = '5d9c8a1e-2b3f-4a5b-8c6d-7e8f9a0b1c2d';
+	const THREE = {
+		...BODY,
+		rows: [BODY.rows[0], { source_key: 'S2', name: '' }, { source_key: 'S3', name: 'Om' }]
+	};
 
 	it("posts the body with X-Command-Id to the kind's route", async () => {
-		const fetchMock = answer({ import_id: IMPORT_ID, results: [] });
+		const fetchMock = answer({
+			import_id: IMPORT_ID,
+			results: [fake(BulkLandedRow, { index: 0, state: 'created' })]
+		});
 		await sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID);
 		const [url, init] = fetchMock.mock.calls[0]!;
 		expect(new URL(String(url), 'http://x').pathname).toBe('/api/v1/purchase/suppliers/bulk');
@@ -78,7 +85,7 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 			]
 		});
 		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
+			sendLandingChunk('/v1/purchase/suppliers/bulk', THREE, COMMAND_ID)
 		).resolves.toEqual({
 			refused: false,
 			results: [
@@ -122,6 +129,22 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 		await expect(landRows('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)).rejects.toBeInstanceOf(
 			SchemaError
 		);
+	});
+
+	it('refuses an answer that does not name every row it was sent once, by its place', async () => {
+		const row = (index: number) => fake(BulkLandedRow, { index, state: 'created' });
+		for (const results of [
+			[row(0)],
+			[row(0), row(1), row(2), row(3)],
+			[row(0), row(1), row(3)],
+			[row(0), row(0), row(1)]
+		]) {
+			answer({ import_id: IMPORT_ID, results });
+			await expect(
+				landRows('/v1/purchase/suppliers/bulk', THREE, COMMAND_ID),
+				JSON.stringify(results.map((r) => r.index))
+			).rejects.toBeInstanceOf(SchemaError);
+		}
 	});
 
 	it('lands rows as Go wrote them: reasons with their refs, gaps with what they block', async () => {

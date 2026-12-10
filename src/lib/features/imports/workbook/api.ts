@@ -39,7 +39,8 @@ function landedAnswer(row: LandedRow): RowAnswer {
 /**
  * POST one chunk of a per-row kind: every row as Go landed it. `commandId` as `sendChunk`'s (`../api.ts`). Any failure
  * (409 `import_conflict`, 413, 429…) stays an error. The chunk always names its import (the draft's id, a dry run's
- * too: Go mints one only when a dry run names none), so an answer for another import is not the contract.
+ * too: Go mints one only when a dry run names none), so an answer for another import is not the contract; nor is one
+ * that does not answer every row sent exactly once, by its place in the chunk (the CLI's `land` refuses it too).
  */
 export async function landRows<Row>(
 	path: LandingPath,
@@ -52,6 +53,16 @@ export async function landRows<Row>(
 	if (import_id !== body.import_id)
 		throw new SchemaError(path, [
 			{ path: 'import_id', message: `answered import ${import_id}, sent ${body.import_id}` }
+		]);
+	const sent = body.rows.length;
+	const places = new Set(results.map((row) => row.index));
+	if (
+		results.length !== sent ||
+		places.size !== sent ||
+		results.some((r) => r.index < 0 || r.index >= sent)
+	)
+		throw new SchemaError(path, [
+			{ path: 'results', message: `answered ${results.length} rows, sent ${sent}` }
 		]);
 	return results;
 }
