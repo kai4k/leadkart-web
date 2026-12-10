@@ -3,12 +3,8 @@
 	 * Record a receipt on an order: the token on a quoted order (`kind="token"`, its own Go route) or the balance after
 	 * delivery (`kind="full"`). The amount is typed in rupees and sent in paise; `suggested` pre-fills what is due.
 	 */
-	import {
-		FormDialog,
-		NumberInput,
-		PaymentFields,
-		TextareaField
-	} from '#lib/components/form/index.ts';
+	import { FormDialog, NumberInput, TextareaField } from '#lib/components/form/index.ts';
+	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
 	import { resolve } from '$app/paths';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { onField } from '#lib/api/on-field.ts';

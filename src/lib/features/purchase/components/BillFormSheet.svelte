@@ -12,13 +12,13 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		NumberInput,
 		Select,
-		Switch,
 		TextField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import Switch from '#lib/components/form/Switch.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import * as api from '../api';

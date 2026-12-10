@@ -10,12 +10,12 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		Select,
 		TextareaField,
 		TextField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';

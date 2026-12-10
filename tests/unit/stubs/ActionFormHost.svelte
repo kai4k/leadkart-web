@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { ActionForm, TextField } from '#lib/components/form/index.ts';
-	import type { ActionFormResult } from '#lib/components/form/ActionForm.svelte';
+	import { TextField } from '#lib/components/form/index.ts';
+	import ActionForm, { type ActionFormResult } from '#lib/components/form/ActionForm.svelte';
 	import type { ActionResult } from '$app/forms';
 
 	let {

@@ -4,7 +4,8 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import { Button, Card } from '#lib/components/ui/index.ts';
-	import { ActionForm, NumberInput, TextField } from '#lib/components/form/index.ts';
+	import { NumberInput, TextField } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
 	import {
 		ROLE_LEVEL_MAX,
 		ROLE_LEVEL_MIN,

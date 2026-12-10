@@ -8,13 +8,8 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import {
-		Combobox,
-		FormSheet,
-		TextareaField,
-		TextField,
-		PasswordField
-	} from '#lib/components/form/index.ts';
+	import { Combobox, FormSheet, TextareaField, TextField } from '#lib/components/form/index.ts';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { createUserMutation } from '#lib/features/users/queries.ts';
 	import { createDirectoryPicker } from '#lib/features/users/directory-picker.svelte.ts';
 	import { createUserRequestSchema } from '#lib/features/users/schemas.ts';

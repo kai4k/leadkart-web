@@ -2,7 +2,8 @@
 	import { untrack } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { Card } from '#lib/components/ui/index.ts';
-	import { NumberInput, Switch, type ActionFormResult } from '#lib/components/form/index.ts';
+	import { NumberInput, type ActionFormResult } from '#lib/components/form/index.ts';
+	import Switch from '#lib/components/form/Switch.svelte';
 	import TenantSectionForm from './TenantSectionForm.svelte';
 	import type { Tenant } from '../types';
 	import { PASSWORD_MIN_LENGTH_CEILING, PASSWORD_MIN_LENGTH_FLOOR } from '../schemas.ts';

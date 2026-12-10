@@ -5,7 +5,8 @@
 	 * recorded and the warning shown, because the money has already moved.
 	 */
 	import { onField } from '#lib/api/on-field.ts';
-	import { DatePicker, FormSheet, NumberInput, PaymentFields } from '#lib/components/form/index.ts';
+	import { DatePicker, FormSheet, NumberInput } from '#lib/components/form/index.ts';
+	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { owingBillsQuery, recordPaymentMutation } from '../queries';
 	import { PAYMENT_METHODS, paymentFormSchema, type PurchaseBillDto } from '../schemas';

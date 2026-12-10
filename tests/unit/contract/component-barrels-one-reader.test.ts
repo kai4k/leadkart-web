@@ -20,6 +20,60 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'form/FileDropZone.svelte',
 		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Upload step
 	},
+	// few apps' fields (first-load task, 2026-12-10): in the barrel, every app that reads it for a text field loaded them
+	'form:ActionForm': {
+		file: 'form/ActionForm.svelte',
+		// the server-action forms: sign-in and account, company settings, the forced password change, a new role
+		readers: [
+			'src/lib/features/auth/**',
+			'src/lib/features/tenant/**',
+			'src/routes/(app)/must-change-password/**',
+			'src/routes/(app)/settings/roles/new/**',
+			DEV
+		]
+	},
+	'form:PasswordField': {
+		file: 'form/PasswordField.svelte',
+		// sign-in, password change, a new company's or member's first password
+		readers: [
+			'src/lib/features/auth/**',
+			'src/lib/features/operator/**',
+			'src/lib/features/users/**',
+			'src/routes/(app)/must-change-password/**',
+			DEV
+		]
+	},
+	'form:Switch': {
+		file: 'form/Switch.svelte',
+		readers: [
+			'src/lib/features/company-settings/**',
+			'src/lib/features/tenant/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
+	},
+	'form:LineItemsEditor': {
+		file: 'form/LineItemsEditor.svelte',
+		// the documents with lines: quotations and credit notes, the purchase documents, the targets grid
+		readers: [
+			'src/lib/features/orders/**',
+			'src/lib/features/purchase/**',
+			'src/lib/features/targets/**',
+			DEV
+		]
+	},
+	'form:LineAdder': {
+		file: 'form/LineAdder.svelte',
+		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+	},
+	'form:TypeaheadField': {
+		file: 'form/TypeaheadField.svelte',
+		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+	},
+	'form:PaymentFields': {
+		file: 'form/PaymentFields.svelte',
+		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	'data:EditableCell': {
 		file: 'data/EditableCell.svelte',

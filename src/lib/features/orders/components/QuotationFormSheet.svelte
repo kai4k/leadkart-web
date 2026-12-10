@@ -6,12 +6,8 @@
 	import { resolve } from '$app/paths';
 	import { ApiError, ValidationError } from '#lib/api/errors.ts';
 	import { onField, onLines } from '#lib/api/on-field.ts';
-	import {
-		FormSheet,
-		NumberInput,
-		TextareaField,
-		TypeaheadField
-	} from '#lib/components/form/index.ts';
+	import { FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
+	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { P, session } from '#lib/features/auth/index.ts';

@@ -7,13 +7,9 @@
 	 * also says the difference per unit) and the note is taken off the bill.
 	 */
 	import { onField } from '#lib/api/on-field.ts';
-	import {
-		FormSheet,
-		LineAdder,
-		LineItemsEditor,
-		Select,
-		type LineColumn
-	} from '#lib/components/form/index.ts';
+	import { FormSheet, Select, type LineColumn } from '#lib/components/form/index.ts';
+	import LineAdder from '#lib/components/form/LineAdder.svelte';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';

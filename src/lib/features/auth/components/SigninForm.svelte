@@ -5,12 +5,9 @@
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
 	import { SIGNIN_NOTICE_KEYS, signinNoticeOf, type SigninNotice } from '#lib/api/signin-notice.ts';
 	import { Alert, AuthCard } from '#lib/components/ui/index.ts';
-	import {
-		ActionForm,
-		PasswordField,
-		TextField,
-		type ActionFormResult
-	} from '#lib/components/form/index.ts';
+	import { TextField, type ActionFormResult } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { Clock } from '#lib/icons/index.ts';
 	import { createActionWait, type WaitExtras } from '../action-wait.svelte.ts';
 	import type { ActionData } from '../../../../routes/(auth)/signin/$types';

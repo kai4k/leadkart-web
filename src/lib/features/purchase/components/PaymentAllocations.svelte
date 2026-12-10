@@ -8,7 +8,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { QueryState, type QueryLike } from '#lib/components/feedback/index.ts';
-	import { LineItemsEditor, type LineColumn } from '#lib/components/form/index.ts';
+	import type { LineColumn } from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
