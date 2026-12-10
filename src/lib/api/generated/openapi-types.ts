@@ -35191,6 +35191,625 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/imports/inbox': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List the company's Import inbox rows
+		 * @description The Import inbox (ADR 0081): the rows a workbook import held to fix (`to_fix`), newest first, keyset-paginated
+		 *     (`cursor`, `page_size`) on the time each was held. `kind` (repeatable) keeps the rows of those workbook kinds; each
+		 *     needs that kind's import permission (`suppliers`: `purchase.suppliers.import`; `products`, `batches`:
+		 *     `inventory.catalog.import`; `customer_accounts`, `opening_bills`: `orders.customers.import`), else 403
+		 *     `forbidden`. Without `kind` the list holds every kind the caller may import. `import_id` keeps one import's
+		 *     rows; `status` keeps `open` (the default), `resolved` or `dismissed` rows. The route admits a caller holding the
+		 *     import permission of any kind (the import log's gate, `GET /imports`), so a caller who may import only `users`
+		 *     reads an empty page; LeadKart staff read the inbox inside an impersonation session.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					kind?: ('suppliers' | 'products' | 'batches' | 'customer_accounts' | 'opening_bills')[];
+					import_id?: string;
+					status?: components['schemas']['InboxRowStatus'];
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of the inbox, newest first */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListInboxResponse'];
+					};
+				};
+				/** @description `invalid_filter` (a `kind` that is not a workbook kind, a `status` outside `InboxRowStatus`, an `import_id` that is not a UUID), `invalid_cursor`, `invalid_page_size` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `forbidden`: the caller may not import a `kind` asked for */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/inbox/{rowId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read one Import inbox row with the rows waiting for it
+		 * @description One inbox row (see `GET /imports/inbox`) and `waiting_children`: every row of the company, any status, whose
+		 *     `waiting_for` names this row's kind and source key, of a kind the caller may import (a child of another kind is
+		 *     left out). Another company's row, and a row of a kind the caller may not import, are both 404
+		 *     `inbox_row_not_found`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+					rowId: components['parameters']['InboxRowId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The row */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['InboxRow'];
+					};
+				};
+				/** @description `invalid_row_id`: `rowId` is not a UUID */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/inbox/{rowId}/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Retry an open Import inbox row, edited or not
+		 * @description Lands the row again through its kind's import, in one transaction, as part of the import that held it. `payload`
+		 *     (optional) replaces the row's members first: the kind's row as its bulk endpoint takes it, strict (an unknown
+		 *     member is 422 `inbox_payload_invalid` naming it). The `source_key` of a keyed row is not editable (422
+		 *     `inbox_payload_invalid`, `errors.source_key: ["not_editable"]`); a row held without a key takes one that passes
+		 *     the key rules (`too_long`, `invalid_characters`). A text holding a NUL character is `invalid_characters`.
+		 *
+		 *     A `created` or `incomplete` outcome resolves the row with the record (`record_id`, `resolved_state`); a key
+		 *     imported meanwhile resolves it `already_there`; a row held without a key resolves too once it lands. A row still
+		 *     `to_fix` stays open with its new `reasons` and `waiting_for`.
+		 *
+		 *     Once the row lands, the rows waiting for it land in the same request, down the whole chain (a supplier, then
+		 *     its products, then their batches): each level lists the open rows waiting for the keys the level above landed,
+		 *     keeps those of a kind the caller may import (a child of another kind keeps waiting), and lands them in chunks of
+		 *     at most 500 rows per import and kind, each chunk under its own savepoint. Each landed child resolves; one still
+		 *     `to_fix` stays open with new reasons. When another transaction takes a key or record of a chunk meanwhile,
+		 *     that chunk rolls back alone: its rows stay open, listed in `children_left_open` (retry them), and the row's own
+		 *     fix commits. Each chunk counts once on its import's log line: `failed_count` falls and `created_count` rises by
+		 *     the rows landed, `status` unchanged.
+		 *
+		 *     409 `version_conflict` when `version` is not the row's; 409 `inbox_row_closed` when the row is resolved or
+		 *     dismissed; 409 `inbox_row_duplicate` when the edit makes it the same as another open row of the inbox
+		 *     (`twin_row_id` names that row); 409 `import_conflict` when another transaction took the row's own key or record
+		 *     meanwhile (nothing written: retry again). 200 is the row as `GET /imports/inbox/{rowId}` answers it (ADR 0074),
+		 *     with `children_left_open`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+					rowId: components['parameters']['InboxRowId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RetryInboxRowRequest'];
+				};
+			};
+			responses: {
+				/** @description The row after the retry */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RetryInboxRowAnswer'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_row_id`; `invalid_body` (not one JSON object of the request's members, or `version` missing: `errors.version: ["required"]`) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict`, `inbox_row_closed`, `inbox_row_duplicate` (`twin_row_id`: the open row the edit would repeat), `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: `errors` names the member (`source_key: ["not_editable"]`, a key's `too_long` / `invalid_characters`, a member's `unknown_field` / `invalid` / `invalid_characters`, or `payload: ["invalid"]`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/inbox/{rowId}/dismiss': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Dismiss an open Import inbox row
+		 * @description Closes the row for good with a reason (1 to 300 characters, kept on the row; never deleted). Every open row
+		 *     waiting for it, of any kind, stays open with the reason `parent_dismissed` (in chunks of at most 500 rows). 409
+		 *     `version_conflict` when `version` is not the row's; 409 `inbox_row_closed` when it is resolved or dismissed
+		 *     already. 200 is the row as `GET /imports/inbox/{rowId}` answers it (ADR 0074).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+					rowId: components['parameters']['InboxRowId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['DismissInboxRowRequest'];
+				};
+			};
+			responses: {
+				/** @description The dismissed row */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['InboxRow'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_row_id`; `invalid_body` (not one JSON object of the request's members, or `version` missing) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict`, `inbox_row_closed` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_dismiss_invalid`: `errors.reason` is `required`, `too_long` or `invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -35228,6 +35847,11 @@ export interface components {
 			 * @description Only on 409 `duplicate_phone`, and only to a caller who may read that lead: the lead that already holds the phone.
 			 */
 			existing_lead_id?: string;
+			/**
+			 * Format: uuid
+			 * @description Only on 409 `inbox_row_duplicate` of an Import inbox retry: the open row of the same kind the edit would repeat (retry or dismiss that one instead). Absent when the twin closed before it could be named.
+			 */
+			twin_row_id?: string;
 			/** @description Only on 409 `role_in_use`: how many members, active or inactive, still hold the role. */
 			holders?: number;
 			/** @description Only on 409 `role_in_use`: display names of up to 5 of the holders. */
@@ -35534,6 +36158,94 @@ export interface components {
 			imports: components['schemas']['ImportLogEntry'][];
 			has_more: boolean;
 			next_cursor?: string;
+		};
+		/**
+		 * @description `open`: to fix; `resolved`: it became a record (a retry, or a later import of its key); `dismissed`: closed for good with a reason.
+		 * @enum {string}
+		 */
+		InboxRowStatus: 'open' | 'resolved' | 'dismissed';
+		/** @description One row of the Import inbox (ADR 0081), as the list answers it. */
+		InboxRowSummary: {
+			/** Format: uuid */
+			id: string;
+			/**
+			 * Format: uuid
+			 * @description The import that held the row (its log line, `GET /imports/{importId}`).
+			 */
+			import_id: string;
+			/** @enum {string} */
+			kind: 'suppliers' | 'products' | 'batches' | 'customer_accounts' | 'opening_bills';
+			/** @description The row's key in its source; empty for a row held without one. */
+			source_key: string;
+			status: components['schemas']['InboxRowStatus'];
+			/** @description The row as it was held or last edited: the kind's row as its bulk endpoint takes it. */
+			payload: {
+				[key: string]: unknown;
+			};
+			/** @description Why the row is to fix (as last checked). */
+			reasons: components['schemas']['BulkLandingReason'][];
+			/** @description The parent row the row waits for (a reason `waiting_for`). */
+			waiting_for?: {
+				kind: string;
+				source_key: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description A resolved row's record.
+			 */
+			record_id?: string;
+			/**
+			 * @description How a resolved row landed.
+			 * @enum {string}
+			 */
+			resolved_state?: 'created' | 'incomplete' | 'already_there';
+			/** @description A dismissed row's reason. */
+			dismiss_reason?: string;
+			/** Format: date-time */
+			created_at: string;
+			/** Format: date-time */
+			updated_at: string;
+			/**
+			 * Format: int64
+			 * @description Named by a retry or a dismissal (409 `version_conflict` when stale).
+			 */
+			version: number;
+		};
+		/** @description One row of the Import inbox, as its read, its retry and its dismissal answer it. */
+		InboxRow: components['schemas']['InboxRowSummary'] & {
+			/** @description The rows, any status, waiting for this one, of a kind the caller may import, oldest first. */
+			waiting_children: components['schemas']['InboxChild'][];
+		};
+		/** @description The answer of an Import inbox retry, the row as its read answers it. */
+		RetryInboxRowAnswer: components['schemas']['InboxRow'] & {
+			/** @description Rows waiting for this one whose chunk another transaction raced: still open, to retry. Absent when every child chunk committed. */
+			children_left_open?: string[];
+		};
+		InboxChild: {
+			/** Format: uuid */
+			id: string;
+			/** @enum {string} */
+			kind: 'suppliers' | 'products' | 'batches' | 'customer_accounts' | 'opening_bills';
+			source_key: string;
+			status: components['schemas']['InboxRowStatus'];
+		};
+		ListInboxResponse: {
+			items: components['schemas']['InboxRowSummary'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		RetryInboxRowRequest: {
+			/** Format: int64 */
+			version: number;
+			/** @description The edited row: the kind's row as its bulk endpoint takes it; a keyed row keeps its `source_key`. */
+			payload?: {
+				[key: string]: unknown;
+			};
+		};
+		DismissInboxRowRequest: {
+			/** Format: int64 */
+			version: number;
+			reason: string;
 		};
 		ListCompanySettingsHistoryResponse: {
 			items: components['schemas']['CompanySettingsHistoryEntry'][];
@@ -41511,6 +42223,8 @@ export interface components {
 		/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 		Cursor: string;
 		PageSize: number;
+		/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+		InboxRowId: string;
 		/**
 		 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 		 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the

@@ -1,6 +1,6 @@
 {
 	"repo": "leadkart-go",
-	"commit": "71cc574725a8c5f0760ac9af458486ba7d4885cd",
-	"branch": "feat/workbook-importer",
+	"commit": "6746c9bab01b1b2e0f59c943d415046fdccbcd48",
+	"branch": "HEAD",
 	"spec": "api/openapi.yaml"
 }
