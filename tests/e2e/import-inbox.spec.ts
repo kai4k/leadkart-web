@@ -141,6 +141,38 @@ test.describe('Stock: the Import inbox', () => {
 		await expect(inboxList(page).getByText('BN-001')).toBeVisible();
 	});
 
+	test('a printed month is edited and sent as Go reads it; a day Go cannot read starts empty, the cell in its hint', async ({
+		page
+	}) => {
+		const held = batch({
+			payload: {
+				source_key: 'B1',
+				product_key: 'P9',
+				batch_number: 'BN-001',
+				expiry: '09/2027',
+				manufacture_date: '31/03/2027'
+			}
+		});
+		await registerMocks([
+			row(held),
+			{ method: 'POST', path: `${INBOX}/${BATCH_ID}/retry`, status: 200, body: held }
+		]);
+		await open(page, `/inventory/import-inbox/${BATCH_ID}`);
+
+		await detail(page).getByRole('button', { name: 'Edit' }).click();
+		const sheet = page.getByRole('dialog');
+		await expect(sheet.getByLabel('Expiry (YYYY-MM)')).toHaveValue('2027-09');
+		await expect(sheet.getByText('The workbook had: 31/03/2027')).toBeVisible();
+		await sheet.getByRole('button', { name: 'Retry' }).click();
+		await expect(sheet).toBeHidden();
+
+		const calls = await listMockCalls();
+		const retry = calls.find((c) => c.method === 'POST' && c.path.endsWith('/retry'));
+		const body = JSON.parse(retry?.body ?? '{}');
+		expect(body.payload.expiry).toBe('2027-09');
+		expect(body.payload.manufacture_date).toBe('');
+	});
+
 	test('Dismiss asks for a reason; the row stays under Dismissed with it', async ({ page }) => {
 		await open(page, `/inventory/import-inbox/${PRODUCT_ID}`);
 		await expect(detail(page)).toBeVisible();
