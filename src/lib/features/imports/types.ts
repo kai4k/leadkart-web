@@ -233,4 +233,6 @@ export interface ImportWizardProps<Row> {
 	onDone?: (importId: string) => void;
 	/** What the Done step offers after the counts (the kind's "Open the team"). */
 	afterLinks?: Snippet<[{ importId: string }]>;
+	/** The page header's actions (the app's other import kinds). */
+	actions?: Snippet;
 }

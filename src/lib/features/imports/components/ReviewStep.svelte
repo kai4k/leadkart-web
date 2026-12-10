@@ -55,20 +55,24 @@
 	// a per-row kind sends its rows to fix too: Go holds them in the Import inbox
 	const toInbox = $derived(Boolean(draft.kind.perRow) && draft.counts.fix > 0);
 
-	const columns: DataTableColumn<ReviewRow>[] = $derived([
-		{ id: 'row', header: 'Row', accessor: (row) => row.rowLabel, class: 'w-24 whitespace-nowrap' },
-		...draft.kind.fields.map((field) => ({
+	const result: DataTableColumn<ReviewRow> = {
+		id: 'result',
+		header: 'Result',
+		accessor: (row) => REVIEW_STATUS_LABELS[row.status],
+		cell: resultCell
+	};
+	const fieldColumns = $derived(
+		draft.kind.fields.map((field) => ({
 			id: field.key,
 			header: field.label,
 			accessor: (row: ReviewRow) => row.values[field.key],
 			cell: valueCell
-		})),
-		{
-			id: 'result',
-			header: 'Result',
-			accessor: (row) => REVIEW_STATUS_LABELS[row.status],
-			cell: resultCell
-		}
+		}))
+	);
+	// a per-row kind's sheet is wide (a workbook sheet's every column): its verdict comes first, where it is seen
+	const columns: DataTableColumn<ReviewRow>[] = $derived([
+		{ id: 'row', header: 'Row', accessor: (row) => row.rowLabel, class: 'w-24 whitespace-nowrap' },
+		...(draft.kind.perRow ? [result, ...fieldColumns] : [...fieldColumns, result])
 	]);
 
 	function edit(row: ReviewRow, field: string, value: string): void {
@@ -151,8 +155,7 @@
 
 	{#if toInbox}
 		<p class="body-sm text-muted-foreground shrink-0">
-			Rows that need a fix go to the Import inbox when you approve: fix them there, or here first.
-			Leave a row out to skip it.
+			Rows that need a fix go to the Import inbox when you approve.
 		</p>
 	{/if}
 

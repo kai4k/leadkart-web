@@ -29,12 +29,14 @@
 		back: { href: string; label: string };
 		onDone?: (importId: string) => void;
 		afterLinks?: Snippet<[{ importId: string }]>;
+		/** The page header's actions. */
+		actions?: Snippet;
 		/** Start another import (a fresh flow). */
 		onRestart: () => void;
 		/** This flow was started by the person from a former one (focus goes to the file). */
 		restarted?: boolean;
 	};
-	let { kind, back, onDone, afterLinks, onRestart, restarted = false }: Props = $props();
+	let { kind, back, onDone, afterLinks, actions, onRestart, restarted = false }: Props = $props();
 
 	const STEPS = [
 		{ key: 'upload', label: 'Upload' },
@@ -76,7 +78,8 @@
 	}
 </script>
 
-<PageHeader title="Import {kind.title}">
+<!-- the header's actions (another kind's import) are offered before a file is in: the steps after keep the room -->
+<PageHeader title="Import {kind.title}" actions={draft.step === 'upload' ? actions : undefined}>
 	{#snippet leading()}<BackLink href={back.href} label={back.label} />{/snippet}
 </PageHeader>
 
@@ -127,7 +130,7 @@
 <ConfirmDialog
 	bind:open={discarding}
 	title="Discard this import?"
-	description={draft.counts.created === 0
+	description={draft.counts.created + draft.counts.held === 0
 		? 'Nothing has been saved.'
 		: 'Rows already imported stay imported.'}
 	confirmLabel="Discard"

@@ -107,6 +107,12 @@ describe('ImportWizard, a per-row kind', () => {
 		expect(approve.textContent?.trim()).toBe('Approve 4');
 	});
 
+	it("Review shows each row's result right after its number: a workbook sheet is wide", async () => {
+		await reviewing();
+		const headers = [...target.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
+		expect(headers.slice(0, 2)).toEqual(['Row', 'Result']);
+	});
+
 	it('Done counts the four states and links the inbox and Complete your data', async () => {
 		const { send } = await reviewing();
 		const approve = await button(/^Approve/);
