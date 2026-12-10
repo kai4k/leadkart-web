@@ -5,14 +5,13 @@
  * Retry and Dismiss answer the row as its GET (ADR 0074): the answer fills the row's detail (`writes`); a 204 reads it
  * again. Both re-read every inbox list (a row moves between statuses) and "Complete your data" (it counts the open rows,
  * `queryRoots.completeness`). A dismissal re-reads the rows that waited for this one (their parent is gone). A retry
- * re-reads every inbox row: Go lands the whole chain that waited below it, deeper than the waiting rows its answer
- * names (only a mounted detail is fetched: the open row's, once more; the rest are marked stale). It also re-reads
- * the import log (its counts move) and the records it may have landed (`LANDS_IN`, for the row's kind and each waiting row's).
+ * re-reads the whole import root: every inbox list and row (Go lands the whole chain that waited below it, deeper than
+ * the waiting rows its answer names) and the import log (its counts move); only mounted queries are fetched, the open
+ * row's detail once more. It also re-reads the records it may have landed (`LANDS_IN`, for the row's kind and each waiting row's).
  */
 import { createQuery, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
-import { importsKeys } from '../keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
@@ -35,9 +34,6 @@ export const inboxKeys = {
 	rows: () => [...root, 'row'] as const,
 	row: (id: string) => [...root, 'row', id] as const
 };
-
-/** The import log's reads: a landed row moves its import's counts. */
-const IMPORT_LOG: readonly QueryKey[] = [importsKeys.lists(), importsKeys.details()];
 
 /** The caches a kind's landed records show in, re-read once a retry lands them. */
 const LANDS_IN: Readonly<Record<InboxKind, readonly QueryKey[]>> = {
@@ -115,12 +111,11 @@ export function retryRow() {
 		fn: ({ id, version, payload }) =>
 			api.retryInboxRow(id, payload === undefined ? { version } : { version, payload }),
 		writes: ({ id }, answer) => [[inboxKeys.row(id), answer]],
-		// every row: the chain Go landed below this one is deeper than the waiting rows the answer names
+		// the whole import root: every inbox list and row (the chain Go landed below this one is deeper than the waiting
+		// rows the answer names) and the import log (a landed row moves its import's counts)
 		invalidate: ({ kind }, answer) => [
-			inboxKeys.lists(),
-			inboxKeys.rows(),
+			queryRoots.imports,
 			queryRoots.completeness,
-			...IMPORT_LOG,
 			...landed(kind, answer)
 		],
 		// a stale version (409) or a row closed meanwhile: the row is read again, so the next press sends the new version

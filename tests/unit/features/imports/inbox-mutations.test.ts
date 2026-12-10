@@ -21,7 +21,6 @@ vi.mock('#lib/features/imports/inbox/api.ts', () => gw);
 vi.mock('#lib/features/imports/inbox/api', () => gw);
 
 import { queryRoots } from '#lib/api/query-keys.ts';
-import { importsKeys } from '#lib/features/imports/keys.ts';
 import { dismissRow, inboxKeys, retryRow } from '#lib/features/imports/inbox/queries.ts';
 import { fakeInboxRow } from '../../../support/fake/vitest.ts';
 
@@ -59,12 +58,10 @@ describe('retryRow', () => {
 		expect(gw.retryInboxRow).toHaveBeenCalledWith(ID, { version: 3, payload: vars.payload });
 		expect(h.qc.getQueryData(inboxKeys.row(ID))).toEqual(answer);
 		expect(invalidated).not.toContainEqual(inboxKeys.row(ID));
-		expect(invalidated).toContainEqual(inboxKeys.lists());
-		// every row is read again, not only the waiting rows the answer names: Go lands the whole chain under them
-		expect(invalidated).toContainEqual(inboxKeys.rows());
+		// the whole import root: every inbox list and row, not only the waiting rows the answer names (Go lands the whole
+		// chain under them), and the import log (its counts move)
+		expect(invalidated).toContainEqual([...queryRoots.imports]);
 		expect(invalidated).toContainEqual([...queryRoots.completeness]);
-		expect(invalidated).toContainEqual(importsKeys.lists());
-		expect(invalidated).toContainEqual(importsKeys.details());
 		// the product and the batch it unlocked landed: Stock re-reads them
 		expect(invalidated).toContainEqual([...queryRoots.inventory]);
 	});
