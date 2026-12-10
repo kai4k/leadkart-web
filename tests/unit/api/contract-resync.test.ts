@@ -96,9 +96,10 @@ describe('row 54: the company name comes from the server', () => {
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go feat/workbook-importer 71cc574 (per-company login + the workbook importer)', () => {
+	// importer Tasks 11 and 13 (the Import inbox, the CLI), generated from a detached checkout of feat/workbook-importer
+	it('SOURCE.json records leadkart-go 6746c9b (the workbook importer through Task 13)', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('feat/workbook-importer');
-		expect(pin.commit.startsWith('71cc574')).toBe(true);
+		expect(pin.branch).toBe('HEAD');
+		expect(pin.commit.startsWith('6746c9b')).toBe(true);
 	});
 });
