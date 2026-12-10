@@ -1,5 +1,5 @@
 import { expect, test, type Page } from './helpers/test';
-import { registerMock, resetMock } from './helpers/mock';
+import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 
 /**
@@ -33,11 +33,13 @@ async function browse(page: Page): Promise<void> {
 		await navigator.serviceWorker.ready;
 	});
 	await page.reload();
-	// Armed BEFORE goto: goto waits for hydration, and the list answers during that wait.
-	const leads = page.waitForResponse((r) => r.url().includes('/api/v1/crm/leads') && r.ok());
+	// The list's first page comes in the document (the page's load reads it on the server through the BFF,
+	// src/lib/api/first-screen.ts): the worker sees that HTML; the /api spec below calls the list itself.
 	await page.goto('/leads');
 	await expect(page.locator('#main-content')).toBeVisible();
-	await leads;
+	await expect
+		.poll(async () => (await listMockCalls()).some((c) => c.path === '/api/v1/crm/leads'))
+		.toBe(true);
 }
 
 test.describe('what the service worker stores', () => {

@@ -127,6 +127,11 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 		}
 	});
 	await page.goto('/operator/tenants');
+	// the first page came in the server's HTML (src/lib/api/first-screen.ts): a filter is the page's own read
+	await page
+		.getByRole('group', { name: 'Filter companies by lifecycle status' })
+		.getByText('Suspended')
+		.click();
 	await expect.poll(() => sent.length).toBeGreaterThan(0);
 	const before = await currentFingerprint(context);
 	expect(sent.at(-1)).toBe(before);
