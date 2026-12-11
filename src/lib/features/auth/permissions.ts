@@ -165,7 +165,8 @@ export type Permission = (typeof P)[keyof typeof P];
  *     module (crm, orders, inventory, purchase, company settings, ...), derived, never listed;
  *   - 403 `forbidden` to every READ of the tenant plane and to `platform.lead_credits.read` for a
  *     NON-super operator (a tenant-plane grant never counts in another tenant; only a platform
- *     equivalent does, which `ACTION` lists name): only a super user reads them in another tenant;
+ *     equivalent does, which `ACTION` lists name: `companySettingsRead` and `dataCompletenessView`
+ *     are the tenant-plane reads Go opens so): only a super user reads the rest in another tenant;
  *   - `tenant_scope_not_supported` to the permission-request routes and lead purchase;
  *   - 403 to an `identity.*` gate unless the caller is a super user or holds the `platform.*`
  *     equivalent: `effective_permissions` is Go's projection in the caller's OWN tenant, and an
@@ -243,6 +244,17 @@ export const ACTION = {
 	/** Rename / re-level, permissions replace / grant / revoke, parent. */
 	roleUpdate: [P.identityRolesUpdate, P.platformRolesManage],
 	roleDelete: [P.identityRolesManage, P.platformRolesManage],
+	/**
+	 * Read the company's commerce policy (Go C5-2): an operator who may view the company reads it inside its scope, the
+	 * one tenant-plane read Go opens to platform names besides what its data misses. Pinned to Go's `platformEquivalents`.
+	 */
+	companySettingsRead: [P.companySettingsRead, P.platformTenantsView, P.platformTenantsManage],
+	/** Read what the company's data misses (Go: importer Task 12): the same operator equivalents. */
+	dataCompletenessView: [
+		P.homeDataCompletenessView,
+		P.platformTenantsView,
+		P.platformTenantsManage
+	],
 	/** Submit a permission request (own tenant only: Go refuses the route in tenant context). */
 	requestSubmit: [P.identityMetaRequestPermissionElevation],
 
