@@ -3,11 +3,17 @@
  * DTO shape lives here. `version` is the optimistic-concurrency token a save sends back.
  */
 import { z } from 'zod';
+import { reasonField, requiredText } from '#lib/api/request-schema.ts';
 import {
 	BankAccountDto,
 	type BankAccountRequest,
 	ListBankAccountsResponse,
 	CompanySettingsDto,
+	CompanyGstRateChangedDto,
+	type CompanyGstRateDto,
+	type CreateCompanyGstRateRequest,
+	ListCompanyGstRatesResponse,
+	type PatchCompanyGstRateRequest,
 	type CompanyCommercePolicy,
 	type CompanySettingOption,
 	type PatchCompanySettingsRequest
@@ -29,6 +35,32 @@ export const bankAccountFormSchema = z.object({
 	ifsc: z.string().regex(/^[A-Za-z]{4}0[A-Za-z0-9]{6}$/, 'form.errors.ifsc'),
 	account_number: z.string().regex(/^[0-9]{6,20}$/, 'form.errors.accountNumber')
 });
+
+/**
+ * The company's GST rates (`/company/gst-rates`): each a GST 2.0 slab the company confirmed by name, never deleted, only
+ * deactivated. `policy_version` is the policy the list was read at; a write answers the rate and the version it moved to.
+ */
+export type GstRate = z.output<typeof CompanyGstRateDto>;
+export const listGstRatesSchema = ListCompanyGstRatesResponse;
+export type GstRateList = z.output<typeof ListCompanyGstRatesResponse>;
+export const gstRateChangedSchema = CompanyGstRateChangedDto;
+export type GstRateChanged = z.output<typeof CompanyGstRateChangedDto>;
+export type GstRateBody = z.input<typeof CreateCompanyGstRateRequest>;
+export type GstRatePatch = z.input<typeof PatchCompanyGstRateRequest>;
+export type GstSlab = GstRateBody['rate_bps'];
+
+/** The GST 2.0 slabs in basis points, as the add form's select holds them (text). */
+export const GST_SLAB_VALUES: readonly string[] = ['0', '500', '1800', '4000'];
+
+/** The add form: the slab as the select holds it, the confirmation (who, and on which day) and the reason. */
+export const gstRateFormSchema = z.object({
+	rate_bps: z.string().refine((v) => GST_SLAB_VALUES.includes(v), 'form.required'),
+	label: requiredText(40),
+	confirmed_by: requiredText(120),
+	confirmed_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'form.required'),
+	reason: reasonField
+});
+export type GstRateForm = z.output<typeof gstRateFormSchema>;
 
 export type CompanySettings = z.output<typeof CompanySettingsDto>;
 export type CompanyPolicy = z.output<typeof CompanyCommercePolicy>;

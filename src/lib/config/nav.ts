@@ -203,6 +203,17 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /company/gst-rates needs company_settings.read (or a catalogue permission, for the product form's picker,
+	// which reads it there): the section sits in Company settings, so it opens with the other company sections' read.
+	// Adding and switching a rate need company_settings.tax.manage, checked on the section's actions.
+	tenantGstRates: {
+		href: '/settings/tenant/gst-rates',
+		label: 'GST rates',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
 	// The company workbook import (onboarding): one v1 workbook, every sheet through its kind's bulk endpoint, each needing
 	// its kind's import permission (IMPORT). Any one opens the page; a sheet of a kind the caller may not import is read
 	// and not imported. An operator imports while impersonating the company's admin: Go refuses every write but the
@@ -740,6 +751,7 @@ export const APPS: readonly App[] = [
 			'tenantSettings',
 			'tenantRules',
 			'tenantBankAccounts',
+			'tenantGstRates',
 			'companyImport',
 			'approvals',
 			'account'

@@ -5,23 +5,26 @@
 	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
-	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { canSee, NAV_ROUTES, type NavRoute } from '#lib/config/nav.ts';
 	import { Badge } from '#lib/components/ui/index.ts';
-	import { P, session } from '#lib/features/auth/index.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { tenantDisplayName, tenantStatus } from '#lib/features/tenant/view-models.ts';
 	import type { LayoutData } from './$types';
 
 	/**
-	 * Company settings: the sections (profile, statutory IDs, contact, business rules, security, preferences,
-	 * activity) on the settings frame, each a sub-route rendered into {@render children()}.
+	 * Company settings: the sections (profile, statutory IDs, contact, business rules, bank accounts, GST rates,
+	 * security, preferences, activity) on the settings frame, each a sub-route rendered into {@render children()}.
 	 *
 	 * The company comes from +layout.server.ts (form-shaped routes: load functions + form actions).
-	 * The business rules are the one section that reads Go's commerce policy itself, so it appears only for
-	 * a caller who may read it. Import a workbook (any kind's import permission) is the area's one header action. What the
+	 * The business rules, the bank accounts and the GST rates read their own Go resources, so each appears only for
+	 * a caller its nav entry lets in. Import a workbook (any kind's import permission) is the area's one header action. What the
 	 * profile misses (an import, or a company never finished) is named above every
 	 * section with what it blocks; the shared tray, fetched only when a gap is there.
 	 */
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
+
+	// a section that reads its own Go resource shows by its nav entry: the rule its route guard reads
+	const opens = (route: NavRoute) => canSee(session.capabilities, route, session.inTenantContext);
 
 	const tenantData = $derived(data.tenant);
 	const badge = $derived(tenantStatus(tenantData.status));
@@ -33,14 +36,22 @@
 			label: $_('pages.tenant.tabs.statutory')
 		},
 		{ href: resolve('/(app)/settings/tenant/contact'), label: $_('pages.tenant.tabs.contact') },
-		...(session.can(P.companySettingsRead)
+		...(opens(NAV_ROUTES.tenantRules)
 			? [{ href: resolve('/(app)/settings/tenant/rules'), label: $_('pages.tenant.tabs.rules') }]
 			: []),
-		...(session.can(P.companySettingsRead)
+		...(opens(NAV_ROUTES.tenantBankAccounts)
 			? [
 					{
 						href: resolve('/(app)/settings/tenant/bank-accounts'),
 						label: $_('pages.tenant.tabs.bankAccounts')
+					}
+				]
+			: []),
+		...(opens(NAV_ROUTES.tenantGstRates)
+			? [
+					{
+						href: resolve('/(app)/settings/tenant/gst-rates'),
+						label: $_('pages.tenant.tabs.gstRates')
 					}
 				]
 			: []),

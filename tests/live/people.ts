@@ -57,6 +57,11 @@ export const STAFF_ROLES = {
 		name: 'live-staff-company-settings',
 		permissions: ['identity.tenants.view', 'identity.tenants.update']
 	},
+	/** Read the person's own company's GST rates and switch one off and on again (Go: `company_settings.tax.manage`). */
+	'gst-rates': {
+		name: 'live-staff-gst-rates',
+		permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.tax.manage']
+	},
 	/**
 	 * Find a company and impersonate it (Go: `platform.impersonation.manage` opens, lists and ends a session; the
 	 * Companies list is `platform.tenants.view`). LeadKart staff import a workbook only inside an impersonation session
@@ -88,6 +93,7 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	roles: 'ownership',
 	scope: 'superadmin',
 	'tenant-settings': 'company-settings',
+	'gst-rates': 'gst-rates',
 	'account-states': 'ownership',
 	'multi-company': 'members',
 	// the import files make the company's Administrator (assigning it needs ownership) and import as that person

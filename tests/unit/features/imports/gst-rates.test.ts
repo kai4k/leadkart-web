@@ -5,7 +5,7 @@
  * `invalid` note, not a missing rate.
  */
 import { describe, expect, it } from 'vitest';
-import { gstBps, unratedPercents, unratedText } from '#lib/features/imports/gst-rates.ts';
+import { gstBps, ratesBps, unratedPercents, unratedText } from '#lib/features/imports/gst-rates.ts';
 
 describe('gstBps (Go: bulkimport.ParseRupees)', () => {
 	it('reads a percent to two places as basis points', () => {
@@ -43,10 +43,18 @@ describe('unratedPercents', () => {
 describe('unratedText', () => {
 	it('names the percentages and says what becomes of those medicines', () => {
 		expect(unratedText(['12'])).toBe(
-			'GST 12%: your company has no active rate, so these medicines land incomplete.'
+			'GST 12%: no active rate, so these medicines land incomplete.'
 		);
 		expect(unratedText(['12', '28'])).toBe(
-			'GST 12% and 28%: your company has no active rate, so these medicines land incomplete.'
+			'GST 12% and 28%: no active rate, so these medicines land incomplete.'
+		);
+	});
+});
+
+describe('ratesBps', () => {
+	it("the company's rates as the basis points a percent is checked against", () => {
+		expect(ratesBps([{ rate_bps: 500 }, { rate_bps: 1800 }, { rate_bps: 500 }])).toEqual(
+			new Set([500, 1800])
 		);
 	});
 });

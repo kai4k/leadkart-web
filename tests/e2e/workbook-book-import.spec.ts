@@ -7,6 +7,7 @@ import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
+import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
 import { fake } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 
@@ -207,6 +208,36 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		);
 		await expect(page.getByTestId('import-unrated-gst')).toContainText('GST 12%:');
 		expect(await bulkCalls()).toEqual([]);
+	});
+
+	test("while the company's GST rates are still being set up, Review shows the sheets and holds Import until a Refresh finds them", async ({
+		page
+	}) => {
+		// Go has not seeded the new company's rates yet: version 0, none
+		await openImport(page, [...CATALOG_LOOKUPS, gstRatesSettingUp()]);
+		await upload(
+			page,
+			workbook({
+				Products: [
+					['Source key', 'Name', 'GST %'],
+					['P1', 'Paracetamol 500', '5'],
+					['P2', 'Cefixime 200', '18']
+				]
+			})
+		);
+		const settingUp = page.getByTestId('import-gst-setting-up');
+		await expect(settingUp).toContainText(
+			"Your company's GST rates are still being set up. Try again in a moment."
+		);
+		await expect(sheetRow(page, 'Products')).toBeVisible();
+		const importButton = page.getByRole('button', { name: 'Import', exact: true });
+		await expect(importButton).toBeDisabled();
+		expect(await bulkCalls()).toEqual([]);
+
+		await registerMocks([gstRatesSeeded()]);
+		await settingUp.getByRole('button', { name: 'Refresh' }).click();
+		await expect(settingUp).toBeHidden();
+		await expect(importButton).toBeEnabled();
 	});
 
 	test('a workbook that is not version 1 is refused, and nothing is sent', async ({ page }) => {

@@ -414,6 +414,7 @@
 			"tenantSettings": "Tenant Settings",
 			"tenantRules": "Business rules",
 			"tenantBankAccounts": "Bank accounts",
+			"tenantGstRates": "GST rates",
 			"companyImport": "Import a workbook",
 			"team": "Team",
 			"teamImport": "Import team",
@@ -663,6 +664,7 @@
 			"exceedsOutstanding": "That is more than the bill still owes.",
 			"dateInFuture": "That date can't be after today.",
 			"notAGstSlab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",
+			"duplicate": "This is already listed.",
 			"missingField": "A record this needs is missing a field: fill it first.",
 			"stateCodeInvalid": "Pick the state from the list.",
 			"creditNoteExceedsLine": "That is more than the line still stands for. Lower the value credited.",
@@ -1202,6 +1204,7 @@
 				"contact": "Contact",
 				"rules": "Business rules",
 				"bankAccounts": "Bank accounts",
+				"gstRates": "GST rates",
 				"security": "Security",
 				"preferences": "Preferences",
 				"activity": "Activity"

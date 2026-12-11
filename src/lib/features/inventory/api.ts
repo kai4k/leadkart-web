@@ -17,7 +17,6 @@ import {
 import {
 	fefoBatchesResponseSchema,
 	listBatchesResponseSchema,
-	listGstRatesResponseSchema,
 	listMovementsResponseSchema,
 	listProductMovementsResponseSchema,
 	listProductsResponseSchema,
@@ -29,7 +28,6 @@ import {
 	type Batch,
 	type CreateProductBody,
 	type FillBatchBody,
-	type GstRate,
 	type ListProductsParams,
 	type LogMovementBody,
 	type Movement,
@@ -192,18 +190,6 @@ export async function listCategories(signal?: AbortSignal): Promise<string[]> {
 		signal
 	});
 	return out.items.map((c) => c.category);
-}
-
-/**
- * The company's own GST rates (active ones): what a product's rate is picked from. Go has no category-to-rate
- * defaults and no product types; a product takes the picked entry's `id` as `gst_rate_id`.
- */
-export async function listGstRates(signal?: AbortSignal): Promise<GstRate[]> {
-	const out = await api.get('/v1/company/gst-rates', listGstRatesResponseSchema, {
-		query: { active: true },
-		signal
-	});
-	return out.items;
 }
 
 /** The company's drug schedule classes (active) and whether the product form records one (`mode`). */

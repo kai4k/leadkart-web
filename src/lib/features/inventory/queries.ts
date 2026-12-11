@@ -4,7 +4,8 @@
  * Every read of one product lives under `keys.product(id)` (its detail, batches, FEFO order and ledger), so a write
  * that changes its stock invalidates that one prefix, and the lists that show its totals. A product write answers
  * the product (200) or nothing (204): `createResourceMutation` writes the answer into the detail (the response IS the
- * refetch) and re-reads it on a 204. Reference data (categories, GST rates, schedule classes) changes rarely.
+ * refetch) and re-reads it on a 204. Reference data (categories, schedule classes) changes rarely; the GST rates
+ * are Company settings' own (`activeGstRatesQuery`).
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
@@ -38,11 +39,10 @@ const keys = {
 	batchLedger: (batchId: string) => [...sharedKeys.batchLedgers(), batchId] as const,
 	search: (q: string) => [...root, 'product-search', q] as const,
 	categories: () => [...root, 'categories'] as const,
-	gstRates: () => [...root, 'gst-rates'] as const,
 	scheduleClasses: () => [...root, 'schedule-classes'] as const
 };
 
-/** Categories, GST rates and schedule classes: read by a form and a filter, changed in settings. */
+/** Categories and schedule classes: read by a form and a filter, changed in settings. */
 const REFERENCE_STALE_MS = 10 * 60 * 1000;
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -148,8 +148,6 @@ const reference = <T>(
 
 export const categoriesQuery = (enabled: () => boolean = () => true) =>
 	reference(keys.categories(), api.listCategories, enabled);
-export const gstRatesQuery = (enabled: () => boolean = () => true) =>
-	reference(keys.gstRates(), api.listGstRates, enabled);
 export const scheduleClassesQuery = (enabled: () => boolean = () => true) =>
 	reference(keys.scheduleClasses(), api.listScheduleClasses, enabled);
 

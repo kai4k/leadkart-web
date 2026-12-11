@@ -248,9 +248,10 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
 				// Go's C5-2: platform.tenants.view carries company_settings.read (read, never write), so the business
-				// rules and the bank accounts open too
+				// rules, the bank accounts and the GST rates open too
 				'/settings/tenant/rules',
 				'/settings/tenant/bank-accounts',
+				'/settings/tenant/gst-rates',
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
 				// Go (workbook importer Task 12): platform.tenants.view carries home.data_completeness.view, so "Complete

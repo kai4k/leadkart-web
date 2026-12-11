@@ -41,6 +41,10 @@ const CODE_KEYS: Record<string, string> = {
 	// outside the slabs (`errors.rate_bps`)
 	date_in_future: 'form.errors.dateInFuture',
 	not_a_gst_slab: 'form.errors.notAGstSlab',
+	// a company GST rate: confirmed on a day still to come (`errors.confirmed_on`), and the same slab under a name the
+	// list already has, any case (`errors.label`)
+	in_future: 'form.errors.dateInFuture',
+	duplicate: 'form.errors.duplicate',
 	// a line or a customer whose record misses a field the action needs (a product without an HSN, a customer without a
 	// state): the form names the record and the field above the fields (`MissingFieldError.missing`)
 	missing_field: 'form.errors.missingField',

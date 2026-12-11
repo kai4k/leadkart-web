@@ -29,7 +29,10 @@ vi.mock('#lib/features/imports/workbook/api.ts', async (importOriginal) => ({
 }));
 vi.mock('#lib/utils/save-file.ts', () => ({ saveFile: vi.fn() }));
 // Review's GST tray reads the company's rates: none here (the tray's own test covers it)
-vi.mock('#lib/features/inventory/index.ts', () => ({ gstRatesQuery: () => ({ data: undefined }) }));
+vi.mock('#lib/features/company-settings/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	activeGstRatesQuery: () => ({ data: undefined, isPending: false, isFetching: false })
+}));
 
 import { BookImport } from '#lib/features/imports/book-app.ts';
 import type { RawBook } from '#lib/features/imports/book/raw.ts';

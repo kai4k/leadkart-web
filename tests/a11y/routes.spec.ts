@@ -8,6 +8,7 @@ import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { gstRatesList } from '../e2e/helpers/gst-rate-fixtures';
 import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
@@ -37,6 +38,7 @@ import {
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
 	fakeDepositSlip,
+	fakeGstRate,
 	fakeInboxRow,
 	fakeInvoice,
 	fakeLead,
@@ -1377,6 +1379,32 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/bank-accounts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company GST rates', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'identity.tenants.view',
+					'company_settings.read',
+					'company_settings.tax.manage'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				gstRatesList([
+					fakeGstRate({ rate_bps: 1800, label: 'GST 18%', active: true }),
+					fakeGstRate({ rate_bps: 500, label: 'GST 5%', active: false })
+				])
+			]);
+			await page.goto('/settings/tenant/gst-rates');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

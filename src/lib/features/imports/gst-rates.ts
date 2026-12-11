@@ -36,4 +36,8 @@ const and = new Intl.ListFormat('en', { style: 'long', type: 'conjunction' });
 
 /** What the warning says: the percentages, and what becomes of their medicines. */
 export const unratedText = (percents: readonly string[]): string =>
-	`GST ${and.format(percents.map((p) => `${p}%`))}: your company has no active rate, so these medicines land incomplete.`;
+	`GST ${and.format(percents.map((p) => `${p}%`))}: no active rate, so these medicines land incomplete.`;
+
+/** The rates of `rates`, in basis points: what `unratedPercents` checks a percent against. */
+export const ratesBps = (rates: readonly { rate_bps: number }[]): ReadonlySet<number> =>
+	new Set(rates.map((rate) => rate.rate_bps));

@@ -1,5 +1,6 @@
 /**
- * Gateway for the company commerce policy (`/v1/company/commerce-settings`, ADR 0070). Types and Zod come
+ * Gateway for the company commerce policy (`/v1/company/commerce-settings`, ADR 0070), its bank accounts and its GST
+ * rates. Types and Zod come
  * from the generated contract. HTTP shape and parse only: no business logic, no state.
  *
  * Inside a company an operator reads through the scope header the BFF adds (the same call); Go refuses
@@ -10,10 +11,16 @@ import { seg } from '#lib/utils/path-segment.ts';
 import {
 	bankAccountSchema,
 	companySettingsSchema,
+	gstRateChangedSchema,
 	listBankAccountsSchema,
+	listGstRatesSchema,
 	type BankAccount,
 	type BankAccountBody,
 	type CompanySettings,
+	type GstRateBody,
+	type GstRateChanged,
+	type GstRateList,
+	type GstRatePatch,
 	type PatchCompanySettings
 } from './schemas';
 
@@ -61,4 +68,34 @@ export const setBankAccountActive = (id: string, active: boolean): Promise<BankA
 		`${BANK_PATH}/${seg(id)}/${active ? 'activations' : 'deactivations'}`,
 		{},
 		bankAccountSchema
+	);
+
+// ── GST rates (`company_settings.read`, `inventory.catalog.read` or `.manage` to read; `company_settings.tax.manage` to write) ──
+
+const GST_PATH = '/v1/company/gst-rates';
+
+/** The company's own list, in rate order, with the policy version it was read at; `active` keeps the active rates only. */
+export function listGstRates(
+	filter: { active?: boolean } = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<GstRateList> {
+	const query = filter.active ? { active: true } : undefined;
+	return api.get(GST_PATH, listGstRatesSchema, { query, signal, via });
+}
+
+/** Adds a slab the company confirmed by name (`reason` required). Answers the rate and the version the policy moved to. */
+export const addGstRate = (body: GstRateBody): Promise<GstRateChanged | CreatedId | null> =>
+	api.createResource(GST_PATH, body, gstRateChangedSchema);
+
+/** A rate is never deleted: products and documents refer to it, so it is deactivated (and reactivated) with a reason. */
+export const setGstRateActive = (
+	id: string,
+	active: boolean,
+	reason: string
+): Promise<GstRateChanged | null> =>
+	api.patchResource(
+		`${GST_PATH}/${seg(id)}`,
+		{ active, reason } satisfies GstRatePatch,
+		gstRateChangedSchema
 	);

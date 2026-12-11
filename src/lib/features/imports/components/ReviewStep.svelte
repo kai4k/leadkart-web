@@ -5,7 +5,8 @@
 	 * Approve commits the ready rows (a per-row kind's rows to fix too: Go holds them in the app's Import inbox, as the
 	 * footer says beside it), and waits while a check runs (its verdicts may still change what is ready). Every row is
 	 * one line: its result cell holds the status and one sentence, and what Go noted of a value marks that value's cell.
-	 * Beside the summary, the GST % values the rows use that the company has no active rate for (`UnratedGstTray`).
+	 * Beside the summary, the GST % values the rows use that the company has no active rate for (`GstRatesTray`); while
+	 * the company's GST rates are still being set up, the tray says so and Approve waits for them (the dry run still shows).
 	 * The table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and on
 	 * a phone the page scrolls and the table keeps its own height).
 	 */
@@ -19,7 +20,8 @@
 	import type { Checker } from '../checker.svelte.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
-	import UnratedGstTray from './UnratedGstTray.svelte';
+	import GstRatesTray from './GstRatesTray.svelte';
+	import { createGstCheck } from '../gst-check.svelte.ts';
 	import {
 		draftGstValues,
 		inReviewFilter,
@@ -57,9 +59,16 @@
 	const checking = $derived(checker.busy && progress.done < progress.total);
 	const toSend = $derived(draft.counts.toSend);
 	const gstValues = $derived(draftGstValues(draft));
+	const gst = createGstCheck(() => gstValues);
 	// a per-row kind sends its rows to fix too: Go holds them in the Import inbox
 	const toInbox = $derived(Boolean(draft.kind.perRow) && draft.counts.fix > 0);
-	const inboxId = $props.id();
+	const uid = $props.id();
+	const inboxId = `${uid}-inbox`;
+	const gstId = `${uid}-gst`;
+	// what Approve's state is explained by: where rows to fix go, and why it waits
+	const approveNotes = $derived(
+		[toInbox ? inboxId : '', gst.settingUp ? gstId : ''].filter(Boolean).join(' ') || undefined
+	);
 
 	const result: DataTableColumn<ReviewRow> = {
 		id: 'result',
@@ -153,7 +162,7 @@
 		<!-- said once a check settles, not at every batch of verdicts (a 20,000-row file lands in 40) -->
 		<p class="sr-only" aria-live="polite">{checker.busy ? '' : reviewSummary(draft.counts)}</p>
 		<!-- between the summary and the chips on a wide screen; its own line when narrow -->
-		<UnratedGstTray values={gstValues} class="w-auto min-w-0 flex-1 basis-80" />
+		<GstRatesTray check={gst} id={gstId} class="w-auto min-w-0 flex-1 basis-80" />
 		<StatusChips
 			label="Show rows"
 			options={[
@@ -209,8 +218,8 @@
 			<Button variant="secondary" onclick={draft.back}>Back</Button>
 		{/if}
 		<Button
-			disabled={checker.busy || toSend === 0}
-			aria-describedby={toInbox ? inboxId : undefined}
+			disabled={checker.busy || toSend === 0 || gst.held}
+			aria-describedby={approveNotes}
 			onclick={onApprove}
 		>
 			Approve {formatCount(toSend)}
