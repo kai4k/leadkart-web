@@ -63,38 +63,16 @@
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
-	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { P } from '#lib/features/auth/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
+	import { catalogueCaps } from './catalogue-caps.ts';
 
 	let search = $state('');
 	let status = $state<string | null>('open');
 	let page = $state(2);
 	let pillValue = $state('pending');
 	// a viewer who may import suppliers and the team, so ImportAction shows (it guards itself)
-	const catalogueCaps: Capabilities = {
-		person_id: 'fixture',
-		membership_id: 'fixture',
-		tenant_id: 'fixture',
-		tenant_slug: 'fixture',
-		is_platform: false,
-		is_super_user: false,
-		permissions: [],
-		effective_permissions: [P.purchaseSuppliersImport, P.identityUsersImport],
-		roles: [],
-		rank: 1,
-		tier: 'owner',
-		companies: [],
-		must_change_password: false,
-		password_policy: {
-			min_length: 8,
-			max_length: 1024,
-			requires_uppercase: true,
-			requires_lowercase: true,
-			requires_digit: true,
-			requires_symbol: true
-		}
-	};
+	const importerCaps = catalogueCaps([P.purchaseSuppliersImport, P.identityUsersImport]);
 	// a row of views too long for its box: the scroll cue
 	const cueDemo = createOverflowScroll();
 	const cueRowId = $props.id();
@@ -473,13 +451,13 @@
 	<div class="flex flex-wrap gap-2">
 		<ImportAction
 			route={NAV_ROUTES.purchaseImport}
-			caps={catalogueCaps}
+			caps={importerCaps}
 			inTenantContext={false}
 			href={resolve('/(app)/purchase/import/suppliers')}
 		/>
 		<ImportAction
 			route={NAV_ROUTES.teamImport}
-			caps={catalogueCaps}
+			caps={importerCaps}
 			inTenantContext={false}
 			label="Import team"
 			href={resolve('/(app)/settings/users/import')}

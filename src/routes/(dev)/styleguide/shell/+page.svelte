@@ -32,7 +32,8 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import { APPS, type AppKey } from '#lib/config/nav.ts';
-	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
+	import { P } from '#lib/features/auth/index.ts';
+	import { catalogueCaps } from '../catalogue-caps.ts';
 	import { createBulkSelection } from '#lib/hooks/index.ts';
 	import Dock from '#lib/layouts/Dock.svelte';
 	import TabBar from '#lib/layouts/TabBar.svelte';
@@ -49,29 +50,7 @@
 	setShellContext(createShellContext());
 	setShellBottomSlot(createShellBottomSlot());
 	// a viewer who may create one thing (New role), so the tab bar has its centre New
-	const CAN_CREATE: Capabilities = {
-		person_id: 'fixture',
-		membership_id: 'fixture',
-		tenant_id: 'fixture',
-		tenant_slug: 'fixture',
-		is_platform: true,
-		is_super_user: false,
-		permissions: [],
-		effective_permissions: ['platform.roles.manage'],
-		roles: [],
-		rank: 1,
-		tier: 'owner',
-		companies: [],
-		must_change_password: false,
-		password_policy: {
-			min_length: 8,
-			max_length: 1024,
-			requires_uppercase: true,
-			requires_lowercase: true,
-			requires_digit: true,
-			requires_symbol: true
-		}
-	};
+	const CAN_CREATE = catalogueCaps([P.platformRolesManage], { isPlatform: true });
 	// three rows to tick: the bulk bar takes the tab bar's place on a phone
 	const ROWS = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
 	const selection = createBulkSelection<{ id: string }>();
