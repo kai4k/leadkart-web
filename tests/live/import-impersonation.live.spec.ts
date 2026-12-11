@@ -23,7 +23,8 @@ import { inOwnContext } from './session.ts';
  * Task 5: the workbook import permissions have no platform equivalent, so staff import only as the impersonated
  * company, and Go records the import as support's: leadkart-go internal/identity/ports/authn/import_actor.go:16-27,
  * bulkimport.Actor.OperatorPersonID). The file's own staff person may find a company and impersonate it, nothing
- * else. The session is always ended. Serial: one test.
+ * else. The session is always ended. Serial: starting the session is its own test, so a regression there fails on its
+ * own and never reads as the import's.
  */
 signedInAsOwnPerson(import.meta.filename);
 test.describe.configure({ mode: 'serial' });
@@ -57,6 +58,20 @@ async function endImpersonation(page: Page): Promise<void> {
 	await expect(shown).toBeHidden();
 }
 
+test('support starts an impersonation session of the company, and the banner says so', async ({
+	page,
+	diag
+}) => {
+	try {
+		await impersonate(page);
+	} finally {
+		await endImpersonation(page);
+	}
+	expectClean(diag);
+});
+
+// Needs the BFF to keep the impersonation session's tokens (owner, 2026-12-11: fixed in its own lane); until then the
+// operator's own token reaches Go and this fails at the page's heading.
 test('support imports a workbook from Settings → Import a workbook, and the log says it was support', async ({
 	page,
 	diag
