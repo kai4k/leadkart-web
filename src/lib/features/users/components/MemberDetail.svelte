@@ -46,6 +46,7 @@
 		userDetailQuery
 	} from '../queries';
 	import type { Activation } from '../activation.svelte.ts';
+	import type * as Surfaces from '../activation-surfaces';
 	import { useActivationLeaveGuard } from '../activation-guard.svelte.ts';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
@@ -68,9 +69,6 @@
 	import TransferReportsDialog from './TransferReportsDialog.svelte';
 
 	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
-	// the activation and its one-time result come in one lazy chunk, fetched on the first Activate
-	const loadActivationResultDialog = () =>
-		import('../activation-surfaces').then((m) => ({ default: m.ActivationResultDialog }));
 
 	type Props = {
 		id: string;
@@ -105,11 +103,17 @@
 	// the chunk's promise is kept before anything is awaited, so a second click while it loads waits on the same one
 	// activation (whose run refuses a second start) instead of making its own (review I-2)
 	let pending = $state.raw<Promise<Activation> | null>(null);
+	// the activation and its one-time result come in one lazy chunk, fetched on the first Activate: the result dialog is
+	// drawn from the very chunk that made the activation, so it cannot fail to arrive once the password exists
+	let surfaces = $state.raw<typeof Surfaces | null>(null);
 	// the pane's heading: where focus goes when the result closes (the member is active by then, Activate is gone)
 	let paneHeading = $state<HTMLElement | null>(null);
 	async function activate() {
 		pending ??= import('../activation-surfaces').then(
-			(m) => m.createActivation(activateMutation),
+			(m) => {
+				surfaces = m;
+				return m.createActivation(activateMutation);
+			},
 			(err: unknown) => {
 				// a chunk that failed to load is asked for again on the next click, never left busy
 				pending = null;
@@ -451,6 +455,7 @@
 		<LazyComponent
 			load={loadResetPasswordDialog}
 			when={reactivating}
+			onerror={() => (reactivating = false)}
 			props={{
 				open: reactivating,
 				onOpenChange: (o: boolean) => (reactivating = o),
@@ -460,20 +465,17 @@
 				mutation: reactivate
 			}}
 		/>
-		{#if activation}
-			<LazyComponent
-				load={loadActivationResultDialog}
-				when={activation.done}
-				props={{
-					activation,
-					nameOf: () => displayName(member),
-					onCloseAutoFocus: focusOnClose(() => [paneHeading])
-				}}
+		{#if activation && surfaces}
+			<surfaces.ActivationResultDialog
+				{activation}
+				nameOf={() => displayName(member)}
+				onCloseAutoFocus={focusOnClose(() => [paneHeading])}
 			/>
 		{/if}
 		<LazyComponent
 			load={loadSwitchOffDialog}
 			when={switchingOff}
+			onerror={() => (switchingOff = false)}
 			props={{
 				open: switchingOff,
 				onOpenChange: (o: boolean) => (switchingOff = o),

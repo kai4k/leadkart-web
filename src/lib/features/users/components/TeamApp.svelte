@@ -303,6 +303,7 @@
 <LazyComponent
 	load={loadActivateMembersSheet}
 	when={activating}
+	onerror={() => (activating = false)}
 	props={{
 		open: activating,
 		onOpenChange: (o: boolean) => (activating = o),

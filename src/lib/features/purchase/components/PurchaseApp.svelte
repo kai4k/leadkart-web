@@ -233,6 +233,7 @@
 	<LazyComponent
 		load={view.create.Sheet}
 		when={creating}
+		onerror={() => setCreating(false)}
 		props={{ open: creating, onOpenChange: setCreating, onCreated: created }}
 	/>
 {/if}

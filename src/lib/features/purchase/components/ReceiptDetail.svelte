@@ -108,6 +108,7 @@
 		<LazyComponent
 			load={() => import('./BillFormSheet.svelte')}
 			when={bill.open}
+			onerror={() => (bill.open = false)}
 			props={{ open: bill.open, onOpenChange: bill.onOpenChange, receipt: g }}
 		/>
 	{/snippet}
