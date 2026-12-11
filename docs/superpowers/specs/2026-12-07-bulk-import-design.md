@@ -152,7 +152,7 @@ What shipped differs from the flow above in where things live; the rules below a
 - **The whole workbook.** `/settings/import` (Settings, "Import a workbook") lands a v1 workbook as the CLI does
   (`cmd/import-workbook`): every sheet's dry run in link order, then every commit. A sheet that fails stops only the
   sheets that name its keys. The result workbook is the CLI's, except that its Reasons column reads as the web's
-  sentences.
+  sentences; like the CLI's, it still names the record a reason points at and a code the web has no words for.
 - **Dry runs and commits.** A dry run writes nothing, so both importers call the kind's gateway directly; every commit
   is a resource mutation (`createResourceMutation`).
 - **Reasons.** One table, `imports/reasons.ts`, words Go's row reasons (`required`, `waiting_for`, …) for the

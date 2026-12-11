@@ -59,6 +59,9 @@ const REASON_COPY: Readonly<Record<string, (label: string) => string>> = {
 /** A code no table knows (a kind's own, a new one). */
 const UNKNOWN_REASON = 'This row cannot be imported.';
 
+/** Whether the importer has words for a reason code (a code it does not know reads as `UNKNOWN_REASON`). */
+export const hasReasonCopy = (code: string): boolean => own(REASON_COPY, code) !== undefined;
+
 /** One reason code of the field labelled `label`, as a sentence. */
 export const reasonCopy = (code: string, label: string): string =>
 	own(REASON_COPY, code)?.(label) ?? UNKNOWN_REASON;
