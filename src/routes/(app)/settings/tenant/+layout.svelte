@@ -2,6 +2,7 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
@@ -24,7 +25,6 @@
 
 	const tenantData = $derived(data.tenant);
 	const badge = $derived(tenantStatus(tenantData.status));
-	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
 
 	const tabs = $derived([
 		{ href: resolve('/(app)/settings/tenant/profile'), label: $_('pages.tenant.tabs.profile') },
@@ -73,7 +73,7 @@
 	{/snippet}
 	{#if tenantData.missing_fields.length > 0}
 		<LazyComponent
-			load={loadGaps}
+			load={loadMissingFieldsTray}
 			props={{
 				kind: 'company',
 				gaps: tenantData.missing_fields,

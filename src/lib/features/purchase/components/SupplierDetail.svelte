@@ -5,6 +5,7 @@
 	 * supplier cannot be put on a new order but keeps its history.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import {
@@ -37,9 +38,6 @@
 	const pay = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseSuppliersManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
-
-	// what an import left out (a licence its kind needs): the shared tray, fetched only when a gap is there
-	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
 
 	function facts(s: Supplier): DescriptionItem[] {
 		return [
@@ -94,7 +92,11 @@
 			{/if}
 
 			{#if s.missing_fields.length > 0}
-				<LazyComponent load={loadGaps} props={{ kind: 'supplier', gaps: s.missing_fields }} />
+				<!-- what an import left out (a licence its kind needs), fetched only when a gap is there -->
+				<LazyComponent
+					load={loadMissingFieldsTray}
+					props={{ kind: 'supplier', gaps: s.missing_fields }}
+				/>
 			{/if}
 			<DescriptionList items={facts(s)} />
 
