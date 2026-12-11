@@ -25,8 +25,9 @@
 	 * never scrolls away. It is no taller than `--app-frame-pane-block` (theme/layouts.css): the screen in sight less
 	 * what follows the sheet (the page's end) and, before the first scroll, less what is above the panes (measured
 	 * here), so its heading and footer are in sight at the top and at the end of the list. It sticks within the grid,
-	 * so this frame's own `footer` row is room it travels through, not room it loses (the shell fixture's
-	 * `?frame=footer`, app-frame-reflow.spec.ts). The sheet clips instead of hiding its overflow there: a clip is not
+	 * so this frame's own `footer` row should be room it travels through, not room it loses: not observed with a
+	 * footer page, as no product page passes `footer` yet (the shell fixture's `?frame=footer` cannot tell the two
+	 * apart). The sheet clips instead of hiding its overflow there: a clip is not
 	 * a scroll container, so the pane sticks to the screen, not the sheet. Both rules are theme/layouts.css's, under its
 	 * one `@variant short` (a `short:` utility per declaration would repeat the condition for each).
 	 */
