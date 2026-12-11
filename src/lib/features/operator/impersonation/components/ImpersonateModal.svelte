@@ -3,13 +3,7 @@
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { auditReasonField } from '#lib/api/request-schema.ts';
 	import { FormDialog, NumberInput, TextareaField } from '#lib/components/form/index.ts';
-	import { _ } from 'svelte-i18n';
-	import {
-		AlreadyImpersonatingError,
-		impersonation,
-		ImpersonationRefusedError,
-		StartOutcomeUnknownError
-	} from '../stores/impersonation.svelte';
+	import { startImpersonationMutation } from '../queries';
 	// Type-only; deliberately bypasses the tenants barrel to avoid a cycle
 	// (tenants barrel -> CompaniesApp -> impersonation -> ImpersonateModal -> tenants).
 	import type { TenantDto } from '../../tenants/types';
@@ -23,35 +17,17 @@
 		duration_minutes: z.number().int().min(1).max(240)
 	});
 
+	// Opens the session, then the page follows the BFF to the company (its Home); a refusal is shown in the form.
+	const start = startImpersonationMutation();
+
 	async function onSubmit(values: z.output<typeof impersonateFormSchema>) {
 		// Opened only with a tenant; a missing one is a no-op, never a request without a target.
 		if (!tenant) return;
-		let result;
-		try {
-			result = await impersonation.start(
-				{
-					target_tenant_id: tenant.id,
-					reason: values.reason,
-					duration_minutes: values.duration_minutes
-				},
-				tenant.display_name
-			);
-		} catch (err) {
-			if (!(err instanceof StartOutcomeUnknownError)) throw err;
-			// no answer in time: the store keeps looking; the dialog stays (busy) and then closes as success, or says it did not start
-			const answer = await impersonation.resolveUnknownStart();
-			if (answer === 'started') return;
-			// "did not start" is said only after a read that answered; with none, nothing is known and the banner says so
-			throw new ImpersonationRefusedError(
-				$_(
-					answer === 'unknown'
-						? 'shell.impersonation.outcomeUnknown'
-						: 'shell.impersonation.notStarted'
-				)
-			);
-		}
-		// the server already lists a session for this person (the banner shows it): nothing was posted
-		if (result.kind === 'already') throw new AlreadyImpersonatingError();
+		await start.mutateAsync({
+			target_tenant_id: tenant.id,
+			reason: values.reason,
+			duration_minutes: values.duration_minutes
+		});
 	}
 </script>
 
@@ -68,10 +44,6 @@
 	formId="impersonate-form"
 >
 	{#snippet fields(form)}
-		<!-- the store may keep looking after this dialog was told "not started"; the notice is for the wait -->
-		{#if impersonation.checking && form.isSubmitting}
-			<Alert variant="info">{$_('shell.impersonation.startUnknown')}</Alert>
-		{/if}
 		<Alert variant="warning">
 			Every action is auditable to you, with the reason below. End the session as soon as your task
 			is complete.

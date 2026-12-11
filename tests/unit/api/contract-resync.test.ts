@@ -89,7 +89,8 @@ describe('row 54: the company name comes from the server', () => {
 		const parsed = createImpersonationSessionResponseSchema.parse({
 			session_id: '00000000-0000-4000-8000-000000000002',
 			tenant_display_name: 'Acme Pharma',
-			expires_at_utc: '2026-05-18T10:30:00Z'
+			expires_at_utc: '2026-05-18T10:30:00Z',
+			scope_context: 'context'
 		});
 		expect(parsed.tenant_display_name).toBe('Acme Pharma');
 	});

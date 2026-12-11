@@ -8,7 +8,6 @@ import type { z } from 'zod';
 import type {
 	createImpersonationSessionRequestSchema,
 	createImpersonationSessionResponseSchema,
-	impersonationSessionDtoSchema,
 	listImpersonationSessionsResponseSchema
 } from './schemas';
 
@@ -18,7 +17,6 @@ export type CreateImpersonationSessionRequest = z.output<
 export type CreateImpersonationSessionResponse = z.output<
 	typeof createImpersonationSessionResponseSchema
 >;
-export type ImpersonationSessionDto = z.output<typeof impersonationSessionDtoSchema>;
 export type ListImpersonationSessionsResponse = z.output<
 	typeof listImpersonationSessionsResponseSchema
 >;

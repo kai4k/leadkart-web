@@ -104,7 +104,7 @@ export type ScopeReading =
 /**
  * Two uses of the one secret, each with its own label so a value minted for one is never valid for
  * the other: the cookie's signature covers `scope-cookie:<payload>`, the fingerprint (which page
- * scripts can read) is the MAC of `scope-context:<person>:<tenant|none>`.
+ * scripts can read) is the MAC of `scope-context:<person>:<tenant|none>[:impersonation:<session>]`.
  */
 function mac(labelled: string): string {
 	return createHmac('sha256', config.SCOPE_COOKIE_SECRET).update(labelled).digest('base64url');

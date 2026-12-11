@@ -50,7 +50,7 @@ Browser  ↔  SvelteKit Node BFF  ↔  Go API
 
 ---
 
-## Four Cookies the BFF Issues
+## Cookies the BFF Issues
 
 | Cookie                                             | httpOnly | Secure                      | SameSite | Path            | MaxAge                | Contents                                                                      |
 | -------------------------------------------------- | -------- | --------------------------- | -------- | --------------- | --------------------- | ----------------------------------------------------------------------------- |
@@ -58,6 +58,7 @@ Browser  ↔  SvelteKit Node BFF  ↔  Go API
 | `lk_refresh`                                       | yes      | yes in prod, no in dev/test | Strict   | `/auth/refresh` | 2 592 000 s (30 days) | Refresh token                                                                 |
 | `lk_csrf`                                          | **no**   | yes in prod, no in dev/test | Strict   | `/`             | 900 s                 | CSRF double-submit token (32-byte base64url)                                  |
 | `lk_op_tenant`                                     | yes      | yes in prod, no in dev/test | Strict   | `/`             | 28 800 s (8 h)        | `{ id, slug, display_name }` of operator's active tenant scope (JSON-encoded) |
+| `__Host-lk_imp` (prod) / `lk_imp` (dev/test)       | yes      | yes in prod, no in dev/test | Strict   | `/`             | the session (≤ 4 h)   | Impersonation session's scoped access JWT (addendum 2026-12-11)               |
 
 ### Why the access-cookie name flips between prod and dev/test
 
@@ -446,3 +447,64 @@ Two edges are accepted (security review 2026-12-10):
   capabilities, because the layout read them for the same request. When the renewal happens inside the read
   itself, the page keeps the layout's slightly older permissions until the next renewal or navigation. This affects
   only what the person sees: Go enforces every call.
+
+## Addendum (2026-12-11): the impersonation session's token (`lk_imp`)
+
+Owner-approved 2026-12-11. Go's `POST /v1/platform/impersonation/sessions` answers the session's own scoped access
+token (`aud leadkart-impersonation`, `sub` the operator, `act {sub, session_id, reason}`, `tenant.admin` in the
+company, a synthetic membership). There is no refresh token: the token lives as long as the session (at most 240 min).
+Before this the BFF scrubbed the token and kept acting with the operator's own, so an operator who "impersonated" a
+company never acted as it. Now the BFF holds it.
+
+**The cookie.** `__Host-lk_imp` (prod) / `lk_imp` (dev, test): httpOnly, `Secure` in prod, `SameSite=Strict`,
+`Path=/`, `Max-Age` = the earlier of the session's and the token's expiry (capped at 240 min). The create answer is
+held only when it parses, its token's `act.sub` is the signed-in operator and its `act.session_id` is the session's
+(`holdImpersonation`, `src/lib/server/impersonation.ts`); otherwise nothing is held and the proxy answers `502
+upstream_invalid`. The body the browser reads is scrubbed (`access_token`, `token_type`, ...) and carries
+`scope_context`, the new fingerprint. A cookie whose `act.sub` is not the access cookie's person is ignored
+(`readImpersonation`): a sign-in as someone else never inherits it.
+
+**Which Bearer.** One pure function decides, `bearerFor(method, path)`, with an exhaustive unit table
+(`tests/unit/server/impersonation.test.ts`). While a session is held, the proxy and the server-render `goFetch` send
+the scoped token to:
+
+- every tenant-plane route;
+- the two `/platform` reads Go opens to a session: `GET /v1/platform/marketplace/leads` and
+  `GET /v1/platform/lead-credits/balance`.
+
+They send the operator's own token to:
+
+- every other `/v1/platform/*` route, ending the session included (Go refuses `/platform/*` to the scoped token);
+- the operator's own account: `/v1/auth/change-password`, `/v1/auth/sessions[/{id}]`, `/v1/auth/me/activity`.
+
+Everything else goes out with the scoped token and Go decides, including routes Go refuses to a session
+(`/v1/auth/me/preferences`, permission-request and email-change decisions, search, tenant register and lifecycle).
+Sending those as the operator would act in the operator's home company on ids read from the impersonated pages. The
+browser cannot choose: no header or field picks the token. The scoped token never travels with `X-Tenant-Id` or
+`X-Tenant-Scope-Reason`, and it is never refreshed.
+
+**Exclusive with operator scope.** Holding a session clears `lk_op_tenant`; entering a scope (`POST
+/api/operator/scope`) clears `lk_imp`. The scope fingerprint gains `:impersonation:<session id>`
+(`scopeFingerprint`), so a page loaded in another context is refused (`409 scope_changed`) and follows
+(`changeScopeContext`; other tabs hard-reset over the BroadcastChannel).
+
+**When it is cleared.**
+
+- A 2xx `DELETE /v1/platform/impersonation/sessions/{held id}`: the proxy clears the cookie and answers `200
+{scope_context}` instead of Go's `204`, so the page follows the context change.
+- A Go `401` to the scoped token (`stale_token`: the session ended elsewhere or expired). The proxy clears the cookie
+  and answers `409 scope_changed`, with no refresh and no replay: the page resets and reloads as the operator. This
+  departs from the brief's "replay safe reads as the operator", because a proxy read answered as another actor would
+  land in a page labelled with the company's context. The server render (`goFetch`) does replay a safe read as the
+  operator: the page it renders is fingerprinted afterwards, as the operator. A write returns the 401.
+- Sign-out and any new session (`clearAuthCookies`, `establishSession`).
+
+**UI.** The banner reads the held session from `capabilities.impersonation` (Go answers it only to the scoped
+token): server truth, tied to the Bearer actually sent. While one is held, it reads the operator's session list
+(operator token) for the reason and expiry. End calls the DELETE, follows the new fingerprint and lands on Companies.
+
+**Accepted edges.**
+
+- Entering a scope while a session is held clears `lk_imp` but does not end the session at Go; it expires on its own
+  (at most 240 min) and is listed meanwhile. The same holds for a create answer the BFF could not hold (`502`).
+- The `stale_token` reset uses the generic "context changed" reload notice.

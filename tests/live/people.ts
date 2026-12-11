@@ -56,6 +56,11 @@ export const STAFF_ROLES = {
 	'company-settings': {
 		name: 'live-staff-company-settings',
 		permissions: ['identity.tenants.view', 'identity.tenants.update']
+	},
+	/** Open an impersonation session into a company (ADR 0045), from its Companies record: nothing else across companies. */
+	impersonation: {
+		name: 'live-staff-impersonation',
+		permissions: ['platform.tenants.view', 'platform.impersonation.manage']
 	}
 } as const satisfies Record<string, StaffRole>;
 
@@ -78,6 +83,7 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	permissions: 'roles',
 	roles: 'ownership',
 	scope: 'superadmin',
+	impersonation: 'impersonation',
 	'tenant-settings': 'company-settings',
 	'account-states': 'ownership',
 	'multi-company': 'members'

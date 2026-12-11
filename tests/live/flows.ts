@@ -69,14 +69,8 @@ export function signedOut(browser: Browser, baseURL: string): Promise<BrowserCon
  * X-Tenant-Scope-Reason, and lands on the scope's profile.
  */
 export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
-	await page.goto('/operator/tenants');
-	await hydrated(page);
 	// the company is picked in the list (page state), then "Open company" is the one entry
-	await page
-		.getByTestId('companies-list')
-		.getByRole('button')
-		.filter({ has: page.locator('[data-part="title"]').filter({ hasText: exactText(name) }) })
-		.click();
+	await pickCompany(page, name);
 	await page.getByRole('button', { name: 'Open company' }).click();
 	const reason = page.getByRole('dialog', { name: /^Enter / });
 	await reason.getByLabel(/^Reason/).selectOption({ label: 'Customer support request' });
@@ -84,6 +78,40 @@ export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
 	await reason.getByRole('button', { name: 'Enter company' }).click();
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/** Companies, with `name` open beside the list (page state: no id in the address bar). */
+async function pickCompany(page: Page, name: string): Promise<void> {
+	await page.goto('/operator/tenants');
+	await hydrated(page);
+	await page
+		.getByTestId('companies-list')
+		.getByRole('button')
+		.filter({ has: page.locator('[data-part="title"]').filter({ hasText: exactText(name) }) })
+		.click();
+}
+
+/**
+ * Companies, pick `name`, Impersonate with a reason for 15 minutes: the BFF holds the session's
+ * scoped token and the operator lands on the company's Home, under the impersonation banner.
+ */
+export async function impersonate(page: Page, name = COMPANY): Promise<void> {
+	await pickCompany(page, name);
+	await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
+	await page.getByRole('textbox', { name: /reason/i }).fill('live suite: impersonation check');
+	await page.getByLabel(/duration/i).fill('15');
+	await page.getByRole('button', { name: /start impersonation/i }).click();
+	await page.waitForURL(/\/home$/);
+	await expect(page.getByRole('region', { name: 'Impersonation session' })).toBeVisible();
+}
+
+/** End the held session from its banner: back on Companies, as the operator. */
+export async function endImpersonation(page: Page): Promise<void> {
+	await page
+		.getByRole('region', { name: 'Impersonation session' })
+		.getByRole('button', { name: 'End impersonation' })
+		.click();
+	await page.waitForURL(/\/operator\/tenants$/);
 }
 
 export async function exitCompany(page: Page): Promise<void> {
