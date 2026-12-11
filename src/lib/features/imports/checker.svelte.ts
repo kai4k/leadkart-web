@@ -1,7 +1,8 @@
 /**
  * Go's verdict on every row before anything is written: dry runs in the kind's order, in chunks (`planRequests`), one
  * request at a time (a recheck waits behind a running check). Every dry run carries a NEW command id: Go keys a chunk
- * on it, and a reused id would replay the verdicts of other values.
+ * on it, and a reused id would replay the verdicts of other values. A dry run writes nothing, so it calls the kind's
+ * gateway directly, as the whole workbook's run does (`book/book-run.svelte.ts`); only a commit is a resource mutation.
  *
  * `recheck(index)` after an edit sends the kind's recheck set (the row and the rows its verdict depends on) with every
  * row still waiting (one whose local flag cleared). Edits made while a call runs join one queued call, and an answer

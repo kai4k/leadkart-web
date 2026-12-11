@@ -36,7 +36,7 @@ import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import type { WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
-/** The run over its one mutation, as the page makes them. */
+/** The run over its landing (dry runs direct, commits one mutation), as the page makes them. */
 const createBookRun = (sheets: readonly BookSheet[], fileName: string, land: LandChunk) =>
 	createRun(sheets, fileName, createBookLanding(land));
 
@@ -144,6 +144,27 @@ describe('createBookRun', () => {
 			['customer_accounts', 'done', 2]
 		]);
 		expect(run.progress).toEqual({ done: 10, of: 10 });
+	});
+
+	it('a dry run writes nothing, so it calls the gateway directly; only a commit is a mutation', async () => {
+		const { land, calls } = goLanding();
+		const build = vi.spyOn(h.qc.getMutationCache(), 'build');
+		const run = createBookRun(
+			[sheetOf('suppliers', keys(600, 'S')), sheetOf('customer_accounts', keys(2, 'C'))],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+
+		expect(summary(calls)).toEqual([
+			'suppliers:dry:500',
+			'suppliers:dry:100:last',
+			'customer_accounts:dry:2:last',
+			'suppliers:commit:500',
+			'suppliers:commit:100:last',
+			'customer_accounts:commit:2:last'
+		]);
+		expect(build).toHaveBeenCalledTimes(3);
 	});
 
 	it('a dry run assumes the parents earlier sheets passed, and its own keys earlier chunks passed', async () => {
