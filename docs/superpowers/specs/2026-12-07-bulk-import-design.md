@@ -78,6 +78,15 @@ Leaving the page mid-import asks for confirmation (the draft lives only in this 
 
 Each app owns its import, opened from that app (Team, Leads, Stock, Purchase for suppliers, Payments for customer accounts), through one shared import wizard: one feature folder for the wizard, file reading, column and value matching, and review; each kind supplies only its field list, value sets, row shape and gateway. Routes and guards go through `nav.ts` like every other view. The parsing library loads only on import views and is budgeted as its own lazy chunk; no other app's budget grows.
 
+### The importer pages (as built)
+
+- **Per kind.** Each app's `ImportAction` (a secondary link beside its primary action) opens its kind's page: Purchase `/purchase/import/suppliers`, Stock `/inventory/import/medicines` and `/inventory/import/batches`, Payments `/payments/import/customers` and `/payments/import/open-bills`, Team `/settings/users/import`. Each runs the shared wizard (Upload → Columns → Values → Review → Done) over its kind of the v1 workbook, and lists **Past imports** (Go's import log, `PastImports`). Guards come from `nav.ts` (`IMPORT`: one import permission per app, as Go gates its bulk endpoint).
+- **The whole workbook.** Settings → **Import a workbook** (`/settings/import`, `BookImport`): one v1 upload, every sheet in link order, each through its kind's bulk endpoint. Any one import permission opens it; a sheet of a kind the person may not import is read, not imported. A failed row stops only the rows that depend on it (leadkart-go `docs/import/workbook-v1.md`).
+- **Import inboxes.** Purchase, Stock and Payments each have an **Import inbox** (`/<app>/import-inbox/[[id]]`, `ImportInbox`): the rows a workbook import held to fix, of that app's kinds, beside the app's own views. A row opens beside the list (its id is in the URL: an inbox row is a business record) and is edited, retried or dismissed; Resolved and Dismissed keep what became of the rest. Never deleted.
+- **Complete your data.** The owner's Home card and `/home/complete-your-data` (`features/completeness`): what the company's records miss after an import and what each gap blocks, each line linking to where it is filled. A record's own gaps show in its detail as `MissingFieldsTray`; a write Go refuses for a gap (422 `missing_field`) shows `MissingFieldNote`.
+- **Operators.** LeadKart staff import a company's data while **impersonating** the company's admin: under `X-Tenant-Id` Go refuses every write but the identity routes', so there is no scope page for the workbook, the per-kind pages or the inboxes. Team import alone has a scope page (`/operator/scope/members/import`, `POST /users/bulk` with the platform permissions). This replaces "staff may run an import inside a company's operator scope" below.
+- **Loading.** Every importer page is a lazy chunk (`features/imports/lazy.ts`, `users/lazy.ts`) mounted with `LazyPage`: never on an app's first load (the `imports` area of `scripts/size/areas.mjs`), and a failed load offers Try again in place.
+
 ### Go: bulk endpoints
 
 One bulk endpoint per importable kind, in the module that owns the record, so every rule stays in that module's domain:
@@ -152,9 +161,10 @@ What shipped differs from the flow above in where things live; the rules below a
 - **The whole workbook.** `/settings/import` (Settings, "Import a workbook") lands a v1 workbook as the CLI does
   (`cmd/import-workbook`): every sheet's dry run in link order, then every commit. A sheet that fails stops only the
   sheets that name its keys. The result workbook is the CLI's, except that its Reasons column reads as the web's
-  sentences.
+  sentences; like the CLI's, it still names the record a reason points at and a code the web has no words for.
 - **Dry runs and commits.** A dry run writes nothing, so both importers call the kind's gateway directly; every commit
-  is a resource mutation (`createResourceMutation`).
+  is a resource mutation (`createResourceMutation`). A dry run's failure goes to the page's session guard first
+  (`useSessionGuard`), as a mutation's does: a session that ended leaves for sign-in.
 - **Reasons.** One table, `imports/reasons.ts`, words Go's row reasons (`required`, `waiting_for`, …) for the
   per-kind Review, the whole-workbook result and the Import inboxes; a code it does not know reads "This row cannot be
   imported."

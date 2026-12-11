@@ -136,6 +136,7 @@
 		<ImportAction
 			route={NAV_ROUTES.purchaseImport}
 			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
 			href={resolve('/(app)/purchase/import/suppliers')}
 		/>
 	{/if}
@@ -234,6 +235,7 @@
 	<LazyComponent
 		load={view.create.Sheet}
 		when={creating}
+		onerror={() => setCreating(false)}
 		props={{ open: creating, onOpenChange: setCreating, onCreated: created }}
 	/>
 {/if}

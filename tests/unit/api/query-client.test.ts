@@ -1,6 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync } from 'svelte';
-import { MutationObserver, notifyManager, QueryObserver } from '@tanstack/svelte-query';
+import {
+	MutationObserver,
+	notifyManager,
+	QueryClient,
+	QueryObserver
+} from '@tanstack/svelte-query';
 import { mutationInRoot } from '../helpers/real-binding.svelte.ts';
 import { quiet } from '../helpers/wait.ts';
 
@@ -12,14 +17,16 @@ vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 vi.mock('#lib/api/client.ts', () => ({ api: { deleteJson: apiDelete } }));
 
 import {
+	AuthError,
 	ConflictError,
 	NetworkError,
 	NotFoundError,
 	RateLimitError,
 	ScopeInvalidError,
+	SESSION_EXPIRED_CODE,
 	TimeoutError
 } from '#lib/api/errors.ts';
-import { createQueryClient, renderQueryClient } from '#lib/api/query-client.ts';
+import { createQueryClient, renderQueryClient, sessionGuardOf } from '#lib/api/query-client.ts';
 import { RATE_LIMIT_RETRY_CAP_SECONDS, RATE_LIMIT_RETRY_SPACING_MS } from '#lib/api/rate-limit.ts';
 
 beforeEach(() => vi.clearAllMocks());
@@ -47,6 +54,23 @@ describe('scope guard wiring: operator already on /operator/tenants', () => {
 		});
 		unsubscribe();
 		vi.unstubAllGlobals();
+	});
+});
+
+describe('sessionGuardOf: the guard for a call that goes to Go without TanStack (an import dry run)', () => {
+	it("hands a session error to the client's own guard: an ended session leaves for sign-in", () => {
+		vi.stubGlobal('location', { pathname: '/settings/import', search: '' });
+		const client = createQueryClient();
+		const ended = new AuthError(401);
+		ended.code = SESSION_EXPIRED_CODE;
+		expect(sessionGuardOf(client)(ended)).toBe(true);
+		expect(goto).toHaveBeenCalledWith(`/signin?next=${encodeURIComponent('/settings/import')}`);
+		expect(sessionGuardOf(client)(new NetworkError(new TypeError('x')))).toBe(false);
+		vi.unstubAllGlobals();
+	});
+
+	it('a client this module did not make has no guard: nothing is handled', () => {
+		expect(sessionGuardOf(new QueryClient())(new AuthError(401))).toBe(false);
 	});
 });
 

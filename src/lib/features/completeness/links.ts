@@ -5,6 +5,7 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
+import { WORKBOOK_PAGES } from '#lib/features/imports/index.ts';
 import type { RecordKind, ToFixKind } from './schemas.ts';
 
 const withQuery = (path: string, query: Record<string, string>): ResolvedPathname =>
@@ -29,17 +30,5 @@ const LIST: Readonly<Record<RecordKind, (field: string) => ResolvedPathname>> = 
 
 export const listHref = (kind: RecordKind, field: string): ResolvedPathname => LIST[kind](field);
 
-/** Each import kind's Import inbox: the app that owns the rows. */
-const purchaseInbox = () => resolve('/(app)/purchase/import-inbox/[[id=uuid]]', {});
-const stockInbox = () => resolve('/(app)/inventory/import-inbox/[[id=uuid]]', {});
-const paymentsInbox = () => resolve('/(app)/payments/import-inbox/[[id=uuid]]', {});
-
-const INBOX: Readonly<Record<ToFixKind, () => ResolvedPathname>> = {
-	suppliers: purchaseInbox,
-	products: stockInbox,
-	batches: stockInbox,
-	customer_accounts: paymentsInbox,
-	opening_bills: paymentsInbox
-};
-
-export const inboxHref = (kind: ToFixKind): ResolvedPathname => INBOX[kind]();
+/** Each import kind's Import inbox, in the app that owns the rows: the importer's own table (`WORKBOOK_PAGES`). */
+export const inboxHref = (kind: ToFixKind): ResolvedPathname => WORKBOOK_PAGES[kind].inbox;

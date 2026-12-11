@@ -14,6 +14,7 @@
  * rows is not sent; it stops nothing (Go judges the keys its dependents name).
  */
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { useSessionGuard } from '#lib/api/query-client.ts';
 import { answeredBy, listsOf } from '../runner.svelte.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
@@ -185,9 +186,20 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
  * mutation: a sheet's lists are re-read after its last commit, or when Go refused a commit (the chunks before it
  * landed). The answer is per-row states, not a resource: nothing is written into the cache.
  */
-export function createBookLanding(land: LandChunk) {
+export function createBookLanding(
+	land: LandChunk,
+	sessionError: (error: unknown) => boolean = useSessionGuard()
+) {
 	return {
-		check: land,
+		// a dry run is no mutation: its failure goes to the session guard here, as a commit's does in the mutation cache
+		check: (async (key, body, commandId) => {
+			try {
+				return await land(key, body, commandId);
+			} catch (error) {
+				sessionError(error);
+				throw error;
+			}
+		}) satisfies LandChunk,
 		commit: createResourceMutation({
 			fn: ({ key, body, commandId }: Pending) => land(key, body, commandId),
 			invalidate: ({ key, body }) => (body.last_chunk ? listsOf(key) : []),

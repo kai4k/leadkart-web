@@ -100,6 +100,7 @@
 					<ImportAction
 						route={NAV_ROUTES.inventoryImport}
 						caps={session.capabilities}
+						inTenantContext={session.inTenantContext}
 						href={resolve('/(app)/inventory/import/medicines')}
 					/>
 					{#if canAdd}

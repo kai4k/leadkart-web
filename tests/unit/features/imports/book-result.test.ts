@@ -59,7 +59,8 @@ describe('resultSheets', () => {
 								field: 'product_key',
 								ref: { kind: 'products', source_key: 'P9' }
 							},
-							{ code: 'duplicate', record_id: RECORD }
+							{ code: 'duplicate', record_id: RECORD },
+							{ code: 'clashes_with', field: 'batch_number', record_id: RECORD }
 						]
 					})
 				]
@@ -88,8 +89,9 @@ describe('resultSheets', () => {
 					'P9',
 					'old',
 					'to fix',
-					// the importer's words (`reasons.ts`), where the CLI writes Go's codes
-					'Waiting for medicine P9. This row cannot be imported.',
+					// the importer's words (`reasons.ts`), where the CLI writes Go's codes; like the CLI's, the file still
+					// names the record a reason points at and a code the importer has no words for
+					`Waiting for medicine P9. This row cannot be imported. (duplicate) (record ${RECORD}) Batch number is already used by another record. (record ${RECORD})`,
 					'',
 					'',
 					'Batches!C4: the Excel error value #N/A reads as empty',

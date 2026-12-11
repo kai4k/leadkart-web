@@ -76,6 +76,7 @@
 		<LazyComponent
 			load={allocateSheet}
 			when={apply.open}
+			onerror={() => (apply.open = false)}
 			props={{ open: apply.open, onOpenChange: apply.onOpenChange, payment: p }}
 		/>
 	{/snippet}

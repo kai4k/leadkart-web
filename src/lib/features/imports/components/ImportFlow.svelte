@@ -6,6 +6,7 @@
 	 * import). Leaving with a draft that is not done asks first.
 	 */
 	import { untrack, type Snippet } from 'svelte';
+	import { useSessionGuard } from '#lib/api/query-client.ts';
 	import { ConfirmDialog } from '#lib/components/ui/index.ts';
 	import { useLeaveGuard } from '#lib/hooks/index.ts';
 	import { createChecker } from '../checker.svelte.ts';
@@ -43,7 +44,8 @@
 
 	// one import: the flow is keyed, so the kind it starts with is the kind of this import
 	const draft = createImportDraft(untrack(() => kind));
-	const checker = createChecker(draft);
+	// a dry run is no mutation: the checker hands its failures to the page's session guard
+	const checker = createChecker(draft, useSessionGuard());
 	const runner = createRunner(draft, checker);
 	useLeaveGuard(() => draft.hasDraft && runner.state !== 'done');
 

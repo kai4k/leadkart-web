@@ -72,7 +72,7 @@ export default defineConfig({
 		}
 	],
 	webServer: {
-		command: 'node build/index.js',
+		command: 'node server.ts',
 		port: PORT,
 		// never reuse: a server left on this port may be an old build, or point at another Go or another secret
 		reuseExistingServer: false,

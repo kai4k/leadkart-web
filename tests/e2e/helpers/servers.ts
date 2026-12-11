@@ -1,6 +1,6 @@
 /**
  * The base `test` of every browser suite (e2e, a11y, visual, perf): each Playwright worker gets its OWN mock Go API
- * and its OWN BFF (`build/index.js`, NODE_ENV=test, GO_API_URL at that mock), started when the worker starts and
+ * and its OWN BFF (`server.ts` over the build, NODE_ENV=test, GO_API_URL at that mock), started when the worker starts and
  * killed when it ends, and `baseURL` points at that BFF. A test's fixtures and recorded calls therefore live in its
  * worker's mock alone, so the suite runs fully parallel (Playwright's pattern for a stateful backend: isolate it per
  * worker). The ports come from worker-ports.ts; the helpers that talk to the mock (mock.ts) read the same ones.
@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base } from '@playwright/test';
 import {
+	BUILT_HANDLER,
 	BUILT_SERVER,
 	spawnNodeServer,
 	stopServer,
@@ -25,7 +26,29 @@ import { appOrigin, mockOrigin, workerPorts } from './worker-ports.ts';
 
 const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.meta.url));
 
-export type WorkerServers = { mockOrigin: string; appOrigin: string };
+export type WorkerServers = {
+	mockOrigin: string;
+	appOrigin: string;
+	/** how many times the BFF has turned its server-rendered first-screen reads off (`seed-breaker.ts`) */
+	firstScreenOffs: () => number;
+};
+
+/** The BFF's line when its seed breaker opens (`src/lib/api/seed-breaker.ts`). */
+const FIRST_SCREEN_OFF = /^\[first-screen\] .* are off\b/;
+
+/** Counts the lines of a child server's output that match `line`, across chunk boundaries. */
+function countLines(run: ChildServer, line: RegExp): () => number {
+	let count = 0;
+	let partial = '';
+	const read = (d: Buffer) => {
+		const lines = (partial + d.toString()).split('\n');
+		partial = lines.pop() ?? '';
+		count += lines.filter((l) => line.test(l.trim())).length;
+	};
+	run.child.stdout?.on('data', read);
+	run.child.stderr?.on('data', read);
+	return () => count;
+}
 
 /** The environment of the e2e BFF (the published e2e secret, NODE_ENV=test), for a server at `origin` talking to `goApi`. */
 export function e2eServerEnv(origin: string, goApi: string): Record<string, string> {
@@ -67,7 +90,10 @@ function withoutLabelledByReflection(): void {
 	delete (Element.prototype as { ariaLabelledByElements?: unknown }).ariaLabelledByElements;
 }
 
-export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: WorkerServers }>({
+export const test = base.extend<
+	{ fixedClock: FixedClock; firstScreenStaysOn: void },
+	{ workerServers: WorkerServers }
+>({
 	fixedClock: ['running', { option: true }],
 	context: async ({ context, fixedClock, browserName }, use) => {
 		if (browserName === 'firefox') await context.addInitScript(withoutLabelledByReflection);
@@ -80,12 +106,15 @@ export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: Wor
 	workerServers: [
 		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
 		async ({}, use) => {
-			if (!existsSync(BUILT_SERVER))
-				throw new Error('build/index.js is missing: run `npm run build` before the browser suites');
+			if (!existsSync(BUILT_HANDLER))
+				throw new Error(
+					'build/handler.js is missing: run `npm run build` before the browser suites'
+				);
 			const ports = workerPorts();
-			const servers = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
+			const origins = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
 			await Promise.all([waitForFreePort(ports.mock), waitForFreePort(ports.app)]);
 			const started: ChildServer[] = [];
+			const servers = { ...origins, firstScreenOffs: () => 0 };
 			try {
 				const mock = spawnNodeServer(MOCK_SERVER, ports.mock, { MOCK_PORT: String(ports.mock) });
 				started.push(mock);
@@ -95,6 +124,7 @@ export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: Wor
 					e2eServerEnv(servers.appOrigin, servers.mockOrigin)
 				);
 				started.push(app);
+				servers.firstScreenOffs = countLines(app, FIRST_SCREEN_OFF);
 				await Promise.all([
 					waitUntilUp(mock, `${servers.mockOrigin}/_mock/calls`),
 					waitUntilUp(app, `${servers.appOrigin}/signin`)
@@ -105,6 +135,26 @@ export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: Wor
 			}
 		},
 		{ scope: 'worker', auto: true, timeout: 60_000 }
+	],
+	/**
+	 * The BFF's seed breaker (`seed-breaker.ts`) is per process, and every test of a worker shares its BFF: a test whose
+	 * loads ran out of time three times in a row turns the server-rendered reads off for the next 30 s, so the next tests
+	 * would render without them. That hidden dependency fails the test that caused it instead (final review M-12).
+	 */
+	firstScreenStaysOn: [
+		async ({ workerServers }, use, testInfo) => {
+			const before = workerServers.firstScreenOffs();
+			await use();
+			// the server's output arrives on its pipes: let what it wrote by now be read, so a line logged at the very end
+			// of this test is counted here, not against the next one
+			await new Promise((done) => setImmediate(done));
+			if (workerServers.firstScreenOffs() > before)
+				throw new Error(
+					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" or at the very end of the test before it on this worker ([first-screen] … are off): ` +
+						'its loads ran out of time three times in a row, and the next tests on this worker would render without them'
+				);
+		},
+		{ auto: true }
 	],
 	baseURL: async ({ workerServers }, use) => {
 		await use(workerServers.appOrigin);

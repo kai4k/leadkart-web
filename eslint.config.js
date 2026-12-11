@@ -476,6 +476,17 @@ export default ts.config(
 			'@typescript-eslint/no-non-null-assertion': 'off'
 		}
 	},
+	// ─── The production server entry (server.ts) ──
+	// Plain Node in front of the build's handler, outside SvelteKit: it reads its own process environment to listen
+	// (PORT, HOST, SHUTDOWN_TIMEOUT, as adapter-node's own entry does; $app/env does not exist there) and logs the
+	// address it listens on. Every other rule holds.
+	{
+		files: ['server.ts'],
+		rules: {
+			'no-restricted-syntax': 'off',
+			'no-console': 'off'
+		}
+	},
 	// ─── Icon registry gate (CLAUDE.md rule 5) ─────────────────
 	{
 		files: ['src/**/*.{ts,svelte}'],

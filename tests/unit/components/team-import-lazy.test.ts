@@ -3,7 +3,7 @@
  * together as the page opens, and the page shows a loading state until both have arrived (never a blank page).
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount } from 'svelte';
+import { flushSync, mount, unmount, type Component } from 'svelte';
 
 const h = vi.hoisted(() => {
 	const asked: string[] = [];
@@ -26,7 +26,9 @@ vi.mock('#lib/features/imports/app.ts', async () => {
 	return h.arrives('wizard', { ImportWizard: Wizard });
 });
 
-import TeamImportRoute from '../../../src/routes/(app)/TeamImportRoute.svelte';
+import LazyPage from '#lib/components/layout/LazyPage.svelte';
+import { loadImportWizard } from '#lib/features/imports/lazy.ts';
+import { loadTeamImport } from '#lib/features/users/lazy.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -44,10 +46,20 @@ const settle = async () => {
 	flushSync();
 };
 
-describe('TeamImportRoute', () => {
+describe('the team import page (loadTeamImport in a LazyPage)', () => {
 	it('fetches the page and the wizard together, and says it is loading until both are here', async () => {
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(TeamImportRoute, { target, props: {} });
+		component = mount(LazyPage, {
+			target,
+			props: {
+				// the generic component mounts with its default props type: the page's own is narrower
+				load: (() => loadTeamImport(loadImportWizard)) as unknown as () => Promise<{
+					default: Component<Record<string, unknown>>;
+				}>,
+				props: { wizard: loadImportWizard },
+				noun: 'the team import'
+			}
+		});
 		flushSync();
 		await settle();
 

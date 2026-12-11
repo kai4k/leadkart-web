@@ -44,6 +44,7 @@ import {
 	MutationCache,
 	hydrate,
 	notifyManager,
+	useQueryClient,
 	type DehydratedState,
 	type Mutation
 } from '@tanstack/svelte-query';
@@ -95,6 +96,23 @@ function createRateLimitGate(now: () => number = Date.now) {
 // svelte-query 6.1.33 only `createMutation` goes through `notifyManager.batchCalls` (queries apply synchronously):
 // re-check this at the next adapter upgrade (pinned by query-client.test.ts on the real binding).
 notifyManager.setScheduler(queueMicrotask);
+
+/**
+ * Each client's session guard, for a call that goes to Go without TanStack (an import's dry run: it writes nothing, so it
+ * is no mutation): keyed by the client, so it lives exactly as long as the client and no request sees another's.
+ */
+const GUARDS = new WeakMap<QueryClient, (error: unknown) => boolean>();
+
+/** The session guard of `client` (true: the error ended the session or the scope, and is handled); none for a client
+ * this module did not make. */
+export function sessionGuardOf(client: QueryClient): (error: unknown) => boolean {
+	return (error) => GUARDS.get(client)?.(error) ?? false;
+}
+
+/** The session guard of the page's client: what a direct call hands its failure to, before it shows it. */
+export function useSessionGuard(): (error: unknown) => boolean {
+	return sessionGuardOf(useQueryClient());
+}
 
 /** A client with the app's defaults and the session guard wired to it. */
 export function createQueryClient(): QueryClient {
@@ -172,6 +190,7 @@ export function createQueryClient(): QueryClient {
 			}
 		}
 	});
+	GUARDS.set(client, sessionGuard.handle);
 	return client;
 }
 

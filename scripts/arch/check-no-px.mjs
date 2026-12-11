@@ -55,8 +55,12 @@ const PX = new RegExp(`(?<![A-Za-z0-9.$}])${NUM}px(?![A-Za-z0-9])`, 'gi');
 const BUILT = new RegExp(`\\$?\\{\\s*${NUM}\\s*\\}px(?![A-Za-z0-9])`, 'gi');
 /** A literal number added to a `'px'` string. */
 const SUM = new RegExp(`(?<![A-Za-z0-9.$_])${NUM}\\s*\\+\\s*(['"\`])px\\1`, 'gi');
-/** A component (a capitalised tag) given a numeric `size`: an icon is sized by a class or the `Icon` size token. */
-const NUMERIC_SIZE = /<[A-Z][\w.]*\b[^>]*?\b(size=(?:\{\s*[\d.]+\s*\}|"[\d.]+"|'[\d.]+'))/dg;
+/**
+ * A component (a capitalised tag) given a numeric `size`: an icon is sized by a class or the `Icon` size token. The tag's
+ * `{…}` expressions and quoted values are stepped over whole, so a `>` inside one (`onclick={() => x}`) does not end it.
+ */
+const NUMERIC_SIZE =
+	/<[A-Z][\w.]*\b(?:\{[^}]*\}|"[^"]*"|'[^']*'|[^>{"'])*?\b(size=(?:\{\s*[\d.]+\s*\}|"[\d.]+"|'[\d.]+'))/dg;
 
 const blank = (m) => m.replace(/[^\n]/g, ' ');
 

@@ -4,6 +4,7 @@
  * side by side (an app that imports two kinds switches between them), and where a row Go holds is finished: the app's
  * Import inbox (a row still to fix, `INBOX_PATHS`) and Complete your data (a record that landed incomplete).
  */
+import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
 import { INBOX_PATHS, type InboxApp } from '../inbox/paths.ts';
 import type { WorkbookKindKey } from './sheets.ts';
@@ -15,8 +16,8 @@ export interface WorkbookPage {
 	/** The app's import pages, side by side: `label` names the group. */
 	app: { key: InboxApp; label: string };
 	back: { href: string; label: string };
-	/** The owning app's Import inbox, where Go holds the rows still to fix. */
-	inbox: string;
+	/** The owning app's Import inbox, where Go holds the rows still to fix (Complete your data links it too). */
+	inbox: ResolvedPathname;
 }
 
 /** Complete your data (Home): where every incomplete record is listed. */

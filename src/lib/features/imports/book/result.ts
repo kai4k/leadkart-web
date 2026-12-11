@@ -4,10 +4,12 @@
  * row as read, led by its row number in the workbook and followed by the row's state, Go's reasons, the fields it
  * misses, Go's notes, the importer's warnings and the record's id. A sheet not sent says why in each row's warnings.
  * One departure: the Reasons column says each reason in the importer's own words (`reasons.ts`, as Review and the
- * Import inbox say it), where the CLI writes Go's codes.
+ * Import inbox say it), where the CLI writes Go's codes. Like the CLI's, it still names the record a reason points at
+ * (`(record <id>)`: the record a key clashes with) and a code the importer has no words for (`(<code>)`), so the
+ * file keeps what support needs.
  * Pure: the rows are written to an .xlsx in the worker (`book-file.ts` `writeResult`).
  */
-import { landingReasonText, sheetNames, type FieldNames } from '../reasons.ts';
+import { hasReasonCopy, landingReasonText, sheetNames, type FieldNames } from '../reasons.ts';
 import type { LandedRow } from '../workbook/api.ts';
 import { WORKBOOK_SHEETS } from '../workbook/sheets.ts';
 import type { BookSheet } from './book.ts';
@@ -32,8 +34,19 @@ const STATES: Record<LandedRow['state'], string> = {
 	to_fix: 'to fix'
 };
 
+type LandingReason = NonNullable<LandedRow['reasons']>[number];
+
+const reasonText = (r: LandingReason, names: FieldNames) =>
+	[
+		landingReasonText(r, names),
+		hasReasonCopy(r.code) ? '' : `(${r.code})`,
+		r.record_id ? `(record ${r.record_id})` : ''
+	]
+		.filter(Boolean)
+		.join(' ');
+
 const reasonsText = (o: LandedRow, names: FieldNames) =>
-	(o.reasons ?? []).map((r) => landingReasonText(r, names)).join(' ');
+	(o.reasons ?? []).map((r) => reasonText(r, names)).join(' ');
 
 const missingText = (o: LandedRow) =>
 	(o.missing_fields ?? [])

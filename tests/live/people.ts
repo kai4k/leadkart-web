@@ -61,6 +61,15 @@ export const STAFF_ROLES = {
 	'gst-rates': {
 		name: 'live-staff-gst-rates',
 		permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.tax.manage']
+	},
+	/**
+	 * Find a company and impersonate it (Go: `platform.impersonation.manage` opens, lists and ends a session; the
+	 * Companies list is `platform.tenants.view`). LeadKart staff import a workbook only inside an impersonation session
+	 * (Go BFF_API_CHANGES 5q Task 5: the workbook import permissions have no platform equivalents).
+	 */
+	impersonation: {
+		name: 'live-staff-impersonation',
+		permissions: ['platform.tenants.view', 'platform.impersonation.manage']
 	}
 } as const satisfies Record<string, StaffRole>;
 
@@ -86,7 +95,12 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	'tenant-settings': 'company-settings',
 	'gst-rates': 'gst-rates',
 	'account-states': 'ownership',
-	'multi-company': 'members'
+	'multi-company': 'members',
+	// the import files make the company's Administrator (assigning it needs ownership) and import as that person
+	imports: 'ownership',
+	inbox: 'ownership',
+	completeness: 'ownership',
+	'import-impersonation': 'impersonation'
 };
 
 /** A person the setup enrolled: the password is the one THEY chose at their first sign-in (the setup made it). */

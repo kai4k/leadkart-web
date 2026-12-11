@@ -201,6 +201,7 @@
 						<ImportAction
 							route={NAV_ROUTES.paymentsImport}
 							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
 							href={resolve('/(app)/payments/import/customers')}
 						/>
 					{/snippet}

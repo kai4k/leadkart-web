@@ -2,7 +2,8 @@
  * Review's GST tray (`GstRatesTray` over `createGstCheck`): while Go is still seeding the company's rates (the active
  * list reads policy version 0, empty) it says so with a Refresh, and the check holds the commit; once rates are there
  * it names the percents no active rate has and links to the company's GST rates for a caller who may open them. While
- * the rates are unread nothing is said.
+ * the rates are unread nothing is said. The sentence is said through a live region that is on the page before the rates
+ * arrive (a region inserted with its text is often not announced); the visible tray is a note, not a second live region.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -95,6 +96,7 @@ function open(values: string[], list: unknown, held: string[] = []) {
 	flushSync();
 }
 const tray = (id: string) => document.querySelector(`[data-testid="${id}"]`);
+const live = () => document.querySelector('[aria-live="polite"]');
 const settingUp = () => String(check.settingUp);
 const held = () => String(check.held);
 
@@ -153,15 +155,36 @@ describe('the GST tray of an import Review', () => {
 	it('the first read on its way: nothing said yet, but the commit waits for it', () => {
 		h.pending = true;
 		open(['12'], undefined);
-		expect(document.querySelector('[role="status"]')).toBeNull();
+		expect(document.querySelector('[role="note"]')).toBeNull();
+		expect(live()!.textContent?.trim()).toBe('');
 		expect(settingUp()).toBe('false');
 		expect(held()).toBe('true');
+	});
+
+	it('the live region is on the page, empty, before the rates arrive', () => {
+		h.pending = true;
+		open(['12'], undefined);
+		expect(live()).not.toBeNull();
+		expect(live()!.textContent?.trim()).toBe('');
+	});
+
+	it('the sentence is said in the live region; the visible tray is a note', () => {
+		open(['12', '18'], fake(ListCompanyGstRatesResponse, { policy_version: 2, items: active18() }));
+		expect(live()!.textContent).toContain('GST 12%');
+		expect(tray('import-unrated-gst')!.getAttribute('role')).toBe('note');
+	});
+
+	it('the setting-up sentence is said the same way', () => {
+		open(['18'], fake(ListCompanyGstRatesResponse, { policy_version: 0, items: [] }));
+		expect(live()!.textContent).toContain('still being set up');
+		expect(tray('import-gst-setting-up')!.getAttribute('role')).toBe('note');
 	});
 
 	it('rates that cannot be read (a caller who may not): nothing said, nothing held', () => {
 		h.error = true;
 		open(['12'], undefined);
-		expect(document.querySelector('[role="status"]')).toBeNull();
+		expect(document.querySelector('[role="note"]')).toBeNull();
+		expect(live()!.textContent?.trim()).toBe('');
 		expect(held()).toBe('false');
 	});
 

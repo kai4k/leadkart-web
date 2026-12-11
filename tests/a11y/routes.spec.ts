@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
 import { utils, write } from 'xlsx';
-import { test, expect } from '../e2e/helpers/servers';
+import { test, expect } from '../e2e/helpers/test';
 import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
@@ -19,6 +19,7 @@ import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	BulkImportRowResult,
 	BulkLandedRow,
+	SalesTargetHistoryResponse,
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SearchResponse,
@@ -622,7 +623,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/users/import');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await expectClean(page, 'main');
 
 			const csv = [
@@ -657,7 +657,6 @@ function defineRoutes() {
 					}
 				]);
 				await page.goto(path);
-				await page.waitForSelector('html[data-hydrated="true"]');
 				await expectClean(page, 'main');
 			});
 
@@ -695,7 +694,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/inventory/import/batches');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			const csv = [
 				'Source key,Product key,Batch number',
 				'B0,P1,A1',
@@ -742,7 +740,6 @@ function defineRoutes() {
 				)
 			);
 			await page.goto('/settings/import');
-			await page.waitForSelector('html[data-hydrated=true]');
 			await expectClean(page, 'main');
 			await page.locator('input[type="file"]').setInputFiles(companyWorkbook());
 			await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
@@ -785,7 +782,6 @@ function defineRoutes() {
 				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } }
 			]);
 			await page.goto('/settings/users');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');
 			await expect(detail).toBeVisible();
@@ -831,7 +827,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/users');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');
 			await expect(detail).toBeVisible();
@@ -891,7 +886,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/users?status=left');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');
 			await expect(detail).toBeVisible();
@@ -947,7 +941,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/users/hierarchy');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Show the reports of Bina Boss/ }).click();
 			await expect(page.getByTestId('org-tree')).toContainText('Alice Anderson');
 			await expectClean(page, 'main');
@@ -980,7 +973,6 @@ function defineRoutes() {
 			});
 			await registerMocks([COMPANIES]);
 			await page.goto('/operator/tenants');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page
 				.getByTestId('companies-list')
 				.getByRole('button', { name: /Acme Pharma/ })
@@ -1013,7 +1005,6 @@ function defineRoutes() {
 				COMPANIES
 			]);
 			await page.goto('/operator/persons');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await expect(page.getByTestId('people-list')).toContainText('Asha Rao');
 			await expectClean(page, 'main');
@@ -1062,7 +1053,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/operator/persons');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			const views = page.getByRole('navigation', { name: 'People views' });
 			await views.getByRole('link', { name: 'Email changes' }).click();
 			await expect(page.getByTestId('staff-email-changes-list')).toContainText(request.new_email);
@@ -1117,7 +1107,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/operator/scope/members/import');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await expect(page.getByRole('region', { name: 'Import team' })).toBeVisible();
 			await expectClean(page, '[data-shell="screen"]');
 		});
@@ -1710,7 +1699,21 @@ function defineRoutes() {
 				tier: 'tenant-user',
 				permissions: ['orders.orders.read', 'orders.targets.manage']
 			});
-			await registerMocks([TARGET_MOCK]);
+			await registerMocks([
+				TARGET_MOCK,
+				// the open member's history and the names it shows
+				{
+					method: 'GET',
+					path: `/api/v1/sales-targets/${TARGET_MEMBER}/${TARGET_MONTH}/history`,
+					status: 200,
+					body: fake(SalesTargetHistoryResponse, {
+						membership_id: TARGET_MEMBER,
+						period: TARGET_MONTH,
+						versions: []
+					})
+				},
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
 			await page.goto('/reports/targets/month');
 			await page.getByTestId('targets-list').getByText('Asha Rao').click();
 			await expect(page.getByTestId('target-detail')).toBeVisible();
@@ -1947,6 +1950,8 @@ function defineRoutes() {
 
 	// A detail page whose record cannot be loaded still has exactly one <h1> (expectClean counts them).
 	test.describe('@a11y detail pages that fail to load', () => {
+		// only the record that fails is this scan's subject: the list the detail opens over is left unanswered
+		test.use({ allowUnregistered: true });
 		test.beforeEach(async () => {
 			await resetMock();
 		});

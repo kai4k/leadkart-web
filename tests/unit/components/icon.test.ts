@@ -23,7 +23,8 @@ describe('Icon', () => {
 			render({ size });
 			const svg = target.querySelector('svg')!;
 			expect(svg.getAttribute('class')).toContain(`size-(--icon-${size})`);
-			expect(svg.getAttribute('width')).not.toMatch(/^(14|16|20|32)$/);
+			// the wrapper passes no number: the attribute stays the icon's own default, which the class outranks
+			expect(svg.getAttribute('width')).toBe('24');
 		}
 	);
 

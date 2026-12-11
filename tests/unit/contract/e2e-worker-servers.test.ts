@@ -138,6 +138,17 @@ describe('every browser spec runs against its own worker’s servers', () => {
 		expect(taken).not.toContain('test');
 	});
 
+	// a click before hydration is lost (final review I-3): an a11y scan that clicks gets the e2e fixture's goto, which
+	// returns once the app has hydrated, and its unanswered-call check
+	it.each(specs.filter((f) => f.startsWith('tests/a11y/')))(
+		'%s takes `test` from the e2e fixture (the hydration-aware goto)',
+		(spec) => {
+			expect(readFileSync(join(ROOT, spec), 'utf8')).toMatch(
+				/import \{[^}]*\btest\b[^}]*\} from '\.\.\/e2e\/helpers\/test(\.ts)?'/
+			);
+		}
+	);
+
 	it.each(sources)('%s names no fixed server port (worker-ports.ts is the one source)', (file) => {
 		expect(readFileSync(join(ROOT, file), 'utf8')).not.toMatch(
 			/(localhost|127\.0\.0\.1|\[::1\]):(4173|9999)\b/

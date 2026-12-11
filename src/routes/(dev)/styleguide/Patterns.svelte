@@ -38,6 +38,7 @@
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
@@ -65,38 +66,16 @@
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
-	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { P } from '#lib/features/auth/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
+	import { catalogueCaps } from './catalogue-caps.ts';
 
 	let search = $state('');
 	let status = $state<string | null>('open');
 	let page = $state(2);
 	let pillValue = $state('pending');
 	// a viewer who may import suppliers and the team, so ImportAction shows (it guards itself)
-	const catalogueCaps: Capabilities = {
-		person_id: 'fixture',
-		membership_id: 'fixture',
-		tenant_id: 'fixture',
-		tenant_slug: 'fixture',
-		is_platform: false,
-		is_super_user: false,
-		permissions: [],
-		effective_permissions: [P.purchaseSuppliersImport, P.identityUsersImport],
-		roles: [],
-		rank: 1,
-		tier: 'owner',
-		companies: [],
-		must_change_password: false,
-		password_policy: {
-			min_length: 8,
-			max_length: 1024,
-			requires_uppercase: true,
-			requires_lowercase: true,
-			requires_digit: true,
-			requires_symbol: true
-		}
-	};
+	const importerCaps = catalogueCaps([P.purchaseSuppliersImport, P.identityUsersImport]);
 	// a row of views too long for its box: the scroll cue
 	const cueDemo = createOverflowScroll();
 	const cueRowId = $props.id();
@@ -275,6 +254,10 @@
 			skipped: []
 		})
 	};
+
+	// a lazy page whose chunk never arrives: its failure, with Try again
+	const neverArrives = (): Promise<{ default: typeof EmptyState }> =>
+		Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
 </script>
 
 {#snippet emailCell(r: ReviewRow)}
@@ -373,6 +356,23 @@
 		'A part of the page still loading: an announced status over a skeleton (QueryState pending, a lazy page).'
 	)}
 	<LoadingState label="Loading orders" />
+
+	{@render row(
+		'LazyPage',
+		'A page (or a card) fetched as it opens: loading, then the page; a chunk that fails says so with Try again.'
+	)}
+	<div class="grid gap-4 sm:grid-cols-2">
+		<LazyPage
+			load={() => Promise.resolve({ default: EmptyState })}
+			props={{ icon: Inbox, title: 'The page arrived' }}
+			noun="the import"
+		/>
+		<LazyPage
+			load={neverArrives}
+			props={{ icon: Inbox, title: 'Never arrives' }}
+			noun="the import"
+		/>
+	</div>
 
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />
@@ -520,12 +520,14 @@
 	<div class="flex flex-wrap gap-2">
 		<ImportAction
 			route={NAV_ROUTES.purchaseImport}
-			caps={catalogueCaps}
+			caps={importerCaps}
+			inTenantContext={false}
 			href={resolve('/(app)/purchase/import/suppliers')}
 		/>
 		<ImportAction
 			route={NAV_ROUTES.teamImport}
-			caps={catalogueCaps}
+			caps={importerCaps}
+			inTenantContext={false}
 			label="Import team"
 			href={resolve('/(app)/settings/users/import')}
 		/>

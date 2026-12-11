@@ -32,7 +32,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		// an app's way into its import page: Team, Stock, Payments, Purchase (Task 18 review I2)
 		'ImportAction',
 		// a settings list of records switched off, never deleted: the bank accounts and the GST rates (GST review I-2)
-		'ActiveListSection'
+		'ActiveListSection',
+		// a page fetched as it opens, whose failure offers Try again (final review I-2)
+		'LazyPage'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});
