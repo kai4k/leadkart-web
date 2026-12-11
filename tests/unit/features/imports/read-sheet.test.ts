@@ -431,19 +431,39 @@ describe('the parser stays in the worker', () => {
 	const files = (readdirSync('src', { recursive: true }) as string[])
 		.map((f) => posix.join('src', f.replaceAll('\\', '/')))
 		.filter((f) => /\.(ts|svelte)$/.test(f));
-	const isFile = (f: string) => files.includes(f);
-	const importers = (wanted: (spec: string, from: string) => boolean) =>
-		files.filter((f) => importsOf(readFileSync(f, 'utf8'), f).some(({ spec }) => wanted(spec, f)));
+	const known = new Set(files);
+	const isFile = (f: string) => known.has(f);
+	const sources = new Map<string, string>();
+	const sourceOf = (f: string) => {
+		let source = sources.get(f);
+		if (source === undefined) sources.set(f, (source = readFileSync(f, 'utf8')));
+		return source;
+	};
+	/**
+	 * The files with an import `wanted` accepts. A specifier is written in its file, so one without `mentions` in its
+	 * text cannot import it and is not parsed: two parsers over every file of src ran past the test's timeout when the
+	 * whole suite shared the machine.
+	 */
+	const importers = (mentions: string, wanted: (spec: string, from: string) => boolean) =>
+		files.filter(
+			(f) =>
+				sourceOf(f).includes(mentions) &&
+				importsOf(sourceOf(f), f).some(({ spec }) => wanted(spec, f))
+		);
 
 	it('only the readers import xlsx, and only the worker imports them', () => {
 		const SHEET = 'src/lib/features/imports/read-sheet.ts';
 		const BOOK = 'src/lib/features/imports/book/book-file.ts';
 		const WORKER = 'src/lib/features/imports/read-sheet.worker.ts';
-		expect(importers((spec) => spec === 'xlsx' || spec.startsWith('xlsx/')).sort()).toEqual(
+		expect(importers('xlsx', (spec) => spec === 'xlsx' || spec.startsWith('xlsx/')).sort()).toEqual(
 			[BOOK, SHEET].sort()
 		);
+		// the specifier names the module: its file name without the extension is in it
 		const of = (file: string) =>
-			importers((spec, from) => resolveSpec(from, spec, isFile) === file).sort();
+			importers(
+				posix.basename(file, '.ts'),
+				(spec, from) => resolveSpec(from, spec, isFile) === file
+			).sort();
 		// the workbook reader shares the sheet reader's cell reading
 		expect(of(SHEET)).toEqual([BOOK, WORKER].sort());
 		expect(of(BOOK)).toEqual([WORKER]);

@@ -137,15 +137,17 @@
 	 * (tests/e2e/hover-lift.spec.ts). While hovered, a pseudo-element under the element (its transform makes it the
 	 * containing block) covers that strip and the element's own edge, so it rises once and holds still. `.interactive`
 	 * carries it; a lift written as utilities (the clay Button) adds `lift-bridge`. The element must not clip its overflow
-	 * (the bridge would be clipped with it). */
-	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+	 * (the bridge would be clipped with it). It starts inside the element's 1 px edge (no sub-pixel seam between the two)
+	 * and ends where the element stood, so it adds nothing to a scroller's overflow; under reduced motion (`--lift: 0`)
+	 * it is nothing. */
+	@media (hover: hover) {
 		.lift-bridge:hover::after,
 		.interactive:hover::after {
 			content: '';
 			position: absolute;
 			inset-inline: 0;
 			inset-block-start: 100%;
-			block-size: calc(var(--lift) + var(--border-thin));
+			block-size: calc(var(--lift) + min(var(--lift), var(--border-thin)));
 		}
 	}
 
