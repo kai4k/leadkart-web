@@ -164,8 +164,9 @@ What shipped differs from the flow above in where things live; the rules below a
 - **Import inboxes.** The rows an import held to fix wait in an inbox in their app: Stock
   `/inventory/import-inbox`, Purchase `/purchase/import-inbox`, Payments `/payments/import-inbox`. A row is edited and
   retried, or dismissed (it stays recorded).
-- **Complete your data.** `/home/complete-your-data` (the owner Home card, `home.data_completeness.view`) lists the
-  records that landed incomplete, each linked to where it is fixed.
+- **Complete your data.** `/home/complete-your-data` (the owner Home card, `home.data_completeness.view`) counts
+  what the company's records miss after an import ("30 products have no HSN"), says what each gap blocks, blocking
+  first, and opens the list each count names (or the Import inbox for the rows held to fix).
 - **Operators.** LeadKart staff import a company's data while impersonating its admin. Under `X-Tenant-Id` (company
   scope) Go refuses every import write but the team's, so the only scope import page is
   `/operator/scope/members/import`; the workbook page and the inboxes have none.
