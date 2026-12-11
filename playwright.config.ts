@@ -29,7 +29,7 @@ import type { FixedClock } from './tests/e2e/helpers/servers.ts';
  * A test's fixtures and recorded calls are therefore its worker's alone, so the suite is fully
  * parallel (Playwright's pattern for a stateful backend: one isolated backend per worker). Both
  * servers die with their worker, even one Playwright had to kill (helpers/parent-watchdog.mjs).
- * `npm run build` first: the servers run build/index.js.
+ * `npm run build` first: the servers run server.ts over build/.
  */
 export default defineConfig<{ fixedClock: FixedClock }>({
 	// A local run never writes a baseline (it would be a win32/darwin PNG next to the spec): a missing one fails.

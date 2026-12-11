@@ -1,6 +1,6 @@
 /**
  * The base `test` of every browser suite (e2e, a11y, visual, perf): each Playwright worker gets its OWN mock Go API
- * and its OWN BFF (`build/index.js`, NODE_ENV=test, GO_API_URL at that mock), started when the worker starts and
+ * and its OWN BFF (`server.ts` over the build, NODE_ENV=test, GO_API_URL at that mock), started when the worker starts and
  * killed when it ends, and `baseURL` points at that BFF. A test's fixtures and recorded calls therefore live in its
  * worker's mock alone, so the suite runs fully parallel (Playwright's pattern for a stateful backend: isolate it per
  * worker). The ports come from worker-ports.ts; the helpers that talk to the mock (mock.ts) read the same ones.
@@ -12,6 +12,7 @@ import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { test as base } from '@playwright/test';
 import {
+	BUILT_HANDLER,
 	BUILT_SERVER,
 	spawnNodeServer,
 	stopServer,
@@ -105,8 +106,10 @@ export const test = base.extend<
 	workerServers: [
 		// eslint-disable-next-line no-empty-pattern -- Playwright reads the fixture dependencies from the first parameter
 		async ({}, use) => {
-			if (!existsSync(BUILT_SERVER))
-				throw new Error('build/index.js is missing: run `npm run build` before the browser suites');
+			if (!existsSync(BUILT_HANDLER))
+				throw new Error(
+					'build/handler.js is missing: run `npm run build` before the browser suites'
+				);
 			const ports = workerPorts();
 			const origins = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
 			await Promise.all([waitForFreePort(ports.mock), waitForFreePort(ports.app)]);

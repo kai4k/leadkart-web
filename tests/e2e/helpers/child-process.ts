@@ -12,8 +12,13 @@ import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 
 const WATCHDOG = new URL('./parent-watchdog.mjs', import.meta.url).href;
-/** The SvelteKit adapter-node build every browser suite runs against (`npm run build` makes it). */
-export const BUILT_SERVER = fileURLToPath(new URL('../../../build/index.js', import.meta.url));
+/**
+ * The server every browser suite runs: production's own entry (`server.ts`: the adapter-node build's handler behind
+ * compression), over the build `npm run build` makes, so a suite (Lighthouse above all) measures what production sends.
+ */
+export const BUILT_SERVER = fileURLToPath(new URL('../../../server.ts', import.meta.url));
+/** The build the server runs (`npm run build` makes it). */
+export const BUILT_HANDLER = fileURLToPath(new URL('../../../build/handler.js', import.meta.url));
 /** Output kept for the failure message: the tail, so a server that logs for an hour does not grow without end. */
 const OUTPUT_LIMIT = 64 * 1024;
 

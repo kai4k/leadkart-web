@@ -50,6 +50,21 @@ test.describe('the first screen in the server HTML', () => {
 		expect(await calls(SUMMARY)).toBe(before + 1);
 	});
 
+	test("Home's document goes out compressed, as the browser accepts (server.ts, I-5)", async ({
+		page
+	}) => {
+		await signInAsTier(page, OWNER);
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
+
+		for (const encoding of ['br', 'gzip']) {
+			const response = await page.request.get('/home', {
+				headers: { 'accept-encoding': encoding }
+			});
+			expect(response.headers()['content-encoding']).toBe(encoding);
+			expect(await response.text()).toContain('data-widget="today"');
+		}
+	});
+
 	test("the open Leads view's first page is in the document", async ({ page }) => {
 		await signInAsTier(page, OWNER);
 		const lead = fakeLead({ tenant_id: TEST_TENANT_ID, contact_name: 'Mahalaxmi Medical Hall' });
