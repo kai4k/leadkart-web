@@ -23,7 +23,6 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import { Check, Truck } from '#lib/icons/index.ts';
-	import { MissingFieldError } from '#lib/api/errors.ts';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { _ } from 'svelte-i18n';
 	import {
@@ -201,13 +200,11 @@
 >
 	{#snippet fields(form)}
 		<!-- Go dispatches nothing to a customer without an address or a PIN code: the refusal names the customer -->
-		{#if dispatched.error instanceof MissingFieldError}
-			<MissingFieldNote
-				missing={dispatched.error.missing}
-				caps={session.capabilities}
-				inTenantContext={session.inTenantContext}
-			/>
-		{/if}
+		<MissingFieldNote
+			error={dispatched.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<TextField
 			label="Docket number"
 			name="docket_number"
