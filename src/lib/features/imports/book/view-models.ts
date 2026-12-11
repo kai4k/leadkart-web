@@ -109,6 +109,11 @@ const FAILED: ReadonlyMap<string, (run: SheetRun) => string> = new Map([
 			const row = run.sheet.rows[index]?.number ?? index + 2;
 			return `Failed: row ${formatCount(row)} is over the ${formatCount(MAX_CHUNK_BYTES)} bytes one request may carry`;
 		}
+	],
+	[
+		// Go answered, but not in the contract: the same request would replay the same answer
+		'SchemaError',
+		() => "Failed: LeadKart's answer could not be read, and trying again would get the same answer"
 	]
 ]);
 

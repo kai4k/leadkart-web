@@ -22,7 +22,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
-import { ConflictError, NetworkError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError, SchemaError } from '#lib/api/errors.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
 import {
@@ -30,7 +30,7 @@ import {
 	createBookRun as createRun,
 	type LandChunk
 } from '#lib/features/imports/book/book-run.svelte.ts';
-import { bookResult, doneLinks } from '#lib/features/imports/book/view-models.ts';
+import { bookResult, doneLinks, runSheets } from '#lib/features/imports/book/view-models.ts';
 import type { BulkImportBody } from '#lib/features/imports/types.ts';
 import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import type { WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
@@ -298,6 +298,42 @@ describe('createBookRun', () => {
 		const states = result?.rows.slice(2).map((row) => row.at(-6));
 		expect(states?.slice(0, 2)).toEqual(['to fix', 'created']);
 		expect(new Set(states?.slice(500))).toEqual(new Set(['']));
+	});
+
+	// Go answered, but not in the contract: the same request and id would replay the same answer, so it is no lost
+	// connection and nothing retries it; the sheet fails, says so, and stops only the sheets that name its keys
+	it('an answer that is not the contract fails its sheet, not the connection: no retry replays it', async () => {
+		const broken = new SchemaError('/api/v1/purchase/suppliers/bulk', []);
+		const { land, calls } = goLanding({
+			fail: (c) =>
+				!c.body.dry_run && c.key === 'suppliers' && c.body.last_chunk ? broken : undefined
+		});
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', keys(600, 'S')),
+				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol', manufacturer_key: 'S1' }]),
+				sheetOf('customer_accounts', keys(2, 'C'))
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+
+		expect(run.state).toBe('done');
+		const [suppliers, products, customers] = run.sheets;
+		expect(suppliers?.state).toBe('failed');
+		expect(suppliers?.failure).toBe(broken);
+		expect(suppliers?.counts.created).toBe(500);
+		expect(products?.state).toBe('stopped');
+		expect(customers?.state).toBe('done');
+		const [status] = runSheets(run.sheets, () => 'described').map((row) => row.status);
+		expect(status).toBe(
+			"Failed: LeadKart's answer could not be read, and trying again would get the same answer. The rows before it were " +
+				'imported: import the workbook again to go on (they show as already there).'
+		);
+		const sentBefore = calls.length;
+		await run.retry();
+		expect(calls).toHaveLength(sentBefore);
 	});
 
 	it('a dropped connection waits for a retry, which sends the same chunk with the same command id', async () => {

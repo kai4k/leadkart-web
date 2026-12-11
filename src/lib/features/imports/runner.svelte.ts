@@ -6,10 +6,10 @@
  * (nothing is created twice). The last chunk carries `last_chunk`.
  *
  * A refused chunk (a strict kind: a row fails; nothing of the chunk was written) gives its rows their verdicts and stops
- * the run, as
- * does any failure that is Go's answer (409 `import_conflict`, a refusal of the caller). Any other failure (network,
- * timeout, 5xx, 429, an answer that is not the contract) leaves the chunk unanswered: Go may have committed it, so the
- * run is `offline` and only `retry()` (the same request, the same id) goes on. From `stopped` only
+ * the run, as does any failure that is Go's answer (409 `import_conflict`, a refusal of the caller, an answer that is
+ * not the contract: the same request and id would replay it, so no retry is offered). Any other failure (network,
+ * timeout, 5xx, 429) leaves the chunk unanswered: Go may have committed it, so the run is `offline` and only
+ * `retry()` (the same request, the same id) goes on. From `stopped` only
  * `recheckAndContinue()` does: it dry-runs every row not created yet and goes back to Review, where Approve (from
  * `idle` only, and never while the checker runs) sends the rest under the same import. A reset of the draft while a
  * chunk is out ends the run.
@@ -18,7 +18,7 @@
  * imported). The answer is per-row verdicts, not a resource, so nothing is written into the cache.
  */
 import type { QueryKey } from '@tanstack/svelte-query';
-import { isApiError, isTransientError, SCHEMA_MISMATCH_CODE } from '#lib/api/errors.ts';
+import { isApiError, isTransientError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import type { Checker } from './checker.svelte.ts';
@@ -63,9 +63,12 @@ export const listsOf = (kind: ImportKindKey): QueryKey[] => [
 	queryRoots.imports
 ];
 
-/** Go answered the chunk with a refusal: the run stops. Any other failure leaves the chunk unanswered. */
+/**
+ * Go answered the chunk (a refusal, or an answer that is not the contract, which a retry with the same id would only
+ * replay): the run stops. Any other failure leaves the chunk unanswered.
+ */
 export const answeredBy = (error: unknown): boolean =>
-	isApiError(error) && !isTransientError(error) && error.code !== SCHEMA_MISMATCH_CODE;
+	isApiError(error) && !isTransientError(error);
 
 interface ChunkVars<Row> {
 	body: BulkImportBody<Row>;

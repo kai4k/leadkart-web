@@ -7,10 +7,9 @@
  * and Go replays what it already did (nothing is posted twice).
  *
  * Unlike the CLI, which stops the whole run at the first failure, a sheet that fails (Go answered the chunk with a
- * failure, a dry run's or a commit's) stops only the sheets whose rows name a key of it, and says which; the others
- * go on. Any
- * other failure (network, timeout, 5xx, 429, an answer that is not the contract) leaves the chunk unanswered: the run
- * is `offline` and only `retry()` goes on. A sheet that is refused, that the person may not import, or that has no
+ * failure, a dry run's or a commit's, or with an answer that is not the contract, which a retry with the same id would
+ * only replay) stops only the sheets whose rows name a key of it, and says which; the others go on. Any other failure
+ * (network, timeout, 5xx, 429) leaves the chunk unanswered: the run is `offline` and only `retry()` goes on. A sheet that is refused, that the person may not import, or that has no
  * rows is not sent; it stops nothing (Go judges the keys its dependents name).
  */
 import { createResourceMutation } from '#lib/api/mutations.ts';

@@ -213,18 +213,25 @@ describe('createRunner', () => {
 		);
 	});
 
-	it('an answer that is not the contract leaves the chunk unanswered: offline, the same id on retry', async () => {
+	// Go answered, but not in the contract: the same request and id would replay the same answer, so it is not a lost
+	// connection and there is no retry; the run stops on it, says so, and the lists are re-read (Go may have written)
+	it('an answer that is not the contract stops the run: no retry replays it', async () => {
 		const { kind, send } = fakeKind({ valueSets: [] });
 		const { runner } = await approving(kind, people(2));
-		send.mockRejectedValueOnce(new SchemaError('/api/v1/users/bulk', []));
+		const broken = new SchemaError('/api/v1/users/bulk', []);
+		send.mockRejectedValueOnce(broken);
+		const invalidate = vi.spyOn(h.qc, 'invalidateQueries');
 
 		await runner.approve();
-		expect(runner.state).toBe('offline');
+		expect(runner.state).toBe('stopped');
+		expect(runner.failure).toBe(broken);
+		expect(invalidate.mock.calls.map(([filters]) => filters?.queryKey)).toContainEqual(
+			sharedKeys.memberLists()
+		);
 		await runner.retry();
 
-		const [first, second] = commits(send);
-		expect(second![1]).toBe(first![1]);
-		expect(runner.state).toBe('done');
+		expect(commits(send)).toHaveLength(1);
+		expect(runner.state).toBe('stopped');
 	});
 
 	it('a stopped import continues only through a re-check', async () => {
