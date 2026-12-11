@@ -154,7 +154,8 @@ What shipped differs from the flow above in where things live; the rules below a
   sheets that name its keys. The result workbook is the CLI's, except that its Reasons column reads as the web's
   sentences; like the CLI's, it still names the record a reason points at and a code the web has no words for.
 - **Dry runs and commits.** A dry run writes nothing, so both importers call the kind's gateway directly; every commit
-  is a resource mutation (`createResourceMutation`).
+  is a resource mutation (`createResourceMutation`). A dry run's failure goes to the page's session guard first
+  (`useSessionGuard`), as a mutation's does: a session that ended leaves for sign-in.
 - **Reasons.** One table, `imports/reasons.ts`, words Go's row reasons (`required`, `waiting_for`, …) for the
   per-kind Review, the whole-workbook result and the Import inboxes; a code it does not know reads "This row cannot be
   imported."

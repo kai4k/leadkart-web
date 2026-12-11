@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('#lib/features/imports/read-file.ts', () => ({ readSpreadsheet: vi.fn() }));
-import { NetworkError } from '#lib/api/errors.ts';
+import { AuthError, NetworkError, SESSION_EXPIRED_CODE } from '#lib/api/errors.ts';
 import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
@@ -22,6 +22,19 @@ async function reviewing(kind: ImportKind<FakeRow>, names: readonly string[]) {
 const namesOf = (body: BulkImportBody<FakeRow>) => body.rows.map((r) => r.name);
 
 describe('createChecker', () => {
+	it("a dry run's failure goes to the session guard first: a session that ended leaves for sign-in", async () => {
+		const { kind, send } = fakeKind({ valueSets: [] });
+		const ended = new AuthError(401);
+		ended.code = SESSION_EXPIRED_CODE;
+		send.mockRejectedValueOnce(ended);
+		const draft = await reviewing(kind, ['Asha']);
+		const sessionError = vi.fn(() => true);
+		await createChecker(draft, sessionError)
+			.checkAll()
+			.catch(() => {});
+		expect(sessionError).toHaveBeenCalledWith(ended);
+	});
+
 	it('checker: dry-runs in kind order, 500 per call, one call at a time, marks verdicts', async () => {
 		const names = people(1200);
 		names[3] = 'bad3';

@@ -146,6 +146,20 @@ describe('createBookRun', () => {
 		expect(run.progress).toEqual({ done: 10, of: 10 });
 	});
 
+	it("a dry run's failure goes to the session guard, as a commit's does through its mutation", async () => {
+		const offline = new NetworkError(new TypeError('x'));
+		const { land } = goLanding({ fail: (c) => (c.body.dry_run ? offline : undefined) });
+		const sessionError = vi.fn(() => false);
+		const run = createRun(
+			[sheetOf('suppliers', keys(1, 'S'))],
+			'company.xlsx',
+			createBookLanding(land, sessionError)
+		);
+		await run.start();
+		expect(sessionError).toHaveBeenCalledWith(offline);
+		expect(run.state).toBe('offline');
+	});
+
 	it('a dry run writes nothing, so it calls the gateway directly; only a commit is a mutation', async () => {
 		const { land, calls } = goLanding();
 		const build = vi.spyOn(h.qc.getMutationCache(), 'build');

@@ -31,7 +31,14 @@ export interface Checker {
 	readonly busy: boolean;
 }
 
-export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
+/**
+ * `sessionError` is the page's session guard (`useSessionGuard`): a dry run is no mutation, so its failure is handed
+ * to the guard here (a session that ended leaves for sign-in) before it is kept in `failure`.
+ */
+export function createChecker<Row>(
+	draft: ImportDraft<Row>,
+	sessionError: (error: unknown) => boolean = () => false
+): Checker {
 	let done = $state(0);
 	let total = $state(0);
 	let failure = $state.raw<unknown>();
@@ -53,6 +60,7 @@ export function createChecker<Row>(draft: ImportDraft<Row>): Checker {
 					failure = undefined;
 				},
 				(error: unknown) => {
+					sessionError(error);
 					failure = error;
 					throw error;
 				}
