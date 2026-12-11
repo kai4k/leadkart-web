@@ -159,6 +159,7 @@
 		"close": "Close",
 		"back": "Back",
 		"details": "Details",
+		"section": "Section",
 		"itemCount": ", {count, plural, one {# item} other {# items}}",
 		"brandName": "LeadKart",
 		"skipToContent": "Skip to main content",

@@ -48,7 +48,7 @@
 
 <PageHeader {title} {description} crumbs={trail} {meta} {actions} />
 
-<SectionFrame>
+<SectionFrame title={open?.label}>
 	{#snippet nav()}
 		<SectionNav {items} {label} />
 	{/snippet}

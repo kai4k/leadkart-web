@@ -22,7 +22,9 @@ export type ScrollFocusStop = {
 	readonly attach: Attachment<HTMLElement>;
 };
 
-const FOCUSABLE = 'a[href], button, input, select, textarea, [tabindex]:not([tabindex="-1"])';
+// a disabled control, or a form's hidden field, is not a Tab stop: a read-only form reaches nothing through its fields
+const FOCUSABLE =
+	'a[href], button:not(:disabled), input:not(:disabled):not([type="hidden"]), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 export function createScrollFocusStop(options: ScrollFocusStopOptions = {}): ScrollFocusStop {
 	let needed = $state(false);

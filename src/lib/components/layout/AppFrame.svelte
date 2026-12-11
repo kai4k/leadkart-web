@@ -45,6 +45,8 @@
 		detailOpen?: boolean;
 		/** one-pane mode: what a screen reader announces for the sheet ("Order 1042"); defaults to "Details" */
 		detailTitle?: string;
+		/** the list pane's name while it is a tab stop of its own (a settings section: "Profile"); defaults to "Section" */
+		listTitle?: string;
 		class?: string;
 	};
 	let {
@@ -54,6 +56,7 @@
 		footer,
 		detailOpen = $bindable(false),
 		detailTitle,
+		listTitle,
 		class: className
 	}: Props = $props();
 
@@ -64,6 +67,9 @@
 	// app's overview there (a summary with no control, e.g. Purchase's payables) is not, so the region is a named tab
 	// stop while it scrolls and holds nothing focusable (axe scrollable-region-focusable, WCAG 2.1.1).
 	const detailStop = createScrollFocusStop({ unlessFocusable: true, watchChildren: true });
+	// The list pane is the same: a settings section is this pane, and a read-only one (every field disabled) taller
+	// than the frame holds nothing to Tab to.
+	const listStop = createScrollFocusStop({ unlessFocusable: true, watchChildren: true });
 
 	// One pane is a container query in CSS (below `--container-pane-2`, 47.5rem), and the Sheet is a JavaScript
 	// surface, so the frame measures itself against the same step: a container query's rem is the root's font size. An
@@ -143,14 +149,19 @@
 				{@render nav()}
 			</div>
 		{/if}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 		<div
 			{@attach measurePaneOffset}
 			data-region="list"
 			class={cn(
 				pane,
-				'border-border @min-pane-3/app-frame:row-start-1 row-start-2',
+				'focus-visible:ring-ring border-border @min-pane-3/app-frame:row-start-1 row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
 				detail && '@min-pane-2/app-frame:border-e'
 			)}
+			role={listStop.needed ? 'region' : undefined}
+			aria-label={listStop.needed ? (listTitle ?? $_('common.section')) : undefined}
+			tabindex={listStop.needed ? 0 : undefined}
+			{@attach listStop.attach}
 		>
 			{@render list()}
 		</div>
