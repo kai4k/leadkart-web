@@ -86,13 +86,15 @@ export function bookNotes(book: Book): string[] {
 }
 
 /**
- * The GST % cells of the sheets Import sends, for Review's warning on rates the company has not (`gst-rates.ts`): each
+ * The filled GST % cells of the sheets Import sends, for Review's warning on rates the company has not (`gst-rates.ts`): each
  * row's member of the column that carries Go's GST rate (Products'); none of a sheet without one.
  */
 export function bookGstValues(sheets: readonly BookSheet[]): string[] {
 	return sheets.filter(sendable).flatMap((sheet) => {
 		const member = sheetNames(WORKBOOK_SHEETS[sheet.key]).cellOf[GST_FIELD];
-		return member === undefined ? [] : sheet.rows.map((row) => row.row[member] ?? '');
+		return member === undefined
+			? []
+			: sheet.rows.map((row) => (row.row[member] ?? '').trim()).filter(Boolean);
 	});
 }
 

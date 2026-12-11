@@ -242,14 +242,16 @@ export const tags = {
 
 /**
  * The GST % cells of the rows still to send (not left out, not landed), for Review's warning on rates the company has
- * not (`gst-rates.ts`): the column a per-row kind carries Go's GST rate in; none for a kind without one.
+ * not (`gst-rates.ts`): the filled cells of the column a per-row kind carries Go's GST rate in; none for a kind
+ * without one.
  */
 export function draftGstValues<Row>(draft: DraftView<Row>): string[] {
 	const member = draft.kind.perRow?.cellOf[GST_FIELD];
 	if (member === undefined) return [];
 	return draft.rows
 		.filter((row) => !row.excluded && !isLanded(row.verdict))
-		.map((row) => row.values[member] ?? '');
+		.map((row) => (row.values[member] ?? '').trim())
+		.filter(Boolean);
 }
 
 /** "1 row", "2,400 rows". */

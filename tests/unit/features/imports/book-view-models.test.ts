@@ -217,7 +217,7 @@ describe('bookGstValues (the GST % cells Review warns on)', () => {
 		});
 
 	it('reads the GST column of the sheets Import sends; a sheet with none, or not sent, gives none', () => {
-		expect(bookGstValues([sheet(), products()])).toEqual(['12', '']);
+		expect(bookGstValues([sheet(), products()])).toEqual(['12']);
 		expect(bookGstValues([products({ denied: true })])).toEqual([]);
 		expect(bookGstValues([products({ refused: 'no Name column' })])).toEqual([]);
 	});
