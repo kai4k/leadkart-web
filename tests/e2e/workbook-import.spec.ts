@@ -3,6 +3,7 @@ import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
+import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
 import { fake } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 import {
@@ -293,6 +294,42 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		]);
 	});
 
+	test('medicines: Review names the GST % values the company has no active rate for', async ({
+		page
+	}) => {
+		const PRODUCTS = '/api/v1/inventory/products/bulk';
+		const landed = (index: number) =>
+			fake(BulkLandedRow, {
+				index,
+				source_key: `P${index + 1}`,
+				state: 'created',
+				missing_fields: [],
+				reasons: [],
+				notes: []
+			});
+		await openImport(page, '/inventory/import/medicines', [
+			// the company's active rates: 18% only
+			...CATALOG_LOOKUPS,
+			answer(PRODUCTS, [landed(0), landed(1), landed(2), landed(3)])
+		]);
+		await toReview(
+			page,
+			csvFile(
+				'medicines.csv',
+				['Source key', 'Name', 'GST %'],
+				[
+					['P1', 'Paracetamol', '12'],
+					['P2', 'Cefixime', '18'],
+					['P3', 'Insulin', '28'],
+					['P4', 'Cough syrup', '12']
+				]
+			)
+		);
+		const tray = page.getByTestId('import-unrated-gst');
+		await expect(tray).toContainText('GST 12% and 28%');
+		await expect(tray).not.toContainText('18%');
+	});
+
 	test("an app's two import pages switch in the header", async ({ page }) => {
 		await openImport(page, '/inventory/import/medicines');
 		const imports = page.getByRole('navigation', { name: 'Stock imports' });
@@ -318,6 +355,8 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		}) => {
 			await page.setViewportSize(FIT_SCREENS[0]);
 			await openImport(page, path, [
+				// the company has 18% only: the medicines' template rate (5%) brings Review's GST warning, at its tallest
+				...CATALOG_LOOKUPS,
 				answer(`/api${WORKBOOK_SHEETS[kind].path}`, mixedAnswer(kind, 12))
 			]);
 			await toReview(page, sheetFile(kind, 12));

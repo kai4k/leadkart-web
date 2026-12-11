@@ -10,6 +10,7 @@
  * key, an opening bill's party, date and open amount). Nothing is required because a source lacks it. A sheet is read
  * with less (`sheetRequiredHeaders`: the CLI's rule): a row Go refuses is its to judge.
  */
+import type { TextFormat } from '#lib/utils/indian-formats.ts';
 import type { LandingPath } from './api.ts';
 
 /** How a cell is read (Go's `workbook.Type`): Go parses every value; the web only undoes Excel's formatting. */
@@ -25,8 +26,8 @@ export interface SheetColumn {
 	choices?: readonly string[];
 	/** Other names a file may give the column (a MARG or Tally export's); the v1 header always matches. */
 	aliases?: readonly string[];
-	/** An address: Review edits it as one. */
-	email?: boolean;
+	/** A text with a keyboard and tidy-up of its own (GSTIN, PAN, phone, PIN, email): its field is that format's. */
+	format?: TextFormat;
 	/** Go's own name of the field, where it is not the member: its notes and errors on the row name it so. */
 	field?: string;
 }
@@ -74,29 +75,38 @@ const GSTIN: SheetColumn = {
 	header: 'GSTIN',
 	member: 'gstin',
 	type: 'text',
-	aliases: ['GST number', 'GST no', 'GSTIN no']
+	aliases: ['GST number', 'GST no', 'GSTIN no'],
+	format: 'gstin'
 };
-const PAN: SheetColumn = { header: 'PAN', member: 'pan', type: 'text', aliases: ['PAN no'] };
+const PAN: SheetColumn = {
+	header: 'PAN',
+	member: 'pan',
+	type: 'text',
+	aliases: ['PAN no'],
+	format: 'pan'
+};
 const CITY: SheetColumn = { header: 'City', member: 'city', type: 'text', aliases: ['Town'] };
 const PIN: SheetColumn = {
 	header: 'PIN',
 	member: 'pincode',
 	type: 'text',
-	aliases: ['Pincode', 'PIN code', 'Postal code']
+	aliases: ['Pincode', 'PIN code', 'Postal code'],
+	format: 'pincode'
 };
 const STATE: SheetColumn = { header: 'State', member: 'state', type: 'text' };
 const MOBILE: SheetColumn = {
 	header: 'Mobile',
 	member: 'phone',
 	type: 'text',
-	aliases: ['Phone', 'Mobile no', 'Contact no']
+	aliases: ['Phone', 'Mobile no', 'Contact no'],
+	format: 'phone'
 };
 const EMAIL: SheetColumn = {
 	header: 'Email',
 	member: 'email',
 	type: 'text',
 	aliases: ['E-mail', 'Email address'],
-	email: true
+	format: 'email'
 };
 
 export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> = {
@@ -248,7 +258,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 					pack_size: '10 x 15',
 					dosage_form: 'Tablet',
 					hsn_code: '30049099',
-					gst_percent: '12',
+					gst_percent: '5',
 					own_brand: 'Yes',
 					status: 'Active',
 					category: 'Analgesic',
@@ -264,7 +274,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 					pack_size: '10 x 10',
 					dosage_form: 'Tablet',
 					hsn_code: '30042019',
-					gst_percent: '12',
+					gst_percent: '5',
 					own_brand: 'No',
 					status: 'Active',
 					composition: 'Cefixime 200 mg',
@@ -531,6 +541,11 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 export function sheetRequiredHeaders(sheet: WorkbookSheet): string[] {
 	const name = sheet.columns.find((c) => c.header === sheet.nameColumn);
 	return name?.required ? ['Source key', sheet.nameColumn] : ['Source key'];
+}
+
+/** One value per workbook kind (a keyed table built from the kind), in link order. */
+export function perKind<T>(of: (key: WorkbookKindKey) => T): Record<WorkbookKindKey, T> {
+	return Object.fromEntries(LINK_ORDER.map((key) => [key, of(key)])) as Record<WorkbookKindKey, T>;
 }
 
 /** A sheet's header row as a template writes it: its columns' headers, in order (never the information columns). */

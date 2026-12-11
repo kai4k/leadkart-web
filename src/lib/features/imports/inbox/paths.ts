@@ -4,7 +4,9 @@
  */
 import { resolve } from '$app/paths';
 import type { InboxKind } from './schemas';
-import type { InboxApp } from './view-models';
+
+/** The apps with an Import inbox: each holds the kinds its import permission lands (`INBOX_KINDS`). */
+export type InboxApp = 'purchase' | 'stock' | 'payments';
 
 export const INBOX_PATHS: Readonly<Record<InboxApp, (rowId?: string) => string>> = {
 	purchase: (id) => resolve('/(app)/purchase/import-inbox/[[id=uuid]]', { id }),

@@ -19,8 +19,12 @@ import {
 	rowFields,
 	rowFormSchema
 } from '#lib/features/imports/inbox/row-fields.ts';
+import { WORKBOOK_PAGES } from '#lib/features/imports/workbook/pages.ts';
+import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
 import {
 	INBOX_KINDS,
+	KIND_APP,
+	kindKey,
 	editValues,
 	inboxRow,
 	reasonText,
@@ -32,55 +36,67 @@ import {
 import { fakeInboxRow } from '../../../support/fake/vitest.ts';
 
 describe('INBOX_KINDS', () => {
-	it("each app's inbox holds the kinds its import permission lands", () => {
+	it("each app's inbox holds the kinds its import pages land (WORKBOOK_PAGES)", () => {
 		expect(INBOX_KINDS).toEqual({
 			purchase: ['suppliers'],
 			stock: ['products', 'batches'],
 			payments: ['customer_accounts', 'opening_bills']
 		});
+		for (const [kind, page] of Object.entries(WORKBOOK_PAGES))
+			expect(KIND_APP[kind as keyof typeof KIND_APP]).toBe(page.app.key);
+	});
+});
+
+describe('kindKey', () => {
+	it("names a kind as its sheet names one record (WORKBOOK_SHEETS' noun)", () => {
+		expect(kindKey('products', 'P9')).toBe('Medicine P9');
+		expect(kindKey('opening_bills', 'OB1')).toBe('Open bill OB1');
+		expect(kindKey('batches', '')).toBe('Batch with no key');
 	});
 });
 
 describe('reasonText', () => {
-	it('explains each reason', () => {
-		expect(reasonText({ code: 'waiting_for', ref: { kind: 'products', source_key: 'P9' } })).toBe(
-			'Waiting for product P9'
+	it("says each reason in the importer's one wording (reasons.ts), as the wizard does", () => {
+		expect(
+			reasonText({ code: 'waiting_for', ref: { kind: 'products', source_key: 'P9' } }, 'batches')
+		).toBe('Waiting for medicine P9.');
+		expect(reasonText({ code: 'clashes_with', field: 'sku' }, 'products')).toBe(
+			'SKU is already used by another record.'
 		);
-		expect(reasonText({ code: 'duplicate_in_workbook' })).toBe('Duplicate in the workbook');
-		expect(reasonText({ code: 'clashes_with', field: 'sku' })).toBe(
-			'Clashes with an existing record'
-		);
-		expect(reasonText({ code: 'parent_dismissed' })).toBe('Its parent was dismissed');
-	});
-
-	it('names the field by its workbook column for the kind', () => {
 		expect(reasonText({ code: 'required', field: 'batch_number' }, 'batches')).toBe(
-			'Batch number is missing'
+			'Batch number is required.'
 		);
-		expect(reasonText({ code: 'invalid', field: 'mrp' }, 'batches')).toBe('MRP (₹) is not valid');
 		expect(reasonText({ code: 'not_whole', field: 'opening_stock' }, 'batches')).toBe(
-			'Opening stock must be a whole number'
+			'Opening stock must be a whole number.'
 		);
 		expect(reasonText({ code: 'too_long', field: 'source_key' }, 'suppliers')).toBe(
-			'Source key is too long'
-		);
-	});
-
-	it('says every parent kind by its own name', () => {
-		const waiting = (kind: string) =>
-			reasonText({ code: 'waiting_for', ref: { kind, source_key: 'K1' } });
-		expect(waiting('suppliers')).toBe('Waiting for supplier K1');
-		expect(waiting('customer_accounts')).toBe('Waiting for customer K1');
-	});
-
-	it('a code it does not know still names the field, never Go text', () => {
-		expect(reasonText({ code: 'gst_rate_not_active', field: 'gst_percent' }, 'products')).toBe(
-			'GST % cannot be used: gst rate not active'
+			'Source key is too long.'
 		);
 	});
 });
 
 describe('ROW_FIELDS', () => {
+	it("is each kind's workbook sheet: its columns' headers, types, choices and formats", () => {
+		for (const [kind, fields] of Object.entries(ROW_FIELDS)) {
+			const columns = WORKBOOK_SHEETS[kind as keyof typeof WORKBOOK_SHEETS].columns.filter(
+				(c) => c.member !== 'source_key'
+			);
+			expect(fields.map((f) => [f.member, f.label])).toEqual(
+				columns.map((c) => [c.member, c.header])
+			);
+		}
+		const field = (kind: keyof typeof ROW_FIELDS, member: string) =>
+			ROW_FIELDS[kind].find((f) => f.member === member);
+		// a text column with a fixed list is chosen from it (it drifted to free text when the inbox kept its own table)
+		expect(field('products', 'status')).toMatchObject({
+			input: 'choice',
+			choices: ['Active', 'Inactive']
+		});
+		expect(field('suppliers', 'gstin')?.format).toBe('gstin');
+		expect(field('customer_accounts', 'email')?.format).toBe('email');
+		expect(field('batches', 'expiry')?.input).toBe('month');
+	});
+
 	it('never offers the source key or the kind for editing', () => {
 		for (const fields of Object.values(ROW_FIELDS))
 			expect(fields.map((f) => f.member)).not.toContain('source_key');
@@ -110,8 +126,8 @@ describe('inboxRow', () => {
 			})
 		);
 		expect(row.title).toBe('Paracetamol 500');
-		expect(row.sub).toBe('SKU: Clashes with an existing record');
-		expect(row.meta).toContain('Product P9');
+		expect(row.sub).toBe('SKU is already used by another record.');
+		expect(row.meta).toContain('Medicine P9');
 		expect(row.stateLabel).toBe('To fix');
 	});
 
@@ -129,7 +145,7 @@ describe('inboxRow', () => {
 			})
 		);
 		expect(row.title).toBe('NX01');
-		expect(row.sub).toBe('Waiting for product P9');
+		expect(row.sub).toBe('Waiting for medicine P9.');
 		expect(row.stateLabel).toBe('Waiting');
 	});
 

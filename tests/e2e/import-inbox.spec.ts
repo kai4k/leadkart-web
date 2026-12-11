@@ -99,7 +99,7 @@ test.describe('Stock: the Import inbox', () => {
 		page
 	}) => {
 		await open(page, `/inventory/import-inbox/${PRODUCT_ID}`);
-		await expect(detail(page).getByText('SKU: Clashes with an existing record')).toBeVisible();
+		await expect(detail(page).getByText('SKU is already used by another record.')).toBeVisible();
 
 		const landedProduct = product({
 			status: 'resolved',

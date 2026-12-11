@@ -32,7 +32,7 @@
 		editValues,
 		fieldReasons,
 		kindKey,
-		reasonLine,
+		reasonText,
 		sheetReasons,
 		unreadCells
 	} from '../view-models';
@@ -152,7 +152,7 @@
 		{#if listed.length > 0}
 			<Alert variant="tray" tone="warning">
 				<ul class="m-0 flex list-disc flex-col gap-1 ps-4">
-					{#each listed as reason, i (i)}<li>{reasonLine(reason, row.kind)}</li>{/each}
+					{#each listed as reason, i (i)}<li>{reasonText(reason, row.kind)}</li>{/each}
 				</ul>
 			</Alert>
 		{/if}

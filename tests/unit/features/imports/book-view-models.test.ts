@@ -11,6 +11,7 @@ import type { BookSheet } from '#lib/features/imports/book/book.ts';
 import type { SheetRun } from '#lib/features/imports/book/book-run.svelte.ts';
 import {
 	BOOK_READ_COPY,
+	bookGstValues,
 	bookNotes,
 	doneLinks,
 	doneNote,
@@ -200,5 +201,24 @@ describe('book view-models', () => {
 
 	it('names the result after the workbook', () => {
 		expect(resultFileName('Company data.xlsx')).toBe('Company data-result.xlsx');
+	});
+});
+
+describe('bookGstValues (the GST % cells Review warns on)', () => {
+	const products = (extra: Partial<BookSheet> = {}) =>
+		sheet({
+			key: 'products',
+			name: 'Products',
+			rows: [
+				{ number: 2, cells: {}, row: { source_key: 'P1', gst_percent: '12' }, warnings: [] },
+				{ number: 3, cells: {}, row: { source_key: 'P2' }, warnings: [] }
+			],
+			...extra
+		});
+
+	it('reads the GST column of the sheets Import sends; a sheet with none, or not sent, gives none', () => {
+		expect(bookGstValues([sheet(), products()])).toEqual(['12', '']);
+		expect(bookGstValues([products({ denied: true })])).toEqual([]);
+		expect(bookGstValues([products({ refused: 'no Name column' })])).toEqual([]);
 	});
 });

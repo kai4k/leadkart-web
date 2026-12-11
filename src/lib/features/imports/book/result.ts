@@ -3,9 +3,13 @@
  * a title row, the header (Source row, the sheet's own headers, then what LeadKart made of each row), and every source
  * row as read, led by its row number in the workbook and followed by the row's state, Go's reasons, the fields it
  * misses, Go's notes, the importer's warnings and the record's id. A sheet not sent says why in each row's warnings.
+ * One departure: the Reasons column says each reason in the importer's own words (`reasons.ts`, as Review and the
+ * Import inbox say it), where the CLI writes Go's codes.
  * Pure: the rows are written to an .xlsx in the worker (`book-file.ts` `writeResult`).
  */
+import { landingReasonText, sheetNames, type FieldNames } from '../reasons.ts';
 import type { LandedRow } from '../workbook/api.ts';
+import { WORKBOOK_SHEETS } from '../workbook/sheets.ts';
 import type { BookSheet } from './book.ts';
 import type { ResultSheet } from './raw.ts';
 
@@ -28,13 +32,8 @@ const STATES: Record<LandedRow['state'], string> = {
 	to_fix: 'to fix'
 };
 
-const reasonsText = (o: LandedRow) =>
-	(o.reasons ?? [])
-		.map(
-			(r) =>
-				`${r.field ? `${r.field}: ` : ''}${r.code}${r.ref ? ` (${r.ref.kind} ${r.ref.source_key})` : ''}${r.record_id ? ` (record ${r.record_id})` : ''}`
-		)
-		.join('; ');
+const reasonsText = (o: LandedRow, names: FieldNames) =>
+	(o.reasons ?? []).map((r) => landingReasonText(r, names)).join(' ');
 
 const missingText = (o: LandedRow) =>
 	(o.missing_fields ?? [])
@@ -65,13 +64,14 @@ export function resultSheets(fileName: string, sheets: readonly ResultInput[]): 
 			...(sheet.refused ? [`sheet refused: ${sheet.refused}`] : []),
 			...(note ? [`sheet ${note}`] : [])
 		];
+		const names = sheetNames(WORKBOOK_SHEETS[sheet.key]);
 		const rows = sheet.rows.map((row, i) => {
 			const o = outcomes[i];
 			return [
 				row.number,
 				...sheet.headers.map((header) => row.cells[header] ?? ''),
 				o ? STATES[o.state] : '',
-				o ? reasonsText(o) : '',
+				o ? reasonsText(o, names) : '',
 				o ? missingText(o) : '',
 				o ? notesText(o) : '',
 				[...lead, ...row.warnings].join('; '),

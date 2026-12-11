@@ -252,6 +252,9 @@ components, features, layouts and routes compose these files. The form Combobox 
   warning inside a form: it is not a change the user must be told about, and it no longer takes
   focus from the error), and a `destructive` Alert carries `data-form-error` so `focusFirstInvalid`
   focuses the form's error banner first, then any other `role="alert"`.
+- `alert/alert.svelte` (import final review): `compact` puts a one-sentence alert on one line (the tray's tone word,
+  then the sentence; it wraps when narrow) with a `px-3 py-2` inset, so a working screen at the fit floor keeps its
+  table's rows (the import Review's GST warning).
 
 ## radio-group tile (Task 15)
 

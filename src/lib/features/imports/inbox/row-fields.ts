@@ -1,7 +1,7 @@
 /**
- * What a held row is edited by, per kind: a keyed table over Go's bulk rows (`BulkImport*Row`), one entry per member,
- * named by its column in the workbook (docs/import/workbook-v1.md in leadkart-go), so the person fixing a row reads the
- * name they filled in. An existing source key is never edited: a row's key is how the import knows it, and Go refuses to
+ * What a held row is edited by, per kind: its workbook sheet's columns (`WORKBOOK_SHEETS`, the one table of the v1
+ * workbook), one field per member of Go's bulk row, named by its column, so the person fixing a row reads the name
+ * they filled in. An existing source key is never edited: a row's key is how the import knows it, and Go refuses to
  * change it (`not_editable`). A row held without one takes one (`rowFields`), which Go checks as it checks a workbook's
  * key. The kind is the inbox's own.
  *
@@ -13,21 +13,13 @@
  * says which keyboard and which hint a text field gets (`ROW_INPUTS`): keyed tables, never a branch in a component.
  */
 import { z } from 'zod';
-import type {
-	BulkImportBatchRow,
-	BulkImportProductRow
-} from '#lib/api/generated/contract/inventory.ts';
-import type {
-	BulkImportCustomerRow,
-	BulkImportOpeningBillRow
-} from '#lib/api/generated/contract/orders.ts';
-import type { BulkImportSupplierRow } from '#lib/api/generated/contract/purchase.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import type { TextFormat } from '#lib/utils/indian-formats.ts';
+import { WORKBOOK_SHEETS, perKind, type CellType, type SheetColumn } from '../workbook/sheets.ts';
 import type { InboxKind, InboxRowDto } from './schemas';
 
-/** How a cell is typed in the workbook. */
-export type RowInput = 'text' | 'choice' | 'whole' | 'yesno' | 'money' | 'month' | 'date';
+/** How a cell is typed in the workbook: its column's type (`CellType`). */
+export type RowInput = CellType;
 
 export interface RowField<Member extends string = string> {
 	member: Member;
@@ -71,101 +63,21 @@ const YES_NO = ['Yes', 'No'] as const;
 export const fieldChoices = (field: RowField): readonly string[] =>
 	field.input === 'yesno' ? YES_NO : (field.choices ?? []);
 
-/** The members of a bulk row a person may edit: all but its source key. */
-type Editable<S extends z.ZodType> = Exclude<keyof z.input<S> & string, 'source_key'>;
+/** A column as its field: a text column with a fixed list (Products Status) is chosen from the list too. */
+const rowField = (column: SheetColumn): RowField => ({
+	member: column.member,
+	label: column.header,
+	input: column.choices && column.type === 'text' ? 'choice' : column.type,
+	...(column.choices ? { choices: column.choices } : {}),
+	...(column.format ? { format: column.format } : {})
+});
 
-const SUPPLIERS: readonly RowField<Editable<typeof BulkImportSupplierRow>>[] = [
-	{ member: 'name', label: 'Name', input: 'text' },
-	{
-		member: 'kind',
-		label: 'Kind',
-		input: 'choice',
-		choices: ['Manufacturer', 'Supplier', 'Packing', 'Other']
-	},
-	{ member: 'address_1', label: 'Address 1', input: 'text' },
-	{ member: 'address_2', label: 'Address 2', input: 'text' },
-	{ member: 'address_3', label: 'Address 3', input: 'text' },
-	{ member: 'city', label: 'City', input: 'text' },
-	{ member: 'pincode', label: 'PIN', input: 'text', format: 'pincode' },
-	{ member: 'state', label: 'State', input: 'text' },
-	{ member: 'gstin', label: 'GSTIN', input: 'text', format: 'gstin' },
-	{ member: 'pan', label: 'PAN', input: 'text', format: 'pan' },
-	{ member: 'drug_licence', label: 'Drug licence', input: 'text' },
-	{ member: 'mfg_licence', label: 'Manufacturing licence', input: 'text' },
-	{ member: 'phone', label: 'Mobile', input: 'text', format: 'phone' },
-	{ member: 'email', label: 'Email', input: 'text', format: 'email' },
-	{ member: 'payment_terms_days', label: 'Payment terms (days)', input: 'whole' },
-	{ member: 'status', label: 'Status', input: 'choice', choices: ['Active', 'Inactive'] }
-];
+const KEY_MEMBER = 'source_key';
 
-const PRODUCTS: readonly RowField<Editable<typeof BulkImportProductRow>>[] = [
-	{ member: 'name', label: 'Name', input: 'text' },
-	{ member: 'sku', label: 'SKU', input: 'text' },
-	{ member: 'pack_size', label: 'Packing', input: 'text' },
-	{ member: 'dosage_form', label: 'Dosage form', input: 'text' },
-	{ member: 'hsn_code', label: 'HSN', input: 'text' },
-	{ member: 'gst_percent', label: 'GST %', input: 'text' },
-	{ member: 'own_brand', label: 'Own brand', input: 'yesno' },
-	{ member: 'status', label: 'Status', input: 'text' },
-	{ member: 'category', label: 'Category', input: 'text' },
-	{ member: 'composition', label: 'Salt / composition', input: 'text' },
-	{ member: 'drug_schedule', label: 'Drug schedule', input: 'text' },
-	{ member: 'default_sale_rate', label: 'Sale rate (₹)', input: 'money' },
-	{ member: 'manufacturer', label: 'Contract manufacturer', input: 'text' },
-	{ member: 'manufacturer_key', label: 'Contract manufacturer key', input: 'text' }
-];
-
-const BATCHES: readonly RowField<Editable<typeof BulkImportBatchRow>>[] = [
-	{ member: 'product_key', label: 'Product key', input: 'text' },
-	{ member: 'batch_number', label: 'Batch number', input: 'text' },
-	{ member: 'expiry', label: 'Expiry (YYYY-MM)', input: 'month' },
-	{ member: 'manufacture_date', label: 'Mfg date', input: 'date' },
-	{ member: 'mrp', label: 'MRP (₹)', input: 'money' },
-	{ member: 'purchase_price', label: 'Purchase rate (₹)', input: 'money' },
-	{ member: 'opening_stock', label: 'Opening stock', input: 'whole' },
-	{ member: 'manufacturer_name', label: 'Manufacturer', input: 'text' },
-	{ member: 'manufacturer_key', label: 'Manufacturer key', input: 'text' },
-	{ member: 'manufacturing_licence_number', label: 'Manufacturing licence', input: 'text' }
-];
-
-const CUSTOMER_ACCOUNTS: readonly RowField<Editable<typeof BulkImportCustomerRow>>[] = [
-	{ member: 'name', label: 'Name', input: 'text' },
-	{ member: 'contact_person', label: 'Contact name', input: 'text' },
-	{ member: 'address_line1', label: 'Address 1', input: 'text' },
-	{ member: 'address_line2', label: 'Address 2', input: 'text' },
-	{ member: 'city', label: 'City', input: 'text' },
-	{ member: 'district', label: 'District', input: 'text' },
-	{ member: 'pincode', label: 'PIN', input: 'text', format: 'pincode' },
-	{ member: 'state', label: 'State', input: 'text' },
-	{ member: 'gstin', label: 'GSTIN', input: 'text', format: 'gstin' },
-	{ member: 'pan', label: 'PAN', input: 'text', format: 'pan' },
-	{ member: 'drug_licence_numbers', label: 'Drug licence numbers', input: 'text' },
-	{ member: 'phone', label: 'Mobile', input: 'text', format: 'phone' },
-	{ member: 'email', label: 'Email', input: 'text', format: 'email' },
-	{ member: 'credit_limit', label: 'Credit limit (₹)', input: 'money' },
-	{ member: 'terms_days', label: 'Terms (days)', input: 'whole' },
-	{ member: 'business_type', label: 'Business type', input: 'text' },
-	{ member: 'medicine_system', label: 'Medicine system', input: 'text' }
-];
-
-const OPENING_BILLS: readonly RowField<Editable<typeof BulkImportOpeningBillRow>>[] = [
-	{ member: 'party_kind', label: 'Party kind', input: 'choice', choices: ['Customer', 'Supplier'] },
-	{ member: 'party_key', label: 'Party key', input: 'text' },
-	{ member: 'entry', label: 'Entry', input: 'choice', choices: ['Bill', 'Opening difference'] },
-	{ member: 'bill_number', label: 'Bill number', input: 'text' },
-	{ member: 'bill_date', label: 'Bill date', input: 'date' },
-	{ member: 'due_date', label: 'Due date', input: 'date' },
-	{ member: 'bill_amount', label: 'Bill amount (₹)', input: 'money' },
-	{ member: 'open_amount', label: 'Open amount (₹)', input: 'money' }
-];
-
-export const ROW_FIELDS: Readonly<Record<InboxKind, readonly RowField[]>> = {
-	suppliers: SUPPLIERS,
-	products: PRODUCTS,
-	batches: BATCHES,
-	customer_accounts: CUSTOMER_ACCOUNTS,
-	opening_bills: OPENING_BILLS
-};
+/** Each kind's fields: its sheet's columns but the source key (a row's key is how the import knows it). */
+export const ROW_FIELDS: Readonly<Record<InboxKind, readonly RowField[]>> = perKind((kind) =>
+	WORKBOOK_SHEETS[kind].columns.filter((c) => c.member !== KEY_MEMBER).map(rowField)
+);
 
 /** A typed month goes empty or when it reads (Go reads `YYYY-MM`; a printed `09/2027` is written back so). */
 const monthReads = (v: string) => v.trim().length === 0 || parseExpiryMonth(v) !== undefined;
@@ -179,7 +91,7 @@ const CELL_SCHEMA: Partial<Record<RowInput, z.ZodType<string, string>>> = {
 };
 
 /** The key column every sheet starts with (workbook v1 "Source key"). */
-const KEY_FIELD: RowField = { member: 'source_key', label: 'Source key', input: 'text' };
+const KEY_FIELD: RowField = { member: KEY_MEMBER, label: 'Source key', input: 'text' };
 /** Go's longest key, in characters (`bulkimport.MaxSourceKeyRunes`). */
 const KEY_MAX = 200;
 

@@ -5,8 +5,7 @@
  * Import inbox (a row still to fix, `INBOX_PATHS`) and Complete your data (a record that landed incomplete).
  */
 import { resolve } from '$app/paths';
-import { INBOX_PATHS } from '../inbox/paths.ts';
-import type { InboxApp } from '../inbox/view-models.ts';
+import { INBOX_PATHS, type InboxApp } from '../inbox/paths.ts';
 import type { WorkbookKindKey } from './sheets.ts';
 
 export interface WorkbookPage {

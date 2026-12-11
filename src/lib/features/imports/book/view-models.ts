@@ -5,6 +5,8 @@
  */
 import { formatCount } from '#lib/utils/format.ts';
 import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../chunks.ts';
+import { GST_FIELD } from '../gst-rates.ts';
+import { sheetNames } from '../reasons.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '../workbook/pages.ts';
 import { WORKBOOK_SHEETS, type WorkbookKindKey } from '../workbook/sheets.ts';
 import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
@@ -81,6 +83,17 @@ export function reviewSummary(
 /** The workbook's own notes, as Review lists them (a sheet that is not v1, a cut-over date that does not read). */
 export function bookNotes(book: Book): string[] {
 	return book.warnings.map((note) => note.replace(/^./, (first) => first.toUpperCase()));
+}
+
+/**
+ * The GST % cells of the sheets Import sends, for Review's warning on rates the company has not (`gst-rates.ts`): each
+ * row's member of the column that carries Go's GST rate (Products'); none of a sheet without one.
+ */
+export function bookGstValues(sheets: readonly BookSheet[]): string[] {
+	return sheets.filter(sendable).flatMap((sheet) => {
+		const member = sheetNames(WORKBOOK_SHEETS[sheet.key]).cellOf[GST_FIELD];
+		return member === undefined ? [] : sheet.rows.map((row) => row.row[member] ?? '');
+	});
 }
 
 export interface RunSheet {

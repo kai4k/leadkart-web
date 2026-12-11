@@ -9,6 +9,7 @@
  */
 import { sendLandingChunk } from './api.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from './pages.ts';
+import { sheetNames } from '../reasons.ts';
 import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueMatch, ValueSet } from '../types.ts';
 import {
@@ -129,7 +130,7 @@ const fieldOf = (column: SheetColumn): ImportField => ({
 	label: column.header,
 	required: column.required === true,
 	aliases: [column.header, ...(column.aliases ?? [])],
-	editor: column.email ? 'email' : 'text'
+	editor: column.format === 'email' ? 'email' : 'text'
 });
 
 /** A column's fixed list, matched value by value (a label the file spells pre-matches); unmatched is sent as written. */
@@ -161,6 +162,7 @@ function recheckSet(index: number, rows: readonly DraftRow<WorkbookRow>[]): numb
 /** The import kind of workbook sheet `key`. */
 export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow> {
 	const sheet = WORKBOOK_SHEETS[key];
+	const names = sheetNames(sheet);
 	const columns: readonly SheetColumn[] = sheet.columns;
 	const byHeader = new Map(columns.map((column) => [column.header, column]));
 	const known = new Set<string>([...byHeader.keys(), ...INFO_HEADERS]);
@@ -204,16 +206,9 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 			keyOf: (row) => row.source_key ?? '',
 			inbox: WORKBOOK_PAGES[key].inbox,
 			completeYourData: COMPLETE_YOUR_DATA,
-			cellOf: Object.fromEntries(
-				sheet.columns.flatMap((c) => (c.field ? [[c.field, c.member] as const] : []))
-			),
-			// a Go field a column carries is named as the column, without its format hint (Expiry (YYYY-MM): Expiry)
-			labels: {
-				...sheet.labels,
-				...Object.fromEntries(
-					columns.flatMap((c) => (c.field ? [[c.field, c.header.replace(/ \([^)]*\)$/, '')]] : []))
-				)
-			}
+			// Go's names of the sheet's fields (`sheetNames`: a column's own is named as the column, without its hint)
+			cellOf: names.cellOf,
+			labels: names.labels
 		}
 	};
 }

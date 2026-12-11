@@ -3,7 +3,8 @@
 	 * Review of a whole workbook: each v1 sheet it has, its rows read, its warnings and what it will do (imported,
 	 * refused and why, not imported because the person may not import its kind, or no rows) with the sheet's own notes
 	 * (an unknown column, merged cells); above it, the workbook's own (a sheet that is not v1). A cell's own warning is
-	 * counted here and written in the result workbook beside its row. One primary action: Import.
+	 * counted here and written in the result workbook beside its row. Above the sheets, the GST % values the sheets to
+	 * import use that the company has no active rate for (`UnratedGstTray`). One primary action: Import.
 	 */
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
@@ -11,7 +12,14 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { Book } from '../book/book.ts';
-	import { bookNotes, reviewSheets, reviewSummary, type ReviewSheet } from '../book/view-models.ts';
+	import {
+		bookGstValues,
+		bookNotes,
+		reviewSheets,
+		reviewSummary,
+		type ReviewSheet
+	} from '../book/view-models.ts';
+	import UnratedGstTray from './UnratedGstTray.svelte';
 
 	type Props = {
 		book: Book;
@@ -24,6 +32,7 @@
 	const sheets = $derived(reviewSheets(book.sheets));
 	const notes = $derived(bookNotes(book));
 	const summary = $derived(reviewSummary(fileName, book.sheets));
+	const gstValues = $derived(bookGstValues(book.sheets));
 
 	const columns: DataTableColumn<ReviewSheet>[] = [
 		{ id: 'sheet', header: 'Sheet', accessor: (row) => row.name, class: 'whitespace-nowrap' },
@@ -54,6 +63,8 @@
 			<p class="body-sm text-muted-foreground">{note}</p>
 		{/each}
 	</div>
+
+	<UnratedGstTray values={gstValues} />
 
 	<!-- the table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and
 	     on a phone the page scrolls and the table keeps its own height) -->

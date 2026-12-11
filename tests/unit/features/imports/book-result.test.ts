@@ -1,7 +1,8 @@
 /**
  * The result workbook of a whole-workbook import (`book/result.ts`), the CLI's (`cmd/import-workbook/run/result.go`):
  * per sheet a title row, the header (Source row, the sheet's own headers, then what LeadKart made of each row), and
- * each source row as read with its state, reasons, missing fields, Go's notes, the importer's warnings and the id.
+ * each source row as read with its state, reasons (in the importer's words), missing fields, Go's notes, the importer's
+ * warnings and the id.
  */
 import { describe, expect, it } from 'vitest';
 import { RESULT_COLUMNS, resultSheets } from '#lib/features/imports/book/result.ts';
@@ -87,7 +88,8 @@ describe('resultSheets', () => {
 					'P9',
 					'old',
 					'to fix',
-					`product_key: waiting_for (products P9); duplicate (record ${RECORD})`,
+					// the importer's words (`reasons.ts`), where the CLI writes Go's codes
+					'Waiting for medicine P9. This row cannot be imported.',
 					'',
 					'',
 					'Batches!C4: the Excel error value #N/A reads as empty',
