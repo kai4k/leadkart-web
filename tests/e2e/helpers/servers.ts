@@ -145,9 +145,12 @@ export const test = base.extend<
 		async ({ workerServers }, use, testInfo) => {
 			const before = workerServers.firstScreenOffs();
 			await use();
+			// the server's output arrives on its pipes: let what it wrote by now be read, so a line logged at the very end
+			// of this test is counted here, not against the next one
+			await new Promise((done) => setImmediate(done));
 			if (workerServers.firstScreenOffs() > before)
 				throw new Error(
-					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" ([first-screen] … are off): ` +
+					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" or at the very end of the test before it on this worker ([first-screen] … are off): ` +
 						'its loads ran out of time three times in a row, and the next tests on this worker would render without them'
 				);
 		},
