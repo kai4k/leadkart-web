@@ -10,7 +10,7 @@ const h = vi.hoisted(() => ({
 	stuck: [] as unknown[],
 	asked: [] as Array<{ status: string; filters: Record<string, unknown> }>,
 	held: [] as string[],
-	/** whether the session is in an operator's company scope (the scope TeamApp was opened in) */
+	/** whether the session is an operator's in a company's scope (the scope TeamApp was opened in) */
 	inTenantContext: false,
 	imports: [] as unknown[],
 	/** whether Team reads the past imports now (the query's `enabled`, read when asked) */
@@ -57,6 +57,7 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
+	const { persona } = await import('../../support/go-personas.ts');
 	const { userStatus, USER_STATUS_OPTIONS } = await import('#lib/features/auth/view-models.ts');
 	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
 	return {
@@ -67,7 +68,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 		session: {
 			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
 			get capabilities() {
-				return { permissions: h.held, effective_permissions: h.held, is_super_user: false };
+				return persona({ grants: h.held, isPlatform: h.inTenantContext });
 			},
 			get inTenantContext() {
 				return h.inTenantContext;

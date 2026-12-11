@@ -73,6 +73,7 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 	rolesListQuery: () => ({ data: { roles: [] } })
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
+	const { persona } = await import('../../support/go-personas.ts');
 	const { userStatus, USER_STATUS_OPTIONS, displayName } =
 		await import('#lib/features/auth/view-models.ts');
 	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
@@ -86,12 +87,7 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
 			principal: { membershipId: '00000000-0000-4000-8000-000000000099' },
 			get capabilities() {
-				return {
-					rank: 5,
-					is_super_user: false,
-					permissions: h.held,
-					effective_permissions: h.held
-				};
+				return persona({ grants: h.held, rank: 5 });
 			}
 		}
 	};
