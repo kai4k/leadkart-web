@@ -55,16 +55,18 @@
 {/snippet}
 
 <div class="flex min-h-0 flex-1 flex-col gap-(--space-fit-sm)">
-	<div class="shrink-0">
-		<p class="body-sm text-muted-foreground">
-			{summary.line}
-		</p>
-		{#each notes as note, i (i)}
-			<p class="body-sm text-muted-foreground">{note}</p>
-		{/each}
+	<!-- the summary, and beside it on a wide screen the GST tray (its own line when narrow): the table keeps its room -->
+	<div class="flex shrink-0 flex-wrap items-center gap-(--space-fit-sm)">
+		<div>
+			<p class="body-sm text-muted-foreground">
+				{summary.line}
+			</p>
+			{#each notes as note, i (i)}
+				<p class="body-sm text-muted-foreground">{note}</p>
+			{/each}
+		</div>
+		<UnratedGstTray values={gstValues} class="w-auto min-w-0 flex-1 basis-80" />
 	</div>
-
-	<UnratedGstTray values={gstValues} />
 
 	<!-- the table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and
 	     on a phone the page scrolls and the table keeps its own height) -->

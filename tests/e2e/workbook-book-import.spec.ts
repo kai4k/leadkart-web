@@ -75,11 +75,11 @@ function workbook(sheets: Record<string, unknown[][]>, version: unknown = 1) {
 }
 
 /** The four sheets, out of link order, and a reference sheet the importer ignores. */
-const FULL = () =>
+const FULL = (products: unknown[][] = PRODUCTS) =>
 	workbook({
 		'Open bills': BILLS,
 		Customers: CUSTOMERS,
-		Products: PRODUCTS,
+		Products: products,
 		Suppliers: SUPPLIERS,
 		Lists: [['Kind'], ['Manufacturer']]
 	});
@@ -328,8 +328,10 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		page
 	}) => {
 		await page.setViewportSize(FIT_SCREENS[0]);
-		await openImport(page, ANSWERS());
-		await upload(page, FULL());
+		// the GST tray is up on Review (a 12% the company has no rate for): the table still fits beside it
+		await openImport(page, [...ANSWERS(), ...CATALOG_LOOKUPS]);
+		await upload(page, FULL(PRODUCTS.map((row, i) => [...row, i === 0 ? 'GST %' : '12'])));
+		await expect(page.getByTestId('import-unrated-gst')).toContainText('GST 12%:');
 		const check = async (step: string, target: () => ReturnType<Page['getByRole']>) => {
 			for (const screen of FIT_SCREENS) {
 				await test.step(`${step}: ${screen.name}`, async () => {
