@@ -424,4 +424,42 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await expect(page.getByRole('heading', { level: 1, name: 'Acme' })).toBeVisible();
 		await expect(entry).toHaveCount(0);
 	});
+
+	// Task 19 review N4: on a phone the header's one action wraps under the title, whole on screen, above the sections
+	test('on a phone, Import a workbook sits in the page header under the title, above the sections', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['identity.tenants.view', 'orders.customers.import']
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+				status: 200,
+				body: fakeTenantDto({ id: TEST_TENANT_ID, display_name: 'Acme' })
+			}
+		]);
+		await page.goto('/settings/tenant/profile');
+		await page.waitForSelector('html[data-hydrated="true"]');
+
+		const header = page.locator('[data-page-heading]');
+		const title = header.getByRole('heading', { level: 1, name: 'Acme' });
+		const entry = header.getByRole('link', { name: 'Import a workbook' });
+		const sections = page.getByRole('navigation', { name: 'Tenant settings sections' });
+		await expect(entry).toBeVisible();
+		const [h, t, e, s] = await Promise.all(
+			[header, title, entry, sections].map(async (l) => (await l.boundingBox())!)
+		);
+		// in the header, whole on the phone's width
+		expect(e.x).toBeGreaterThanOrEqual(h.x);
+		expect(e.x + e.width).toBeLessThanOrEqual(Math.min(h.x + h.width, 390) + 0.5);
+		expect(e.y + e.height).toBeLessThanOrEqual(h.y + h.height + 0.5);
+		// on its own line under the title, at the header's start; above the sections
+		expect(e.y).toBeGreaterThanOrEqual(t.y + t.height);
+		expect(e.x).toBeCloseTo(h.x, 0);
+		expect(e.y + e.height).toBeLessThanOrEqual(s.y);
+	});
 });
