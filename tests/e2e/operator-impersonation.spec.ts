@@ -99,6 +99,12 @@ const holdsToken = async (page: Page) =>
  * shell, and `companyFixtures`.
  */
 async function impersonateBetaMeds(page: Page, companyFixtures: MockFixture[] = []) {
+	await prepareImpersonation(page, companyFixtures);
+	await startFromCompanies(page);
+}
+
+/** Signed in as the operator, with what Go answers the create, the end and the session's token. */
+async function prepareImpersonation(page: Page, companyFixtures: MockFixture[] = []) {
 	await signInAsOperator(page);
 	const expires = new Date(Date.now() + 30 * 60_000).toISOString();
 	await registerMocks([
@@ -126,7 +132,10 @@ async function impersonateBetaMeds(page: Page, companyFixtures: MockFixture[] = 
 		})
 	});
 	await registerMocks(companyFixtures.map((fixture) => ({ ...fixture, token: 'impersonation' })));
+}
 
+/** Companies, Beta Meds, Impersonate: lands on the company's Home. Resolves with the create answer the page read. */
+async function startFromCompanies(page: Page) {
 	await page.goto('/operator/tenants');
 	await pickCompany(page, 'Beta Meds');
 	await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
@@ -134,9 +143,29 @@ async function impersonateBetaMeds(page: Page, companyFixtures: MockFixture[] = 
 		.getByRole('textbox', { name: /reason/i })
 		.fill('Investigating support ticket #LK-1234');
 	await page.getByLabel(/duration/i).fill('30');
-	await page.getByRole('button', { name: /start impersonation/i }).click();
+	const [created] = await Promise.all([
+		page.waitForResponse(
+			(r) =>
+				r.request().method() === 'POST' &&
+				new URL(r.url()).pathname === '/api/v1/platform/impersonation/sessions'
+		),
+		page.getByRole('button', { name: /start impersonation/i }).click()
+	]);
 	await page.waitForURL(/\/home$/);
+	return (await created.json()) as Record<string, unknown>;
 }
+
+/** The marker a test left on `window`: undefined once the document was replaced (a reset reloads the tab). */
+const markerOf = (page: Page) =>
+	page
+		.evaluate(() => (window as unknown as { marker?: string }).marker)
+		.catch((e: unknown) => {
+			if (e instanceof Error && /execution context was destroyed|navigation/i.test(e.message))
+				return undefined;
+			throw e;
+		});
+const mark = (page: Page) =>
+	page.evaluate(() => ((window as unknown as { marker: string }).marker = 'still here'));
 
 test.describe('Impersonation — positive', () => {
 	test.beforeEach(async () => {
@@ -156,16 +185,23 @@ test.describe('Impersonation — positive', () => {
 	test('start: the BFF acts as the company with the session token; End returns every call to the operator', async ({
 		page
 	}) => {
-		await impersonateBetaMeds(page, [
+		await prepareImpersonation(page, [
 			unreadCount(2),
 			inboxPage([notice(1), notice(2)]),
 			markAllRead('impersonation')
 		]);
+		const created = await startFromCompanies(page);
 
 		// the company's Home, under the banner the capabilities carry
 		const banner = page.getByRole('region', { name: 'Impersonation session' });
 		await expect(banner).toContainText('Impersonating Beta Meds');
 		// the browser never holds the token: the create answer it read is scrubbed, the cookie is httpOnly
+		expect(created).toMatchObject({ session_id: SESSION });
+		expect(created).not.toHaveProperty('access_token');
+		expect(created).not.toHaveProperty('token_type');
+		expect(JSON.stringify(created)).not.toContain(
+			fakeImpersonationToken(SESSION, TARGET.id, SYNTHETIC)
+		);
 		const held = (await page.context().cookies()).find((c) => c.name === 'lk_imp');
 		expect(held?.httpOnly).toBe(true);
 		expect(held?.sameSite).toBe('Strict');
@@ -206,7 +242,9 @@ test.describe('Impersonation — positive', () => {
 	}) => {
 		await impersonateBetaMeds(page, [markAllRead('impersonation')]);
 
-		// another console ends the session at Go: its token is stale from now on
+		// the page goes quiet (no read of its own may meet the ended session first), then another console ends the
+		// session at Go: its token is stale from now on
+		await page.goto('about:blank');
 		const elsewhere = await fetch(
 			`${mockOrigin()}/api/v1/platform/impersonation/sessions/${SESSION}`,
 			{ method: 'DELETE' }
@@ -226,6 +264,59 @@ test.describe('Impersonation — positive', () => {
 		// the next load is the operator's own, with no banner
 		await page.goto('/operator/tenants');
 		await expect(page.getByRole('region', { name: 'Impersonation session' })).toHaveCount(0);
+	});
+
+	test('the marketplace purchase goes out as the company, so Go refuses it to the session (never bought as the operator)', async ({
+		page
+	}) => {
+		await impersonateBetaMeds(page);
+		const lead = '00000000-0000-4000-8000-0000000000f1';
+		const csrf = (await page.context().cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
+		const resp = await page.request.post(`/api/v1/platform/marketplace/leads/${lead}/purchase`, {
+			data: {},
+			headers: {
+				'x-csrf-token': csrf,
+				[SCOPE_CONTEXT_HEADER]: await currentFingerprint(page.context())
+			}
+		});
+		expect(resp.status()).toBe(403);
+		expect(await resp.json()).toMatchObject({ error: 'impersonation_not_allowed' });
+		const [purchase] = (await listMockCalls()).filter((c) => c.path.endsWith('/purchase'));
+		expect(actor(purchase!.authorization)).toEqual({ tenant: TARGET.id, session: SESSION });
+	});
+
+	test('another tab: reset when the session starts (its calls refused meanwhile) and again when it ends', async ({
+		page,
+		context
+	}) => {
+		await prepareImpersonation(page);
+		const other = await context.newPage();
+		await other.goto('/operator/tenants');
+		await other.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+		const shownByOther = await currentFingerprint(context);
+		await mark(other);
+
+		await startFromCompanies(page);
+		// told over the BroadcastChannel: the other tab reloads into the session's context
+		await expect.poll(() => markerOf(other)).toBeUndefined();
+		// a call that still carries what it showed before is refused before Go
+		const csrf = (await context.cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
+		const stale = await other.request.get('/api/v1/platform/tenants', {
+			headers: { 'x-csrf-token': csrf, [SCOPE_CONTEXT_HEADER]: shownByOther }
+		});
+		expect(stale.status()).toBe(409);
+		expect(await stale.json()).toMatchObject({ error: 'scope_changed' });
+
+		// End in the first tab: the other one is reset again, into the operator's context
+		await other.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+		await mark(other);
+		await page
+			.getByRole('region', { name: 'Impersonation session' })
+			.getByRole('button', { name: 'End impersonation' })
+			.click();
+		await page.waitForURL(/\/operator\/tenants$/);
+		await expect.poll(() => markerOf(other)).toBeUndefined();
+		await expect(other.getByRole('region', { name: 'Impersonation session' })).toHaveCount(0);
 	});
 });
 

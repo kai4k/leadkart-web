@@ -93,16 +93,25 @@ async function pickCompany(page: Page, name: string): Promise<void> {
 
 /**
  * Companies, pick `name`, Impersonate with a reason for 15 minutes: the BFF holds the session's
- * scoped token and the operator lands on the company's Home, under the impersonation banner.
+ * scoped token and the operator lands on the company's Home, under the impersonation banner. Resolves with the create
+ * answer the page read (what the browser saw of it).
  */
-export async function impersonate(page: Page, name = COMPANY): Promise<void> {
+export async function impersonate(page: Page, name = COMPANY): Promise<Record<string, unknown>> {
 	await pickCompany(page, name);
 	await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
 	await page.getByRole('textbox', { name: /reason/i }).fill('live suite: impersonation check');
 	await page.getByLabel(/duration/i).fill('15');
-	await page.getByRole('button', { name: /start impersonation/i }).click();
+	const [created] = await Promise.all([
+		page.waitForResponse(
+			(r) =>
+				r.request().method() === 'POST' &&
+				new URL(r.url()).pathname === '/api/v1/platform/impersonation/sessions'
+		),
+		page.getByRole('button', { name: /start impersonation/i }).click()
+	]);
 	await page.waitForURL(/\/home$/);
 	await expect(page.getByRole('region', { name: 'Impersonation session' })).toBeVisible();
+	return asRecord(await created.json());
 }
 
 /** End the held session from its banner: back on Companies, as the operator. */
