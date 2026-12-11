@@ -50,7 +50,10 @@ import { clearOperatorScope, readOperatorScope } from './scope.ts';
  */
 const CALLER_HEADERS: ReadonlySet<string> = new Set(['content-type', 'accept']);
 
-/** A read: when Go refused the held session's token, the render starts over as the operator (303 to the same URL). */
+/**
+ * A read: when Go refused the held session's token, the render starts over as the operator (303 to the same URL). The
+ * only methods `asOperator` may carry.
+ */
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 
 export interface GoRequestInit extends Omit<RequestInit, 'headers' | 'body'> {
@@ -63,7 +66,9 @@ export interface GoRequestInit extends Omit<RequestInit, 'headers' | 'body'> {
 	scoped?: boolean;
 	/**
 	 * When true, the operator's own token even while an impersonation session is held: the BFF's own reads about the
-	 * OPERATOR (the scope entry's permission check and lookup), never a choice the browser makes. Default false.
+	 * OPERATOR (the scope entry's permission check and lookup), never a choice the browser makes. Reads only (GET, HEAD):
+	 * with any other method goFetch throws, so no write can go out as the operator on a route the session owns.
+	 * Default false.
 	 */
 	asOperator?: boolean;
 }
@@ -83,6 +88,9 @@ export async function goFetch(
 	path: string,
 	init: GoRequestInit = {}
 ): Promise<Response> {
+	if (init.asOperator === true && !SAFE_METHODS.has(init.method ?? 'GET')) {
+		throw new Error(`goFetch: asOperator is for reads, not ${init.method}`);
+	}
 	const access = cookies.get(ACCESS_COOKIE());
 	if (!access && init.requireAuth !== false) {
 		// The hook refreshes an expired access cookie before any action runs. A refresh cookie that is
@@ -156,12 +164,15 @@ export async function goFetch(
 	// refreshed (Go mints no refresh token for it) or replayed as the operator. The loads of one render run in
 	// parallel, so a replay could put the operator's data under the company's banner: a read starts the render over
 	// as the operator instead (303 to the same URL), a write is answered as the proxy answers it (409 scope_changed).
+	// A 401 without the challenge (an audience or actor mismatch) may leave the session live at Go: it is ended too,
+	// since the BFF never drops a live session's token without ending the session.
 	const held = access && init.asOperator !== true ? readImpersonation(cookies) : null;
 	if (held !== null && bearerFor(path) === 'impersonation') {
 		const asCompany = await send(held.token, true);
 		if (asCompany.status !== 401) return asCompany;
 		clearImpersonation(cookies);
 		await asCompany.body?.cancel();
+		if (!isAuthExpired(asCompany)) await endImpersonationSession(cookies, held.sessionId);
 		if (SAFE_METHODS.has(init.method ?? 'GET')) throw redirect(303, currentPageUrl());
 		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
 	}
@@ -186,11 +197,19 @@ export async function goFetch(
 	return resp;
 }
 
-/** The page being rendered (path and query), to start its render over; `/` outside a request. */
+/**
+ * The page being rendered (path and query), to start its render over; `/` outside a request. Inside a form action the
+ * query also names the action (`?/save`): those keys go, so the render starts over on the page, not the action.
+ */
 function currentPageUrl(): string {
 	try {
 		const { url } = getRequestEvent();
-		return `${url.pathname}${url.search}`;
+		const query = new URLSearchParams(url.search);
+		const actions = [...query.keys()].filter((key) => key.startsWith('/'));
+		if (actions.length === 0) return `${url.pathname}${url.search}`;
+		for (const key of actions) query.delete(key);
+		const rest = query.toString();
+		return rest === '' ? url.pathname : `${url.pathname}?${rest}`;
 	} catch {
 		return '/';
 	}
@@ -199,8 +218,9 @@ function currentPageUrl(): string {
 const SESSIONS_PATH = '/v1/platform/impersonation/sessions';
 
 /**
- * End one impersonation session at Go: a DELETE with the operator's own token (Go's DELETE is idempotent and needs
- * only the platform permission), never beside the operator scope. Best effort: a session Go cannot end now ends by its
+ * End one impersonation session at Go: a DELETE with the operator's own token (the session routes are the operator's:
+ * `bearerFor` answers `own`; Go's DELETE is idempotent and needs only the platform permission), never beside the
+ * operator scope. Best effort: a session Go cannot end now ends by its
  * own expiry, so nothing here throws.
  */
 export async function endImpersonationSession(cookies: Cookies, sessionId: string): Promise<void> {
@@ -208,8 +228,7 @@ export async function endImpersonationSession(cookies: Cookies, sessionId: strin
 		const resp = await goFetch(cookies, `${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`, {
 			method: 'DELETE',
 			scoped: false,
-			requireAuth: false,
-			asOperator: true
+			requireAuth: false
 		});
 		discardGoBody(resp);
 	} catch {
@@ -256,11 +275,7 @@ export async function endSessionsJustOpened(
 		const access = cookies.get(ACCESS_COOKIE());
 		if (!request.success || !access) return;
 		const operator = decodeJwtPrincipal(access).personId;
-		const resp = await goFetch(cookies, SESSIONS_PATH, {
-			scoped: false,
-			requireAuth: false,
-			asOperator: true
-		});
+		const resp = await goFetch(cookies, SESSIONS_PATH, { scoped: false, requireAuth: false });
 		const listed = listedSessionsSchema.safeParse(await resp.json().catch(() => null));
 		if (!listed.success) return;
 		const opened = listed.data.sessions.filter(

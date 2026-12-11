@@ -96,42 +96,99 @@ describe('goFetch while a session is held', () => {
 		expect(headersOf()['x-tenant-scope-reason']).toBeUndefined();
 	});
 
-	it.each([
-		['with the Bearer challenge (stale_token)', stale],
-		// Go's 401 for an audience or actor mismatch may come without one: still the scoped token refused
-		['without a challenge', () => Response.json({ error: 'unauthenticated' }, { status: 401 })]
-	])(
+	// stale_token (with the Bearer challenge): the session is over at Go. Without a challenge (Go's 401 for an audience
+	// or actor mismatch) it may still be live, so the BFF also ends it: it never drops a live session's token unended.
+	const refusals = [
+		['with the Bearer challenge (stale_token)', stale, false],
+		[
+			'without a challenge',
+			() => Response.json({ error: 'unauthenticated' }, { status: 401 }),
+			true
+		]
+	] as const;
+	const END_URL = `/api/v1/platform/impersonation/sessions/${SESSION}`;
+	const ended = () =>
+		fetchFn.mock.calls.filter(
+			([url, init]) => String(url).endsWith(END_URL) && (init as RequestInit).method === 'DELETE'
+		);
+
+	it.each(refusals)(
 		'a 401 to the scoped token on a read, %s: the token goes, no refresh, no replay; the render starts over (303 here)',
-		async (_label, refusal) => {
+		async (_label, refusal, ends) => {
 			const c = jar({ lk_access: ACCESS, lk_refresh: 'r1', lk_imp: SCOPED });
 			fetchFn.mockResolvedValueOnce(refusal());
 			const thrown = await goFetch(c.api, '/v1/users').catch((err: unknown) => err);
 			expect(isRedirect(thrown)).toBe(true);
 			expect(thrown).toMatchObject({ status: 303, location: '/settings/users?status=active' });
-			expect(fetchFn).toHaveBeenCalledTimes(1); // never replayed as the operator
+			expect(urlOf(0)).toContain('/api/v1/users');
+			expect(fetchFn).toHaveBeenCalledTimes(ends ? 2 : 1); // never replayed as the operator
+			expect(ended()).toHaveLength(ends ? 1 : 0);
+			if (ends) expect(headersOf(1).authorization).toBe(`Bearer ${ACCESS}`);
 			expect(c.store.has('lk_imp')).toBe(false);
 			expect(c.store.get('lk_refresh')).toBe('r1'); // nothing refreshed
 		}
 	);
 
-	it('a 401 to the scoped token on a write: the token goes, 409 scope_changed, never replayed as the operator', async () => {
-		const c = jar({ lk_access: ACCESS, lk_refresh: 'r1', lk_imp: SCOPED });
-		fetchFn.mockResolvedValueOnce(stale());
-		const resp = await goFetch(c.api, '/v1/users', { method: 'POST', body: '{}' });
-		expect(resp.status).toBe(409);
-		expect(await resp.json()).toMatchObject({ error: 'scope_changed' });
-		expect(fetchFn).toHaveBeenCalledTimes(1);
-		expect(c.store.has('lk_imp')).toBe(false);
-		expect(c.store.get('lk_refresh')).toBe('r1');
-	});
+	it.each(refusals)(
+		'a 401 to the scoped token on a write, %s: the token goes, 409 scope_changed, never replayed as the operator',
+		async (_label, refusal, ends) => {
+			const c = jar({ lk_access: ACCESS, lk_refresh: 'r1', lk_imp: SCOPED });
+			fetchFn.mockResolvedValueOnce(refusal());
+			const resp = await goFetch(c.api, '/v1/users', { method: 'POST', body: '{}' });
+			expect(resp.status).toBe(409);
+			expect(await resp.json()).toMatchObject({ error: 'scope_changed' });
+			expect(fetchFn).toHaveBeenCalledTimes(ends ? 2 : 1);
+			expect(ended()).toHaveLength(ends ? 1 : 0);
+			expect(c.store.has('lk_imp')).toBe(false);
+			expect(c.store.get('lk_refresh')).toBe('r1');
+		}
+	);
+
+	it.each([
+		['the action alone', 'http://app/settings/users?/save', '/settings/users'],
+		[
+			'the action beside the page query',
+			'http://app/settings/users?status=active&/save',
+			'/settings/users?status=active'
+		]
+	])(
+		'a read refused inside a form action starts the PAGE over, not the action URL (%s)',
+		async (_label, actionUrl, location) => {
+			const page = request.url;
+			request.url = new URL(actionUrl);
+			try {
+				const c = jar({ lk_access: ACCESS, lk_imp: SCOPED });
+				fetchFn.mockResolvedValueOnce(stale());
+				const thrown = await goFetch(c.api, '/v1/users').catch((err: unknown) => err);
+				expect(thrown).toMatchObject({ status: 303, location });
+			} finally {
+				request.url = page;
+			}
+		}
+	);
 
 	it(`asOperator: the BFF's own reads about the operator go out with the operator's token while a session is held`, async () => {
 		const c = jar({ lk_access: ACCESS, lk_imp: SCOPED });
 		await goFetch(c.api, '/v1/auth/me/capabilities', { scoped: false, asOperator: true });
-		await goFetch(c.api, '/v1/tenants?slug=beta', { scoped: false, asOperator: true });
+		await goFetch(c.api, '/v1/tenants?slug=beta', {
+			scoped: false,
+			asOperator: true,
+			method: 'HEAD'
+		});
 		expect(headersOf(0).authorization).toBe(`Bearer ${ACCESS}`);
 		expect(headersOf(1).authorization).toBe(`Bearer ${ACCESS}`);
 	});
+
+	it.each(['POST', 'PUT', 'PATCH', 'DELETE'])(
+		'asOperator is for reads only: a %s with it throws before anything reaches Go',
+		async (method) => {
+			const c = jar({ lk_access: ACCESS, lk_imp: SCOPED });
+			await expect(
+				goFetch(c.api, '/v1/users', { method, body: '{}', scoped: false, asOperator: true })
+			).rejects.toThrow(/asOperator/);
+			expect(fetchFn).not.toHaveBeenCalled();
+		}
+	);
 
 	it('the session calls never carry the operator scope (opened, listed and ended the same from inside a scope)', async () => {
 		const c = jar({ lk_access: ACCESS });
@@ -176,13 +233,14 @@ describe('ending a session at Go (best effort, the operator token)', () => {
 		expect(refused.store.has('lk_imp')).toBe(false);
 	});
 
-	it('endImpersonationSession: the named session, as the operator, never beside the scope; failures are swallowed', async () => {
+	it('endImpersonationSession: the named session, as the operator even while a session is held, never beside the scope; failures are swallowed', async () => {
 		const c = jar({ lk_access: ACCESS });
 		setOperatorScope(
 			c.api,
 			{ id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301', slug: 'beta', display_name: 'Beta' },
 			'Customer support request: ticket 4412'
 		);
+		c.store.set('lk_imp', SCOPED); // not the exclusive state, but proves the route answers the operator's token
 		fetchFn.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		await endImpersonationSession(c.api, SESSION);
 		expect(urlOf()).toContain(END);
