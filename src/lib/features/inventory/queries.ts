@@ -50,8 +50,10 @@ const REFERENCE_STALE_MS = 10 * 60 * 1000;
 /** Every page of the products a view and its filters name, loaded as the list scrolls. */
 export function productsList(getParams: () => ListProductsParams): InfiniteList<Product> {
 	return createInfiniteList<Product>({
-		queryKey: () => keys.list(getParams()),
-		queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
+		read: () => ({
+			queryKey: keys.list(getParams()),
+			queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
+		})
 	});
 }
 
@@ -85,9 +87,11 @@ export function batchesList(
 	enabled: () => boolean = () => true
 ): InfiniteList<Batch> {
 	return createInfiniteList<Batch>({
-		queryKey: () => keys.batches(getProductId(), getExpired()),
-		queryFn: ({ cursor, signal }) =>
-			api.listBatches(getProductId(), { include_expired: getExpired(), cursor }, signal),
+		read: () => ({
+			queryKey: keys.batches(getProductId(), getExpired()),
+			queryFn: ({ cursor, signal }) =>
+				api.listBatches(getProductId(), { include_expired: getExpired(), cursor }, signal)
+		}),
 		enabled: () => enabled() && Boolean(getProductId())
 	});
 }
@@ -107,8 +111,10 @@ export function productLedger(
 	enabled: () => boolean = () => true
 ): InfiniteList<ProductMovement> {
 	return createInfiniteList<ProductMovement>({
-		queryKey: () => keys.ledger(getProductId()),
-		queryFn: ({ cursor, signal }) => api.listProductMovements(getProductId(), { cursor }, signal),
+		read: () => ({
+			queryKey: keys.ledger(getProductId()),
+			queryFn: ({ cursor, signal }) => api.listProductMovements(getProductId(), { cursor }, signal)
+		}),
 		enabled: () => enabled() && Boolean(getProductId())
 	});
 }
@@ -119,8 +125,10 @@ export function batchLedger(
 	enabled: () => boolean
 ): InfiniteList<Movement> {
 	return createInfiniteList<Movement>({
-		queryKey: () => keys.batchLedger(getBatchId()),
-		queryFn: ({ cursor, signal }) => api.listBatchMovements(getBatchId(), { cursor }, signal),
+		read: () => ({
+			queryKey: keys.batchLedger(getBatchId()),
+			queryFn: ({ cursor, signal }) => api.listBatchMovements(getBatchId(), { cursor }, signal)
+		}),
 		enabled: () => enabled() && Boolean(getBatchId())
 	});
 }

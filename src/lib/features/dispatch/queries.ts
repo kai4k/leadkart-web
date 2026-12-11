@@ -22,9 +22,11 @@ export function consignmentNotesList(
 	getStatus: () => ConsignmentStatus | undefined = () => undefined
 ): InfiniteList<ConsignmentNote> {
 	return createInfiniteList<ConsignmentNote>({
-		queryKey: () => dispatchKeys.list(getStatus()),
-		queryFn: ({ cursor, signal }) =>
-			api.listConsignmentNotes({ status: getStatus(), cursor }, signal)
+		read: () => ({
+			queryKey: dispatchKeys.list(getStatus()),
+			queryFn: ({ cursor, signal }) =>
+				api.listConsignmentNotes({ status: getStatus(), cursor }, signal)
+		})
 	});
 }
 

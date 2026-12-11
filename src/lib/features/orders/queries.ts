@@ -51,8 +51,10 @@ export function ordersList(
 	enabled: () => boolean = () => true
 ): InfiniteList<OrderDto> {
 	return createInfiniteList<OrderDto>({
-		queryKey: () => ordersKeys.orderList(getParams()),
-		queryFn: ({ cursor, signal }) => api.listOrders({ ...getParams(), cursor }, signal),
+		read: () => ({
+			queryKey: ordersKeys.orderList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listOrders({ ...getParams(), cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -62,8 +64,10 @@ export function quotationsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<QuotationDto> {
 	return createInfiniteList<QuotationDto>({
-		queryKey: () => ordersKeys.quotationList(getParams()),
-		queryFn: ({ cursor, signal }) => api.listQuotations({ ...getParams(), cursor }, signal),
+		read: () => ({
+			queryKey: ordersKeys.quotationList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listQuotations({ ...getParams(), cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -73,8 +77,10 @@ export function customerAccountsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<CustomerAccountRow> {
 	return createInfiniteList<CustomerAccountRow>({
-		queryKey: () => ordersKeys.customerAccountList(),
-		queryFn: ({ cursor, signal }) => api.listCustomerAccounts({ cursor }, signal),
+		read: () => ({
+			queryKey: ordersKeys.customerAccountList(),
+			queryFn: ({ cursor, signal }) => api.listCustomerAccounts({ cursor }, signal)
+		}),
 		enabled
 	});
 }

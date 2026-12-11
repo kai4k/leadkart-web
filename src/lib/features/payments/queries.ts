@@ -52,8 +52,10 @@ export function receivablesList(
 	enabled: () => boolean = () => true
 ): InfiniteList<ReceivableDto> {
 	return createInfiniteList<ReceivableDto>({
-		queryKey: () => paymentsKeys.receivableList(getParams()),
-		queryFn: ({ cursor, signal }) => api.listReceivables({ ...getParams(), cursor }, signal),
+		read: () => ({
+			queryKey: paymentsKeys.receivableList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listReceivables({ ...getParams(), cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -63,8 +65,10 @@ export function chequesList(
 	enabled: () => boolean = () => true
 ): InfiniteList<ChequeDto> {
 	return createInfiniteList<ChequeDto>({
-		queryKey: () => paymentsKeys.chequeList(getParams()),
-		queryFn: ({ cursor, signal }) => api.listCheques({ ...getParams(), cursor }, signal),
+		read: () => ({
+			queryKey: paymentsKeys.chequeList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listCheques({ ...getParams(), cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -166,8 +170,10 @@ export function depositSlipsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<DepositSlipDto> {
 	return createInfiniteList<DepositSlipDto>({
-		queryKey: () => paymentsKeys.slipLists(),
-		queryFn: ({ cursor, signal }) => api.listDepositSlips({ cursor }, signal),
+		read: () => ({
+			queryKey: paymentsKeys.slipLists(),
+			queryFn: ({ cursor, signal }) => api.listDepositSlips({ cursor }, signal)
+		}),
 		enabled
 	});
 }

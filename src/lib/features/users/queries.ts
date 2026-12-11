@@ -224,8 +224,10 @@ export function memberNamesQuery(
 /** A member's reporting-line history (`GET /users/{id}/reporting-history`), loaded page by page as the list scrolls. */
 export function reportingHistoryList(getId: () => string): InfiniteList<ReportingChange> {
 	return createInfiniteList<ReportingChange>({
-		queryKey: () => usersKeys.reportingHistory(getId()),
-		queryFn: ({ cursor, signal }) => api.listReportingHistory(getId(), { cursor }, signal),
+		read: () => ({
+			queryKey: usersKeys.reportingHistory(getId()),
+			queryFn: ({ cursor, signal }) => api.listReportingHistory(getId(), { cursor }, signal)
+		}),
 		enabled: () => Boolean(getId())
 	});
 }

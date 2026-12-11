@@ -139,6 +139,37 @@ Contract shared by all:
 4. Lead `source` value `imported`; bulk integration events and their subscribers; summary notifications.
 5. Opening receivable entry for customer accounts.
 
+## As built (web, 2026-12)
+
+What shipped differs from the flow above in where things live; the rules below are the web's.
+
+- **Per-kind pages.** Each app imports its own kinds through the one wizard (`features/imports/`): Team
+  `/settings/users/import`, Stock `/inventory/import/medicines` and `/inventory/import/batches`, Purchase
+  `/purchase/import/suppliers`, Payments `/payments/import/customers` and `/payments/import/open-bills`. Each app
+  offers its page through `ImportAction` (`components/data/`), which takes the page's `nav.ts` entry and shows only
+  to a caller who may open it. The kinds' columns, required cells and choices are the v1 workbook's
+  (`imports/workbook/sheets.ts` `WORKBOOK_SHEETS`, one table for every importer).
+- **The whole workbook.** `/settings/import` (Settings, "Import a workbook") lands a v1 workbook as the CLI does
+  (`cmd/import-workbook`): every sheet's dry run in link order, then every commit. A sheet that fails stops only the
+  sheets that name its keys. The result workbook is the CLI's, except that its Reasons column reads as the web's
+  sentences.
+- **Dry runs and commits.** A dry run writes nothing, so both importers call the kind's gateway directly; every commit
+  is a resource mutation (`createResourceMutation`).
+- **Reasons.** One table, `imports/reasons.ts`, words Go's row reasons (`required`, `waiting_for`, …) for the
+  per-kind Review, the whole-workbook result and the Import inboxes; a code it does not know reads "This row cannot be
+  imported."
+- **GST.** The Review of a kind with a GST % column warns, in one tray, of the percentages the company has no active
+  rate for (for example 12 or 28, which GST 2.0 removed): those rows land incomplete. The web has no page to set rates
+  yet, so the tray links nowhere.
+- **Import inboxes.** The rows an import held to fix wait in an inbox in their app: Stock
+  `/inventory/import-inbox`, Purchase `/purchase/import-inbox`, Payments `/payments/import-inbox`. A row is edited and
+  retried, or dismissed (it stays recorded).
+- **Complete your data.** `/home/complete-your-data` (the owner Home card, `home.data_completeness.view`) lists the
+  records that landed incomplete, each linked to where it is fixed.
+- **Operators.** LeadKart staff import a company's data while impersonating its admin. Under `X-Tenant-Id` (company
+  scope) Go refuses every import write but the team's, so the only scope import page is
+  `/operator/scope/members/import`; the workbook page and the inboxes have none.
+
 ## Order of delivery (my proposal)
 
 Each step ships on its own, with tests and the per-feature heavy run, review and fix wave.

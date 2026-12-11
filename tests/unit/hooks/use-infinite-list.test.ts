@@ -31,7 +31,7 @@ describe('createInfiniteList', () => {
 	it('forwards the TanStack signal and cursor to queryFn', async () => {
 		const queryFn = vi.fn().mockResolvedValue({ items: [1], has_more: false });
 		const { dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn }) })
 		);
 		const opts = captured.opts as Captured;
 		const signal = new AbortController().signal;
@@ -55,7 +55,9 @@ describe('createInfiniteList', () => {
 
 	it("exposes the first page's meta (the chips' counts Go sends with it): no second request for them", () => {
 		const { value, dispose } = inRoot(() =>
-			createInfiniteList<number, { active: number }>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number, { active: number }>({
+				read: () => ({ queryKey: ['t'], queryFn: vi.fn() })
+			})
 		);
 		expect(value.meta).toBeUndefined();
 		captured.data = {
@@ -71,12 +73,15 @@ describe('createInfiniteList', () => {
 
 	it('a list that is switched off has asked nothing: it is empty, not loading for ever', () => {
 		const off = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn(), enabled: () => false })
+			createInfiniteList<number>({
+				read: () => ({ queryKey: ['t'], queryFn: vi.fn() }),
+				enabled: () => false
+			})
 		);
 		expect(off.value.state).toBe('empty');
 		off.dispose();
 		const on = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		expect(on.value.state).toBe('pending');
 		on.dispose();
@@ -84,7 +89,7 @@ describe('createInfiniteList', () => {
 
 	it('getNextPageParam uses the shared nextCursor rule', () => {
 		const { dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		const { getNextPageParam } = captured.opts as Captured;
 		const first = (last: unknown) => getNextPageParam(last, [], undefined, [undefined]);
@@ -97,7 +102,7 @@ describe('createInfiniteList', () => {
 	it('getNextPageParam stops on a cursor it already requested (an echo, or A -> B -> A)', () => {
 		const err = vi.spyOn(console, 'error').mockImplementation(() => {});
 		const { dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		const { getNextPageParam } = captured.opts as Captured;
 		const more = (c: string) => ({ items: [], has_more: true, next_cursor: c });

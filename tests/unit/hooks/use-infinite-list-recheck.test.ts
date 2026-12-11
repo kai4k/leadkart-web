@@ -22,7 +22,7 @@ describe('createInfiniteList sentinel', () => {
 		h.query = fake;
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		list.sentinelRef = document.createElement('div');
 		flushSync();
@@ -44,8 +44,7 @@ describe('createInfiniteList sentinel', () => {
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
 			createInfiniteList<number>({
-				queryKey: () => ['t'],
-				queryFn: vi.fn(),
+				read: () => ({ queryKey: ['t'], queryFn: vi.fn() }),
 				continuesAfter: () => false
 			})
 		);
@@ -61,7 +60,7 @@ describe('createInfiniteList sentinel', () => {
 		h.query = fake;
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		list.sentinelRef = document.createElement('div');
 		flushSync();
@@ -75,7 +74,7 @@ describe('createInfiniteList sentinel', () => {
 		h.query = fake;
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		list.sentinelRef = document.createElement('div');
 		flushSync();
@@ -106,7 +105,7 @@ describe('createInfiniteList sentinel', () => {
 			h.query = createFakeInfiniteQuery();
 			const io = installFakeIntersectionObserver();
 			const { value: list, dispose } = inRoot(() =>
-				createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+				createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 			);
 			list.sentinelRef = document.createElement('div');
 			flushSync();

@@ -101,8 +101,10 @@ export function leadList<K extends LeadListKind>(
 		read: (id: string, p: { cursor?: string }, s: AbortSignal) => Promise<Page<LeadListRow<K>>>;
 	};
 	return createInfiniteList<LeadListRow<K>>({
-		queryKey: () => key(getId()),
-		queryFn: ({ cursor, signal }) => read(getId(), { cursor }, signal),
+		read: () => ({
+			queryKey: key(getId()),
+			queryFn: ({ cursor, signal }) => read(getId(), { cursor }, signal)
+		}),
 		enabled: () => active() && Boolean(getId())
 	});
 }

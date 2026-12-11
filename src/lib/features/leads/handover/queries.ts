@@ -21,8 +21,10 @@ const handoverKeys = {
 /** Every page of the leads assigned to `getAssignee()` (read reactively), loaded as the list scrolls. */
 export function handoverLeadsInfiniteQuery(getAssignee: () => string): InfiniteList<HandoverLead> {
 	return createInfiniteList<HandoverLead>({
-		queryKey: () => handoverKeys.leads(getAssignee()),
-		queryFn: ({ cursor, signal }) => api.listLeadsOf(getAssignee(), { cursor }, signal),
+		read: () => ({
+			queryKey: handoverKeys.leads(getAssignee()),
+			queryFn: ({ cursor, signal }) => api.listLeadsOf(getAssignee(), { cursor }, signal)
+		}),
 		enabled: () => Boolean(getAssignee())
 	});
 }

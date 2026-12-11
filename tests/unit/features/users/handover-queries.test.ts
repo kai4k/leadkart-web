@@ -3,6 +3,7 @@
  * polled, and that sending a stuck one again writes the answer into the member's detail.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InfiniteListOptions } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { QueryClient } from '@tanstack/svelte-query';
 
 type Opts = Record<string, (...a: never[]) => unknown> & {
@@ -12,7 +13,7 @@ type Opts = Record<string, (...a: never[]) => unknown> & {
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown as QueryClient,
 	queries: [] as Array<() => Record<string, unknown>>,
-	lists: [] as Array<Record<string, (...a: never[]) => unknown>>
+	lists: [] as InfiniteListOptions<unknown>[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../../helpers/real-mutations.svelte.ts')).withRealMutations(
@@ -28,7 +29,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 );
 vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	createInfiniteList: (o: Record<string, (...a: never[]) => unknown>) => {
+	createInfiniteList: (o: InfiniteListOptions<unknown>) => {
 		h.lists.push(o);
 		return {};
 	}
@@ -148,9 +149,9 @@ describe('reportingHistoryList', () => {
 		let id = 'm1';
 		reportingHistoryList(() => id);
 		const o = h.lists[0]!;
-		expect(o.queryKey!()).toEqual(usersKeys.reportingHistory('m1'));
+		expect(o.read().queryKey).toEqual(usersKeys.reportingHistory('m1'));
 		expect(o.enabled!()).toBe(true);
-		await o.queryFn!({ cursor: 'c2', signal } as never);
+		await o.read().queryFn({ cursor: 'c2', signal } as never);
 		expect(gw.listReportingHistory).toHaveBeenCalledWith('m1', { cursor: 'c2' }, signal);
 		id = '';
 		expect(o.enabled!()).toBe(false);
