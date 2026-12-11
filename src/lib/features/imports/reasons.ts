@@ -57,7 +57,7 @@ const REASON_COPY: Readonly<Record<string, (label: string) => string>> = {
 };
 
 /** A code no table knows (a kind's own, a new one). */
-export const UNKNOWN_REASON = 'This row cannot be imported.';
+const UNKNOWN_REASON = 'This row cannot be imported.';
 
 /** One reason code of the field labelled `label`, as a sentence. */
 export const reasonCopy = (code: string, label: string): string =>
