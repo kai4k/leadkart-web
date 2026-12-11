@@ -64,6 +64,9 @@ test('impersonate a company: a read and a write as the company, the token never 
 			{}
 		);
 		expect(purchase.status).toBe(403);
+		// The session's refusal, not the operator's: the operator token would be 403 forbidden (this person holds no
+		// platform.marketplace.purchase), so only the code tells the two routes apart.
+		expect(asRecord(purchase.body).error).toBe('impersonation_not_allowed');
 	} finally {
 		await endImpersonation(page);
 	}

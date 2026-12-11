@@ -487,7 +487,8 @@ browser cannot choose: no header or field picks the token. The scoped token neve
 `X-Tenant-Scope-Reason`, and it is never refreshed. The impersonation session calls (`/v1/platform/impersonation/sessions[/{id}]`)
 never carry the operator scope either (`sendsOperatorScope`): they are the operator's own, platform-wide, so a session
 opens the same from inside a scope. The BFF's own checks about the operator (the scope entry's capabilities read and
-slug lookup) send the operator's token even while a session is held (`goFetch` `asOperator`).
+slug lookup) send the operator's token even while a session is held (`goFetch` `asOperator`, reads only: `goFetch`
+throws on any other method, so no write can go out as the operator on a route the session owns).
 
 **Exclusive with operator scope.** Holding a session clears `lk_op_tenant`; entering a scope (`POST
 /api/operator/scope`) ends the held session once the entry is made (a refused entry keeps it). The scope fingerprint gains `:impersonation:<session id>`
@@ -508,11 +509,12 @@ at Go: a dropped token would keep company-admin authority until its expiry (up t
   out (a minute of clock skew allowed). A create while a session is held is refused before Go (`409
 impersonation_active`): one session at a time.
 - Any Go `401` to the scoped token, with the challenge (`stale_token`: the session ended elsewhere or expired) or
-  without. The session is already over at Go. Nothing is refreshed or replayed as the operator, in the proxy or in a
+  without. With the challenge the session is already over at Go. Without it (an audience or actor mismatch) it may
+  still be live, so the BFF also ends it (the same best-effort `DELETE`), in the proxy and in `goFetch`. Nothing is refreshed or replayed as the operator, in the proxy or in a
   server render: one render runs its loads in parallel, so a replay could put the operator's data under the
   company's banner (or the reverse), and a page that showed the session must never send as the operator. The proxy
   answers `409 scope_changed` (the tab resets and reloads as the operator). `goFetch` starts a read's render over
-  (`303` to the same URL, now as the operator) and answers a write `409 scope_changed`. This departs from the
+  (`303` to the same URL, now as the operator; inside a form action, to the page without the `?/action` key) and answers a write `409 scope_changed`. This departs from the
   brief's "replay safe reads as the operator", for that reason.
 - Any new session (`establishSession`) and any end of the operator's session (`clearAuthCookies`).
 
@@ -524,6 +526,12 @@ token): server truth, tied to the Bearer actually sent. While one is held, it re
 
 - A best-effort end that fails (Go down at that moment) leaves the session to its own expiry (at most 240 min); it
   is listed meanwhile.
+- The cleanup after a create with no answer is a guess from Go's session list, with two limits. It misses a session
+  Go commits after the list is read (most likely when the browser aborts, `499`: the call is cancelled at once and Go
+  may still be minting); that session lives unheld until its expiry (at most 240 min) and is listed meanwhile. And it
+  can end a session nobody meant to lose: the same operator's, on the same company, opened within about a minute in
+  another browser, device or tab. That tab then gets `409 scope_changed` and resets to the operator: no authority is
+  gained or moved.
 - The `stale_token` reset uses the generic "context changed" reload notice.
 - The company switch is not offered while a session is held (the account menu hides it); Go refuses it to the
   scoped token anyway.
