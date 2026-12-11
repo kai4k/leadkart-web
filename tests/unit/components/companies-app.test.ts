@@ -73,9 +73,6 @@ vi.mock('#lib/features/operator/tenants/components/CreateTenantDrawer.svelte', a
 vi.mock('#lib/features/operator/impersonation/app.ts', async () => ({
 	ImpersonateModal: (await import('../stubs/Empty.svelte')).default
 }));
-vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', () => ({
-	impersonation: { active: null, status: 'idle' }
-}));
 const nav = vi.hoisted(() => ({
 	page: undefined as unknown as TestPage,
 	history: undefined as unknown as FakeHistory

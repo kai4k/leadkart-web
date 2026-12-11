@@ -31,7 +31,7 @@ import {
 	type Tier,
 	type Permission
 } from './fake-jwt';
-import { registerMocks } from './mock';
+import { registerMocks, type MockFixture } from './mock';
 import { preferencesMocks } from './preferences-mock';
 import { effectivePermissions, tierOfRank } from '../../support/go-personas';
 import {
@@ -52,6 +52,11 @@ export interface SignInOpts {
 	effective_permissions?: Permission[];
 	/** An impersonation session: a platform operator acting inside the company (the token carries `act`). */
 	impersonation?: { session_id: string; tenant_display_name: string };
+	/**
+	 * Register the session's fixtures for this kind of Bearer only (`MockFixture.token`): the company side of an
+	 * impersonation session (`'impersonation'`) next to the operator's own session.
+	 */
+	token?: 'impersonation' | 'own';
 	is_super_user?: boolean;
 	tenant_id?: string;
 	tenant_slug?: string;
@@ -138,7 +143,7 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 	});
 	const homeKind = homeKindFor(capabilities);
 
-	await registerMocks([
+	const fixtures: MockFixture[] = [
 		{
 			method: 'POST',
 			path: '/api/v1/auth/login',
@@ -238,18 +243,6 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 		// (ADR 0052) returning ListTenantsResponse. The mock-server matches on
 		// pathname only — both the bare GET and the slug-filter GET land here.
 		{ method: 'GET', path: '/api/v1/tenants', status: 200, body: { tenants: [tenant] } },
-		// A caller who can impersonate has the impersonation banner read the server's list on every load (the server is
-		// the only truth about who is impersonating): nothing listed unless a spec registers a session.
-		...(effective.includes('platform.impersonation.manage')
-			? [
-					{
-						method: 'GET' as const,
-						path: '/api/v1/platform/impersonation/sessions',
-						status: 200,
-						body: { sessions: [] }
-					}
-				]
-			: []),
 		// The operator dashboard (/home for a platform caller) asks for these on first paint.
 		...(isPlatform
 			? [
@@ -258,6 +251,21 @@ export async function registerSessionMocks(page: Page, opts: SignInOpts): Promis
 						path: '/api/v1/platform/stats',
 						status: 200,
 						body: fakePlatformStats()
+					}
+				]
+			: [])
+	];
+	await registerMocks([
+		...(opts.token ? fixtures.map((fixture) => ({ ...fixture, token: opts.token })) : fixtures),
+		// A held session has the banner read the operator's list for its reason and expiry (the BFF sends that read
+		// with the operator's own token, so it is not scoped to one): nothing listed unless a spec registers a session.
+		...(opts.impersonation
+			? [
+					{
+						method: 'GET' as const,
+						path: '/api/v1/platform/impersonation/sessions',
+						status: 200,
+						body: { sessions: [] }
 					}
 				]
 			: [])

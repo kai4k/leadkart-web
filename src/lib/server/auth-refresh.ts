@@ -20,6 +20,7 @@ import type { SigninNotice } from '../api/signin-notice.ts';
 import {
 	clearAuthCookies,
 	clearCompanyChoice,
+	clearImpersonation,
 	clearSigninNotice,
 	mustChangePassword,
 	REFRESH_COOKIE,
@@ -146,10 +147,12 @@ function endedNotice(token: string): SigninNotice | undefined {
 
 /**
  * Start a session from a login response. The one place login cookies are written. A parked company
- * choice belonged to the sign-in that just finished (or to someone else's): it never outlives it.
+ * choice belonged to the sign-in that just finished (or to someone else's): it never outlives it, and
+ * neither does an operator scope or a held impersonation token (they rode on the last session).
  */
 export function establishSession(cookies: Cookies, tokens: TokenPair): void {
 	clearOperatorScope(cookies);
+	clearImpersonation(cookies);
 	setAuthCookies(cookies, tokens.access_token, tokens.refresh_token);
 	setMustChangePassword(cookies, tokens.must_change_password === true);
 	clearSigninNotice(cookies);

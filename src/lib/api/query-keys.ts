@@ -21,6 +21,8 @@ export const queryRoots = {
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],
+	/** The operator's open impersonation sessions (the banner's reason and expiry of the held one). */
+	impersonation: ['impersonation'],
 	/** Requests to change a member's sign-in email: the caller's own, a company's queue, LeadKart staff's queue. */
 	emailChangeRequests: ['email-change-requests'],
 	/** The sales-target boards, by range of months, and the version history of a member-month. */

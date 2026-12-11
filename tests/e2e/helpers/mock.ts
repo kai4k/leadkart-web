@@ -26,6 +26,11 @@ export interface MockFixture {
 	 * (`{ manager: 'left' }`). A fixture with a `query` beats one without, whatever the order.
 	 */
 	query?: Record<string, string>;
+	/**
+	 * Answer only a call made with this kind of Bearer: `impersonation` (an impersonation session's scoped token, which
+	 * carries an `act` claim) or `own` (any other). A fixture with a `token` beats one without, whatever the order.
+	 */
+	token?: 'impersonation' | 'own';
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;

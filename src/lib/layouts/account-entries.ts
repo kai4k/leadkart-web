@@ -42,8 +42,8 @@ export const ACCOUNT_ENTRIES: readonly AccountEntry[] = [
 		icon: ArrowLeftRight,
 		labelKey: 'shell.userMenu.switchCompany',
 		href: () => resolve('/(auth)/choose-company'),
-		// one company has nothing to switch to
-		visible: (caps) => (caps?.companies.length ?? 0) > 1
+		// one company has nothing to switch to; an impersonation session acts as one company (Go refuses it the switch)
+		visible: (caps) => (caps?.companies.length ?? 0) > 1 && !caps?.impersonation
 	},
 	{
 		key: 'lookAndFeel',

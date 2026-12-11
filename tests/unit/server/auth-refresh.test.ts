@@ -524,6 +524,18 @@ describe('a session that ended stays ended (a request that still holds the old r
 });
 
 describe('establishSession', () => {
+	it("a new session (a sign-in, a company switch) drops a held impersonation token: it was the last session's", () => {
+		const j = statefulJar({ lk_imp: 'scoped-token' });
+		establishSession(j.api, { access_token: 'a', refresh_token: 'r' });
+		expect(j.store.has('lk_imp')).toBe(false);
+	});
+
+	it('an ended session (endSession) drops it with the session cookies', () => {
+		const j = statefulJar({ lk_imp: 'scoped-token', lk_access: 'a', lk_refresh: 'r' });
+		endSession(j.api, 'session_expired');
+		expect(j.store.has('lk_imp')).toBe(false);
+	});
+
 	it('sets the mcp cookie when must_change_password is true and clears operator scope', () => {
 		const j = statefulJar({ lk_op_tenant: 'scope' });
 		establishSession(j.api, { access_token: 'a', refresh_token: 'r', must_change_password: true });

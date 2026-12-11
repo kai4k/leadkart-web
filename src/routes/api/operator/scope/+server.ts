@@ -14,6 +14,11 @@
  *                                            the caller's own. The caller's own company (its id,
  *                                            from capabilities, equals the resolved id) needs none
  *                                            and keeps none: Go asks no reason there.
+ *                                          The permission check and the lookup read the OPERATOR
+ *                                            (asOperator), even while an impersonation session is
+ *                                            held. The two contexts are exclusive: once the entry is
+ *                                            made the held session ends (at Go, best effort, and its
+ *                                            lk_imp cookie); a refused entry keeps it.
  *   DELETE /api/operator/scope             → clear cookie. Returns 200 `{ scope_context }` (the
  *                                            fingerprint of "no context"). Needs the page's context
  *                                            fingerprint like every proxied call (409 scope_changed).
@@ -56,7 +61,7 @@ import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { ACCESS_COOKIE, sessionEnded, sessionRenewalPending } from '#lib/server/cookies.ts';
 import { loadCapabilities } from '#lib/server/capabilities.ts';
-import { goFetch } from '#lib/server/go.ts';
+import { endHeldImpersonation, goFetch } from '#lib/server/go.ts';
 import { meetsAccess, NAV_ROUTES } from '#lib/config/nav.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
 
@@ -100,7 +105,9 @@ export async function POST(event: RequestEvent): Promise<Response> {
 
 	let capabilities;
 	try {
-		capabilities = await loadCapabilities(event.cookies);
+		// asOperator: the OPERATOR's capabilities even while an impersonation session is held (under the scoped token
+		// they would be the impersonated company's, which may not enter a scope).
+		capabilities = await loadCapabilities(event.cookies, { asOperator: true });
 	} catch (err) {
 		// Go unreachable (503) or too slow (504): the session is fine, say so as JSON.
 		if (!isHttpError(err)) throw err;
@@ -138,10 +145,14 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		// scoped:false: the lookup describes the operator's own view, never a
 		// previously selected tenant (or an invalid scope). requireAuth:false:
 		// the missing-cookie case is answered above, and a rejected refresh
-		// must come back as a plain 401 rather than a redirect.
+		// must come back as a plain 401 rather than a redirect. asOperator: the
+		// lookup is a tenant-plane route, so without it a held impersonation
+		// session's token would answer it (the session still lives here: it ends
+		// only once the entry is made, below).
 		const resp = await goFetch(event.cookies, `/v1/tenants?slug=${encodeURIComponent(slug)}`, {
 			scoped: false,
-			requireAuth: false
+			requireAuth: false,
+			asOperator: true
 		});
 		if (resp.status === 401) return sessionExpired();
 		// Go answers the lookup 403 when the header's authority is missing (platform.tenants.view):
@@ -212,6 +223,9 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		}
 		return jsonError(502, 'tenant_lookup_failed', 'Tenant lookup failed');
 	}
+	// The entry is made: the contexts are exclusive, so a held impersonation session ends (best effort at Go, then
+	// its cookie) and the answer names the scope alone.
+	await endHeldImpersonation(event.cookies);
 	return changed(event.cookies);
 }
 

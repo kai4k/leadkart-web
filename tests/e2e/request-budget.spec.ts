@@ -104,13 +104,13 @@ test.describe('a page load asks Go for each thing once', () => {
 		expect(count(calls, 'GET /roles')).toBe(1);
 		// the look was read earlier in this tab (the tenants page and the scope entry): not asked again on this load
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(0);
-		// the impersonation indicator reads Go's list on every page load, once (RR2-I1: a safety indicator never
-		// rests on a list kept in the browser)
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(1);
+		// no impersonation list: the indicator is the capabilities' held session (none while acting in a company), so
+		// the list is read only under a held session
+		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(0);
 		// the bell's badge: one cheap read per load, never a poll
 		expect(count(calls, 'GET /notifications/unread-count')).toBe(1);
-		// and nothing else: capabilities, company, list, leavers, roles, the impersonation list, the badge
-		expect(calls, calls.join('\n')).toHaveLength(7);
+		// and nothing else: capabilities, company, list, leavers, roles, the badge
+		expect(calls, calls.join('\n')).toHaveLength(6);
 	});
 
 	test('Roles (/operator/scope/roles): the roles once, whoever shows them', async ({ page }) => {
@@ -119,12 +119,12 @@ test.describe('a page load asks Go for each thing once', () => {
 		expect(count(calls, `GET /tenants/${ACME.id}`)).toBe(1);
 		expect(count(calls, 'GET /roles')).toBe(1);
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(0);
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(1);
+		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(0);
 		expect(count(calls, 'GET /notifications/unread-count')).toBe(1);
-		expect(calls, calls.join('\n')).toHaveLength(5);
+		expect(calls, calls.join('\n')).toHaveLength(4);
 	});
 
-	test('five loads in a row: the look is read once for the tab, the impersonation list once per load', async ({
+	test('five loads in a row: the look is read once for the tab, the badge once per load', async ({
 		page
 	}) => {
 		const calls = await callsDuring(async () => {
@@ -138,20 +138,15 @@ test.describe('a page load asks Go for each thing once', () => {
 				await loadSettled(page, path);
 		});
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(0);
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(5);
 		// the badge is read once per load (each load is a fresh document)
 		expect(count(calls, 'GET /notifications/unread-count')).toBe(5);
 	});
 
-	test('the first load of a tab reads the look and the impersonation list, once each', async ({
-		page,
-		context
-	}) => {
+	test('the first load of a tab reads the look once', async ({ page, context }) => {
 		// a new tab has nothing of the session read yet
 		const fresh = await context.newPage();
 		const calls = await callsDuring(() => loadSettled(fresh, '/operator/scope/members'));
 		expect(count(calls, 'GET /auth/me/preferences')).toBe(1);
-		expect(count(calls, 'GET /platform/impersonation/sessions')).toBe(1);
 		await page.bringToFront();
 	});
 });

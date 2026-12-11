@@ -13,7 +13,11 @@ vi.mock('$app/navigation', () => ({ goto: gotoMock, invalidate: invalidateMock }
 vi.mock('#lib/api/client.ts', () => ({ api: { delete: vi.fn() } }));
 import { createQueryClient } from '#lib/api/query-client.ts';
 import { ApiError } from '#lib/api/errors.ts';
-import { resourceMutationOptions } from '#lib/api/mutations.ts';
+import {
+	contextChangeMutationOptions,
+	INLINE_ERRORS_META,
+	resourceMutationOptions
+} from '#lib/api/mutations.ts';
 import { quiet } from '../helpers/wait.ts';
 
 beforeEach(() => vi.clearAllMocks());
@@ -289,5 +293,24 @@ describe('inlineErrors: the global handler toasts when no consumer is left to sh
 		await second;
 		expect(toastMock.error).toHaveBeenCalledTimes(1);
 		unsubscribe();
+	});
+});
+
+describe('contextChangeMutationOptions: a change of the context the BFF acts in', () => {
+	it('runs the change with the query client and the variables, invalidates nothing, writes nothing', async () => {
+		const qc = new QueryClient();
+		const change = vi.fn((_qc: QueryClient, _vars: { slug: string }) => Promise.resolve());
+		const opts = contextChangeMutationOptions(qc, change);
+		await opts.mutationFn({ slug: 'acme' });
+		expect(change).toHaveBeenCalledWith(qc, { slug: 'acme' });
+		expect(opts).not.toHaveProperty('onSuccess');
+		expect(opts.meta).toBeUndefined();
+	});
+
+	it('inline: the caller shows a refusal itself (no toast while it observes)', () => {
+		const opts = contextChangeMutationOptions(new QueryClient(), () => Promise.resolve(), {
+			inline: true
+		});
+		expect(opts.meta).toEqual(INLINE_ERRORS_META);
 	});
 });

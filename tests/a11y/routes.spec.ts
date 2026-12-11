@@ -1110,6 +1110,20 @@ function defineRoutes() {
 			await expect(page.getByRole('region', { name: 'Import team' })).toBeVisible();
 			await expectClean(page, '[data-shell="screen"]');
 		});
+
+		// Impersonating: the company's Home under the banner the held session's capabilities carry
+		test('impersonation session — the banner on the company Home', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				impersonation: {
+					session_id: '00000000-0000-4000-8000-000000000102',
+					tenant_display_name: 'Beta Meds'
+				}
+			});
+			await expect(page.getByRole('region', { name: 'Impersonation session' })).toBeVisible();
+			// the whole page: the banner sits above the screen, in the shell's banner row
+			await expectClean(page);
+		});
 	});
 
 	test.describe('@a11y CRM list routes', () => {

@@ -92,6 +92,7 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	permissions: 'roles',
 	roles: 'ownership',
 	scope: 'superadmin',
+	impersonation: 'impersonation',
 	'tenant-settings': 'company-settings',
 	'gst-rates': 'gst-rates',
 	'account-states': 'ownership',

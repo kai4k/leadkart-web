@@ -6,11 +6,13 @@
  *   endImpersonation    — DELETE /v1/platform/impersonation/sessions/{sessionId}
  *   listImpersonationSessions — GET /v1/platform/impersonation/sessions
  *
- * Reads and the create call Zod-parse the response at the boundary so upstream
- * callers receive typed DTOs, never raw unknowns; end is 204.
+ * The BFF holds the session's scoped token (`src/lib/server/impersonation.ts`): opening a session and ending the held
+ * one move the context the BFF acts in, so both answer the NEW context fingerprint (`scope_context`), which the caller
+ * follows with `changeScopeContext`. Every answer is Zod-parsed at the boundary.
  */
 import { seg } from '#lib/utils/path-segment.ts';
 import { api } from '#lib/api/client.ts';
+import { scopeChangeSchema } from '#lib/api/operator-scope.ts';
 import {
 	createImpersonationSessionResponseSchema,
 	listImpersonationSessionsResponseSchema
@@ -21,7 +23,7 @@ import type {
 	ListImpersonationSessionsResponse
 } from './types';
 
-/** POST /v1/platform/impersonation/sessions — open an audited session. */
+/** POST /v1/platform/impersonation/sessions — open an audited session; the BFF now acts as the company. */
 export function startImpersonation(
 	req: CreateImpersonationSessionRequest
 ): Promise<CreateImpersonationSessionResponse> {
@@ -32,12 +34,16 @@ export function startImpersonation(
 	);
 }
 
-/** DELETE /v1/platform/impersonation/sessions/{sessionId} — close the session. */
-export async function endImpersonation(sessionId: string): Promise<void> {
-	await api.delete(`/v1/platform/impersonation/sessions/${seg(sessionId)}`);
+/**
+ * DELETE /v1/platform/impersonation/sessions/{sessionId} — end the held session; resolves to the NEW context
+ * fingerprint (the BFF acts as the operator again).
+ */
+export async function endImpersonation(sessionId: string): Promise<string> {
+	const path = `/v1/platform/impersonation/sessions/${seg(sessionId)}`;
+	return (await api.deleteJson(path, undefined, scopeChangeSchema)).scope_context;
 }
 
-/** GET /v1/platform/impersonation/sessions — list active sessions for the caller. */
+/** GET /v1/platform/impersonation/sessions — the operator's open sessions (the held one's reason and expiry). */
 export function listImpersonationSessions(
 	signal?: AbortSignal
 ): Promise<ListImpersonationSessionsResponse> {

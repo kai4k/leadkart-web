@@ -15,6 +15,9 @@
  * layout and /auth/logout all need to receive it. It used to be scoped to
  * /auth/refresh, a path with no route, so the browser never sent it.
  *
+ * lk_imp (`__Host-lk_imp` in production) holds the scoped token of the operator's impersonation session
+ * (ADR 0045), written and read by `impersonation.ts`. It rides on the operator's session, so it ends with it.
+ *
  * lk_signin_notice is not a session cookie: a short-lived name telling the sign-in page why the
  * session ended (see `setSigninNotice`). lk_company_choice is not one either: Go's company-choice
  * token between the password and the session, for the picker only (see `setCompanyChoice`).
@@ -34,6 +37,8 @@ import { isProd } from './config';
 export const ACCESS_COOKIE = (): string => (isProd() ? '__Host-lk_access' : 'lk_access');
 export const REFRESH_COOKIE = 'lk_refresh';
 export const CSRF_COOKIE = 'lk_csrf';
+/** The impersonation session's scoped token (see `impersonation.ts`): same prefix rule as the access cookie. */
+export const IMPERSONATION_COOKIE = (): string => (isProd() ? '__Host-lk_imp' : 'lk_imp');
 const MCP_COOKIE = 'lk_mcp';
 
 /**
@@ -107,7 +112,16 @@ export function clearAuthCookies(cookies: Cookies): void {
 	cookies.delete(REFRESH_COOKIE, { path: LEGACY_REFRESH_PATH });
 	cookies.delete(CSRF_COOKIE, { path: '/' });
 	cookies.delete(MCP_COOKIE, { path: '/' });
+	clearImpersonation(cookies);
 	clearCompanyChoice(cookies);
+}
+
+/**
+ * The impersonation token goes: the session ended (Go said so, or the operator ended it), the operator entered an
+ * operator scope instead (the two are exclusive), or the operator's own session ended (`clearAuthCookies`).
+ */
+export function clearImpersonation(cookies: Cookies): void {
+	cookies.delete(IMPERSONATION_COOKIE(), { path: '/' });
 }
 
 /**

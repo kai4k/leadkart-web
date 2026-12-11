@@ -67,7 +67,6 @@ import { navigateHard } from './hard-reset';
 import { RATE_LIMIT_RETRY_SPACING_MS, rateLimitWaitMs } from './rate-limit';
 import { createSessionGuard } from './session-guard';
 import { clearSessionReads } from '#lib/utils/session-reads.ts';
-import { IMPERSONATION_SESSION_KEY } from '#lib/utils/impersonation-session-key.ts';
 
 /**
  * Exponential back-off of TanStack's default (1 s, 2 s, ... up to 30 s) for a transport fault.
@@ -224,17 +223,13 @@ export function renderQueryClient(): QueryClient {
 }
 
 /**
- * Clear everything user-specific the browser holds: the query cache and the
- * impersonation-session marker (the service worker stores nothing private). The ONE
+ * Clear everything user-specific the browser holds: the query cache and what this tab already read
+ * in the session (the service worker stores nothing private; an impersonation session is held by the
+ * BFF alone, in an httpOnly cookie). The ONE
  * implementation behind logout, the session guard and arrival on an auth page
  * (a session ended by a server redirect never ran the client guard).
  */
 export function clearUserBrowserState(): void {
 	browserClient?.clear();
 	clearSessionReads();
-	try {
-		window.localStorage.removeItem(IMPERSONATION_SESSION_KEY);
-	} catch {
-		// Storage can be unavailable (privacy mode); clearing is best-effort.
-	}
 }

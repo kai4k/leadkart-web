@@ -1,96 +1,68 @@
 /**
- * The impersonation banner: the target name (or the fallback copy), the End control, and the stale
- * state while a reset is pending or under way.
+ * The impersonation banner shows the session the BFF acts in, and nothing else: `capabilities.impersonation` (Go
+ * answers it only to the session's own token, which the BFF sends while it holds one). The operator's list adds the
+ * held session's reason and expiry and is read only while one is held; End stops the HELD session.
  */
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { flushSync, mount, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const store = vi.hoisted(() => ({
-	state: {
-		active: null as null | { session_id: string; reason: string; expires_at: string },
-		status: 'active',
-		targetName: null as string | null,
-		more: 0,
-		readError: null as string | null,
-		endError: null as string | null,
-		checking: false,
-		unknown: false,
-		// the real capability data the real `can` reads (not a boolean switch)
-		permissions: ['platform.impersonation.manage'] as string[],
-		end: vi.fn(),
-		forget: vi.fn(),
-		reconcile: vi.fn(() => Promise.resolve()),
-		reconcileIfStale: vi.fn(() => Promise.resolve())
-	}
+const h = vi.hoisted(() => ({
+	caps: {} as Record<string, unknown>,
+	list: {
+		data: undefined as undefined | { sessions: unknown[] },
+		isError: false,
+		refetch: vi.fn()
+	},
+	listEnabled: [] as boolean[],
+	stop: { mutate: vi.fn(), isPending: false, error: null as unknown },
+	refreshCapabilities: vi.fn(() => Promise.resolve())
 }));
-vi.mock('$app/state', () => ({ page: { data: { capabilities: { person_id: 'P1' } } } }));
-vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', () => ({
-	impersonation: {
-		get active() {
-			return store.state.active;
-		},
-		get status() {
-			return store.state.status;
-		},
-		get targetName() {
-			return store.state.targetName;
-		},
-		get more() {
-			return store.state.more;
-		},
-		get readError() {
-			return store.state.readError;
-		},
-		get endError() {
-			return store.state.endError;
-		},
-		get checking() {
-			return store.state.checking;
-		},
-		get unknown() {
-			return store.state.unknown;
-		},
-		forget: () => store.state.forget(),
-		end: (...a: unknown[]) => store.state.end(...a),
-		reconcile: () => store.state.reconcile(),
-		reconcileIfStale: () => store.state.reconcileIfStale()
-	}
-}));
-vi.mock('#lib/features/auth/index.ts', async () => {
-	const { can } = await import('#lib/features/auth/capabilities.ts');
-	const caps = () => ({ effective_permissions: store.state.permissions }) as never;
-	return {
-		P: { platformImpersonationManage: 'platform.impersonation.manage' },
-		session: {
-			get capabilities() {
-				return caps();
-			},
-			can: (permission: string) => can(caps(), permission)
+vi.mock('#lib/features/auth/index.ts', () => ({
+	session: {
+		get capabilities() {
+			return h.caps;
 		}
-	};
-});
+	}
+}));
+vi.mock('#lib/features/operator/impersonation/queries.ts', () => ({
+	impersonationSessionsQuery: (held: () => boolean) => {
+		h.listEnabled.push(held());
+		return h.list;
+	},
+	stopImpersonationMutation: () => h.stop
+}));
+vi.mock('#lib/api/capabilities-refresh.ts', () => ({
+	refreshCapabilities: h.refreshCapabilities
+}));
 
 import ImpersonationBanner from '#lib/features/operator/impersonation/components/ImpersonationBanner.svelte';
 import { hardReset } from '#lib/api/hard-reset.ts';
 import { resetBlock } from '#lib/api/reset-block.svelte.ts';
+import { ImpersonationContextDto } from '#lib/api/generated/index.ts';
+import { fake, fakeImpersonationSession } from '../../../../support/fake/vitest.ts';
 import en from '../../../../../src/lib/i18n/locales/en.json';
+
+const HELD = '00000000-0000-4000-8000-00000000c001';
+const OTHER = '00000000-0000-4000-8000-00000000c002';
+const heldContext = (tenant_display_name: string) =>
+	fake(ImpersonationContextDto, { session_id: HELD, tenant_display_name });
+const session = (id: string, reason: string, expires = '2099-01-01T00:00:00Z') =>
+	fakeImpersonationSession(
+		{ session_id: id, reason, expires_at: expires },
+		{ seed: `session:${id}`, lenient: true }
+	);
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-
 beforeEach(() => {
 	vi.clearAllMocks();
 	sessionStorage.clear();
-	store.state.active = { session_id: 'A', reason: 'support', expires_at: '2030-01-01T00:00:00Z' };
-	store.state.status = 'active';
-	store.state.targetName = null;
-	store.state.more = 0;
-	store.state.readError = null;
-	store.state.endError = null;
-	store.state.checking = false;
-	store.state.unknown = false;
-	store.state.permissions = ['platform.impersonation.manage'];
-	store.state.end.mockResolvedValue(undefined);
+	h.caps = { impersonation: heldContext('Beta Meds') };
+	h.list.data = undefined;
+	h.list.isError = false;
+	h.listEnabled = [];
+	h.stop.isPending = false;
+	h.stop.error = null;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -98,7 +70,7 @@ afterEach(() => {
 	if (component) unmount(component);
 	component = undefined;
 	resetBlock.clear();
-	vi.unstubAllGlobals();
+	vi.useRealTimers();
 	document.body.innerHTML = '';
 });
 
@@ -106,134 +78,98 @@ const render = () => {
 	component = mount(ImpersonationBanner, { target });
 	flushSync();
 };
-const endButton = () =>
-	[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
-		[en.shell.impersonation.end, en.shell.impersonation.endRetry].includes(
-			b.textContent?.trim() ?? ''
-		)
-	)!;
+const region = () => document.querySelector('[role="region"]');
+const button = (text: string) =>
+	[...document.querySelectorAll<HTMLButtonElement>('button')].find(
+		(b) => b.textContent?.trim() === text
+	);
 
-describe('ImpersonationBanner', () => {
-	it('names the company when the store has the name of the active session', () => {
-		store.state.targetName = 'Alpha';
+describe('what the banner shows', () => {
+	it('the held session: "Impersonating <company>" with End, from the capabilities alone', () => {
 		render();
-		expect(document.body.textContent).toContain('Impersonating');
-		expect(document.querySelector('bdi')!.textContent).toBe('Alpha');
+		expect(region()?.getAttribute('aria-label')).toBe(en.shell.impersonation.region);
+		expect(document.querySelector('bdi')?.textContent).toBe('Beta Meds');
+		expect(button(en.shell.impersonation.end)).toBeDefined();
 	});
 
-	it('says "a company" when the name is not known (after a reload)', () => {
+	it('nothing without a held session, and no list read (it would be the operator listing sessions nobody acts in)', () => {
+		h.caps = {};
+		render();
+		expect(region()).toBeNull();
+		expect(h.listEnabled).toEqual([false]);
+	});
+
+	it('a held session reads the list once for its details (the query is enabled)', () => {
+		render();
+		expect(h.listEnabled).toEqual([true]);
+	});
+
+	it('an empty name (the company row is gone) says "a company"', () => {
+		h.caps = { impersonation: heldContext('') };
 		render();
 		expect(document.body.textContent).toContain(en.shell.impersonation.impersonatingCompany);
 		expect(document.querySelector('bdi')).toBeNull();
 	});
 
-	it('renders nothing without an active session', () => {
-		store.state.active = null;
+	it("the held session's reason from the list, never another session's; the others are counted", () => {
+		h.list.data = { sessions: [session(OTHER, 'other reason'), session(HELD, 'ticket 4412')] };
 		render();
-		expect(document.querySelector('[role="region"]')).toBeNull();
+		expect(document.body.textContent).toContain('ticket 4412');
+		expect(document.body.textContent).not.toContain('other reason');
+		expect(document.body.textContent).toContain('+1 more');
 	});
 
-	it('End calls the store once', async () => {
+	it('a list that failed keeps the banner (the capabilities say so) and offers Retry, which reads again', () => {
+		h.list.isError = true;
 		render();
-		endButton().click();
+		expect(document.querySelector('bdi')?.textContent).toBe('Beta Meds');
+		expect(document.body.textContent).toContain(en.shell.impersonation.refreshFailed);
+		button(en.shell.impersonation.retry)!.click();
+		expect(h.list.refetch).toHaveBeenCalledTimes(1);
+		expect(h.stop.mutate).not.toHaveBeenCalled();
+	});
+});
+
+describe('End', () => {
+	it('stops the HELD session, once per click', () => {
+		render();
+		button(en.shell.impersonation.end)!.click();
+		expect(h.stop.mutate).toHaveBeenCalledExactlyOnceWith(HELD);
+	});
+
+	it('does nothing while a stop is already running', () => {
+		h.stop.isPending = true;
+		render();
+		[...document.querySelectorAll<HTMLButtonElement>('button')].at(-1)!.click();
+		expect(h.stop.mutate).not.toHaveBeenCalled();
+	});
+
+	it('a failed stop is said in the banner and the button says "Try ending again"', () => {
+		h.stop.error = new Error('boom');
+		render();
+		expect(document.querySelector('[role="alert"]')).not.toBeNull();
+		expect(button(en.shell.impersonation.endRetry)).toBeDefined();
+	});
+
+	it('is aria-disabled and does nothing while a reset is pending (the page is out of date)', () => {
+		render();
+		hardReset('context', undefined, 'announcement');
 		flushSync();
-		await tick();
-		expect(store.state.end).toHaveBeenCalledTimes(1);
-		expect(store.state.end).toHaveBeenCalledWith('A'); // the id shown at click time
+		const end = button(en.shell.impersonation.end)!;
+		expect(end.getAttribute('aria-disabled')).toBe('true');
+		end.click();
+		expect(h.stop.mutate).not.toHaveBeenCalled();
 	});
+});
 
-	it('a failed End is rendered in the banner and the button says Try ending again', () => {
-		store.state.endError = 'Could not end the session.';
+describe('the expiry', () => {
+	it("re-reads the capabilities when the held session's expiry passes (the BFF's cookie is gone by then)", () => {
+		vi.useFakeTimers({ now: new Date('2026-12-11T10:00:00Z') });
+		h.list.data = { sessions: [session(HELD, 'ticket 4412', '2026-12-11T10:30:00Z')] };
 		render();
-		expect(document.querySelector('[role="alert"]')!.textContent).toBe(
-			'Could not end the session.'
-		);
-		expect(endButton().textContent).toContain(en.shell.impersonation.endRetry);
-	});
-
-	it('a failed READ while a session is shown: the End button still says End and ends; Retry reads and never ends', async () => {
-		store.state.readError = 'Network down';
-		render();
-		expect(endButton().textContent).toContain(en.shell.impersonation.end);
-		expect(endButton().hasAttribute('aria-label')).toBe(false); // the name is the visible text
-		const retry = [...document.querySelectorAll('button')].find(
-			(b) => b.textContent?.trim() === en.shell.impersonation.retry
-		)!;
-		store.state.reconcile.mockClear();
-		retry.click();
-		flushSync();
-		await tick();
-		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
-		expect(store.state.end).not.toHaveBeenCalled();
-	});
-
-	it('says how many more sessions the server lists', () => {
-		store.state.more = 2;
-		render();
-		expect(document.body.textContent).toContain('+2 more');
-	});
-
-	it('an unknown status (the read failed, nothing shown) is a neutral notice with Retry, for people who can impersonate', async () => {
-		store.state.active = null;
-		store.state.unknown = true;
-		render();
-		expect(document.body.textContent).toContain(en.shell.impersonation.unknown);
-		const retry = [...document.querySelectorAll('button')].find(
-			(b) => b.textContent?.trim() === en.shell.impersonation.retry
-		)!;
-		store.state.reconcile.mockClear();
-		retry.click();
-		flushSync();
-		await tick();
-		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
-	});
-
-	it('a person with the impersonate capability: exactly one read of the server on mount (every page load)', () => {
-		render();
-		expect(store.state.reconcile).toHaveBeenCalledTimes(1);
-		expect(store.state.reconcileIfStale).not.toHaveBeenCalled();
-	});
-
-	it('people who cannot impersonate: nothing is shown and no read is made', () => {
-		store.state.permissions = ['crm.leads.view'];
-		store.state.active = null;
-		store.state.unknown = true;
-		render();
-		expect(document.querySelector('[role="region"]')).toBeNull();
-		expect(store.state.reconcile).not.toHaveBeenCalled();
-		expect(store.state.reconcileIfStale).not.toHaveBeenCalled();
-	});
-
-	it('leaving the app (unmount) empties the store', () => {
-		render();
-		unmount(component!);
-		component = undefined;
-		expect(store.state.forget).toHaveBeenCalledTimes(1);
-	});
-
-	it('End is aria-disabled and does nothing while a block banner is up', async () => {
-		resetBlock.show('stalled');
-		render();
-		expect(endButton().getAttribute('aria-disabled')).toBe('true');
-		endButton().click();
-		flushSync();
-		await tick();
-		expect(store.state.end).not.toHaveBeenCalled();
-	});
-
-	it('End turns stale the moment a reset starts and acts again after the page is restored', async () => {
-		vi.stubGlobal('location', { replace: vi.fn(), pathname: '/x', search: '' });
-		render();
-		expect(endButton().getAttribute('aria-disabled')).toBeNull();
-		expect(hardReset('session')).toBe(true);
-		flushSync();
-		expect(endButton().getAttribute('aria-disabled')).toBe('true');
-		endButton().click();
-		flushSync();
-		await tick();
-		expect(store.state.end).not.toHaveBeenCalled();
-		window.dispatchEvent(new Event('pageshow'));
-		flushSync();
-		expect(endButton().getAttribute('aria-disabled')).toBeNull();
+		vi.advanceTimersByTime(29 * 60_000);
+		expect(h.refreshCapabilities).not.toHaveBeenCalled();
+		vi.advanceTimersByTime(2 * 60_000);
+		expect(h.refreshCapabilities).toHaveBeenCalledTimes(1);
 	});
 });
