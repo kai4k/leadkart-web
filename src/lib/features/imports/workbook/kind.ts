@@ -41,7 +41,44 @@ const TIDY: Readonly<Record<CellType, (value: string) => string>> = {
 /** How Excel stored a cell where the CLI's undo depends on it: a date, or a TRUE/FALSE (`normalise.go` cell kinds). */
 export type StoredAs = 'date' | 'bool';
 
-const ISO_DATE_TIME = /^(\d{4}-\d{2})-\d{2}T/;
+/**
+ * Go's `isoTime` (`normalise.go`) on a text with a T: `time.Parse` with RFC 3339 (a fraction after `.` or `,` optional),
+ * the same with no zone, or with no seconds; a one-digit hour reads, and so does a zone up to 24:60, as Go's do.
+ */
+const GO_DATE_TIME =
+	/^(\d{4})-(\d{2})-(\d{2})T(\d{1,2}):(\d{2})(?::(\d{2})(?:[.,]\d+)?(?:Z|[+-](\d{2}):(\d{2}))?)?$/;
+const DAYS = [31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+const daysIn = (month: number, year: number) =>
+	month === 2 && year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0)
+		? 29
+		: (DAYS[month - 1] ?? 0);
+
+/** The date (YYYY-MM-DD) of a text Go reads as an ISO date-time, with time.Parse's ranges; none when Go would not. */
+function goDateOf(value: string): string | undefined {
+	const m = GO_DATE_TIME.exec(value);
+	if (!m) return undefined;
+	const [
+		year = 0,
+		month = 0,
+		day = 0,
+		hour = 0,
+		minute = 0,
+		second = 0,
+		zoneHour = 0,
+		zoneMinute = 0
+	] = m.slice(1).map((part) => Number(part ?? 0));
+	const valid =
+		month >= 1 &&
+		month <= 12 &&
+		day >= 1 &&
+		day <= daysIn(month, year) &&
+		hour < 24 &&
+		minute < 60 &&
+		second < 60 &&
+		zoneHour <= 24 &&
+		zoneMinute <= 60;
+	return valid ? value.slice(0, 10) : undefined;
+}
 
 /**
  * The CLI's undo when how each cell was stored is known (a whole workbook, `book.ts`): a date cell is cut to its month
@@ -52,9 +89,9 @@ const ISO_DATE_TIME = /^(\d{4}-\d{2})-\d{2}T/;
 const STORED: Readonly<Record<CellType, (value: string, as: StoredAs | undefined) => string>> = {
 	...TIDY,
 	yesno: (value, as) => (as === 'bool' ? (value === 'TRUE' ? 'yes' : 'no') : value.toLowerCase()),
-	date: (value, as) => (as ? value : TIDY.date(value)),
+	date: (value, as) => (as ? value : (goDateOf(value) ?? value)),
 	month: (value, as) =>
-		as === 'date' ? value.slice(0, 7) : (ISO_DATE_TIME.exec(value)?.[1] ?? value)
+		as === 'date' ? value.slice(0, 7) : (goDateOf(value)?.slice(0, 7) ?? value)
 };
 
 /** The row of `values`: each column's value tidied, a choice matched by `match` (none: as written), empty ones left out. */

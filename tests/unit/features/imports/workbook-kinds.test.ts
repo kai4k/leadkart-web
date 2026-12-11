@@ -16,7 +16,11 @@ import { BulkImportProductRow } from '#lib/api/generated/contract/schema/BulkImp
 import { BulkImportSupplierRow } from '#lib/api/generated/contract/schema/BulkImportSupplierRow.ts';
 import { sendLandingChunk } from '#lib/features/imports/workbook/api.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
-import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import {
+	workbookImportKind,
+	workbookRow,
+	type WorkbookRow
+} from '#lib/features/imports/workbook/kind.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '#lib/features/imports/workbook/pages.ts';
 import {
 	INFO_HEADERS,
@@ -268,6 +272,53 @@ describe('workbookImportKind', () => {
 			expect(batches.toRow({ expiry: 'Apr 2027', opening_stock: '1,200' }, noMatch)).toEqual({
 				expiry: 'Apr 2027',
 				opening_stock: '1,200'
+			});
+		});
+
+		// Go's `isoTime` (normalise.go) on a text with a T: time.Parse with RFC 3339 (fraction optional), the same with no
+		// zone, or no seconds; the cases were run through Go's own function
+		it.each([
+			['2027-03-15T10:30', '2027-03', '2027-03-15'],
+			['2027-03-15T9:30:00Z', '2027-03', '2027-03-15'],
+			['2027-03-15T10:30:00.123456789123', '2027-03', '2027-03-15'],
+			['2027-03-15T10:30:00,5+05:30', '2027-03', '2027-03-15'],
+			['2027-03-31T23:30:00-05:00', '2027-03', '2027-03-31'],
+			['2027-03-15T10:30:00+24:00', '2027-03', '2027-03-15'],
+			['2027-03-15T10:30:00+05:60', '2027-03', '2027-03-15'],
+			['2028-02-29T00:00', '2028-02', '2028-02-29'],
+			['2000-02-29T00:00', '2000-02', '2000-02-29'],
+			['0000-02-29T00:00', '0000-02', '0000-02-29']
+		])('a whole workbook cuts a text %s as Go does: %s, %s', (text, month, date) => {
+			expect(workbookRow('batches', { expiry: text, manufacture_date: text }, {})).toEqual({
+				expiry: month,
+				manufacture_date: date
+			});
+		});
+
+		it.each([
+			'2027-03-15T10',
+			'2027-03-15T10:30Z',
+			'2027-03-15T10:30.5',
+			'2027-03-15T1:3',
+			'2027-03-15T010:30',
+			'2027-03-15t10:30',
+			'2027-03-15T10:30:00z',
+			'2027-03-15T10:30:00.',
+			'2027-03-15T10:30:00+0530',
+			'2027-03-15T10:30:00+25:00',
+			'2027-03-15T10:30:00+05:61',
+			'2027-03-15T24:00:00',
+			'2027-03-15T10:60',
+			'2027-03-15T10:30:60',
+			'2027-13-15T10:30',
+			'2027-03-00T10:30',
+			'2027-02-30T10:30:00',
+			'2027-02-29T00:00',
+			'1900-02-29T00:00'
+		])('a whole workbook sends a text Go does not read as a date-time as written: %s', (text) => {
+			expect(workbookRow('batches', { expiry: text, manufacture_date: text }, {})).toEqual({
+				expiry: text,
+				manufacture_date: text
 			});
 		});
 
