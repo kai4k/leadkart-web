@@ -131,6 +131,24 @@
 		transition-duration: var(--duration-fast);
 	}
 
+	/* ═══ LIFT BRIDGE — a lifted element keeps the strip it rose from.
+	 * A hover lift moves the element's hit area with it: a pointer resting in the strip the lift leaves behind is over the
+	 * element while it is down and off it once it is up, so the hover flips every frame and the element shakes in place
+	 * (tests/e2e/hover-lift.spec.ts). While hovered, a pseudo-element under the element (its transform makes it the
+	 * containing block) covers that strip and the element's own edge, so it rises once and holds still. `.interactive`
+	 * carries it; a lift written as utilities (the clay Button) adds `lift-bridge`. The element must not clip its overflow
+	 * (the bridge would be clipped with it). */
+	@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+		.lift-bridge:hover::after,
+		.interactive:hover::after {
+			content: '';
+			position: absolute;
+			inset-inline: 0;
+			inset-block-start: 100%;
+			block-size: calc(var(--lift) + var(--border-thin));
+		}
+	}
+
 	/* ═══ Timeline guide line — vertical rule connecting milestone icons.
 	 * Used by <Timeline> + <TimelineItem>. */
 	.timeline {

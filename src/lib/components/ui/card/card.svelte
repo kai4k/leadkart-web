@@ -25,7 +25,8 @@
 					sheet: 'material-sheet',
 					tray: 'material-tray'
 				},
-				interactive: { true: 'interactive cursor-pointer', false: '' }
+				// the hover lift's bridge hangs below the card (utilities.css `.interactive`): an interactive card does not clip it
+				interactive: { true: 'interactive cursor-pointer overflow-visible', false: '' }
 			},
 			defaultVariants: { padding: 'md', surface: 'clay', interactive: false }
 		}
