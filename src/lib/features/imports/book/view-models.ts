@@ -4,7 +4,7 @@
  * Pure: a failure is put in words by the caller's `describe` (the API's error copy is not a view-model's import).
  */
 import { formatCount } from '#lib/utils/format.ts';
-import { ChunkTooLargeError, MAX_CHUNK_BYTES } from '../chunks.ts';
+import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../chunks.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '../workbook/pages.ts';
 import { WORKBOOK_SHEETS, type WorkbookKindKey } from '../workbook/sheets.ts';
 import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
@@ -99,16 +99,29 @@ const chunksText = ({ chunks, of }: SheetRun['sent']) =>
 /** How a failure reads; the caller passes the API's `describeError`. */
 export type Describe = (error: unknown) => string;
 
+/** The failures a sheet's status words itself, keyed by the error's name; any other is said by `describe`. */
+const FAILED: ReadonlyMap<string, (run: SheetRun) => string> = new Map([
+	[
+		// a row too big for any request: its row in the sheet (the CLI's words)
+		'ChunkTooLargeError',
+		(run: SheetRun) => {
+			const { index } = run.failure as ChunkTooLargeError;
+			const row = run.sheet.rows[index]?.number ?? index + 2;
+			return `Failed: row ${formatCount(row)} is over the ${formatCount(MAX_CHUNK_BYTES)} bytes one request may carry`;
+		}
+	]
+]);
+
+const nameOf = (error: unknown): string =>
+	typeof error === 'object' && error !== null && 'name' in error ? String(error.name) : '';
+
 /**
- * Why a sheet failed: a row too big for any request names its row (the CLI's words); a commit that failed part-way
- * says its earlier chunks landed and how to go on (a re-run answers them already there, as the CLI says).
+ * Why a sheet failed, in its own words for the failures `FAILED` names; a commit that failed part-way says its earlier
+ * chunks landed and how to go on (a re-run answers them already there, as the CLI says).
  */
 function failedText(run: SheetRun, describe: Describe): string {
-	if (run.failure instanceof ChunkTooLargeError) {
-		const row = run.sheet.rows[run.failure.index]?.number ?? run.failure.index + 2;
-		return `Failed: row ${formatCount(row)} is over the ${formatCount(MAX_CHUNK_BYTES)} bytes one request may carry`;
-	}
-	const text = `Failed: ${describe(run.failure)}`;
+	const own = FAILED.get(nameOf(run.failure));
+	const text = own ? own(run) : `Failed: ${describe(run.failure)}`;
 	return run.outcomes.some((o) => o !== undefined)
 		? `${text}. The rows before it were imported: import the workbook again to go on (they show as already there).`
 		: text;

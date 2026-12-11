@@ -167,6 +167,13 @@ describe('book view-models', () => {
 		expect(row?.status).toBe('Failed: row 3 is over the 9,60,000 bytes one request may carry');
 	});
 
+	// keyed on the error's name, as CLAUDE.md asks (no instanceof dispatch): the class is not what is matched
+	it('a failure is worded by its name, never its prototype', () => {
+		const tooLarge = { name: 'ChunkTooLargeError', rows: 1, bytes: 1_200_000, index: 1 };
+		const [row] = runSheets([run({ state: 'failed', failure: tooLarge })], () => 'never');
+		expect(row?.status).toBe('Failed: row 3 is over the 9,60,000 bytes one request may carry');
+	});
+
 	it('Done says a failed sheet stopped only the sheets that link to it', () => {
 		const note =
 			'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.';
