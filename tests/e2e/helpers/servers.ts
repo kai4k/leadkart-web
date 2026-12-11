@@ -25,7 +25,29 @@ import { appOrigin, mockOrigin, workerPorts } from './worker-ports.ts';
 
 const MOCK_SERVER = fileURLToPath(new URL('../mock-server/server.mjs', import.meta.url));
 
-export type WorkerServers = { mockOrigin: string; appOrigin: string };
+export type WorkerServers = {
+	mockOrigin: string;
+	appOrigin: string;
+	/** how many times the BFF has turned its server-rendered first-screen reads off (`seed-breaker.ts`) */
+	firstScreenOffs: () => number;
+};
+
+/** The BFF's line when its seed breaker opens (`src/lib/api/seed-breaker.ts`). */
+const FIRST_SCREEN_OFF = /^\[first-screen\] .* are off\b/;
+
+/** Counts the lines of a child server's output that match `line`, across chunk boundaries. */
+function countLines(run: ChildServer, line: RegExp): () => number {
+	let count = 0;
+	let partial = '';
+	const read = (d: Buffer) => {
+		const lines = (partial + d.toString()).split('\n');
+		partial = lines.pop() ?? '';
+		count += lines.filter((l) => line.test(l.trim())).length;
+	};
+	run.child.stdout?.on('data', read);
+	run.child.stderr?.on('data', read);
+	return () => count;
+}
 
 /** The environment of the e2e BFF (the published e2e secret, NODE_ENV=test), for a server at `origin` talking to `goApi`. */
 export function e2eServerEnv(origin: string, goApi: string): Record<string, string> {
@@ -67,7 +89,10 @@ function withoutLabelledByReflection(): void {
 	delete (Element.prototype as { ariaLabelledByElements?: unknown }).ariaLabelledByElements;
 }
 
-export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: WorkerServers }>({
+export const test = base.extend<
+	{ fixedClock: FixedClock; firstScreenStaysOn: void },
+	{ workerServers: WorkerServers }
+>({
 	fixedClock: ['running', { option: true }],
 	context: async ({ context, fixedClock, browserName }, use) => {
 		if (browserName === 'firefox') await context.addInitScript(withoutLabelledByReflection);
@@ -83,9 +108,10 @@ export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: Wor
 			if (!existsSync(BUILT_SERVER))
 				throw new Error('build/index.js is missing: run `npm run build` before the browser suites');
 			const ports = workerPorts();
-			const servers = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
+			const origins = { mockOrigin: mockOrigin(), appOrigin: appOrigin() };
 			await Promise.all([waitForFreePort(ports.mock), waitForFreePort(ports.app)]);
 			const started: ChildServer[] = [];
+			const servers = { ...origins, firstScreenOffs: () => 0 };
 			try {
 				const mock = spawnNodeServer(MOCK_SERVER, ports.mock, { MOCK_PORT: String(ports.mock) });
 				started.push(mock);
@@ -95,6 +121,7 @@ export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: Wor
 					e2eServerEnv(servers.appOrigin, servers.mockOrigin)
 				);
 				started.push(app);
+				servers.firstScreenOffs = countLines(app, FIRST_SCREEN_OFF);
 				await Promise.all([
 					waitUntilUp(mock, `${servers.mockOrigin}/_mock/calls`),
 					waitUntilUp(app, `${servers.appOrigin}/signin`)
@@ -105,6 +132,23 @@ export const test = base.extend<{ fixedClock: FixedClock }, { workerServers: Wor
 			}
 		},
 		{ scope: 'worker', auto: true, timeout: 60_000 }
+	],
+	/**
+	 * The BFF's seed breaker (`seed-breaker.ts`) is per process, and every test of a worker shares its BFF: a test whose
+	 * loads ran out of time three times in a row turns the server-rendered reads off for the next 30 s, so the next tests
+	 * would render without them. That hidden dependency fails the test that caused it instead (final review M-12).
+	 */
+	firstScreenStaysOn: [
+		async ({ workerServers }, use, testInfo) => {
+			const before = workerServers.firstScreenOffs();
+			await use();
+			if (workerServers.firstScreenOffs() > before)
+				throw new Error(
+					`the BFF turned its server-rendered first-screen reads off during "${testInfo.title}" ([first-screen] … are off): ` +
+						'its loads ran out of time three times in a row, and the next tests on this worker would render without them'
+				);
+		},
+		{ auto: true }
 	],
 	baseURL: async ({ workerServers }, use) => {
 		await use(workerServers.appOrigin);
