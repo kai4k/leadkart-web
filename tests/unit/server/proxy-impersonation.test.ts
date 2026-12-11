@@ -355,20 +355,33 @@ describe("Go's 401 to the scoped token (stale_token: the session ended or expire
 			headers: { 'www-authenticate': 'Bearer realm="leadkart"', 'content-type': 'application/json' }
 		});
 
+	const unauthenticated = () => Response.json({ error: 'unauthenticated' }, { status: 401 });
+	const END = `/api/v1/platform/impersonation/sessions/${SESSION}`;
+
 	it.each([
-		['GET', stale],
-		['POST', stale],
-		// Go's 401 for an audience or actor mismatch may come without the challenge: the scoped token is refused all the same
-		['GET', () => Response.json({ error: 'unauthenticated' }, { status: 401 })]
+		['GET', 'stale_token', stale, false],
+		['POST', 'stale_token', stale, false],
+		// Go's 401 for an audience or actor mismatch may come without the challenge: the scoped token is refused all the
+		// same, but the session may still be live at Go, so the BFF ends it (one idempotent DELETE as the operator)
+		['GET', 'no challenge', unauthenticated, true],
+		['POST', 'no challenge', unauthenticated, true]
 	] as const)(
-		'%s: the cookie goes, no refresh and no replay, and the page is told its context changed',
-		async (method, refusal) => {
+		'%s, %s: the cookie goes, no refresh and no replay, and the page is told its context changed',
+		async (method, _label, refusal, ends) => {
 			const jar = newJar({ lk_imp: scoped() });
 			upstream.mockResolvedValueOnce(refusal());
 			const res = await call(jar, 'v1/users', { method });
 			expect(res.status).toBe(409);
 			expect(await res.json()).toMatchObject({ error: 'scope_changed' });
-			expect(upstream).toHaveBeenCalledTimes(1); // no refresh call, no replay as the operator
+			// no refresh call, no replay as the operator: only the session's end, when Go may not have ended it
+			expect(upstream).toHaveBeenCalledTimes(ends ? 2 : 1);
+			if (ends) {
+				expect(String(upstream.mock.calls[1]![0])).toContain(END);
+				expect((upstream.mock.calls[1]![1] as RequestInit).method).toBe('DELETE');
+				expect((upstream.mock.calls[1]![1] as RequestInit).headers).toMatchObject({
+					authorization: `Bearer ${ACCESS}`
+				});
+			}
 			expect(jar.store.has('lk_imp')).toBe(false);
 			expect(jar.store.get('lk_access')).toBe(ACCESS); // the operator's session is untouched
 			expect(jar.store.get('lk_refresh')).toBe('refresh-1');

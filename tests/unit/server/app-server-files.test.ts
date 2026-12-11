@@ -206,7 +206,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/impersonation.ts#sessionIdOf':
 			'The session a create answer names, to end one the BFF could not hold (pure, no I/O).',
 		'src/lib/server/go.ts#endImpersonationSession':
-			"A second Go call: one best-effort DELETE of a session Go opened that the BFF could not hold (the operator's token, never beside the scope).",
+			"A second Go call: one best-effort DELETE of a session Go opened that the BFF could not hold, or of the held session after a 401 without a challenge to its token (the operator's token, never beside the scope).",
 		'src/lib/server/go.ts#endSessionsJustOpened':
 			"Second Go calls after a create with no answer: the operator's session list, then a best-effort DELETE of each session this operator opened on that company since the call went out.",
 		'src/lib/server/impersonation.ts#endsHeldSession':
@@ -414,7 +414,15 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// read from the buffered bytes, never logged). Cookies unchanged otherwise (goFetch may renew the operator's
 	// session once on a challenged 401, as anywhere). New import: #lib/server/go.ts (pinned callees); no new local
 	// import. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': 'c5d6a5cf1e1ce26ff0cebd78',
+	// Impersonation re-review (2026-12-12, N-2): a Go 401 to the scoped token WITHOUT the Bearer challenge (an audience
+	// or actor mismatch; the session may still be live at Go) now also ends the held session: one best-effort DELETE
+	// /v1/platform/impersonation/sessions/{id} via endImpersonationSession (goFetch, the operator's access token: the
+	// session routes are bearerFor 'own', scoped:false, never throws), after lk_imp is deleted and before the same 409
+	// scope_changed. stale_token (with the challenge) is unchanged: Go already ended that session, no call. The
+	// helpers no longer pass asOperator (goFetch now refuses it on a write; the session routes need none). No new
+	// import, cookie or answer; the header comment's item 9 says the same. Re-read in full after prettier; hash
+	// computed from the file (sha256, CRLF normalised).
+	'api/[...path]/+server.ts': 'f165e6019c31f2e1d419d71c',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

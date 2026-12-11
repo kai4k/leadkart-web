@@ -29,7 +29,9 @@
  *      a successful DELETE of the held session drops it and answers the new
  *      fingerprint; any Go 401 to it (stale_token) drops it, is never refreshed or
  *      replayed, and answers 409 scope_changed: the page showed the session, and no
- *      call of that page may go out as the operator instead. One session at a time
+ *      call of that page may go out as the operator instead; a 401 without the
+ *      challenge (the session may still be live at Go) also ends it, best effort,
+ *      with the operator's token. One session at a time
  *      (a create while one is held is 409 impersonation_active, before Go), and
  *      none is left open unheld: a create answer that cannot be held, or a create
  *      with no answer, ends what Go opened (best effort, the operator's token). The
@@ -225,9 +227,12 @@ async function proxy(
 		// The scoped token is refused (Go: stale_token once the session ended or expired; any 401, a challenge or
 		// not): drop it, and never refresh it (Go mints no refresh token for a session). The page showed the
 		// session, so the call is not replayed as the operator: 409 scope_changed resets the tab, which reloads as
-		// the operator.
+		// the operator. stale_token (the Bearer challenge) means Go already ended the session; a 401 without it (an
+		// audience or actor mismatch) may not: the session is ended too (best effort, one idempotent DELETE as the
+		// operator), since a live session's token is never dropped without ending the session.
 		clearImpersonation(cookies);
 		await upstream.body?.cancel();
+		if (!isAuthExpired(upstream)) await endImpersonationSession(cookies, held.sessionId);
 		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
 	}
 	if (isAuthExpired(upstream)) {
