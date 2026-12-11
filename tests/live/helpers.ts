@@ -88,20 +88,29 @@ export const test = base.extend<{ diag: Diagnostics; savedSession: void }>({
 	],
 	diag: [
 		async ({ page }, use) => {
-			const d: Diagnostics = { consoleErrors: [], pageErrors: [], api4xx: [], api5xx: [] };
-			page.on('console', (m) => {
-				if (m.type() === 'error') d.consoleErrors.push(m.text());
-			});
-			page.on('pageerror', (e) => d.pageErrors.push(e.message));
-			page.on('response', (r: Response) => {
-				const seen = classifyResponse(r.request().method(), new URL(r.url()).pathname, r.status());
-				if (seen) (seen.kind === '5xx' ? d.api5xx : d.api4xx).push(seen.line);
-			});
-			await use(d);
+			await use(watchPage(page));
 		},
 		{ auto: true }
 	]
 });
+
+/**
+ * What `page` shows from now on: its page errors, console errors and every `/api/` answer of 400 or more. The `diag`
+ * fixture watches the test's own page; a page of another context (a company member's own browser) is watched the same
+ * way.
+ */
+export function watchPage(page: Page): Diagnostics {
+	const d: Diagnostics = { consoleErrors: [], pageErrors: [], api4xx: [], api5xx: [] };
+	page.on('console', (m) => {
+		if (m.type() === 'error') d.consoleErrors.push(m.text());
+	});
+	page.on('pageerror', (e) => d.pageErrors.push(e.message));
+	page.on('response', (r: Response) => {
+		const seen = classifyResponse(r.request().method(), new URL(r.url()).pathname, r.status());
+		if (seen) (seen.kind === '5xx' ? d.api5xx : d.api4xx).push(seen.line);
+	});
+	return d;
+}
 
 /**
  * The spec file's own person (people.ts) signs in ONCE at the start of the file, and the cookies are saved for the
@@ -143,13 +152,19 @@ export { expect };
  * The signed-in session's calls to the app's API (the `/api/...` routes), for a cleanup that must not depend on the
  * page: the double-submit CSRF header from the session's cookie, and the tenant-context fingerprint the page showed (the hidden
  * `scope_context` field of any form, read while the page was healthy). Answers are data: a 4xx is returned, not thrown.
+ * `headers` go with every call of this client (a bulk import chunk's `X-Command-Id`, which the BFF forwards on a POST to
+ * a `/bulk` path only).
  */
-export function liveApi(page: Page, fingerprint: string): Api {
+export function liveApi(
+	page: Page,
+	fingerprint: string,
+	headers: Readonly<Record<string, string>> = {}
+): Api {
 	return async (method, path, body) => {
 		const csrf = (await page.context().cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
 		const response = await page.request.fetch(path, {
 			method,
-			headers: { 'x-csrf-token': csrf, 'x-lk-scope-context': fingerprint },
+			headers: { ...headers, 'x-csrf-token': csrf, 'x-lk-scope-context': fingerprint },
 			...(body === undefined ? {} : { data: body })
 		});
 		const retryAfter = retryAfterOf(response.headers()['retry-after']);
