@@ -59,9 +59,11 @@ describe('the fence itself', () => {
 			/<NestedPageHeaders>[\s\S]*\{@render children\(\)\}[\s\S]*<\/NestedPageHeaders>/
 		);
 		const frame = readFileSync('src/lib/layouts/SettingsFrame.svelte', 'utf8');
-		expect(frame).toMatch(/<SectionFrame>[\s\S]*\{@render children\(\)\}[\s\S]*<\/SectionFrame>/);
+		expect(frame).toMatch(
+			/<SectionFrame\b[^>]*>[\s\S]*\{@render children\(\)\}[\s\S]*<\/SectionFrame>/
+		);
 		// its own PageHeader sits outside the nested region: the area's one <h1>
-		expect(frame).toMatch(/<PageHeader[\s\S]*<SectionFrame>/);
+		expect(frame).toMatch(/<PageHeader[\s\S]*<SectionFrame\b/);
 	});
 	it('fails a layout that renders a PageHeader and its children bare', () => {
 		const bare = `<PageHeader title="x" />{@render children()}`;
