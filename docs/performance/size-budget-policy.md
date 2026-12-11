@@ -86,6 +86,17 @@ HTML, so the largest paint is in the first response.
 - **Accepted edges.** See the BFF cookie-auth ADR, addendum 2026-12-10 (M1 lost rotation on abort, M2 stale
   capabilities after a renewal inside the read).
 
+## Compressed HTML and JSON
+
+The byte cap counts JavaScript and CSS only. The document itself matters as much on a mobile link: Home's HTML is
+about 200 KB raw (the world scene's SVG and the rendered first screen; the inlined data is about 7 KB). adapter-node
+compresses only its precompressed assets and nothing in front of the BFF compresses, so the production entry
+`server.ts` puts the build's handler behind `compression` (brotli or gzip from 1 KB; an answer already encoded or
+marked `no-transform` passes as it was). Lighthouse CI and every browser suite run `server.ts`, so the lab measures
+what production sends. Final review I-5 (lhci, median of 3, mobile): /home LCP 2310 → 1410 ms, its document 202,942 →
+24,015 B; /leads/all 1860 → 1410 ms (130,855 → 16,644 B); /signin 1560 → 1260 ms. `first-screen-ssr.spec.ts` holds
+that Home goes out as brotli and as gzip.
+
 ## Next step after launch: field data
 
 Pre-launch there is no field data. After launch, collect Core Web Vitals per route with `web-vitals` (RUM), and check them against the CWV thresholds at p75: LCP ≤ 2.5 s, INP ≤ 200 ms, CLS ≤ 0.1. Alert on a regression from a ratcheting baseline with hysteresis: LinkedIn escalates at +30% and resolves at +5%. The field is the outcome the lab and byte gates stand in for.

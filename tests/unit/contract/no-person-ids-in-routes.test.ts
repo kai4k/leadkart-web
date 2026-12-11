@@ -1,4 +1,5 @@
-import { globSync, readFileSync } from 'node:fs';
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -73,8 +74,9 @@ export function declaredSchemas(source: string): string[] {
 }
 
 /**
- * The schemas a `createUrlFilters(…)` or `readUrlFilters(…)` call names by a bare identifier: the fence reads each
- * only through its declaration, so one it cannot find (an unannotated constant, a computed schema) is a hole.
+ * The first argument of every `createUrlFilters(…)` or `readUrlFilters(…)` call that is not an object literal (which
+ * `urlFilterKeys` reads in place): a bare identifier, or the text of anything else (a member expression, a call, a
+ * spread), which the fence cannot read and so refuses (final review M-13).
  */
 export function namedSchemaArgs(source: string): string[] {
 	// code only: a doc comment may show a call
@@ -82,11 +84,87 @@ export function namedSchemaArgs(source: string): string[] {
 		.split('\n')
 		.filter((line) => !/^\s*(\*|\/\*|\/\/)/.test(line))
 		.join('\n');
-	return [
-		...code.matchAll(
-			/(?<!function\s+)\b(?:create|read)UrlFilters\s*(?:<[^>(]*>)?\s*\(\s*([A-Za-z_$][\w$]*)\s*[,)]/g
-		)
-	].map((m) => m[1]!);
+	const args: string[] = [];
+	for (const m of code.matchAll(
+		/(?<!function\s+)\b(?:create|read)UrlFilters\s*(?:<[^>(]*>)?\s*\(/g
+	)) {
+		// the first argument: up to the first top-level comma or the closing parenthesis
+		let depth = 0;
+		let i = m.index + m[0].length;
+		const start = i;
+		for (; i < code.length; i++) {
+			const c = code[i]!;
+			if ('([{'.includes(c)) depth++;
+			else if (')]}'.includes(c)) {
+				if (depth === 0) break;
+				depth--;
+			} else if (c === ',' && depth === 0) break;
+		}
+		const arg = code.slice(start, i).trim();
+		// a literal is read in place, unless it spreads another object into itself
+		if (!arg.startsWith('{') || arg.includes('...')) args.push(arg);
+	}
+	return args;
+}
+
+const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
+
+/** The names `source` imports, each with the module it names. */
+function importsOf(source: string): Map<string, string> {
+	const names = new Map<string, string>();
+	for (const m of source.matchAll(/import\s*(?:type\s*)?\{([^}]*)\}\s*from\s*['"]([^'"]+)['"]/g))
+		for (const part of m[1]!.split(',')) {
+			const [imported, local] = part
+				.trim()
+				.replace(/^type\s+/, '')
+				.split(/\s+as\s+/);
+			if (imported) names.set((local ?? imported).trim(), m[2]!);
+		}
+	return names;
+}
+
+/** The source an import of `specifier` from `file` reads (`#lib/…` or relative), or null. */
+function resolveImport(
+	file: string,
+	specifier: string,
+	read: (path: string) => string | null
+): string | null {
+	const base = specifier.startsWith('#lib/')
+		? join('src/lib', specifier.slice('#lib/'.length))
+		: specifier.startsWith('.')
+			? join(dirname(file), specifier)
+			: null;
+	if (base === null) return null;
+	for (const path of [base, `${base}.ts`, join(base, 'index.ts')]) {
+		const source = /\.(ts|svelte)$/.test(path) ? read(path.replaceAll('\\', '/')) : null;
+		if (source !== null) return source;
+	}
+	return null;
+}
+
+/** The repository's own files, as the fence reads them. */
+const readSource = (path: string): string | null =>
+	existsSync(path) ? readFileSync(path, 'utf8') : null;
+
+/**
+ * The schema arguments of `file` the fence cannot read: each must be a typed constant (`declaredSchemas`) declared in
+ * that file or imported into it from the file that declares it. Resolved per file, so a name declared elsewhere and
+ * merely shared by a local constant is not taken on trust.
+ */
+export function unreadableSchemaArgs(
+	file: string,
+	source: string,
+	read: (path: string) => string | null
+): string[] {
+	const imports = importsOf(source);
+	const own = new Set(declaredSchemas(source));
+	return namedSchemaArgs(source).filter((arg) => {
+		if (!IDENTIFIER.test(arg)) return true;
+		if (own.has(arg)) return false;
+		const from = imports.get(arg);
+		const declaring = from === undefined ? null : resolveImport(file, from, read);
+		return declaring === null || !declaredSchemas(declaring).includes(arg);
+	});
 }
 
 describe('no person, member, staff or company id in a route', () => {
@@ -152,11 +230,8 @@ describe('no person, member, staff or company id in a route', () => {
 		const sources = globSync('src/**/*.{svelte,ts}')
 			.map((file) => ({ file: file.replaceAll('\\', '/'), source: readFileSync(file, 'utf8') }))
 			.filter(({ file }) => file !== 'src/lib/hooks/use-url-filters.svelte.ts');
-		const declared = new Set(sources.flatMap(({ source }) => declaredSchemas(source)));
 		const unresolved = sources.flatMap(({ file, source }) =>
-			namedSchemaArgs(source)
-				.filter((name) => !declared.has(name))
-				.map((name) => `${file}: ${name}`)
+			unreadableSchemaArgs(file, source, readSource).map((arg) => `${file}: ${arg}`)
 		);
 		expect(unresolved).toEqual([]);
 	});
@@ -172,6 +247,39 @@ describe('no person, member, staff or company id in a route', () => {
 		expect(
 			declaredSchemas(`export const TYPED: UrlFiltersSchema<{ s: string | undefined }> = {`)
 		).toEqual(['TYPED']);
+	});
+
+	it('the fence refuses a schema argument it cannot read, and resolves a name in its own file (M-13)', () => {
+		const files: Record<string, string> = {
+			'src/lib/a/schemas.ts':
+				'export const TYPED: UrlFiltersSchema<{ s: string | undefined }> = {};',
+			'src/lib/a/other.ts': 'export const LOOSE = {};'
+		};
+		const read = (p: string) => files[p] ?? null;
+		const sample = `import { TYPED } from './schemas';
+			import { LOOSE as MINE } from './other';
+			const a = createUrlFilters(TYPED);
+			const b = createUrlFilters(MINE);
+			const c = createUrlFilters(SCHEMAS.team);
+			const d = createUrlFilters(schemaFor('team'), { accept });
+			const e = readUrlFilters({ ...BASE }, url.searchParams);
+			const f = createUrlFilters({ status: { type: 'string', label: 'Status' } });
+			const g = createUrlFilters(ELSEWHERE);`;
+		expect(namedSchemaArgs(sample)).toEqual([
+			'TYPED',
+			'MINE',
+			'SCHEMAS.team',
+			"schemaFor('team')",
+			'{ ...BASE }',
+			'ELSEWHERE'
+		]);
+		expect(unreadableSchemaArgs('src/lib/a/x.ts', sample, read)).toEqual([
+			'MINE',
+			'SCHEMAS.team',
+			"schemaFor('team')",
+			'{ ...BASE }',
+			'ELSEWHERE'
+		]);
 	});
 
 	it('the fence sees a parameter directory', () => {

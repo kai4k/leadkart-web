@@ -11,6 +11,7 @@ import {
 } from './helpers/fake-jwt';
 import { ACME } from './helpers/enter-scope';
 import { mintScopeCookie } from './helpers/scope-cookie';
+import { currentFingerprint, SCOPE_CONTEXT_HEADER } from './helpers/scope-fingerprint';
 import { appOrigin } from './helpers/worker-ports';
 import { fakeLead, fakePage, fakeRole } from '../support/fake/playwright.ts';
 
@@ -47,6 +48,21 @@ test.describe('the first screen in the server HTML', () => {
 		await expect(page.locator('[data-widget="today"]')).toBeVisible();
 		// the server's read only: the hydration replayed it
 		expect(await calls(SUMMARY)).toBe(before + 1);
+	});
+
+	test("Home's document goes out compressed, as the browser accepts (server.ts, I-5)", async ({
+		page
+	}) => {
+		await signInAsTier(page, OWNER);
+		await expect(page.getByRole('heading', { level: 1, name: HOME_GREETING })).toBeVisible();
+
+		for (const encoding of ['br', 'gzip']) {
+			const response = await page.request.get('/home', {
+				headers: { 'accept-encoding': encoding }
+			});
+			expect(response.headers()['content-encoding']).toBe(encoding);
+			expect(await response.text()).toContain('data-widget="today"');
+		}
 	});
 
 	test("the open Leads view's first page is in the document", async ({ page }) => {
@@ -293,17 +309,33 @@ test.describe('the server read carries only what the BFF writes', () => {
 			}
 		});
 
-		test('a tampered scope cookie: the server reads nothing from Go, and the page does not fail', async ({
+		test('a tampered scope cookie: the scope layout sends the page back to Companies, and nothing is read from Go', async ({
 			page
 		}) => {
 			await inScope(page, true);
 			const before = (await listMockCalls()).length;
 			const response = await page.request.get('/operator/scope/members', { maxRedirects: 0 });
-			expect(response.status()).toBeLessThan(500);
+			expect(response.status()).toBe(303);
+			expect(response.headers()['location']).toBe('/operator/tenants');
 			const reads = (await listMockCalls())
 				.slice(before)
 				.filter((c) => c.path === '/api/v1/users' || c.path === '/api/v1/roles');
 			expect(reads).toEqual([]);
+		});
+
+		test('a tampered scope cookie: the proxy itself refuses a read with 409 scope_invalid, and Go hears nothing', async ({
+			page
+		}) => {
+			await inScope(page, true);
+			const before = (await listMockCalls()).length;
+			const response = await page.request.get('/api/v1/users', {
+				headers: { [SCOPE_CONTEXT_HEADER]: await currentFingerprint(page.context()) }
+			});
+			expect(response.status()).toBe(409);
+			expect((await response.json()).error).toBe('scope_invalid');
+			expect(
+				(await listMockCalls()).slice(before).filter((c) => c.path === '/api/v1/users')
+			).toEqual([]);
 		});
 	});
 

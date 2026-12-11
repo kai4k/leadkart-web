@@ -7,8 +7,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
-	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
-	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import LazyPage from '#lib/components/layout/LazyPage.svelte';
+	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { loadCompletenessCard } from '#lib/features/completeness/index.ts';
 	import type { WidgetSlot } from '../home-layout.ts';
 	import ViewAllFooter from './ViewAllFooter.svelte';
@@ -29,11 +29,13 @@
 {#snippet footerOf()}<ViewAllFooter {footer} />{/snippet}
 
 <Widget {slot} {title} footer={footerOf}>
-	<!-- the body's chunk is fetched with the card: no Home carries it up front -->
-	<LazyComponent load={loadCompletenessCard} props={{}}>
-		{#snippet fallback()}<LoadingState
-				label={$_('common.query.loadingNoun', { values: { noun: 'data completeness' } })}
-				class="stack-tight"
-			/>{/snippet}
-	</LazyComponent>
+	<!-- the body's chunk is fetched with the card: no Home carries it up front; one that fails offers Try again -->
+	<LazyPage load={loadCompletenessCard} props={{}} noun="data completeness">
+		{#snippet skeleton()}
+			<div class="stack stack-tight">
+				<Skeleton class="h-7 w-1/2" />
+				<Skeleton class="h-32 w-full rounded-md" />
+			</div>
+		{/snippet}
+	</LazyPage>
 </Widget>

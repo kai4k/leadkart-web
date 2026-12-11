@@ -1,7 +1,8 @@
 <script lang="ts">
-	import WorkbookImportRoute from '../../../WorkbookImportRoute.svelte';
+	import LazyPage from '#lib/components/layout/LazyPage.svelte';
+	import { loadWorkbookImport } from '#lib/features/imports/lazy.ts';
 </script>
 
 <svelte:head><title>Import open bills · LeadKart</title></svelte:head>
 
-<WorkbookImportRoute kind="opening_bills" />
+<LazyPage load={loadWorkbookImport} props={{ kind: 'opening_bills' }} noun="the import" />

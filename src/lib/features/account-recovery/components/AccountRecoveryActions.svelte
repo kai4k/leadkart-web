@@ -50,6 +50,7 @@
 <LazyComponent
 	load={() => import('./ChangeEmailDialog.svelte')}
 	when={changingEmail}
+	onerror={() => (changingEmail = false)}
 	props={{
 		open: changingEmail,
 		onOpenChange: (o: boolean) => (changingEmail = o),
@@ -63,6 +64,7 @@
 <LazyComponent
 	load={loadResetPasswordDialog}
 	when={resettingPassword}
+	onerror={() => (resettingPassword = false)}
 	props={{
 		open: resettingPassword,
 		onOpenChange: (o: boolean) => (resettingPassword = o),

@@ -36,6 +36,7 @@
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
@@ -241,6 +242,10 @@
 			skipped: []
 		})
 	};
+
+	// a lazy page whose chunk never arrives: its failure, with Try again
+	const neverArrives = (): Promise<{ default: typeof EmptyState }> =>
+		Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
 </script>
 
 {#snippet emailCell(r: ReviewRow)}
@@ -339,6 +344,23 @@
 		'A part of the page still loading: an announced status over a skeleton (QueryState pending, a lazy page).'
 	)}
 	<LoadingState label="Loading orders" />
+
+	{@render row(
+		'LazyPage',
+		'A page (or a card) fetched as it opens: loading, then the page; a chunk that fails says so with Try again.'
+	)}
+	<div class="grid gap-4 sm:grid-cols-2">
+		<LazyPage
+			load={() => Promise.resolve({ default: EmptyState })}
+			props={{ icon: Inbox, title: 'The page arrived' }}
+			noun="the import"
+		/>
+		<LazyPage
+			load={neverArrives}
+			props={{ icon: Inbox, title: 'Never arrives' }}
+			noun="the import"
+		/>
+	</div>
 
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />

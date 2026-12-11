@@ -30,7 +30,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		'MissingFieldsTray',
 		'MissingFieldNote',
 		// an app's way into its import page: Team, Stock, Payments, Purchase (Task 18 review I2)
-		'ImportAction'
+		'ImportAction',
+		// a page fetched as it opens, whose failure offers Try again (final review I-2)
+		'LazyPage'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});

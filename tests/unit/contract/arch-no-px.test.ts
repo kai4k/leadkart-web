@@ -30,7 +30,10 @@ describe('check-no-px', () => {
 		["const s = 'see http: //x'; const w = '4px';", ['4px']],
 		// an icon is sized by a class or token, never a number (review M-1)
 		['<ArrowUp size={14} aria-hidden="true" />', ['size={14}']],
-		['<Check\n\tsize="16"\n/>', ['size="16"']]
+		['<Check\n\tsize="16"\n/>', ['size="16"']],
+		// a `>` inside an earlier expression or value does not end the tag (final review M-9)
+		['<Check onclick={() => x} size={16} />', ['size={16}']],
+		['<Check title="a > b" class={a > b ? \'x\' : \'y\'} size="16" />', ['size="16"']]
 	])('finds the px in %j', (src, found) => {
 		expect(literals(src)).toEqual(found);
 	});

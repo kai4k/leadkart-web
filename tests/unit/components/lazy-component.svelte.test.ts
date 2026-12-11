@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { flushSync, mount, unmount, type Component } from 'svelte';
+import { flushSync, mount, unmount, type Component, type ComponentProps } from 'svelte';
 
 const h = vi.hoisted(() => ({ error: vi.fn() }));
 vi.mock('svelte-sonner', () => ({ toast: { error: h.error } }));
@@ -41,7 +41,7 @@ function host(load: Load, init: { when?: boolean; preload?: boolean; onerror?: (
 				return props.when;
 			},
 			preload: init.preload,
-			onerror: init.onerror
+			onerror: init.onerror ?? (() => {})
 		}
 	});
 	flushSync();
@@ -49,6 +49,16 @@ function host(load: Load, init: { when?: boolean; preload?: boolean; onerror?: (
 }
 
 describe('LazyComponent', () => {
+	it('refuses, by type, an owner that opens a piece on demand without saying how to close it', () => {
+		type Props = ComponentProps<typeof LazyComponent<{ text: string }>>;
+		const load = () => Promise.resolve({ default: Shown });
+		// @ts-expect-error -- `when` without `onerror`: a failed chunk would leave the owner open on nothing
+		const refused: Props = { load, props: { text: 'x' }, when: true };
+		const onDemand: Props = { load, props: { text: 'x' }, when: true, onerror: () => {} };
+		const alwaysShown: Props = { load, props: { text: 'x' } };
+		expect([refused, onDemand, alwaysShown]).toHaveLength(3);
+	});
+
 	it('loads nothing until it is needed, then once, and stays', async () => {
 		const load = vi.fn<Load>(() => Promise.resolve({ default: Shown }));
 		const props = host(load, {});

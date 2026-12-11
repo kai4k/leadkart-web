@@ -74,6 +74,7 @@
 			<LazyComponent
 				load={() => import('./OrderFormSheet.svelte')}
 				when={order.open}
+				onerror={() => (order.open = false)}
 				props={{
 					open: order.open,
 					onOpenChange: order.onOpenChange,

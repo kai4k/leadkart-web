@@ -101,6 +101,7 @@
 		<LazyComponent
 			load={receiptSheet}
 			when={receive.open}
+			onerror={() => (receive.open = false)}
 			props={{ open: receive.open, onOpenChange: receive.onOpenChange, challan: c }}
 		/>
 	{/snippet}
