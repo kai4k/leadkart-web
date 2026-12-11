@@ -6,6 +6,10 @@
  * that fails stops the sheets that depend on it, and says why; the others go on.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+// Done's links are checked by where they go: Kit's resolve, filled
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
+}));
 import { QueryClient } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));

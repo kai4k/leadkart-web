@@ -2,10 +2,11 @@
  * Where each workbook kind's import page lives: in the app that owns the kind (suppliers in Purchase; medicines and
  * batches in Stock; customers and open bills in Payments), what its back link returns to, and the app's import pages
  * side by side (an app that imports two kinds switches between them), and where a row Go holds is finished: the app's
- * Import inbox (a row still to fix) and Complete your data (a record that landed incomplete). Those two are plain
- * paths until their routes exist (Tasks 14 and 15 build them); then `resolve()`.
+ * Import inbox (a row still to fix, `INBOX_PATHS`) and Complete your data (a record that landed incomplete).
  */
 import { resolve } from '$app/paths';
+import { INBOX_PATHS } from '../inbox/paths.ts';
+import type { InboxApp } from '../inbox/view-models.ts';
 import type { WorkbookKindKey } from './sheets.ts';
 
 export interface WorkbookPage {
@@ -13,18 +14,14 @@ export interface WorkbookPage {
 	href: string;
 	label: string;
 	/** The app's import pages, side by side: `label` names the group. */
-	app: { key: 'purchase' | 'stock' | 'payments'; label: string };
+	app: { key: InboxApp; label: string };
 	back: { href: string; label: string };
 	/** The owning app's Import inbox, where Go holds the rows still to fix. */
 	inbox: string;
 }
 
 /** Complete your data (Home): where every incomplete record is listed. */
-export const COMPLETE_YOUR_DATA = '/home/complete-your-data';
-
-const PURCHASE_INBOX = '/purchase/import-inbox';
-const STOCK_INBOX = '/inventory/import-inbox';
-const PAYMENTS_INBOX = '/payments/import-inbox';
+export const COMPLETE_YOUR_DATA = resolve('/(app)/home/complete-your-data');
 
 const STOCK = { key: 'stock', label: 'Stock imports' } as const;
 const PAYMENTS = { key: 'payments', label: 'Payments imports' } as const;
@@ -35,7 +32,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 		label: 'Suppliers',
 		app: { key: 'purchase', label: 'Purchase imports' },
 		back: { href: resolve('/(app)/purchase/suppliers/[[id=uuid]]', {}), label: 'Suppliers' },
-		inbox: PURCHASE_INBOX
+		inbox: INBOX_PATHS.purchase()
 	},
 	products: {
 		href: resolve('/(app)/inventory/import/medicines'),
@@ -45,7 +42,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 			href: resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: 'medicines' }),
 			label: 'Stock'
 		},
-		inbox: STOCK_INBOX
+		inbox: INBOX_PATHS.stock()
 	},
 	batches: {
 		href: resolve('/(app)/inventory/import/batches'),
@@ -55,7 +52,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 			href: resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: 'medicines' }),
 			label: 'Stock'
 		},
-		inbox: STOCK_INBOX
+		inbox: INBOX_PATHS.stock()
 	},
 	customer_accounts: {
 		href: resolve('/(app)/payments/import/customers'),
@@ -65,7 +62,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 			href: resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'customers' }),
 			label: 'Customers'
 		},
-		inbox: PAYMENTS_INBOX
+		inbox: INBOX_PATHS.payments()
 	},
 	opening_bills: {
 		href: resolve('/(app)/payments/import/open-bills'),
@@ -75,7 +72,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 			href: resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' }),
 			label: 'Due'
 		},
-		inbox: PAYMENTS_INBOX
+		inbox: INBOX_PATHS.payments()
 	}
 };
 

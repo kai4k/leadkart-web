@@ -4,6 +4,10 @@
  * sheet the person may import, Done counts each sheet and links the Import inbox, and the result downloads.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+// Done's links are checked by where they go: Kit's resolve, filled
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../helpers/kit-resolve.ts')).fillRoute
+}));
 import { flushSync, mount, unmount } from 'svelte';
 import { QueryClient } from '@tanstack/svelte-query';
 

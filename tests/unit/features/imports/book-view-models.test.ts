@@ -2,7 +2,11 @@
  * What the whole-workbook import says (`book/view-models.ts`): why a workbook is refused, what each sheet will do on
  * Review, where each sheet stands while it runs and after, and where Done sends the person next.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+// Done's links are checked by where they go: Kit's resolve, filled
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
+}));
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
 import type { SheetRun } from '#lib/features/imports/book/book-run.svelte.ts';
 import {
