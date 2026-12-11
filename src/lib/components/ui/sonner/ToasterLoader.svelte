@@ -11,11 +11,12 @@
 	 *
 	 * A toaster that failed to arrive (offline at start, a deploy replaced its chunk) is asked for again when the browser
 	 * is back online or the next toast is posted, so one failed fetch never silences the rest of the session. Its own
-	 * failure toast is dropped: nobody opened anything, and the toasts that wait are what it will show.
+	 * failure posts no toast (`quiet`): nobody opened anything, and the toasts that wait are what it will show. The
+	 * failure toast is shared by every lazy piece, so dismissing it here would take away a sheet's "Couldn't open that".
 	 */
 	import { onMount } from 'svelte';
 	import { toast, type ToasterProps } from 'svelte-sonner';
-	import LazyComponent, { LAZY_FAILED_TOAST } from '#lib/components/layout/LazyComponent.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 
 	// how long the announced text stays in the region (react-aria's LiveAnnouncer default)
 	const ANNOUNCE_CLEAR_MS = 7000;
@@ -41,7 +42,6 @@
 	});
 
 	function failed() {
-		toast.dismiss(LAZY_FAILED_TOAST);
 		failedWith = new Set(toast.getActiveToasts().map((t) => t.id));
 	}
 
@@ -69,4 +69,5 @@
 	props={{ theme }}
 	onload={arrived}
 	onerror={failed}
+	quiet
 />

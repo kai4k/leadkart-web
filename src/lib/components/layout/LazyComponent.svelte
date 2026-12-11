@@ -31,8 +31,10 @@
 	 * opens with a key or a click); it still shows only once `when`. A chunk that fails to arrive while it is needed
 	 * (offline, a deploy replaced it) says so in a toast and calls `onerror`, where the owner closes what it opened (so
 	 * focus goes back to where it was, and the control that opened it works again); it is asked for again the next time
-	 * it is needed. So an owner that passes `when` must pass `onerror`. A piece that is always shown (a page, a card)
-	 * is `LazyPage`'s, whose failure offers Try again in place. A failed preload stays quiet.
+	 * it is needed. So an owner that passes `when` must pass `onerror` (the type holds it), and so must an owner that
+	 * mounts it only while open, with no `when` (`NotificationBell`'s popover: the type cannot see it). A piece that is
+	 * always shown (a page, a card) is `LazyPage`'s, whose failure offers Try again in place. A failed preload stays
+	 * quiet.
 	 */
 	import { onMount, type Component, type Snippet } from 'svelte';
 	import { toast } from 'svelte-sonner';
@@ -45,6 +47,8 @@
 		preload?: boolean;
 		/** the component has arrived */
 		onload?: () => void;
+		/** a failure posts no toast: the toaster's own loader, whose failure is nobody's news (and the toast is shared) */
+		quiet?: boolean;
 		fallback?: Snippet;
 	};
 	type Props = Common &
@@ -57,7 +61,16 @@
 			  }
 			| { when?: undefined; onerror?: () => void }
 		);
-	let { load, props, when = true, preload = false, onerror, onload, fallback }: Props = $props();
+	let {
+		load,
+		props,
+		when = true,
+		preload = false,
+		quiet = false,
+		onerror,
+		onload,
+		fallback
+	}: Props = $props();
 
 	let Loaded = $state.raw<Component<P> | null>(null);
 	// it has been needed once: from then on it stays (a preloaded one shows only once needed)
@@ -76,9 +89,10 @@
 				requested = false;
 				// only a load someone waits for is news; the toast names no chunk
 				if (!when) return;
-				toast.error("Couldn't open that. Check your connection and try again.", {
-					id: LAZY_FAILED_TOAST
-				});
+				if (!quiet)
+					toast.error("Couldn't open that. Check your connection and try again.", {
+						id: LAZY_FAILED_TOAST
+					});
 				onerror?.();
 			}
 		);
