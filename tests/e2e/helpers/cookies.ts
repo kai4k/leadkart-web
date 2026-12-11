@@ -7,7 +7,8 @@ import { expect, type BrowserContext, type Page } from '@playwright/test';
  * the expired session. Home goes on reading after it has drawn (cards that load their own data, a lazy card body): one of
  * those reads sent after the cookie is gone would refresh first, and when Go refuses, it ends the session and the SPA
  * takes the sign-in notice before the spec's request does (session-refresh traces: Home's `purchase/summary` and
- * `data-completeness` reads ended the session under parallel load). A spec that needs the app page (a form, a
+ * `data-completeness` reads ended the session under parallel load); and in WebKit the spec's own `goto` from that busy
+ * Home was cut short ("Frame load interrupted", the root-page renewal test). A spec that needs the app page (a form, a
  * `specFetch`) leaves `away` out.
  */
 export async function expireAccessCookie(context: BrowserContext, away?: Page): Promise<void> {

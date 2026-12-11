@@ -152,7 +152,11 @@ async function startFromCompanies(page: Page) {
 		page.getByRole('button', { name: /start impersonation/i }).click()
 	]);
 	await page.waitForURL(/\/home$/);
-	return (await created.json()) as Record<string, unknown>;
+	return {
+		answer: (await created.json()) as Record<string, unknown>,
+		// the BFF's own Set-Cookie headers: what the attributes are (see the held-cookie check below)
+		setCookie: (await created.headerValue('set-cookie')) ?? ''
+	};
 }
 
 /** The marker a test left on `window`: undefined once the document was replaced (a reset reloads the tab). */
@@ -190,7 +194,7 @@ test.describe('Impersonation — positive', () => {
 			inboxPage([notice(1), notice(2)]),
 			markAllRead('impersonation')
 		]);
-		const created = await startFromCompanies(page);
+		const { answer: created, setCookie } = await startFromCompanies(page);
 
 		// the company's Home, under the banner the capabilities carry
 		const banner = page.getByRole('region', { name: 'Impersonation session' });
@@ -204,7 +208,11 @@ test.describe('Impersonation — positive', () => {
 		);
 		const held = (await page.context().cookies()).find((c) => c.name === 'lk_imp');
 		expect(held?.httpOnly).toBe(true);
-		expect(held?.sameSite).toBe('Strict');
+		// SameSite from the BFF's Set-Cookie: WebKit on Windows (Playwright's libcurl port) keeps no SameSite in its jar
+		// and reports every cookie as "None", so the jar cannot prove it there (as operator-scope-reason.spec.ts)
+		const heldHeader = setCookie.split('\n').find((c) => c.startsWith('lk_imp=')) ?? '';
+		expect(heldHeader).toMatch(/;\s*HttpOnly(;|$)/i);
+		expect(heldHeader).toMatch(/;\s*SameSite=Strict(;|$)/i);
 
 		// a write, from the page: it goes out as the company
 		await page.getByRole('button', { name: /^Notifications/ }).click();

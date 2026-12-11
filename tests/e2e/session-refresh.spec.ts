@@ -63,7 +63,7 @@ test.describe('session refresh', () => {
 			}
 		});
 		const signedInRefresh = await cookieValue(context, 'lk_refresh');
-		await expireAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/home');
 
@@ -186,7 +186,7 @@ test.describe('session refresh', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await registerRefresh();
-		await expireAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/settings/account/profile');
 
@@ -229,7 +229,7 @@ test.describe('session refresh', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await registerRefresh();
-		await expireAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/');
 
@@ -374,7 +374,7 @@ test.describe('session refresh', () => {
 			body: { error: 'unavailable' }
 		});
 		const refreshBefore = await cookieValue(context, 'lk_refresh');
-		await expireAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		// Go being down is not "signed out": no bounce to /signin.
 		const app = await page.goto('/home');

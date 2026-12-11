@@ -13,6 +13,7 @@ import { ACME } from './helpers/enter-scope';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { currentFingerprint, SCOPE_CONTEXT_HEADER } from './helpers/scope-fingerprint';
 import { appOrigin } from './helpers/worker-ports';
+import { NO_LEAVER_REPORTS } from './helpers/member-reads';
 import { fakeLead, fakePage, fakeRole } from '../support/fake/playwright.ts';
 
 /**
@@ -151,6 +152,9 @@ const LISTS = [
 
 async function peopleLists() {
 	await registerMocks([
+		// the Team page also reads who reports to a leaver from the same path, beside the list and at the same time: its
+		// own answer (a query fixture wins), so a test's one-time 503 for the list is taken by the list and not by it
+		NO_LEAVER_REPORTS,
 		{
 			method: 'GET',
 			path: '/api/v1/users',
