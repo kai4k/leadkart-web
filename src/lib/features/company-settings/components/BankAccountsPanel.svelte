@@ -6,12 +6,11 @@
 	 * needs `company_settings.read`; adding, changing and deactivating need `company_settings.manage` (an operator inside
 	 * a company can read only).
 	 */
-	import { QueryState } from '#lib/components/feedback/index.ts';
-	import ListRow from '#lib/components/data/ListRow.svelte';
+	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import { FormDialog, TextField } from '#lib/components/form/index.ts';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { Icon, Landmark, Plus } from '#lib/icons/index.ts';
+	import { Landmark } from '#lib/icons/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import {
 		addBankAccountMutation,
@@ -20,6 +19,7 @@
 		updateBankAccountMutation
 	} from '../queries';
 	import { bankAccountFormSchema, type BankAccount } from '../schemas';
+	import { bankAccountRow } from '../view-models-bank-accounts';
 
 	const accounts = bankAccountsQuery();
 	const add = addBankAccountMutation();
@@ -33,57 +33,28 @@
 	useResetOnChange(() => open, add, change);
 </script>
 
-<section class="stack" aria-label="Bank accounts" data-testid="bank-accounts">
-	<div class="flex items-center gap-2">
-		<h2 class="h5 flex-1">Bank accounts</h2>
-		{#if canManage}
-			<Button size="sm" onclick={() => (editing = 'new')}>
-				<Icon icon={Plus} size="xs" /> Add account
-			</Button>
-		{/if}
-	</div>
-	<p class="text-muted-foreground text-sm">
-		Cheques are deposited into one of these. The full account number is never shown again once
-		saved.
-	</p>
-
-	<QueryState query={accounts} noun="bank accounts">
-		{#snippet children(items)}
-			{#each items as a (a.id)}
-				<ListRow>
-					{#snippet title()}{a.name}{/snippet}
-					{#snippet sub()}{a.bank}{a.branch ? `, ${a.branch}` : ''} · {a.ifsc} · {a.account_number_masked}{/snippet}
-					{#snippet meta()}
-						<Badge variant={a.active ? 'success' : 'neutral'} size="sm">
-							{a.active ? 'Active' : 'Inactive'}
-						</Badge>
-					{/snippet}
-					{#snippet amount()}
-						{#if canManage}
-							<span class="flex gap-1">
-								<Button size="sm" variant="ghost" onclick={() => (editing = a)}>Change</Button>
-								<Button
-									size="sm"
-									variant="ghost"
-									loading={toggle.isPending && toggle.variables?.id === a.id}
-									onclick={() => toggle.mutate({ id: a.id, active: !a.active })}
-								>
-									{a.active ? 'Deactivate' : 'Reactivate'}
-								</Button>
-							</span>
-						{/if}
-					{/snippet}
-				</ListRow>
-			{:else}
-				<EmptyState
-					icon={Landmark}
-					title="No bank account yet"
-					description="Add the account you deposit cheques into."
-				/>
-			{/each}
-		{/snippet}
-	</QueryState>
-</section>
+<ActiveListSection
+	title="Bank accounts"
+	data-testid="bank-accounts"
+	intro="Cheques are deposited into one of these. The full account number is never shown again once saved."
+	query={accounts}
+	noun="bank accounts"
+	rows={(items) => items.map(bankAccountRow)}
+	manage={canManage}
+	addLabel="Add account"
+	onAdd={() => (editing = 'new')}
+	onToggle={(row) => toggle.mutate({ id: row.id, active: !row.active })}
+	toggling={(row) => toggle.isPending && toggle.variables?.id === row.id}
+	empty={() => ({
+		icon: Landmark,
+		title: 'No bank account yet',
+		description: 'Add the account you deposit cheques into.'
+	})}
+>
+	{#snippet actions(row)}
+		<Button size="sm" variant="ghost" onclick={() => (editing = row.account)}>Change</Button>
+	{/snippet}
+</ActiveListSection>
 
 <FormDialog
 	{open}

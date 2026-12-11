@@ -86,7 +86,7 @@
 	<ActionFooter>
 		<Button variant="ghost" onclick={onBack}>Choose another file</Button>
 		<Button
-			disabled={summary.sending === 0 || gst.settingUp}
+			disabled={summary.sending === 0 || gst.held}
 			aria-describedby={gst.settingUp ? gstId : undefined}
 			onclick={onImport}
 		>

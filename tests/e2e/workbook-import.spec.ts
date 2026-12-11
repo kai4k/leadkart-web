@@ -4,8 +4,8 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
-import { gstRatesList, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
-import { fake, fakeGstRate } from '../support/fake/playwright';
+import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
+import { fake } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 import {
 	exampleCells,
@@ -376,14 +376,7 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		await expect(approve).toBeDisabled();
 
 		// the seed lands: a Refresh reads the four slabs and Approve is offered
-		await registerMocks([
-			gstRatesList(
-				[0, 500, 1800, 4000].map((rate_bps) =>
-					fakeGstRate({ rate_bps: rate_bps as never, active: true })
-				),
-				1
-			)
-		]);
+		await registerMocks([gstRatesSeeded()]);
 		await settingUp.getByRole('button', { name: 'Refresh' }).click();
 		await expect(settingUp).toBeHidden();
 		await expect(page.getByTestId('import-unrated-gst')).toBeHidden();

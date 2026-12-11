@@ -4,7 +4,7 @@
  * rates Go is still seeding (policy version 0, empty), and a write's answer. Build them inside a test (the seed is the
  * test's title). Shared by the e2e and a11y specs.
  */
-import { fake, type fakeGstRate } from '../../support/fake/playwright.ts';
+import { fake, fakeGstRate } from '../../support/fake/playwright.ts';
 import {
 	CompanyGstRateChangedDto,
 	ListCompanyGstRatesResponse
@@ -26,6 +26,16 @@ export function gstRatesList(
 		body: fake(ListCompanyGstRatesResponse, { policy_version: policyVersion, items })
 	};
 }
+
+/** The GST 2.0 slabs Go seeds a new company with, in basis points. */
+const SEEDED_SLABS = [0, 500, 1800, 4000] as const;
+
+/** The seed landed: the four slabs, active, at the version the seed wrote. */
+export const gstRatesSeeded = (policyVersion = 1): MockFixture =>
+	gstRatesList(
+		SEEDED_SLABS.map((rate_bps) => fakeGstRate({ rate_bps, active: true })),
+		policyVersion
+	);
 
 /** A new company whose rates Go has not seeded yet: version 0, no rate. */
 export const gstRatesSettingUp = (): MockFixture => gstRatesList([], 0);

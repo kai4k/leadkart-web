@@ -12,6 +12,8 @@ import type { GstCheck } from '#lib/features/imports/gst-check.svelte.ts';
 
 const h = vi.hoisted(() => ({
 	data: undefined as unknown,
+	pending: false,
+	error: false,
 	enabled: [] as boolean[],
 	refetch: vi.fn(),
 	held: [] as string[]
@@ -28,20 +30,32 @@ vi.mock('#lib/features/company-settings/index.ts', async () => {
 				get data() {
 					return h.data;
 				},
+				// TanStack: a query held back by `enabled` is pending too
+				get isPending() {
+					return h.pending || !enabled();
+				},
+				get isError() {
+					return h.error;
+				},
 				isFetching: false,
 				refetch: h.refetch
 			};
 		}
 	};
 });
-vi.mock('#lib/features/auth/index.ts', () => ({
-	session: {
-		inTenantContext: false,
-		get capabilities() {
-			return { permissions: h.held };
+vi.mock('#lib/features/auth/index.ts', async () => {
+	const { P } = await import('#lib/features/auth/permissions.ts');
+	return {
+		P,
+		session: {
+			inTenantContext: false,
+			get capabilities() {
+				return { permissions: h.held };
+			},
+			can: (p: string) => h.held.includes(p)
 		}
-	}
-}));
+	};
+});
 vi.mock('#lib/config/nav.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	canSee: (_caps: unknown, route: { href: string }) =>
@@ -62,6 +76,8 @@ afterEach(() => {
 	release = undefined;
 	document.body.innerHTML = '';
 	h.enabled = [];
+	h.pending = false;
+	h.error = false;
 	h.refetch.mockReset();
 });
 
@@ -80,6 +96,7 @@ function open(values: string[], list: unknown, held: string[] = []) {
 }
 const tray = (id: string) => document.querySelector(`[data-testid="${id}"]`);
 const settingUp = () => String(check.settingUp);
+const held = () => String(check.held);
 
 describe('the GST tray of an import Review', () => {
 	it('while the rates are being set up: says so, offers Refresh, and holds the commit', () => {
@@ -89,6 +106,7 @@ describe('the GST tray of an import Review', () => {
 		);
 		expect(tray('import-unrated-gst')).toBeNull();
 		expect(settingUp()).toBe('true');
+		expect(held()).toBe('true');
 		[...document.querySelectorAll('button')]
 			.find((b) => b.textContent?.trim() === 'Refresh')!
 			.click();
@@ -103,14 +121,22 @@ describe('the GST tray of an import Review', () => {
 		expect(tray('import-unrated-gst')?.textContent).toContain('GST 12% and 28%');
 		expect(tray('import-gst-setting-up')).toBeNull();
 		expect(settingUp()).toBe('false');
+		expect(held()).toBe('false');
 	});
 
 	it('links to the GST rates for a caller who may open them', () => {
 		const list = fake(ListCompanyGstRatesResponse, { policy_version: 2, items: active18() });
 		open(['12'], list, ['company_settings.read']);
 		const link = tray('import-unrated-gst')?.querySelector('a');
-		expect(link?.textContent?.trim()).toBe('Manage GST rates');
+		expect(link?.textContent?.trim()).toBe('GST rates');
 		expect(link?.getAttribute('href')).toMatch(/\/settings\/tenant\/gst-rates$/);
+	});
+
+	it('offers to manage them only to a caller who may change them', () => {
+		const list = fake(ListCompanyGstRatesResponse, { policy_version: 2, items: active18() });
+		open(['12'], list, ['company_settings.read', 'company_settings.tax.manage']);
+		const link = tray('import-unrated-gst')?.querySelector('a');
+		expect(link?.textContent?.trim()).toBe('Manage GST rates');
 	});
 
 	it('no link for a caller who may not open them', () => {
@@ -124,15 +150,25 @@ describe('the GST tray of an import Review', () => {
 		expect(tray('import-gst-setting-up')).toBeNull();
 	});
 
-	it('rates not read yet: nothing said, nothing held', () => {
+	it('the first read on its way: nothing said yet, but the commit waits for it', () => {
+		h.pending = true;
 		open(['12'], undefined);
 		expect(document.querySelector('[role="status"]')).toBeNull();
 		expect(settingUp()).toBe('false');
+		expect(held()).toBe('true');
+	});
+
+	it('rates that cannot be read (a caller who may not): nothing said, nothing held', () => {
+		h.error = true;
+		open(['12'], undefined);
+		expect(document.querySelector('[role="status"]')).toBeNull();
+		expect(held()).toBe('false');
 	});
 
 	it('no GST % to check: the rates are not read at all', () => {
 		open([], fake(ListCompanyGstRatesResponse, { policy_version: 0, items: [] }));
 		expect(h.enabled).toEqual([false]);
 		expect(settingUp()).toBe('false');
+		expect(held()).toBe('false');
 	});
 });

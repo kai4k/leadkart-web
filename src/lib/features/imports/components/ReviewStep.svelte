@@ -220,7 +220,7 @@
 			<Button variant="secondary" onclick={draft.back}>Back</Button>
 		{/if}
 		<Button
-			disabled={checker.busy || toSend === 0 || gst.settingUp}
+			disabled={checker.busy || toSend === 0 || gst.held}
 			aria-describedby={approveNotes}
 			onclick={onApprove}
 		>

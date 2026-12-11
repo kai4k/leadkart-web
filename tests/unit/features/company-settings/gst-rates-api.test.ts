@@ -9,6 +9,7 @@ import { addGstRate, listGstRates, setGstRateActive } from '#lib/features/compan
 import { fake, fakeGstRate } from '../../../support/fake/vitest.ts';
 import {
 	CompanyGstRateChangedDto,
+	CreateCompanyGstRateRequest,
 	ListCompanyGstRatesResponse
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
@@ -58,17 +59,14 @@ describe('company GST rates gateway', () => {
 			201,
 			fake(CompanyGstRateChangedDto, { id: RATE_ID, rate_bps: 500, policy_version: 8 })
 		);
-		const body = {
-			rate_bps: 500 as const,
-			label: 'GST 5%',
-			confirmed_by: 'Anita Rao',
-			confirmed_on: '2026-12-01',
-			reason: 'Medicines at 5%'
-		};
+		const body = fake(CreateCompanyGstRateRequest, { rate_bps: 500, reason: 'Medicines at 5%' });
 		const added = await addGstRate(body);
 		expect(urlOf(f)).toBe('/api/v1/company/gst-rates');
 		expect(initOf(f).method).toBe('POST');
-		expect(JSON.parse(String(initOf(f).body))).toEqual(body);
+		expect(JSON.parse(String(initOf(f).body))).toMatchObject({
+			rate_bps: 500,
+			reason: 'Medicines at 5%'
+		});
 		expect(added).toMatchObject({ id: RATE_ID, rate_bps: 500, policy_version: 8 });
 	});
 

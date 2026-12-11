@@ -26,6 +26,8 @@
 	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
+	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { staticList } from './static-list';
@@ -100,6 +102,16 @@
 	const cueRowId = $props.id();
 
 	const statuses = ['active', 'pending', 'overdue', 'closed', 'new'] as const;
+	// ActiveListSection: two accounts, one switched off
+	const activeRows: ActiveListRow[] = [
+		{
+			id: 'a1',
+			title: 'Main account',
+			sub: 'HDFC Bank, Andheri · HDFC0001234 · XXXX1234',
+			active: true
+		},
+		{ id: 'a2', title: 'Old account', sub: 'SBI · SBIN0000001 · XXXX9876', active: false }
+	];
 	const pillOptions = [
 		{ value: 'pending', label: 'Pending', variant: 'warning' as const },
 		{ value: 'active', label: 'Active', variant: 'success' as const },
@@ -433,6 +445,41 @@
 				stateVariant: 'success'
 			}}
 			current
+		/>
+	</div>
+
+	{@render row(
+		'ActiveListSection',
+		"A settings list of records switched off, never deleted (bank accounts, GST rates): the heading with its add action, one intro line, a row per record with its Active / Inactive pill and, for a manager, its Deactivate / Reactivate; empty, the section's own EmptyState."
+	)}
+	<div class="grid gap-4 md:grid-cols-2">
+		<ActiveListSection
+			title="Bank accounts"
+			intro="Cheques are deposited into one of these."
+			query={{ isPending: false, isError: false, error: null, data: activeRows }}
+			noun="bank accounts"
+			rows={(items) => items}
+			manage
+			addLabel="Add account"
+			onAdd={() => {}}
+			onToggle={() => {}}
+			empty={() => ({ icon: Inbox, title: 'No bank account yet', description: 'Add one.' })}
+		/>
+		<ActiveListSection
+			title="GST rates"
+			intro="A product's GST is picked from these."
+			query={{ isPending: false, isError: false, error: null, data: [] as ActiveListRow[] }}
+			noun="GST rates"
+			rows={(items) => items}
+			manage={false}
+			addLabel="Add rate"
+			onAdd={() => {}}
+			onToggle={() => {}}
+			empty={() => ({
+				icon: Inbox,
+				title: 'No GST rate yet',
+				description: 'An administrator adds the rates your products are sold at.'
+			})}
 		/>
 	</div>
 

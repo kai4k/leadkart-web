@@ -11,7 +11,8 @@ import { ListCompanyGstRatesResponse } from '../../../../src/lib/api/generated/o
 const h = vi.hoisted(() => ({
 	held: [] as string[],
 	list: undefined as unknown,
-	toggle: vi.fn()
+	toggle: vi.fn(),
+	refetch: vi.fn()
 }));
 
 vi.mock('#lib/features/auth/index.ts', async () => {
@@ -24,7 +25,8 @@ vi.mock('#lib/features/company-settings/queries.ts', () => ({
 		isError: false,
 		error: null,
 		data: h.list,
-		refetch: vi.fn()
+		isFetching: false,
+		refetch: h.refetch
 	}),
 	addGstRateMutation: () => ({ mutateAsync: vi.fn(), reset: vi.fn() }),
 	setGstRateActiveMutation: () => ({ mutateAsync: h.toggle, reset: vi.fn() })
@@ -38,6 +40,7 @@ afterEach(() => {
 	component = undefined;
 	document.body.innerHTML = '';
 	h.toggle.mockReset();
+	h.refetch.mockReset();
 });
 
 const MANAGE = 'company_settings.tax.manage';
@@ -46,9 +49,9 @@ const rates = () => [
 	fakeGstRate({ rate_bps: 500, label: 'GST 5%', active: false })
 ];
 
-function open(held: string[], items = rates()) {
+function open(held: string[], items = rates(), policy_version = 3) {
 	h.held = held;
-	h.list = fake(ListCompanyGstRatesResponse, { policy_version: 3, items });
+	h.list = fake(ListCompanyGstRatesResponse, { policy_version, items });
 	const target = document.body.appendChild(document.createElement('div'));
 	component = mount(GstRatesPanel, { target });
 	flushSync();
@@ -58,11 +61,13 @@ const buttons = () =>
 const section = () => document.querySelector('[data-testid="gst-rates"]')!;
 
 describe('GST rates in Company settings', () => {
-	it('lists each rate with its percent, name, confirmation and state', () => {
+	it('lists each rate by its percent, with its confirmation and state', () => {
 		open([]);
+		const titles = [...section().querySelectorAll('[data-part="title"]')].map((t) =>
+			t.textContent?.trim()
+		);
+		expect(titles).toEqual(['5%', '18%']);
 		const text = section().textContent ?? '';
-		expect(text).toContain('GST 5% · 5%');
-		expect(text).toContain('GST 18% · 18%');
 		expect(text).toContain('Confirmed by Anita Rao');
 		expect(text).toContain('Active');
 		expect(text).toContain('Inactive');
@@ -85,6 +90,21 @@ describe('GST rates in Company settings', () => {
 		flushSync();
 		expect(document.body.textContent).toContain('Deactivate GST 18% (18%)?');
 		expect(h.toggle).not.toHaveBeenCalled();
+	});
+
+	it('while Go seeds the rates: says they are being set up, holds Add rate, offers a refresh', () => {
+		open([MANAGE], [], 0);
+		expect(section().textContent).toContain('Your GST rates are being set up');
+		expect(section().textContent).not.toContain('No GST rate yet');
+		const add = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+			(b) => b.textContent?.trim() === 'Add rate'
+		)!;
+		expect(add.disabled).toBe(true);
+		const refresh = [...document.querySelectorAll<HTMLButtonElement>('button')].find(
+			(b) => b.textContent?.trim() === 'Refresh'
+		)!;
+		refresh.click();
+		expect(h.refetch).toHaveBeenCalledOnce();
 	});
 
 	it('no rate yet: an empty state that says who adds one', () => {

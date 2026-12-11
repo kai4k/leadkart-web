@@ -13,15 +13,18 @@
 	import { resolve } from '$app/paths';
 	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import { session } from '#lib/features/auth/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import type { GstCheck } from '../gst-check.svelte.ts';
 	import { unratedText } from '../gst-rates.ts';
 
 	let { check, id, class: className }: { check: GstCheck; id?: string; class?: string } = $props();
 
-	const mayManage = $derived(
+	const mayOpen = $derived(
 		canSee(session.capabilities, NAV_ROUTES.tenantGstRates, session.inTenantContext)
+	);
+	const linkLabel = $derived(
+		session.can(P.companySettingsTaxManage) ? 'Manage GST rates' : 'GST rates'
 	);
 </script>
 
@@ -55,9 +58,9 @@
 	>
 		<span class="flex flex-wrap items-baseline gap-x-2">
 			{unratedText(check.unrated)}
-			{#if mayManage}
+			{#if mayOpen}
 				<Button variant="link" size="sm" href={resolve('/(app)/settings/tenant/gst-rates')}>
-					Manage GST rates
+					{linkLabel}
 				</Button>
 			{/if}
 		</span>

@@ -7,15 +7,18 @@
  *   - a percent no active rate has (12% or 28%, which GST 2.0 removed, or one the company has not added): its medicines
  *     land incomplete (`gst_rate_not_active`), said, not stopped.
  *
- * While the rates are unread, or cannot be read (a caller who may not read them), nothing is said and nothing is held:
- * Go stays the judge. A factory (runes, no class): call it from a component's setup.
+ * While the first read is on its way nothing is said, but the commit waits for it (a fast click would otherwise commit
+ * before a "still being set up" answer lands). Rates that cannot be read (a caller who may not read them) say nothing
+ * and hold nothing: Go stays the judge. A factory (runes, no class): call it from a component's setup.
  */
 import { activeGstRatesQuery, gstRatesSettingUp } from '#lib/features/company-settings/index.ts';
 import { ratesBps, unratedPercents } from './gst-rates.ts';
 
 export interface GstCheck {
-	/** Go has not seeded the company's rates yet: Review holds its commit. */
+	/** Go has not seeded the company's rates yet (the tray says so). */
 	readonly settingUp: boolean;
+	/** Review holds its commit: the rates are being set up, or the first read of them is on its way. */
+	readonly held: boolean;
 	/** The percents the rows use that no active rate has, each once, as first written. */
 	readonly unrated: readonly string[];
 	/** A refresh (or the first read) is on its way. */
@@ -29,6 +32,7 @@ export function createGstCheck(values: () => readonly string[]): GstCheck {
 	const rates = activeGstRatesQuery(asked);
 	const list = $derived(asked() ? rates.data : undefined);
 	const settingUp = $derived(list !== undefined && gstRatesSettingUp(list));
+	const held = $derived(settingUp || (asked() && rates.isPending));
 	const unrated = $derived(
 		list && !settingUp ? unratedPercents(values(), ratesBps(list.items)) : []
 	);
@@ -36,6 +40,9 @@ export function createGstCheck(values: () => readonly string[]): GstCheck {
 	return {
 		get settingUp() {
 			return settingUp;
+		},
+		get held() {
+			return held;
 		},
 		get unrated() {
 			return unrated;

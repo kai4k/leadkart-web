@@ -7,8 +7,8 @@ import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
-import { gstRatesList, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
-import { fake, fakeGstRate } from '../support/fake/playwright';
+import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
+import { fake } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 
 /**
@@ -234,14 +234,7 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await expect(importButton).toBeDisabled();
 		expect(await bulkCalls()).toEqual([]);
 
-		await registerMocks([
-			gstRatesList(
-				[0, 500, 1800, 4000].map((rate_bps) =>
-					fakeGstRate({ rate_bps: rate_bps as never, active: true })
-				),
-				1
-			)
-		]);
+		await registerMocks([gstRatesSeeded()]);
 		await settingUp.getByRole('button', { name: 'Refresh' }).click();
 		await expect(settingUp).toBeHidden();
 		await expect(importButton).toBeEnabled();

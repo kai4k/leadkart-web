@@ -10,7 +10,8 @@ import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { BankAccountBody, GstRateBody } from './schemas';
+import type { BankAccountBody, GstRateBody, GstRateList } from './schemas';
+import { gstRatesStaleMs } from './view-models-gst-rates';
 
 const companySettingsKey = [...queryRoots.companySettings, 'policy'] as const;
 
@@ -78,6 +79,8 @@ export function saveCompanySettingsMutation() {
 const gstRatesKey = [...queryRoots.companySettings, 'gst-rates'] as const;
 /** The active rates: what a product's rate is picked from, and what an import's Review checks; changed in settings. */
 const ACTIVE_GST_STALE_MS = 10 * 60 * 1000;
+/** Every rate (the settings section): the client's default keep time. */
+const GST_STALE_MS = 30_000;
 
 /** Every GST rate, active or not (the settings section): its key and its read (the query, and the first screen). */
 export const gstRatesRead = (via?: LoadTransport) => ({
@@ -85,8 +88,14 @@ export const gstRatesRead = (via?: LoadTransport) => ({
 	queryFn: ({ signal }: { signal: AbortSignal }) => api.listGstRates({}, signal, via)
 });
 
+/** The reader's own keep time; a version-0 answer (the seed on its way) is read again on the next look (`gstRatesStaleMs`). */
+const keepUnlessSeeding =
+	(keepMs: number) =>
+	({ state }: { state: { data?: GstRateList } }) =>
+		gstRatesStaleMs(state.data, keepMs);
+
 export function gstRatesQuery() {
-	return createQuery(() => gstRatesRead());
+	return createQuery(() => ({ ...gstRatesRead(), staleTime: keepUnlessSeeding(GST_STALE_MS) }));
 }
 
 /** The active rates (`?active=true`); `enabled` holds the read back until the form or the Review that needs it is open. */
@@ -94,7 +103,7 @@ export function activeGstRatesQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
 		queryKey: [...gstRatesKey, 'active'] as const,
 		queryFn: ({ signal }: { signal: AbortSignal }) => api.listGstRates({ active: true }, signal),
-		staleTime: ACTIVE_GST_STALE_MS,
+		staleTime: keepUnlessSeeding(ACTIVE_GST_STALE_MS),
 		enabled: enabled()
 	}));
 }

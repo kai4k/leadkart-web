@@ -128,6 +128,11 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/MoneyCell.svelte',
 		readers: ['src/lib/features/targets/**', DEV] // Reports (the targets grid)
 	},
+	'data:ActiveListSection': {
+		file: 'data/ActiveListSection.svelte',
+		// the company settings' lists of records switched off, never deleted: bank accounts, GST rates
+		readers: ['src/lib/features/company-settings/**', DEV]
+	},
 	'data:RowActionsMenu': {
 		file: 'data/RowActionsMenu.svelte',
 		readers: ['src/lib/features/inventory/**'] // Stock (batches)

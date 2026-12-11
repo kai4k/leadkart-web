@@ -158,7 +158,9 @@
 		<Alert variant="tray" tone="danger">Three customers are overdue.</Alert>
 		<Alert variant="tray" tone="info">Prices update at midnight.</Alert>
 		<Alert variant="tray" tone="neutral">Nothing needs doing.</Alert>
-		<Alert variant="tray" tone="warning" compact>GST 12%: your company has no active rate.</Alert>
+		<Alert variant="tray" tone="warning" compact>
+			GST 12%: no active rate, so these medicines land incomplete.
+		</Alert>
 	</div>
 </CatalogueSection>
 

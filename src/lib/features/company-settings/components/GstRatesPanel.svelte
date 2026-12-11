@@ -5,8 +5,8 @@
 	 * products and documents refer to it, so it is deactivated (and reactivated) with a reason. Reading needs
 	 * `company_settings.read`; adding and switching need `company_settings.tax.manage` (Go asks a reason for each).
 	 */
-	import { QueryState, ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import ListRow from '#lib/components/data/ListRow.svelte';
+	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import {
 		DatePicker,
 		FormDialog,
@@ -14,11 +14,11 @@
 		TextareaField,
 		TextField
 	} from '#lib/components/form/index.ts';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { Icon, Percent, Plus } from '#lib/icons/index.ts';
+	import { Clock, Percent } from '#lib/icons/index.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { fromDateOnly } from '#lib/utils/date-only.ts';
 	import { addGstRateMutation, gstRatesQuery, setGstRateActiveMutation } from '../queries';
@@ -27,6 +27,8 @@
 		GST_SLAB_OPTIONS,
 		gstRateBody,
 		gstRateRows,
+		gstRatesEmpty,
+		gstRatesSettingUp,
 		gstToggleCopy,
 		type GstRateRow
 	} from '../view-models-gst-rates';
@@ -35,6 +37,8 @@
 	const add = addGstRateMutation();
 	const toggle = setGstRateActiveMutation();
 	const canManage = $derived(session.can(P.companySettingsTaxManage));
+	// while Go seeds a new company's rates, a slab added by hand would race the seed (a `duplicate`, or two at one slab)
+	const settingUp = $derived(rates.data !== undefined && gstRatesSettingUp(rates.data));
 
 	let adding = $state(false);
 	useResetOnChange(() => adding, add);
@@ -50,54 +54,36 @@
 	};
 </script>
 
-<section class="stack" aria-label="GST rates" data-testid="gst-rates">
-	<div class="flex items-center gap-2">
-		<h2 class="h5 flex-1">GST rates</h2>
-		{#if canManage}
-			<Button size="sm" onclick={() => (adding = true)}>
-				<Icon icon={Plus} size="xs" /> Add rate
+<ActiveListSection
+	title="GST rates"
+	data-testid="gst-rates"
+	intro="A product's GST is picked from these. Your company confirms each rate; a rate in use is deactivated, never removed."
+	query={rates}
+	noun="GST rates"
+	rows={(list) => gstRateRows(list.items)}
+	manage={canManage}
+	addLabel="Add rate"
+	addDisabled={settingUp}
+	onAdd={() => (adding = true)}
+	onToggle={(row) => switching.show(row)}
+	empty={(list) => {
+		const copy = gstRatesEmpty(list, canManage);
+		return { ...copy, icon: copy.settingUp ? Clock : Percent };
+	}}
+>
+	{#snippet emptyAction(list)}
+		{#if gstRatesSettingUp(list)}
+			<Button
+				variant="secondary"
+				size="sm"
+				loading={rates.isFetching}
+				onclick={() => rates.refetch()}
+			>
+				Refresh
 			</Button>
 		{/if}
-	</div>
-	<p class="text-muted-foreground text-sm">
-		A product's GST is picked from these. Your company confirms each rate; a rate in use is
-		deactivated, never removed.
-	</p>
-
-	<QueryState query={rates} noun="GST rates">
-		{#snippet children(list)}
-			{#each gstRateRows(list.items) as row (row.id)}
-				<ListRow>
-					{#snippet title()}{row.label} · {row.percent}{/snippet}
-					{#snippet sub()}{row.confirmed}{/snippet}
-					{#snippet meta()}
-						<Badge variant={row.active ? 'success' : 'neutral'} size="sm">{row.status}</Badge>
-					{/snippet}
-					{#snippet amount()}
-						{#if canManage}
-							<Button
-								size="sm"
-								variant="ghost"
-								aria-label="{row.toggle} {row.label}"
-								onclick={() => switching.show(row)}
-							>
-								{row.toggle}
-							</Button>
-						{/if}
-					{/snippet}
-				</ListRow>
-			{:else}
-				<EmptyState
-					icon={Percent}
-					title="No GST rate yet"
-					description={canManage
-						? 'Add the rates your products are sold at.'
-						: 'An administrator adds the rates your products are sold at.'}
-				/>
-			{/each}
-		{/snippet}
-	</QueryState>
-</section>
+	{/snippet}
+</ActiveListSection>
 
 <FormDialog
 	open={adding}
