@@ -9,7 +9,13 @@ import { existsSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import SOURCE from '#lib/api/generated/SOURCE.json';
-import { ACTION, P } from '#lib/features/auth/permissions.ts';
+import {
+	ACTION,
+	isBlockedInTenantContext,
+	P,
+	SCOPE_IGNORED_MODULES,
+	SCOPE_WRITABLE_MODULES
+} from '#lib/features/auth/permissions.ts';
 import {
 	ADMIN_TIER_ONLY,
 	PERMISSION_CATALOGUE,
@@ -209,4 +215,60 @@ describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07
 			].sort()
 		);
 	});
+});
+
+describe("isBlockedInTenantContext against Go's scope rule (authn/scope_policy.go, tenant_scope.go)", () => {
+	const moduleOf = (name: string) => name.split('.')[0] ?? '';
+	const tenantPlane = names.filter(
+		(name) =>
+			!SCOPE_WRITABLE_MODULES.has(moduleOf(name)) && !SCOPE_IGNORED_MODULES.has(moduleOf(name))
+	);
+
+	it('every tenant-plane name is read-only under X-Tenant-Id: a write is blocked, even for a super user', () => {
+		expect(tenantPlane).toContain('purchase.suppliers.import');
+		expect(tenantPlane).toContain('company_settings.manage');
+		for (const name of tenantPlane) {
+			const read = /\.(read|read_all|view)$/.test(name);
+			expect(isBlockedInTenantContext(name, true), name).toBe(!read);
+			// a non-super operator holds no tenant-plane name in another company (only platform equivalents count)
+			expect(isBlockedInTenantContext(name), name).toBe(true);
+		}
+	});
+
+	const show = (args: string[]) =>
+		spawnSync('git', ['-C', goDir, ...args], { encoding: 'utf8', shell: false });
+
+	it.skipIf(!existsSync(join(goDir, '.git')))(
+		"SCOPE_IGNORED_MODULES are Go's ignored route groups that are permission modules",
+		() => {
+			const r = show(['show', `${SOURCE.commit}:internal/identity/ports/authn/scope_policy.go`]);
+			expect(r.status).toBe(0);
+			// whole groups only (`ignore("/api/v1/platform/")`); a single route names its method
+			const groups = [...r.stdout.matchAll(/ignore\("\/api\/v1\/([a-z_-]+)/g)].map((m) => m[1]!);
+			expect(groups).toContain('platform');
+			const modules = new Set(names.map(moduleOf));
+			expect(new Set(groups.filter((g) => modules.has(g)))).toEqual(SCOPE_IGNORED_MODULES);
+		}
+	);
+
+	it.skipIf(!existsSync(join(goDir, '.git')))(
+		'SCOPE_WRITABLE_MODULES are the modules whose routes Go marks TenantScopeWritable',
+		() => {
+			const r = show([
+				'grep',
+				'-l',
+				'TenantScopeWritable',
+				SOURCE.commit,
+				'--',
+				'internal',
+				':!*_test.go',
+				':!internal/identity/ports/authn'
+			]);
+			expect(r.status).toBe(0);
+			const files = r.stdout.trim().split('\n');
+			expect(files.length).toBeGreaterThan(0);
+			const modules = new Set(files.map((file) => file.split(':')[1]!.split('/')[1]!));
+			expect(modules).toEqual(SCOPE_WRITABLE_MODULES);
+		}
+	);
 });

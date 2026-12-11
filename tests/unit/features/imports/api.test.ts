@@ -86,24 +86,33 @@ describe('imports gateway: one chunk', () => {
 		fake(BulkImportRowResult, { index: 1, ok: false, errors: { email: ['invalid'] } })
 	];
 
-	it('sendChunk posts the body with X-Command-Id and parses the results', async () => {
-		const [first] = results();
-		const fetchMock = answer({ results: [first] });
+	it('sendChunk posts the body with X-Command-Id and answers each row as created or to fix', async () => {
+		const [first, second] = results();
+		const fetchMock = answer({ results: [first, second] });
 		const answered = await sendChunk('/v1/users/bulk', BODY, COMMAND_ID);
 		const [url, init] = fetchMock.mock.calls[0]!;
 		expect(new URL(String(url), 'http://x').pathname).toBe('/api/v1/users/bulk');
 		expect((init as RequestInit).method).toBe('POST');
 		expect(new Headers((init as RequestInit).headers).get('X-Command-Id')).toBe(COMMAND_ID);
 		expect(JSON.parse(String((init as RequestInit).body))).toEqual(BODY);
-		expect(answered).toEqual({ refused: false, results: [first] });
+		expect(answered).toEqual({
+			refused: false,
+			results: [
+				{ index: 0, state: 'created', id: first!.id, warnings: first!.warnings ?? [] },
+				{ index: 1, state: 'to_fix', errors: { email: ['invalid'] } }
+			]
+		});
 	});
 
 	it('sendChunk turns a 422 import_chunk_refused into { refused: true, results }', async () => {
 		const rows = results();
 		answer({ type: 'about:blank', status: 422, error: 'import_chunk_refused', results: rows }, 422);
-		await expect(sendChunk('/v1/users/bulk', BODY, COMMAND_ID)).resolves.toEqual({
+		await expect(sendChunk('/v1/users/bulk', BODY, COMMAND_ID)).resolves.toMatchObject({
 			refused: true,
-			results: rows
+			results: [
+				{ index: 0, state: 'created' },
+				{ index: 1, state: 'to_fix', errors: { email: ['invalid'] } }
+			]
 		});
 	});
 

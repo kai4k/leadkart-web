@@ -608,9 +608,27 @@
 		min-block-size: auto;
 	}
 }
+/* On a phone a wizard's sheet (the import flow: `data-app-fit="phone-natural"`) lets go the same way: a step is a
+   column of parts read in turn, and squeezed into a phone screen its table showed one row. The sheet takes its natural
+   height and the screen scrolls. A list app keeps filling the phone screen (its list is the one scroller). The banner
+   rules are listed for their specificity. */
+#main-content:has([data-app-fit='phone-natural']),
+[data-shell='banners']:has([data-shell='banner'])
+	~ #main-content:has([data-app-fit='phone-natural']),
+[data-shell='banners']:has([data-shell='banner'] ~ [data-shell='banner'])
+	~ #main-content:has([data-app-fit='phone-natural']),
+#main-content:has([data-app-fit='phone-natural']) > div,
+#main-content:has([data-app-fit='phone-natural']) > div div:has([data-app-fit]),
+[data-app-fit='phone-natural'] {
+	@variant phone {
+		display: block;
+		min-block-size: auto;
+	}
+}
 /* The one region of a one-sheet page that takes the room the sheet leaves and scrolls inside itself (the import
-   Review's table): a size container whose table may grow to its whole height. Below the floor the sheet is natural,
-   so the region is too: no size containment, and the table keeps its own cap (`--data-table-max-height`). */
+   Review's table): a size container whose table may grow to its whole height. Below the floor, and on a phone in a
+   `phone-natural` sheet, the sheet is natural, so the region is too: no size containment, and the table keeps its
+   own cap (`--data-table-max-height`). A list app's region keeps filling a phone screen. */
 [data-fit-fill] {
 	flex: 1 1 0;
 	min-block-size: 0;
@@ -618,6 +636,13 @@
 	--data-table-max-height: 100cqh;
 
 	@variant short {
+		flex: none;
+		container-type: normal;
+		--data-table-max-height: var(--data-table-natural-max);
+	}
+}
+[data-app-fit='phone-natural'] [data-fit-fill] {
+	@variant phone {
 		flex: none;
 		container-type: normal;
 		--data-table-max-height: var(--data-table-natural-max);

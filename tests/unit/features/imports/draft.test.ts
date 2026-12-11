@@ -58,7 +58,15 @@ describe('createImportDraft', () => {
 			state: 'fix',
 			errors: { name: ['duplicate_in_import'] }
 		});
-		expect(draft.counts).toEqual({ all: 3, ready: 0, fix: 1, excluded: 0, created: 0 });
+		expect(draft.counts).toEqual({
+			all: 3,
+			ready: 0,
+			fix: 1,
+			excluded: 0,
+			created: 0,
+			held: 0,
+			toSend: 0
+		});
 	});
 
 	it('a mapped value reaches the row; Back and Next keep the edits', async () => {
@@ -192,7 +200,15 @@ describe('createImportDraft', () => {
 			])
 		);
 		draft.exclude(1, true);
-		expect(draft.counts).toEqual({ all: 3, ready: 1, fix: 0, excluded: 1, created: 0 });
+		expect(draft.counts).toEqual({
+			all: 3,
+			ready: 1,
+			fix: 0,
+			excluded: 1,
+			created: 0,
+			held: 0,
+			toSend: 1
+		});
 		draft.exclude(1, false);
 		expect(draft.counts.ready).toBe(2);
 	});

@@ -1,22 +1,39 @@
 /**
  * Gateway for bulk imports: one chunk of rows to a kind's bulk endpoint (`POST /v1/<kind>/bulk`, a dry run or a
- * commit), Go's import log of one company's past imports of one kind (`GET /v1/imports?kind=`, newest first, keyset
- * pages) and one line of it (`GET /v1/imports/{importId}`). Typed calls through `api`, parsed with the generated
+ * commit of a strict kind, all or nothing per chunk; its answer read as the row shape every kind shares,
+ * `RowAnswer`), Go's import log of one company's past imports of one kind (`GET /v1/imports?kind=`, newest first,
+ * keyset pages) and one line of it (`GET /v1/imports/{importId}`). Typed calls through `api`, parsed with the generated
  * contract; the client maps the status (a 404 is a `NotFoundError`).
  */
 import { api } from '#lib/api/client.ts';
 import { ImportRefusedError } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
+import type { z } from 'zod';
 import {
 	bulkImportAnswerSchema,
 	importLogEntrySchema,
 	listImportsResponseSchema
 } from './schemas.ts';
-import type { BulkImportBody, ChunkAnswer, ImportKindKey, ImportLogEntry } from './types.ts';
+import type {
+	BulkImportBody,
+	ChunkAnswer,
+	ImportKindKey,
+	ImportLogEntry,
+	RowAnswer
+} from './types.ts';
 
-/** The bulk endpoints that take a chunk; each kind that imports adds its own. */
+/** The strict bulk endpoints (all or nothing per chunk); each kind that imports adds its own. */
 export type BulkImportPath = '/v1/users/bulk';
+
+type StrictRow = z.output<typeof bulkImportAnswerSchema>['results'][number];
+
+/** A strict row: taken (created, or would be) or to fix. */
+function strictAnswer(row: StrictRow): RowAnswer {
+	return row.ok
+		? { index: row.index, state: 'created', id: row.id, warnings: row.warnings ?? [] }
+		: { index: row.index, state: 'to_fix', errors: row.errors ?? {} };
+}
 
 /**
  * POST one chunk. `commandId` is the `X-Command-Id` Go keys the chunk on: a NEW one for every dry run (a reused id
@@ -33,9 +50,10 @@ export async function sendChunk<Row>(
 		const { results } = await api.postJson(path, body, bulkImportAnswerSchema, {
 			headers: { 'X-Command-Id': commandId }
 		});
-		return { refused: false, results };
+		return { refused: false, results: results.map(strictAnswer) };
 	} catch (err) {
-		if (err instanceof ImportRefusedError) return { refused: true, results: err.results };
+		if (err instanceof ImportRefusedError)
+			return { refused: true, results: err.results.map(strictAnswer) };
 		throw err;
 	}
 }

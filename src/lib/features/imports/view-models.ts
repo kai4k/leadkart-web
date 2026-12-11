@@ -9,11 +9,13 @@ import type {
 	ImportKind,
 	ImportLogEntry,
 	ReadFailure,
+	RowNote,
 	RowVerdict,
 	SourceTable,
 	ValueMaps,
 	ValueSet
 } from './types.ts';
+import { isLanded } from './rows.ts';
 import { valueKey, type SourceValue } from './values.ts';
 
 /** The part of a draft the view models read. */
@@ -23,27 +25,101 @@ export interface DraftView<Row> {
 	readonly rows: readonly DraftRow<Row>[];
 }
 
-/** Copy for the codes every kind shares; the field's label leads it. */
+/** Copy for the codes every kind shares (the bulk contract's, ADR 0080 and 0081); the field's label leads it. */
 const SHARED_COPY: Record<string, (label: string) => string> = {
 	required: (label) => `${label} is required.`,
 	invalid: (label) => `${label} is not valid.`,
 	too_long: (label) => `${label} is too long.`,
-	duplicate_in_import: (label) => `${label} appears more than once in the file.`
+	invalid_characters: (label) => `${label} holds a character that cannot be saved.`,
+	duplicate_in_import: (label) => `${label} appears more than once in the file.`,
+	duplicate_in_workbook: () => 'This source key is on an earlier row: the first row is imported.',
+	clashes_with: (label) => `${label} is already used by another record.`,
+	waiting_for: (label) => `${label} names a record that is not imported yet.`,
+	parent_dismissed: (label) => `${label} names a record that was dismissed from the Import inbox.`,
+	not_whole: (label) => `${label} must be a whole number.`
+};
+
+/** What Go did with an optional value it could not keep (a per-row kind's notes): the value is left empty. */
+const NOTE_COPY: Record<string, (label: string, original?: string) => string> = {
+	invalid: (label) => `${label} was not valid and is left empty.`,
+	too_long: (label) => `${label} was too long and is left empty.`,
+	invalid_characters: (label) =>
+		`${label} held a character that cannot be saved and is left empty.`,
+	gst_rate_not_active: (_, original) =>
+		original
+			? `${original}% is no longer a valid rate and is left empty: set the GST rate on the medicine.`
+			: 'This GST rate is no longer valid and is left empty: set the GST rate on the medicine.',
+	not_in_list: (label) => `${label} is not in your list and is left empty.`,
+	inactive: (label) => `${label} is inactive and is left empty.`,
+	schedule_off: (label) => `Your company does not use drug schedules: ${label} is left empty.`,
+	in_future: (label) => `${label} is in the future and is left empty.`,
+	negative_stock_zeroed: () => 'Opening stock was below zero and is set to 0.',
+	expired_no_stock: () => 'The batch has expired: its opening stock is set to 0.'
 };
 const UNKNOWN_CODE_COPY = 'This row cannot be imported.';
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';
+const NOTE_FALLBACK_COPY = 'A value could not be kept and is left empty.';
+
+/**
+ * A field as the person knows it: its column, the name a per-row kind gives Go's own (`expiry_date`: Expiry), or the
+ * column that carries it under another name (`cellOf`).
+ */
+function labelOf<Row>(kind: ImportKind<Row>, field: string): string {
+	const column = (key: string | undefined) => kind.fields.find((f) => f.key === key)?.label;
+	return (
+		column(field) ??
+		kind.perRow?.labels[field] ??
+		column(kind.perRow?.cellOf[field]) ??
+		'This value'
+	);
+}
 
 /** One error code of `field` as a sentence: the kind's own copy, the shared copy, or a generic line. */
 function errorCopy<Row>(kind: ImportKind<Row>, field: string, code: string): string {
 	const own = kind.errorCopy[code];
 	if (own) return own;
-	const label = kind.fields.find((f) => f.key === field)?.label ?? 'This value';
-	return SHARED_COPY[code]?.(label) ?? UNKNOWN_CODE_COPY;
+	return SHARED_COPY[code]?.(labelOf(kind, field)) ?? UNKNOWN_CODE_COPY;
+}
+
+/** The column a field of Go's marks: its own, or the one a per-row kind carries it in (`cellOf`); none: no column. */
+function cellOf<Row>(kind: ImportKind<Row>, field: string): string | undefined {
+	const key = kind.perRow?.cellOf[field] ?? field;
+	return kind.fields.some((f) => f.key === key) ? key : undefined;
+}
+
+function noteCopy<Row>(kind: ImportKind<Row>, note: RowNote): string {
+	return NOTE_COPY[note.code]?.(labelOf(kind, note.field), note.original) ?? NOTE_FALLBACK_COPY;
+}
+
+/** A row Go takes: each note on the cell of the value it concerns (the first one there), as a field's error is. */
+function fieldNotesOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<string, string> {
+	if (verdict.state !== 'ready' && verdict.state !== 'created') return {};
+	const notes: Record<string, string> = {};
+	for (const note of verdict.notes ?? []) {
+		const cell = cellOf(kind, note.field);
+		if (cell !== undefined) notes[cell] ??= noteCopy(kind, note);
+	}
+	return notes;
+}
+
+/**
+ * What Go said of a row it takes that no cell holds, as sentences: the fields the record misses, then a note on a
+ * value no column carries.
+ */
+function takenNotes<Row>(kind: ImportKind<Row>, verdict: RowVerdict): string[] {
+	if (verdict.state !== 'ready' && verdict.state !== 'created') return [];
+	const missing = verdict.missing?.length
+		? [`Missing: ${verdict.missing.map((field) => labelOf(kind, field)).join(', ')}.`]
+		: [];
+	const notes = (verdict.notes ?? [])
+		.filter((note) => cellOf(kind, note.field) === undefined)
+		.map((note) => noteCopy(kind, note));
+	return [...missing, ...notes];
 }
 
 function errorCopies<Row>(kind: ImportKind<Row>, verdict: RowVerdict): string[] {
-	if (verdict.state !== 'fix') return [];
+	if (verdict.state !== 'fix' && verdict.state !== 'held') return [];
 	return Object.entries(verdict.errors).flatMap(([field, codes]) =>
 		codes.map((code) => errorCopy(kind, field, code))
 	);
@@ -59,8 +135,20 @@ function rowNumber<Row>(draft: DraftView<Row>, row: DraftRow<Row>): number {
 	return draft.table?.rowNumbers[row.index] ?? row.index + 1;
 }
 
-/** `unchecked` while a check runs; `not_checked` when none runs (a dry run failed: the rows wait for another). */
-type ReviewStatus = 'unchecked' | 'not_checked' | 'ready' | 'fix' | 'created' | 'excluded';
+/**
+ * `unchecked` while a check runs; `not_checked` when none runs (a dry run failed: the rows wait for another). A per-row
+ * kind's row Go takes is `ready`, `incomplete` or `already_there`; one a commit held in the Import inbox is `held`.
+ */
+type ReviewStatus =
+	| 'unchecked'
+	| 'not_checked'
+	| 'ready'
+	| 'incomplete'
+	| 'already_there'
+	| 'fix'
+	| 'created'
+	| 'held'
+	| 'excluded';
 
 export interface ReviewRow {
 	index: number;
@@ -72,14 +160,21 @@ export interface ReviewRow {
 	/** Each field's first error, as a sentence (the cell it marks); none unless the row needs a fix. */
 	fieldErrors: Record<string, string>;
 	warnings: string[];
+	/** What Go said of a row it takes (a per-row kind) that no cell holds, as sentences: the fields it misses. */
+	notes: string[];
+	/** Each field's note (a per-row kind: what Go did with the value), as a sentence: the cell it marks. */
+	fieldNotes: Record<string, string>;
+	/** A commit answered it: it is never edited, left out or sent again. */
+	landed: boolean;
 }
 
 /** The first error of each field of a row that needs a fix. */
 function fieldErrorsOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<string, string> {
-	if (verdict.state !== 'fix') return {};
+	if (verdict.state !== 'fix' && verdict.state !== 'held') return {};
 	const errors: Record<string, string> = {};
 	for (const [field, codes] of Object.entries(verdict.errors)) {
-		if (codes[0]) errors[field] = errorCopy(kind, field, codes[0]);
+		const cell = cellOf(kind, field);
+		if (codes[0] && cell !== undefined) errors[cell] ??= errorCopy(kind, field, codes[0]);
 	}
 	return errors;
 }
@@ -88,13 +183,8 @@ function fieldErrorsOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<
 export function reviewRows<Row>(draft: DraftView<Row>, checking = true): ReviewRow[] {
 	return draft.rows.map((row) => {
 		const { verdict } = row;
-		const status: ReviewStatus =
-			row.excluded && verdict.state !== 'created'
-				? 'excluded'
-				: verdict.state === 'unchecked' && !checking
-					? 'not_checked'
-					: verdict.state;
-		const fix = status === 'fix';
+		const status = statusOf(row, checking);
+		const fix = status === 'fix' || status === 'held';
 		return {
 			index: row.index,
 			rowLabel: `Row ${rowNumber(draft, row)}`,
@@ -102,22 +192,51 @@ export function reviewRows<Row>(draft: DraftView<Row>, checking = true): ReviewR
 			status,
 			error: fix ? rowErrorText(draft.kind, verdict) : '',
 			fieldErrors: fix ? fieldErrorsOf(draft.kind, verdict) : {},
-			warnings: 'warnings' in verdict ? verdict.warnings : []
+			warnings: 'warnings' in verdict ? verdict.warnings : [],
+			notes: takenNotes(draft.kind, verdict),
+			fieldNotes: fieldNotesOf(draft.kind, verdict),
+			landed: isLanded(verdict)
 		};
 	});
+}
+
+/** A row's Review status: how it lands (a commit's landing is final), or what holds it. */
+function statusOf<Row>(row: DraftRow<Row>, checking: boolean): ReviewStatus {
+	const { verdict } = row;
+	if (verdict.state === 'created')
+		return verdict.lands === 'already_there' ? 'already_there' : 'created';
+	if (verdict.state === 'held') return 'held';
+	if (row.excluded) return 'excluded';
+	if (verdict.state === 'ready') return verdict.lands ?? 'ready';
+	if (verdict.state === 'unchecked' && !checking) return 'not_checked';
+	return verdict.state;
+}
+
+/** The rows each Review filter keeps: Ready, every row Go takes; Needs a fix, the rows to fix. */
+const REVIEW_FILTERS: Record<'ready' | 'fix', readonly ReviewStatus[]> = {
+	ready: ['ready', 'incomplete', 'already_there'],
+	fix: ['fix']
+};
+
+/** Whether Review's `filter` keeps `row`. */
+export function inReviewFilter(row: Pick<ReviewRow, 'status'>, filter: 'ready' | 'fix'): boolean {
+	return REVIEW_FILTERS[filter].includes(row.status);
 }
 
 /** How each Review status reads in the Result column (the pill's options, one list for every row). */
 export const REVIEW_STATUS_OPTIONS: ReadonlyArray<{
 	value: ReviewStatus;
 	label: string;
-	variant: 'neutral' | 'info' | 'success' | 'danger';
+	variant: 'neutral' | 'info' | 'success' | 'warning' | 'danger';
 }> = [
 	{ value: 'unchecked', label: 'Checking', variant: 'info' },
 	{ value: 'not_checked', label: 'Not checked', variant: 'neutral' },
 	{ value: 'ready', label: 'Ready', variant: 'success' },
+	{ value: 'incomplete', label: 'Incomplete', variant: 'warning' },
+	{ value: 'already_there', label: 'Already there', variant: 'neutral' },
 	{ value: 'fix', label: 'Needs a fix', variant: 'danger' },
 	{ value: 'created', label: 'Imported', variant: 'success' },
+	{ value: 'held', label: 'In the inbox', variant: 'warning' },
 	{ value: 'excluded', label: 'Left out', variant: 'neutral' }
 ];
 
@@ -189,35 +308,92 @@ export function valueRows(
 	});
 }
 
-/**
- * The Done counts: created, left out by the person, and the rest (not imported); they add up to every row. While a run is stopped, `refused` are the rows of the chunk
- * that stopped it: only they count as not imported (the rows not sent yet go on after the re-check).
- */
-export function doneSummary<Row>(
-	draft: DraftView<Row>,
-	refused?: readonly number[]
-): {
+/** What a run did, row by row: the bulk contract's four states, left out by the person, and not imported. */
+export interface DoneSummary {
 	created: number;
+	incomplete: number;
+	alreadyThere: number;
+	/** Held in the Import inbox (a per-row kind). */
+	toFix: number;
 	skipped: number;
 	failed: number;
-} {
-	const summary = { created: 0, skipped: 0, failed: 0 };
-	for (const row of draft.rows) {
-		if (row.verdict.state === 'created') summary.created++;
-		else if (row.excluded) summary.skipped++;
+}
+
+/**
+ * The Done counts: created (a whole record), incomplete, already there, held to fix, left out by the person, and the
+ * rest (not imported); they add up to every row. While a run is stopped, `refused` are the rows of the chunk that
+ * stopped it: only they count as not imported (the rows not sent yet go on after the re-check).
+ */
+export function doneSummary<Row>(draft: DraftView<Row>, refused?: readonly number[]): DoneSummary {
+	const summary: DoneSummary = {
+		created: 0,
+		incomplete: 0,
+		alreadyThere: 0,
+		toFix: 0,
+		skipped: 0,
+		failed: 0
+	};
+	for (const { verdict, excluded } of draft.rows) {
+		if (verdict.state === 'created') {
+			if (verdict.lands === 'incomplete') summary.incomplete++;
+			else if (verdict.lands === 'already_there') summary.alreadyThere++;
+			else summary.created++;
+		} else if (verdict.state === 'held') summary.toFix++;
+		else if (excluded) summary.skipped++;
 		else summary.failed++;
 	}
 	if (refused) summary.failed = refused.length;
 	return summary;
 }
 
+/** The rows a per-row kind's cards leave out: "3 rows left out · 2 rows not imported"; empty when none. */
+export function rowsLeftText(summary: Pick<DoneSummary, 'skipped' | 'failed'>): string {
+	return [
+		summary.skipped > 0 ? `${rowsText(summary.skipped)} left out` : '',
+		summary.failed > 0 ? `${rowsText(summary.failed)} not imported` : ''
+	]
+		.filter(Boolean)
+		.join(' · ');
+}
+
+/** Done's cards: a strict kind's created, left out and not imported; a per-row kind's four states. */
+const DONE_CARDS: Record<
+	'strict' | 'perRow',
+	ReadonlyArray<{ key: keyof DoneSummary; label: string }>
+> = {
+	strict: [
+		{ key: 'created', label: 'Created' },
+		{ key: 'skipped', label: 'Left out' },
+		{ key: 'failed', label: 'Not imported' }
+	],
+	perRow: [
+		{ key: 'created', label: 'Created' },
+		{ key: 'incomplete', label: 'Incomplete' },
+		{ key: 'alreadyThere', label: 'Already there' },
+		{ key: 'toFix', label: 'To fix' }
+	]
+};
+
+/** The cards Done shows for `kind`, each with its count. */
+export function doneCards<Row>(
+	kind: ImportKind<Row>,
+	summary: DoneSummary
+): Array<{ key: keyof DoneSummary; label: string; value: number }> {
+	return DONE_CARDS[kind.perRow ? 'perRow' : 'strict'].map(({ key, label }) => ({
+		key,
+		label,
+		value: summary[key]
+	}));
+}
+
 /**
- * The rows not imported as a CSV to fix and import again: "Row" (the sheet row), the file's own columns as read, and
+ * The rows not imported (never sent, or left out: a row held in the Import inbox is fixed there) as a CSV to fix and
+ * import again: "Row" (the sheet row), the file's own columns as read, and
  * "Error" (every error of the row, `; ` between them).
  */
 export function notImportedCsv<Row>(draft: DraftView<Row>): string {
 	const rows = draft.rows
-		.filter((row) => row.verdict.state !== 'created')
+		.filter((row) => !isLanded(row.verdict))
 		.map((row) => {
 			const error = row.excluded
 				? LEFT_OUT_COPY

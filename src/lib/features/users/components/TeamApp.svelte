@@ -26,7 +26,8 @@
 		EmptyState,
 		StatusPill
 	} from '#lib/components/ui/index.ts';
-	import { Icon, Upload, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
+	import { Icon, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import {
 		createDialogState,
 		createPaneSelection,
@@ -209,15 +210,12 @@
 						</Button>
 					{/if}
 					{#if may.import}
-						<Button
-							size="sm"
-							variant="secondary"
+						<ImportAction
+							label="Import team"
 							href={scope === 'operator'
 								? resolve('/(app)/operator/scope/members/import')
 								: resolve('/(app)/settings/users/import')}
-						>
-							<Icon icon={Upload} size="xs" /> Import team
-						</Button>
+						/>
 					{/if}
 					{#if may.create}
 						<Button size="sm" onclick={() => createDialog.show()}>

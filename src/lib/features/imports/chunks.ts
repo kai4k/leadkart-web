@@ -4,38 +4,46 @@
  * request) travel together: a group's rows join its first row's place.
  */
 const MAX_CHUNK_ROWS = 500;
-const MAX_CHUNK_BYTES = 960_000;
+export const MAX_CHUNK_BYTES = 960_000;
 
 /** One row, or one group, is too big for any request by itself. */
 export class ChunkTooLargeError extends Error {
 	readonly rows: number;
 	readonly bytes: number;
-	constructor(rows: number, bytes: number) {
+	/** The place of the unit's first row in the rows cut. */
+	readonly index: number;
+	constructor(rows: number, bytes: number, index: number) {
 		super(`${rows} row(s) of ${bytes} bytes do not fit one request`);
 		this.name = 'ChunkTooLargeError';
 		this.rows = rows;
 		this.bytes = bytes;
+		this.index = index;
 	}
 }
 
 const utf8 = new TextEncoder();
 
 /** The rows as units that are never split: a row alone, or every row of its group in its first row's place. */
-function unitsOf<T>(rows: readonly T[], groupOf?: (row: T) => string | undefined): T[][] {
+function unitsOf<T>(
+	rows: readonly T[],
+	groupOf?: (row: T) => string | undefined
+): { units: T[][]; firsts: number[] } {
 	const units: T[][] = [];
+	const firsts: number[] = [];
 	const groups = new Map<string, T[]>();
-	for (const row of rows) {
+	rows.forEach((row, index) => {
 		const key = groupOf?.(row);
 		const group = key === undefined ? undefined : groups.get(key);
 		if (group) {
 			group.push(row);
-			continue;
+			return;
 		}
 		const unit = [row];
 		units.push(unit);
+		firsts.push(index);
 		if (key !== undefined) groups.set(key, unit);
-	}
-	return units;
+	});
+	return { units, firsts };
 }
 
 /**
@@ -49,11 +57,12 @@ export function chunkRows<T>(
 ): T[][] {
 	const { maxRows = MAX_CHUNK_ROWS, maxBytes = MAX_CHUNK_BYTES, groupOf } = opts;
 	const size = (part: T[]) => utf8.encode(encode(part)).length;
-	const units = unitsOf(rows, groupOf);
-	for (const unit of units) {
+	const { units, firsts } = unitsOf(rows, groupOf);
+	units.forEach((unit, i) => {
 		const bytes = size(unit);
-		if (unit.length > maxRows || bytes > maxBytes) throw new ChunkTooLargeError(unit.length, bytes);
-	}
+		if (unit.length > maxRows || bytes > maxBytes)
+			throw new ChunkTooLargeError(unit.length, bytes, firsts[i] ?? 0);
+	});
 	const chunks: T[][] = [];
 	for (let start = 0; start < units.length;) {
 		let end = start + 1; // one unit always fits (checked above)

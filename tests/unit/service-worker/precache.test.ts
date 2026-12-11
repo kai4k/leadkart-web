@@ -1,5 +1,5 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
 import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 import { isPrecached, isPrecachedBuildPath } from '../../../src/service-worker/precache-filter.ts';
@@ -139,11 +139,21 @@ describe('the precache list leaves out what offline never needs', () => {
 	});
 });
 
+/**
+ * Every FILE under static/, as the service worker's `assets` names it: relative, with forward slashes (a folder is not
+ * an asset, and Windows' `\\` would never match the filter's paths).
+ */
+function staticFiles(): string[] {
+	const root = resolve(__dirname, '../../../static');
+	return readdirSync(root, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
+		.sort();
+}
+
 describe('the filtered static list, compared with an independently written expected set', () => {
-	it('static/ minus the link-preview image, the Windows tiles and the 512 px icons is exactly what is precached', () => {
-		const statics = readdirSync(resolve(__dirname, '../../../static'), { recursive: true })
-			.map(String)
-			.sort();
+	it('static/ minus the link-preview image, the Windows tiles, the 512 px icons and the import templates is exactly what is precached', () => {
+		const statics = staticFiles();
 		const precached = statics.filter((f) => isPrecached(f));
 		// written by hand, not derived from NOT_PRECACHED: a file added to static/ must be decided here
 		expect(precached).toEqual([
@@ -156,9 +166,15 @@ describe('the filtered static list, compared with an independently written expec
 			'manifest.webmanifest',
 			'offline.html'
 		]);
-		// robots.txt is for crawlers, never for the offline shell
+		// robots.txt is for crawlers, never for the offline shell; an import template is fetched on its import view only
 		expect(statics.filter((f) => !isPrecached(f))).toEqual([
 			'android-chrome-512x512.png',
+			'import-templates/batches.xlsx',
+			'import-templates/customers.xlsx',
+			'import-templates/medicines.xlsx',
+			'import-templates/open-bills.xlsx',
+			'import-templates/suppliers.xlsx',
+			'import-templates/team.xlsx',
 			'maskable-512x512.png',
 			'mstile-150x150.png',
 			'mstile-310x310.png',

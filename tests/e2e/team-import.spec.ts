@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { reviewTable } from './helpers/review-table';
 import { ACME, enterAcme } from './helpers/enter-scope';
 import {
 	expectScreenFits,
@@ -118,24 +119,6 @@ const backLink = (page: Page) => page.getByRole('main').getByRole('link', { name
 const summary = (page: Page) => page.getByText(/^[\d,]+ rows? · /).first();
 
 const approve = (page: Page, n: string) => page.getByRole('button', { name: `Approve ${n}` });
-
-/**
- * The Review table's own scroll box: is its header row whole in it, and how many body rows are whole in it (the room
- * a person has to read rows without scrolling the table).
- */
-const reviewTable = (page: Page) =>
-	page.locator('[data-slot="data-table-scroll"]').evaluate((box) => {
-		const clip = box.getBoundingClientRect();
-		const whole = (el: Element) => {
-			const r = el.getBoundingClientRect();
-			return r.height > 0 && r.top >= clip.top - 0.5 && r.bottom <= clip.bottom + 0.5;
-		};
-		const head = box.querySelector('thead tr');
-		return {
-			head: head !== null && whole(head),
-			rows: [...box.querySelectorAll('tbody tr')].filter(whole).length
-		};
-	});
 
 /** The number on one of Done's cards ("Created", "Left out"…). */
 const card = (page: Page, label: string) =>

@@ -1,7 +1,8 @@
 /**
  * C5-2: a LeadKart operator inside a company reads its business rules (Go admits `platform.tenants.view` there) and
  * is offered nothing to change, whatever permissions the token holds: Go refuses every write under the scope header
- * (`tenant_scope_read_only`).
+ * (`tenant_scope_read_only`). The session's `can` is the real rule (`isBlockedInTenantContext`), for a super user who
+ * holds every name: the panel adds no rule of its own.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -10,14 +11,16 @@ import { settingsFixture } from './fixtures.ts';
 const h = vi.hoisted(() => ({ inTenantContext: true, held: ['*'] }));
 
 vi.mock('#lib/features/auth/index.ts', async () => {
-	const { P } = await import('#lib/features/auth/permissions.ts');
+	const { P, isBlockedInTenantContext } = await import('#lib/features/auth/permissions.ts');
 	return {
 		P,
 		session: {
 			get inTenantContext() {
 				return h.inTenantContext;
 			},
-			can: (p: string) => h.held.includes('*') || h.held.includes(p)
+			can: (p: string) =>
+				(h.held.includes('*') || h.held.includes(p)) &&
+				!(h.inTenantContext && isBlockedInTenantContext(p, true))
 		}
 	};
 });

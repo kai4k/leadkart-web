@@ -1,10 +1,12 @@
 /**
- * Approve: the ready rows (not left out, not flagged) committed in the kind's order, chunk after chunk
+ * Approve: the ready rows (not left out, not flagged; for a per-row kind the rows to fix too, which Go holds in the Import
+ * inbox) committed in the kind's order, chunk after chunk
  * (`planRequests`), each through one resource mutation. Each chunk has its own command id, kept until that chunk has an
  * answer: a retry after a lost answer resends the same request with the same id, and Go replays what it already did
  * (nothing is created twice). The last chunk carries `last_chunk`.
  *
- * A refused chunk (a row fails; nothing of the chunk was written) gives its rows their verdicts and stops the run, as
+ * A refused chunk (a strict kind: a row fails; nothing of the chunk was written) gives its rows their verdicts and stops
+ * the run, as
  * does any failure that is Go's answer (409 `import_conflict`, a refusal of the caller). Any other failure (network,
  * timeout, 5xx, 429, an answer that is not the contract) leaves the chunk unanswered: Go may have committed it, so the
  * run is `offline` and only `retry()` (the same request, the same id) goes on. From `stopped` only
@@ -22,7 +24,7 @@ import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import type { Checker } from './checker.svelte.ts';
 import type { ImportDraft } from './draft.svelte.ts';
 import { planRequests, requestBody, verdictsOf, type ImportSource } from './requests.ts';
-import { createdIndices } from './rows.ts';
+import { landedIndices } from './rows.ts';
 import type { BulkImportBody, DraftRow, ImportKindKey } from './types.ts';
 
 type RunnerState = 'idle' | 'sending' | 'stopped' | 'offline' | 'done';
@@ -32,7 +34,7 @@ export interface Runner {
 	approve(): Promise<void>;
 	/** From `offline`: sends the chunk whose answer was lost again, with its command id, and goes on. */
 	retry(): Promise<void>;
-	/** From `stopped`: re-checks every row not created and goes back to Review. */
+	/** From `stopped`: re-checks every row not landed and goes back to Review. */
 	recheckAndContinue(): Promise<void>;
 	readonly state: RunnerState;
 	/** Chunks committed, of the chunks this run sends. */
@@ -45,17 +47,24 @@ export interface Runner {
 
 /** What an import of each kind changes in the cache: the kind's lists. A kind joins when it imports. */
 const LISTS: Partial<Record<ImportKindKey, () => QueryKey[]>> = {
-	users: () => [sharedKeys.memberLists(), sharedKeys.memberNames(), sharedKeys.memberSearches()]
+	users: () => [sharedKeys.memberLists(), sharedKeys.memberNames(), sharedKeys.memberSearches()],
+	suppliers: () => [queryRoots.purchase],
+	products: () => [queryRoots.inventory],
+	batches: () => [queryRoots.inventory],
+	// a customer is a converted lead, with its credit account (Payments)
+	customer_accounts: () => [queryRoots.crmLeads, queryRoots.payments, queryRoots.home],
+	// a customer's open bill is a receivable (Payments, Home), a supplier's a payable (Purchase)
+	opening_bills: () => [queryRoots.payments, queryRoots.purchase, queryRoots.home]
 };
 
 /** Re-read after a run that wrote something: the kind's lists and the import log. */
-const listsOf = (kind: ImportKindKey): QueryKey[] => [
+export const listsOf = (kind: ImportKindKey): QueryKey[] => [
 	...(LISTS[kind]?.() ?? []),
 	queryRoots.imports
 ];
 
 /** Go answered the chunk with a refusal: the run stops. Any other failure leaves the chunk unanswered. */
-const answeredBy = (error: unknown): boolean =>
+export const answeredBy = (error: unknown): boolean =>
 	isApiError(error) && !isTransientError(error) && error.code !== SCHEMA_MISMATCH_CODE;
 
 interface ChunkVars<Row> {
@@ -101,9 +110,9 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 		failure = undefined;
 		refused = [];
 		for (let rows = plan[chunks]; rows && source; rows = plan[chunks]) {
-			// the rows created so far, by this run's earlier chunks too, were sent before this request
+			// the rows landed so far, by this run's earlier chunks too, were sent before this request
 			pending ??= {
-				body: requestBody(source, rows, createdIndices(draft.rows), {
+				body: requestBody(source, rows, landedIndices(draft.rows), {
 					dryRun: false,
 					last: chunks === plan.length - 1
 				}),
@@ -154,8 +163,10 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 
 		async approve() {
 			if (state !== 'idle' || checker.busy) return;
+			// a per-row kind sends its rows to fix too: Go holds them in the Import inbox
+			const sends = draft.kind.perRow ? ['ready', 'fix'] : ['ready'];
 			const ready = draft.rows.filter(
-				(row) => !row.excluded && !draft.flagged.has(row.index) && row.verdict.state === 'ready'
+				(row) => !row.excluded && !draft.flagged.has(row.index) && sends.includes(row.verdict.state)
 			);
 			if (ready.length === 0) return;
 			source = {

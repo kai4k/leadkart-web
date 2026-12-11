@@ -1,10 +1,10 @@
 <script lang="ts">
 	/**
 	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
-	 * description list, list rows, linked records, search and status chips, the list toolbar, the paged list,
-	 * pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each in its
-	 * states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the fixture
-	 * at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
+	 * description list, list rows, linked records, an app's import action, search and status chips, the list toolbar,
+	 * the paged list, pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each
+	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the
+	 * fixture at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
 	 * /styleguide/layout.
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
@@ -25,6 +25,8 @@
 	} from '#lib/components/data/index.ts';
 	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import { resolve } from '$app/paths';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
@@ -183,11 +185,18 @@
 		]
 	};
 	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
-	// EditableCell in a table row: the Review step's cell. A second row shows the error state.
-	type ReviewRow = { id: string; email: string; error: string | null };
+	// EditableCell in a table row: the Review step's cell. A second row shows the error state, a third a note (what an
+	// import did with the value)
+	type ReviewRow = { id: string; email: string; error: string | null; hint?: string };
 	let reviewRows = $state<ReviewRow[]>([
 		{ id: '17', email: 'asha@example.test', error: null },
-		{ id: '18', email: 'ravi.example.test', error: 'Not an email address.' }
+		{ id: '18', email: 'ravi.example.test', error: 'Not an email address.' },
+		{
+			id: '19',
+			email: 'meera@@example.test',
+			error: null,
+			hint: 'Email was not valid and is left empty.'
+		}
 	]);
 	const reviewColumns: DataTableColumn<ReviewRow>[] = [
 		{ id: 'row', header: 'Row', accessor: (r) => r.id, primary: true },
@@ -234,9 +243,10 @@
 		label="Edit email, row {r.id}"
 		value={r.email}
 		error={r.error}
+		hint={r.hint}
 		onSave={(next) =>
 			(reviewRows = reviewRows.map((x) =>
-				x.id === r.id ? { ...x, email: next, error: null } : x
+				x.id === r.id ? { ...x, email: next, error: null, hint: undefined } : x
 			))}
 	>
 		{#snippet editor({ value, set })}
@@ -328,7 +338,9 @@
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />
 
-	{@render row('EditableCell (in-place edit inside a DataTable cell; Enter saves, Escape cancels)')}
+	{@render row(
+		'EditableCell (in-place edit inside a DataTable cell; Enter saves, Escape cancels; an error, or a note)'
+	)}
 	<DataTable
 		columns={reviewColumns}
 		data={reviewRows}
@@ -426,6 +438,15 @@
 
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'ImportAction',
+		"An app's way into its import page, beside its primary action: Import, or what the app brings in."
+	)}
+	<div class="flex flex-wrap gap-2">
+		<ImportAction href={resolve('/(app)/purchase/import/suppliers')} />
+		<ImportAction label="Import team" href={resolve('/(app)/settings/users/import')} />
+	</div>
 
 	{@render row(
 		'OwnerField',

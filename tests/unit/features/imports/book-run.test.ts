@@ -1,0 +1,355 @@
+/**
+ * A whole workbook's run (`book/book-run.svelte.ts`), as the CLI lands one (`cmd/import-workbook/run/run.go`): every
+ * sheet's dry run first, in link order, in chunks of at most 500 rows, each assuming the parent keys earlier sheets'
+ * dry runs passed and its own keys earlier chunks passed; then the commits, with the same chunks and import ids. Each
+ * chunk keeps its command id until it is answered, so a retry after a dropped connection never posts twice. A sheet
+ * that fails stops the sheets that depend on it, and says why; the others go on.
+ */
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { QueryClient } from '@tanstack/svelte-query';
+
+const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
+vi.mock('@tanstack/svelte-query', async (importOriginal) =>
+	(await import('../../helpers/real-mutations.svelte.ts')).withRealMutations(
+		await importOriginal(),
+		() => h.qc
+	)
+);
+vi.mock('#lib/components/ui/index.ts', () => ({
+	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
+}));
+import { ConflictError, NetworkError } from '#lib/api/errors.ts';
+import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
+import type { BookSheet } from '#lib/features/imports/book/book.ts';
+import {
+	createBookLanding,
+	createBookRun as createRun,
+	type LandChunk
+} from '#lib/features/imports/book/book-run.svelte.ts';
+import { bookResult, doneLinks } from '#lib/features/imports/book/view-models.ts';
+import type { BulkImportBody } from '#lib/features/imports/types.ts';
+import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import type { WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+
+/** The run over its one mutation, as the page makes them. */
+const createBookRun = (sheets: readonly BookSheet[], fileName: string, land: LandChunk) =>
+	createRun(sheets, fileName, createBookLanding(land));
+
+beforeEach(() => {
+	h.qc = new QueryClient();
+});
+
+const NAMES: Record<WorkbookKindKey, string> = {
+	suppliers: 'Suppliers',
+	products: 'Products',
+	batches: 'Batches',
+	customer_accounts: 'Customers',
+	opening_bills: 'Open bills'
+};
+
+function sheetOf(
+	key: WorkbookKindKey,
+	rows: WorkbookRow[],
+	extra: Partial<BookSheet> = {}
+): BookSheet {
+	return {
+		key,
+		name: NAMES[key],
+		headers: ['Source key'],
+		rows: rows.map((row, i) => ({ number: i + 2, cells: {}, row, warnings: [] })),
+		warnings: [],
+		denied: false,
+		...extra
+	};
+}
+
+type Call = { key: WorkbookKindKey; body: BulkImportBody<WorkbookRow>; commandId: string };
+
+/** Go: every row created, unless `toFix` names its key; a call `fail` answers rejects with what it gives. */
+function goLanding(opts: { toFix?: string[]; fail?: (call: Call) => Error | undefined } = {}) {
+	const calls: Call[] = [];
+	const land = vi.fn<LandChunk>((key, body, commandId) => {
+		const call = { key, body, commandId };
+		calls.push(call);
+		const error = opts.fail?.(call);
+		if (error) return Promise.reject(error);
+		return Promise.resolve(
+			body.rows.map((row, index) =>
+				fake(BulkLandedRow, {
+					index,
+					source_key: row.source_key ?? '',
+					state: opts.toFix?.includes(row.source_key ?? '') ? 'to_fix' : 'created'
+				})
+			)
+		);
+	});
+	return { land, calls };
+}
+
+const keys = (n: number, prefix: string) =>
+	Array.from({ length: n }, (_, i) => ({
+		source_key: `${prefix}${i + 1}`,
+		name: `${prefix} ${i + 1}`
+	}));
+
+const summary = (calls: Call[]) =>
+	calls.map(
+		(c) =>
+			`${c.key}:${c.body.dry_run ? 'dry' : 'commit'}:${c.body.rows.length}${c.body.last_chunk ? ':last' : ''}`
+	);
+
+describe('createBookRun', () => {
+	it('dry-runs every sheet in link order, then commits them with the same chunks and imports', async () => {
+		const { land, calls } = goLanding();
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', keys(1100, 'S')),
+				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol', manufacturer_key: 'S1' }]),
+				sheetOf('customer_accounts', keys(2, 'C'))
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+
+		expect(summary(calls)).toEqual([
+			'suppliers:dry:500',
+			'suppliers:dry:500',
+			'suppliers:dry:100:last',
+			'products:dry:1:last',
+			'customer_accounts:dry:2:last',
+			'suppliers:commit:500',
+			'suppliers:commit:500',
+			'suppliers:commit:100:last',
+			'products:commit:1:last',
+			'customer_accounts:commit:2:last'
+		]);
+		const imports = (key: WorkbookKindKey) =>
+			new Set(calls.filter((c) => c.key === key).map((c) => c.body.import_id));
+		expect(imports('suppliers').size).toBe(1);
+		expect(imports('products')).not.toEqual(imports('suppliers'));
+		expect(new Set(calls.map((c) => c.commandId)).size).toBe(calls.length);
+		expect(calls.every((c) => c.body.file_name === 'company.xlsx')).toBe(true);
+		// a commit never assumes: what it names has landed
+		expect(calls.filter((c) => !c.body.dry_run).some((c) => c.body.assume_keys)).toBe(false);
+		expect(run.state).toBe('done');
+		expect(run.sheets.map((s) => [s.key, s.state, s.counts.created])).toEqual([
+			['suppliers', 'done', 1100],
+			['products', 'done', 1],
+			['customer_accounts', 'done', 2]
+		]);
+		expect(run.progress).toEqual({ done: 10, of: 10 });
+	});
+
+	it('a dry run assumes the parents earlier sheets passed, and its own keys earlier chunks passed', async () => {
+		const { land, calls } = goLanding({ toFix: ['S2'] });
+		const suppliers = [...keys(500, 'S'), { source_key: 'S1', name: 'again' }];
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', suppliers),
+				sheetOf('batches', [
+					{ source_key: 'B1', batch_number: 'X', product_key: 'P9', manufacturer_key: 'S1' },
+					{ source_key: 'B2', batch_number: 'Y', manufacturer_key: 'S2' }
+				]),
+				sheetOf('opening_bills', [
+					{ source_key: 'OB1', party_kind: 'supplier', party_key: 'S3' },
+					{ source_key: 'OB2', party_kind: 'Customer', party_key: 'S3' }
+				])
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		const dry = calls.filter((c) => c.body.dry_run);
+		expect(dry.map((c) => c.body.assume_keys)).toEqual([
+			undefined,
+			// the repeat of S1 in the next chunk: S1 passed the first
+			{ suppliers: ['S1'] },
+			// S2 is to fix (not passed); P9 is no sheet's
+			{ suppliers: ['S1'] },
+			// a party key names the kind its row's party kind says
+			{ suppliers: ['S3'] }
+		]);
+	});
+
+	it('a sheet that fails stops the sheets that depend on it, and says why; the others go on', async () => {
+		const { land, calls } = goLanding({
+			fail: (c) => (c.key === 'suppliers' ? new ConflictError() : undefined)
+		});
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', keys(2, 'S')),
+				sheetOf('products', [{ source_key: 'P1', manufacturer_key: 'S1' }]),
+				sheetOf('batches', [{ source_key: 'B1', product_key: 'P9', manufacturer_key: 'S2' }]),
+				sheetOf('customer_accounts', keys(2, 'C')),
+				sheetOf('opening_bills', [
+					{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' },
+					{ source_key: 'O2', party_kind: 'Supplier', party_key: 'S1' }
+				])
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		expect(summary(calls)).toEqual([
+			'suppliers:dry:2:last',
+			'customer_accounts:dry:2:last',
+			'customer_accounts:commit:2:last'
+		]);
+		expect(run.sheets.map((s) => [s.key, s.state, s.stoppedBy])).toEqual([
+			['suppliers', 'failed', undefined],
+			['products', 'stopped', 'Suppliers'],
+			// batches link suppliers too: the failure is named
+			['batches', 'stopped', 'Suppliers'],
+			['customer_accounts', 'done', undefined],
+			['opening_bills', 'stopped', 'Suppliers']
+		]);
+		expect(run.sheets[0]!.failure).toBeInstanceOf(ConflictError);
+		expect(run.state).toBe('done');
+	});
+
+	it('a sheet whose rows name no key of the failed sheet goes on', async () => {
+		const { land, calls } = goLanding({
+			fail: (c) => (c.key === 'suppliers' ? new ConflictError() : undefined)
+		});
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', keys(1, 'S')),
+				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol' }]),
+				sheetOf('customer_accounts', keys(1, 'C')),
+				sheetOf('opening_bills', [{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' }])
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		expect(run.sheets.map((s) => s.state)).toEqual(['failed', 'done', 'done', 'done']);
+		expect(summary(calls)).toContain('opening_bills:commit:1:last');
+	});
+
+	it("a sheet whose commit fails stops its dependents' commits", async () => {
+		const { land, calls } = goLanding({
+			fail: (c) => (c.key === 'products' && !c.body.dry_run ? new ConflictError() : undefined)
+		});
+		const run = createBookRun(
+			[
+				sheetOf('products', keys(1, 'P')),
+				sheetOf('batches', [{ source_key: 'B1', product_key: 'P1', batch_number: 'X' }])
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		expect(summary(calls)).toEqual([
+			'products:dry:1:last',
+			'batches:dry:1:last',
+			'products:commit:1:last'
+		]);
+		expect(run.sheets.map((s) => [s.state, s.stoppedBy])).toEqual([
+			['failed', undefined],
+			['stopped', 'Products']
+		]);
+		// the dry run's answers are not what landed
+		expect(run.sheets[1]!.outcomes).toEqual([undefined]);
+	});
+
+	it('a sheet whose dry run fails part-way lands nothing: no counts, outcomes, inbox links or result states', async () => {
+		const { land, calls } = goLanding({
+			toFix: ['S1'],
+			fail: (c) => (c.body.dry_run && c.body.last_chunk ? new ConflictError() : undefined)
+		});
+		const run = createBookRun([sheetOf('suppliers', keys(600, 'S'))], 'company.xlsx', land);
+		await run.start();
+		expect(summary(calls)).toEqual(['suppliers:dry:500', 'suppliers:dry:100:last']);
+		const [suppliers] = run.sheets;
+		expect(suppliers?.state).toBe('failed');
+		expect(suppliers?.counts).toEqual({ created: 0, incomplete: 0, alreadyThere: 0, toFix: 0 });
+		expect(suppliers?.outcomes.every((o) => o === undefined)).toBe(true);
+		expect(doneLinks(run.sheets)).toEqual([]);
+		const [result] = bookResult('company.xlsx', run.sheets, () => 'refused');
+		const states = result?.rows.slice(2).map((row) => row.at(-6));
+		const warnings = result?.rows.slice(2).map((row) => row.at(-2));
+		expect(new Set(states)).toEqual(new Set(['']));
+		expect(new Set(warnings)).toEqual(new Set(['sheet failed: refused']));
+	});
+
+	it('a sheet whose commit fails part-way keeps what its earlier commit chunks landed', async () => {
+		const { land, calls } = goLanding({
+			toFix: ['S1'],
+			fail: (c) => (!c.body.dry_run && c.body.last_chunk ? new ConflictError() : undefined)
+		});
+		const run = createBookRun([sheetOf('suppliers', keys(600, 'S'))], 'company.xlsx', land);
+		await run.start();
+		expect(summary(calls).slice(2)).toEqual(['suppliers:commit:500', 'suppliers:commit:100:last']);
+		const [suppliers] = run.sheets;
+		expect(suppliers?.state).toBe('failed');
+		expect(suppliers?.counts).toEqual({ created: 499, incomplete: 0, alreadyThere: 0, toFix: 1 });
+		expect(suppliers?.outcomes.slice(0, 500).every((o) => o !== undefined)).toBe(true);
+		expect(suppliers?.outcomes.slice(500).every((o) => o === undefined)).toBe(true);
+		expect(doneLinks(run.sheets)).toEqual([
+			{ href: '/purchase/import-inbox', label: 'Open the Purchase Import inbox' }
+		]);
+		const [result] = bookResult('company.xlsx', run.sheets, () => 'refused');
+		const states = result?.rows.slice(2).map((row) => row.at(-6));
+		expect(states?.slice(0, 2)).toEqual(['to fix', 'created']);
+		expect(new Set(states?.slice(500))).toEqual(new Set(['']));
+	});
+
+	it('a dropped connection waits for a retry, which sends the same chunk with the same command id', async () => {
+		let drop = true;
+		const { land, calls } = goLanding({
+			fail: (c) => {
+				if (c.body.dry_run || !drop) return undefined;
+				drop = false;
+				return new NetworkError('dropped');
+			}
+		});
+		const run = createBookRun([sheetOf('suppliers', keys(600, 'S'))], 'company.xlsx', land);
+		await run.start();
+		expect(run.state).toBe('offline');
+		expect(run.failure).toBeInstanceOf(NetworkError);
+		expect(summary(calls)).toEqual([
+			'suppliers:dry:500',
+			'suppliers:dry:100:last',
+			'suppliers:commit:500'
+		]);
+
+		await run.retry();
+		expect(summary(calls).slice(3)).toEqual(['suppliers:commit:500', 'suppliers:commit:100:last']);
+		expect(calls[3]!.commandId).toBe(calls[2]!.commandId);
+		expect(calls[3]!.body).toEqual(calls[2]!.body);
+		expect(calls[4]!.commandId).not.toBe(calls[3]!.commandId);
+		expect(run.state).toBe('done');
+		expect(run.sheets[0]!.counts.created).toBe(600);
+	});
+
+	it('sends no sheet that is refused, denied or empty', async () => {
+		const { land, calls } = goLanding();
+		const run = createBookRun(
+			[
+				sheetOf('suppliers', keys(1, 'S'), { refused: 'the sheet has no "Name" column' }),
+				sheetOf('products', keys(1, 'P'), { denied: true }),
+				sheetOf('batches', []),
+				sheetOf('customer_accounts', keys(1, 'C'))
+			],
+			'company.xlsx',
+			land
+		);
+		expect(run.sheets.map((s) => s.state)).toEqual(['skipped', 'skipped', 'skipped', 'waiting']);
+		await run.start();
+		expect(calls.map((c) => c.key)).toEqual(['customer_accounts', 'customer_accounts']);
+		// a sheet that is not sent stops nothing: Go judges the keys its dependents name
+		expect(run.sheets.map((s) => s.state)).toEqual(['skipped', 'skipped', 'skipped', 'done']);
+	});
+
+	it("re-reads each kind's lists after its last commit", async () => {
+		const invalidate = vi.spyOn(h.qc, 'invalidateQueries');
+		const { land } = goLanding();
+		const run = createBookRun([sheetOf('suppliers', keys(1, 'S'))], 'company.xlsx', land);
+		await run.start();
+		const keysInvalidated = invalidate.mock.calls.map(([filters]) => filters?.queryKey);
+		expect(keysInvalidated).toContainEqual(['imports']);
+		expect(keysInvalidated).toContainEqual(['purchase']);
+	});
+});

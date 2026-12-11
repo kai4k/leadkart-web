@@ -84,7 +84,7 @@ describe('createRunner', () => {
 				const answer = judge(body);
 				if (body.dry_run || !namesOf(body).includes('p550')) return answer;
 				const at = namesOf(body).indexOf('p550');
-				answer.results[at] = { index: at, ok: false, errors: { name: ['taken'] } };
+				answer.results[at] = { index: at, state: 'to_fix', errors: { name: ['taken'] } };
 				return { refused: true, results: answer.results };
 			})
 		);

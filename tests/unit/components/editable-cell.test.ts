@@ -117,6 +117,32 @@ describe('EditableCell', () => {
 		expect(document.getElementById(described!)?.textContent).toBe('Not an email address.');
 	});
 
+	const NOTE = 'Email was not valid and is left empty.';
+
+	it('marks a value Go noted: the note describes the cell and is said in its popover', async () => {
+		render({ hint: NOTE });
+		expect(cell().getAttribute('aria-invalid')).toBeNull();
+		expect(cell().querySelector('svg'), 'the note mark').not.toBeNull();
+		expect(shown()).toBe('asha@example.test');
+		const described = cell().getAttribute('aria-describedby');
+		expect(document.getElementById(described!)?.textContent).toBe(NOTE);
+		await open();
+		const popover = document.body.querySelector('[data-slot="popover-content"]')!;
+		expect(popover.textContent).toContain(NOTE);
+	});
+
+	it('an error is said before a note', () => {
+		render({ error: 'Not an email address.', hint: NOTE });
+		const described = cell().getAttribute('aria-describedby');
+		expect(document.getElementById(described!)?.textContent).toBe('Not an email address.');
+	});
+
+	it('a disabled cell, which never opens, shows its note beside the value', () => {
+		render({ disabled: true, hint: NOTE });
+		const note = [...target.querySelectorAll('span')].find((s) => s.textContent === NOTE);
+		expect(note?.className).not.toContain('sr-only');
+	});
+
 	it('is a plain value when disabled and shows a dash when empty', () => {
 		render({ disabled: true, value: '' });
 		expect(cell().disabled).toBe(true);

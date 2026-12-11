@@ -25,7 +25,7 @@
 	const add = addBankAccountMutation();
 	const change = updateBankAccountMutation();
 	const toggle = setBankAccountActiveMutation();
-	const canManage = $derived(!session.inTenantContext && session.can(P.companySettingsManage));
+	const canManage = $derived(session.can(P.companySettingsManage));
 
 	// the one dialog: a new account, or the account being changed
 	let editing = $state<BankAccount | 'new' | null>(null);

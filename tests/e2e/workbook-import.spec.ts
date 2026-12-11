@@ -1,0 +1,390 @@
+import { expect, test, type Page } from './helpers/test';
+import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
+import { signInAsTier } from './helpers/sign-in';
+import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
+import { reviewTable } from './helpers/review-table';
+import { fake } from '../support/fake/playwright';
+import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
+import {
+	exampleCells,
+	sheetHeaders,
+	WORKBOOK_SHEETS,
+	type WorkbookKindKey
+} from '../../src/lib/features/imports/workbook/sheets';
+
+/**
+ * The workbook kinds' import pages (importer Task 18): suppliers in Purchase, medicines and batches in Stock,
+ * customers and open bills in Payments, each the import wizard over the kind's v1 sheet. A v1 sheet's headers are
+ * recognised; Review dry-runs every row through the kind's bulk endpoint, and Go answers each row one of four states;
+ * Approve sends every row (a row still to fix is held in the app's Import inbox); Done counts each state and links the
+ * inbox and Complete your data. The mock stands for Go; what the web sends is read back from the call log.
+ */
+
+const PERMISSIONS = [
+	'tenant.admin',
+	'purchase.suppliers.read',
+	'purchase.suppliers.import',
+	'inventory.catalog.read',
+	'inventory.catalog.import',
+	'orders.payments.read',
+	'orders.customers.import'
+];
+
+const PAGES = [
+	{
+		kind: 'suppliers',
+		path: '/purchase/import/suppliers',
+		title: 'Import suppliers',
+		template: 'suppliers.xlsx'
+	},
+	{
+		kind: 'products',
+		path: '/inventory/import/medicines',
+		title: 'Import medicines',
+		template: 'medicines.xlsx'
+	},
+	{
+		kind: 'batches',
+		path: '/inventory/import/batches',
+		title: 'Import batches',
+		template: 'batches.xlsx'
+	},
+	{
+		kind: 'customer_accounts',
+		path: '/payments/import/customers',
+		title: 'Import customers',
+		template: 'customers.xlsx'
+	},
+	{
+		kind: 'opening_bills',
+		path: '/payments/import/open-bills',
+		title: 'Import open bills',
+		template: 'open-bills.xlsx'
+	}
+] as const satisfies ReadonlyArray<{ kind: WorkbookKindKey; [k: string]: string }>;
+
+type Body = {
+	dry_run: boolean;
+	import_id: string;
+	file_name: string;
+	last_chunk: boolean;
+	rows: Array<Record<string, string>>;
+};
+
+/** A CSV of `headers` and `rows`; a cell holding a comma is quoted. */
+function csvFile(name: string, headers: string[], rows: string[][]) {
+	const cell = (value: string) => (value.includes(',') ? `"${value}"` : value);
+	const text = [headers, ...rows].map((row) => row.map(cell).join(',')).join('\n');
+	return { name, mimeType: 'text/csv', buffer: Buffer.from(text, 'utf8') };
+}
+
+const answer = (path: string, results: unknown[]): MockFixture => ({
+	method: 'POST',
+	path,
+	status: 200,
+	headers: { 'cache-control': 'no-store' },
+	// Go answers with the import the chunk names
+	echo: ['import_id'],
+	body: { import_id: '00000000-0000-4000-8000-00000000f001', results }
+});
+
+const bulkCalls = async (path: string) =>
+	(await listMockCalls())
+		.filter((c) => c.method === 'POST' && c.path === path)
+		.map((c) => ({ body: JSON.parse(c.body) as Body, commandId: c['x-command-id'] }));
+
+async function openImport(page: Page, path: string, extra: MockFixture[] = []) {
+	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
+	await registerMocks([
+		{ method: 'GET', path: '/api/v1/imports', status: 200, body: { imports: [], has_more: false } },
+		...extra
+	]);
+	await page.goto(path);
+	await page.waitForSelector('html[data-hydrated="true"]');
+}
+
+/** The number on one of Done's cards. */
+const card = (page: Page, label: string) =>
+	page
+		.locator('dl', { has: page.getByText(label, { exact: true }) })
+		.locator('dd')
+		.first();
+
+const summary = (page: Page) => page.getByText(/^[\d,]+ rows? · /).first();
+
+const BATCHES = '/api/v1/inventory/batches/bulk';
+const BATCH_HEADERS = ['Source key', 'Product key', 'Batch number', 'Expiry (YYYY-MM)', 'MRP (₹)'];
+const BATCH_ROWS = [
+	['B1', 'P1', 'PCM1', '2027-04', '₹1,250.50'],
+	['B2', 'P1', 'PCM2', '', '30'],
+	['B3', 'P2', 'CFX1', '2026-10', '118'],
+	['B4', 'P9', 'ZZZ1', '2026-10', '40']
+];
+/** Go's answer on the four batches: one of each state (built in a test: the faker seeds by test). */
+const batchAnswer = () => [
+	fake(BulkLandedRow, {
+		index: 0,
+		source_key: 'B1',
+		state: 'created',
+		missing_fields: [],
+		reasons: [],
+		notes: []
+	}),
+	fake(BulkLandedRow, {
+		index: 1,
+		source_key: 'B2',
+		state: 'incomplete',
+		missing_fields: [{ field: 'expiry_date', blocks: ['selling'] }],
+		reasons: [],
+		notes: []
+	}),
+	fake(BulkLandedRow, {
+		index: 2,
+		source_key: 'B3',
+		state: 'already_there',
+		missing_fields: [],
+		reasons: [],
+		notes: []
+	}),
+	fake(BulkLandedRow, {
+		index: 3,
+		source_key: 'B4',
+		state: 'to_fix',
+		id: undefined,
+		missing_fields: [],
+		reasons: [{ code: 'waiting_for', field: 'product_key' }],
+		notes: []
+	})
+];
+
+/** A v1 sheet of `n` rows: every column filled from the template's first example, each row its own source key. */
+function sheetFile(kind: WorkbookKindKey, n: number) {
+	const sheet = WORKBOOK_SHEETS[kind];
+	const key = sheet.columns.findIndex((c) => c.member === 'source_key');
+	const example = exampleCells(sheet)[0]!;
+	const rows = Array.from({ length: n }, (_, i) =>
+		example.map((cell, c) => (c === key ? `K${i + 1}` : cell))
+	);
+	return csvFile(`${kind}.csv`, sheetHeaders(sheet), rows);
+}
+
+/**
+ * Go's answer on `n` rows of a kind, its rows at their tallest: the first lands with a note on a value, the second is
+ * still to fix, the third lands incomplete (Missing: …), the rest land whole.
+ */
+function mixedAnswer(kind: WorkbookKindKey, n: number) {
+	const [, first, second] = WORKBOOK_SHEETS[kind].columns.map((c) => c.member);
+	return Array.from({ length: n }, (_, index) =>
+		fake(BulkLandedRow, {
+			index,
+			source_key: `K${index + 1}`,
+			state: index === 1 ? 'to_fix' : index === 2 ? 'incomplete' : 'created',
+			...(index === 1 ? { id: undefined } : {}),
+			reasons: index === 1 ? [{ code: 'required', field: first! }] : [],
+			notes: index === 0 ? [{ field: first!, code: 'invalid', original: 'x' }] : [],
+			missing_fields: index === 2 ? [{ field: second!, blocks: ['selling'] }] : []
+		})
+	);
+}
+
+/** Upload `file` on a kind's page and come to Review (through Values when the sheet has a fixed list). */
+async function toReview(page: Page, file: ReturnType<typeof csvFile>) {
+	await page.locator('input[type="file"]').setInputFiles(file);
+	const check = page.getByRole('button', { name: 'Check rows' });
+	await expect(summary(page).or(check)).toBeVisible();
+	if (await check.isVisible()) await check.click();
+	await expect(summary(page)).toBeVisible();
+}
+
+const PHONE = { width: 390, height: 844 };
+
+test.describe('Workbook kinds: import one kind from a file', () => {
+	test.describe.configure({ mode: 'parallel' });
+
+	for (const { path, title, template } of PAGES)
+		test(`${path} opens the ${title.toLowerCase()} wizard with its template`, async ({ page }) => {
+			await openImport(page, path);
+			await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible();
+			await expect(page.getByRole('link', { name: 'Download the template' })).toHaveAttribute(
+				'href',
+				`/import-templates/${template}`
+			);
+		});
+
+	test('batches: every row lands in its state; Done links the inbox and Complete your data', async ({
+		page
+	}) => {
+		await openImport(page, '/inventory/import/batches', [answer(BATCHES, batchAnswer())]);
+		// a v1 sheet with no fixed list: straight to Review
+		await page
+			.locator('input[type="file"]')
+			.setInputFiles(csvFile('batches.csv', BATCH_HEADERS, BATCH_ROWS));
+		await expect(summary(page)).toHaveText('4 rows · 3 ready · 1 needs a fix');
+		await expect(page.getByRole('row', { name: /Row 3\b/ })).toContainText('Missing: Expiry.');
+
+		await page.getByRole('button', { name: 'Approve 4' }).click();
+		await expect(card(page, 'Created')).toHaveText('1');
+		await expect(card(page, 'Incomplete')).toHaveText('1');
+		await expect(card(page, 'Already there')).toHaveText('1');
+		await expect(card(page, 'To fix')).toHaveText('1');
+		await expect(page.getByRole('link', { name: 'Open the Import inbox' })).toHaveAttribute(
+			'href',
+			'/inventory/import-inbox'
+		);
+		await expect(page.getByRole('link', { name: 'Complete your data' })).toHaveAttribute(
+			'href',
+			'/home/complete-your-data'
+		);
+
+		const calls = await bulkCalls(BATCHES);
+		expect(calls.map((c) => c.body.dry_run)).toEqual([true, false]);
+		const [dryRun, commit] = calls;
+		expect(commit!.body.import_id).toBe(dryRun!.body.import_id);
+		expect(commit!.body.last_chunk).toBe(true);
+		// the row still to fix is sent too: Go holds it in the Import inbox
+		expect(commit!.body.rows.map((r) => r.source_key)).toEqual(['B1', 'B2', 'B3', 'B4']);
+		// money as Go reads it; an empty cell is no member
+		expect(commit!.body.rows[0]).toEqual({
+			source_key: 'B1',
+			product_key: 'P1',
+			batch_number: 'PCM1',
+			expiry: '2027-04',
+			mrp: '1250.50'
+		});
+		expect(commit!.body.rows[1]).not.toHaveProperty('expiry');
+		expect(commit!.commandId).toMatch(/^[0-9a-f-]{36}$/);
+		expect(commit!.commandId).not.toBe(dryRun!.commandId);
+	});
+
+	test('suppliers: a fixed list is matched on Values and sent as the list spells it', async ({
+		page
+	}) => {
+		const SUPPLIERS = '/api/v1/purchase/suppliers/bulk';
+		await openImport(page, '/purchase/import/suppliers', [
+			answer(SUPPLIERS, [
+				fake(BulkLandedRow, {
+					index: 0,
+					source_key: 'S1',
+					state: 'created',
+					missing_fields: [],
+					reasons: [],
+					notes: []
+				})
+			])
+		]);
+		await page
+			.locator('input[type="file"]')
+			.setInputFiles(
+				csvFile(
+					'suppliers.csv',
+					['Source key', 'Name', 'Kind'],
+					[['S1', 'Zenlabs', 'manufacturer']]
+				)
+			);
+		await page.getByRole('button', { name: 'Check rows' }).click();
+		await expect(summary(page)).toHaveText('1 row · 1 ready · 0 need a fix');
+		await page.getByRole('button', { name: 'Approve 1' }).click();
+		await expect(card(page, 'Created')).toHaveText('1');
+		// nothing to fix, nothing incomplete: no link to either
+		await expect(page.getByRole('link', { name: 'Open the Import inbox' })).toHaveCount(0);
+		const [, commit] = await bulkCalls(SUPPLIERS);
+		expect(commit!.body.rows).toEqual([
+			{ source_key: 'S1', name: 'Zenlabs', kind: 'Manufacturer' }
+		]);
+	});
+
+	test("an app's two import pages switch in the header", async ({ page }) => {
+		await openImport(page, '/inventory/import/medicines');
+		const imports = page.getByRole('navigation', { name: 'Stock imports' });
+		await imports.getByRole('link', { name: 'Batches' }).click();
+		await expect(page).toHaveURL(/\/inventory\/import\/batches$/);
+		await expect(page.getByRole('heading', { level: 1, name: 'Import batches' })).toBeVisible();
+	});
+
+	test('the Upload step fits from the floor up', async ({ page }) => {
+		await page.setViewportSize(FIT_SCREENS[0]);
+		await openImport(page, '/payments/import/open-bills');
+		for (const screen of FIT_SCREENS) {
+			await test.step(screen.name, async () => {
+				await page.setViewportSize(screen);
+				await expectScreenFits(page, page.getByRole('button', { name: 'Next' }));
+			});
+		}
+	});
+
+	for (const { kind, path } of PAGES)
+		test(`${kind}: Review fits from the floor up; at 1280 x 768 the table shows its header and 2 rows whole`, async ({
+			page
+		}) => {
+			await page.setViewportSize(FIT_SCREENS[0]);
+			await openImport(page, path, [
+				answer(`/api${WORKBOOK_SHEETS[kind].path}`, mixedAnswer(kind, 12))
+			]);
+			await toReview(page, sheetFile(kind, 12));
+			await expect(summary(page)).toHaveText('12 rows · 11 ready · 1 needs a fix');
+			for (const screen of FIT_SCREENS) {
+				await test.step(screen.name, async () => {
+					await page.setViewportSize(screen);
+					await expectScreenFits(page, page.getByRole('row', { name: /Row 3\b/ }));
+					if (screen !== FIT_SCREENS[0]) return;
+					const table = await reviewTable(page);
+					expect(table.head, 'the header row is whole in the table').toBe(true);
+					expect(table.rows, 'rows whole in the table at the floor').toBeGreaterThanOrEqual(2);
+				});
+			}
+		});
+
+	test('batches: Done fits from the floor up', async ({ page }) => {
+		await page.setViewportSize(FIT_SCREENS[0]);
+		await openImport(page, '/inventory/import/batches', [
+			answer(BATCHES, mixedAnswer('batches', 12))
+		]);
+		await toReview(page, sheetFile('batches', 12));
+		await page.getByRole('button', { name: 'Approve 12' }).click();
+		await expect(card(page, 'To fix')).toHaveText('1');
+		for (const screen of FIT_SCREENS) {
+			await test.step(screen.name, async () => {
+				await page.setViewportSize(screen);
+				await expectScreenFits(page, page.getByRole('link', { name: 'Complete your data' }));
+			});
+		}
+	});
+
+	test('on a phone the page scrolls: Review keeps its header and 3 rows whole, and Done is reachable', async ({
+		page
+	}) => {
+		await page.setViewportSize(PHONE);
+		await openImport(page, '/inventory/import/batches', [
+			answer(BATCHES, mixedAnswer('batches', 12))
+		]);
+		await toReview(page, sheetFile('batches', 12));
+		await expectScreenReachable(page, page.getByRole('row', { name: /Row 3\b/ }));
+		const table = await reviewTable(page);
+		expect(table.head, 'the header row is in the table').toBe(true);
+		expect(table.rows, 'rows whole in the table, unsqueezed').toBeGreaterThanOrEqual(3);
+		const scrolls = await page.evaluate(() => {
+			const s = document.querySelector('[data-shell="screen"]')!;
+			return s.scrollHeight - s.clientHeight;
+		});
+		expect(scrolls, 'the screen scrolls instead of squeezing the sheet').toBeGreaterThan(0);
+
+		const approve = page.getByRole('button', { name: 'Approve 12' });
+		await approve.scrollIntoViewIfNeeded();
+		await approve.click();
+		await expect(card(page, 'To fix')).toHaveText('1');
+		await expectScreenReachable(page, page.getByRole('link', { name: 'Complete your data' }));
+	});
+
+	test('without the import permission the page is not opened and Go is not asked', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['orders.payments.read', 'inventory.catalog.read']
+		});
+		await page.goto('/payments/import/customers');
+		await page.waitForURL(/\/home$/);
+		const calls = await listMockCalls();
+		expect(calls.filter((c) => c.path.startsWith('/api/v1/imports'))).toHaveLength(0);
+	});
+});

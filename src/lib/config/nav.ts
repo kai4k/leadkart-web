@@ -57,6 +57,13 @@ export interface NavRoute {
 const AUTHENTICATED: AccessRule = { kind: 'authenticated' };
 const anyOf = (...permissions: string[]): AccessRule => ({ kind: 'any', permissions });
 
+/** Each app's import permission, as Go gates its bulk endpoints: its import pages' guard, and any of them the workbook's. */
+const IMPORT = {
+	purchase: P.purchaseSuppliersImport,
+	inventory: P.inventoryCatalogImport,
+	payments: P.ordersCustomersImport
+} as const;
+
 export const NAV_ROUTES = {
 	home: {
 		href: '/home',
@@ -196,6 +203,18 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// The company workbook import (onboarding): one v1 workbook, every sheet through its kind's bulk endpoint, each needing
+	// its kind's import permission (IMPORT). Any one opens the page; a sheet of a kind the caller may not import is read
+	// and not imported. An operator imports while impersonating the company's admin: Go refuses every write but the
+	// identity routes' under X-Tenant-Id, so there is no scope page.
+	companyImport: {
+		href: '/settings/import',
+		label: 'Import a workbook',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(IMPORT.purchase, IMPORT.inventory, IMPORT.payments),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -273,7 +292,17 @@ export const NAV_ROUTES = {
 		label: 'Import inbox',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.ordersCustomersImport)
+		access: anyOf(IMPORT.payments)
+	},
+	// Go: POST /orders/customer-accounts/bulk, /orders/opening-bills/bulk and GET /imports?kind= need
+	// orders.customers.import (Administrator tier): the customers and open bills import pages.
+	paymentsImport: {
+		href: '/payments/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.payments),
+		hidden: true
 	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
@@ -291,7 +320,17 @@ export const NAV_ROUTES = {
 		label: 'Import inbox',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.inventoryCatalogImport)
+		access: anyOf(IMPORT.inventory)
+	},
+	// Go: POST /inventory/products/bulk, /inventory/batches/bulk and GET /imports?kind= need inventory.catalog.import
+	// (Administrator tier): the medicines and batches import pages.
+	inventoryImport: {
+		href: '/inventory/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.inventory),
+		hidden: true
 	},
 	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
 	// members the board lists, so a rep sees their own target and a manager their team's.
@@ -389,6 +428,16 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.purchaseSuppliersRead)
 	},
+	// Go: POST /purchase/suppliers/bulk and GET /imports?kind=suppliers need purchase.suppliers.import (Administrator
+	// tier): the suppliers import page.
+	purchaseImport: {
+		href: '/purchase/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.purchase),
+		hidden: true
+	},
 	purchaseMaterials: {
 		href: '/purchase/materials',
 		label: 'Packing material',
@@ -417,7 +466,7 @@ export const NAV_ROUTES = {
 		label: 'Import inbox',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(P.purchaseSuppliersImport)
+		access: anyOf(IMPORT.purchase)
 	},
 
 	// The Approvals app: permission requests (Identity) and quotation discounts and write-offs (Orders), one inbox.
@@ -587,14 +636,14 @@ export const APPS: readonly App[] = [
 		key: 'payments',
 		label: 'Payments',
 		context: 'both',
-		routes: ['payments', 'paymentsImportInbox'],
+		routes: ['payments', 'paymentsImport', 'paymentsImportInbox'],
 		phonePriority: 65
 	},
 	{
 		key: 'stock',
 		label: 'Stock',
 		context: 'both',
-		routes: ['inventory', 'stockImportInbox'],
+		routes: ['inventory', 'inventoryImport', 'stockImportInbox'],
 		phonePriority: 60
 	},
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
@@ -611,6 +660,7 @@ export const APPS: readonly App[] = [
 			'purchasePayments',
 			'purchaseReturns',
 			'purchaseSuppliers',
+			'purchaseImport',
 			'purchaseMaterials',
 			'purchaseReorder',
 			'purchaseJobWork',
@@ -686,7 +736,14 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'tenantBankAccounts', 'approvals', 'account'],
+		routes: [
+			'tenantSettings',
+			'tenantRules',
+			'tenantBankAccounts',
+			'companyImport',
+			'approvals',
+			'account'
+		],
 		phonePriority: 40
 	}
 ];

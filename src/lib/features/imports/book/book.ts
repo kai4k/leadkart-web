@@ -1,0 +1,187 @@
+/**
+ * A whole v1 workbook as the importer takes it (the CLI's reader, `cmd/import-workbook/workbook/read.go`, rule for
+ * rule): the worker's read (`raw.ts`) checked and mapped. Pure.
+ *
+ * - Version 1 only: the Read me's "Workbook version" must be 1; a workbook without a Read me, or of another version, is
+ *   refused whole.
+ * - The v1 sheets it has, in link order; any other sheet (the Read me aside) is ignored with a note.
+ * - Each sheet by its exact headers (no Columns step): a required column missing (`sheetRequiredHeaders`) or a known
+ *   column twice refuses that sheet; an unknown column is ignored with a warning, a repeat of one too.
+ * - Each cell with Excel's formatting undone and nothing more (the worker; a typist's `₹`, grouping and case: the kind's
+ *   `toRow`); a warning where a value may have been lost (an error value, a formula with no stored value, an HSN typed
+ *   as a number) or looks wrong (a choice outside its list: Go decides). A row is a row when it has a member value.
+ * - A sheet the person may not import is read (the result workbook lists it) and not sent.
+ */
+import { workbookRow, type StoredAs, type WorkbookRow } from '../workbook/kind.ts';
+import {
+	INFO_HEADERS,
+	LINK_ORDER,
+	sheetRequiredHeaders,
+	WORKBOOK_SHEETS,
+	type SheetColumn,
+	type WorkbookKindKey
+} from '../workbook/sheets.ts';
+import type { CellMark, RawBook, RawRow, RawSheet } from './raw.ts';
+
+/** The sheets the worker reads, in link order. */
+export const BOOK_SHEETS: readonly string[] = LINK_ORDER.map((key) => WORKBOOK_SHEETS[key].sheet);
+
+const README = 'Read me';
+const VERSION = 'Workbook version';
+const CUT_OVER = 'Cut-over date';
+
+/** Why a workbook is refused whole: no Read me, no version on it, or another version. */
+export type BookRefusal = 'no_read_me' | 'no_version' | 'no_sheets' | { version: string };
+
+/** One row of a sheet: its number in the sheet, every column's value by header, the row sent, its warnings. */
+export interface BookRow {
+	number: number;
+	cells: Readonly<Record<string, string>>;
+	row: WorkbookRow;
+	warnings: readonly string[];
+}
+
+export interface BookSheet {
+	key: WorkbookKindKey;
+	name: string;
+	/** The sheet's headers in file order, once each, unknown ones included. */
+	headers: readonly string[];
+	rows: readonly BookRow[];
+	/** The sheet's own warnings (its columns, its merged cells); a cell's are on its row. */
+	warnings: readonly string[];
+	/** Why the sheet is refused (the CLI's words); absent when it is read. */
+	refused?: string;
+	/** The person may not import the kind: the sheet is not sent. */
+	denied: boolean;
+}
+
+export interface Book {
+	sheets: readonly BookSheet[];
+	/** The workbook's own: sheets that are not v1, a cut-over date that does not read. */
+	warnings: readonly string[];
+}
+
+const quote = (s: string) => JSON.stringify(s);
+
+/** `A` for column 0, `AA` for 26. */
+function columnName(index: number): string {
+	let name = '';
+	for (let n = index + 1; n > 0; n = Math.floor((n - 1) / 26))
+		name = String.fromCharCode(65 + ((n - 1) % 26)) + name;
+	return name;
+}
+
+/** YYYY-MM-DD text or an Excel day number. */
+const isCutOver = (value: string) =>
+	/^\d{4}-\d{2}-\d{2}$/.test(value)
+		? !Number.isNaN(Date.parse(`${value}T00:00:00Z`))
+		: Number.isFinite(Number(value)) && Number(value) > 0;
+
+/** The warning on one member cell, as the CLI words it, or none. */
+function cellWarning(column: SheetColumn, value: string, mark: CellMark | undefined): string {
+	if (mark === 'formula')
+		return 'a formula with no stored value reads as empty; importer columns hold values';
+	if (typeof mark === 'object') return `the Excel error value ${mark.error} reads as empty`;
+	if (mark === 'number')
+		return column.member === 'hsn_code'
+			? 'an Excel number: a leading zero may have been lost; type the HSN as text'
+			: '';
+	if (column.type !== 'choice' || value === '' || !column.choices) return '';
+	const lower = value.toLowerCase();
+	return column.choices.some((choice) => choice.toLowerCase() === lower)
+		? ''
+		: `${quote(value)} is not one of ${column.choices.join(', ')}; LeadKart decides`;
+}
+
+/** One v1 sheet: its headers by the rules, then its rows. */
+function sheetOf(key: WorkbookKindKey, raw: RawSheet, denied: boolean): BookSheet {
+	const sheet = WORKBOOK_SHEETS[key];
+	const byHeader = new Map(sheet.columns.map((column) => [column.header, column]));
+	const known = (name: string) =>
+		byHeader.has(name) || (INFO_HEADERS as readonly string[]).includes(name);
+
+	const warnings: string[] = [];
+	const refusals: string[] = [];
+	const headers: string[] = [];
+	// each column of the file: its header, or none (blank, or a repeat)
+	const names: (string | undefined)[] = raw.headers.map((name) => {
+		if (name === '') return undefined;
+		if (headers.includes(name)) {
+			if (known(name)) refusals.push(`the column ${quote(name)} appears twice`);
+			else warnings.push(`${raw.name}: column ${quote(name)} appears twice: ignored`);
+			return undefined;
+		}
+		headers.push(name);
+		if (!known(name))
+			warnings.push(`${raw.name}: column ${quote(name)} is not a v1 column: ignored`);
+		return name;
+	});
+	const missing = sheetRequiredHeaders(sheet).filter((name) => !headers.includes(name));
+	if (missing.length > 0)
+		refusals.push(`the sheet has no ${missing.map(quote).join(' or ')} column`);
+	for (const range of raw.merges) {
+		const [start, end] = range.split(':');
+		warnings.push(
+			`${raw.name}: cells ${start}:${end ?? start} are merged: only ${start} holds the value, the others read as empty`
+		);
+	}
+
+	const rowOf = ({ number, cells, marks }: RawRow): BookRow => {
+		const values: Record<string, string> = {};
+		const stored: Record<string, StoredAs> = {};
+		const rowWarnings: string[] = [];
+		names.forEach((name, i) => {
+			const column = name === undefined ? undefined : byHeader.get(name);
+			if (!column) return;
+			values[column.member] = cells[i] ?? '';
+			const mark = marks?.[i];
+			if (mark === 'date' || mark === 'bool') stored[column.member] = mark;
+			const warning = cellWarning(column, (cells[i] ?? '').trim(), marks?.[i]);
+			if (warning) rowWarnings.push(`${raw.name}!${columnName(i)}${number}: ${warning}`);
+		});
+		// Go parses every value: a choice is sent as written
+		const row = workbookRow(key, values, stored);
+		const byName: Record<string, string> = {};
+		names.forEach((name, i) => {
+			if (name === undefined) return;
+			const column = byHeader.get(name);
+			byName[name] = column ? (row[column.member] ?? '') : (cells[i] ?? '').trim();
+		});
+		return { number, cells: byName, row, warnings: rowWarnings };
+	};
+
+	return {
+		key,
+		name: raw.name,
+		headers,
+		rows: raw.rows.map(rowOf).filter((row) => Object.keys(row.row).length > 0),
+		warnings,
+		...(refusals.length > 0 ? { refused: refusals.join('; ') } : {}),
+		denied
+	};
+}
+
+/** The workbook `raw` by the v1 rules; `may` says which kinds the person may import. */
+export function readBook(
+	raw: RawBook,
+	may: (key: WorkbookKindKey) => boolean
+): Book | { refused: BookRefusal } {
+	if (!raw.readMe) return { refused: 'no_read_me' };
+	const version = raw.readMe[VERSION] ?? '';
+	if (version === '') return { refused: 'no_version' };
+	if (Number(version) !== 1) return { refused: { version } };
+
+	const warnings = raw.sheetNames
+		.filter((name) => name !== README && !BOOK_SHEETS.includes(name))
+		.map((name) => `sheet ${quote(name)} is not a v1 sheet: ignored`);
+	const cutOver = raw.readMe[CUT_OVER] ?? '';
+	if (cutOver !== '' && !isCutOver(cutOver))
+		warnings.push(`the cut-over date ${quote(cutOver)} is not a date (YYYY-MM-DD)`);
+
+	const sheets = LINK_ORDER.flatMap((key) => {
+		const found = raw.sheets.find((sheet) => sheet.name === WORKBOOK_SHEETS[key].sheet);
+		return found ? [sheetOf(key, found, !may(key))] : [];
+	});
+	if (sheets.length === 0) return { refused: 'no_sheets' };
+	return { sheets, warnings };
+}

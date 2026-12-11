@@ -413,12 +413,14 @@
 			"tenantSettings": "Tenant Settings",
 			"tenantRules": "Business rules",
 			"tenantBankAccounts": "Bank accounts",
+			"companyImport": "Import a workbook",
 			"team": "Team",
 			"teamImport": "Import team",
 			"roles": "Roles",
 			"leads": "Leads",
 			"orders": "Orders",
 			"inventory": "Inventory",
+			"inventoryImport": "Import",
 			"dispatch": "Dispatch",
 			"purchase": "Purchase",
 			"purchaseOrders": "Orders",
@@ -428,6 +430,7 @@
 			"purchasePayments": "Payments",
 			"purchaseReturns": "Returns",
 			"purchaseSuppliers": "Suppliers",
+			"purchaseImport": "Import",
 			"purchaseMaterials": "Packing material",
 			"purchaseReorder": "Reorder",
 			"purchaseJobWork": "Job work",
@@ -441,7 +444,8 @@
 			"quotations": "Quotations",
 			"reportsTargets": "Targets",
 			"reportsTargetsSet": "Set targets",
-			"payments": "Payments"
+			"payments": "Payments",
+			"paymentsImport": "Import"
 		}
 	},
 	"errors": {

@@ -5,10 +5,28 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { posix } from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { utils, write, type BookType } from 'xlsx';
-import { MAX_FILE_BYTES, MAX_FILE_ROWS } from '#lib/features/imports/types.ts';
+import type * as XLSX from 'xlsx';
+import { utils, write, type BookType, type ParsingOptions } from 'xlsx';
+
+// a reader that hands over date cells (`t: 'd'`, a Date) rather than serials, when a test asks for one: the real
+// SheetJS reading with `cellDates`, as another build or format may give them
+const dated = vi.hoisted(() => ({ on: false }));
+vi.mock('xlsx', async (importOriginal) => {
+	const real = await importOriginal<typeof XLSX>();
+	return {
+		...real,
+		read: (data: unknown, opts?: ParsingOptions) =>
+			real.read(data, dated.on ? { ...opts, cellDates: true } : opts)
+	};
+});
+import { MAX_FILE_BYTES, MAX_FILE_ROWS, type CellReading } from '#lib/features/imports/types.ts';
 import { parseWorkbook } from '#lib/features/imports/read-sheet.ts';
-import { readSpreadsheet, ReadFileError } from '#lib/features/imports/read-file.ts';
+import {
+	readBookFile,
+	readSpreadsheet,
+	ReadFileError,
+	writeResultFile
+} from '#lib/features/imports/read-file.ts';
 import { importsOf, resolveSpec } from '../../../support/module-graph.ts';
 
 /** A one-sheet workbook of `rows`, written as `bookType`, as the bytes a file input hands over. */
@@ -167,6 +185,96 @@ describe('parseWorkbook', () => {
 	});
 });
 
+describe("parseWorkbook, cells read as values (the workbook kinds: the CLI's reading rules)", () => {
+	/** A one-sheet .xlsx whose second row holds `cells`, each with its number format. */
+	function formatted(cells: Array<{ v: unknown; z?: string; t?: string }>): ArrayBuffer {
+		const ws = utils.aoa_to_sheet([cells.map((_, i) => `C${i}`), cells.map((c) => c.v)]);
+		cells.forEach((cell, i) => {
+			const at = ws[utils.encode_cell({ r: 1, c: i })] as { z?: string; t?: string };
+			if (cell.z) at.z = cell.z;
+			if (cell.t) at.t = cell.t;
+		});
+		const wb = utils.book_new();
+		utils.book_append_sheet(wb, ws, 'Suppliers');
+		return write(wb, { bookType: 'xlsx', type: 'array' }) as ArrayBuffer;
+	}
+	const rowOf = (bytes: ArrayBuffer) => {
+		const table = parseWorkbook(bytes, 'values');
+		if (typeof table === 'string') throw new Error(table);
+		return table.rows[0];
+	};
+
+	it('undoes Excel formatting only: a date is ISO, a percent its percent, a number its digits', () => {
+		expect(
+			rowOf(
+				formatted([
+					{ v: 46022, z: 'dd/mm/yyyy' },
+					{ v: 46022, z: 'mmm-yy' },
+					{ v: 0.12, z: '0%' },
+					{ v: 1234567.5, z: '#,##0.00' },
+					{ v: 0.1 + 0.2 },
+					{ v: 30049099 },
+					{ v: 98290123456789 },
+					{ v: -0 },
+					{ v: 'Mumbai' }
+				])
+			)
+		).toEqual([
+			'2025-12-31',
+			'2025-12-31',
+			'12',
+			'1234567.5',
+			'0.3',
+			'30049099',
+			'98290123456789',
+			'0',
+			'Mumbai'
+		]);
+	});
+
+	// SheetJS gives a date cell as a Date at UTC midnight of the day: the day is read in UTC (never `toISOString`, and
+	// never the local day, which is the day before west of Greenwich)
+	it.each(['Asia/Kolkata', 'America/New_York', 'UTC'])(
+		'a date cell reads its own day in %s',
+		(zone) => {
+			const tz = process.env.TZ;
+			process.env.TZ = zone;
+			dated.on = true;
+			try {
+				// the zone is live in this worker (a pool that ignores TZ would make the case vacuous): a UTC midnight is
+				// the day before in New York
+				const local = new Date(Date.UTC(2025, 11, 31)).getDate();
+				expect(local).toBe(zone === 'America/New_York' ? 30 : 31);
+				expect(rowOf(formatted([{ v: 46022, z: 'dd/mm/yyyy' }]))).toEqual(['2025-12-31']);
+			} finally {
+				dated.on = false;
+				process.env.TZ = tz;
+			}
+		}
+	);
+
+	it('a TRUE/FALSE cell reads TRUE or FALSE; an error value reads empty', () => {
+		expect(
+			rowOf(formatted([{ v: true }, { v: false }, { v: 0x2a, t: 'e' }, { v: '#N/A' }, { v: 'x' }]))
+		).toEqual(['TRUE', 'FALSE', '', '', 'x']);
+	});
+
+	it("the shown mode is unchanged: Excel's own text", () => {
+		const table = parseWorkbook(
+			formatted([
+				{ v: 46022, z: 'dd/mm/yyyy' },
+				{ v: 0.12, z: '0%' }
+			])
+		);
+		expect(typeof table !== 'string' && table.rows[0]).toEqual(['31/12/2025', '12%']);
+	});
+
+	it('a CSV reads as written in either mode', () => {
+		const csv = text('Date,Rate\r\n31/12/2025,"1,234.50"\r\n');
+		expect(parseWorkbook(csv, 'values')).toMatchObject({ rows: [['31/12/2025', '1,234.50']] });
+	});
+});
+
 describe('readSpreadsheet', () => {
 	const FAIL = Symbol('fail');
 	const NEVER = Symbol('never');
@@ -174,23 +282,36 @@ describe('readSpreadsheet', () => {
 		url: string;
 		options?: WorkerOptions;
 		transfer: unknown[];
+		cells: CellReading | undefined;
 		terminated: boolean;
 	}
 	/**
 	 * A stand-in for the browser's Worker that answers what `answer` gives for the bytes (the real worker answers
 	 * `parseWorkbook`), fails as a worker does when its script throws (FAIL), or never answers (NEVER).
 	 */
-	function stubWorker(answer: (bytes: ArrayBuffer) => unknown): Made[] {
+	function stubWorker(
+		answer: (bytes: ArrayBuffer, cells?: CellReading, message?: Record<string, unknown>) => unknown
+	): Made[] {
 		const made: Made[] = [];
 		vi.stubGlobal(
 			'Worker',
 			function FakeWorker(this: Record<string, unknown>, url: URL, options?: WorkerOptions) {
-				const record: Made = { url: String(url), options, transfer: [], terminated: false };
+				const record: Made = {
+					url: String(url),
+					options,
+					transfer: [],
+					cells: undefined,
+					terminated: false
+				};
 				made.push(record);
 				this.terminate = () => (record.terminated = true);
-				this.postMessage = (bytes: ArrayBuffer, transfer: unknown[]) => {
+				this.postMessage = (
+					message: { bytes: ArrayBuffer; cells: CellReading } & Record<string, unknown>,
+					transfer: unknown[]
+				) => {
 					record.transfer = transfer;
-					const data = answer(bytes);
+					record.cells = message.cells;
+					const data = answer(message.bytes, message.cells, message);
 					if (data === NEVER) return;
 					queueMicrotask(() =>
 						data === FAIL
@@ -217,9 +338,16 @@ describe('readSpreadsheet', () => {
 				url: expect.stringContaining('read-sheet.worker.ts'),
 				options: { type: 'module' },
 				transfer: [expect.any(ArrayBuffer)],
+				cells: 'shown',
 				terminated: true
 			}
 		]);
+	});
+
+	it('asks the worker for the cells as values when the import reads them so', async () => {
+		const made = stubWorker(parseWorkbook);
+		await readSpreadsheet(file(text('Email\r\na@x.in\r\n')), undefined, 'values');
+		expect(made[0]!.cells).toBe('values');
 	});
 
 	it('rejects with the reason the worker gave, and ends the worker', async () => {
@@ -254,6 +382,49 @@ describe('readSpreadsheet', () => {
 		await expect(readSpreadsheet(big)).rejects.toMatchObject({ reason: 'unreadable' });
 		expect(made).toEqual([]);
 	});
+
+	const workbook = (bytes: ArrayBuffer) => new File([bytes], 'company.xlsx');
+
+	it('reads a whole workbook in the worker: the sheets asked for, and every name', async () => {
+		let asked: unknown;
+		const made = stubWorker((_bytes, _cells, message) => {
+			asked = message?.book;
+			return { sheetNames: ['Suppliers'], sheets: [] };
+		});
+		const book = await readBookFile(workbook(text('x')), ['Suppliers', 'Products']);
+		expect(book).toEqual({ sheetNames: ['Suppliers'], sheets: [] });
+		expect(asked).toEqual(['Suppliers', 'Products']);
+		expect(made[0]).toMatchObject({ transfer: [expect.any(ArrayBuffer)], terminated: true });
+	});
+
+	it('a whole workbook is an .xlsx: another file is refused unread', async () => {
+		const made = stubWorker(() => ({ sheetNames: [], sheets: [] }));
+		const csv = new File([text('Source key')], 'company.csv');
+		await expect(readBookFile(csv, ['Suppliers'])).rejects.toMatchObject({ reason: 'not_xlsx' });
+		expect(made).toEqual([]);
+	});
+
+	it('rejects with the reason the worker gave for a workbook', async () => {
+		stubWorker(() => 'too_many_rows');
+		await expect(readBookFile(workbook(text('x')), ['Suppliers'])).rejects.toMatchObject({
+			reason: 'too_many_rows'
+		});
+	});
+
+	it('writes the result workbook in the worker, and ends it', async () => {
+		let asked: unknown;
+		const bytes = new ArrayBuffer(4);
+		const made = stubWorker((_bytes, _cells, message) => {
+			asked = message?.result;
+			return bytes;
+		});
+		const sheets = [{ name: 'Suppliers', rows: [['Title']] }];
+		const blob = await writeResultFile(sheets);
+		expect(asked).toEqual(sheets);
+		expect(blob.type).toBe('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+		expect(blob.size).toBe(4);
+		expect(made[0]!.terminated).toBe(true);
+	});
 });
 
 describe('the parser stays in the worker', () => {
@@ -264,14 +435,17 @@ describe('the parser stays in the worker', () => {
 	const importers = (wanted: (spec: string, from: string) => boolean) =>
 		files.filter((f) => importsOf(readFileSync(f, 'utf8'), f).some(({ spec }) => wanted(spec, f)));
 
-	it('only read-sheet.ts imports xlsx, and only the worker imports read-sheet.ts', () => {
-		expect(importers((spec) => spec === 'xlsx' || spec.startsWith('xlsx/'))).toEqual([
-			'src/lib/features/imports/read-sheet.ts'
-		]);
-		expect(
-			importers(
-				(spec, from) => resolveSpec(from, spec, isFile) === 'src/lib/features/imports/read-sheet.ts'
-			)
-		).toEqual(['src/lib/features/imports/read-sheet.worker.ts']);
+	it('only the readers import xlsx, and only the worker imports them', () => {
+		const SHEET = 'src/lib/features/imports/read-sheet.ts';
+		const BOOK = 'src/lib/features/imports/book/book-file.ts';
+		const WORKER = 'src/lib/features/imports/read-sheet.worker.ts';
+		expect(importers((spec) => spec === 'xlsx' || spec.startsWith('xlsx/')).sort()).toEqual(
+			[BOOK, SHEET].sort()
+		);
+		const of = (file: string) =>
+			importers((spec, from) => resolveSpec(from, spec, isFile) === file).sort();
+		// the workbook reader shares the sheet reader's cell reading
+		expect(of(SHEET)).toEqual([BOOK, WORKER].sort());
+		expect(of(BOOK)).toEqual([WORKER]);
 	});
 });

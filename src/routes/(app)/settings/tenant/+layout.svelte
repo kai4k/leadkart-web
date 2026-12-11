@@ -3,6 +3,8 @@
 	import { resolve } from '$app/paths';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
 	import { Badge } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { tenantDisplayName, tenantStatus } from '#lib/features/tenant/view-models.ts';
@@ -14,7 +16,8 @@
 	 *
 	 * The company comes from +layout.server.ts (form-shaped routes: load functions + form actions).
 	 * The business rules are the one section that reads Go's commerce policy itself, so it appears only for
-	 * a caller who may read it. What the profile misses (an import, or a company never finished) is named above every
+	 * a caller who may read it. Import a workbook (any kind's import permission) is the area's one header action. What the
+	 * profile misses (an import, or a company never finished) is named above every
 	 * section with what it blocks; the shared tray, fetched only when a gap is there.
 	 */
 	let { children, data }: { children: import('svelte').Snippet; data: LayoutData } = $props();
@@ -48,6 +51,9 @@
 		},
 		{ href: resolve('/(app)/settings/tenant/activity'), label: $_('pages.tenant.tabs.activity') }
 	]);
+	const canImport = $derived(
+		canSee(session.capabilities, NAV_ROUTES.companyImport, session.inTenantContext)
+	);
 	const crumbs = $derived([
 		{ label: $_('pages.crumbs.settings') },
 		{ label: $_('nav.items.tenantSettings') }
@@ -78,5 +84,10 @@
 			}}
 		/>
 	{/if}
+	{#snippet actions()}
+		{#if canImport}
+			<ImportAction href={resolve('/(app)/settings/import')} label="Import a workbook" />
+		{/if}
+	{/snippet}
 	{@render children()}
 </SettingsFrame>

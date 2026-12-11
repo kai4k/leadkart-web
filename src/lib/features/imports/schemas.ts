@@ -1,7 +1,7 @@
 /**
  * The bulk-import contract as Go sends it: the generated schemas, unchanged. The import log is its own module in Go
- * (`imports`); the chunk answer is the shared bulk contract every kind's endpoint answers (generated under `users`, the
- * first kind).
+ * (`imports`); the strict chunk answer is generated under `users` (the first kind). The workbook kinds' per-row answer
+ * is read by their own gateway (`workbook/api.ts`).
  */
 export {
 	ImportLogEntry as importLogEntrySchema,

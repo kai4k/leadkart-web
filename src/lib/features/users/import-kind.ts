@@ -18,7 +18,7 @@ import {
 	type ValueSet
 } from '#lib/features/imports/index.ts';
 import { rolesListQuery } from '#lib/features/roles/index.ts';
-import { bulkImportUsers } from './api';
+import { bulkImportUsers } from './import/api.ts';
 import { createImportManagerPicker } from './import-manager-picker.svelte.ts';
 import type { BulkImportUserRow } from './types';
 

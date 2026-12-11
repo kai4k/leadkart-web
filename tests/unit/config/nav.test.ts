@@ -7,6 +7,7 @@ import { existsSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+	APPS,
 	NAV_ROUTES,
 	appForPath,
 	canSee,
@@ -359,6 +360,70 @@ describe('routeForPath', () => {
 		expect(canSee(persona({ grants: [P.identityUsersView] }), NAV_ROUTES.teamImport, false)).toBe(
 			false
 		);
+	});
+	it("the company workbook import: under Settings with any kind's import permission; an operator impersonates", () => {
+		expect(routeForPath('/settings/import')).toBe(NAV_ROUTES.companyImport);
+		expect(NAV_ROUTES.companyImport).toMatchObject({
+			context: 'own',
+			hidden: true,
+			access: {
+				kind: 'any',
+				permissions: [P.purchaseSuppliersImport, P.inventoryCatalogImport, P.ordersCustomersImport]
+			}
+		});
+		// Go refuses every non-identity write under X-Tenant-Id: an operator imports while impersonating, not in a scope
+		expect(NAV_ROUTES).not.toHaveProperty('scopeImport');
+		// one source: the workbook page opens with any of the kinds' own import pages' permissions
+		expect(NAV_ROUTES.companyImport.access).toEqual({
+			kind: 'any',
+			permissions: [
+				NAV_ROUTES.purchaseImport,
+				NAV_ROUTES.inventoryImport,
+				NAV_ROUTES.paymentsImport
+			].flatMap((route) => (route.access.kind === 'any' ? route.access.permissions : []))
+		});
+		for (const permission of [P.purchaseSuppliersImport, P.ordersCustomersImport])
+			expect(canSee(persona({ grants: [permission] }), NAV_ROUTES.companyImport, false)).toBe(true);
+		expect(
+			canSee(persona({ grants: [P.purchaseSuppliersRead] }), NAV_ROUTES.companyImport, false)
+		).toBe(false);
+		expect(APPS.find((a) => a.key === 'settings')?.routes).toContain('companyImport');
+	});
+	it.each([
+		[
+			'/purchase/import/suppliers',
+			'purchaseImport',
+			P.purchaseSuppliersImport,
+			P.purchaseSuppliersRead
+		],
+		[
+			'/inventory/import/medicines',
+			'inventoryImport',
+			P.inventoryCatalogImport,
+			P.inventoryCatalogManage
+		],
+		[
+			'/inventory/import/batches',
+			'inventoryImport',
+			P.inventoryCatalogImport,
+			P.inventoryCatalogManage
+		],
+		['/payments/import/customers', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead],
+		['/payments/import/open-bills', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead]
+	] as const)(
+		"%s is a route of its own, guarded by the kind's import permission",
+		(path, key, importing, reading) => {
+			const route = NAV_ROUTES[key];
+			expect(routeForPath(path)).toBe(route);
+			expect(route.access).toEqual({ kind: 'any', permissions: [importing] });
+			expect(route.context).toBe('own');
+			// the app's own reader does not open its import page
+			expect(canSee(persona({ grants: [reading] }), route, false)).toBe(false);
+			expect(canSee(persona({ grants: [reading, importing] }), route, false)).toBe(true);
+		}
+	);
+	it('an app import is not its Import inbox', () => {
+		expect(routeForPath('/purchase/import-inbox')).not.toBe(NAV_ROUTES.purchaseImport);
 	});
 	it('does not match look-alike prefixes or unknown paths', () => {
 		expect(routeForPath('/leads-archive')).toBeNull();

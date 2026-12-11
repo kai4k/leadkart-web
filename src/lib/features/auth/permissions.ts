@@ -158,10 +158,14 @@ export type Permission = (typeof P)[keyof typeof P];
 
 /**
  * While an operator acts in another tenant (X-Tenant-Id set) Go answers:
- *   - `tenant_scope_read_only` to every WRITE of crm / orders / tasks / dispatch / inventory;
- *   - 403 `forbidden` to every READ of those modules and to `platform.lead_credits.read` for a
- *     NON-super operator (they hold no platform equivalent of those names): only a super user
- *     reads them in another tenant;
+ *   - `tenant_scope_read_only` to every WRITE of the tenant plane: every route Go honours the header on
+ *     and does not mark `TenantScopeWritable` (`authn/tenant_scope.go` `preLookupRefusal`). Only identity
+ *     routes are writable (`SCOPE_WRITABLE_MODULES`) and only the platform-wide and own-inbox groups ignore
+ *     the header (`SCOPE_IGNORED_MODULES`, `authn/scope_policy.go`), so the tenant plane is every other
+ *     module (crm, orders, inventory, purchase, company settings, ...), derived, never listed;
+ *   - 403 `forbidden` to every READ of the tenant plane and to `platform.lead_credits.read` for a
+ *     NON-super operator (a tenant-plane grant never counts in another tenant; only a platform
+ *     equivalent does, which `ACTION` lists name): only a super user reads them in another tenant;
  *   - `tenant_scope_not_supported` to the permission-request routes and lead purchase;
  *   - 403 to an `identity.*` gate unless the caller is a super user or holds the `platform.*`
  *     equivalent: `effective_permissions` is Go's projection in the caller's OWN tenant, and an
@@ -176,13 +180,10 @@ export type Permission = (typeof P)[keyof typeof P];
  * super user acts on a super-admin member from outside the company (`users/member-permissions`
  * `superUser`). Nowhere else is it an authorisation input.
  */
-const SCOPE_MODULES: ReadonlySet<string> = new Set([
-	'crm',
-	'orders',
-	'inventory',
-	'dispatch',
-	'tasks'
-]);
+/** The modules whose routes Go marks `TenantScopeWritable` (pinned against Go in `permissions.test.ts`). */
+export const SCOPE_WRITABLE_MODULES: ReadonlySet<string> = new Set(['identity']);
+/** The permission modules of Go's header-ignoring route groups (`scopeIgnoreTable`; pinned the same way). */
+export const SCOPE_IGNORED_MODULES: ReadonlySet<string> = new Set(['platform', 'notifications']);
 const NON_SUPER_BLOCKED_READS: ReadonlySet<string> = new Set(['platform.lead_credits.read']);
 const PLATFORM_RESERVED_IDENTITY: ReadonlySet<string> = new Set([
 	P.identityTenantsSuspend,
@@ -197,12 +198,14 @@ const SCOPE_UNSUPPORTED: ReadonlySet<string> = new Set([
 export function isBlockedInTenantContext(permission: string, isSuperUser = false): boolean {
 	if (SCOPE_UNSUPPORTED.has(permission)) return true;
 	const parts = permission.split('.');
+	const module = parts[0] ?? '';
 	const action = parts[parts.length - 1];
-	if (parts[0] === 'identity') return !isSuperUser && !PLATFORM_RESERVED_IDENTITY.has(permission);
-	if (!SCOPE_MODULES.has(parts[0] ?? '')) {
+	if (SCOPE_WRITABLE_MODULES.has(module))
+		return !isSuperUser && !PLATFORM_RESERVED_IDENTITY.has(permission);
+	if (SCOPE_IGNORED_MODULES.has(module))
 		return !isSuperUser && NON_SUPER_BLOCKED_READS.has(permission);
-	}
-	const isRead = action === 'read' || action === 'read_all';
+	// the tenant plane: read-only under X-Tenant-Id
+	const isRead = action === 'read' || action === 'read_all' || action === 'view';
 	return isRead ? !isSuperUser : true;
 }
 

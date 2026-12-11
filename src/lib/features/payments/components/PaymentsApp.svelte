@@ -17,12 +17,14 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Coins, Icon, Plus } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { DUE_FILTER_FIELDS, type DueUrlFilters } from '../filter-fields';
+	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
@@ -58,6 +60,8 @@
 	const customers = $derived(view === 'customers');
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
+	// customers and their open bills from a file (Go's orders.customers.import, the import page's own rule)
+	const canImport = $derived(canSee(session.capabilities, NAV_ROUTES.paymentsImport));
 	let recording = $state(false);
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
@@ -194,6 +198,11 @@
 						description: 'Customers with an open invoice, or an account you set, show here.'
 					}}
 				>
+					{#snippet action()}
+						{#if canImport}
+							<ImportAction href={resolve('/(app)/payments/import/customers')} />
+						{/if}
+					{/snippet}
 					{#snippet row(c)}{@render rowOf(customerRow(c))}{/snippet}
 				</ListPane>
 			{:else if cheques}

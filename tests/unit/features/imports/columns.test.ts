@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { suggestColumns } from '#lib/features/imports/columns.ts';
+import { repeatedColumns, suggestColumns } from '#lib/features/imports/columns.ts';
 import type { ImportField } from '#lib/features/imports/types.ts';
 
 const field = (key: string, label: string, aliases: string[] = []): ImportField => ({
@@ -42,6 +42,20 @@ describe('suggestColumns', () => {
 		expect(
 			suggestColumns([field('a', 'Family'), field('b', 'Surname')], ['Surname of family'])
 		).toEqual({ a: null, b: 0 });
+	});
+
+	// the reader names a repeated header `Email (2)`: which one is the email is the person's to say, not a silent first
+	it('leaves a field whose header the file repeats unmatched, and names the header', () => {
+		const headers = ['Email', 'First name', 'Email (2)', 'Surname'];
+		expect(suggestColumns(FIELDS, headers)).toEqual({
+			first_name: 1,
+			last_name: 3,
+			email: null
+		});
+		expect(repeatedColumns(FIELDS, headers)).toEqual({ email: 'Email' });
+		// a bracket that is no count is a header of its own
+		expect(repeatedColumns(FIELDS, ['Email', 'Email (work)'])).toEqual({});
+		expect(suggestColumns(FIELDS, ['Email', 'Email (work)'])).toMatchObject({ email: 0 });
 	});
 
 	it('leaves a field without a header null, and never matches a header of punctuation', () => {

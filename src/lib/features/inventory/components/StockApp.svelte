@@ -13,6 +13,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Package, Plus } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import {
 		createListSearch,
 		createPaneSelection,
@@ -20,6 +21,7 @@
 		listQuery
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
@@ -50,6 +52,8 @@
 	let filtersOpen = $state(false);
 	let adding = $state(false);
 	const canAdd = $derived(session.canAny(...ACTION.catalogManage));
+	// medicines and batches from a file (Go's inventory.catalog.import, the import page's own rule)
+	const canImport = $derived(canSee(session.capabilities, NAV_ROUTES.inventoryImport));
 
 	// the category names are read once the filter bar is opened
 	const categories = categoriesQuery(() => filtersOpen);
@@ -94,6 +98,9 @@
 				empty={filters.hasActive || search.value !== '' ? STOCK_NO_MATCH : STOCK_EMPTY[view]}
 			>
 				{#snippet action()}
+					{#if canImport}
+						<ImportAction href={resolve('/(app)/inventory/import/medicines')} />
+					{/if}
 					{#if canAdd}
 						<Button size="sm" onclick={() => (adding = true)}>
 							<Icon icon={Plus} size="xs" /> Add medicine

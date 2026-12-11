@@ -8,6 +8,10 @@ import { matchOf } from './values.ts';
 
 const UNCHECKED: RowVerdict = { state: 'unchecked' };
 
+/** A commit answered the row: it landed (a record, or a key already there) or is held in the Import inbox. Final. */
+export const isLanded = (verdict: RowVerdict): boolean =>
+	verdict.state === 'created' || verdict.state === 'held';
+
 /** The person's edits, by row index, then field. */
 export type RowEdits = Readonly<Record<number, Readonly<Record<string, string>>>>;
 
@@ -51,7 +55,7 @@ export function buildRows<Row>(
 
 /**
  * The kind's local checks over the rows not left out: a flagged row needs a fix; a row flagged before (`wasFlagged`)
- * and not now waits for a recheck. Created rows never change.
+ * and not now waits for a recheck. Landed rows never change.
  */
 export function applyLocalChecks<Row>(
 	kind: ImportKind<Row>,
@@ -62,7 +66,7 @@ export function applyLocalChecks<Row>(
 	return {
 		flagged: new Set(found.keys()),
 		rows: rows.map((row) => {
-			if (row.verdict.state === 'created') return row;
+			if (isLanded(row.verdict)) return row;
 			const errors = found.get(row.index);
 			if (errors) return { ...row, verdict: { state: 'fix', errors } };
 			return wasFlagged.has(row.index) ? { ...row, verdict: UNCHECKED } : row;
@@ -70,9 +74,9 @@ export function applyLocalChecks<Row>(
 	};
 }
 
-/** The rows a commit created: sent before any request still to come. */
-export function createdIndices<Row>(rows: readonly DraftRow<Row>[]): Set<number> {
-	return new Set(rows.filter((row) => row.verdict.state === 'created').map((row) => row.index));
+/** The rows a commit landed: sent before any request still to come. */
+export function landedIndices<Row>(rows: readonly DraftRow<Row>[]): Set<number> {
+	return new Set(rows.filter((row) => isLanded(row.verdict)).map((row) => row.index));
 }
 
 /** What a recheck of `asked` sends: the kind's recheck set of each, and every row still unchecked, in file order. */

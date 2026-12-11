@@ -38,8 +38,14 @@ describe('chunkRows', () => {
 		]);
 	});
 
-	it('throws for one row over the limit', () => {
+	it('throws for one row over the limit, naming the row', () => {
 		expect(() => chunkRows(['a', 'b'.repeat(960_000)], json)).toThrow(ChunkTooLargeError);
+		try {
+			chunkRows(['a', 'b', 'c'.repeat(960_000)], json);
+		} catch (error) {
+			expect(error).toMatchObject({ index: 2, rows: 1 });
+		}
+		expect.assertions(2);
 	});
 
 	it('throws for a group over the limit, in bytes or in rows', () => {

@@ -1,5 +1,6 @@
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
+import { utils, write } from 'xlsx';
 import { test, expect } from '../e2e/helpers/servers';
 import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
@@ -16,6 +17,7 @@ import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
 	BulkImportRowResult,
+	BulkLandedRow,
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SearchResponse,
@@ -48,6 +50,30 @@ import {
 	fakeReceivable,
 	fakeRole
 } from '../support/fake/playwright';
+
+/** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
+function companyWorkbook() {
+	const wb = utils.book_new();
+	utils.book_append_sheet(wb, utils.aoa_to_sheet([['Workbook version', 1]]), 'Read me');
+	for (const [name, prefix] of [
+		['Suppliers', 'S'],
+		['Customers', 'C']
+	] as const)
+		utils.book_append_sheet(
+			wb,
+			utils.aoa_to_sheet([
+				['Source key', 'Name', 'Old code'],
+				[`${prefix}1`, 'Zen', 'z'],
+				[`${prefix}2`, 'Om', 'o']
+			]),
+			name
+		);
+	return {
+		name: 'company.xlsx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		buffer: write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+	};
+}
 
 /** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
 const ALICE = fakeUserDto({
@@ -408,6 +434,16 @@ function defineRoutes() {
 			'identity.roles.view'
 		]
 	};
+	// the workbook kinds' importer: each app's read and import permissions
+	const WORKBOOK_IMPORTER = [
+		...(TENANT_ADMIN.permissions ?? []),
+		'purchase.suppliers.read',
+		'purchase.suppliers.import',
+		'inventory.catalog.read',
+		'inventory.catalog.import',
+		'orders.payments.read',
+		'orders.customers.import'
+	];
 
 	test.describe('@a11y settings routes', () => {
 		test.beforeEach(async () => {
@@ -465,6 +501,26 @@ function defineRoutes() {
 			]);
 			await page.goto('/settings/tenant/profile');
 			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// importer Task 19: the company's way into Import a workbook, in the settings header
+		test('tenant/profile — with Import a workbook', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['identity.tenants.view', 'purchase.suppliers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				}
+			]);
+			await page.goto('/settings/tenant/profile');
+			await page.waitForLoadState('networkidle');
+			await expect(page.getByRole('link', { name: 'Import a workbook' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
 
@@ -577,6 +633,120 @@ function defineRoutes() {
 				.setInputFiles({ name: 'team.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
 			await page.getByRole('button', { name: 'Check rows' }).click();
 			await expect(page.getByRole('button', { name: 'Approve 2' })).toBeEnabled();
+			await expectClean(page, 'main');
+		});
+
+		// importer Task 18: each workbook kind's import page at Upload
+		for (const path of [
+			'/purchase/import/suppliers',
+			'/inventory/import/medicines',
+			'/inventory/import/batches',
+			'/payments/import/customers',
+			'/payments/import/open-bills'
+		])
+			test(`workbook import ${path} — Upload`, async ({ page }) => {
+				await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+				await registerMocks([
+					{
+						method: 'GET',
+						path: '/api/v1/imports',
+						status: 200,
+						body: { imports: [], has_more: false }
+					}
+				]);
+				await page.goto(path);
+				await page.waitForSelector('html[data-hydrated="true"]');
+				await expectClean(page, 'main');
+			});
+
+		// importer Task 18: a workbook kind at Review and Done, every row state on screen
+		test('workbook import batches — Review and Done', async ({ page }) => {
+			await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+			const states = ['created', 'incomplete', 'already_there', 'to_fix'] as const;
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				},
+				{
+					method: 'POST',
+					path: '/api/v1/inventory/batches/bulk',
+					status: 200,
+					headers: { 'cache-control': 'no-store' },
+					echo: ['import_id'],
+					body: {
+						import_id: '00000000-0000-4000-8000-00000000f001',
+						results: states.map((state, index) =>
+							fake(BulkLandedRow, {
+								index,
+								source_key: `B${index}`,
+								state,
+								missing_fields:
+									state === 'incomplete' ? [{ field: 'expiry_date', blocks: [] }] : [],
+								reasons: state === 'to_fix' ? [{ code: 'required', field: 'product_key' }] : [],
+								notes: []
+							})
+						)
+					}
+				}
+			]);
+			await page.goto('/inventory/import/batches');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			const csv = [
+				'Source key,Product key,Batch number',
+				'B0,P1,A1',
+				'B1,P1,A2',
+				'B2,P1,A3',
+				'B3,,A4'
+			].join('\n');
+			await page
+				.locator('input[type="file"]')
+				.setInputFiles({ name: 'batches.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+			await expect(page.getByRole('button', { name: 'Approve 4' })).toBeEnabled();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Approve 4' }).click();
+			await expect(page.getByRole('link', { name: 'Open the Import inbox' })).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		// importer Task 19: the company workbook import at Upload, Review and Done
+		test('company workbook import — Upload, Review and Done', async ({ page }) => {
+			await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+			await registerMocks(
+				['/api/v1/purchase/suppliers/bulk', '/api/v1/orders/customer-accounts/bulk'].map(
+					(path) => ({
+						method: 'POST' as const,
+						path,
+						status: 200,
+						headers: { 'cache-control': 'no-store' },
+						echo: ['import_id'],
+						body: {
+							import_id: '00000000-0000-4000-8000-00000000f001',
+							results: [0, 1].map((index) =>
+								fake(BulkLandedRow, {
+									index,
+									source_key: `K${index}`,
+									state: index === 1 ? 'to_fix' : 'created',
+									...(index === 1 ? { id: undefined } : {}),
+									missing_fields: [],
+									reasons: index === 1 ? [{ code: 'required', field: 'name' }] : [],
+									notes: []
+								})
+							)
+						}
+					})
+				)
+			);
+			await page.goto('/settings/import');
+			await page.waitForSelector('html[data-hydrated=true]');
+			await expectClean(page, 'main');
+			await page.locator('input[type="file"]').setInputFiles(companyWorkbook());
+			await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Import', exact: true }).click();
+			await expect(page.getByRole('button', { name: 'Download the result' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
 

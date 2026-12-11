@@ -1,15 +1,19 @@
 /**
  * The file reader: bytes of an .xlsx, .xls (BIFF2-8) or .csv file → the table they hold. Pure; runs in the worker
- * (`read-sheet.worker.ts` is its only importer, so SheetJS never joins a main-thread chunk).
+ * (`read-sheet.worker.ts` and the whole-workbook reader it runs, `book/book-file.ts`, are its only importers, so SheetJS
+ * never joins a main-thread chunk).
  *
  * A text file (no zip, OLE or BIFF signature) is decoded here, not by SheetJS: UTF-8 (a BOM is dropped) or, when it is not
  * valid UTF-8, Windows-1252 (Excel's "CSV" on Windows). SheetJS alone would read a UTF-8 CSV without a BOM as Latin-1.
  * Its cells are kept as written (`raw`): no number or date guessing, so `0987654321` keeps its zero.
+ *
+ * A spreadsheet's cells are read as Excel shows them, or as their values (`CellReading`): the workbook kinds undo
+ * Excel's formatting only, by the CLI's rules (`cmd/import-workbook/workbook/normalise.go`), whatever the column.
  */
-import { read, utils, type Range, type WorkBook, type WorkSheet } from 'xlsx';
-import { MAX_FILE_ROWS, type ReadFailure, type SourceTable } from './types.ts';
+import { read, SSF, utils, type CellObject, type Range, type WorkBook, type WorkSheet } from 'xlsx';
+import { MAX_FILE_ROWS, type CellReading, type ReadFailure, type SourceTable } from './types.ts';
 
-const ZIP = [0x50, 0x4b, 0x03, 0x04]; // .xlsx, .ods
+export const ZIP = [0x50, 0x4b, 0x03, 0x04]; // .xlsx, .ods
 const OLE = [0xd0, 0xcf, 0x11, 0xe0]; // .xls (BIFF5-8, Excel 95 and later)
 /** The BOF record that opens a bare BIFF2, BIFF3 or BIFF4 .xls (Excel 2-4, older exports). */
 const BIFF = [
@@ -20,7 +24,7 @@ const BIFF = [
 /** The control bytes a text file may hold: TAB, LF, FF, CR and the DOS end-of-file mark. Any other one is binary. */
 const TEXT_CONTROLS = new Set([0x09, 0x0a, 0x0c, 0x0d, 0x1a]);
 
-function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
+export function startsWith(bytes: Uint8Array, signature: readonly number[]): boolean {
 	return signature.every((b, i) => bytes[i] === b);
 }
 
@@ -35,11 +39,12 @@ function decodeText(bytes: Uint8Array): string {
 	}
 }
 
-function workbookOf(buffer: ArrayBuffer): WorkBook | undefined {
+function workbookOf(buffer: ArrayBuffer, cells: CellReading): WorkBook | undefined {
 	const bytes = new Uint8Array(buffer);
 	try {
+		// the number formats are read only when a cell's value is wanted (a date, a percent)
 		if ([ZIP, OLE, ...BIFF].some((signature) => startsWith(bytes, signature)))
-			return read(bytes, { type: 'array' });
+			return read(bytes, { type: 'array', cellNF: cells === 'values' });
 		if (isBinary(bytes)) return undefined;
 		return read(decodeText(bytes), { type: 'string', raw: true });
 	} catch {
@@ -65,7 +70,7 @@ function nameHeaders(raw: readonly string[]): string[] {
  * The cells that hold a value, as a range. Not the sheet's own `!ref`: Excel's often reaches far past the data (a
  * formatted column runs to row 1,048,576), and a value-less cell is not data.
  */
-function usedRange(ws: WorkSheet): Range | undefined {
+export function usedRange(ws: WorkSheet): Range | undefined {
 	let used: Range | undefined;
 	for (const [address, cell] of Object.entries(ws)) {
 		if (address.startsWith('!')) continue;
@@ -87,9 +92,82 @@ interface SheetRow {
 	number: number;
 }
 
-function rowsOf(ws: WorkSheet): SheetRow[] {
+/** Excel's error values: each reads as empty. */
+export const ERROR_VALUES = new Set([
+	'#N/A',
+	'#REF!',
+	'#VALUE!',
+	'#DIV/0!',
+	'#NAME?',
+	'#NUM!',
+	'#NULL!'
+]);
+const SIGNIFICANT_DIGITS = 15;
+
+/** A number format without its quoted text, bracketed parts and escapes, lower case: what says date or percent. */
+function formatCode(code: string): string {
+	return code
+		.toLowerCase()
+		.replace(/\\./g, '')
+		.replace(/"[^"]*"/g, '')
+		.replace(/\[[^\]]*\]/g, '');
+}
+
+/** A date format: a day or a year, or a month without hours or seconds (`mm` alone is a month, `h:mm` a minute). */
+export function isDateFormat(code: string): boolean {
+	const plain = formatCode(code);
+	return /[dy]/.test(plain) || (plain.includes('m') && !/[hs]/.test(plain));
+}
+
+/** A number as Excel shows it unformatted: 15 significant digits, no grouping, no exponent, never `-0`. */
+function digits(value: number): string {
+	const rounded = Number(value.toPrecision(SIGNIFICANT_DIGITS)) || 0;
+	return rounded.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
+}
+
+const pad = (n: number, width = 2) => String(n).padStart(width, '0');
+
+/** A cell's value with Excel's formatting undone (`CellReading` `values`). */
+export function valueOf(cell: CellObject | undefined, date1904: boolean): string {
+	if (!cell || cell.v === undefined || cell.v === null || cell.t === 'e' || cell.t === 'z')
+		return '';
+	if (cell.t === 'b') return cell.v ? 'TRUE' : 'FALSE';
+	// SheetJS gives a date cell as the day's UTC midnight: its day is read in UTC (the local day is a day early west of
+	// Greenwich)
+	if (cell.t === 'd' && cell.v instanceof Date) {
+		const day = cell.v;
+		return `${pad(day.getUTCFullYear(), 4)}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`;
+	}
+	if (cell.t === 'n' && typeof cell.v === 'number') {
+		if (cell.z && isDateFormat(String(cell.z))) {
+			const date = SSF.parse_date_code(cell.v, { date1904 });
+			if (date) return `${pad(date.y, 4)}-${pad(date.m)}-${pad(date.d)}`;
+		}
+		return digits(cell.z && formatCode(String(cell.z)).includes('%') ? cell.v * 100 : cell.v);
+	}
+	const text = String(cell.v).trim();
+	return ERROR_VALUES.has(text.toUpperCase()) ? '' : text;
+}
+
+/** Every row of `range`, each cell read as its value. */
+function valueRows(ws: WorkSheet, range: Range, date1904: boolean): string[][] {
+	const rows: string[][] = [];
+	for (let r = range.s.r; r <= range.e.r; r++) {
+		const row: string[] = [];
+		for (let c = range.s.c; c <= range.e.c; c++)
+			row.push(valueOf(ws[utils.encode_cell({ r, c })] as CellObject | undefined, date1904));
+		rows.push(row);
+	}
+	return rows;
+}
+
+function rowsOf(ws: WorkSheet, cells: CellReading, date1904: boolean): SheetRow[] {
 	const range = usedRange(ws);
 	if (!range) return [];
+	if (cells === 'values')
+		return valueRows(ws, range, date1904)
+			.map((row, i) => ({ cells: row, number: range.s.r + i + 1 }))
+			.filter((row) => !isBlank(row.cells));
 	// every row of the range, the blank ones too (dropped below), so a row's place gives its number
 	return utils
 		.sheet_to_json<unknown[]>(ws, { header: 1, raw: false, defval: '', blankrows: true, range })
@@ -100,11 +178,15 @@ function rowsOf(ws: WorkSheet): SheetRow[] {
 		.filter((row) => !isBlank(row.cells));
 }
 
-export function parseWorkbook(bytes: ArrayBuffer): SourceTable | ReadFailure {
-	const wb = workbookOf(bytes);
+export function parseWorkbook(
+	bytes: ArrayBuffer,
+	cells: CellReading = 'shown'
+): SourceTable | ReadFailure {
+	const wb = workbookOf(bytes, cells);
 	if (!wb) return 'unreadable';
+	const date1904 = Boolean(wb.Workbook?.WBProps?.date1904);
 	for (const sheet of wb.SheetNames) {
-		const all = rowsOf(wb.Sheets[sheet]);
+		const all = rowsOf(wb.Sheets[sheet], cells, date1904);
 		if (all.length === 0) continue;
 		const [header, ...rows] = all;
 		if (rows.length > MAX_FILE_ROWS) return 'too_many_rows';

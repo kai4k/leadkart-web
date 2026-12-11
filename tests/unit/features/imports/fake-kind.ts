@@ -1,17 +1,17 @@
 /**
  * A small kind of import for the draft, checker, runner and view-model tests: people with a name, a boss (by name)
  * and a tag mapped through a value set. Its `order` is the file reversed, so a test sees the kind's order is used.
- * Go's answers are faked from the generated row-result schema; a name starting `bad` fails with `invalid`.
+ * Go's answers are the gateway's one row shape (`RowAnswer`); a name starting `bad` fails with `invalid`. `perRowKind`
+ * is a kind that lands row by row (the workbook kinds): a source key and a name.
  */
 import { vi } from 'vitest';
-import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import type {
 	BulkImportBody,
 	ChunkAnswer,
 	ImportKind,
+	RowAnswer,
 	SourceTable
 } from '#lib/features/imports/types.ts';
-import { fake } from '../../../support/fake/vitest.ts';
 
 export interface FakeRow {
 	name: string;
@@ -23,18 +23,17 @@ export const HEADERS = ['Name', 'Boss', 'Tag'];
 
 /** Go's verdicts for a request: every row ok (with a new id on a commit) unless its name starts `bad`; a commit with a failing row is refused. */
 export function judge(body: BulkImportBody<FakeRow>): ChunkAnswer {
-	const results = body.rows.map((row, index) =>
+	const results = body.rows.map((row, index): RowAnswer =>
 		row.name.startsWith('bad')
-			? fake(BulkImportRowResult, { index, ok: false, errors: { name: ['invalid'] } })
-			: fake(BulkImportRowResult, {
+			? { index, state: 'to_fix', errors: { name: ['invalid'] } }
+			: {
 					index,
-					ok: true,
+					state: 'created',
 					id: body.dry_run ? undefined : crypto.randomUUID(),
-					errors: undefined,
 					warnings: []
-				})
+				}
 	);
-	return { refused: !body.dry_run && results.some((r) => !r.ok), results };
+	return { refused: !body.dry_run && results.some((r) => r.state === 'to_fix'), results };
 }
 
 export function fakeKind(overrides: Partial<ImportKind<FakeRow>> = {}) {
@@ -115,4 +114,77 @@ export function deferred<T>() {
 		reject = rej;
 	});
 	return { promise, resolve, reject };
+}
+
+/** A row of a per-row kind: its source key and its name. */
+export interface KeyedRow {
+	source_key: string;
+	name: string;
+}
+
+/**
+ * Go's per-row answer: a name starting `bad` is to fix, `gap` lands incomplete (missing `phone`), `old` is already
+ * there; a key on an earlier row of the request, or assumed, is `duplicate_in_workbook`. A commit lands every row
+ * (to-fix rows are held), never refused.
+ */
+export function judgeKeyed(body: BulkImportBody<KeyedRow>): ChunkAnswer {
+	const seen = new Set(body.assume_keys?.suppliers ?? []);
+	const results = body.rows.map((row, index): RowAnswer => {
+		const repeat = seen.has(row.source_key);
+		seen.add(row.source_key);
+		const id = body.dry_run ? undefined : crypto.randomUUID();
+		if (repeat) return { index, state: 'to_fix', errors: { '': ['duplicate_in_workbook'] } };
+		if (row.name.startsWith('bad'))
+			return { index, state: 'to_fix', errors: { name: ['invalid'] } };
+		if (row.name.startsWith('gap')) return { index, state: 'incomplete', id, missing: ['phone'] };
+		if (row.name.startsWith('old'))
+			return { index, state: 'already_there', id: '00000000-0000-4000-8000-000000000001' };
+		return { index, state: 'created', id };
+	});
+	return { refused: false, results };
+}
+
+/** A per-row kind over `Key, Name` files, in file order, with nothing to match. */
+export function perRowKind(overrides: Partial<ImportKind<KeyedRow>> = {}) {
+	const send = vi.fn((body: BulkImportBody<KeyedRow>, _commandId: string): Promise<ChunkAnswer> =>
+		Promise.resolve(judgeKeyed(body))
+	);
+	const kind: ImportKind<KeyedRow> = {
+		key: 'suppliers',
+		title: 'people',
+		noun: 'person',
+		fields: [
+			{ key: 'source_key', label: 'Key', required: true, aliases: [], editor: 'text' },
+			{ key: 'name', label: 'Name', required: true, aliases: [], editor: 'text' }
+		],
+		valueSets: [],
+		template: { file: '/import-templates/keyed.xlsx', headers: ['Key', 'Name'], example: [] },
+		recognise: () => ({ source_key: 0, name: 1 }),
+		toRow: (values) => ({ source_key: values.source_key ?? '', name: values.name ?? '' }),
+		order: (rows) => ({ order: rows.map((r) => r.index), groupOf: () => undefined }),
+		context: (row) => row.row,
+		recheckSet: (index) => [index],
+		localChecks: () => new Map(),
+		errorCopy: {},
+		send,
+		perRow: {
+			keyOf: (row) => row.source_key,
+			inbox: '/people/import-inbox',
+			completeYourData: '/people/complete-your-data',
+			labels: { phone: 'Mobile' },
+			cellOf: { full_name: 'name' }
+		},
+		...overrides
+	};
+	return { kind, send };
+}
+
+/** A `Key, Name` file of `[key, name]` rows. */
+export function keyedTable(rows: ReadonlyArray<readonly [string, string]>): SourceTable {
+	return {
+		sheet: 'Sheet1',
+		headers: ['Key', 'Name'],
+		rows: rows.map(([key, name]) => [key, name]),
+		rowNumbers: rows.map((_, i) => i + 2)
+	};
 }

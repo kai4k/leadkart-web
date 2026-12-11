@@ -8,12 +8,20 @@
 	import type { ImportWizardProps } from '../types.ts';
 	import ImportFlow from './ImportFlow.svelte';
 
-	let { kind, back, onDone, afterLinks }: ImportWizardProps<Row> = $props();
+	let { kind, back, onDone, afterLinks, actions }: ImportWizardProps<Row> = $props();
 
 	// the imports started here: each is a new flow (a new kind, as a page that swaps it, is one too)
 	let run = $state(0);
 </script>
 
 {#key `${kind.key}:${run}`}
-	<ImportFlow {kind} {back} {onDone} {afterLinks} restarted={run > 0} onRestart={() => run++} />
+	<ImportFlow
+		{kind}
+		{back}
+		{onDone}
+		{afterLinks}
+		{actions}
+		restarted={run > 0}
+		onRestart={() => run++}
+	/>
 {/key}

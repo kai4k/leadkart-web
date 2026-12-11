@@ -24,6 +24,7 @@
 		description,
 		crumbs,
 		meta,
+		actions,
 		children
 	}: {
 		items: ComponentProps<typeof SectionNav>['items'];
@@ -36,6 +37,8 @@
 		crumbs: NonNullable<Header['crumbs']>;
 		/** Beside the title (a status badge). */
 		meta?: Snippet;
+		/** The area's own actions, in its page header (the company's Import a workbook). */
+		actions?: Snippet;
 		children: Snippet;
 	} = $props();
 
@@ -43,7 +46,7 @@
 	const trail = $derived([...crumbs, ...(open ? [{ label: open.label }] : [])]);
 </script>
 
-<PageHeader {title} {description} crumbs={trail} {meta} />
+<PageHeader {title} {description} crumbs={trail} {meta} {actions} />
 
 <SectionFrame>
 	{#snippet nav()}

@@ -105,7 +105,14 @@ describe('doneSummary', () => {
 			])
 		);
 		draft.exclude(2, true);
-		expect(doneSummary(draft)).toEqual({ created: 2, skipped: 1, failed: 1 });
+		expect(doneSummary(draft)).toEqual({
+			created: 2,
+			incomplete: 0,
+			alreadyThere: 0,
+			toFix: 0,
+			skipped: 1,
+			failed: 1
+		});
 	});
 });
 

@@ -28,7 +28,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		'EditableCell',
 		// what a record misses and what that blocks (workbook importer Task 14): every record pane with gaps
 		'MissingFieldsTray',
-		'MissingFieldNote'
+		'MissingFieldNote',
+		// an app's way into its import page: Team, Stock, Payments, Purchase (Task 18 review I2)
+		'ImportAction'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});
