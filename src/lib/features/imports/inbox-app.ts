@@ -4,4 +4,4 @@
  * code is the `inbox/` folder; this is its one door, as `app.ts` is the wizard's.
  */
 export { default as ImportInbox } from './inbox/components/ImportInbox.svelte';
-export type { InboxApp } from './inbox/view-models';
+export type { InboxApp } from './inbox/paths';

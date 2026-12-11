@@ -23,8 +23,10 @@ export function pastImportsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<ImportLogEntry> {
 	return createInfiniteList<ImportLogEntry>({
-		queryKey: () => importsKeys.list(kind()),
-		queryFn: ({ cursor, signal }) => api.listImportsPage(kind(), cursor, signal),
+		read: () => ({
+			queryKey: importsKeys.list(kind()),
+			queryFn: ({ cursor, signal }) => api.listImportsPage(kind(), cursor, signal)
+		}),
 		enabled
 	});
 }

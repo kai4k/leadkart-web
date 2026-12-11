@@ -191,6 +191,106 @@ describe('ACTION', () => {
 	});
 });
 
+describe("ACTION's operator twins against Go's platformEquivalents (implication.go)", () => {
+	it('an operator who may view a company reads its commerce policy and what its data misses (Go C5-2, Task 12)', () => {
+		expect(ACTION.companySettingsRead).toEqual([
+			'company_settings.read',
+			'platform.tenants.view',
+			'platform.tenants.manage'
+		]);
+		expect(ACTION.dataCompletenessView).toEqual([
+			'home.data_completeness.view',
+			'platform.tenants.view',
+			'platform.tenants.manage'
+		]);
+	});
+
+	it('in an operator scope the company names are subtracted and the platform twins decide', () => {
+		// a non-super operator's own grant never counts in another company; the twin is not blocked
+		for (const list of [ACTION.companySettingsRead, ACTION.dataCompletenessView]) {
+			expect(isBlockedInTenantContext(list[0]!)).toBe(true);
+			for (const twin of list.slice(1)) expect(isBlockedInTenantContext(twin), twin).toBe(false);
+		}
+	});
+
+	/** Go's `IdentityPermissions` literal: each name by its field path (`CompanySettings.Read`). */
+	function goNamesByPath(source: string): Map<string, string> {
+		const from = source.indexOf('var IdentityPermissions = struct');
+		const body = source.slice(source.indexOf('}{', from) + 2);
+		const byPath = new Map<string, string>();
+		const path: string[] = [];
+		// a group opens (`Name: type{`), a name is set (`Name: "a.b"`), a group closes (`}`)
+		for (const m of body.matchAll(/(\w+):\s*\w*\{|(\w+):\s*"([a-z_.]+)"|\}/g)) {
+			if (m[1]) path.push(m[1]);
+			else if (m[2]) byPath.set([...path, m[2]].join('.'), m[3]!);
+			else if (path.length === 0) break;
+			else path.pop();
+		}
+		return byPath;
+	}
+
+	/** Go's `platformEquivalents`: each tenant-plane name and the platform names that satisfy it. */
+	function goEquivalents(source: string, names: Map<string, string>): Map<string, string[]> {
+		const from = source.indexOf('var platformEquivalents');
+		const block = source.slice(from, source.indexOf('return m', from));
+		const name = (ref: string) => {
+			const found = names.get(ref.replace(/^p\./, ''));
+			if (!found) throw new Error(`unknown permission ${ref}`);
+			return found;
+		};
+		const refs = (list: string) =>
+			list
+				.split(',')
+				.map((r) => r.trim())
+				.filter(Boolean)
+				.map(name);
+		const out = new Map<string, string[]>();
+		for (const m of block.matchAll(/^\s*(p\.[\w.]+):\s*\{([^}]*)\}/gm))
+			out.set(name(m[1]!), refs(m[2]!));
+		for (const m of block.matchAll(
+			/range \[\]string\{([^}]*)\}\s*\{\s*m\[n\] = \[\]string\{([^}]*)\}/g
+		))
+			for (const n of refs(m[1]!)) out.set(n, refs(m[2]!));
+		return out;
+	}
+
+	it.skipIf(!existsSync(join(goDir, '.git')))(
+		"every ACTION's platform names are exactly Go's equivalents of its company names",
+		() => {
+			const read = (file: string) => {
+				const r = spawnSync('git', ['-C', goDir, 'show', `${SOURCE.commit}:${file}`], {
+					encoding: 'utf8',
+					shell: false,
+					maxBuffer: 16 * 1024 * 1024
+				});
+				expect(r.status, file).toBe(0);
+				return r.stdout;
+			};
+			const names = goNamesByPath(read(GO_FILE));
+			expect(names.get('CompanySettings.Read')).toBe('company_settings.read');
+			expect(names.get('Home.DataCompleteness.View')).toBe('home.data_completeness.view');
+			const equivalents = goEquivalents(
+				read('internal/identity/domain/permission/implication.go'),
+				names
+			);
+			expect(equivalents.get('company_settings.read')).toEqual([
+				'platform.tenants.view',
+				'platform.tenants.manage'
+			]);
+			expect(equivalents.get('identity.users.update')).toEqual(['platform.users.manage']);
+
+			for (const [action, list] of Object.entries(ACTION)) {
+				const own = list.filter((n) => !n.startsWith('platform.'));
+				const twins = list.filter((n) => n.startsWith('platform.'));
+				// a platform-only action (staff reactivation, ownership) is its own gate
+				if (own.length === 0) continue;
+				const go = [...new Set(own.flatMap((n) => equivalents.get(n) ?? []))];
+				expect([...twins].sort(), action).toEqual(go.sort());
+			}
+		}
+	);
+});
+
 describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07)', () => {
 	it('ACTION.userImport is the route gate: the company name plus the operator equivalents', () => {
 		expect(P.identityUsersImport).toBe('identity.users.import');

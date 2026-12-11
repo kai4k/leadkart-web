@@ -822,6 +822,24 @@ export function visibleViews(
 		.map(({ label, href }) => ({ label, href }));
 }
 
+/**
+ * The section nav of an app whose list views are not routes of the table (Stock's medicine lists, Payments' lists): those
+ * views for a caller who may open the app's route `app`, then its route views `routes` (the Import inbox) the caller
+ * may open. One rule for each piece: the app's entry decides the lists, each route's own entry decides itself.
+ */
+export function listViews<H extends string>(
+	app: NavRouteKey,
+	lists: ReadonlyArray<{ label: string; href: H }>,
+	routes: readonly NavRouteKey[],
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: H | ResolvedPathname }> {
+	return [
+		...(canSee(caps, NAV_ROUTES[app], inTenantContext) ? lists : []),
+		...visibleViews(routes, caps, inTenantContext)
+	];
+}
+
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */
 export function appSections(
 	app: App,

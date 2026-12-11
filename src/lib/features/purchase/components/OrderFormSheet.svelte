@@ -11,7 +11,6 @@
 		type LineColumn
 	} from '#lib/components/form/index.ts';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
-	import { MissingFieldError } from '#lib/api/errors.ts';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
@@ -79,14 +78,11 @@
 >
 	{#snippet fields(form)}
 		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
-		{@const refusal = create.error ?? edit.error}
-		{#if refusal instanceof MissingFieldError}
-			<MissingFieldNote
-				missing={refusal.missing}
-				caps={session.capabilities}
-				inTenantContext={session.inTenantContext}
-			/>
-		{/if}
+		<MissingFieldNote
+			error={create.error ?? edit.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => (form.values.supplier_id = id)}

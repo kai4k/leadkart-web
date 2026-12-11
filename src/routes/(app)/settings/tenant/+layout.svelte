@@ -2,9 +2,10 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import SettingsFrame from '#lib/layouts/SettingsFrame.svelte';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
-	import { canSee, NAV_ROUTES } from '#lib/config/nav.ts';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
 	import { Badge } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { tenantDisplayName, tenantStatus } from '#lib/features/tenant/view-models.ts';
@@ -24,7 +25,6 @@
 
 	const tenantData = $derived(data.tenant);
 	const badge = $derived(tenantStatus(tenantData.status));
-	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
 
 	const tabs = $derived([
 		{ href: resolve('/(app)/settings/tenant/profile'), label: $_('pages.tenant.tabs.profile') },
@@ -51,9 +51,6 @@
 		},
 		{ href: resolve('/(app)/settings/tenant/activity'), label: $_('pages.tenant.tabs.activity') }
 	]);
-	const canImport = $derived(
-		canSee(session.capabilities, NAV_ROUTES.companyImport, session.inTenantContext)
-	);
 	const crumbs = $derived([
 		{ label: $_('pages.crumbs.settings') },
 		{ label: $_('nav.items.tenantSettings') }
@@ -76,7 +73,7 @@
 	{/snippet}
 	{#if tenantData.missing_fields.length > 0}
 		<LazyComponent
-			load={loadGaps}
+			load={loadMissingFieldsTray}
 			props={{
 				kind: 'company',
 				gaps: tenantData.missing_fields,
@@ -85,9 +82,13 @@
 		/>
 	{/if}
 	{#snippet actions()}
-		{#if canImport}
-			<ImportAction href={resolve('/(app)/settings/import')} label="Import a workbook" />
-		{/if}
+		<ImportAction
+			route={NAV_ROUTES.companyImport}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+			href={resolve('/(app)/settings/import')}
+			label="Import a workbook"
+		/>
 	{/snippet}
 	{@render children()}
 </SettingsFrame>

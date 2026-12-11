@@ -1,7 +1,8 @@
 /**
  * One whole-workbook import, file to Done: the picked workbook read in the worker (`readBookFile`) and taken by the
  * v1 rules (`readBook`; a refused workbook, or a file that gives none, stays on Upload and says why), Review, the run
- * (`createBookRun`, every chunk through the one mutation made here), and the result workbook (written in the worker).
+ * (`createBookRun`: dry runs straight to the gateway, every commit through the one mutation made here), and the result
+ * workbook (written in the worker).
  * Made where the page is set up: the mutation reads the page's query client.
  *
  * Where it differs from the CLI (`cmd/import-workbook`): the CLI stops the whole run at the first sheet Go refuses;

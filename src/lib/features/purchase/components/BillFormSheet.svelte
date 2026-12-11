@@ -7,7 +7,7 @@
 	 * twice in a financial year.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
-	import { ApiError, MissingFieldError } from '#lib/api/errors.ts';
+	import { ApiError } from '#lib/api/errors.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import {
 		DatePicker,
@@ -105,14 +105,11 @@
 >
 	{#snippet fields(form)}
 		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
-		{@const refusal = post.error}
-		{#if refusal instanceof MissingFieldError}
-			<MissingFieldNote
-				missing={refusal.missing}
-				caps={session.capabilities}
-				inTenantContext={session.inTenantContext}
-			/>
-		{/if}
+		<MissingFieldNote
+			error={post.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => {

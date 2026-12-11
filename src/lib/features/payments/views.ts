@@ -4,7 +4,7 @@
  * leaf: the inbox page reads it without the app's own code.
  */
 import { resolve } from '$app/paths';
-import { NAV_ROUTES, canSee, visibleViews, type Caps } from '#lib/config/nav.ts';
+import { listViews, type Caps } from '#lib/config/nav.ts';
 import type { PaymentView } from './schemas';
 
 export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
@@ -27,16 +27,10 @@ export const PAYMENTS_NAV_LABEL = 'Payments views';
  * The views for a caller who may read Payments, then the Import inbox for one who may import customer accounts and
  * opening bills (never inside a company's scope: `inTenantContext`, where the guard refuses it).
  */
-export function paymentViews(
-	caps: Caps,
-	inTenantContext = false
-): Array<{ href: string; label: string }> {
-	const views = canSee(caps, NAV_ROUTES.payments, inTenantContext) ? PAYMENT_VIEWS : [];
-	return [
-		...views.map((v) => ({
-			href: resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: v.view }),
-			label: v.label
-		})),
-		...visibleViews(['paymentsImportInbox'], caps, inTenantContext)
-	];
+export function paymentViews(caps: Caps, inTenantContext = false) {
+	const lists = PAYMENT_VIEWS.map((v) => ({
+		href: resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: v.view }),
+		label: v.label
+	}));
+	return listViews('payments', lists, ['paymentsImportInbox'], caps, inTenantContext);
 }

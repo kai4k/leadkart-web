@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
 	stuck: [] as unknown[],
 	asked: [] as Array<{ status: string; filters: Record<string, unknown> }>,
 	held: [] as string[],
+	/** whether the session is an operator's in a company's scope (the scope TeamApp was opened in) */
+	inTenantContext: false,
 	imports: [] as unknown[],
 	/** whether Team reads the past imports now (the query's `enabled`, read when asked) */
 	importsEnabled: (): boolean => false
@@ -55,15 +57,22 @@ vi.mock('#lib/features/roles/index.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/auth/index.ts', async () => {
+	const { persona } = await import('../../support/go-personas.ts');
 	const { userStatus, USER_STATUS_OPTIONS } = await import('#lib/features/auth/view-models.ts');
-	const { ACTION } = await import('#lib/features/auth/permissions.ts');
+	const { ACTION, isBelowAdminTier } = await import('#lib/features/auth/permissions.ts');
 	return {
 		userStatus,
 		USER_STATUS_OPTIONS,
 		ACTION,
+		isBelowAdminTier,
 		session: {
 			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
-			capabilities: null
+			get capabilities() {
+				return persona({ grants: h.held, isPlatform: h.inTenantContext });
+			},
+			get inTenantContext() {
+				return h.inTenantContext;
+			}
 		}
 	};
 });
@@ -123,6 +132,7 @@ function open(props: { nav?: Snippet; scope?: 'own' | 'operator' } = {}, query =
 	nav.history?.restore();
 	nav.history = createFakeHistory(nav.page);
 	search = createListSearch();
+	h.inTenantContext = props.scope === 'operator';
 	component = mount(TeamApp, { target, props: { search, ...props } });
 	flushSync();
 }
@@ -224,7 +234,7 @@ describe('TeamApp', () => {
 		expect(document.body.textContent).toContain('Add member');
 	});
 
-	it('"Import team" shows only with identity.users.import, and leads to the import page of the scope', () => {
+	it('"Import team" shows only with the import page\'s permission, and leads to the import page of the scope', () => {
 		open();
 		const importLink = () =>
 			[...document.querySelectorAll('a')].find((a) => a.textContent?.trim() === 'Import team');
@@ -235,6 +245,10 @@ describe('TeamApp', () => {
 		h.held = ['identity.users.import'];
 		open();
 		expect(importLink()?.getAttribute('href')).toBe('/(app)/settings/users/import');
+		// in a company's scope the import page is the operator's: its platform permission, not the company's
+		open({ scope: 'operator' });
+		expect(importLink()).toBeUndefined();
+		h.held = ['platform.users.create'];
 		open({ scope: 'operator' });
 		expect(importLink()?.getAttribute('href')).toBe('/(app)/operator/scope/members/import');
 	});

@@ -51,9 +51,11 @@ export function inboxList(
 	enabled: () => boolean = () => true
 ): InfiniteList<InboxRowSummaryDto> {
 	return createInfiniteList<InboxRowSummaryDto>({
-		queryKey: () => inboxKeys.list(kinds(), status()),
-		queryFn: ({ cursor, signal }) =>
-			api.listInboxPage({ kinds: kinds(), status: status() }, cursor, signal),
+		read: () => ({
+			queryKey: inboxKeys.list(kinds(), status()),
+			queryFn: ({ cursor, signal }) =>
+				api.listInboxPage({ kinds: kinds(), status: status() }, cursor, signal)
+		}),
 		enabled
 	});
 }

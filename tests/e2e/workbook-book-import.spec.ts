@@ -6,6 +6,7 @@ import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
+import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
 import { fake } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 
@@ -74,11 +75,11 @@ function workbook(sheets: Record<string, unknown[][]>, version: unknown = 1) {
 }
 
 /** The four sheets, out of link order, and a reference sheet the importer ignores. */
-const FULL = () =>
+const FULL = (products: unknown[][] = PRODUCTS) =>
 	workbook({
 		'Open bills': BILLS,
 		Customers: CUSTOMERS,
-		Products: PRODUCTS,
+		Products: products,
 		Suppliers: SUPPLIERS,
 		Lists: [['Kind'], ['Manufacturer']]
 	});
@@ -187,6 +188,25 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await expect(
 			page.getByRole('link', { name: 'Open the Purchase Import inbox' })
 		).toHaveAttribute('href', '/purchase/import-inbox');
+	});
+
+	test('Review names the GST % values the company has no active rate for, before anything is sent', async ({
+		page
+	}) => {
+		// the company's active rates: 18% only
+		await openImport(page, CATALOG_LOOKUPS);
+		await upload(
+			page,
+			workbook({
+				Products: [
+					['Source key', 'Name', 'GST %'],
+					['P1', 'Paracetamol 500', '12'],
+					['P2', 'Cefixime 200', '18']
+				]
+			})
+		);
+		await expect(page.getByTestId('import-unrated-gst')).toContainText('GST 12%:');
+		expect(await bulkCalls()).toEqual([]);
 	});
 
 	test('a workbook that is not version 1 is refused, and nothing is sent', async ({ page }) => {
@@ -301,15 +321,17 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 			'LeadKart id'
 		]);
 		expect(rows[2]!.slice(0, 4)).toEqual([2, 'S1', 'Zen Labs', 'created']);
-		expect(rows[3]!.slice(0, 5)).toEqual([3, 'S2', 'Acme Pharma', 'to fix', 'name: required']);
+		expect(rows[3]!.slice(0, 5)).toEqual([3, 'S2', 'Acme Pharma', 'to fix', 'Name is required.']);
 	});
 
 	test('Review and Done fit from the floor up; at 1280 x 768 the table shows 3 sheets whole', async ({
 		page
 	}) => {
 		await page.setViewportSize(FIT_SCREENS[0]);
-		await openImport(page, ANSWERS());
-		await upload(page, FULL());
+		// the GST tray is up on Review (a 12% the company has no rate for): the table still fits beside it
+		await openImport(page, [...ANSWERS(), ...CATALOG_LOOKUPS]);
+		await upload(page, FULL(PRODUCTS.map((row, i) => [...row, i === 0 ? 'GST %' : '12'])));
+		await expect(page.getByTestId('import-unrated-gst')).toContainText('GST 12%:');
 		const check = async (step: string, target: () => ReturnType<Page['getByRole']>) => {
 			for (const screen of FIT_SCREENS) {
 				await test.step(`${step}: ${screen.name}`, async () => {

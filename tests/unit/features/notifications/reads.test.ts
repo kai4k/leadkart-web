@@ -3,10 +3,11 @@
  * keyset-paged under the same root as the writes' projection, auto-loading past a page only while it shows a row.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InfiniteListOptions } from '#lib/hooks/use-infinite-list.svelte.ts';
 
 const h = vi.hoisted(() => ({
 	queries: [] as Array<() => Record<string, unknown>>,
-	lists: [] as Array<Record<string, (...a: never[]) => unknown>>
+	lists: [] as InfiniteListOptions<unknown>[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -17,7 +18,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 }));
 vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	createInfiniteList: (o: Record<string, (...a: never[]) => unknown>) => {
+	createInfiniteList: (o: InfiniteListOptions<unknown>) => {
 		h.lists.push(o);
 		return {};
 	}
@@ -62,8 +63,8 @@ describe('inboxList', () => {
 	it('pages the list by cursor under the list key', async () => {
 		inboxList();
 		const o = h.lists[0]!;
-		expect(o.queryKey!()).toEqual(['notifications', 'list']);
-		await o.queryFn!({ cursor: 'c3', signal } as never);
+		expect(o.read().queryKey).toEqual(['notifications', 'list']);
+		await o.read().queryFn({ cursor: 'c3', signal } as never);
 		expect(gw.listNotifications).toHaveBeenCalledWith({ cursor: 'c3' }, signal);
 	});
 

@@ -302,5 +302,22 @@ describe('QueryState', () => {
 			await tick();
 			expect(document.activeElement).toBe(retryButton());
 		});
+
+		it('a retry that failed is over: a later background success does not take the focus', async () => {
+			const props = render(failed());
+			retryButton().focus();
+			retryButton().click();
+			props.query = failed({ isFetching: true });
+			flushSync();
+			props.query = failed({ isFetching: false });
+			flushSync();
+			await tick();
+			// the person leaves the page's controls; a background refetch then answers on its own
+			(document.activeElement as HTMLElement | null)?.blur();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(document.body);
+		});
 	});
 });

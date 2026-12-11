@@ -12,7 +12,9 @@
 	 *
 	 * `variant="tray"` is the spec's StatusTray: a recessed tray tinted by `tone` for a state that needs
 	 * attention (quarantine, overdue, offline). The tone is also said in a word ("Needs attention",
-	 * "At risk", "Note", "Status") next to its icon, so colour is never the only signal.
+	 * "At risk", "Note", "Status") next to its icon, so colour is never the only signal. `compact` sets a
+	 * one-sentence tray on one line (the tone word, then the sentence) with a tighter inset, for a working
+	 * screen whose table keeps the room it fits in.
 	 */
 	export const alertVariants = cva('body-sm relative w-full p-4', {
 		variants: {
@@ -63,6 +65,8 @@
 			title?: string;
 			dismissible?: boolean;
 			onDismiss?: () => void;
+			/** One line: the tone word and the sentence side by side, a tighter inset (wraps when narrow). */
+			compact?: boolean;
 			/** `note` for a static warning that is not a change the user must be told about */
 			role?: HTMLAttributes<HTMLDivElement>['role'];
 			children?: Snippet;
@@ -77,6 +81,7 @@
 		tone = 'neutral',
 		title,
 		dismissible = false,
+		compact = false,
 		onDismiss,
 		role: roleProp,
 		class: className,
@@ -112,6 +117,7 @@
 	tabindex={role === 'alert' ? -1 : undefined}
 	class={cn(
 		alertVariants({ variant, tone }),
+		compact && 'px-3 py-2',
 		'focus-visible:ring-ring outline-none focus-visible:ring-2',
 		className
 	)}
@@ -123,7 +129,7 @@
 			size="md"
 			class={cn('mt-0.5 flex-shrink-0', tray && TONE_ICON_CLASS[tone ?? 'neutral'])}
 		/>
-		<div class="flex-1">
+		<div class={cn('flex-1', compact && 'flex flex-wrap items-baseline gap-x-2')}>
 			{#if tray}
 				<p data-slot="alert-tone" class="text-foreground font-semibold">
 					{$_(TONE_WORD_KEY[tone ?? 'neutral'])}

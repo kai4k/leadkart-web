@@ -2,8 +2,9 @@
  * A whole workbook's import, as the CLI lands one (`cmd/import-workbook/run/run.go`): every sheet's dry run first, in
  * link order, in chunks of at most 500 rows and under Go's body limit (`chunkRows`), each assuming the parent keys
  * earlier sheets' dry runs passed and its own sheet's keys earlier chunks passed (`assume_keys`); then every sheet's
- * commit, in the same order, with the same chunks and import ids. Every chunk goes through one resource mutation and
- * keeps its command id until it has an answer: a retry after a lost answer resends the same request with the same id,
+ * commit, in the same order, with the same chunks and import ids. A dry run writes nothing, so it calls the gateway
+ * directly, as the per-kind checker does (`checker.svelte.ts`); every commit goes through one resource mutation. Every
+ * chunk keeps its command id until it has an answer: a retry after a lost answer resends the same request with the same id,
  * and Go replays what it already did (nothing is posted twice).
  *
  * Unlike the CLI, which stops the whole run at the first failure, a sheet that fails (Go answered the chunk with a
@@ -13,6 +14,7 @@
  * rows is not sent; it stops nothing (Go judges the keys its dependents name).
  */
 import { createResourceMutation } from '#lib/api/mutations.ts';
+import { useSessionGuard } from '#lib/api/query-client.ts';
 import { answeredBy, listsOf } from '../runner.svelte.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
@@ -179,20 +181,34 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 }
 
 /**
- * The one resource mutation every chunk of a workbook goes through, made where the page is set up (it reads the
- * page's query client): a sheet's lists are re-read after its last commit, or when Go refused a commit (the chunks
- * before it landed). The answer is per-row states, not a resource: nothing is written into the cache.
+ * How a workbook's chunks reach Go, made where the page is set up (the commit reads the page's query client). A dry run
+ * (`check`) writes nothing: the gateway, called directly, like the per-kind checker's. A commit is the one resource
+ * mutation: a sheet's lists are re-read after its last commit, or when Go refused a commit (the chunks before it
+ * landed). The answer is per-row states, not a resource: nothing is written into the cache.
  */
-export function createBookLanding(land: LandChunk) {
-	return createResourceMutation({
-		fn: ({ key, body, commandId }: Pending) => land(key, body, commandId),
-		invalidate: ({ key, body }) => (!body.dry_run && body.last_chunk ? listsOf(key) : []),
-		invalidateOnError: ({ key, body }, error) =>
-			!body.dry_run && answeredBy(error) ? listsOf(key) : [],
-		successToast: '',
-		inlineErrors: true,
-		gcTime: 0
-	});
+export function createBookLanding(
+	land: LandChunk,
+	sessionError: (error: unknown) => boolean = useSessionGuard()
+) {
+	return {
+		// a dry run is no mutation: its failure goes to the session guard here, as a commit's does in the mutation cache
+		check: (async (key, body, commandId) => {
+			try {
+				return await land(key, body, commandId);
+			} catch (error) {
+				sessionError(error);
+				throw error;
+			}
+		}) satisfies LandChunk,
+		commit: createResourceMutation({
+			fn: ({ key, body, commandId }: Pending) => land(key, body, commandId),
+			invalidate: ({ key, body }) => (body.last_chunk ? listsOf(key) : []),
+			invalidateOnError: ({ key }, error) => (answeredBy(error) ? listsOf(key) : []),
+			successToast: '',
+			inlineErrors: true,
+			gcTime: 0
+		})
+	};
 }
 
 export type BookLanding = ReturnType<typeof createBookLanding>;
@@ -241,7 +257,9 @@ export function createBookRun(
 		};
 		let answer: LandedRow[];
 		try {
-			answer = await send.mutateAsync(pending);
+			answer = dryRun
+				? await send.check(pending.key, pending.body, pending.commandId)
+				: await send.commit.mutateAsync(pending);
 		} catch (error) {
 			if (!answeredBy(error)) {
 				failure = error;

@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
 	doneCards,
+	draftGstValues,
 	inReviewFilter,
 	reviewRows,
 	rowErrorText
 } from '#lib/features/imports/view-models.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
+import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import { fakeKind, perRowKind, type KeyedRow } from './fake-kind.ts';
 
 const ID = '5d9c8a1e-2b3f-4a5b-8c6d-7e8f9a0b1c2d';
@@ -140,5 +142,36 @@ describe('Done cards', () => {
 			{ key: 'alreadyThere', label: 'Already there', value: 1 },
 			{ key: 'toFix', label: 'To fix', value: 3 }
 		]);
+	});
+});
+
+describe('draftGstValues (the GST % cells Review warns on)', () => {
+	const products = workbookImportKind('products');
+	const row = (index: number, gst: string, extra: Partial<DraftRow<WorkbookRow>> = {}) => ({
+		index,
+		source: [],
+		values: { source_key: `P${index}`, gst_percent: gst },
+		row: {},
+		verdict: { state: 'unchecked' } as RowVerdict,
+		excluded: false,
+		...extra
+	});
+
+	it("reads the column carrying Go's GST rate, of the rows still to send", () => {
+		const draft = {
+			kind: products,
+			table: undefined,
+			rows: [
+				row(0, '12'),
+				row(1, '28', { excluded: true }),
+				row(2, '5', { verdict: { state: 'created', id: ID, warnings: [] } }),
+				row(3, '18')
+			]
+		};
+		expect(draftGstValues(draft)).toEqual(['12', '18']);
+	});
+
+	it('a kind with no GST column has none', () => {
+		expect(draftGstValues(draftOf([{ state: 'ready', warnings: [] }]))).toEqual([]);
 	});
 });

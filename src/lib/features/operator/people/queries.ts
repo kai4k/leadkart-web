@@ -38,11 +38,13 @@ const peopleKeys = {
  */
 export function personsList(getQuery: () => string): InfiniteList<SearchPersonHit> {
 	return createInfiniteList<SearchPersonHit>({
-		queryKey: () => peopleKeys.search(getQuery()),
-		queryFn: async ({ signal }) => {
-			const found = await api.searchPersons(getQuery(), signal);
-			return { items: found.persons, has_more: false, partial: found.has_partial };
-		},
+		read: () => ({
+			queryKey: peopleKeys.search(getQuery()),
+			queryFn: async ({ signal }) => {
+				const found = await api.searchPersons(getQuery(), signal);
+				return { items: found.persons, has_more: false, partial: found.has_partial };
+			}
+		}),
 		// the one search rule (2 to 100 characters, as Go counts them)
 		enabled: () => searchReady(getQuery())
 	});

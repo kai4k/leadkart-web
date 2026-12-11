@@ -82,6 +82,8 @@
 		query.refetch?.();
 	}
 	$effect(() => {
+		// a retry that failed again is over: a later background success is not its answer
+		if (query.isError && !query.isFetching) retried = false;
 		if (query.isError || query.isFetching || query.isPending || !shown) return;
 		if (!retried) return;
 		retried = false;

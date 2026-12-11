@@ -165,11 +165,13 @@ function rowsList<T>(
 	getFilters: () => Filters = () => ({})
 ): InfiniteList<PurchaseRowVm> {
 	return createInfiniteList<PurchaseRowVm>({
-		queryKey: () => purchaseKeys.list(name, getFilters()),
-		queryFn: async ({ cursor, signal }) => {
-			const page = await fetchPage({ ...getFilters(), cursor }, signal);
-			return { ...page, items: page.items.map(toRow) };
-		}
+		read: () => ({
+			queryKey: purchaseKeys.list(name, getFilters()),
+			queryFn: async ({ cursor, signal }) => {
+				const page = await fetchPage({ ...getFilters(), cursor }, signal);
+				return { ...page, items: page.items.map(toRow) };
+			}
+		})
 	});
 }
 
@@ -280,16 +282,20 @@ export const supplierLedger = (
 	enabled: () => boolean = () => true
 ): InfiniteList<LedgerEntry> =>
 	createInfiniteList({
-		queryKey: () => purchaseKeys.ledger(getId()),
-		queryFn: ({ cursor, signal }) => api.listSupplierLedger(getId(), { cursor }, signal),
+		read: () => ({
+			queryKey: purchaseKeys.ledger(getId()),
+			queryFn: ({ cursor, signal }) => api.listSupplierLedger(getId(), { cursor }, signal)
+		}),
 		enabled
 	});
 
 /** The stock movements of a packing material, newest first. */
 export const materialMovements = (getId: () => string): InfiniteList<MaterialMovement> =>
 	createInfiniteList({
-		queryKey: () => purchaseKeys.movements(getId()),
-		queryFn: ({ cursor, signal }) => api.listMaterialMovements(getId(), { cursor }, signal)
+		read: () => ({
+			queryKey: purchaseKeys.movements(getId()),
+			queryFn: ({ cursor, signal }) => api.listMaterialMovements(getId(), { cursor }, signal)
+		})
 	});
 
 export const ageingQuery = (enabled: () => boolean = () => true) =>

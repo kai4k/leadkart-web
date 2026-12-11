@@ -62,12 +62,17 @@
 	} from '#lib/components/ui/index.ts';
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { P } from '#lib/features/auth/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
+	import { catalogueCaps } from './catalogue-caps.ts';
 
 	let search = $state('');
 	let status = $state<string | null>('open');
 	let page = $state(2);
 	let pillValue = $state('pending');
+	// a viewer who may import suppliers and the team, so ImportAction shows (it guards itself)
+	const importerCaps = catalogueCaps([P.purchaseSuppliersImport, P.identityUsersImport]);
 	// a row of views too long for its box: the scroll cue
 	const cueDemo = createOverflowScroll();
 	const cueRowId = $props.id();
@@ -444,8 +449,19 @@
 		"An app's way into its import page, beside its primary action: Import, or what the app brings in."
 	)}
 	<div class="flex flex-wrap gap-2">
-		<ImportAction href={resolve('/(app)/purchase/import/suppliers')} />
-		<ImportAction label="Import team" href={resolve('/(app)/settings/users/import')} />
+		<ImportAction
+			route={NAV_ROUTES.purchaseImport}
+			caps={importerCaps}
+			inTenantContext={false}
+			href={resolve('/(app)/purchase/import/suppliers')}
+		/>
+		<ImportAction
+			route={NAV_ROUTES.teamImport}
+			caps={importerCaps}
+			inTenantContext={false}
+			label="Import team"
+			href={resolve('/(app)/settings/users/import')}
+		/>
 	</div>
 
 	{@render row(

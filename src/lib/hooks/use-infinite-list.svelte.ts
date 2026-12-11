@@ -26,21 +26,13 @@ import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
 export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
 
-/**
- * The read, as one piece (a feature's `xRead(params)`: the key and page read its first screen seeds, recomputed when
- * the params change) or as its two parts. `cursor` is the pageParam threaded by TanStack; a first page may carry
- * `meta`; `client` is the query's own client (a read shared through the cache).
- */
-type InfiniteListRead<T, M> =
-	| { read: () => SeedListRead<T, M>; queryKey?: never; queryFn?: never }
-	| {
-			read?: never;
-			/** Reactive query key — recomputed on every read for proper invalidation. */
-			queryKey: () => readonly unknown[];
-			queryFn: SeedListRead<T, M>['queryFn'];
-	  };
-
-export type InfiniteListOptions<T, M = unknown> = InfiniteListRead<T, M> & {
+export interface InfiniteListOptions<T, M = unknown> {
+	/**
+	 * The read, as one piece: the key and the page read (a feature's `xRead(params)`, the one its first screen seeds),
+	 * recomputed on every read so a change of params is a new key. `cursor` is the pageParam threaded by TanStack; a
+	 * first page may carry `meta`; `client` is the query's own client (a read shared through the cache).
+	 */
+	read: () => SeedListRead<T, M>;
 	/** Gate the query on a reactive predicate. Defaults to `() => true`. */
 	enabled?: () => boolean;
 	/**
@@ -55,7 +47,7 @@ export type InfiniteListOptions<T, M = unknown> = InfiniteListRead<T, M> & {
 	 * (check-no-px), so the next page is requested that far before the user reaches the sentinel.
 	 */
 	rootMargin?: string;
-};
+}
 
 /**
  * Internal type alias for the TanStack handle. Exposed via the returned
@@ -104,11 +96,8 @@ export function createInfiniteList<T, M = unknown>(
 	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
-	const readOf = (): SeedListRead<T, M> =>
-		options.read ? options.read() : { queryKey: options.queryKey(), queryFn: options.queryFn };
-
 	const query = createInfiniteQuery(() => {
-		const read = readOf();
+		const read = options.read();
 		return {
 			queryKey: read.queryKey,
 			queryFn: ({ pageParam, signal, client }) =>

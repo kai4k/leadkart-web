@@ -23,7 +23,7 @@
 		ROW_STATES,
 		childLabel,
 		kindKey,
-		reasonLine,
+		reasonText,
 		recordName,
 		rowFacts,
 		rowState
@@ -91,7 +91,7 @@
 				<Alert variant="tray" tone="warning" title="Why it was not imported">
 					<ul class="m-0 flex list-disc flex-col gap-1 ps-4" data-testid="import-row-reasons">
 						{#each row.reasons as reason, i (i)}
-							<li>{reasonLine(reason, row.kind)}</li>
+							<li>{reasonText(reason, row.kind)}</li>
 						{/each}
 					</ul>
 				</Alert>

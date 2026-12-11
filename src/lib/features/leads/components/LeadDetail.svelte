@@ -7,6 +7,7 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
@@ -54,10 +55,6 @@
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 	const uid = $props.id();
-
-	// what an import left out: the shared tray, fetched only for a lead with a gap (Leads is a key route; the tray and
-	// its words are not on its critical path)
-	const loadGaps = () => import('#lib/components/feedback/MissingFieldsTray.svelte');
 
 	const detail = leadDetailQuery(() => id);
 	const owner = memberNamesQuery(() =>
@@ -227,9 +224,11 @@
 			</div>
 
 			{#if lead.missing_fields.length > 0}
-				<!-- a prospect's gaps are a note: they need attention once it is a customer that is quoted and billed -->
+				<!-- what an import left out, fetched only for a lead with a gap (Leads is a key route: the tray is off its
+					critical path). A prospect's gaps are a note: they need attention once it is a customer that is quoted and
+					billed -->
 				<LazyComponent
-					load={loadGaps}
+					load={loadMissingFieldsTray}
 					props={{ kind: 'customer', gaps: lead.missing_fields, quiet: lead.stage !== 'converted' }}
 				/>
 			{/if}

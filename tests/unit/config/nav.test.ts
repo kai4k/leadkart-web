@@ -15,6 +15,7 @@ import {
 	routeForPath,
 	visibleNav,
 	visibleViews,
+	listViews,
 	type NavRoute
 } from '#lib/config/nav.ts';
 import type { Capabilities } from '#lib/features/auth/capabilities.ts';
@@ -499,5 +500,24 @@ describe('the Import inbox of each app (workbook importer)', () => {
 			{ label: 'Import inbox', href: '/inventory/import-inbox' }
 		]);
 		expect(visibleViews(keys, persona({ grants: [P.inventoryCatalogRead] }))).toEqual([]);
+	});
+
+	it("listViews: the app's own list views for a caller who may open it, then its route views", () => {
+		const lists = [{ label: 'Medicines', href: '/inventory/medicines' }];
+		const views = (...grants: string[]) =>
+			listViews('inventory', lists, ['stockImportInbox'], persona({ grants }));
+		expect(views(P.inventoryCatalogRead, P.inventoryCatalogImport)).toEqual([
+			...lists,
+			{ label: 'Import inbox', href: '/inventory/import-inbox' }
+		]);
+		expect(views(P.inventoryCatalogRead)).toEqual(lists);
+		expect(views(P.inventoryCatalogImport)).toEqual([
+			{ label: 'Import inbox', href: '/inventory/import-inbox' }
+		]);
+		expect(views()).toEqual([]);
+		// in a company's scope a super user reads the lists, and the inbox is refused (an operator imports by impersonation)
+		const superUser = persona({ isPlatform: true, isSuperUser: true });
+		expect(listViews('inventory', lists, ['stockImportInbox'], superUser)).toHaveLength(2);
+		expect(listViews('inventory', lists, ['stockImportInbox'], superUser, true)).toEqual(lists);
 	});
 });

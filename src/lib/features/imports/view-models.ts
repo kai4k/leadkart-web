@@ -15,6 +15,8 @@ import type {
 	ValueMaps,
 	ValueSet
 } from './types.ts';
+import { GST_FIELD } from './gst-rates.ts';
+import { fieldLabel, reasonCopy } from './reasons.ts';
 import { isLanded } from './rows.ts';
 import { valueKey, type SourceValue } from './values.ts';
 
@@ -24,20 +26,6 @@ export interface DraftView<Row> {
 	readonly table: SourceTable | undefined;
 	readonly rows: readonly DraftRow<Row>[];
 }
-
-/** Copy for the codes every kind shares (the bulk contract's, ADR 0080 and 0081); the field's label leads it. */
-const SHARED_COPY: Record<string, (label: string) => string> = {
-	required: (label) => `${label} is required.`,
-	invalid: (label) => `${label} is not valid.`,
-	too_long: (label) => `${label} is too long.`,
-	invalid_characters: (label) => `${label} holds a character that cannot be saved.`,
-	duplicate_in_import: (label) => `${label} appears more than once in the file.`,
-	duplicate_in_workbook: () => 'This source key is on an earlier row: the first row is imported.',
-	clashes_with: (label) => `${label} is already used by another record.`,
-	waiting_for: (label) => `${label} names a record that is not imported yet.`,
-	parent_dismissed: (label) => `${label} names a record that was dismissed from the Import inbox.`,
-	not_whole: (label) => `${label} must be a whole number.`
-};
 
 /** What Go did with an optional value it could not keep (a per-row kind's notes): the value is left empty. */
 const NOTE_COPY: Record<string, (label: string, original?: string) => string> = {
@@ -56,30 +44,22 @@ const NOTE_COPY: Record<string, (label: string, original?: string) => string> = 
 	negative_stock_zeroed: () => 'Opening stock was below zero and is set to 0.',
 	expired_no_stock: () => 'The batch has expired: its opening stock is set to 0.'
 };
-const UNKNOWN_CODE_COPY = 'This row cannot be imported.';
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';
 const NOTE_FALLBACK_COPY = 'A value could not be kept and is left empty.';
 
-/**
- * A field as the person knows it: its column, the name a per-row kind gives Go's own (`expiry_date`: Expiry), or the
- * column that carries it under another name (`cellOf`).
- */
-function labelOf<Row>(kind: ImportKind<Row>, field: string): string {
-	const column = (key: string | undefined) => kind.fields.find((f) => f.key === key)?.label;
-	return (
-		column(field) ??
-		kind.perRow?.labels[field] ??
-		column(kind.perRow?.cellOf[field]) ??
-		'This value'
+/** A field as the person knows it (`fieldLabel`): its column, or the name a per-row kind gives Go's own. */
+const labelOf = <Row>(kind: ImportKind<Row>, field: string): string =>
+	fieldLabel(
+		{ fields: kind.fields, labels: kind.perRow?.labels, cellOf: kind.perRow?.cellOf },
+		field
 	);
-}
 
 /** One error code of `field` as a sentence: the kind's own copy, the shared copy, or a generic line. */
 function errorCopy<Row>(kind: ImportKind<Row>, field: string, code: string): string {
 	const own = kind.errorCopy[code];
 	if (own) return own;
-	return SHARED_COPY[code]?.(labelOf(kind, field)) ?? UNKNOWN_CODE_COPY;
+	return reasonCopy(code, labelOf(kind, field));
 }
 
 /** The column a field of Go's marks: its own, or the one a per-row kind carries it in (`cellOf`); none: no column. */
@@ -259,6 +239,20 @@ export const tags = {
 			.filter(Boolean),
 	text: (list: readonly string[]): string => list.join(', ')
 };
+
+/**
+ * The GST % cells of the rows still to send (not left out, not landed), for Review's warning on rates the company has
+ * not (`gst-rates.ts`): the filled cells of the column a per-row kind carries Go's GST rate in; none for a kind
+ * without one.
+ */
+export function draftGstValues<Row>(draft: DraftView<Row>): string[] {
+	const member = draft.kind.perRow?.cellOf[GST_FIELD];
+	if (member === undefined) return [];
+	return draft.rows
+		.filter((row) => !row.excluded && !isLanded(row.verdict))
+		.map((row) => (row.values[member] ?? '').trim())
+		.filter(Boolean);
+}
 
 /** "1 row", "2,400 rows". */
 function rowsText(n: number): string {

@@ -37,8 +37,10 @@ export function unreadCountQuery(getEnabled: () => boolean) {
 export function inboxList(): InfiniteList<NotificationDto> {
 	// Go's list leaves dismissed notices out by default (INB-C1), so every row of a page is one to show
 	return createInfiniteList<NotificationDto>({
-		queryKey: () => notificationKeys.list(),
-		queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal)
+		read: () => ({
+			queryKey: notificationKeys.list(),
+			queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal)
+		})
 	});
 }
 
