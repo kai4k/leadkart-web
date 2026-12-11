@@ -10,6 +10,8 @@
  * without re-entering the proxy. It also auto-injects the operator
  * scope (X-Tenant-Id, and the operator's X-Tenant-Scope-Reason) when
  * present so settings/tenant routes work correctly inside /operator/scope/*.
+ * While an impersonation session is held it sends the session's scoped token
+ * for the routes `bearerFor` names, never beside X-Tenant-Id (impersonation.ts).
  *
  * Per CLAUDE.md rule 6 + the BFF cookie-auth ADR.
  */
@@ -22,7 +24,13 @@ import {
 import { isAuthExpired, refreshSession } from './auth-refresh.ts';
 import { config } from './config.ts';
 import { currentClientAddress, FORWARDED_FOR_HEADER } from './client-address.ts';
-import { ACCESS_COOKIE, REFRESH_COOKIE, sessionRenewalPending } from './cookies.ts';
+import {
+	ACCESS_COOKIE,
+	clearImpersonation,
+	REFRESH_COOKIE,
+	sessionRenewalPending
+} from './cookies.ts';
+import { bearerFor, readImpersonation } from './impersonation.ts';
 import { upstreamTimeout } from './proxy.ts';
 import { clearOperatorScope, readOperatorScope } from './scope.ts';
 
@@ -34,6 +42,9 @@ import { clearOperatorScope, readOperatorScope } from './scope.ts';
  * forwarding headers, a command id, anything not yet invented) can never reach Go through a caller.
  */
 const CALLER_HEADERS: ReadonlySet<string> = new Set(['content-type', 'accept']);
+
+/** A read: replayed as the operator when Go refused the scoped token of an ended impersonation session. */
+const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 
 export interface GoRequestInit extends Omit<RequestInit, 'headers' | 'body'> {
 	headers?: Record<string, string>;
@@ -86,12 +97,15 @@ export async function goFetch(
 		clearOperatorScope(cookies);
 		throw redirect(303, '/operator/tenants');
 	}
+	// The scope headers go only with the operator's own token: the scoped token of a held impersonation session
+	// already names its company (and the two cookies are exclusive anyway).
+	const tenantHeaders: Record<string, string> = {};
 	if (scope.state === 'valid') {
-		headers['x-tenant-id'] = scope.scope.id;
+		tenantHeaders['x-tenant-id'] = scope.scope.id;
 		// ADR 0076 P3: why the operator is in this company. From the signed cookie only (a caller's own
 		// header was dropped by the allowlist above), checked printable ASCII when it was signed and read.
 		// None for the operator's own company: Go asks no reason there, so no header is sent.
-		if (scope.reason !== null) headers['x-tenant-scope-reason'] = scope.reason;
+		if (scope.reason !== null) tenantHeaders['x-tenant-scope-reason'] = scope.reason;
 	}
 
 	if (init.body && !headers['content-type']) {
@@ -100,7 +114,7 @@ export async function goFetch(
 
 	// Redirects are never followed (a 3xx reaches the caller as a non-2xx) and
 	// the timeout bounds time-to-first-byte only.
-	const send = async (token: string | undefined): Promise<Response> => {
+	const send = async (token: string | undefined, asCompany = false): Promise<Response> => {
 		const timeout = upstreamTimeout(init.signal ?? undefined, config.UPSTREAM_TIMEOUT_MS);
 		try {
 			// An explicit set of fields, never `...init`: nothing a caller adds to the init reaches fetch.
@@ -109,13 +123,29 @@ export async function goFetch(
 				body: init.body,
 				redirect: 'manual',
 				signal: timeout.signal,
-				headers: token ? { ...headers, authorization: `Bearer ${token}` } : headers
+				headers: {
+					...headers,
+					...(asCompany ? {} : tenantHeaders),
+					...(token ? { authorization: `Bearer ${token}` } : {})
+				}
 			});
 		} finally {
 			// Headers in (or the call failed): stop the clock either way.
 			timeout.headersReceived();
 		}
 	};
+
+	// A held impersonation session acts as the company on the routes bearerFor names. Go refuses its token once the
+	// session ended or expired (401 stale_token): the token goes and is never refreshed (Go mints no refresh token
+	// for it). A read is then replayed once as the operator below; a write is answered as Go answered it.
+	const held = access ? readImpersonation(cookies) : null;
+	if (held !== null && bearerFor(init.method ?? 'GET', path) === 'impersonation') {
+		const asCompany = await send(held.token, true);
+		if (!isAuthExpired(asCompany)) return asCompany;
+		clearImpersonation(cookies);
+		if (!SAFE_METHODS.has(init.method ?? 'GET')) return asCompany;
+		await asCompany.body?.cancel();
+	}
 
 	const resp = await send(access);
 	if (!access || !isAuthExpired(resp)) return resp;

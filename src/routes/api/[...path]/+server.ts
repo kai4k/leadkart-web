@@ -22,6 +22,14 @@
  *      (x-lk-scope-context); a mismatch with the cookie, or none, is a 409
  *      scope_changed BEFORE Go is called, so a tab never writes into (or reads
  *      from) a tenant it is not showing.
+ *   9. Impersonation (ADR 0045, BFF_API_CHANGES 3): the create answer's scoped token
+ *      is held in the lk_imp cookie (the operator scope cookie goes: the two are
+ *      exclusive) and the answer carries the new context fingerprint; while it is
+ *      held, the routes bearerFor names go out with it and never with X-Tenant-Id;
+ *      a successful DELETE of the held session drops it and answers the new
+ *      fingerprint; a Go 401 to it (stale_token) drops it, is never refreshed or
+ *      replayed, and answers 409 scope_changed: the page showed the session, and no
+ *      call of that page may go out as the operator instead.
  *
  * The browser never reads a JWT, never knows the active tenant UUID,
  * never sees a slug in a URL path it didn't choose to type. The proxy
@@ -32,7 +40,12 @@
 
 import type { RequestEvent } from './$types';
 import { config } from '#lib/server/config.ts';
-import { ACCESS_COOKIE, sessionEnded, sessionRenewalPending } from '#lib/server/cookies.ts';
+import {
+	ACCESS_COOKIE,
+	clearImpersonation,
+	sessionEnded,
+	sessionRenewalPending
+} from '#lib/server/cookies.ts';
 import { isAuthExpired, refreshSession } from '#lib/server/auth-refresh.ts';
 import { SESSION_EXPIRED_CODE, SESSION_RENEWAL_FAILED_MESSAGE } from '#lib/api/errors.ts';
 import {
@@ -41,7 +54,13 @@ import {
 	SCOPE_EXPIRED_MESSAGE,
 	SESSION_RENEWED_HEADER
 } from '#lib/api/scope-header.ts';
-import { readOperatorScope } from '#lib/server/scope.ts';
+import { clearOperatorScope, readOperatorScope, scopeFingerprint } from '#lib/server/scope.ts';
+import {
+	bearerFor,
+	endsHeldSession,
+	holdImpersonation,
+	readImpersonation
+} from '#lib/server/impersonation.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
@@ -116,8 +135,12 @@ async function proxy(
 			return jsonError(503, 'refresh_unavailable', SESSION_RENEWAL_FAILED_MESSAGE);
 		return jsonError(401, SESSION_EXPIRED_CODE, 'Your session has expired');
 	}
+	// The Bearer is the BFF's choice alone, from its cookies and the route: the held impersonation session's scoped
+	// token for the routes bearerFor names, else the operator's own. Nothing the browser sends takes part.
+	const held = readImpersonation(cookies);
+	const asCompany = held !== null && bearerFor(request.method, path) === 'impersonation';
 	const upstreamHeaders = new Headers({ accept: 'application/json' });
-	upstreamHeaders.set('authorization', `Bearer ${access}`);
+	upstreamHeaders.set('authorization', `Bearer ${asCompany ? held.token : access}`);
 	const contentType = request.headers.get('content-type');
 	if (contentType) upstreamHeaders.set('content-type', contentType);
 
@@ -135,7 +158,8 @@ async function proxy(
 	if (!pageShowsCurrentContext(request.headers, scope, cookies)) {
 		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
 	}
-	if (scope.state === 'valid') {
+	// Never beside the scoped token: the session already names its company (the two cookies are exclusive anyway).
+	if (scope.state === 'valid' && !asCompany) {
 		upstreamHeaders.set('x-tenant-id', scope.scope.id);
 		// ADR 0076 P3: Go refuses a foreign X-Tenant-Id without the operator's reason and records it
 		// with the request. Same source as the tenant: the signed cookie, never the browser; the value
@@ -180,6 +204,14 @@ async function proxy(
 	}
 
 	if (isAuthExpired(upstream)) {
+		if (asCompany) {
+			// The scoped token is refused (Go: stale_token once the session ended or expired): drop it, and never
+			// refresh it (Go mints no refresh token for a session). The page showed the session, so the call is not
+			// replayed as the operator: 409 scope_changed resets the tab, which reloads as the operator.
+			clearImpersonation(cookies);
+			await upstream.body?.cancel();
+			return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
+		}
 		if (attempt === 1) {
 			const refreshed = await refreshSession(cookies);
 			if (refreshed.ok) {
@@ -211,12 +243,38 @@ async function proxy(
 		}
 		return new Response(null, { status: upstream.status, headers });
 	}
+	if (upstream.ok && endsHeldSession(request.method, path, held)) {
+		// The held session ended: the token goes, and the answer is the fingerprint of the context the cookies name
+		// now (the tab follows its own change in place, like an operator scope exit).
+		await upstream.body?.cancel();
+		clearImpersonation(cookies);
+		return Response.json(
+			{ scope_context: scopeFingerprint(readOperatorScope(cookies), cookies) },
+			{ status: 200, headers }
+		);
+	}
 	if (NULL_BODY_STATUSES.has(upstream.status)) {
 		return new Response(null, { status: upstream.status, headers });
 	}
 	if (upstream.ok && scrubsTokens(request.method, path)) {
 		const data: unknown = await upstream.json().catch(() => null);
-		return Response.json(stripTokenFields(data), { status: upstream.status, headers });
+		// A session opened: hold its scoped token. An answer that cannot be held (no token of this session for this
+		// operator, no usable expiry) is a bad gateway: nothing is held and nothing of it reaches the browser.
+		if (holdImpersonation(cookies, data) === null) {
+			console.warn('[bff-proxy] 502 impersonation answer not held', request.method, `/${path}`);
+			return jsonError(
+				502,
+				'upstream_invalid',
+				'Go API answered the session in a way the BFF cannot hold'
+			);
+		}
+		// Exclusive with the operator scope; the answer names the new context (the session, no scope).
+		clearOperatorScope(cookies);
+		const answer = {
+			...(stripTokenFields(data) as Record<string, unknown>),
+			scope_context: scopeFingerprint(readOperatorScope(cookies), cookies)
+		};
+		return Response.json(answer, { status: upstream.status, headers });
 	}
 	// Streamed straight through: no buffering of large exports.
 	return new Response(upstream.body, { status: upstream.status, headers });

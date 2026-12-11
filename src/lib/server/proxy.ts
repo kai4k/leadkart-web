@@ -79,7 +79,7 @@ export function scrubsTokens(method: string, path: string): boolean {
 	return method === 'POST' && path === 'v1/platform/impersonation/sessions';
 }
 
-const TOKEN_FIELDS = new Set(['access_token', 'refresh_token', 'token', 'id_token']);
+const TOKEN_FIELDS = new Set(['access_token', 'refresh_token', 'token', 'id_token', 'token_type']);
 export function stripTokenFields(body: unknown): unknown {
 	if (body === null || typeof body !== 'object' || Array.isArray(body)) return body;
 	return Object.fromEntries(Object.entries(body).filter(([key]) => !TOKEN_FIELDS.has(key)));

@@ -190,12 +190,22 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"The one browser header forwarded: a bulk import chunk's X-Command-Id (POST, a path ending /bulk, a UUID only); pure, no I/O.",
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
+		'src/lib/server/cookies.ts#clearImpersonation':
+			'Drops the held impersonation token: its session ended (DELETE answered) or Go refused it (401 stale_token).',
 		'src/lib/server/cookies.ts#sessionEnded': 'Session check before CSRF.',
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A pending renewal is a 503, not a sign-out.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
 		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
 		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/impersonation.ts#bearerFor':
+			'The one route table: which token a call carries while a session is held (pure, no I/O).',
+		'src/lib/server/impersonation.ts#endsHeldSession':
+			'Is this the DELETE of the held session (pure, no I/O).',
+		'src/lib/server/impersonation.ts#holdImpersonation':
+			"Writes the create answer's scoped token into lk_imp (httpOnly, SameSite=Strict, Path=/, the session's lifetime).",
+		'src/lib/server/impersonation.ts#readImpersonation':
+			'The held session, bound to the signed-in operator (cookie read only).',
 		'src/lib/server/proxy.ts#buildUpstreamUrl': 'The only way a request path becomes a Go URL.',
 		'src/lib/server/proxy.ts#isTokenEndpoint': 'Token endpoints are never proxied.',
 		'src/lib/server/proxy.ts#pickResponseHeaders': 'Allowlist of response headers.',
@@ -204,8 +214,12 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/proxy.ts#upstreamStatus': 'Maps an upstream failure to a status.',
 		'src/lib/server/proxy.ts#upstreamTimeout': 'Upstream deadline.',
 		'src/lib/server/scope-context.ts#pageShowsCurrentContext': 'The context fingerprint check.',
+		'src/lib/server/scope.ts#clearOperatorScope':
+			'A session that opens ends the operator scope (the two are exclusive).',
 		'src/lib/server/scope.ts#readOperatorScope':
-			'The X-Tenant-Id source (the BFF is its only writer).'
+			'The X-Tenant-Id source (the BFF is its only writer).',
+		'src/lib/server/scope.ts#scopeFingerprint':
+			'The new context fingerprint the impersonation start and end answer carry.'
 	},
 	'api/operator/scope/+server.ts': {
 		'src/lib/server/go.ts#goFetch':
@@ -213,6 +227,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/capabilities.ts#loadCapabilities':
 			'The permission check for entering a context.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session.',
+		'src/lib/server/cookies.ts#clearImpersonation':
+			'Entering a context ends a held impersonation token first (the two are exclusive).',
 		'src/lib/server/cookies.ts#sessionEnded': 'Session check before CSRF.',
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A pending renewal is a 503, not a sign-out.',
@@ -359,7 +375,19 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// The comment above setClientAddress no longer lists x-command-id among the headers never copied. No new Go call,
 	// cookie or local import; the one new import is #lib/server/command-id.ts. Re-read in full; hash computed from the
 	// file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': 'bf8b94d1cf4892ee8d492371',
+	// Impersonation token review (2026-12-11, owner-approved, ADR 0045, BFF_API_CHANGES 3 rows 35/58/66): the Bearer
+	// is now chosen per route while a session is held (bearerFor: the held lk_imp token for the tenant plane and the
+	// two open platform reads, the access cookie otherwise), and X-Tenant-Id / X-Tenant-Scope-Reason are never set
+	// beside the scoped token. Cookies: reads lk_imp (readImpersonation, bound to the access cookie's person); writes
+	// lk_imp only from a 2xx POST /v1/platform/impersonation/sessions answer (holdImpersonation: httpOnly,
+	// SameSite=Strict, Path=/, Secure + __Host- in prod, maxAge = the session's expiry) and then deletes lk_op_tenant
+	// (clearOperatorScope); deletes lk_imp on a 2xx DELETE of the held session and on a Go 401 + WWW-Authenticate to
+	// the scoped token (never refreshed or replayed: 409 scope_changed). Answers: the create body is still scrubbed
+	// (token_type now too) and carries scope_context; the held session's DELETE answers 200 {scope_context}; a create
+	// answer that cannot be held is 502 upstream_invalid with a fixed log line (method and path only, no token). Go
+	// call unchanged (the one fetch, one replay after the operator's own refresh); no new local import. Re-read in
+	// full after prettier; hash computed from the file (sha256, CRLF normalised).
+	'api/[...path]/+server.ts': 'ac5c430b96381879c94a9d69',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,
@@ -370,7 +398,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// still logs "tenant lookup shape mismatch" with the paths; any other refusal (the token and the
 	// context disagree) logs its own fixed line with no fields and no error message. Same 502, nothing
 	// signed; no new import, call or cookie; the reason is still never logged. Re-read in full.
-	'api/operator/scope/+server.ts': '22d6156c6cc702d7901cd3e3'
+	// Impersonation token review (2026-12-11, owner-approved): POST now deletes lk_imp (clearImpersonation) after the
+	// session and CSRF checks and before the capabilities read, so the permission check reads the operator and the
+	// two contexts stay exclusive. Go calls unchanged (capabilities + the one unscoped slug lookup); DELETE unchanged;
+	// no new local import; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
+	'api/operator/scope/+server.ts': '1e1ec0f7585ca2d2ec142871'
 };
 
 /**

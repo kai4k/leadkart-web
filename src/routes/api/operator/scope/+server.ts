@@ -14,6 +14,10 @@
  *                                            the caller's own. The caller's own company (its id,
  *                                            from capabilities, equals the resolved id) needs none
  *                                            and keeps none: Go asks no reason there.
+ *                                          Entering ends a held impersonation session's token
+ *                                            first (lk_imp): the two contexts are exclusive, and
+ *                                            the permission check must read the operator, not
+ *                                            the company the session acts as.
  *   DELETE /api/operator/scope             → clear cookie. Returns 200 `{ scope_context }` (the
  *                                            fingerprint of "no context"). Needs the page's context
  *                                            fingerprint like every proxied call (409 scope_changed).
@@ -54,7 +58,12 @@ import {
 } from '#lib/server/scope.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
-import { ACCESS_COOKIE, sessionEnded, sessionRenewalPending } from '#lib/server/cookies.ts';
+import {
+	ACCESS_COOKIE,
+	clearImpersonation,
+	sessionEnded,
+	sessionRenewalPending
+} from '#lib/server/cookies.ts';
 import { loadCapabilities } from '#lib/server/capabilities.ts';
 import { goFetch } from '#lib/server/go.ts';
 import { meetsAccess, NAV_ROUTES } from '#lib/config/nav.ts';
@@ -97,6 +106,11 @@ export async function POST(event: RequestEvent): Promise<Response> {
 	if (csrfFail) return csrfFail;
 
 	if (!event.cookies.get(ACCESS_COOKIE())) return sessionExpired();
+
+	// Exclusive with impersonation: a held session's token goes before anything is read, so the capabilities below
+	// are the operator's (under the scoped token they would be the impersonated company's). The entry is the
+	// operator's latest choice, like an entry over another tab's context; the session itself ends at Go by its expiry.
+	clearImpersonation(event.cookies);
 
 	let capabilities;
 	try {

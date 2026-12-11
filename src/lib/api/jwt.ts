@@ -131,3 +131,32 @@ function optionalStringArray(obj: Record<string, unknown>, key: string): string[
 	if (!Array.isArray(v)) return undefined;
 	return v.every((s) => typeof s === 'string') ? (v as string[]) : undefined;
 }
+
+/** The RFC 8693 actor of an impersonation token (Go `jwt.ActClaim`): the operator and the session it belongs to. */
+export interface JwtActor {
+	/** The operator's person id (`act.sub`). */
+	subject: string;
+	/** The impersonation session the token belongs to (`act.session_id`). */
+	sessionId: string;
+}
+
+/**
+ * The `act` claim of a token, or null when it has none (every token but an impersonation session's) or the token is
+ * malformed. Does NOT verify the signature: Go verifies every token it is sent; the BFF only decides which one to send.
+ */
+export function decodeJwtActor(token: string): JwtActor | null {
+	const segments = token.split('.');
+	if (segments.length !== 3) return null;
+	let payload: unknown;
+	try {
+		payload = JSON.parse(base64UrlDecode(segments[1]));
+	} catch {
+		return null;
+	}
+	if (typeof payload !== 'object' || payload === null) return null;
+	const act = (payload as Record<string, unknown>).act;
+	if (typeof act !== 'object' || act === null) return null;
+	const subject = stringField(act as Record<string, unknown>, 'sub');
+	const sessionId = stringField(act as Record<string, unknown>, 'session_id');
+	return subject && sessionId ? { subject, sessionId } : null;
+}

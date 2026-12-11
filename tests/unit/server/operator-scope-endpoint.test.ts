@@ -7,6 +7,7 @@ const loadCapabilities = vi.hoisted(() => vi.fn());
 const goFetch = vi.hoisted(() => vi.fn());
 const setOperatorScope = vi.hoisted(() => vi.fn());
 const assertCsrf = vi.hoisted(() => vi.fn((): Response | null => null));
+const clearImpersonation = vi.hoisted(() => vi.fn());
 
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
 vi.mock('#lib/server/go.ts', () => ({ goFetch }));
@@ -14,7 +15,8 @@ vi.mock('#lib/server/csrf.ts', () => ({ assertCsrf }));
 vi.mock('#lib/server/cookies.ts', () => ({
 	ACCESS_COOKIE: () => 'lk_access',
 	// no refresh cookie in this suite: the session is over exactly when the access cookie is gone
-	sessionEnded: (c: { get(n: string): string | undefined }) => !c.get('lk_access')
+	sessionEnded: (c: { get(n: string): string | undefined }) => !c.get('lk_access'),
+	clearImpersonation
 }));
 vi.mock('#lib/server/scope.ts', async (importOriginal) => ({
 	// the real comparison: "own" must be decided exactly as the cookie code decides it
@@ -69,6 +71,25 @@ const json = async (r: Response) => ({ status: r.status, body: (await r.json()) 
 beforeEach(() => vi.clearAllMocks());
 
 describe('POST /api/operator/scope', () => {
+	// The two contexts are exclusive: an entry ends a held impersonation session first, so the permission check and the
+	// lookup read the OPERATOR (a held session's token would answer as the company, which may not enter a scope).
+	it('ends a held impersonation session before it reads the capabilities', async () => {
+		loadCapabilities.mockImplementation(() => {
+			expect(clearImpersonation).toHaveBeenCalledTimes(1);
+			return Promise.resolve(PLATFORM);
+		});
+		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
+		expect((await post()).status).toBe(200);
+		expect(setOperatorScope).toHaveBeenCalledTimes(1);
+	});
+
+	it('an ended session or a failed CSRF check ends nothing', async () => {
+		await post({ access: false });
+		assertCsrf.mockReturnValueOnce(new Response(null, { status: 403 }));
+		await post();
+		expect(clearImpersonation).not.toHaveBeenCalled();
+	});
+
 	it('answers 401 session_expired without an access cookie', async () => {
 		expect(await json(await post({ access: false }))).toEqual({
 			status: 401,
