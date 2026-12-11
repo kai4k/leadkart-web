@@ -25,14 +25,20 @@ const UNREADABLE = 'The service answered in a way this app cannot read. Please t
  * callers must not bounce the user to /signin.
  *
  * `requireAuth: false` so a failed refresh yields `null` instead of a redirect;
- * `scoped: false` because capabilities describe the caller, never the scoped tenant.
+ * `scoped: false` because capabilities describe the caller, never the scoped tenant. While an impersonation session is
+ * held the caller is the company the session acts as (the scoped token), unless `asOperator`: the operator's own,
+ * for the BFF's checks about the OPERATOR (the scope entry).
  */
-export async function loadCapabilities(cookies: Cookies): Promise<Capabilities | null> {
+export async function loadCapabilities(
+	cookies: Cookies,
+	opts: { asOperator?: boolean } = {}
+): Promise<Capabilities | null> {
 	let body: unknown;
 	try {
 		const resp = await goFetch(cookies, '/v1/auth/me/capabilities', {
 			requireAuth: false,
-			scoped: false
+			scoped: false,
+			...(opts.asOperator ? { asOperator: true } : {})
 		});
 		// 429 (Go's per-member rate limit) and 5xx say nothing about the session: "try again", never a sign-in bounce.
 		if (!resp.ok) {

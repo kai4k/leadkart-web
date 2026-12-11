@@ -94,7 +94,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/auth-refresh.ts#assertRefreshReachable':
 			'Outage of the refresh endpoint is a 503, not a sign-out.',
 		'src/lib/server/capabilities.ts#loadCapabilities':
-			'The one capabilities read every guard reads through parent().',
+			'The one capabilities read every guard reads through parent(): the signed-in caller, or the company a held impersonation session acts as (its scoped token).',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session at all.',
 		'src/lib/server/cookies.ts#mustChangePassword':
 			'The forced-change flag the layout redirects on.',
@@ -174,8 +174,9 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	// No server function at all: the gate reads Kit's `dev` and NODE_ENV, nothing else.
 	'(dev)/+layout.server.ts': {},
 	'auth/logout/+server.ts': {
-		'src/lib/server/proxy.ts#goAuthFetch':
-			'Revokes the refresh token at Go: the only call it makes.',
+		'src/lib/server/proxy.ts#goAuthFetch': 'Revokes the refresh token at Go.',
+		'src/lib/server/go.ts#endHeldImpersonation':
+			"Ends a held impersonation session at Go first (best effort: one DELETE with the operator's token, while the access cookie is still here) and drops lk_imp.",
 		'src/lib/server/cookies.ts#REFRESH_COOKIE': 'The refresh token to revoke.',
 		'src/lib/server/cookies.ts#clearAuthCookies': 'Ends the session in the browser.',
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
@@ -200,6 +201,14 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
 		'src/lib/server/impersonation.ts#bearerFor':
 			'The one route table: which token a call carries while a session is held (pure, no I/O).',
+		'src/lib/server/impersonation.ts#sendsOperatorScope':
+			'The impersonation session calls never carry X-Tenant-Id or the reason (pure, no I/O).',
+		'src/lib/server/impersonation.ts#sessionIdOf':
+			'The session a create answer names, to end one the BFF could not hold (pure, no I/O).',
+		'src/lib/server/go.ts#endImpersonationSession':
+			"A second Go call: one best-effort DELETE of a session Go opened that the BFF could not hold (the operator's token, never beside the scope).",
+		'src/lib/server/go.ts#endSessionsJustOpened':
+			"Second Go calls after a create with no answer: the operator's session list, then a best-effort DELETE of each session this operator opened on that company since the call went out.",
 		'src/lib/server/impersonation.ts#endsHeldSession':
 			'Is this the DELETE of the held session (pure, no I/O).',
 		'src/lib/server/impersonation.ts#holdImpersonation':
@@ -223,12 +232,12 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	},
 	'api/operator/scope/+server.ts': {
 		'src/lib/server/go.ts#goFetch':
-			'The tenant lookup by slug (scoped:false): the only Go call it makes.',
+			"The tenant lookup by slug (scoped:false, asOperator: the operator's token even while a session is held).",
+		'src/lib/server/go.ts#endHeldImpersonation':
+			"Once the entry is made, a held impersonation session ends (best effort: one DELETE with the operator's token) and lk_imp goes: the two contexts are exclusive.",
 		'src/lib/server/capabilities.ts#loadCapabilities':
-			'The permission check for entering a context.',
+			"The permission check for entering a context: the operator's own (asOperator), even while a session is held.",
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session.',
-		'src/lib/server/cookies.ts#clearImpersonation':
-			'Entering a context ends a held impersonation token first (the two are exclusive).',
 		'src/lib/server/cookies.ts#sessionEnded': 'Session check before CSRF.',
 		'src/lib/server/cookies.ts#sessionRenewalPending':
 			'A pending renewal is a 503, not a sign-out.',
@@ -365,7 +374,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// (goAuthFetch POST /v1/auth/confirm-email-change); none read or set a cookie, none logged a token.
 	// Go removed all three routes, so no call, cookie or import of theirs remains.
 	'(dev)/+layout.server.ts': '27bb3985dd4fd968ce81e3f9',
-	'auth/logout/+server.ts': 'bcd677fad56c1d16ab658be0',
+	// Impersonation fix round (2026-12-11, review I-3): before the revoke, endHeldImpersonation ends a held
+	// impersonation session at Go (one best-effort DELETE /v1/platform/impersonation/sessions/{id} via goFetch with the
+	// operator's access token, scoped:false, never throws) and deletes lk_imp, while the access cookie is still here:
+	// Go's logout revokes the refresh family, not the session's token. CSRF still runs first (a refused sign-out ends
+	// nothing, tested); the revoke, the cookie clearing and the answers are unchanged; no new local import; nothing
+	// logged. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
+	'auth/logout/+server.ts': 'e2013b0fef51262bec9e6f60',
 	// Own-company review (2026-11-26, w5a): x-tenant-scope-reason is now set only when the verified
 	// cookie carries one (null = the caller's own company, which Go asks no reason for); headers still
 	// built from scratch, so a browser value never reaches Go. No new import, call or cookie. Re-read in full.
@@ -387,7 +402,19 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// answer that cannot be held is 502 upstream_invalid with a fixed log line (method and path only, no token). Go
 	// call unchanged (the one fetch, one replay after the operator's own refresh); no new local import. Re-read in
 	// full after prettier; hash computed from the file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': 'ac5c430b96381879c94a9d69',
+	// Impersonation fix round (2026-12-11, review I-1/I-3/M-2/M-5): bearerFor takes the path only (the marketplace and
+	// lead-credits balance go out as the company for every method, so Go refuses the purchase to a session). Any 401
+	// to the scoped token (a challenge or not) drops lk_imp and answers 409 scope_changed, before the refresh branch
+	// (never refreshed or replayed). A create while a session is held is 409 impersonation_active before Go is called.
+	// The session calls carry no X-Tenant-Id or reason (sendsOperatorScope). Two new best-effort Go calls, both with the
+	// operator's access token through goFetch (scoped:false, asOperator, never throw): a create answer that cannot be
+	// held ends the session it names (endImpersonationSession: one DELETE) before the same 502 and fixed log line; a
+	// create whose fetch failed (timeout, connection lost) lists the operator's sessions and ends those this operator
+	// opened on the request's target_tenant_id since the call went out (endSessionsJustOpened; the request body is
+	// read from the buffered bytes, never logged). Cookies unchanged otherwise (goFetch may renew the operator's
+	// session once on a challenged 401, as anywhere). New import: #lib/server/go.ts (pinned callees); no new local
+	// import. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
+	'api/[...path]/+server.ts': 'c5d6a5cf1e1ce26ff0cebd78',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,
@@ -402,7 +429,15 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// session and CSRF checks and before the capabilities read, so the permission check reads the operator and the
 	// two contexts stay exclusive. Go calls unchanged (capabilities + the one unscoped slug lookup); DELETE unchanged;
 	// no new local import; nothing logged. Re-read in full; hash computed from the file (sha256, CRLF normalised).
-	'api/operator/scope/+server.ts': '1e1ec0f7585ca2d2ec142871'
+	// Impersonation fix round (2026-12-11, review I-3/M-8): POST no longer drops lk_imp before its checks. The
+	// capabilities read and the slug lookup go out with the operator's token even while a session is held
+	// (loadCapabilities(cookies, { asOperator: true }), goFetch asOperator; commented: without it the lookup, a tenant-
+	// plane route, would go out as the company), and only once the scope cookie is set does endHeldImpersonation end the
+	// held session at Go (one best-effort DELETE with the operator's token, scoped:false, never throws) and delete
+	// lk_imp: a refused entry (403, 400 reason, 404, 502) keeps the session (tested). Go calls: capabilities, the
+	// lookup, and that DELETE; DELETE handler unchanged; no new local import; nothing logged. Re-read in full after
+	// prettier; hash computed from the file (sha256, CRLF normalised).
+	'api/operator/scope/+server.ts': 'b1963d76cff076d727462b01'
 };
 
 /**

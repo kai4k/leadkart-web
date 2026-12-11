@@ -8,15 +8,18 @@
  *    the same equal-to-cookie rule, and SvelteKit's origin check (`csrf.trustedOrigins`
  *    is unset, so it is on) refuses a cross-site form POST before this runs.
  *    There is no GET logout.
- * 2. Best-effort revoke against Go (ignored on failure).
- * 3. Cookies unconditionally cleared — operator scope cookie included.
+ * 2. Best-effort end of a held impersonation session at Go, while the operator's
+ *    access cookie is still here (its DELETE needs the operator's token; Go's
+ *    logout revokes the refresh family, not the session's token).
+ * 3. Best-effort revoke against Go (ignored on failure).
+ * 4. Cookies unconditionally cleared — operator scope cookie included.
  *
  * Per ADR: docs/superpowers/specs/2026-05-20-bff-cookie-auth-adr.md
  */
 
 import { redirect } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { goAuthFetch } from '#lib/server/go.ts';
+import { endHeldImpersonation, goAuthFetch } from '#lib/server/go.ts';
 import { clearAuthCookies, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 import { clearOperatorScope } from '#lib/server/scope.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
@@ -34,6 +37,9 @@ export const POST: RequestHandler = async (event) => {
 	const field = form?.get('csrf');
 	const csrfFail = assertCsrf(event, typeof field === 'string' ? field : undefined);
 	if (csrfFail) return csrfFail;
+
+	// Never only dropped: the session's token keeps company-admin authority until its expiry (best effort, never throws).
+	await endHeldImpersonation(event.cookies);
 
 	const refresh = event.cookies.get(REFRESH_COOKIE);
 	if (refresh) {

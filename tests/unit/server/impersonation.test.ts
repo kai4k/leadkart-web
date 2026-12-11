@@ -6,7 +6,12 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CreateImpersonationSessionResponse } from '#lib/api/generated/contract/platform.ts';
 import { fake } from '../../support/fake/vitest.ts';
-import { bearerFor, holdImpersonation, readImpersonation } from '#lib/server/impersonation.ts';
+import {
+	bearerFor,
+	holdImpersonation,
+	readImpersonation,
+	sendsOperatorScope
+} from '#lib/server/impersonation.ts';
 import { IMPERSONATION_COOKIE, clearAuthCookies, clearImpersonation } from '#lib/server/cookies.ts';
 
 const prod = vi.hoisted(() => ({ on: false }));
@@ -91,14 +96,18 @@ describe('bearerFor: the one route table (exhaustive)', () => {
 		['GET', 'v1/search', 'impersonation'],
 		['POST', 'v1/tenants', 'impersonation'],
 		['POST', 'v1/tenants/3f2504e0-4f89-41d3-9a0c-0305e82c3301/suspend', 'impersonation'],
-		// the two tenant-plane reads under /platform that stay open to a session
+		// the tenant plane under /platform (the caller's own company's marketplace and credits), every method: the two
+		// reads stay open to a session, and the purchase goes out as the company too, so Go refuses it (row 66) instead
+		// of buying a lead read on the company's page into the operator's home company
 		['GET', 'v1/platform/marketplace/leads', 'impersonation'],
+		['GET', 'v1/platform/marketplace/leads/l1', 'impersonation'],
+		['POST', 'v1/platform/marketplace/leads/l1/purchase', 'impersonation'],
 		['GET', 'v1/platform/lead-credits/balance', 'impersonation'],
-		// ... and nothing else under /platform: the operator's own token
-		['POST', 'v1/platform/marketplace/leads/l1/purchase', 'own'],
+		['POST', 'v1/platform/lead-credits/balance', 'impersonation'],
+		// ... and nothing else under /platform: the operator's own token (the top-up credits a NAMED company)
 		['POST', 'v1/platform/lead-credits/topup', 'own'],
-		['POST', 'v1/platform/lead-credits/balance', 'own'],
-		['GET', 'v1/platform/marketplace/leads/l1', 'own'],
+		['GET', 'v1/platform/marketplace', 'own'],
+		['GET', 'v1/platform/lead-credits/balance/x', 'own'],
 		['GET', 'v1/platform/tenants', 'own'],
 		['GET', 'v1/platform/impersonation/sessions', 'own'],
 		['POST', 'v1/platform/impersonation/sessions', 'own'],
@@ -116,14 +125,29 @@ describe('bearerFor: the one route table (exhaustive)', () => {
 		['GET', 'v1/auth/sessions/fam-1/extra', 'impersonation'],
 		['GET', 'v1/auth/change-password-policy', 'impersonation'],
 		['GET', 'v1/users/platform/x', 'impersonation']
-	] as const)('%s %s -> %s', (method, path, expected) => {
-		expect(bearerFor(method, path)).toBe(expected);
+	] as const)('%s %s -> %s', (_method, path, expected) => {
+		// the method is documentation: the decision is the route's alone
+		expect(bearerFor(path)).toBe(expected);
 		// goFetch's spelling: a leading slash, maybe a query string
-		expect(bearerFor(method, `/${path}?a=1`)).toBe(expected);
+		expect(bearerFor(`/${path}?a=1`)).toBe(expected);
 	});
+});
 
-	it('HEAD reads like GET', () => {
-		expect(bearerFor('HEAD', 'v1/platform/lead-credits/balance')).toBe('impersonation');
+describe('sendsOperatorScope: the operator scope never rides the session calls', () => {
+	it.each([
+		// the sessions are the operator's, platform-wide: never under a company's X-Tenant-Id (Go would refuse an
+		// identity write under a foreign scope, row 53), so a session opens from inside a scope too
+		['v1/platform/impersonation/sessions', false],
+		['/v1/platform/impersonation/sessions?x=1', false],
+		['v1/platform/impersonation/sessions/s1', false],
+		// everything else carries the scope as before
+		['v1/platform/tenants', true],
+		['v1/users', true],
+		['/v1/users?status=active', true],
+		['v1/platform/impersonation', true],
+		['v1/platform/impersonation/sessionsx', true]
+	] as const)('%s -> %s', (path, expected) => {
+		expect(sendsOperatorScope(path)).toBe(expected);
 	});
 });
 

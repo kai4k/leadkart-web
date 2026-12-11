@@ -11,11 +11,15 @@
  * scope (X-Tenant-Id, and the operator's X-Tenant-Scope-Reason) when
  * present so settings/tenant routes work correctly inside /operator/scope/*.
  * While an impersonation session is held it sends the session's scoped token
- * for the routes `bearerFor` names, never beside X-Tenant-Id (impersonation.ts).
+ * for the routes `bearerFor` names, never beside X-Tenant-Id (impersonation.ts),
+ * and the helpers that end a session at Go live here (impersonation.ts cannot
+ * import goFetch: cycle).
  *
  * Per CLAUDE.md rule 6 + the BFF cookie-auth ADR.
  */
 import { error, redirect, type Cookies } from '@sveltejs/kit';
+import { getRequestEvent } from '$app/server';
+import { z } from 'zod';
 import {
 	flattenFieldErrors,
 	SESSION_RENEWAL_FAILED_MESSAGE,
@@ -30,7 +34,10 @@ import {
 	REFRESH_COOKIE,
 	sessionRenewalPending
 } from './cookies.ts';
-import { bearerFor, readImpersonation } from './impersonation.ts';
+import { SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE } from '../api/scope-header.ts';
+import { decodeJwtPrincipal } from '../api/jwt.ts';
+import { bearerFor, readImpersonation, sendsOperatorScope } from './impersonation.ts';
+import { jsonError } from './http.ts';
 import { upstreamTimeout } from './proxy.ts';
 import { clearOperatorScope, readOperatorScope } from './scope.ts';
 
@@ -43,7 +50,7 @@ import { clearOperatorScope, readOperatorScope } from './scope.ts';
  */
 const CALLER_HEADERS: ReadonlySet<string> = new Set(['content-type', 'accept']);
 
-/** A read: replayed as the operator when Go refused the scoped token of an ended impersonation session. */
+/** A read: when Go refused the held session's token, the render starts over as the operator (303 to the same URL). */
 const SAFE_METHODS: ReadonlySet<string> = new Set(['GET', 'HEAD']);
 
 export interface GoRequestInit extends Omit<RequestInit, 'headers' | 'body'> {
@@ -54,6 +61,11 @@ export interface GoRequestInit extends Omit<RequestInit, 'headers' | 'body'> {
 	requireAuth?: boolean;
 	/** When false, ignore the operator scope cookie (no X-Tenant-Id, no fail-closed redirect). Default true. */
 	scoped?: boolean;
+	/**
+	 * When true, the operator's own token even while an impersonation session is held: the BFF's own reads about the
+	 * OPERATOR (the scope entry's permission check and lookup), never a choice the browser makes. Default false.
+	 */
+	asOperator?: boolean;
 }
 
 /**
@@ -92,7 +104,11 @@ export async function goFetch(
 
 	// Fail closed: a present-but-invalid scope cookie must never silently run
 	// the call in the operator's home tenant.
-	const scope = init.scoped === false ? { state: 'none' as const } : readOperatorScope(cookies);
+	// The impersonation sessions are the operator's own, platform-wide: never under a company's scope.
+	const scope =
+		init.scoped === false || !sendsOperatorScope(path)
+			? { state: 'none' as const }
+			: readOperatorScope(cookies);
 	if (scope.state === 'invalid') {
 		clearOperatorScope(cookies);
 		throw redirect(303, '/operator/tenants');
@@ -136,15 +152,18 @@ export async function goFetch(
 	};
 
 	// A held impersonation session acts as the company on the routes bearerFor names. Go refuses its token once the
-	// session ended or expired (401 stale_token): the token goes and is never refreshed (Go mints no refresh token
-	// for it). A read is then replayed once as the operator below; a write is answered as Go answered it.
-	const held = access ? readImpersonation(cookies) : null;
-	if (held !== null && bearerFor(init.method ?? 'GET', path) === 'impersonation') {
+	// session ended or expired (401 stale_token; any 401 to it, a challenge or not): the token goes and is never
+	// refreshed (Go mints no refresh token for it) or replayed as the operator. The loads of one render run in
+	// parallel, so a replay could put the operator's data under the company's banner: a read starts the render over
+	// as the operator instead (303 to the same URL), a write is answered as the proxy answers it (409 scope_changed).
+	const held = access && init.asOperator !== true ? readImpersonation(cookies) : null;
+	if (held !== null && bearerFor(path) === 'impersonation') {
 		const asCompany = await send(held.token, true);
-		if (!isAuthExpired(asCompany)) return asCompany;
+		if (asCompany.status !== 401) return asCompany;
 		clearImpersonation(cookies);
-		if (!SAFE_METHODS.has(init.method ?? 'GET')) return asCompany;
 		await asCompany.body?.cancel();
+		if (SAFE_METHODS.has(init.method ?? 'GET')) throw redirect(303, currentPageUrl());
+		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
 	}
 
 	const resp = await send(access);
@@ -165,6 +184,95 @@ export async function goFetch(
 		throw redirect(303, '/signin');
 	}
 	return resp;
+}
+
+/** The page being rendered (path and query), to start its render over; `/` outside a request. */
+function currentPageUrl(): string {
+	try {
+		const { url } = getRequestEvent();
+		return `${url.pathname}${url.search}`;
+	} catch {
+		return '/';
+	}
+}
+
+const SESSIONS_PATH = '/v1/platform/impersonation/sessions';
+
+/**
+ * End one impersonation session at Go: a DELETE with the operator's own token (Go's DELETE is idempotent and needs
+ * only the platform permission), never beside the operator scope. Best effort: a session Go cannot end now ends by its
+ * own expiry, so nothing here throws.
+ */
+export async function endImpersonationSession(cookies: Cookies, sessionId: string): Promise<void> {
+	try {
+		const resp = await goFetch(cookies, `${SESSIONS_PATH}/${encodeURIComponent(sessionId)}`, {
+			method: 'DELETE',
+			scoped: false,
+			requireAuth: false,
+			asOperator: true
+		});
+		discardGoBody(resp);
+	} catch {
+		// best effort
+	}
+}
+
+/**
+ * Let go of the held session and end it at Go (the scope entry, sign-out): the BFF never drops a live session's
+ * token without ending the session, which would otherwise keep company-admin authority until its expiry (up to 4 h).
+ */
+export async function endHeldImpersonation(cookies: Cookies): Promise<void> {
+	const held = readImpersonation(cookies);
+	clearImpersonation(cookies);
+	if (held !== null) await endImpersonationSession(cookies, held.sessionId);
+}
+
+const createRequestSchema = z.object({ target_tenant_id: z.string().min(1) });
+const listedSessionsSchema = z.object({
+	sessions: z.array(
+		z.object({
+			session_id: z.string(),
+			operator_id: z.string(),
+			target_tenant_id: z.string(),
+			created_at: z.string()
+		})
+	)
+});
+/** Clock skew allowed between the BFF and Go when matching a session to the create that may have opened it. */
+const CREATE_SKEW_MS = 60_000;
+
+/**
+ * A create that got no answer (Go too slow, the connection lost) may still have opened a session nobody holds: end
+ * the sessions THIS operator opened on that company since the call went out (`since`, less a minute of clock skew).
+ * `requestBody` is the create's own body. Best effort, never throws.
+ */
+export async function endSessionsJustOpened(
+	cookies: Cookies,
+	requestBody: string,
+	since: number
+): Promise<void> {
+	try {
+		const request = createRequestSchema.safeParse(JSON.parse(requestBody));
+		const access = cookies.get(ACCESS_COOKIE());
+		if (!request.success || !access) return;
+		const operator = decodeJwtPrincipal(access).personId;
+		const resp = await goFetch(cookies, SESSIONS_PATH, {
+			scoped: false,
+			requireAuth: false,
+			asOperator: true
+		});
+		const listed = listedSessionsSchema.safeParse(await resp.json().catch(() => null));
+		if (!listed.success) return;
+		const opened = listed.data.sessions.filter(
+			(s) =>
+				s.operator_id === operator &&
+				s.target_tenant_id === request.data.target_tenant_id &&
+				Date.parse(s.created_at) >= since - CREATE_SKEW_MS
+		);
+		for (const session of opened) await endImpersonationSession(cookies, session.session_id);
+	} catch {
+		// best effort
+	}
 }
 
 // The pre-login / refresh call lives in proxy.ts (auth-refresh.ts cannot import this module: cycle).

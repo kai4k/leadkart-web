@@ -6,7 +6,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { CreateImpersonationSessionResponse } from '#lib/api/generated/contract/platform.ts';
-import { fake } from '../../support/fake/vitest.ts';
+import { fake, fakeImpersonationSession } from '../../support/fake/vitest.ts';
 import { DELETE, GET, POST } from '../../../src/routes/api/[...path]/+server.ts';
 import { scopeFingerprint, readOperatorScope, setOperatorScope } from '#lib/server/scope.ts';
 import { SCOPE_CONTEXT_HEADER } from '#lib/api/scope-header.ts';
@@ -99,14 +99,16 @@ describe('which token goes out while a session is held', () => {
 		}
 	});
 
-	it('the two open platform reads go out as the company; every other platform route as the operator', async () => {
+	it('the tenant plane under /platform goes out as the company, the purchase too (Go refuses it the session); every other platform route as the operator', async () => {
 		const jar = newJar({ lk_imp: scoped() });
 		await call(jar, 'v1/platform/lead-credits/balance');
+		await call(jar, 'v1/platform/marketplace/leads/l1/purchase', { method: 'POST' });
 		await call(jar, 'v1/platform/impersonation/sessions');
 		await call(jar, 'v1/platform/tenants');
 		expect(bearer(0)).toBe(`Bearer ${scoped()}`);
-		expect(bearer(1)).toBe(`Bearer ${ACCESS}`);
+		expect(bearer(1)).toBe(`Bearer ${scoped()}`);
 		expect(bearer(2)).toBe(`Bearer ${ACCESS}`);
+		expect(bearer(3)).toBe(`Bearer ${ACCESS}`);
 	});
 
 	it("the operator's own account goes out as the operator", async () => {
@@ -232,17 +234,77 @@ describe('starting a session through the proxy', () => {
 		expect(body.scope_context).toBe(scopeFingerprint({ state: 'none' }, jar.api));
 	});
 
-	it('an answer that cannot be held is a 502: no cookie, no token in the body, the scope kept', async () => {
+	it('an answer that cannot be held is a 502: no cookie, no token in the body, the scope kept, the session ended at Go', async () => {
 		const jar = newJar();
 		setOperatorScope(jar.api, TENANT, 'Customer support request: ticket 4412');
-		upstream.mockResolvedValueOnce(
-			Response.json(created({ access_token: scoped('another-session') }), { status: 201 })
-		);
+		upstream
+			.mockResolvedValueOnce(
+				Response.json(created({ access_token: scoped('another-session') }), { status: 201 })
+			)
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		const res = await call(jar, CREATE, { method: 'POST' });
 		expect(res.status).toBe(502);
 		expect(JSON.stringify(await res.json())).not.toContain('another-session');
 		expect(jar.store.has('lk_imp')).toBe(false);
 		expect(jar.store.has('lk_op_tenant')).toBe(true);
+		// Go opened it: nobody holds it, so it ends (best effort, the operator's token, never beside the scope)
+		expect(upstream).toHaveBeenCalledTimes(2);
+		expect(String(upstream.mock.calls[1]![0])).toContain(`/api/${CREATE}/${SESSION}`);
+		expect((upstream.mock.calls[1]![1] as RequestInit).method).toBe('DELETE');
+		const ended = (upstream.mock.calls[1]![1] as RequestInit).headers as Record<string, string>;
+		expect(ended.authorization).toBe(`Bearer ${ACCESS}`);
+		expect(ended['x-tenant-id']).toBeUndefined();
+	});
+
+	it('a create with no answer (Go too slow): the sessions this operator just opened on that company end', async () => {
+		const jar = newJar();
+		upstream
+			.mockRejectedValueOnce(new DOMException('timed out', 'TimeoutError'))
+			.mockResolvedValueOnce(
+				Response.json({
+					sessions: [
+						fakeImpersonationSession(
+							{
+								session_id: SESSION,
+								operator_id: OPERATOR,
+								target_tenant_id: TENANT.id,
+								created_at: new Date().toISOString()
+							},
+							{ lenient: true }
+						)
+					]
+				})
+			)
+			.mockResolvedValueOnce(new Response(null, { status: 204 }));
+		const res = await call(jar, CREATE, {
+			method: 'POST',
+			body: { target_tenant_id: TENANT.id, reason: 'ticket 4412 support' }
+		});
+		expect([502, 504]).toContain(res.status);
+		expect(upstream).toHaveBeenCalledTimes(3);
+		expect(String(upstream.mock.calls[1]![0])).toMatch(
+			/\/api\/v1\/platform\/impersonation\/sessions$/
+		);
+		expect(String(upstream.mock.calls[2]![0])).toContain(`/api/${CREATE}/${SESSION}`);
+		expect(jar.store.has('lk_imp')).toBe(false);
+	});
+
+	it('a second create while a session is held is refused before Go (409 impersonation_active): one session at a time', async () => {
+		const jar = newJar({ lk_imp: scoped() });
+		const res = await call(jar, CREATE, { method: 'POST' });
+		expect(res.status).toBe(409);
+		expect(await res.json()).toMatchObject({ error: 'impersonation_active' });
+		expect(upstream).not.toHaveBeenCalled();
+		expect(jar.store.get('lk_imp')).toBe(scoped());
+	});
+
+	it("opened from inside an operator scope: the session calls carry no X-Tenant-Id (they are the operator's, platform-wide)", async () => {
+		const jar = newJar();
+		setOperatorScope(jar.api, TENANT, 'Customer support request: ticket 4412');
+		upstream.mockResolvedValueOnce(Response.json(created(), { status: 201 }));
+		await call(jar, CREATE, { method: 'POST' });
+		expect(sent().get('x-tenant-id')).toBeNull();
+		expect(sent().get('x-tenant-scope-reason')).toBeNull();
 	});
 
 	it("a refused create (Go's 409 tenant_not_active) holds nothing and is relayed", async () => {
@@ -293,11 +355,16 @@ describe("Go's 401 to the scoped token (stale_token: the session ended or expire
 			headers: { 'www-authenticate': 'Bearer realm="leadkart"', 'content-type': 'application/json' }
 		});
 
-	it.each(['GET', 'POST'] as const)(
+	it.each([
+		['GET', stale],
+		['POST', stale],
+		// Go's 401 for an audience or actor mismatch may come without the challenge: the scoped token is refused all the same
+		['GET', () => Response.json({ error: 'unauthenticated' }, { status: 401 })]
+	] as const)(
 		'%s: the cookie goes, no refresh and no replay, and the page is told its context changed',
-		async (method) => {
+		async (method, refusal) => {
 			const jar = newJar({ lk_imp: scoped() });
-			upstream.mockResolvedValueOnce(stale());
+			upstream.mockResolvedValueOnce(refusal());
 			const res = await call(jar, 'v1/users', { method });
 			expect(res.status).toBe(409);
 			expect(await res.json()).toMatchObject({ error: 'scope_changed' });

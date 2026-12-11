@@ -42,13 +42,12 @@ export interface HeldImpersonation {
 export type Bearer = 'impersonation' | 'own';
 
 /**
- * The two tenant-plane reads under `/platform` that stay open to a session (BFF_API_CHANGES row 66; the purchase
- * and the top-up stay refused).
+ * The tenant plane under `/platform`: the caller's own company's marketplace and lead credits (Go debits and fills
+ * the CALLER's company). Every method goes out as the company: Go keeps the two reads open to a session and refuses
+ * the purchase (BFF_API_CHANGES row 66), where the operator's token would buy a lead read on the company's page into
+ * the operator's home company. The top-up credits a named company: platform-only, the operator's.
  */
-const OPEN_PLATFORM_READS: ReadonlySet<string> = new Set([
-	'v1/platform/marketplace/leads',
-	'v1/platform/lead-credits/balance'
-]);
+const TENANT_PLANE_UNDER_PLATFORM = /^v1\/platform\/(?:marketplace\/|lead-credits\/balance$)/;
 
 /**
  * The operator's own account, which Go refuses a session (change password, the sessions list and sign-out of
@@ -57,21 +56,33 @@ const OPEN_PLATFORM_READS: ReadonlySet<string> = new Set([
 const OWN_ACCOUNT = /^v1\/auth\/(?:change-password|me\/activity|sessions(?:\/[^/]+)?)$/;
 
 /**
- * THE route decision while a session is held: the scoped token for the tenant plane (and the two open platform
- * reads), the operator's own for every other `/v1/platform/*` route (listing, opening and ending sessions included)
+ * THE route decision while a session is held, the same for every method: the scoped token for the tenant plane
+ * (`TENANT_PLANE_UNDER_PLATFORM` included), the operator's own for every other `/v1/platform/*` route (listing, opening and ending sessions included)
  * and for the operator's own account. Everything else is the tenant plane: the routes Go refuses a session there
  * (permission and email-change decisions, search, tenant registration and lifecycle, preferences) go out as the
  * company and Go answers 403 `impersonation_not_allowed`, because the operator's token would act in the operator's
  * home company on ids read from the impersonated company's pages. `path` is `v1/...` (the proxy) or `/v1/...` with a
  * query (`goFetch`).
  */
-export function bearerFor(method: string, path: string): Bearer {
+export function bearerFor(path: string): Bearer {
 	const [route = ''] = path.replace(/^\//, '').split('?');
 	if (route === 'v1/platform' || route.startsWith('v1/platform/')) {
-		const read = method === 'GET' || method === 'HEAD';
-		return read && OPEN_PLATFORM_READS.has(route) ? 'impersonation' : 'own';
+		return TENANT_PLANE_UNDER_PLATFORM.test(route) ? 'impersonation' : 'own';
 	}
 	return OWN_ACCOUNT.test(route) ? 'own' : 'impersonation';
+}
+
+const SESSIONS = 'v1/platform/impersonation/sessions';
+const SESSION_ROUTES = /^v1\/platform\/impersonation\/sessions(?:\/[^/]+)?$/;
+
+/**
+ * Whether a call with the operator's token carries the operator scope (X-Tenant-Id and the reason): every route but
+ * the impersonation sessions. Those are the operator's own, platform-wide, and Go refuses an identity write under a
+ * foreign company's scope (BFF_API_CHANGES row 53): a session opens, lists and ends the same from inside a scope.
+ */
+export function sendsOperatorScope(path: string): boolean {
+	const [route = ''] = path.replace(/^\//, '').split('?');
+	return !SESSION_ROUTES.test(route);
 }
 
 /** The person of the access cookie, or null without a readable one. */
@@ -139,7 +150,11 @@ export function holdImpersonation(cookies: Cookies, answer: unknown): string | n
 	return created.session_id;
 }
 
-const SESSIONS = 'v1/platform/impersonation/sessions';
+/** The session a create answer names (to end one the BFF could not hold), or null. */
+export function sessionIdOf(answer: unknown): string | null {
+	const parsed = createdSchema.pick({ session_id: true }).safeParse(answer);
+	return parsed.success ? parsed.data.session_id : null;
+}
 
 /** A DELETE of the HELD session (`v1/platform/impersonation/sessions/{id}`): its success ends what the BFF holds. */
 export function endsHeldSession(

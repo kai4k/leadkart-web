@@ -27,9 +27,13 @@
  *      exclusive) and the answer carries the new context fingerprint; while it is
  *      held, the routes bearerFor names go out with it and never with X-Tenant-Id;
  *      a successful DELETE of the held session drops it and answers the new
- *      fingerprint; a Go 401 to it (stale_token) drops it, is never refreshed or
+ *      fingerprint; any Go 401 to it (stale_token) drops it, is never refreshed or
  *      replayed, and answers 409 scope_changed: the page showed the session, and no
- *      call of that page may go out as the operator instead.
+ *      call of that page may go out as the operator instead. One session at a time
+ *      (a create while one is held is 409 impersonation_active, before Go), and
+ *      none is left open unheld: a create answer that cannot be held, or a create
+ *      with no answer, ends what Go opened (best effort, the operator's token). The
+ *      session calls never carry the operator scope (sendsOperatorScope).
  *
  * The browser never reads a JWT, never knows the active tenant UUID,
  * never sees a slug in a URL path it didn't choose to type. The proxy
@@ -59,8 +63,11 @@ import {
 	bearerFor,
 	endsHeldSession,
 	holdImpersonation,
-	readImpersonation
+	readImpersonation,
+	sendsOperatorScope,
+	sessionIdOf
 } from '#lib/server/impersonation.ts';
+import { endImpersonationSession, endSessionsJustOpened } from '#lib/server/go.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
@@ -138,7 +145,7 @@ async function proxy(
 	// The Bearer is the BFF's choice alone, from its cookies and the route: the held impersonation session's scoped
 	// token for the routes bearerFor names, else the operator's own. Nothing the browser sends takes part.
 	const held = readImpersonation(cookies);
-	const asCompany = held !== null && bearerFor(request.method, path) === 'impersonation';
+	const asCompany = held !== null && bearerFor(path) === 'impersonation';
 	const upstreamHeaders = new Headers({ accept: 'application/json' });
 	upstreamHeaders.set('authorization', `Bearer ${asCompany ? held.token : access}`);
 	const contentType = request.headers.get('content-type');
@@ -158,8 +165,14 @@ async function proxy(
 	if (!pageShowsCurrentContext(request.headers, scope, cookies)) {
 		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
 	}
+	// One session at a time: a second create would replace the held token and leave its session open at Go.
+	const opensSession = scrubsTokens(request.method, path);
+	if (opensSession && held !== null) {
+		return jsonError(409, 'impersonation_active', 'End the current impersonation session first');
+	}
 	// Never beside the scoped token: the session already names its company (the two cookies are exclusive anyway).
-	if (scope.state === 'valid' && !asCompany) {
+	// Nor on the session calls: they are the operator's own, platform-wide.
+	if (scope.state === 'valid' && !asCompany && sendsOperatorScope(path)) {
 		upstreamHeaders.set('x-tenant-id', scope.scope.id);
 		// ADR 0076 P3: Go refuses a foreign X-Tenant-Id without the operator's reason and records it
 		// with the request. Same source as the tenant: the signed cookie, never the browser; the value
@@ -185,6 +198,7 @@ async function proxy(
 	// Redirects are never followed: a 3xx from Go must not make the BFF fetch
 	// another host with the tenant header attached.
 	const timeout = upstreamTimeout(request.signal, config.UPSTREAM_TIMEOUT_MS);
+	const sentAt = Date.now();
 	let upstream: Response;
 	try {
 		upstream = await fetch(upstreamUrl, {
@@ -195,6 +209,10 @@ async function proxy(
 			signal: timeout.signal
 		});
 	} catch (err) {
+		// A create with no answer may still have opened a session nobody holds: end it (best effort).
+		if (opensSession && body) {
+			await endSessionsJustOpened(cookies, new TextDecoder().decode(body), sentAt);
+		}
 		// The browser went away: nothing to report and nobody to answer.
 		if (request.signal.aborted) return new Response(null, { status: 499 });
 		return upstreamErrorResponse(err, request.method, path);
@@ -203,15 +221,16 @@ async function proxy(
 		timeout.headersReceived();
 	}
 
+	if (asCompany && upstream.status === 401) {
+		// The scoped token is refused (Go: stale_token once the session ended or expired; any 401, a challenge or
+		// not): drop it, and never refresh it (Go mints no refresh token for a session). The page showed the
+		// session, so the call is not replayed as the operator: 409 scope_changed resets the tab, which reloads as
+		// the operator.
+		clearImpersonation(cookies);
+		await upstream.body?.cancel();
+		return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
+	}
 	if (isAuthExpired(upstream)) {
-		if (asCompany) {
-			// The scoped token is refused (Go: stale_token once the session ended or expired): drop it, and never
-			// refresh it (Go mints no refresh token for a session). The page showed the session, so the call is not
-			// replayed as the operator: 409 scope_changed resets the tab, which reloads as the operator.
-			clearImpersonation(cookies);
-			await upstream.body?.cancel();
-			return jsonError(409, SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE);
-		}
 		if (attempt === 1) {
 			const refreshed = await refreshSession(cookies);
 			if (refreshed.ok) {
@@ -256,11 +275,14 @@ async function proxy(
 	if (NULL_BODY_STATUSES.has(upstream.status)) {
 		return new Response(null, { status: upstream.status, headers });
 	}
-	if (upstream.ok && scrubsTokens(request.method, path)) {
+	if (upstream.ok && opensSession) {
 		const data: unknown = await upstream.json().catch(() => null);
 		// A session opened: hold its scoped token. An answer that cannot be held (no token of this session for this
-		// operator, no usable expiry) is a bad gateway: nothing is held and nothing of it reaches the browser.
+		// operator, no usable expiry) is a bad gateway: nothing is held and nothing of it reaches the browser, and the
+		// session Go opened ends (best effort) rather than live unheld until its expiry.
 		if (holdImpersonation(cookies, data) === null) {
+			const opened = sessionIdOf(data);
+			if (opened !== null) await endImpersonationSession(cookies, opened);
 			console.warn('[bff-proxy] 502 impersonation answer not held', request.method, `/${path}`);
 			return jsonError(
 				502,
