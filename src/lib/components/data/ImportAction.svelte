@@ -14,11 +14,13 @@
 	type Props = {
 		route: NavRoute;
 		caps: Caps;
-		inTenantContext?: boolean;
+		/** Whether the page is drawn inside an operator's company scope (`session.inTenantContext`): no default, so an
+		 * app that renders in scope can never forget it and offer an import its page refuses there. */
+		inTenantContext: boolean;
 		href: ResolvedPathname;
 		label?: string;
 	};
-	let { route, caps, inTenantContext = false, href, label = 'Import' }: Props = $props();
+	let { route, caps, inTenantContext, href, label = 'Import' }: Props = $props();
 </script>
 
 {#if canSee(caps, route, inTenantContext)}

@@ -136,6 +136,7 @@
 		<ImportAction
 			route={NAV_ROUTES.purchaseImport}
 			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
 			href={resolve('/(app)/purchase/import/suppliers')}
 		/>
 	{/if}

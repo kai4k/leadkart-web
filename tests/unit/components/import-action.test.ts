@@ -8,12 +8,12 @@ import { afterEach, describe, expect, it } from 'vitest';
 import ImportAction from '#lib/components/data/ImportAction.svelte';
 import { NAV_ROUTES } from '#lib/config/nav.ts';
 import { P } from '#lib/features/auth/permissions.ts';
+import { persona } from '../../support/go-personas.ts';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
 
-const capsWith = (...held: string[]) =>
-	({ permissions: held, effective_permissions: held, is_super_user: false }) as never;
+const capsWith = (...grants: string[]) => persona({ grants });
 
 function render(props: Record<string, unknown>) {
 	target = document.body.appendChild(document.createElement('div'));
@@ -22,6 +22,7 @@ function render(props: Record<string, unknown>) {
 		props: {
 			route: NAV_ROUTES.purchaseImport,
 			caps: capsWith(P.purchaseSuppliersImport),
+			inTenantContext: false,
 			...props
 		}
 	});
@@ -62,7 +63,7 @@ describe('ImportAction', () => {
 		render({
 			href: '/operator/scope/members/import',
 			route: NAV_ROUTES.scopeMembersImport,
-			caps: capsWith(P.platformUsersCreate),
+			caps: persona({ isPlatform: true, grants: [P.platformUsersCreate] }),
 			inTenantContext: true
 		});
 		expect(target.querySelector('a')).not.toBeNull();
@@ -70,8 +71,26 @@ describe('ImportAction', () => {
 		render({
 			href: '/operator/scope/members/import',
 			route: NAV_ROUTES.scopeMembersImport,
-			caps: capsWith(P.platformUsersCreate)
+			caps: persona({ isPlatform: true, grants: [P.platformUsersCreate] })
 		});
 		expect(target.querySelector('a')).toBeNull();
+	});
+
+	it("an own-company import is never offered inside a company's scope, not even to a super user", () => {
+		const superUser = persona({ isPlatform: true, isSuperUser: true });
+		render({
+			href: '/inventory/import/medicines',
+			route: NAV_ROUTES.inventoryImport,
+			caps: superUser,
+			inTenantContext: true
+		});
+		expect(target.querySelector('a')).toBeNull();
+		unmount(component!);
+		render({
+			href: '/inventory/import/medicines',
+			route: NAV_ROUTES.inventoryImport,
+			caps: superUser
+		});
+		expect(target.querySelector('a')).not.toBeNull();
 	});
 });

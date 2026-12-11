@@ -474,11 +474,13 @@
 		<ImportAction
 			route={NAV_ROUTES.purchaseImport}
 			caps={catalogueCaps}
+			inTenantContext={false}
 			href={resolve('/(app)/purchase/import/suppliers')}
 		/>
 		<ImportAction
 			route={NAV_ROUTES.teamImport}
 			caps={catalogueCaps}
+			inTenantContext={false}
 			label="Import team"
 			href={resolve('/(app)/settings/users/import')}
 		/>
