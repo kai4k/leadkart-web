@@ -153,9 +153,7 @@
 		<!-- said once a check settles, not at every batch of verdicts (a 20,000-row file lands in 40) -->
 		<p class="sr-only" aria-live="polite">{checker.busy ? '' : reviewSummary(draft.counts)}</p>
 		<!-- between the summary and the chips on a wide screen; its own line when narrow -->
-		{#if gstValues.length > 0}
-			<UnratedGstTray values={gstValues} class="w-auto min-w-0 flex-1 basis-80" />
-		{/if}
+		<UnratedGstTray values={gstValues} class="w-auto min-w-0 flex-1 basis-80" />
 		<StatusChips
 			label="Show rows"
 			options={[

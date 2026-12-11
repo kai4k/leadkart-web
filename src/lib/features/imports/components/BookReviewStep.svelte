@@ -64,7 +64,7 @@
 		{/each}
 	</div>
 
-	{#if gstValues.length > 0}<UnratedGstTray values={gstValues} />{/if}
+	<UnratedGstTray values={gstValues} />
 
 	<!-- the table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and
 	     on a phone the page scrolls and the table keeps its own height) -->
