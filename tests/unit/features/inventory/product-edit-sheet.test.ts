@@ -10,7 +10,6 @@ import { product } from './factories';
 vi.mock('#lib/features/inventory/queries.ts', () => {
 	const none = () => ({ data: undefined, isError: false, isPending: false });
 	return {
-		gstRatesQuery: none,
 		categoriesQuery: none,
 		scheduleClassesQuery: none,
 		updateProductMutation: () => ({
@@ -23,6 +22,11 @@ vi.mock('#lib/features/inventory/queries.ts', () => {
 		})
 	};
 });
+
+// the company's active GST rates: the product form's picker reads them from Company settings
+vi.mock('#lib/features/company-settings/index.ts', () => ({
+	activeGstRatesQuery: () => ({ data: undefined, isError: false, isPending: false })
+}));
 
 const { default: ProductEditSheet } =
 	await import('#lib/features/inventory/components/ProductEditSheet.svelte');

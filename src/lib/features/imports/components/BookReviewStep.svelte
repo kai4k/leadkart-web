@@ -4,7 +4,8 @@
 	 * refused and why, not imported because the person may not import its kind, or no rows) with the sheet's own notes
 	 * (an unknown column, merged cells); above it, the workbook's own (a sheet that is not v1). A cell's own warning is
 	 * counted here and written in the result workbook beside its row. Above the sheets, the GST % values the sheets to
-	 * import use that the company has no active rate for (`UnratedGstTray`). One primary action: Import.
+	 * import use that the company has no active rate for (`GstRatesTray`); while the company's GST rates are still being
+	 * set up, the tray says so and Import waits for them (the review still shows). One primary action: Import.
 	 */
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
@@ -19,7 +20,8 @@
 		reviewSummary,
 		type ReviewSheet
 	} from '../book/view-models.ts';
-	import UnratedGstTray from './UnratedGstTray.svelte';
+	import GstRatesTray from './GstRatesTray.svelte';
+	import { createGstCheck } from '../gst-check.svelte.ts';
 
 	type Props = {
 		book: Book;
@@ -33,6 +35,8 @@
 	const notes = $derived(bookNotes(book));
 	const summary = $derived(reviewSummary(fileName, book.sheets));
 	const gstValues = $derived(bookGstValues(book.sheets));
+	const gst = createGstCheck(() => gstValues);
+	const gstId = $props.id();
 
 	const columns: DataTableColumn<ReviewSheet>[] = [
 		{ id: 'sheet', header: 'Sheet', accessor: (row) => row.name, class: 'whitespace-nowrap' },
@@ -64,7 +68,7 @@
 		{/each}
 	</div>
 
-	{#if gstValues.length > 0}<UnratedGstTray values={gstValues} />{/if}
+	{#if gstValues.length > 0}<GstRatesTray check={gst} id={gstId} />{/if}
 
 	<!-- the table is the step's one scrolling region: it fills what the sheet leaves it (below the screen-fit floor and
 	     on a phone the page scrolls and the table keeps its own height) -->
@@ -81,6 +85,12 @@
 
 	<ActionFooter>
 		<Button variant="ghost" onclick={onBack}>Choose another file</Button>
-		<Button disabled={summary.sending === 0} onclick={onImport}>Import</Button>
+		<Button
+			disabled={summary.sending === 0 || gst.settingUp}
+			aria-describedby={gst.settingUp ? gstId : undefined}
+			onclick={onImport}
+		>
+			Import
+		</Button>
 	</ActionFooter>
 </div>

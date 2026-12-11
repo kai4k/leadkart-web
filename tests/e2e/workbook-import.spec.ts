@@ -4,7 +4,8 @@ import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
-import { fake } from '../support/fake/playwright';
+import { gstRatesList, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
+import { fake, fakeGstRate } from '../support/fake/playwright';
 import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 import {
 	exampleCells,
@@ -328,6 +329,65 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		const tray = page.getByTestId('import-unrated-gst');
 		await expect(tray).toContainText('GST 12% and 28%');
 		await expect(tray).not.toContainText('18%');
+		// the way to the company's rates, for a caller who may open them (tenant.admin)
+		await expect(tray.getByRole('link', { name: 'Manage GST rates' })).toHaveAttribute(
+			'href',
+			'/settings/tenant/gst-rates'
+		);
+	});
+
+	test("medicines: while the company's GST rates are still being set up, Review shows the dry run and holds Approve until a Refresh finds them", async ({
+		page
+	}) => {
+		const PRODUCTS = '/api/v1/inventory/products/bulk';
+		const landed = (index: number) =>
+			fake(BulkLandedRow, {
+				index,
+				source_key: `P${index + 1}`,
+				state: 'created',
+				missing_fields: [],
+				reasons: [],
+				notes: []
+			});
+		await openImport(page, '/inventory/import/medicines', [
+			...CATALOG_LOOKUPS,
+			// Go has not seeded the new company's rates yet: version 0, none
+			gstRatesSettingUp(),
+			answer(PRODUCTS, [landed(0), landed(1)])
+		]);
+		await toReview(
+			page,
+			csvFile(
+				'medicines.csv',
+				['Source key', 'Name', 'GST %'],
+				[
+					['P1', 'Paracetamol', '5'],
+					['P2', 'Cefixime', '18']
+				]
+			)
+		);
+		const settingUp = page.getByTestId('import-gst-setting-up');
+		await expect(settingUp).toContainText(
+			"Your company's GST rates are still being set up. Try again in a moment."
+		);
+		// the dry run still shows: both rows are read and ready
+		await expect(summary(page)).toContainText('2 ready');
+		const approve = page.getByRole('button', { name: /^Approve/ });
+		await expect(approve).toBeDisabled();
+
+		// the seed lands: a Refresh reads the four slabs and Approve is offered
+		await registerMocks([
+			gstRatesList(
+				[0, 500, 1800, 4000].map((rate_bps) =>
+					fakeGstRate({ rate_bps: rate_bps as never, active: true })
+				),
+				1
+			)
+		]);
+		await settingUp.getByRole('button', { name: 'Refresh' }).click();
+		await expect(settingUp).toBeHidden();
+		await expect(page.getByTestId('import-unrated-gst')).toBeHidden();
+		await expect(approve).toBeEnabled();
 	});
 
 	test("an app's two import pages switch in the header", async ({ page }) => {

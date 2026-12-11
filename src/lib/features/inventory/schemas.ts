@@ -27,11 +27,7 @@ import {
 	type LogMovementRequest,
 	type UpdateProductRequest
 } from '#lib/api/generated/contract/inventory.ts';
-import {
-	CompanyScheduleClassesDto,
-	ListCompanyGstRatesResponse,
-	type CompanyGstRateDto
-} from '#lib/api/generated/contract/company.ts';
+import { CompanyScheduleClassesDto } from '#lib/api/generated/contract/company.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -57,10 +53,6 @@ export const listProductMovementsResponseSchema = ListProductMovementsResponse;
 
 /** What Go's `GET /inventory/product-categories` answers: `{ items: [{ category }] }`. */
 export const productCategoriesResponseSchema = ListProductCategoriesResponse;
-
-/** One entry of the company's own GST list; a product sends the entry's `id` as `gst_rate_id`. */
-export type GstRate = z.output<typeof CompanyGstRateDto>;
-export const listGstRatesResponseSchema = ListCompanyGstRatesResponse;
 
 /** The company's drug schedule classes and the mode of the field (`off` hides it, `required` demands it). */
 export const scheduleClassesSchema = CompanyScheduleClassesDto;

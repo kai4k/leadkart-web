@@ -13,7 +13,6 @@ import {
 	listBatches,
 	listCategories,
 	listFefoBatches,
-	listGstRates,
 	listProductMovements,
 	listProducts,
 	listScheduleClasses,
@@ -23,12 +22,11 @@ import {
 } from '#lib/features/inventory/api.ts';
 import { batch, GST_12, movement, product, U } from './factories';
 
-import { fake, fakeGstRate } from '../../../support/fake/vitest.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import {
 	AddBatchResponse,
 	CompanyScheduleClassDto,
 	CompanyScheduleClassesDto,
-	ListCompanyGstRatesResponse,
 	LogMovementResponse
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
@@ -229,18 +227,6 @@ describe('reference data', () => {
 		const f = answer({ items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] });
 		expect(await listCategories()).toEqual(['Analgesic', 'Antibiotic']);
 		expect(urlOf(f)).toBe('/api/v1/inventory/product-categories');
-	});
-
-	it("GST: the company's own active rates, each with its id", async () => {
-		const f = answer(
-			fake(ListCompanyGstRatesResponse, {
-				policy_version: 4,
-				items: [fakeGstRate({ id: GST_12, rate_bps: 1800, label: '18%', active: true })]
-			})
-		);
-		const rates = await listGstRates();
-		expect(urlOf(f)).toBe('/api/v1/company/gst-rates?active=true');
-		expect(rates[0]).toMatchObject({ id: GST_12, rate_bps: 1800 });
 	});
 
 	it('drug schedule classes and the mode of the field', async () => {

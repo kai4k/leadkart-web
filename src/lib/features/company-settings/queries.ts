@@ -1,7 +1,8 @@
 /**
- * TanStack Query hooks for the company commerce policy. A save answers the policy as GET returns it (ADR
- * 0074): the answer is written into the cache, nothing is re-read. A refused save because the version moved
- * (409) re-reads the policy, so the form shows what the other admin saved over the person's edits.
+ * TanStack Query hooks for the company commerce policy, its bank accounts and its GST rates. A policy save answers
+ * the policy as GET returns it (ADR 0074): the answer is written into the cache, nothing is re-read. A refused save
+ * because the version moved (409) re-reads the policy, so the form shows what the other admin saved over the
+ * person's edits.
  */
 import { createQuery } from '@tanstack/svelte-query';
 import type { LoadTransport } from '#lib/api/client.ts';
@@ -9,7 +10,7 @@ import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
-import type { BankAccountBody } from './schemas';
+import type { BankAccountBody, GstRateBody } from './schemas';
 
 const companySettingsKey = [...queryRoots.companySettings, 'policy'] as const;
 
@@ -70,6 +71,55 @@ export function saveCompanySettingsMutation() {
 		invalidateOnError: (_vars, error) =>
 			error instanceof ConflictError ? [companySettingsKey] : [],
 		successToast: 'Settings saved',
+		inlineErrors: true
+	});
+}
+
+const gstRatesKey = [...queryRoots.companySettings, 'gst-rates'] as const;
+/** The active rates: what a product's rate is picked from, and what an import's Review checks; changed in settings. */
+const ACTIVE_GST_STALE_MS = 10 * 60 * 1000;
+
+/** Every GST rate, active or not (the settings section): its key and its read (the query, and the first screen). */
+export const gstRatesRead = (via?: LoadTransport) => ({
+	queryKey: [...gstRatesKey, 'all'] as const,
+	queryFn: ({ signal }: { signal: AbortSignal }) => api.listGstRates({}, signal, via)
+});
+
+export function gstRatesQuery() {
+	return createQuery(() => gstRatesRead());
+}
+
+/** The active rates (`?active=true`); `enabled` holds the read back until the form or the Review that needs it is open. */
+export function activeGstRatesQuery(enabled: () => boolean = () => true) {
+	return createQuery(() => ({
+		queryKey: [...gstRatesKey, 'active'] as const,
+		queryFn: ({ signal }: { signal: AbortSignal }) => api.listGstRates({ active: true }, signal),
+		staleTime: ACTIVE_GST_STALE_MS,
+		enabled: enabled()
+	}));
+}
+
+/**
+ * A rate write moves the policy version: both lists of rates (every rate, the active ones a product picks from) and the
+ * business rules (their version, which a save sends back) are read again.
+ */
+const gstRateWritten = () => [gstRatesKey, companySettingsKey];
+
+export function addGstRateMutation() {
+	return createResourceMutation({
+		fn: (v: { body: GstRateBody }) => api.addGstRate(v.body),
+		invalidate: gstRateWritten,
+		successToast: 'GST rate added',
+		inlineErrors: true
+	});
+}
+
+export function setGstRateActiveMutation() {
+	return createResourceMutation({
+		fn: (v: { id: string; active: boolean; reason: string }) =>
+			api.setGstRateActive(v.id, v.active, v.reason),
+		invalidate: gstRateWritten,
+		successToast: (v) => (v.active ? 'GST rate reactivated' : 'GST rate deactivated'),
 		inlineErrors: true
 	});
 }
