@@ -24,7 +24,7 @@
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { DUE_FILTER_FIELDS, type DueUrlFilters } from '../filter-fields';
-	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
@@ -60,8 +60,6 @@
 	const customers = $derived(view === 'customers');
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
-	// customers and their open bills from a file (Go's orders.customers.import, the import page's own rule)
-	const canImport = $derived(canSee(session.capabilities, NAV_ROUTES.paymentsImport));
 	let recording = $state(false);
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
@@ -199,9 +197,12 @@
 					}}
 				>
 					{#snippet action()}
-						{#if canImport}
-							<ImportAction href={resolve('/(app)/payments/import/customers')} />
-						{/if}
+						<!-- customers and their open bills from a file (Go's orders.customers.import, the page's own rule) -->
+						<ImportAction
+							route={NAV_ROUTES.paymentsImport}
+							caps={session.capabilities}
+							href={resolve('/(app)/payments/import/customers')}
+						/>
 					{/snippet}
 					{#snippet row(c)}{@render rowOf(customerRow(c))}{/snippet}
 				</ListPane>

@@ -85,7 +85,14 @@ vi.mock('#lib/features/auth/index.ts', async () => {
 		session: {
 			canAny: (...perms: string[]) => perms.some((p) => h.held.includes(p)),
 			principal: { membershipId: '00000000-0000-4000-8000-000000000099' },
-			capabilities: { rank: 5, is_super_user: false }
+			get capabilities() {
+				return {
+					rank: 5,
+					is_super_user: false,
+					permissions: h.held,
+					effective_permissions: h.held
+				};
+			}
 		}
 	};
 });

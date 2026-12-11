@@ -34,7 +34,8 @@
 		createUrlFilters,
 		type ListSearch
 	} from '#lib/hooks/index.ts';
-	import { USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { USER_STATUS_OPTIONS, session } from '#lib/features/auth/index.ts';
 	import { pastImportsList } from '#lib/features/imports/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
@@ -209,12 +210,21 @@
 							<Icon icon={UserCheck} size="xs" /> Activate members
 						</Button>
 					{/if}
-					{#if may.import}
+					{#if scope === 'operator'}
 						<ImportAction
+							route={NAV_ROUTES.scopeMembersImport}
+							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
 							label="Import team"
-							href={scope === 'operator'
-								? resolve('/(app)/operator/scope/members/import')
-								: resolve('/(app)/settings/users/import')}
+							href={resolve('/(app)/operator/scope/members/import')}
+						/>
+					{:else}
+						<ImportAction
+							route={NAV_ROUTES.teamImport}
+							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
+							label="Import team"
+							href={resolve('/(app)/settings/users/import')}
 						/>
 					{/if}
 					{#if may.create}
