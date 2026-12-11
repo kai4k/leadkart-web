@@ -58,14 +58,19 @@
 
 	// the picked company: a history entry (Back closes it), its id never in the URL. It is read from the loaded list
 	// (so it follows a lifecycle change) and, when a search or a status leaves it out, from the row it was picked on.
+	// A pick may be declined (the leave guard keeps unsaved input): the company open before it is kept beside the one
+	// asked for, so a declined pick never loses the open one.
 	const selection = createPaneSelection('company');
-	let pickedRow = $state.raw<TenantDto | null>(null);
+	let openRow = $state.raw<TenantDto | null>(null);
+	let askedRow = $state.raw<TenantDto | null>(null);
 	const picked = $derived(
 		companies.items.find((t) => t.id === selection.id) ??
-			(pickedRow?.id === selection.id ? pickedRow : null)
+			[askedRow, openRow].find((row) => row?.id === selection.id) ??
+			null
 	);
 	function pick(company: TenantDto) {
-		pickedRow = company;
+		openRow = picked;
+		askedRow = company;
 		selection.open(company.id);
 	}
 
