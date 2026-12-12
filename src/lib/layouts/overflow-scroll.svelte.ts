@@ -93,21 +93,40 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	/** the fade's width at each end: the scroll padding the CSS gives the row */
 	const fade = (el: HTMLElement) => parseFloat(getComputedStyle(el).scrollPaddingInlineStart) || 0;
 
+	/**
+	 * where a smooth reveal is taking the row (its scroll offset on its axis) until it gets there or stops, else null: a
+	 * reveal is judged there, not where the row is now, or one that lands before the last has moved (End then Home)
+	 * would find its item still in view and let the row run on past it
+	 */
+	let aim: number | null = null;
+	const offset = (el: HTMLElement) => (axis === 'x' ? el.scrollLeft : el.scrollTop);
+
 	function reveal(item: Element, motion: 'follow' | 'at once'): void {
 		if (!list || !axis) return;
-		// rectangles and scrollBy are both physical, so this holds right to left too
+		// rectangles, scroll offsets and scrollBy are all physical, so this holds right to left too
 		const box = list.getBoundingClientRect();
 		const r = item.getBoundingClientRect();
+		const now = offset(list);
+		const ahead = (aim ?? now) - now;
 		const by = (start: number, end: number, from: number, to: number) =>
 			start < from ? start - from : end > to ? end - to : 0;
-		if (axis === 'x') {
-			const pad = fade(list);
-			const left = by(r.left, r.right, box.left + pad, box.right - pad);
-			if (left !== 0) list.scrollBy({ left, behavior: behavior(motion) });
-		} else {
-			const top = by(r.top, r.bottom, box.top, box.bottom);
-			if (top !== 0) list.scrollBy({ top, behavior: behavior(motion) });
-		}
+		const pad = axis === 'x' ? fade(list) : 0;
+		const move =
+			axis === 'x'
+				? by(r.left - ahead, r.right - ahead, box.left + pad, box.right - pad)
+				: by(r.top - ahead, r.bottom - ahead, box.top, box.bottom);
+		// (where the row is heading keeps the item in view: let it get there)
+		if (move === 0) return;
+		const room =
+			axis === 'x' ? list.scrollWidth - list.clientWidth : list.scrollHeight - list.clientHeight;
+		const least = axis === 'x' && sign(list) < 0 ? -room : 0;
+		const to = Math.min(Math.max(now + ahead + move, least), least + room);
+		const how = behavior(motion);
+		aim = how === 'smooth' ? to : null;
+		// from where the row is now: a smooth scroll under way is replaced, in every engine
+		list.scrollBy(
+			axis === 'x' ? { left: to - now, behavior: how } : { top: to - now, behavior: how }
+		);
 	}
 
 	/** the hold an arrow's press asked for (ms), 0 when none; read where `held` is written, so it is not state */
@@ -124,7 +143,12 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	}
 	function onScroll(): void {
 		if (holdFor && held) keep(held);
+		if (list && aim !== null && Math.abs(offset(list) - aim) <= EDGE_PX) aim = null;
 		measure();
+	}
+	/** the row stopped, where the reveal aimed or elsewhere (a wheel took over) */
+	function onScrollEnd(): void {
+		aim = null;
 	}
 
 	function onWheel(e: WheelEvent): void {
@@ -178,6 +202,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	const attach: Attachment<HTMLElement> = (el) => {
 		list = el;
 		el.addEventListener('scroll', onScroll, { passive: true });
+		el.addEventListener('scrollend', onScrollEnd);
 		// not passive: a vertical wheel turned sideways is not the page's too
 		if (options.sidewaysWheel) el.addEventListener('wheel', onWheel, { passive: false });
 		el.addEventListener('focusin', onFocusIn);
@@ -189,11 +214,13 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		measure();
 		return () => {
 			el.removeEventListener('scroll', onScroll);
+			el.removeEventListener('scrollend', onScrollEnd);
 			el.removeEventListener('wheel', onWheel);
 			el.removeEventListener('focusin', onFocusIn);
 			resize?.disconnect();
 			clearTimeout(release);
 			holdFor = 0;
+			aim = null;
 			list = null;
 			back = forward = scrollable = false;
 			held = null;
@@ -222,6 +249,8 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 				holdFor = hold;
 				keep(direction < 0 ? 'back' : 'forward');
 			}
+			// (the step replaces a reveal under way: the row goes where the step takes it)
+			aim = null;
 			list.scrollBy({
 				left: direction * sign(list) * Math.max(list.clientWidth - 2 * fade(list), EDGE_PX),
 				behavior: behavior('follow')

@@ -505,4 +505,42 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		lay(900, 600, 200);
 		expect(scrollBy).toHaveBeenCalledTimes(1);
 	});
+
+	// heavy run 2026-12-12 (dock.spec "arrow keys, Home and End", 7 of 96 under load): End set the list off towards the
+	// end, Home landed before it had moved, and its reveal, seeing the first app in view, let the list run on to the end
+	it('a key reveal judges where the list is heading: Home before End has moved brings the list back', async () => {
+		await render({ current: 'home' });
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		items().forEach((a, i) => placeAt(a, i * 150, 100));
+		lay(900, 600, 0);
+		const frame = () => new Promise((done) => requestAnimationFrame(done));
+		// (a keyboard focus: jsdom's own :focus-visible guesses from the last event, and a roving focus fools it)
+		const matches = HTMLElement.prototype.matches;
+		vi.spyOn(HTMLAnchorElement.prototype, 'matches').mockImplementation(function (
+			this: HTMLAnchorElement,
+			selector: string
+		) {
+			return selector === ':focus-visible'
+				? document.activeElement === this
+				: matches.call(this, selector);
+		});
+		items()[0]!.focus();
+		press('End', {}, document.activeElement!);
+		await frame();
+		// (the list moves only when the browser gets to it: here, not yet)
+		expect(lefts(scrollBy)).toEqual([250]);
+		press('Home', {}, document.activeElement!);
+		await frame();
+		expect(lefts(scrollBy)).toEqual([250, 0]);
+		// a scroll that stopped elsewhere (a wheel took over) is where the list is: an app in view there stays put
+		lay(900, 600, 100);
+		list().dispatchEvent(new Event('scrollend'));
+		for (const _ of [1, 2, 3]) {
+			press('ArrowRight', {}, document.activeElement!);
+			await frame();
+		}
+		expect(document.activeElement).toBe(items()[3]);
+		expect(lefts(scrollBy)).toEqual([250, 0]);
+	});
 });
