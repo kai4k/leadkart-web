@@ -3,8 +3,8 @@ import type { BrowserContext, Page } from '@playwright/test';
 import {
 	BulkImportAnswer,
 	BulkImportBatchRow,
-	BulkImportCustomerRow,
-	BulkImportOpeningBillRow,
+	CustomerImportRow,
+	OpeningReceivableImportRow,
 	BulkImportProductRow,
 	BulkImportSupplierRow,
 	BulkImportUserRow,
@@ -201,13 +201,12 @@ test('the five workbook kinds land in link order: dry runs assume the keys an ea
 		purchase_price: '80',
 		opening_stock: '10'
 	});
-	const customer = fake(BulkImportCustomerRow, {
+	const customer = fake(CustomerImportRow, {
 		source_key: key('customer'),
 		name: liveName('customer')
 	});
-	const bill = fake(BulkImportOpeningBillRow, {
+	const bill = fake(OpeningReceivableImportRow, {
 		source_key: key('bill'),
-		party_kind: 'Customer',
 		party_key: key('customer'),
 		entry: 'Bill',
 		bill_number: liveName('inv'),
@@ -289,8 +288,8 @@ test('the five workbook kinds land in link order: dry runs assume the keys an ea
 	});
 	expect(['created', 'incomplete']).toContain(rowOf(batches).state);
 	expect(rowOf(batches).id).toEqual(expect.any(String));
-	const customers = await landSheet(caller!, 'customer_accounts', {
-		file: file('customer_accounts'),
+	const customers = await landSheet(caller!, 'customers', {
+		file: file('customers'),
 		rows: [customer]
 	});
 	// an imported customer may have no phone; it is a gap that blocks calling (import_customer_rows.go:97)
@@ -298,8 +297,8 @@ test('the five workbook kinds land in link order: dry runs assume the keys an ea
 	expect(rowOf(customers).missing_fields).toContainEqual(
 		expect.objectContaining({ field: 'phone' })
 	);
-	const bills = await landSheet(caller!, 'opening_bills', {
-		file: file('opening_bills'),
+	const bills = await landSheet(caller!, 'opening_receivables', {
+		file: file('opening_receivables'),
 		rows: [bill]
 	});
 	expect(rowOf(bills)).toMatchObject({ state: 'created', id: expect.any(String) });
@@ -315,8 +314,8 @@ test('the five workbook kinds land in link order: dry runs assume the keys an ea
 		['suppliers', suppliers],
 		['products', products],
 		['batches', batches],
-		['customer_accounts', customers],
-		['opening_bills', bills]
+		['customers', customers],
+		['opening_receivables', bills]
 	];
 	for (const [kind, answer] of landed)
 		imported.push({ kind, importId: answer.import_id, file: file(kind) });
@@ -345,19 +344,21 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 				opening_stock: '5'
 			})
 		],
-		customer_accounts: [
-			fake(BulkImportCustomerRow, { source_key: key('customer'), name: liveName('book-customer') })
+		customers: [
+			fake(CustomerImportRow, { source_key: key('customer'), name: liveName('book-customer') })
 		],
-		opening_bills: [
-			fake(BulkImportOpeningBillRow, {
-				source_key: key('bill'),
-				party_kind: 'Customer',
-				party_key: key('customer'),
-				entry: 'Bill',
-				bill_number: liveName('book-inv'),
-				bill_date: '2026-03-31',
-				open_amount: '700'
-			})
+		open_bills: [
+			{
+				...fake(OpeningReceivableImportRow, {
+					source_key: key('bill'),
+					party_key: key('customer'),
+					entry: 'Bill',
+					bill_number: liveName('book-inv'),
+					bill_date: '2026-03-31',
+					open_amount: '700'
+				}),
+				party_kind: 'Customer'
+			}
 		]
 	});
 
@@ -372,10 +373,8 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 	const commits = await importWorkbook(page, book);
 
 	const run = page.getByRole('table', { name: 'What each sheet became' });
-	for (const [kind, sheet] of Object.entries(WORKBOOK_SHEETS) as Array<
-		[WorkbookKindKey, (typeof WORKBOOK_SHEETS)[WorkbookKindKey]]
-	>) {
-		const answer = commits.get(kind);
+	for (const sheet of Object.values(WORKBOOK_SHEETS)) {
+		const answer = commits.get(sheet.kinds[0]!.kind);
 		expect(answer, `${sheet.sheet}: Go answered its commit`).toBeDefined();
 		const counts = tally(answer!);
 		expect(counts.to_fix, `${sheet.sheet}: nothing to fix`).toBe(0);

@@ -26,14 +26,18 @@ const PERMISSIONS = [
 	'inventory.catalog.read',
 	'inventory.catalog.import',
 	'orders.payments.read',
+	'crm.customers.import',
 	'orders.customers.import'
 ];
 
+/** Each kind's bulk route: a sheet lands as its kinds (Customers as two, Open bills as up to two). */
 const PATHS = {
 	suppliers: '/api/v1/purchase/suppliers/bulk',
 	products: '/api/v1/inventory/products/bulk',
-	customers: '/api/v1/orders/customer-accounts/bulk',
-	bills: '/api/v1/orders/opening-bills/bulk'
+	customers: '/api/v1/crm/customers/bulk',
+	accounts: '/api/v1/orders/customer-accounts/bulk',
+	receivables: '/api/v1/orders/opening-receivables/bulk',
+	payables: '/api/v1/purchase/opening-payables/bulk'
 } as const;
 const KIND_OF = Object.fromEntries(Object.entries(PATHS).map(([kind, path]) => [path, kind]));
 
@@ -85,8 +89,8 @@ const FULL = (products: unknown[][] = PRODUCTS) =>
 		Lists: [['Kind'], ['Manufacturer']]
 	});
 
-/** Go's answer to a chunk of two rows: both land, unless `toFix` says which is still to fix. */
-const answer = (path: string, toFix?: number): MockFixture => ({
+/** Go's answer to a chunk of `n` rows (two): all land, unless `toFix` says which is still to fix. */
+const answer = (path: string, toFix?: number, n = 2): MockFixture => ({
 	method: 'POST',
 	path,
 	status: 200,
@@ -94,7 +98,7 @@ const answer = (path: string, toFix?: number): MockFixture => ({
 	echo: ['import_id'],
 	body: {
 		import_id: '00000000-0000-4000-8000-00000000f001',
-		results: [0, 1].map((index) =>
+		results: Array.from({ length: n }, (_, index) =>
 			fake(BulkLandedRow, {
 				index,
 				source_key: `K${index}`,
@@ -112,7 +116,10 @@ const ANSWERS = () => [
 	answer(PATHS.suppliers, 1),
 	answer(PATHS.products),
 	answer(PATHS.customers),
-	answer(PATHS.bills)
+	answer(PATHS.accounts),
+	// one customer's bill, one supplier's
+	answer(PATHS.receivables, undefined, 1),
+	answer(PATHS.payables, undefined, 1)
 ];
 
 type Body = { dry_run: boolean; import_id: string; rows: Array<Record<string, string>> };
@@ -169,11 +176,15 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 			'suppliers:dry',
 			'products:dry',
 			'customers:dry',
-			'bills:dry',
+			'accounts:dry',
+			'receivables:dry',
+			'payables:dry',
 			'suppliers:commit',
 			'products:commit',
 			'customers:commit',
-			'bills:commit'
+			'accounts:commit',
+			'receivables:commit',
+			'payables:commit'
 		]);
 		for (const kind of Object.keys(PATHS)) {
 			const imports = new Set(calls.filter((c) => c.kind === kind).map((c) => c.body.import_id));
@@ -181,7 +192,7 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		}
 		// a dry run of a product assumes the suppliers that passed theirs (S2 is still to fix)
 		expect(calls[1]!.body).toMatchObject({ assume_keys: { suppliers: ['S1'] } });
-		expect(calls[4]!.body.rows).toEqual([
+		expect(calls[6]!.body.rows).toEqual([
 			{ source_key: 'S1', name: 'Zen Labs' },
 			{ source_key: 'S2', name: 'Acme Pharma' }
 		]);
@@ -189,6 +200,29 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		await expect(
 			page.getByRole('link', { name: 'Open the Purchase Import inbox' })
 		).toHaveAttribute('href', '/purchase/import-inbox');
+	});
+
+	test('book import: customers then accounts then bills, one import per kind, each linked to the kind it names', async ({
+		page
+	}) => {
+		await openImport(page, ANSWERS());
+		await upload(page, FULL());
+		await toDone(page);
+
+		const calls = await bulkCalls();
+		const imports = new Set(calls.map((c) => c.body.import_id));
+		expect(imports.size, 'six kinds, six imports').toBe(6);
+		const dry = (kind: string) => calls.find((c) => c.kind === kind && c.body.dry_run)!.body;
+		// an account names its customer by the same key; a customer's bill names the account; a supplier's bill the supplier
+		expect(dry('accounts')).toMatchObject({ assume_keys: { customers: ['C1', 'C2'] } });
+		expect(dry('receivables')).toMatchObject({ assume_keys: { customer_accounts: ['C1'] } });
+		expect(dry('payables')).toMatchObject({ assume_keys: { suppliers: ['S1'] } });
+		// the party kind only chose the route
+		expect(dry('receivables').rows).toEqual([
+			expect.not.objectContaining({ party_kind: expect.anything() })
+		]);
+		expect(dry('receivables').rows.map((r) => r.source_key)).toEqual(['OB1']);
+		expect(dry('payables').rows.map((r) => r.source_key)).toEqual(['OB2']);
 	});
 
 	test('Review names the GST % values the company has no active rate for, before anything is sent', async ({
@@ -270,8 +304,10 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		expect(order(await bulkCalls())).toEqual([
 			'suppliers:dry',
 			'customers:dry',
+			'accounts:dry',
 			'suppliers:commit',
-			'customers:commit'
+			'customers:commit',
+			'accounts:commit'
 		]);
 	});
 
@@ -280,14 +316,19 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 			{ method: 'POST', path: PATHS.suppliers, status: 409, body: { error: 'import_conflict' } },
 			answer(PATHS.products),
 			answer(PATHS.customers),
-			answer(PATHS.bills)
+			answer(PATHS.accounts),
+			answer(PATHS.receivables, undefined, 1),
+			answer(PATHS.payables, undefined, 1)
 		]);
 		await upload(page, FULL());
 		await toDone(page);
+		// Customers does not link to Suppliers: both its kinds land. Open bills does, as a sheet: none of its kinds is sent
 		expect(order(await bulkCalls())).toEqual([
 			'suppliers:dry',
 			'customers:dry',
-			'customers:commit'
+			'accounts:dry',
+			'customers:commit',
+			'accounts:commit'
 		]);
 		await expect(sheetRow(page, 'Suppliers')).toContainText('Failed:');
 		await expect(sheetRow(page, 'Products')).toContainText(
@@ -322,7 +363,7 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		expect(commits).toHaveLength(2);
 		expect(commits[1]!.commandId).toBe(commits[0]!.commandId);
 		expect(commits[1]!.body).toEqual(commits[0]!.body);
-		expect(order(await bulkCalls()).slice(-1)).toEqual(['customers:commit']);
+		expect(order(await bulkCalls()).slice(-1)).toEqual(['accounts:commit']);
 	});
 
 	test('the result workbook holds every source row with its state and reasons', async ({
@@ -411,7 +452,7 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 	}) => {
 		await signInAsTier(page, {
 			tier: 'tenant-user',
-			permissions: ['purchase.suppliers.import', 'orders.customers.import']
+			permissions: ['purchase.suppliers.import', 'crm.customers.import', 'orders.customers.import']
 		});
 		await registerMocks(ANSWERS());
 		await page.goto('/settings/import');
@@ -438,10 +479,14 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		expect(order(await bulkCalls())).toEqual([
 			'suppliers:dry',
 			'customers:dry',
-			'bills:dry',
+			'accounts:dry',
+			'receivables:dry',
+			'payables:dry',
 			'suppliers:commit',
 			'customers:commit',
-			'bills:commit'
+			'accounts:commit',
+			'receivables:commit',
+			'payables:commit'
 		]);
 		// Settings is not theirs to open: the page goes back Home
 		await expect(

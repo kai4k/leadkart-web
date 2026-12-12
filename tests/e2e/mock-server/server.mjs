@@ -208,7 +208,7 @@ const server = http.createServer(async (req, res) => {
 		'x-tenant-scope-reason': req.headers['x-tenant-scope-reason'] ?? null,
 		// The caller's address as the BFF told Go (a repeated header arrives joined with a comma).
 		'x-forwarded-for': req.headers['x-forwarded-for'] ?? null,
-		// A command id is never sent by this app (the BFF forwards only an allowlist of headers).
+		// Only a POST to a path ending /bulk or /bulk/retry carries one (the BFF forwards an allowlist of headers).
 		'x-command-id': req.headers['x-command-id'] ?? null,
 		at: Date.now()
 	});

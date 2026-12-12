@@ -21,10 +21,13 @@ import {
 	ListImportsResponse
 } from '../../src/lib/api/generated/openapi-zod.ts';
 import {
-	LINK_ORDER,
+	KIND_ORDER,
+	SHEET_ORDER,
 	WORKBOOK_SHEETS,
+	kindRoute,
 	sheetHeaders,
-	type WorkbookKindKey
+	type WorkbookKindKey,
+	type WorkbookSheetKey
 } from '../../src/lib/features/imports/workbook/sheets.ts';
 import { answered, retryOptions, type Api, type ApiAnswer, type Method } from './api.ts';
 import { LIVE_USER_CHOSEN_PASSWORD, LIVE_USER_PASSWORD, liveApi, liveEmail } from './helpers.ts';
@@ -107,7 +110,7 @@ export async function sent(
 }
 
 /** A workbook kind's bulk endpoint through the BFF (`/api/v1/...`). */
-export const bulkPath = (kind: WorkbookKindKey): string => `/api${WORKBOOK_SHEETS[kind].path}`;
+export const bulkPath = (kind: WorkbookKindKey): string => `/api${kindRoute(kind).path}`;
 
 /** The team import's endpoint (leadkart-go internal/identity/ports/http.go:226). */
 export const USERS_BULK = '/api/v1/users/bulk';
@@ -194,14 +197,14 @@ const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.s
  */
 export function workbookFile(
 	name: string,
-	sheets: Partial<Record<WorkbookKindKey, readonly Readonly<Record<string, unknown>>[]>>
+	sheets: Partial<Record<WorkbookSheetKey, readonly Readonly<Record<string, unknown>>[]>>
 ): { name: string; mimeType: string; buffer: Buffer } {
 	const wb = utils.book_new();
 	utils.book_append_sheet(wb, utils.aoa_to_sheet([['Workbook version', 1]]), 'Read me');
-	for (const kind of LINK_ORDER) {
-		const rows = sheets[kind];
+	for (const key of SHEET_ORDER) {
+		const rows = sheets[key];
 		if (!rows) continue;
-		const sheet = WORKBOOK_SHEETS[kind];
+		const sheet = WORKBOOK_SHEETS[key];
 		const cells = rows.map((r) => sheet.columns.map((c) => String(r[c.member] ?? '')));
 		utils.book_append_sheet(wb, utils.aoa_to_sheet([sheetHeaders(sheet), ...cells]), sheet.sheet);
 	}
@@ -212,7 +215,7 @@ export function workbookFile(
 	};
 }
 
-const KIND_OF_PATH = new Map(LINK_ORDER.map((kind) => [bulkPath(kind), kind]));
+const KIND_OF_PATH = new Map(KIND_ORDER.map((kind) => [bulkPath(kind), kind]));
 
 /**
  * Settings → Import a workbook, already open on `page`: upload `file`, Import, and wait for Done. Resolves with Go's

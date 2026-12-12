@@ -11,12 +11,14 @@ import {
 	exampleCells,
 	sheetHeaders,
 	WORKBOOK_SHEETS,
-	type WorkbookKindKey
+	type WorkbookSheetKey
 } from '../../src/lib/features/imports/workbook/sheets';
 
 /**
- * The workbook kinds' import pages (importer Task 18): suppliers in Purchase, medicines and batches in Stock,
- * customers and open bills in Payments, each the import wizard over the kind's v1 sheet. A v1 sheet's headers are
+ * The workbook sheets' import pages (importer Task 18): suppliers in Purchase, medicines and batches in Stock,
+ * customers and open bills in Payments, each the import wizard over the sheet's v1 sheet. A sheet lands as its kinds
+ * (conformance design 4.2.4): Customers as customers (CRM) then their accounts (Orders), Open bills as customer bills
+ * (Orders) and supplier bills (Purchase), each kind at its own module's bulk route. A v1 sheet's headers are
  * recognised; Review dry-runs every row through the kind's bulk endpoint, and Go answers each row one of four states;
  * Approve sends every row (a row still to fix is held in the app's Import inbox); Done counts each state and links the
  * inbox and Complete your data. The mock stands for Go; what the web sends is read back from the call log.
@@ -29,6 +31,7 @@ const PERMISSIONS = [
 	'inventory.catalog.read',
 	'inventory.catalog.import',
 	'orders.payments.read',
+	'crm.customers.import',
 	'orders.customers.import'
 ];
 
@@ -52,18 +55,18 @@ const PAGES = [
 		template: 'batches.xlsx'
 	},
 	{
-		kind: 'customer_accounts',
+		kind: 'customers',
 		path: '/payments/import/customers',
 		title: 'Import customers',
 		template: 'customers.xlsx'
 	},
 	{
-		kind: 'opening_bills',
+		kind: 'open_bills',
 		path: '/payments/import/open-bills',
 		title: 'Import open bills',
 		template: 'open-bills.xlsx'
 	}
-] as const satisfies ReadonlyArray<{ kind: WorkbookKindKey; [k: string]: string }>;
+] as const satisfies ReadonlyArray<{ kind: WorkbookSheetKey; [k: string]: string }>;
 
 type Body = {
 	dry_run: boolean;
@@ -160,7 +163,7 @@ const batchAnswer = () => [
 ];
 
 /** A v1 sheet of `n` rows: every column filled from the template's first example, each row its own source key. */
-function sheetFile(kind: WorkbookKindKey, n: number) {
+function sheetFile(kind: WorkbookSheetKey, n: number) {
 	const sheet = WORKBOOK_SHEETS[kind];
 	const key = sheet.columns.findIndex((c) => c.member === 'source_key');
 	const example = exampleCells(sheet)[0]!;
@@ -174,7 +177,7 @@ function sheetFile(kind: WorkbookKindKey, n: number) {
  * Go's answer on `n` rows of a kind, its rows at their tallest: the first lands with a note on a value, the second is
  * still to fix, the third lands incomplete (Missing: …), the rest land whole.
  */
-function mixedAnswer(kind: WorkbookKindKey, n: number) {
+function mixedAnswer(kind: WorkbookSheetKey, n: number) {
 	const [, first, second] = WORKBOOK_SHEETS[kind].columns.map((c) => c.member);
 	return Array.from({ length: n }, (_, index) =>
 		fake(BulkLandedRow, {
@@ -410,7 +413,10 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 			await openImport(page, path, [
 				// the company has 18% only: the medicines' template rate (5%) brings Review's GST warning, at its tallest
 				...CATALOG_LOOKUPS,
-				answer(`/api${WORKBOOK_SHEETS[kind].path}`, mixedAnswer(kind, 12))
+				// a sheet lands as each of its kinds: one answer per kind's path
+				...WORKBOOK_SHEETS[kind].kinds.map((route) =>
+					answer(`/api${route.path}`, mixedAnswer(kind, 12))
+				)
 			]);
 			await toReview(page, sheetFile(kind, 12));
 			await expect(summary(page)).toHaveText('12 rows · 11 ready · 1 needs a fix');
@@ -465,6 +471,103 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		await approve.click();
 		await expect(card(page, 'To fix')).toHaveText('1');
 		await expectScreenReachable(page, page.getByRole('link', { name: 'Complete your data' }));
+	});
+
+	test('customers: every row lands as a customer, then its account; the account carries only the credit terms', async ({
+		page
+	}) => {
+		const CUSTOMERS = '/api/v1/crm/customers/bulk';
+		const ACCOUNTS = '/api/v1/orders/customer-accounts/bulk';
+		const landed = fake(BulkLandedRow, {
+			index: 0,
+			source_key: 'C1',
+			state: 'created',
+			missing_fields: [],
+			reasons: [],
+			notes: []
+		});
+		await openImport(page, '/payments/import/customers', [
+			answer(CUSTOMERS, [landed]),
+			answer(ACCOUNTS, [landed])
+		]);
+		await toReview(
+			page,
+			csvFile(
+				'customers.csv',
+				['Source key', 'Name', 'Credit limit (₹)', 'Terms (days)'],
+				[['C1', 'Sharma Medicals', '50000', '30']]
+			)
+		);
+		await page.getByRole('button', { name: 'Approve 1' }).click();
+		await expect(card(page, 'Created')).toHaveText('1');
+
+		const customers = await bulkCalls(CUSTOMERS);
+		const accounts = await bulkCalls(ACCOUNTS);
+		expect(customers.map((c) => c.body.dry_run)).toEqual([true, false]);
+		expect(accounts.map((c) => c.body.dry_run)).toEqual([true, false]);
+		expect(customers[1]!.body.rows).toEqual([{ source_key: 'C1', name: 'Sharma Medicals' }]);
+		expect(accounts[1]!.body.rows).toEqual([
+			{ source_key: 'C1', credit_limit: '50000', terms_days: '30' }
+		]);
+		// one import per kind: each its own id and command id
+		expect(accounts[1]!.body.import_id).not.toBe(customers[1]!.body.import_id);
+		expect(accounts[1]!.commandId).not.toBe(customers[1]!.commandId);
+		// the account needs the customer to exist, which the dry run assumes
+		expect(accounts[0]!.body).toMatchObject({ assume_keys: { customers: ['C1'] } });
+	});
+
+	test("open bills: supplier rows go to Purchase's opening payables, customer rows to Orders' receivables", async ({
+		page
+	}) => {
+		const RECEIVABLES = '/api/v1/orders/opening-receivables/bulk';
+		const PAYABLES = '/api/v1/purchase/opening-payables/bulk';
+		const landed = (key: string) =>
+			fake(BulkLandedRow, {
+				index: 0,
+				source_key: key,
+				state: 'created',
+				missing_fields: [],
+				reasons: [],
+				notes: []
+			});
+		await openImport(page, '/payments/import/open-bills', [
+			answer(RECEIVABLES, [landed('OB1')]),
+			answer(PAYABLES, [landed('OB2')])
+		]);
+		await toReview(
+			page,
+			csvFile(
+				'open-bills.csv',
+				['Source key', 'Party kind', 'Party key', 'Bill number', 'Bill date', 'Open amount (₹)'],
+				[
+					['OB1', 'Customer', 'C1', 'INV/1', '2025-02-14', '100'],
+					['OB2', 'Supplier', 'S1', 'PUR/1', '2025-02-15', '200']
+				]
+			)
+		);
+		await page.getByRole('button', { name: 'Approve 2' }).click();
+		await expect(card(page, 'Created')).toHaveText('2');
+
+		const [, receivable] = await bulkCalls(RECEIVABLES);
+		const [, payable] = await bulkCalls(PAYABLES);
+		expect(receivable!.body.rows.map((r) => r.source_key)).toEqual(['OB1']);
+		expect(payable!.body.rows.map((r) => r.source_key)).toEqual(['OB2']);
+		// the party kind only chose the route: neither kind's row carries it
+		expect(receivable!.body.rows[0]).not.toHaveProperty('party_kind');
+		expect(payable!.body.rows[0]).not.toHaveProperty('party_kind');
+	});
+
+	test('the customers import needs both customers and accounts: crm alone does not open it', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['orders.payments.read', 'orders.customers.import']
+		});
+		await page.goto('/payments/import/customers');
+		await page.waitForURL(/\/home$/);
+		const calls = await listMockCalls();
+		expect(calls.filter((c) => c.path.startsWith('/api/v1/imports'))).toHaveLength(0);
 	});
 
 	test('without the import permission the page is not opened and Go is not asked', async ({

@@ -1,6 +1,6 @@
 /**
  * The one browser header the proxy ever forwards: `X-Command-Id`, the per-chunk idempotency key of a bulk import. Go
- * replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` and only when it
+ * replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` and only when it
  * is a UUID; every other route keeps dropping it (a replayed answer elsewhere could show a temporary password twice).
  */
 import { describe, expect, it } from 'vitest';
@@ -16,7 +16,11 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/users/bulk', `${UUID},${UUID}`, null],
 		['POST', 'v1/users/bulk', '', null],
 		['POST', 'v1/users', UUID, null],
+		['POST', 'v1/inventory/products/bulk/retry', UUID, UUID],
+		['POST', 'v1/inventory/products/bulk/retry', 'attacker', null],
 		['POST', 'v1/users/bulk/x', UUID, null],
+		['POST', 'v1/users/xbulk/retry', UUID, null],
+		['PUT', 'v1/users/bulk/retry', UUID, null],
 		['POST', 'v1/users/bulky', UUID, null],
 		['PUT', 'v1/users/bulk', UUID, null],
 		['GET', 'v1/users/bulk', UUID, null],

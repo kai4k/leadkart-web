@@ -445,6 +445,7 @@ function defineRoutes() {
 		'inventory.catalog.read',
 		'inventory.catalog.import',
 		'orders.payments.read',
+		'crm.customers.import',
 		'orders.customers.import'
 	];
 
@@ -715,29 +716,31 @@ function defineRoutes() {
 		test('company workbook import — Upload, Review and Done', async ({ page }) => {
 			await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
 			await registerMocks(
-				['/api/v1/purchase/suppliers/bulk', '/api/v1/orders/customer-accounts/bulk'].map(
-					(path) => ({
-						method: 'POST' as const,
-						path,
-						status: 200,
-						headers: { 'cache-control': 'no-store' },
-						echo: ['import_id'],
-						body: {
-							import_id: '00000000-0000-4000-8000-00000000f001',
-							results: [0, 1].map((index) =>
-								fake(BulkLandedRow, {
-									index,
-									source_key: `K${index}`,
-									state: index === 1 ? 'to_fix' : 'created',
-									...(index === 1 ? { id: undefined } : {}),
-									missing_fields: [],
-									reasons: index === 1 ? [{ code: 'required', field: 'name' }] : [],
-									notes: []
-								})
-							)
-						}
-					})
-				)
+				[
+					'/api/v1/purchase/suppliers/bulk',
+					'/api/v1/crm/customers/bulk',
+					'/api/v1/orders/customer-accounts/bulk'
+				].map((path) => ({
+					method: 'POST' as const,
+					path,
+					status: 200,
+					headers: { 'cache-control': 'no-store' },
+					echo: ['import_id'],
+					body: {
+						import_id: '00000000-0000-4000-8000-00000000f001',
+						results: [0, 1].map((index) =>
+							fake(BulkLandedRow, {
+								index,
+								source_key: `K${index}`,
+								state: index === 1 ? 'to_fix' : 'created',
+								...(index === 1 ? { id: undefined } : {}),
+								missing_fields: [],
+								reasons: index === 1 ? [{ code: 'required', field: 'name' }] : [],
+								notes: []
+							})
+						)
+					}
+				}))
 			);
 			await page.goto('/settings/import');
 			await expectClean(page, 'main');

@@ -188,7 +188,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/auth-refresh.ts#refreshSession': 'The one silent renewal, then one replay.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
-			"The one browser header forwarded: a bulk import chunk's X-Command-Id (POST, a path ending /bulk, a UUID only); pure, no I/O.",
+			"The one browser header forwarded: a bulk import chunk's or held-row retry's X-Command-Id (POST, a path ending /bulk or /bulk/retry, a UUID only); pure, no I/O.",
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#clearImpersonation':

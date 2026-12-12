@@ -5,7 +5,7 @@ import {
 	BulkImportSupplierRow,
 	InboxRow,
 	ListInboxResponse,
-	RetryInboxRowAnswer
+	BulkRetryAnswer
 } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake } from '../support/fake/playwright.ts';
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
@@ -174,7 +174,7 @@ test('retry: the version read, an edit that repeats an open row, a key that may 
 	expect(asRecord(stale.body).error).toBe('version_conflict');
 
 	// fixed (a Packing supplier needs no licence, only its state): it lands and the row is resolved
-	const fixed = RetryInboxRowAnswer.parse(
+	const fixed = BulkRetryAnswer.parse(
 		(
 			await answered(
 				api,
@@ -208,7 +208,7 @@ test('retry: the version read, an edit that repeats an open row, a key that may 
 		},
 		retryOptions()
 	);
-	expect(RetryInboxRowAnswer.parse(keyed.body)).toMatchObject({
+	expect(BulkRetryAnswer.parse(keyed.body)).toMatchObject({
 		status: 'resolved',
 		source_key: liveName('inbox-keyed')
 	});
@@ -236,7 +236,7 @@ test('a retried parent lands the rows waiting for it', async () => {
 		retryOptions()
 	);
 	// retry_row.go RetryRowHandler: once the row is resolved, the rows waiting for it land in the same transaction
-	expect(RetryInboxRowAnswer.parse(landed.body)).toMatchObject({ status: 'resolved' });
+	expect(BulkRetryAnswer.parse(landed.body)).toMatchObject({ status: 'resolved' });
 	expect(asRecord(landed.body).children_left_open).toBeUndefined();
 	expect(await inboxRow(api, batch.id)).toMatchObject({
 		status: 'resolved',

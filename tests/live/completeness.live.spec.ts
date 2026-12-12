@@ -1,7 +1,7 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import {
-	BulkImportCustomerRow,
-	BulkImportOpeningBillRow,
+	CustomerImportRow,
+	OpeningReceivableImportRow,
 	BulkImportProductRow,
 	DataCompleteness,
 	OpeningReceivableDto
@@ -105,16 +105,15 @@ test('an import leaves gaps: data-completeness counts them, for the company and 
 			fake(BulkImportProductRow, { source_key: key('product'), name: liveName('gaps-product') })
 		]
 	});
-	await landSheet(caller!, 'customer_accounts', {
+	await landSheet(caller!, 'customers', {
 		file: `${liveName('gaps-customers')}.xlsx`,
-		rows: [fake(BulkImportCustomerRow, { source_key: key('customer'), name: customerName })]
+		rows: [fake(CustomerImportRow, { source_key: key('customer'), name: customerName })]
 	});
-	const bills = await landSheet(caller!, 'opening_bills', {
+	const bills = await landSheet(caller!, 'opening_receivables', {
 		file: `${liveName('gaps-bills')}.xlsx`,
 		rows: [
-			fake(BulkImportOpeningBillRow, {
+			fake(OpeningReceivableImportRow, {
 				source_key: key('bill'),
-				party_kind: 'Customer',
 				party_key: key('customer'),
 				entry: 'Bill',
 				bill_number: billNumber,
