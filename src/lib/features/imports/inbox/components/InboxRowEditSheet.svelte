@@ -4,8 +4,8 @@
 	 * the editor of its input kind (`ROW_EDITORS`, a keyed table of snippets): a date picked or typed, a choice or Yes / No
 	 * chosen from the workbook's own words, the rest typed. Go's reason for a cell shows on it until it is corrected; a
 	 * held cell that did not read as its kind starts empty and its hint says what the workbook had. Reasons no field
-	 * shows (a clash, a parent it waits for, the source key) are listed above the fields. Submitting retries the row; a
-	 * refusal shows on its fields or in the banner, with a link to the open row an edit would repeat. An existing source
+	 * shows (a clash, a parent it waits for, the source key) are listed above the fields. Submitting saves the cells and
+	 * retries the row (edit, then retry at the new version); a refusal shows on its fields or in the banner, with a link to the open row an edit would repeat. An existing source
 	 * key is never edited (it is how the import knows the row); a row held without one takes one, its first field. An
 	 * unread cell the person never types into goes back as the workbook had it (`retryPayload`), so the editors note
 	 * each member typed into.
@@ -131,7 +131,7 @@
 	{onOpenChange}
 	title="Fix {kindKey(row.kind, row.source_key)}"
 	description="Correct the cells and retry. The row is imported as soon as nothing stops it."
-	submitLabel="Retry"
+	submitLabel="Save and retry"
 	{schema}
 	initial={start}
 	onSubmit={(values) => onRetry(values, typed)}

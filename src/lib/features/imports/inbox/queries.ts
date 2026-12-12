@@ -1,21 +1,25 @@
 /**
  * TanStack Query hooks for the Import inbox: one app's rows of one status (loaded as the list scrolls), one row, and
- * the two writes. Keys live under the import root (`queryRoots.imports`), beside the import log.
+ * the three writes. Keys live under the import root (`queryRoots.imports`), beside the import log.
  *
- * Retry and Dismiss answer the row as its GET (ADR 0074): the answer fills the row's detail (`writes`); a 204 reads it
- * again. Both re-read every inbox list (a row moves between statuses) and "Complete your data" (it counts the open rows,
- * `queryRoots.completeness`). A dismissal re-reads the rows that waited for this one (their parent is gone). A retry
- * re-reads the whole import root: every inbox list and row (Go lands the whole chain that waited below it, deeper than
- * the waiting rows its answer names) and the import log (its counts move); only mounted queries are fetched, the open
- * row's detail once more. It also re-reads the records it may have landed (`LANDS_IN`, for the row's kind and each waiting row's).
+ * An edit and a dismissal answer the row as its GET (ADR 0074): the answer fills the row's detail (`writes`); a 204
+ * reads it again. Both re-read every inbox list (a row moves between statuses) and "Complete your data" (it counts the
+ * open rows, `queryRoots.completeness`). A dismissal re-reads the rows that waited for this one (their parent is gone).
+ *
+ * A retry goes to the module that owns the kind and answers that row's outcome, not the inbox row: the inbox changes
+ * asynchronously (typically within 2 s: the module's event feeds it), so the answer is shown at once and the row is
+ * polled until it changes (`pollRow`). A retry re-reads the whole import root (every inbox list and row: Go lands the
+ * chain that waited below it, deeper than the waiting rows the row names, and the import log's counts move), "Complete
+ * your data", and the records it may have landed (`LANDS_IN`, for the row's kind and each waiting row's).
  */
-import { createQuery, type QueryKey } from '@tanstack/svelte-query';
+import { createQuery, type QueryClient, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
 	DismissInput,
+	EditInput,
 	InboxKind,
 	InboxRowDto,
 	InboxRowSummaryDto,
@@ -23,6 +27,7 @@ import type {
 	RetryAnswer,
 	RetryInput
 } from './schemas';
+import { retryOutcome } from './view-models';
 
 const root = [...queryRoots.imports, 'inbox'] as const;
 
@@ -40,8 +45,10 @@ const LANDS_IN: Readonly<Record<InboxKind, readonly QueryKey[]>> = {
 	suppliers: [queryRoots.purchase],
 	products: [queryRoots.inventory],
 	batches: [queryRoots.inventory],
+	customers: [queryRoots.crmLeads],
 	customer_accounts: [queryRoots.crmLeads, queryRoots.orders, queryRoots.payments],
-	opening_bills: [queryRoots.payments, queryRoots.purchase]
+	opening_receivables: [queryRoots.payments],
+	opening_payables: [queryRoots.purchase]
 };
 
 /** Every page of the rows of `kinds()` in `status()`, newest first. */
@@ -81,51 +88,90 @@ function reread(answer: InboxRowDto | null): QueryKey[] {
 }
 
 /** The kinds a retry may have landed: the row's and each waiting row's. */
-function landed(kind: InboxKind, answer: InboxRowDto | null): QueryKey[] {
-	const kinds = new Set([kind, ...(answer?.waiting_children.map((c) => c.kind) ?? [])]);
+function landed(kind: InboxKind, row: InboxRowDto | undefined): QueryKey[] {
+	const kinds = new Set([kind, ...(row?.waiting_children.map((c) => c.kind) ?? [])]);
 	return [...new Set([...kinds].flatMap((k) => LANDS_IN[k]))];
 }
 
-const leftOpen = (n: number): string =>
-	n === 1
-		? 'Imported. 1 waiting row is still open: retry it'
-		: `Imported. ${n} waiting rows are still open: retry them`;
+/** What a retry re-reads once the inbox has caught up with it (and straight away, for what the answer already shows). */
+const rereadAfterRetry = (kind: InboxKind, row?: InboxRowDto): QueryKey[] => [
+	queryRoots.imports,
+	queryRoots.completeness,
+	...landed(kind, row)
+];
 
-/** What a retry says: it landed (with the rows that waited for it), or it is still to fix and why is on the row. */
-function retryToast(answer: RetryAnswer | null): { text: string; warn: boolean } {
-	if (!answer) return { text: 'Retried', warn: false };
-	if (answer.status === 'open') return { text: 'Still to fix: see why below', warn: true };
-	const open = answer.children_left_open?.length ?? 0;
-	if (open > 0) return { text: leftOpen(open), warn: true };
-	const withIt = answer.waiting_children.filter((c) => c.status === 'resolved').length;
-	return {
-		text:
-			withIt === 0
-				? 'Imported'
-				: `Imported, with ${withIt === 1 ? '1 row' : `${withIt} rows`} that waited for it`,
-		warn: false
-	};
-}
-
-/** Land a row again (edited first when `payload` is given): the answer is the refetch. */
-export function retryRow() {
-	return createResourceMutation<RetryInput, RetryAnswer | null>({
-		fn: ({ id, version, payload }) =>
-			api.retryInboxRow(id, payload === undefined ? { version } : { version, payload }),
+/** Replace an open row's payload: the answer is the row, a version on. */
+export function editRow() {
+	return createResourceMutation<EditInput, InboxRowDto | null>({
+		fn: ({ id, version, payload }) => api.editInboxRow(id, { version, payload }),
 		writes: ({ id }, answer) => [[inboxKeys.row(id), answer]],
-		// the whole import root: every inbox list and row (the chain Go landed below this one is deeper than the waiting
-		// rows the answer names) and the import log (a landed row moves its import's counts)
-		invalidate: ({ kind }, answer) => [
-			queryRoots.imports,
-			queryRoots.completeness,
-			...landed(kind, answer)
-		],
+		// the edit moves nothing between statuses, but the list's line (its name) reads the payload
+		invalidate: () => [inboxKeys.lists()],
 		// a stale version (409) or a row closed meanwhile: the row is read again, so the next press sends the new version
 		invalidateOnError: ({ id }) => [inboxKeys.row(id), inboxKeys.lists()],
-		successToast: (_v, answer) => retryToast(answer).text,
-		successToastVariant: (_v, answer) => (retryToast(answer).warn ? 'warning' : 'success'),
+		successToast: '',
 		inlineErrors: true
 	});
+}
+
+/** Land a row again in its owning module: the answer is the outcome, shown at once (`retryOutcome`). */
+export function retryRow() {
+	return createResourceMutation<RetryInput, RetryAnswer>({
+		fn: ({ id, kind, version, commandId }) =>
+			api.retryHeldRow(kind, { row_id: id, version }, commandId),
+		invalidate: ({ id, kind }) => [inboxKeys.row(id), ...rereadAfterRetry(kind)],
+		// a stale version (409) or a row closed meanwhile: the row is read again, so the next press sends the new version
+		invalidateOnError: ({ id }) => [inboxKeys.row(id), inboxKeys.lists()],
+		successToast: (_v, answer) => retryOutcome(answer.result).text,
+		successToastVariant: (_v, answer) => (retryOutcome(answer.result).warn ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}
+
+/** How the inbox catches up with a write: a read every second, for at most ten. */
+export const POLL = { everyMs: 1000, forMs: 10_000 } as const;
+
+/**
+ * After a write the inbox changes asynchronously (the module's event feeds it): read the row every `POLL.everyMs`, for
+ * at most `POLL.forMs`, until it is no longer what `from` was (its status, or its version: a row still to fix is
+ * refreshed with the new reasons), then re-read what the write touched. Ends quietly when the row cannot be read
+ * (gone, no access) or `signal` aborts (the pane closed).
+ */
+export async function pollRow(
+	qc: QueryClient,
+	from: Pick<InboxRowDto, 'id' | 'kind' | 'status' | 'version'>,
+	signal?: AbortSignal
+): Promise<void> {
+	for (let waited = 0; waited < POLL.forMs; waited += POLL.everyMs) {
+		await new Promise<void>((resolve) => {
+			const timer = setTimeout(resolve, POLL.everyMs);
+			signal?.addEventListener(
+				'abort',
+				() => {
+					clearTimeout(timer);
+					resolve();
+				},
+				{ once: true }
+			);
+		});
+		if (signal?.aborted) return;
+		let row: InboxRowDto;
+		try {
+			row = await qc.fetchQuery({
+				queryKey: inboxKeys.row(from.id),
+				queryFn: ({ signal: s }) => api.getInboxRow(from.id, s),
+				staleTime: 0
+			});
+		} catch {
+			return;
+		}
+		if (row.status !== from.status || row.version !== from.version) {
+			await Promise.all(
+				rereadAfterRetry(from.kind, row).map((queryKey) => qc.invalidateQueries({ queryKey }))
+			);
+			return;
+		}
+	}
 }
 
 /** Close a row for good, with the reason: the answer is the refetch. */

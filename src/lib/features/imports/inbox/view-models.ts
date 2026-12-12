@@ -51,6 +51,15 @@ export const ROW_STATES: Readonly<Record<RowState, { label: string; variant: Bad
 export const rowState = (row: Pick<InboxRowSummaryDto, 'status' | 'waiting_for'>): RowState =>
 	row.status === 'open' && row.waiting_for ? 'waiting' : row.status;
 
+/** What a retry answered of its row, in a line: the state it landed in, or that it is still to fix. */
+export function retryOutcome(result: {
+	state: NonNullable<InboxRowSummaryDto['resolved_state']> | 'to_fix';
+}): { text: string; warn: boolean } {
+	return result.state === 'to_fix'
+		? { text: 'Still to fix: see why below', warn: true }
+		: { text: RESOLVED_COPY[result.state], warn: false };
+}
+
 /** How a resolved row landed. */
 export const RESOLVED_COPY: Readonly<
 	Record<NonNullable<InboxRowSummaryDto['resolved_state']>, string>

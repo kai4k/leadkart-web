@@ -2,9 +2,10 @@
 	/**
 	 * One Import inbox row in the detail pane: why it was held (each reason in a sentence), the cells it holds by their
 	 * workbook column, what became of it (the record it landed, or why it was dismissed) and the rows that wait for it,
-	 * each a link to that row in its own app's inbox. An open row is fixed here: Edit corrects its cells and retries
-	 * (the one primary action), Retry lands it as it is (its parent may have landed since), Dismiss closes it for good
-	 * with a reason. A row Go cannot read for the caller (another kind, gone) is the 404 `QueryState` answers.
+	 * each a link to that row in its own app's inbox. An open row is fixed here: Edit corrects its cells, saves them and
+	 * retries (the one primary action), Retry lands it as it is (its parent may have landed since), Dismiss closes it for
+	 * good with a reason. What a retry answered shows at once, before the inbox row follows it (a moment later; the rows
+	 * waiting for it follow too). A row Go cannot read for the caller (another kind, gone) is the 404 `QueryState` answers.
 	 */
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
@@ -25,6 +26,7 @@
 		kindKey,
 		reasonText,
 		recordName,
+		retryOutcome,
 		rowFacts,
 		rowState
 	} from '../view-models';
@@ -87,6 +89,26 @@
 				</Alert>
 			{/if}
 
+			{#if actions.result}
+				{@const outcome = retryOutcome(actions.result)}
+				<Alert
+					variant="tray"
+					tone={outcome.warn ? 'warning' : 'info'}
+					data-testid="import-row-outcome"
+				>
+					{outcome.text}.
+					{#if outcome.warn}
+						<ul class="m-0 flex list-disc flex-col gap-1 ps-4">
+							{#each actions.result.reasons as reason, i (i)}
+								<li>{reasonText(reason, row.kind)}</li>
+							{/each}
+						</ul>
+					{:else if row.waiting_children_total > 0}
+						Rows waiting for it follow.
+					{/if}
+				</Alert>
+			{/if}
+
 			{#if open}
 				<Alert variant="tray" tone="warning" title="Why it was not imported">
 					<ul class="m-0 flex list-disc flex-col gap-1 ps-4" data-testid="import-row-reasons">
@@ -128,7 +150,7 @@
 			bind:open={editing.open}
 			onOpenChange={editing.onOpenChange}
 			{row}
-			onRetry={(values, typed) => actions.retryEdited(row, values, typed)}
+			onRetry={(values, typed) => actions.saveAndRetry(row, values, typed)}
 			twinId={actions.twinId}
 		/>
 		<ReasonConfirmDialog
