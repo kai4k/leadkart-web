@@ -188,6 +188,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 				if (verdict.state === 'held' && !held.includes(owner)) held = [...held, owner];
 			}
 			draft.setVerdicts(verdicts);
+			if (!answer.refused) draft.markAnswered([...verdicts.keys()], request.leg ?? draft.kind.key);
 			if (answer.refused) {
 				refused = rows.map((row) => row.index);
 				takeBackUnfinished(chunks);

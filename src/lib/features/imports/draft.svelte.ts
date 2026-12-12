@@ -10,7 +10,14 @@
 import { suggestColumns } from './columns.ts';
 import { readSpreadsheet } from './read-file.ts';
 import { applyLocalChecks, buildRows, isLanded, valuesOf, type RowEdits } from './rows.ts';
-import type { DraftRow, ImportKind, RowVerdict, SourceTable, ValueMaps } from './types.ts';
+import type {
+	DraftRow,
+	ImportKind,
+	ImportKindKey,
+	RowVerdict,
+	SourceTable,
+	ValueMaps
+} from './types.ts';
 import { matchByLabel, matchOf, sourceValues, valueKey, type SourceValue } from './values.ts';
 
 type ImportStep = 'upload' | 'columns' | 'values' | 'review' | 'done';
@@ -80,6 +87,8 @@ export interface ImportDraft<Row> {
 	 * re-check and a new commit send them again (a row is landed only when every import that holds it has answered).
 	 */
 	unland(indices: readonly number[]): void;
+	/** Rows an import of `kind` has answered: they are never sent to that kind again. */
+	markAnswered(indices: readonly number[], kind: ImportKindKey): void;
 	reset(): void;
 }
 
@@ -324,6 +333,17 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 				if (!row || !isLanded(row.verdict)) continue;
 				const { createdId: _id, ...rest } = row;
 				next[index] = { ...rest, verdict: UNCHECKED };
+			}
+			rows = next;
+		},
+
+		markAnswered(indices, kind) {
+			if (indices.length === 0) return;
+			const next = [...rows];
+			for (const index of indices) {
+				const row = next[index];
+				if (row && !row.answered?.includes(kind))
+					next[index] = { ...row, answered: [...(row.answered ?? []), kind] };
 			}
 			rows = next;
 		},

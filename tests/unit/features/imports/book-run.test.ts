@@ -460,8 +460,8 @@ describe('createBookRun', () => {
 		expect(new Set(states?.slice(500))).toEqual(new Set(['']));
 	});
 
-	it('a row whose customer landed and whose account failed is not Created: it is to fix, never counted done', async () => {
-		const { land } = goLanding({
+	it('a row whose customer landed and whose account failed is not Created: it is to fix, never counted done, never sent again', async () => {
+		const { land, calls } = goLanding({
 			fail: (c) =>
 				c.key === 'customer_accounts' && !c.body.dry_run ? new ConflictError() : undefined
 		});
@@ -475,6 +475,11 @@ describe('createBookRun', () => {
 		expect(customers?.state).toBe('failed');
 		expect(customers?.counts).toEqual({ created: 0, incomplete: 0, alreadyThere: 0, toFix: 2 });
 		expect(customers?.outcomes.map((o) => o?.state)).toEqual(['to_fix', 'to_fix']);
+		// the unanswered part is flagged, not resent: each kind's commit went out once (Go refuses a repeated key)
+		expect(summary(calls).filter((c) => c.includes(':commit'))).toEqual([
+			'customers:commit:2:last',
+			'customer_accounts:commit:2:last'
+		]);
 	});
 
 	// Go answered, but not in the contract: the same request and id would replay the same answer, so it is no lost

@@ -191,6 +191,11 @@ export interface DraftRow<Row> {
 	verdict: RowVerdict;
 	excluded: boolean;
 	createdId?: string;
+	/**
+	 * The kinds whose import has answered this row (a sheet that lands a row as several imports): a row taken back after
+	 * a stop is sent again only as the kinds that never answered (Go refuses a key the same import already took).
+	 */
+	answered?: readonly ImportKindKey[];
 }
 
 /** One list of past imports: a kind's log, and what to call it when a page shows more than one. */

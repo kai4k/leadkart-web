@@ -149,3 +149,26 @@ describe('the past-imports lists of a sheet', () => {
 		).toEqual(['customers']);
 	});
 });
+
+describe('a row a kind has answered is not sent to that kind again', () => {
+	it('the commit plan, the dry run and the assumed keys leave the answered kind out', () => {
+		const kind = workbookImportKind('customers');
+		const rows = draftRows(customers(2)).map((row, i) =>
+			i === 0 ? { ...row, answered: ['customers' as const] } : row
+		);
+		// C0's customer landed: only its account is sent; C1 goes to both
+		expect(kind.plan!(rows, 'c.xlsx').map((r) => [r.leg, r.rows.map((x) => x.index)])).toEqual([
+			['customers', [1]],
+			['customer_accounts', [0, 1]]
+		]);
+		const sent = rows.map((row) => kind.context(row, new Set(), new Set(), rows));
+		const routed = routeSheetRows(WORKBOOK_SHEETS.customers, sent);
+		expect(routed.legs.map((leg) => [leg.route.kind, leg.rows.map((r) => r.at)])).toEqual([
+			['customers', [1]],
+			['customer_accounts', [0, 1]]
+		]);
+		// nothing of the marker reaches Go
+		expect(routed.legs.every((leg) => leg.rows.every((r) => !('answered' in r.row)))).toBe(true);
+		expect(kind.perRow!.keysOf(sent[0]!).map((k) => k.kind)).toEqual(['customer_accounts']);
+	});
+});

@@ -225,16 +225,15 @@ describe('a per-row kind', () => {
 	});
 
 	describe('a row two imports hold is landed only when both have answered', () => {
-		it("an answered error on the second import takes the first import's landing back: continue resends it", async () => {
-			// the products import (second) fails after the suppliers import (first) landed every row
+		it("an answered error on the second import takes the first import's landing back: continue sends only the import that never answered", async () => {
+			// the products import (second) fails after the suppliers import (first) landed every row; the plan, as the
+			// workbook kind's, leaves out a kind a row has had answered
 			const { kind, send } = perRowKind({
-				plan: (rows) => {
-					const all = rows as never as PlannedRequest<KeyedRow>['rows'];
-					return [
-						{ rows: all, leg: 'suppliers', last: true },
-						{ rows: all, leg: 'products', last: true }
-					];
-				}
+				plan: (rows) =>
+					(['suppliers', 'products'] as const).flatMap((leg) => {
+						const open = rows.filter((row) => !row.answered?.includes(leg));
+						return open.length ? [{ rows: open, leg, last: true }] : [];
+					})
 			});
 			vi.mocked(readSpreadsheet).mockResolvedValueOnce(
 				keyedTable([
@@ -246,11 +245,24 @@ describe('a per-row kind', () => {
 			await draft.load(new File(['x'], 'people.xlsx'));
 			const checker = createChecker(draft);
 			await checker.checkAll();
-			send.mockImplementation((body) =>
-				body.leg === 'products' && !body.dry_run
-					? Promise.reject(new ConflictError())
-					: Promise.resolve(judgeKeyed(body))
-			);
+			// Go (internal/imports triage): a key the same import already took is `duplicate_in_workbook`, never `already_there`
+			const taken = new Set<string>();
+			const goes = (fail: boolean) => (body: Parameters<typeof judgeKeyed>[0]) => {
+				if (fail && body.leg === 'products' && !body.dry_run)
+					return Promise.reject(new ConflictError());
+				const answer = judgeKeyed(body);
+				if (body.dry_run) return Promise.resolve(answer);
+				answer.results = answer.results.map((r, i) => {
+					const id = `${body.leg}:${body.rows[i]!.source_key}`;
+					const repeat = taken.has(id);
+					if (!repeat && r.state !== 'to_fix') taken.add(id);
+					return repeat
+						? { index: r.index, state: 'to_fix', errors: { '': ['duplicate_in_workbook'] } }
+						: r;
+				});
+				return Promise.resolve(answer);
+			};
+			send.mockImplementation(goes(true));
 			const runner = createRunner(draft, checker);
 			await runner.approve();
 			expect(runner.state).toBe('stopped');
@@ -258,14 +270,14 @@ describe('a per-row kind', () => {
 			expect(draft.rows.map((row) => row.verdict.state)).not.toContain('created');
 			expect(doneSummary(draft, runner.refused).created).toBe(0);
 
-			// continue: a re-check, then the commit sends them again, both imports
+			// continue: a re-check, then the commit sends only the products: the suppliers were answered
 			send.mockClear();
-			send.mockImplementation((body) => Promise.resolve(judgeKeyed(body)));
+			send.mockImplementation(goes(false));
 			await runner.recheckAndContinue();
 			await runner.approve();
 			expect(runner.state).toBe('done');
 			const commits = send.mock.calls.filter(([body]) => !body.dry_run).map(([body]) => body.leg);
-			expect(commits).toEqual(['suppliers', 'products']);
+			expect(commits).toEqual(['products']);
 			expect(draft.rows.every((row) => row.verdict.state === 'created')).toBe(true);
 		});
 	});

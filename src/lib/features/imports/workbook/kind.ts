@@ -9,7 +9,7 @@
  */
 import { sendSheetChunk } from './land.ts';
 import { planKinds } from './plan.ts';
-import { legOf, rowFault, type MayImport } from './route.ts';
+import { legOf, pendingRoutes, rowFault, withAnswered, type MayImport } from './route.ts';
 import { sheetNames } from '../reasons.ts';
 import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueMatch, ValueSet } from '../types.ts';
@@ -229,7 +229,7 @@ export function workbookImportKind(
 				.map((row) => row.index),
 			groupOf: () => undefined
 		}),
-		context: (row) => row.row,
+		context: (row) => withAnswered(row.row, row.answered),
 		recheckSet,
 		// a row no kind of the sheet takes (an open bill with no party kind), or one the person may not import, is not
 		// sent: it is to fix here
@@ -244,7 +244,7 @@ export function workbookImportKind(
 		plan: (rows, fileName) =>
 			planKinds(
 				sheet,
-				rows.map((row) => row.row),
+				rows.map((row) => withAnswered(row.row, row.answered)),
 				fileName,
 				may
 			).flatMap((chunk) => {
@@ -256,9 +256,7 @@ export function workbookImportKind(
 		perRow: {
 			// the keys a row holds, per kind it lands as
 			keysOf: (row) =>
-				sheet.kinds
-					.filter((route) => route.accepts?.(row) ?? true)
-					.map((route) => ({ kind: route.kind, key: row.source_key ?? '' })),
+				pendingRoutes(sheet, row).map((route) => ({ kind: route.kind, key: row.source_key ?? '' })),
 			// Go's names of the sheet's fields (`sheetNames`: a column's own is named as the column, without its hint)
 			cellOf: names.cellOf,
 			labels: names.labels

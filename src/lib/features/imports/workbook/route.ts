@@ -37,6 +37,28 @@ export interface Routed {
 	unrouted: { at: number; reason: Unrouted }[];
 }
 
+/**
+ * The member a row carries (never sent: a kind's row drops members it does not know) naming the kinds that have answered
+ * it already, commas apart. A kind in it is not sent the row again.
+ */
+const ANSWERED = 'answered';
+
+/** `row` as the draft row's kind sends it: with the kinds that answered it named. */
+export function withAnswered(row: SheetRow, answered: readonly string[] | undefined): SheetRow {
+	return answered?.length ? { ...row, [ANSWERED]: answered.join(',') } : row;
+}
+
+/** Whether `kind` is one of those that answered `row`. */
+const isAnswered = (row: SheetRow, kind: string): boolean =>
+	(row[ANSWERED] ?? '').split(',').includes(kind);
+
+/** The kinds of `sheet` that take `row` and have not answered it. */
+export function pendingRoutes(sheet: WorkbookSheet, row: SheetRow): KindRoute[] {
+	return sheet.kinds.filter(
+		(route) => (route.accepts?.(row) ?? true) && !isAnswered(row, route.kind)
+	);
+}
+
 /** A row as `route`'s kind carries it: the sheet's members the kind knows (Go refuses any other). */
 const projected = (route: KindRoute, row: SheetRow): SheetRow =>
 	Object.fromEntries(Object.entries(row).filter(([member]) => routeCarries(route, member)));
@@ -69,8 +91,8 @@ export function routeSheetRows(
 			unrouted.push({ at, reason });
 			return;
 		}
-		for (const leg of legs)
-			if (leg.route.accepts?.(row) ?? true) leg.rows.push({ at, row: projected(leg.route, row) });
+		for (const route of pendingRoutes(sheet, row))
+			legs.find((leg) => leg.route === route)?.rows.push({ at, row: projected(route, row) });
 	});
 	return { legs: legs.filter((leg) => leg.rows.length > 0), unrouted };
 }
