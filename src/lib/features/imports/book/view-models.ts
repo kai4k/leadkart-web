@@ -7,8 +7,7 @@ import { formatCount } from '#lib/utils/format.ts';
 import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../chunks.ts';
 import { GST_FIELD } from '../gst-rates.ts';
 import { sheetNames } from '../reasons.ts';
-import { INBOX_PATHS, KIND_APP } from '../inbox/paths.ts';
-import { COMPLETE_YOUR_DATA } from '../workbook/pages.ts';
+import { heldLinks } from '../workbook/pages.ts';
 import { WORKBOOK_SHEETS, type WorkbookSheetKey } from '../workbook/sheets.ts';
 import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
 import type { SheetRun, SheetRunState } from './book-run.svelte.ts';
@@ -176,23 +175,16 @@ export function runSheets(runs: readonly SheetRun[], describe: Describe): RunShe
 /** Done's line when a sheet failed: unlike the CLI, which stops the whole run, the run stopped only its dependents. */
 export function doneNote(runs: readonly SheetRun[]): string | undefined {
 	return runs.some((run) => run.state === 'failed')
-		? 'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.'
+		? 'A sheet that failed stopped only the rows that name a record of it: everything else was imported.'
 		: undefined;
 }
 
-const APP_NAMES = { purchase: 'Purchase', stock: 'Stock', payments: 'Payments' } as const;
-
 /** Done's links: each app's Import inbox that holds rows to fix, then Complete your data when a record landed incomplete. */
 export function doneLinks(runs: readonly SheetRun[]): Array<{ href: string; label: string }> {
-	const links = new Map<string, string>();
-	for (const run of runs)
-		for (const kind of run.held) {
-			const app = KIND_APP[kind];
-			links.set(INBOX_PATHS[app](), `Open the ${APP_NAMES[app]} Import inbox`);
-		}
-	if (runs.some((run) => run.counts.incomplete > 0))
-		links.set(COMPLETE_YOUR_DATA, 'Complete your data');
-	return [...links].map(([href, label]) => ({ href, label }));
+	return heldLinks(
+		runs.flatMap((run) => run.held),
+		runs.some((run) => run.counts.incomplete > 0)
+	);
 }
 
 /** Why a sheet the run did not land says so on every row of the result. */

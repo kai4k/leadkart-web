@@ -1,5 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
+// Done's links are checked by where they go: Kit's resolve, filled
+vi.mock('$app/paths', async () => ({
+	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
+}));
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
@@ -19,7 +23,9 @@ import { createChecker } from '#lib/features/imports/checker.svelte.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import { createRunner } from '#lib/features/imports/runner.svelte.ts';
 import { doneSummary } from '#lib/features/imports/view-models.ts';
-import { judgeKeyed, keyedTable, perRowKind } from './fake-kind.ts';
+import { heldLinks } from '#lib/features/imports/workbook/pages.ts';
+import type { PlannedRequest } from '#lib/features/imports/types.ts';
+import { judgeKeyed, keyedTable, perRowKind, type KeyedRow } from './fake-kind.ts';
 
 beforeEach(() => {
 	vi.mocked(readSpreadsheet).mockReset();
@@ -105,6 +111,116 @@ describe('a per-row kind', () => {
 			toFix: 1,
 			skipped: 0,
 			failed: 0
+		});
+	});
+
+	describe('a kind that lands a row as several imports (a workbook sheet)', () => {
+		/** Five rows: suppliers in two requests (the last ends its import), the same rows then as products, one request. */
+		const plan = (rows: readonly { index: number }[]): PlannedRequest<KeyedRow>[] => {
+			const all = rows as never as PlannedRequest<KeyedRow>['rows'];
+			return [
+				{ rows: all.slice(0, 3), leg: 'suppliers', last: false },
+				{ rows: all.slice(3), leg: 'suppliers', last: true },
+				{ rows: all, leg: 'products', last: true }
+			];
+		};
+
+		async function landing() {
+			const { kind, send } = perRowKind({ plan });
+			vi.mocked(readSpreadsheet).mockResolvedValueOnce(
+				keyedTable([
+					['k1', 'Asha'],
+					['k2', 'Ravi'],
+					['k3', 'gap Meera'],
+					['k4', 'Arjun'],
+					['k5', 'Neha']
+				])
+			);
+			const draft = createImportDraft(kind);
+			await draft.load(new File(['x'], 'people.xlsx'));
+			const checker = createChecker(draft);
+			await checker.checkAll();
+			send.mockClear();
+			// the products import holds k2 in its inbox; the suppliers land every row
+			send.mockImplementation((body) => {
+				const answer = judgeKeyed(body);
+				if (body.leg === 'products')
+					answer.results = answer.results.map((r, i) =>
+						body.rows[i]?.source_key === 'k2'
+							? { index: r.index, state: 'to_fix', errors: { name: ['waiting_for'] } }
+							: r
+					);
+				return Promise.resolve(answer);
+			});
+			return { draft, runner: createRunner(draft, checker), send };
+		}
+
+		it("each import's last request ends it, and no other: last_chunk comes from the one plan", async () => {
+			const { runner, send } = await landing();
+			await runner.approve();
+			expect(
+				send.mock.calls.map(([body]) => [body.leg, body.rows.length, body.last_chunk, body.dry_run])
+			).toEqual([
+				['suppliers', 3, false, false],
+				['suppliers', 2, true, false],
+				['products', 5, true, false]
+			]);
+			expect(runner.state).toBe('done');
+			expect(runner.sent).toEqual({ chunks: 3, of: 3 });
+		});
+
+		it('a row two imports took has their verdicts joined: held in either is held, the gap of either shows', async () => {
+			const { draft, runner } = await landing();
+			await runner.approve();
+			const states = draft.rows.map((row) => row.verdict.state);
+			expect(states).toEqual(['created', 'held', 'created', 'created', 'created']);
+			// k3 landed incomplete as a supplier and whole as a product: the worse one
+			expect(draft.rows[2]!.verdict).toMatchObject({ state: 'created', lands: 'incomplete' });
+		});
+
+		it('the kinds that held a row are said, and their inboxes are the links Done offers', async () => {
+			const { draft, runner } = await landing();
+			expect(runner.held).toEqual([]);
+			await runner.approve();
+			expect(runner.held).toEqual(['products']);
+			const summary = doneSummary(draft);
+			expect(heldLinks(runner.held, summary.incomplete > 0)).toEqual([
+				{ href: '/inventory/import-inbox', label: 'Open the Stock Import inbox' },
+				{ href: '/home/complete-your-data', label: 'Complete your data' }
+			]);
+		});
+
+		it('after a commit that held rows the inbox lists and Complete your data are read every second for ten', async () => {
+			const { runner } = await landing();
+			vi.useFakeTimers();
+			try {
+				const spy = vi.spyOn(h.qc, 'invalidateQueries');
+				await runner.approve();
+				spy.mockClear();
+				await vi.advanceTimersByTimeAsync(10_000);
+				const roots = spy.mock.calls.map(([filters]) => filters?.queryKey);
+				expect(roots.filter((key) => key === queryRoots.imports)).toHaveLength(10);
+				expect(roots.filter((key) => key === queryRoots.completeness)).toHaveLength(10);
+				await vi.advanceTimersByTimeAsync(5_000);
+				expect(spy.mock.calls.length).toBe(20);
+			} finally {
+				vi.useRealTimers();
+			}
+		});
+
+		it('a commit that held nothing does not poll', async () => {
+			const { runner, send } = await landing();
+			send.mockImplementation((body) => Promise.resolve(judgeKeyed(body)));
+			vi.useFakeTimers();
+			try {
+				const spy = vi.spyOn(h.qc, 'invalidateQueries');
+				await runner.approve();
+				spy.mockClear();
+				await vi.advanceTimersByTimeAsync(10_000);
+				expect(spy).not.toHaveBeenCalled();
+			} finally {
+				vi.useRealTimers();
+			}
 		});
 	});
 

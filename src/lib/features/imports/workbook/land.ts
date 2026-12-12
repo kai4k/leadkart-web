@@ -6,9 +6,9 @@
  * resends the same ids to every kind and Go replays what it did.
  *
  * A dry run assumes the keys an earlier kind of the chunk took as landed (an account names its customer, which a dry
- * run did not write). A kind's import ends with the chunk that is the sheet's last, or the last one that holds a row it
- * takes: the sheet's rows are sent kind by kind (`KIND_ORDER`), so a chunk that holds a later kind's row is the
- * earlier kind's last.
+ * run did not write), and the keys earlier chunks held, each for its own kind (`assume_keys`, a key is unique per kind).
+ * A commit goes to one kind (`body.leg`): the plan (`workbook/plan.ts`) cuts each kind's requests and says which is
+ * its last, so `last_chunk` is the request's own.
  */
 import type { BulkImportBody, ChunkAnswer } from '../types.ts';
 import { landedAnswer, landRows, type LandedRow } from './api.ts';
@@ -45,11 +45,10 @@ export async function landSheetChunk(
 	commandId: string
 ): Promise<LandedRow[]> {
 	const { legs, unrouted } = routeSheetRows(sheet, body.rows);
-	const primary = sheet.kinds[0]?.kind;
 	const passed = noKeys();
-	// the keys of earlier chunks this dry run takes as landed hold for every kind that carries them
-	for (const key of primary ? (body.assume_keys?.[primary] ?? []) : [])
-		for (const route of sheet.kinds) addKey(passed, route.kind, key);
+	// the keys of earlier chunks this dry run takes as landed, each for the kind that holds it
+	for (const route of sheet.kinds)
+		for (const key of body.assume_keys?.[route.kind] ?? []) addKey(passed, route.kind, key);
 
 	const merged: (LandedRow | undefined)[] = body.rows.map(() => undefined);
 	for (const { at, reason } of unrouted)
@@ -60,10 +59,10 @@ export async function landSheetChunk(
 			reasons: [{ code: reason.code, field: reason.field }]
 		};
 
-	for (const [n, leg] of legs.entries()) {
+	for (const leg of legs) {
 		const { route } = leg;
+		if (body.leg && body.leg !== route.kind) continue;
 		const first = route === sheet.kinds[0];
-		const later = n < legs.length - 1;
 		const assume = body.dry_run
 			? assumeKeys(
 					route.kind,
@@ -77,11 +76,11 @@ export async function landSheetChunk(
 				dry_run: body.dry_run,
 				import_id: first ? body.import_id : derivedId(body.import_id, route.kind),
 				file_name: body.file_name,
-				last_chunk: body.last_chunk || later,
+				last_chunk: body.last_chunk,
 				...(assume ? { assume_keys: assume } : {}),
 				rows: leg.rows.map(({ row }) => row)
 			},
-			first ? commandId : derivedId(commandId, route.kind)
+			first || body.leg ? commandId : derivedId(commandId, route.kind)
 		);
 		for (const row of answer) {
 			const at = leg.rows[row.index]?.at;

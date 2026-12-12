@@ -6,7 +6,7 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
-import { INBOX_PATHS, type InboxApp } from '../inbox/paths.ts';
+import { INBOX_PATHS, KIND_APP, type InboxApp } from '../inbox/paths.ts';
 import type { WorkbookSheetKey } from './sheets.ts';
 
 export interface WorkbookPage {
@@ -22,6 +22,30 @@ export interface WorkbookPage {
 
 /** Complete your data (Home): where every incomplete record is listed. */
 export const COMPLETE_YOUR_DATA = resolve('/(app)/home/complete-your-data');
+
+const APP_NAMES: Readonly<Record<InboxApp, string>> = {
+	purchase: 'Purchase',
+	stock: 'Stock',
+	payments: 'Payments'
+};
+
+/**
+ * Where Done sends the person next, for the one run or the whole workbook: the Import inbox of each app that holds a
+ * row to fix (a kind's rows are read in the app that owns the kind, whichever sheet they came from), then Complete
+ * your data when a record landed incomplete.
+ */
+export function heldLinks(
+	held: readonly string[],
+	incomplete: boolean
+): Array<{ href: string; label: string }> {
+	const links = new Map<string, string>();
+	for (const kind of held) {
+		const app = (KIND_APP as Readonly<Record<string, InboxApp | undefined>>)[kind];
+		if (app) links.set(INBOX_PATHS[app](), `Open the ${APP_NAMES[app]} Import inbox`);
+	}
+	if (incomplete) links.set(COMPLETE_YOUR_DATA, 'Complete your data');
+	return [...links].map(([href, label]) => ({ href, label }));
+}
 
 const STOCK = { key: 'stock', label: 'Stock imports' } as const;
 const PAYMENTS = { key: 'payments', label: 'Payments imports' } as const;

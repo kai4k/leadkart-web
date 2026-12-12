@@ -708,7 +708,7 @@ function defineRoutes() {
 			await expect(page.getByRole('button', { name: 'Approve 4' })).toBeEnabled();
 			await expectClean(page, 'main');
 			await page.getByRole('button', { name: 'Approve 4' }).click();
-			await expect(page.getByRole('link', { name: 'Open the Import inbox' })).toBeVisible();
+			await expect(page.getByRole('link', { name: 'Open the Stock Import inbox' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
 

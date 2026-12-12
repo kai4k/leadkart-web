@@ -24,6 +24,7 @@
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { ImportDraft } from '../draft.svelte.ts';
 	import type { Runner } from '../runner.svelte.ts';
+	import { heldLinks } from '../workbook/pages.ts';
 	import {
 		doneCards,
 		doneSummary,
@@ -65,6 +66,8 @@
 	const icons = $derived(ICONS[perRow ? 'perRow' : 'strict']);
 	// a per-row kind's cards are the four states: the rows left out or never sent are said in a line
 	const rowsLeft = $derived(perRow ? rowsLeftText(summary) : '');
+	// each app's Import inbox that holds rows to fix (a sheet's kinds belong to different apps), then Complete your data
+	const links = $derived(perRow ? heldLinks(runner.held, summary.incomplete > 0) : []);
 
 	function download(): void {
 		const csv = new Blob([notImportedCsv(draft)], { type: 'text/csv;charset=utf-8' });
@@ -109,14 +112,11 @@
 			</div>
 			{#if rowsLeft}<p class="body-sm text-muted-foreground">{rowsLeft}</p>{/if}
 			{#if runner.state === 'done'}
-				{#if perRow && (summary.toFix > 0 || summary.incomplete > 0)}
+				{#if links.length > 0}
 					<div class="flex flex-wrap gap-(--space-fit-sm)">
-						{#if summary.toFix > 0}
-							<Button variant="secondary" href={perRow.inbox}>Open the Import inbox</Button>
-						{/if}
-						{#if summary.incomplete > 0}
-							<Button variant="secondary" href={perRow.completeYourData}>Complete your data</Button>
-						{/if}
+						{#each links as link (link.href)}
+							<Button variant="secondary" href={link.href}>{link.label}</Button>
+						{/each}
 					</div>
 				{/if}
 				{@render afterLinks?.({ importId: draft.importId })}

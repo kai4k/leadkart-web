@@ -23,6 +23,7 @@ vi.mock('#lib/components/ui/index.ts', () => ({
 	toast: { success: vi.fn(), warning: vi.fn(), error: vi.fn() }
 }));
 import { ConflictError, NetworkError, SchemaError } from '#lib/api/errors.ts';
+import { queryRoots } from '#lib/api/query-keys.ts';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import type { BookSheet } from '#lib/features/imports/book/book.ts';
 import {
@@ -63,6 +64,7 @@ function sheetOf(
 		headers: ['Source key'],
 		rows: rows.map((row, i) => ({ number: i + 2, cells: {}, row, warnings: [] })),
 		warnings: [],
+		forbidden: [],
 		denied: false,
 		...extra
 	};
@@ -243,8 +245,11 @@ describe('createBookRun', () => {
 			'suppliers:dry:2:last',
 			'customers:dry:2:last',
 			'customer_accounts:dry:2:last',
+			// a customer's bill names its account, not a supplier: it goes on; the supplier's bill (a payable) is the one stopped
+			'opening_receivables:dry:1:last',
 			'customers:commit:2:last',
-			'customer_accounts:commit:2:last'
+			'customer_accounts:commit:2:last',
+			'opening_receivables:commit:1:last'
 		]);
 		expect(run.sheets.map((s) => [s.key, s.state, s.stoppedBy])).toEqual([
 			['suppliers', 'failed', undefined],
@@ -252,10 +257,67 @@ describe('createBookRun', () => {
 			// batches link suppliers too: the failure is named
 			['batches', 'stopped', 'Suppliers'],
 			['customers', 'done', undefined],
-			['open_bills', 'stopped', 'Suppliers']
+			['open_bills', 'done', undefined]
 		]);
+		const bills = run.sheets[4]!;
+		expect(bills.outcomes.map((o) => [o?.source_key, o?.state])).toEqual([
+			['O1', 'created'],
+			['O2', 'to_fix']
+		]);
+		// the supplier bill waits for a supplier that was not imported: to fix here, never held in the inbox
+		expect(bills.outcomes[1]?.reasons).toEqual([{ code: 'waiting_for', field: 'party_key' }]);
+		expect(bills.held).toEqual([]);
 		expect(run.sheets[0]!.failure).toBeInstanceOf(ConflictError);
 		expect(run.state).toBe('done');
+	});
+
+	it('rows of a kind the person may not import are to fix here, never sent; the kinds they may import land', async () => {
+		const { land, calls } = goLanding();
+		const run = createBookRun(
+			[
+				sheetOf(
+					'open_bills',
+					[
+						{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' },
+						{ source_key: 'O2', party_kind: 'Supplier', party_key: 'S1' }
+					],
+					{ forbidden: ['opening_payables'] }
+				)
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		expect(summary(calls)).toEqual([
+			'opening_receivables:dry:1:last',
+			'opening_receivables:commit:1:last'
+		]);
+		const [bills] = run.sheets;
+		expect(bills!.outcomes.map((o) => [o?.source_key, o?.state])).toEqual([
+			['O1', 'created'],
+			['O2', 'to_fix']
+		]);
+		expect(bills!.outcomes[1]?.reasons).toEqual([{ code: 'not_permitted', field: '' }]);
+		// nothing was sent for it: it is not in the inbox
+		expect(bills!.held).toEqual([]);
+	});
+
+	it('after a commit that held rows the inbox lists and Complete your data are read every second for ten', async () => {
+		const { land } = goLanding({ toFix: ['S2'] });
+		const run = createBookRun([sheetOf('suppliers', keys(2, 'S'))], 'company.xlsx', land);
+		vi.useFakeTimers();
+		try {
+			const spy = vi.spyOn(h.qc, 'invalidateQueries');
+			await run.start();
+			expect(run.sheets[0]!.held).toEqual(['suppliers']);
+			spy.mockClear();
+			await vi.advanceTimersByTimeAsync(10_000);
+			const roots = spy.mock.calls.map(([filters]) => filters?.queryKey);
+			expect(roots.filter((key) => key === queryRoots.imports)).toHaveLength(10);
+			expect(roots.filter((key) => key === queryRoots.completeness)).toHaveLength(10);
+		} finally {
+			vi.useRealTimers();
+		}
 	});
 
 	it('a sheet whose rows name no key of the failed sheet goes on', async () => {

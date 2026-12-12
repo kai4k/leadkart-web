@@ -64,10 +64,13 @@ export interface KindRoute {
 	accepts?: (row: SheetRow) => boolean;
 }
 
-/** Why a row of a sheet no kind takes is still to fix (the field and the code Go would give). */
+/**
+ * Why a row of a sheet is still to fix and not sent (the field and the code Go would give): no kind takes it (`required`,
+ * `invalid`), or a kind that takes it is one the person may not import (`not_permitted`).
+ */
 export interface Unrouted {
 	field: string;
-	code: 'required' | 'invalid';
+	code: 'required' | 'invalid' | 'not_permitted';
 }
 
 export interface WorkbookSheet {

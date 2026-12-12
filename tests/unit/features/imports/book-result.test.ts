@@ -30,6 +30,7 @@ const BATCHES: BookSheet = {
 		}
 	],
 	warnings: [],
+	forbidden: [],
 	denied: false
 };
 

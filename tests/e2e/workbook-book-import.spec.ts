@@ -322,21 +322,23 @@ test.describe('Company workbook: import a whole v1 workbook', () => {
 		]);
 		await upload(page, FULL());
 		await toDone(page);
-		// Customers does not link to Suppliers: both its kinds land. Open bills does, as a sheet: none of its kinds is sent
+		// Customers does not link to Suppliers: both its kinds land. Open bills: the bills owed by customers land too, the
+		// bills owed to suppliers (they name a supplier) are the only rows left out
 		expect(order(await bulkCalls())).toEqual([
 			'suppliers:dry',
 			'customers:dry',
 			'accounts:dry',
+			'receivables:dry',
 			'customers:commit',
-			'accounts:commit'
+			'accounts:commit',
+			'receivables:commit'
 		]);
 		await expect(sheetRow(page, 'Suppliers')).toContainText('Failed:');
 		await expect(sheetRow(page, 'Products')).toContainText(
 			'Not imported: Suppliers was not imported'
 		);
-		await expect(sheetRow(page, 'Open bills')).toContainText(
-			'Not imported: Suppliers was not imported'
-		);
+		// created 1 (the customer's bill), incomplete 0, already there 0, to fix 1 (the supplier's bill, never sent)
+		await expect(sheetRow(page, 'Open bills')).toHaveText(/Open bills1001Imported/);
 		await expect(sheetRow(page, 'Customers')).toContainText('Imported');
 	});
 

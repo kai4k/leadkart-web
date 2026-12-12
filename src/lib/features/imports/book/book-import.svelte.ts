@@ -11,7 +11,7 @@
 import { describeError } from '#lib/api/errors.ts';
 import { readBookFile, ReadFileError, writeResultFile } from '../read-file.ts';
 import { landRows } from '../workbook/api.ts';
-import { kindRoute, type WorkbookSheetKey } from '../workbook/sheets.ts';
+import { kindRoute, type WorkbookKindKey } from '../workbook/sheets.ts';
 import { BOOK_SHEETS, readBook, type Book } from './book.ts';
 import {
 	createBookLanding,
@@ -45,7 +45,7 @@ export interface BookImport {
 }
 
 export function createBookImport(opts: {
-	may: (key: WorkbookSheetKey) => boolean;
+	may: (kind: WorkbookKindKey) => boolean;
 	/** One chunk to its kind's bulk endpoint (default: the kind's per-row gateway). */
 	land?: LandChunk;
 	read?: typeof readBookFile;

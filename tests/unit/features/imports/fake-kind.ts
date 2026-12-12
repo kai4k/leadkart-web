@@ -168,9 +168,7 @@ export function perRowKind(overrides: Partial<ImportKind<KeyedRow>> = {}) {
 		errorCopy: {},
 		send,
 		perRow: {
-			keyOf: (row) => row.source_key,
-			inbox: '/people/import-inbox',
-			completeYourData: '/people/complete-your-data',
+			keysOf: (row) => [{ kind: overrides.key ?? 'suppliers', key: row.source_key }],
 			labels: { phone: 'Mobile' },
 			cellOf: { full_name: 'name' }
 		},

@@ -70,7 +70,8 @@ export interface ImportDraft<Row> {
 	edit(index: number, field: string, value: string): void;
 	exclude(index: number, on: boolean): void;
 	/**
-	 * The checker's and the runner's verdicts, by row index. A landed row keeps its verdict; a row left out or flagged
+	 * The checker's and the runner's verdicts, by row index. A landed row keeps its verdict against a check, and takes
+	 * only a landing (a row two imports took has the runner's joined verdict, `joinVerdicts`); a row left out or flagged
 	 * takes only a landing (`created`, `held`).
 	 */
 	setVerdicts(verdicts: ReadonlyMap<number, RowVerdict>): void;
@@ -301,7 +302,7 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 			rows = rows.map((row) => {
 				const verdict = verdicts.get(row.index);
 				// what a commit landed stays landed; a row left out or flagged keeps its own verdict, whatever Go said
-				if (!verdict || isLanded(row.verdict)) return row;
+				if (!verdict || (isLanded(row.verdict) && !isLanded(verdict))) return row;
 				if (!isLanded(verdict) && (row.excluded || flagged.has(row.index))) return row;
 				return verdict.state === 'created'
 					? { ...row, verdict, createdId: verdict.id }

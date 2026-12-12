@@ -53,7 +53,9 @@ const REASON_COPY: Readonly<Record<string, (label: string) => string>> = {
 	clashes_with: (label) => `${label} is already used by another record.`,
 	waiting_for: (label) => `${label} names a record that is not imported yet.`,
 	parent_dismissed: (label) => `${label} names a record that was dismissed from the Import inbox.`,
-	not_whole: (label) => `${label} must be a whole number.`
+	not_whole: (label) => `${label} must be a whole number.`,
+	// a row of a kind the person may not import (decided here, never sent: Go would answer 403)
+	not_permitted: () => 'Your role may not import this kind of record, so it was not sent.'
 };
 
 /** A code no table knows (a kind's own, a new one). */

@@ -3,9 +3,11 @@
 	 * WorkbookImport: the import page of one workbook sheet (suppliers, medicines, batches, customers, open bills): the
 	 * kind built from its v1 sheet (`workbookImportKind`) in the import wizard, its back link to the app's list, and,
 	 * in an app that imports two kinds, the two pages side by side in the header. Done links the rows still to fix to
-	 * the app's Import inbox and the records Go took incomplete to Complete your data.
+	 * the Import inbox of the app that owns their kind and the records Go took incomplete to Complete your data.
 	 */
+	import { session } from '#lib/features/auth/index.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import { KIND_PERMISSION } from '../inbox/permissions.ts';
 	import { workbookImportKind } from '../workbook/kind.ts';
 	import { WORKBOOK_PAGES, appImportPages } from '../workbook/pages.ts';
 	import type { WorkbookSheetKey } from '../workbook/sheets.ts';
@@ -13,7 +15,8 @@
 
 	let { kind: key }: { kind: WorkbookSheetKey } = $props();
 
-	const kind = $derived(workbookImportKind(key));
+	// a row of a kind the person may not import is to fix here, not sent (Go would refuse it)
+	const kind = $derived(workbookImportKind(key, (of) => session.can(KIND_PERMISSION[of])));
 	const page = $derived(WORKBOOK_PAGES[key]);
 	const pages = $derived(appImportPages(key).map(({ href, label }) => ({ href, label })));
 </script>

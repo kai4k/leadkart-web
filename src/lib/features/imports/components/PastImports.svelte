@@ -18,7 +18,8 @@
 		type PastImportRow
 	} from '../view-models.ts';
 
-	let { kind }: { kind: ImportKindKey } = $props();
+	let { kind, label }: { kind: ImportKindKey; label?: string } = $props();
+	const title = $derived(label ? `Past imports: ${label}` : 'Past imports');
 
 	const headingId = $props.id();
 	const list = pastImportsList(() => kind);
@@ -62,13 +63,13 @@
 {/snippet}
 
 <section aria-labelledby={headingId} class="stack stack-tight">
-	<h2 id={headingId} class="h6">Past imports</h2>
+	<h2 id={headingId} class="h6">{title}</h2>
 	<DataTable
 		{columns}
 		data={list.items}
 		getRowId={(r) => r.id}
 		noun="imports"
-		caption="Past imports"
+		caption={title}
 		{empty}
 		pagination={{ mode: 'cursor', list }}
 	/>

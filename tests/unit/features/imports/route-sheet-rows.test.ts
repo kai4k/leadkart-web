@@ -226,10 +226,9 @@ describe('landSheetChunk (the single-sheet wizard)', () => {
 		expect(answer?.reasons).toEqual([{ code: 'invalid', field: 'credit_limit' }]);
 	});
 
-	it('ends a kind with the chunk that holds the last row it takes; an empty kind is not sent', async () => {
+	it("a request keeps the chunk's own last_chunk for every kind: the plan, not the chunk, ends an import", async () => {
 		vi.mocked(landRows).mockImplementation((_path, b) => Promise.resolve(created(b.rows)));
 		const bill = { entry: 'Bill', bill_date: '2025-02-14', open_amount: '1.00' };
-		// receivables go first: a chunk that holds a payable closes them
 		await landSheetChunk(
 			WORKBOOK_SHEETS.open_bills,
 			body(
@@ -244,18 +243,53 @@ describe('landSheetChunk (the single-sheet wizard)', () => {
 		expect(
 			vi.mocked(landRows).mock.calls.map(([path, b]) => [path, b.last_chunk, b.rows.length])
 		).toEqual([
-			['/v1/orders/opening-receivables/bulk', true, 1],
+			['/v1/orders/opening-receivables/bulk', false, 1],
 			['/v1/purchase/opening-payables/bulk', false, 1]
 		]);
-		vi.mocked(landRows).mockClear();
-		await landSheetChunk(
+	});
+
+	it('a commit request for one kind sends only that kind, under its own ids, ending its import when it is the last', async () => {
+		vi.mocked(landRows).mockImplementation((_path, b) => Promise.resolve(created(b.rows)));
+		const bill = { entry: 'Bill', bill_date: '2025-02-14', open_amount: '1.00' };
+		const answers = await landSheetChunk(
 			WORKBOOK_SHEETS.open_bills,
-			body([{ source_key: 'O3', party_kind: 'Supplier', party_key: 'S1', ...bill }]),
+			body([{ source_key: 'O3', party_kind: 'Supplier', party_key: 'S1', ...bill }], {
+				leg: 'opening_payables',
+				last_chunk: true,
+				dry_run: false
+			}),
 			'cmd-2'
 		);
-		expect(vi.mocked(landRows).mock.calls.map(([path, b]) => [path, b.last_chunk])).toEqual([
-			['/v1/purchase/opening-payables/bulk', true]
-		]);
+		expect(
+			vi.mocked(landRows).mock.calls.map(([path, b, command]) => [path, b.last_chunk, command])
+		).toEqual([['/v1/purchase/opening-payables/bulk', true, 'cmd-2']]);
+		// the second kind of the sheet: its import id is derived, the same one the dry run used
+		expect(vi.mocked(landRows).mock.calls[0]?.[1].import_id).toBe(
+			derivedId('11111111-1111-4111-8111-111111111111', 'opening_payables')
+		);
+		expect(answers.map((a) => a.state)).toEqual(['created']);
+	});
+
+	it('the keys a dry run assumes are each for the kind that holds them', async () => {
+		vi.mocked(landRows).mockImplementation((_path, b) => Promise.resolve(created(b.rows)));
+		const bill = { entry: 'Bill', bill_date: '2025-02-14', open_amount: '1.00' };
+		await landSheetChunk(
+			WORKBOOK_SHEETS.open_bills,
+			body(
+				[
+					{ source_key: 'OB1', party_kind: 'Customer', party_key: 'C1', ...bill },
+					{ source_key: 'OB1', party_kind: 'Supplier', party_key: 'S1', ...bill }
+				],
+				// an earlier chunk held the receivable OB1: the payable of the same key is another kind's
+				{ dry_run: true, assume_keys: { opening_receivables: ['OB1'] } }
+			),
+			'cmd-1'
+		);
+		const sent = Object.fromEntries(
+			vi.mocked(landRows).mock.calls.map(([path, b]) => [path, b.assume_keys])
+		);
+		expect(sent['/v1/orders/opening-receivables/bulk']).toEqual({ opening_receivables: ['OB1'] });
+		expect(sent['/v1/purchase/opening-payables/bulk']).toBeUndefined();
 	});
 
 	it('a row no kind takes is to fix, and goes to neither', async () => {

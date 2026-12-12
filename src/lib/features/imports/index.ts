@@ -10,3 +10,4 @@ export { TEMPLATES } from './templates.ts';
 export type { WorkbookKindKey, WorkbookSheetKey } from './workbook/sheets.ts';
 export { WORKBOOK_PAGES } from './workbook/pages.ts';
 export { inboxOfKind } from './inbox/paths.ts';
+export { importableKinds } from './inbox/permissions.ts';

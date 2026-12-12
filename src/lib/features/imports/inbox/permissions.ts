@@ -5,6 +5,7 @@
  */
 import { P } from '#lib/features/auth/index.ts';
 import { INBOX_KINDS, type InboxApp } from './paths';
+import { KIND_ORDER, type WorkbookKindKey } from '../workbook/sheets.ts';
 import type { InboxKind } from './schemas';
 
 export const KIND_PERMISSION: Readonly<Record<InboxKind, string>> = {
@@ -16,6 +17,10 @@ export const KIND_PERMISSION: Readonly<Record<InboxKind, string>> = {
 	customer_accounts: P.ordersCustomersImport,
 	opening_receivables: P.ordersCustomersImport
 };
+
+/** The kinds the caller may import, in link order (what a workbook may land as). */
+export const importableKinds = (can: (permission: string) => boolean): WorkbookKindKey[] =>
+	KIND_ORDER.filter((kind) => can(KIND_PERMISSION[kind]));
 
 /** The kinds of `app`'s inbox the caller may read, in link order. */
 export const readableKinds = (app: InboxApp, can: (permission: string) => boolean): InboxKind[] =>

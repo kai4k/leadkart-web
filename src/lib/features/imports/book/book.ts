@@ -19,6 +19,7 @@ import {
 	sheetRequiredHeaders,
 	WORKBOOK_SHEETS,
 	type SheetColumn,
+	type WorkbookKindKey,
 	type WorkbookSheetKey
 } from '../workbook/sheets.ts';
 import type { CellMark, RawBook, RawRow, RawSheet } from './raw.ts';
@@ -51,7 +52,9 @@ export interface BookSheet {
 	warnings: readonly string[];
 	/** Why the sheet is refused (the CLI's words); absent when it is read. */
 	refused?: string;
-	/** The person may not import a kind of the sheet: the sheet is not sent. */
+	/** The kinds of the sheet the person may not import: a row they take is to fix here, and is not sent. */
+	forbidden: readonly WorkbookKindKey[];
+	/** The person may import none of the sheet's kinds: the sheet is not sent. */
 	denied: boolean;
 }
 
@@ -94,8 +97,13 @@ function cellWarning(column: SheetColumn, value: string, mark: CellMark | undefi
 }
 
 /** One v1 sheet: its headers by the rules, then its rows. */
-function sheetOf(key: WorkbookSheetKey, raw: RawSheet, denied: boolean): BookSheet {
+function sheetOf(
+	key: WorkbookSheetKey,
+	raw: RawSheet,
+	may: (kind: WorkbookKindKey) => boolean
+): BookSheet {
 	const sheet = WORKBOOK_SHEETS[key];
+	const forbidden = sheet.kinds.map((route) => route.kind).filter((kind) => !may(kind));
 	const byHeader = new Map(sheet.columns.map((column) => [column.header, column]));
 	const known = (name: string) =>
 		byHeader.has(name) || (INFO_HEADERS as readonly string[]).includes(name);
@@ -157,14 +165,15 @@ function sheetOf(key: WorkbookSheetKey, raw: RawSheet, denied: boolean): BookShe
 		rows: raw.rows.map(rowOf).filter((row) => Object.keys(row.row).length > 0),
 		warnings,
 		...(refusals.length > 0 ? { refused: refusals.join('; ') } : {}),
-		denied
+		forbidden,
+		denied: forbidden.length === sheet.kinds.length
 	};
 }
 
-/** The workbook `raw` by the v1 rules; `may` says which sheets the person may import (every kind it lands as). */
+/** The workbook `raw` by the v1 rules; `may` says which kinds the person may import. */
 export function readBook(
 	raw: RawBook,
-	may: (key: WorkbookSheetKey) => boolean
+	may: (kind: WorkbookKindKey) => boolean
 ): Book | { refused: BookRefusal } {
 	if (!raw.readMe) return { refused: 'no_read_me' };
 	const version = raw.readMe[VERSION] ?? '';
@@ -180,7 +189,7 @@ export function readBook(
 
 	const sheets = SHEET_ORDER.flatMap((key) => {
 		const found = raw.sheets.find((sheet) => sheet.name === WORKBOOK_SHEETS[key].sheet);
-		return found ? [sheetOf(key, found, !may(key))] : [];
+		return found ? [sheetOf(key, found, may)] : [];
 	});
 	if (sheets.length === 0) return { refused: 'no_sheets' };
 	return { sheets, warnings };

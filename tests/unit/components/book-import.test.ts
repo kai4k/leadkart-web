@@ -141,7 +141,7 @@ describe('BookImport', () => {
 	});
 
 	it('Review shows each sheet, its warnings and what it will do; the notes say what is ignored', async () => {
-		render(['suppliers', 'customers']);
+		render(['suppliers', 'customers', 'customer_accounts']);
 		await pick(RAW);
 		await until(() => expect(row('Suppliers')).toContain('Imports 2 rows'));
 		expect(row('Suppliers')).toContain('1'); // the unknown column
@@ -167,7 +167,7 @@ describe('BookImport', () => {
 				)
 			)
 		);
-		render(['suppliers', 'customers']);
+		render(['suppliers', 'customers', 'customer_accounts']);
 		await pick(RAW);
 		await press('Import');
 		await until(() => expect(text()).toContain('Download the result'));
@@ -200,12 +200,12 @@ describe('BookImport', () => {
 						body.rows.map((_r, index) => fake(BulkLandedRow, { index, state: 'created' }))
 					)
 		);
-		render(['suppliers', 'customers']);
+		render(['suppliers', 'customers', 'customer_accounts']);
 		await pick(RAW);
 		await press('Import');
 		await until(() => expect(text()).toContain('Download the result'));
 		expect(text()).toContain(
-			'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.'
+			'A sheet that failed stopped only the rows that name a record of it: everything else was imported.'
 		);
 	});
 

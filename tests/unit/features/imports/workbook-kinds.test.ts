@@ -23,7 +23,6 @@ import {
 	workbookRow,
 	type WorkbookRow
 } from '#lib/features/imports/workbook/kind.ts';
-import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '#lib/features/imports/workbook/pages.ts';
 import {
 	INFO_HEADERS,
 	SHEET_ORDER,
@@ -203,15 +202,19 @@ describe('workbookImportKind', () => {
 		}
 		expect(kind.template.headers).toEqual(sheetHeaders(sheet));
 		expect(kind.cells).toBe('values');
-		expect(kind.perRow?.inbox).toBe(WORKBOOK_PAGES[key].inbox);
-		expect(kind.perRow?.completeYourData).toBe(COMPLETE_YOUR_DATA);
 		// a Go field a column carries is named once, on the column: `labels` holds only fields no column carries
 		for (const column of sheet.columns.filter((c) => c.field))
 			expect(Object.keys(sheet.labels)).not.toContain(column.field);
 		expect(kind.perRow?.labels).toMatchObject(sheet.labels);
 		for (const column of sheet.columns.filter((c) => c.field))
 			expect(kind.perRow?.cellOf[column.field!]).toBe(column.member);
-		expect(kind.perRow?.keyOf({ source_key: 'K1', name: 'x' })).toBe('K1');
+		// a row's key is held once per kind that takes the row (an open bill's party kind chooses its kind)
+		const row = { source_key: 'K1', name: 'x', party_kind: 'Customer' };
+		expect(kind.perRow?.keysOf(row)).toEqual(
+			sheet.kinds
+				.filter((route) => route.accepts?.(row) ?? true)
+				.map((route) => ({ kind: route.kind, key: 'K1' }))
+		);
 	});
 
 	it("a column Go calls by its own name: Go's notes and errors on it mark that column (inventory's field names)", () => {

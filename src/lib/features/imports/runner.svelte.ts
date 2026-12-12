@@ -1,9 +1,11 @@
 /**
  * Approve: the ready rows (not left out, not flagged; for a per-row kind the rows to fix too, which Go holds in the Import
- * inbox) committed in the kind's order, chunk after chunk
- * (`planRequests`), each through one resource mutation. Each chunk has its own command id, kept until that chunk has an
- * answer: a retry after a lost answer resends the same request with the same id, and Go replays what it already did
- * (nothing is created twice). The last chunk carries `last_chunk`.
+ * inbox) committed request after request (`planCommit`: a kind that lands rows as several imports, a workbook sheet, cuts
+ * them as the whole-workbook run does), each through one resource mutation. Each request has its own command id, kept
+ * until it has an answer: a retry after a lost answer resends the same request with the same id, and Go replays what it
+ * already did (nothing is created twice). An import's last request carries `last_chunk`; a row two imports took has
+ * their verdicts joined (`joinVerdicts`), and the kinds that held a row to fix are `held`: Done links their inboxes,
+ * which are read again every second for ten while Go fills them.
  *
  * A refused chunk (a strict kind: a row fails; nothing of the chunk was written) gives its rows their verdicts and stops
  * the run, as does any failure that is Go's answer (409 `import_conflict`, a refusal of the caller, an answer that is
@@ -17,15 +19,23 @@
  * The lists the kind fills are re-read once: after the last chunk, or when the run stops (the chunks before it were
  * imported). The answer is per-row verdicts, not a resource, so nothing is written into the cache.
  */
-import type { QueryKey } from '@tanstack/svelte-query';
+import { useQueryClient, type QueryKey } from '@tanstack/svelte-query';
+import { SvelteMap } from 'svelte/reactivity';
 import { isApiError, isTransientError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import type { Checker } from './checker.svelte.ts';
 import type { ImportDraft } from './draft.svelte.ts';
-import { planRequests, requestBody, verdictsOf, type ImportSource } from './requests.ts';
+import { pollHeldRows } from './inbox/queries.ts';
+import {
+	joinVerdicts,
+	planCommit,
+	requestBody,
+	verdictsOf,
+	type ImportSource
+} from './requests.ts';
 import { landedIndices } from './rows.ts';
-import type { BulkImportBody, DraftRow, ImportKindKey } from './types.ts';
+import type { BulkImportBody, ImportKindKey, PlannedRequest, RowVerdict } from './types.ts';
 
 type RunnerState = 'idle' | 'sending' | 'stopped' | 'offline' | 'done';
 
@@ -43,6 +53,8 @@ export interface Runner {
 	readonly failure: unknown;
 	/** While `stopped`: the rows of the chunk that stopped it (sent, and not imported); none otherwise. */
 	readonly refused: readonly number[];
+	/** The kinds that held a row to fix in an Import inbox, this run (a sheet lands as several kinds). */
+	readonly held: readonly ImportKindKey[];
 }
 
 /** What an import of each kind changes in the cache: the kind's lists. A kind joins when it imports. */
@@ -83,6 +95,7 @@ interface ChunkVars<Row> {
 }
 
 export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Runner {
+	const qc = useQueryClient();
 	let state = $state<RunnerState>('idle');
 	let chunks = $state(0);
 	let of = $state(0);
@@ -90,14 +103,18 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 	let refused = $state.raw<readonly number[]>([]);
 	// the run's import and chunks, and the request waiting for an answer
 	let source: ImportSource<Row> | undefined;
-	let plan: DraftRow<Row>[][] = [];
+	let plan: PlannedRequest<Row>[] = [];
+	let held = $state.raw<readonly ImportKindKey[]>([]);
+	// what each row's requests made of it so far, joined (a row two kinds took is in two requests)
+	const landed = new SvelteMap<number, RowVerdict>();
 	let pending: ChunkVars<Row> | undefined;
 
 	const commit = createResourceMutation({
 		fn: ({ body, commandId }: ChunkVars<Row>) => draft.kind.send(body, commandId),
 		invalidate: ({ body }, answer) =>
-			answer.refused || body.last_chunk ? listsOf(draft.kind.key) : [],
-		invalidateOnError: (_vars, error) => (answeredBy(error) ? listsOf(draft.kind.key) : []),
+			answer.refused || body.last_chunk ? listsOf(body.leg ?? draft.kind.key) : [],
+		invalidateOnError: ({ body }, error) =>
+			answeredBy(error) ? listsOf(body.leg ?? draft.kind.key) : [],
 		successToast: '',
 		inlineErrors: true,
 		gcTime: 0
@@ -107,6 +124,8 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 	function clearRun(): void {
 		source = undefined;
 		plan = [];
+		held = [];
+		landed.clear();
 		pending = undefined;
 		chunks = 0;
 		of = 0;
@@ -119,12 +138,14 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 		state = 'sending';
 		failure = undefined;
 		refused = [];
-		for (let rows = plan[chunks]; rows && source; rows = plan[chunks]) {
+		for (let request = plan[chunks]; request && source; request = plan[chunks]) {
+			const { rows } = request;
 			// the rows landed so far, by this run's earlier chunks too, were sent before this request
 			pending ??= {
 				body: requestBody(source, rows, landedIndices(draft.rows), {
 					dryRun: false,
-					last: chunks === plan.length - 1
+					last: request.last,
+					leg: request.leg
 				}),
 				commandId: crypto.randomUUID()
 			};
@@ -146,7 +167,16 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 			// the draft was reset (or another file loaded) while the chunk was out: the answer has no rows to land in
 			if (draft.importId !== source.importId) return clearRun();
 			pending = undefined;
-			draft.setVerdicts(verdictsOf(rows, answer.results, !answer.refused));
+			const verdicts = verdictsOf(rows, answer.results, !answer.refused);
+			for (const [index, verdict] of verdicts) {
+				const before = landed.get(index);
+				const joined = before ? joinVerdicts(before, verdict) : verdict;
+				landed.set(index, joined);
+				verdicts.set(index, joined);
+				const owner = request.leg ?? draft.kind.key;
+				if (verdict.state === 'held' && !held.includes(owner)) held = [...held, owner];
+			}
+			draft.setVerdicts(verdicts);
 			if (answer.refused) {
 				refused = rows.map((row) => row.index);
 				state = 'stopped';
@@ -155,6 +185,8 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 			chunks++;
 		}
 		state = 'done';
+		// Go fills the inbox a moment after the answer: Done's link opens a list that has the rows
+		if (held.length > 0) void pollHeldRows(qc);
 	}
 
 	return {
@@ -169,6 +201,9 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 		},
 		get refused() {
 			return refused;
+		},
+		get held() {
+			return held;
 		},
 
 		async approve() {
@@ -185,7 +220,9 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 				fileName: draft.fileName,
 				rows: draft.rows
 			};
-			plan = planRequests(source, ready);
+			plan = planCommit(source, ready);
+			held = [];
+			landed.clear();
 			pending = undefined;
 			chunks = 0;
 			of = plan.length;

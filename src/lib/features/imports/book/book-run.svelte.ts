@@ -13,17 +13,24 @@
  *
  * Unlike the CLI, which stops the whole run at the first failure, a sheet that fails (Go answered the chunk with a
  * failure, a dry run's or a commit's, or with an answer that is not the contract, which a retry with the same id would
- * only replay) stops only the sheets whose rows name a key of it, and says which; the others go on. Any other failure
+ * only replay) stops only the kinds whose rows name a key of it (conformance design 4.2.2: a customer's bill names its
+ * account, not the suppliers), and says which; the others go on. A sheet every kind of which is stopped is `stopped`; one
+ * of which only some are leaves those kinds' rows to fix, waiting for the record they name. Any other failure
  * (network, timeout, 5xx, 429) leaves the chunk unanswered: the run is `offline` and only `retry()` goes on. A sheet that is refused, that the person may not import, or that has no
- * rows is not sent; it stops nothing (Go judges the keys its dependents name).
+ * rows is not sent; it stops nothing (Go judges the keys its dependents name). A kind the person may not import is
+ * not sent either: its rows are to fix here.
+ * After a commit that held rows the inbox lists and Complete your data are read again every second for ten (Go fills
+ * the inbox a moment after the answer).
  */
+import { useQueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { useSessionGuard } from '#lib/api/query-client.ts';
+import { pollHeldRows } from '../inbox/queries.ts';
 import { answeredBy, listsOf } from '../runner.svelte.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
 import type { WorkbookRow } from '../workbook/kind.ts';
-import { addKey, assumeKeys, noKeys, SOURCE_KEY } from '../workbook/links.ts';
+import { addKey, assumeKeys, LINKS, noKeys, SOURCE_KEY } from '../workbook/links.ts';
 import { mergeLanded, routeSheetRows } from '../workbook/route.ts';
 import {
 	WORKBOOK_SHEETS,
@@ -31,7 +38,7 @@ import {
 	type WorkbookSheetKey
 } from '../workbook/sheets.ts';
 import type { BookSheet } from './book.ts';
-import { linkedSheets, planSheet, sendable, type PlanChunk } from './links.ts';
+import { linkedKinds, planSheet, sendable, type PlanChunk } from './links.ts';
 
 /** One chunk to a kind's bulk endpoint: every row as Go landed it (`workbook/api.ts` `landRows`). */
 export type LandChunk = (
@@ -95,12 +102,13 @@ interface Pending {
 	commandId: string;
 }
 
-/** The rows of the sheet no kind takes: to fix here, with the reason Go would give (they are never sent). */
+/** The rows of the sheet no kind takes, or one the person may not import: to fix here, with the reason Go would give (never sent). */
 function unroutedOutcomes(sheet: BookSheet): (LandedRow | undefined)[] {
 	const outcomes: (LandedRow | undefined)[] = sheet.rows.map(() => undefined);
 	const { unrouted } = routeSheetRows(
 		WORKBOOK_SHEETS[sheet.key],
-		sheet.rows.map((row) => row.row)
+		sheet.rows.map((row) => row.row),
+		(kind) => !sheet.forbidden.includes(kind)
 	);
 	for (const { at, reason } of unrouted)
 		outcomes[at] = {
@@ -186,6 +194,30 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 			stoppedBy = by;
 			forget();
 		},
+		/**
+		 * A request not sent because a sheet its kind links to was not imported: its rows are to fix here, waiting for the
+		 * record they name (never held in the Import inbox: nothing was sent).
+		 */
+		waiting(chunk: PlanChunk) {
+			const member = (LINKS[chunk.kind] ?? []).find((link) =>
+				chunk.rows.some((r) => r[link.member])
+			);
+			const next = [...answers];
+			chunk.at.forEach((at, i) => {
+				next[at] = [
+					...(next[at] ?? []),
+					{
+						index: i,
+						source_key: chunk.rows[i]?.[SOURCE_KEY] ?? '',
+						state: 'to_fix',
+						reasons: [{ code: 'waiting_for', field: member?.member ?? '' }]
+					}
+				];
+			});
+			answers = next;
+			chunks++;
+			sentInAll++;
+		},
 		answered(chunk: PlanChunk, rows: readonly LandedRow[]) {
 			const next = [...answers];
 			for (const row of rows) {
@@ -238,7 +270,10 @@ export function createBookLanding(
 	land: LandChunk,
 	sessionError: (error: unknown) => boolean = useSessionGuard()
 ) {
+	const qc = useQueryClient();
 	return {
+		/** After a commit that held rows: the inbox lists and Complete your data are read again while Go fills the inbox. */
+		pollHeld: () => void pollHeldRows(qc),
 		// a dry run is no mutation: its failure goes to the session guard here, as a commit's does in the mutation cache
 		check: (async (key, body, commandId) => {
 			try {
@@ -276,13 +311,24 @@ export function createBookRun(
 	let pending: Pending | undefined;
 	const passed = noKeys();
 
-	/** The sheet that stops `sheet`: one its rows name a key of that failed or stopped. */
-	const stopper = (sheet: BookSheet) => {
-		const parents = linkedSheets(sheet);
-		return runs.find(
-			(r) => parents.has(r.view.key) && (r.view.state === 'failed' || r.view.state === 'stopped')
-		);
+	/**
+	 * What a failed or stopped sheet stops of `sheet`, kind by kind: the kinds whose rows name a key of it, each with the
+	 * sheet that stops it. Every kind stopped is the sheet stopped (`all`).
+	 */
+	const stoppers = (sheet: BookSheet) => {
+		const kinds = linkedKinds(sheet);
+		const found: Partial<Record<WorkbookKindKey, string>> = {};
+		for (const [kind, parents] of kinds) {
+			const by = runs.find(
+				(r) => parents.has(r.view.key) && (r.view.state === 'failed' || r.view.state === 'stopped')
+			);
+			if (by) found[kind] = by.view.name;
+		}
+		const names = Object.values(found);
+		return { found, all: kinds.size > 0 && names.length === kinds.size, by: names[0] };
 	};
+	// the kinds of each sheet stopped for this phase, by what stops them
+	let stopped: Partial<Record<WorkbookKindKey, string>> = {};
 
 	/** Sends `part`, a request of `run`'s sheet, in the phase; false when the run went offline. */
 	async function sendChunk(
@@ -337,17 +383,23 @@ export function createBookRun(
 				const ready = phase === 'check' ? 'waiting' : 'checked';
 				if (chunk === 0 && pending === undefined) {
 					if (sheet.view.state !== ready) continue;
-					const by = stopper(sheet.view.sheet);
-					if (by) {
-						sheet.stop(by.view.name);
+					const stops = stoppers(sheet.view.sheet);
+					if (stops.all) {
+						sheet.stop(stops.by ?? '');
 						continue;
 					}
+					stopped = stops.found;
 					sheet.setState(phase === 'check' ? 'checking' : 'importing');
 					// the commit's answers are what landed: a row it does not reach has none
 					if (phase === 'import') sheet.clearOutcomes();
 				}
 				const plan = sheet.plan();
 				for (let part = plan[chunk]; part; part = plan[++chunk]) {
+					// a kind that names a record of a sheet that was not imported waits for it; the sheet's other kinds go on
+					if (stopped[part.kind]) {
+						sheet.waiting(part);
+						continue;
+					}
 					if (!(await sendChunk(sheet, part))) return;
 					if (sheet.view.state === 'failed') break;
 				}
@@ -356,6 +408,7 @@ export function createBookRun(
 			if (phase === 'import') break;
 		}
 		state = 'done';
+		if (runs.some((r) => r.view.held.length > 0)) send.pollHeld();
 	}
 
 	return {

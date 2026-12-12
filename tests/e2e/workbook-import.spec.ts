@@ -232,7 +232,7 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		await expect(card(page, 'Incomplete')).toHaveText('1');
 		await expect(card(page, 'Already there')).toHaveText('1');
 		await expect(card(page, 'To fix')).toHaveText('1');
-		await expect(page.getByRole('link', { name: 'Open the Import inbox' })).toHaveAttribute(
+		await expect(page.getByRole('link', { name: 'Open the Stock Import inbox' })).toHaveAttribute(
 			'href',
 			'/inventory/import-inbox'
 		);
@@ -291,7 +291,7 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		await page.getByRole('button', { name: 'Approve 1' }).click();
 		await expect(card(page, 'Created')).toHaveText('1');
 		// nothing to fix, nothing incomplete: no link to either
-		await expect(page.getByRole('link', { name: 'Open the Import inbox' })).toHaveCount(0);
+		await expect(page.getByRole('link', { name: 'Open the Stock Import inbox' })).toHaveCount(0);
 		const [, commit] = await bulkCalls(SUPPLIERS);
 		expect(commit!.body.rows).toEqual([
 			{ source_key: 'S1', name: 'Zenlabs', kind: 'Manufacturer' }
@@ -558,6 +558,19 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 	});
 
 	test('the customers import needs both customers and accounts: crm alone does not open it', async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['orders.payments.read', 'crm.customers.import']
+		});
+		await page.goto('/payments/import/customers');
+		await page.waitForURL(/\/home$/);
+		const calls = await listMockCalls();
+		expect(calls.filter((c) => c.path.startsWith('/api/v1/imports'))).toHaveLength(0);
+	});
+
+	test('the customers import needs the customers permission too: orders alone does not open it', async ({
 		page
 	}) => {
 		await signInAsTier(page, {

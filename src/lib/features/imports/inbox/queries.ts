@@ -131,6 +131,37 @@ export function retryRow() {
 /** How the inbox catches up with a write: a read every second, for at most ten. */
 export const POLL = { everyMs: 1000, forMs: 10_000 } as const;
 
+/** Waits `POLL.everyMs`, or until `signal` aborts. */
+const pause = (signal?: AbortSignal) =>
+	new Promise<void>((resolve) => {
+		const timer = setTimeout(resolve, POLL.everyMs);
+		signal?.addEventListener(
+			'abort',
+			() => {
+				clearTimeout(timer);
+				resolve();
+			},
+			{ once: true }
+		);
+	});
+
+/**
+ * After a commit that held rows the inbox fills asynchronously (Go's event feeds it, within about 2 s): read the
+ * import's inbox lists and "Complete your data" every `POLL.everyMs`, for at most `POLL.forMs`, so Done's link opens a
+ * list that already has the rows. Ends when `signal` aborts (the person left).
+ */
+export async function pollHeldRows(qc: QueryClient, signal?: AbortSignal): Promise<void> {
+	for (let waited = 0; waited < POLL.forMs; waited += POLL.everyMs) {
+		await pause(signal);
+		if (signal?.aborted) return;
+		await Promise.all(
+			[queryRoots.imports, queryRoots.completeness].map((queryKey) =>
+				qc.invalidateQueries({ queryKey })
+			)
+		);
+	}
+}
+
 /**
  * After a write the inbox changes asynchronously (the module's event feeds it): read the row every `POLL.everyMs`, for
  * at most `POLL.forMs`, until it is no longer what `from` was (its status, or its version: a row still to fix is
@@ -143,17 +174,7 @@ export async function pollRow(
 	signal?: AbortSignal
 ): Promise<void> {
 	for (let waited = 0; waited < POLL.forMs; waited += POLL.everyMs) {
-		await new Promise<void>((resolve) => {
-			const timer = setTimeout(resolve, POLL.everyMs);
-			signal?.addEventListener(
-				'abort',
-				() => {
-					clearTimeout(timer);
-					resolve();
-				},
-				{ once: true }
-			);
-		});
+		await pause(signal);
 		if (signal?.aborted) return;
 		let row: InboxRowDto;
 		try {

@@ -60,7 +60,13 @@
 				Download the template
 			</Button>
 		</div>
-		<PastImports kind={draft.kind.key} />
+		{#if draft.kind.logs}
+			{#each draft.kind.logs as log (log.kind)}
+				<PastImports kind={log.kind} label={draft.kind.logs.length > 1 ? log.label : undefined} />
+			{/each}
+		{:else}
+			<PastImports kind={draft.kind.key} />
+		{/if}
 	</div>
 
 	<ActionFooter>

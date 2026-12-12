@@ -132,15 +132,7 @@ test.describe('Stock: the Import inbox', () => {
 			waiting_children: [{ ...BATCH_REF, status: 'resolved' }]
 		});
 		const landedBatch = batch({ status: 'resolved' });
-		await registerMocks([
-			edited(product({ version: 3, payload })),
-			retried(product(), 'created'),
-			// Go flips the status a moment after the answer: the web reads the row until it has
-			list('open'),
-			list('resolved', landedProduct, landedBatch),
-			row(landedProduct),
-			row(landedBatch)
-		]);
+		await registerMocks([edited(product({ version: 3, payload })), retried(product(), 'created')]);
 
 		await detail(page).getByRole('button', { name: 'Edit' }).click();
 		const sheet = page.getByRole('dialog');
@@ -148,6 +140,15 @@ test.describe('Stock: the Import inbox', () => {
 		await sheet.getByRole('button', { name: 'Save and retry' }).click();
 		await expect(sheet).toBeHidden();
 		await expect(detail(page).getByTestId('import-row-outcome')).toContainText('Imported');
+
+		// Go flips the status a moment after the answer: until the retry has been made the row reads as it was, so the
+		// web's poll is what finds it resolved (the lists and rows are scripted only now)
+		await registerMocks([
+			list('resolved', landedProduct, landedBatch),
+			row(landedProduct),
+			row(landedBatch),
+			list('open')
+		]);
 
 		// the edit first, at the version read; then the retry, in the product's module, at the version the edit made
 		const [patch] = await sent('PATCH', `${INBOX}/${PRODUCT_ID}`);

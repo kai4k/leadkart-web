@@ -138,8 +138,21 @@ export type BulkImportBody<Row> = {
 	file_name: string;
 	last_chunk: boolean;
 	assume_keys?: Record<string, string[]>;
+	/**
+	 * A kind that lands a row as several (a workbook sheet) sends a request to one of them: the kind this one is for
+	 * (`PlannedRequest.leg`). None: the request goes to every kind that takes a row of it (a dry run).
+	 */
+	leg?: ImportKindKey;
 	rows: Row[];
 };
+
+/** One request of a commit: its rows, the kind of the sheet it lands as (`BulkImportBody.leg`), and whether it ends the import. */
+export interface PlannedRequest<Row> {
+	rows: DraftRow<Row>[];
+	leg?: ImportKindKey;
+	/** The last request of its import: Go ends the import with it. */
+	last: boolean;
+}
 
 /** What one chunk got: every row's answer, and whether Go refused the chunk (a strict commit with a failing row). */
 export type ChunkAnswer = { refused: boolean; results: RowAnswer[] };
@@ -180,6 +193,12 @@ export interface DraftRow<Row> {
 	createdId?: string;
 }
 
+/** One list of past imports: a kind's log, and what to call it when a page shows more than one. */
+export interface ImportLog {
+	kind: ImportKindKey;
+	label: string;
+}
+
 /**
  * One kind of import (team members, products…): its fields and value sets, how a row is built and ordered, and how a
  * chunk is sent. `order` answers row indices (`DraftRow.index`) in send order; `context` is the row as sent in a request
@@ -188,6 +207,8 @@ export interface DraftRow<Row> {
  */
 export interface ImportKind<Row> {
 	key: ImportKindKey;
+	/** The import logs the page lists, one list each (a sheet that lands as several kinds); none: just `key`'s. */
+	logs?: readonly ImportLog[];
 	title: string;
 	noun: string;
 	fields: readonly ImportField[];
@@ -212,17 +233,21 @@ export interface ImportKind<Row> {
 	errorCopy: Record<string, string>;
 	send(body: BulkImportBody<Row>, commandId: string): Promise<ChunkAnswer>;
 	/**
+	 * How a commit's rows are cut into requests, when the kind lands them as several imports (a workbook sheet: each
+	 * kind its own requests, the last of each ending its import). None: `order`, cut into chunks, the last ending the import.
+	 */
+	plan?(rows: readonly DraftRow<Row>[], fileName: string): PlannedRequest<Row>[];
+	/**
 	 * A kind that lands row by row (Go's `LandsPerRow`: the workbook kinds). A commit never refuses its chunk: every row
 	 * Review sends lands, rows still to fix included (Go holds them in the app's Import inbox, `inbox`; a record that
 	 * landed incomplete is finished in `completeYourData`). `cellOf` names the field of a column Go calls by another
-	 * name (`gst_rate`: the GST % column's `gst_percent`), so its notes and errors mark that column's cell. `keyOf` is a
-	 * row's source key (a dry run assumes the keys earlier chunks landed); `labels` name the fields Go's notes and gaps
-	 * call by a name no field has (`gst_rate` for the GST % column). None: a strict kind, all or nothing per chunk.
+	 * name (`gst_rate`: the GST % column's `gst_percent`), so its notes and errors mark that column's cell. `keysOf` is
+	 * the keys a row holds, per kind it lands as (a dry run assumes the keys earlier chunks landed); `labels` name the
+	 * fields Go's notes and gaps call by a name no field has (`gst_rate` for the GST % column). None: a strict kind, all
+	 * or nothing per chunk. Where the rows held to fix are read is `heldLinks` (`workbook/pages.ts`), by the kinds that held.
 	 */
 	perRow?: {
-		keyOf(row: Row): string;
-		inbox: string;
-		completeYourData: string;
+		keysOf(row: Row): Array<{ kind: ImportKindKey; key: string }>;
 		cellOf: Readonly<Record<string, string>>;
 		labels: Readonly<Record<string, string>>;
 	};

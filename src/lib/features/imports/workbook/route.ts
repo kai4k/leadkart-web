@@ -9,8 +9,14 @@ import {
 	type KindRoute,
 	type SheetRow,
 	type Unrouted,
+	type WorkbookKindKey,
 	type WorkbookSheet
 } from './sheets.ts';
+
+/** Whether the person may import a kind (its owning module's import permission). */
+export type MayImport = (kind: WorkbookKindKey) => boolean;
+
+const MAY_ALL: MayImport = () => true;
 
 /** One row of a kind's request: the row as that kind carries it, and where it stands in the rows routed (`at`). */
 interface RoutedRow {
@@ -35,14 +41,36 @@ export interface Routed {
 const projected = (route: KindRoute, row: SheetRow): SheetRow =>
 	Object.fromEntries(Object.entries(row).filter(([member]) => routeCarries(route, member)));
 
-/** Each of `rows` to the kinds of `sheet` that take it; a row no kind takes is named with the reason. */
-export function routeSheetRows(sheet: WorkbookSheet, rows: readonly SheetRow[]): Routed {
+/**
+ * Why `row` is not sent: no kind of the sheet takes it, or one that takes it is a kind `may` refuses (a customer whose
+ * account the person may not import would land with no account: the row is to fix whole). None: it is sent.
+ */
+export function rowFault(
+	sheet: WorkbookSheet,
+	row: SheetRow,
+	may: MayImport = MAY_ALL
+): Unrouted | undefined {
+	const taken = sheet.kinds.filter((route) => route.accepts?.(row) ?? true);
+	if (taken.length === 0) return sheet.unrouted?.(row);
+	return taken.every((route) => may(route.kind)) ? undefined : { field: '', code: 'not_permitted' };
+}
+
+/** Each of `rows` to the kinds of `sheet` that take it; a row that is not sent is named with the reason (`rowFault`). */
+export function routeSheetRows(
+	sheet: WorkbookSheet,
+	rows: readonly SheetRow[],
+	may: MayImport = MAY_ALL
+): Routed {
 	const legs: Leg[] = sheet.kinds.map((route) => ({ route, rows: [] }));
 	const unrouted: Routed['unrouted'] = [];
 	rows.forEach((row, at) => {
-		const taken = legs.filter((leg) => leg.route.accepts?.(row) ?? true);
-		if (taken.length === 0 && sheet.unrouted) unrouted.push({ at, reason: sheet.unrouted(row) });
-		for (const leg of taken) leg.rows.push({ at, row: projected(leg.route, row) });
+		const reason = rowFault(sheet, row, may);
+		if (reason) {
+			unrouted.push({ at, reason });
+			return;
+		}
+		for (const leg of legs)
+			if (leg.route.accepts?.(row) ?? true) leg.rows.push({ at, row: projected(leg.route, row) });
 	});
 	return { legs: legs.filter((leg) => leg.rows.length > 0), unrouted };
 }

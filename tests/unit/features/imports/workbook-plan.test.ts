@@ -1,0 +1,151 @@
+/**
+ * How the single-sheet wizard commits a sheet (`workbookImportKind(...).plan`), from the one plan the whole-workbook run
+ * uses (`workbook/plan.ts`): each kind of the sheet is its own import with its own requests, and its last request alone
+ * ends it. The keys a dry run assumes are worked out per kind, and a row of a kind the person may not import is to fix
+ * here, never sent.
+ */
+import { describe, expect, it } from 'vitest';
+import { assumedKeys } from '#lib/features/imports/requests.ts';
+import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
+import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import { planKinds } from '#lib/features/imports/workbook/plan.ts';
+import { routeSheetRows } from '#lib/features/imports/workbook/route.ts';
+import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
+
+const ready: RowVerdict = { state: 'ready', warnings: [] };
+
+/** Draft rows of `rows`, each ready (a draft row is its sheet row and where it stands). */
+const draftRows = (rows: WorkbookRow[], verdict: RowVerdict = ready): DraftRow<WorkbookRow>[] =>
+	rows.map((row, index) => ({
+		index,
+		source: [],
+		values: {},
+		row,
+		verdict,
+		excluded: false
+	}));
+
+const customers = (n: number) =>
+	Array.from({ length: n }, (_, i) => ({ source_key: `C${i}`, name: `Customer ${i}` }));
+const bills = (n: number, party_kind: string, prefix: string) =>
+	Array.from({ length: n }, (_, i) => ({
+		source_key: `${prefix}${i}`,
+		party_kind,
+		party_key: `P${i}`,
+		bill_date: '2025-02-14',
+		open_amount: '1'
+	}));
+const shape = (plan: ReturnType<typeof planKinds>) =>
+	plan.map((chunk) => [chunk.kind, chunk.rows.length, chunk.last]);
+
+describe("the wizard's commit plan", () => {
+	it("the customers import gets last_chunk only on its true last chunk, and so does its accounts' import", () => {
+		const kind = workbookImportKind('customers');
+		const plan = kind.plan!(draftRows(customers(600)), 'c.xlsx');
+		expect(plan.map((p) => [p.leg, p.rows.length, p.last])).toEqual([
+			['customers', 500, false],
+			['customers', 100, true],
+			['customer_accounts', 500, false],
+			['customer_accounts', 100, true]
+		]);
+	});
+
+	it('Open bills: when a leg boundary falls on a chunk boundary, both kinds still end their imports', () => {
+		const kind = workbookImportKind('open_bills');
+		const rows = [...bills(500, 'Customer', 'R'), ...bills(500, 'Supplier', 'S')];
+		const plan = kind.plan!(draftRows(rows), 'b.xlsx');
+		expect(plan.map((p) => [p.leg, p.rows.length, p.last])).toEqual([
+			['opening_receivables', 500, true],
+			['opening_payables', 500, true]
+		]);
+	});
+
+	it("is the whole-workbook run's own plan: the same cut, row for row", () => {
+		const rows = [...bills(3, 'Customer', 'R'), ...bills(2, 'Supplier', 'S')];
+		const sheet = WORKBOOK_SHEETS.open_bills;
+		const own = planKinds(sheet, rows, 'b.xlsx');
+		const wizard = workbookImportKind('open_bills').plan!(draftRows(rows), 'b.xlsx');
+		expect(wizard.map((p) => [p.leg, p.rows.map((r) => r.index), p.last])).toEqual(
+			own.map((p) => [p.kind, [...p.at], p.last])
+		);
+		expect(shape(own)).toEqual([
+			['opening_receivables', 3, true],
+			['opening_payables', 2, true]
+		]);
+	});
+
+	it('a row no kind takes (an open bill with no party kind) is not in any request', () => {
+		const rows = [{ source_key: 'X', party_key: 'P' }, ...bills(1, 'Supplier', 'S')];
+		const plan = workbookImportKind('open_bills').plan!(draftRows(rows), 'b.xlsx');
+		expect(plan.map((p) => [p.leg, p.rows.map((r) => r.index)])).toEqual([
+			['opening_payables', [1]]
+		]);
+	});
+});
+
+describe('the keys a dry run assumes, per kind', () => {
+	it('a key an earlier row holds is assumed for its own kind: a supplier bill is not the customer bill of the same key', () => {
+		const kind = workbookImportKind('open_bills');
+		const rows = draftRows([
+			...bills(1, 'Customer', 'OB'),
+			...bills(1, 'Supplier', 'OB'),
+			...bills(1, 'Customer', 'OB')
+		]);
+		// chunk: the second customer bill and the supplier bill, each named OB0; only the customer bill repeats an earlier row
+		expect(assumedKeys(kind, rows, [rows[1]!, rows[2]!])).toEqual({
+			opening_receivables: ['OB0']
+		});
+		// the supplier bill alone: the earlier OB0 is a receivable, another kind's key
+		expect(assumedKeys(kind, rows, [rows[1]!])).toBeUndefined();
+	});
+
+	it('a Customers row holds its key for the customer and for its account', () => {
+		const kind = workbookImportKind('customers');
+		const rows = draftRows([{ source_key: 'C1' }, { source_key: 'C1' }]);
+		expect(assumedKeys(kind, rows, [rows[1]!])).toEqual({
+			customers: ['C1'],
+			customer_accounts: ['C1']
+		});
+	});
+});
+
+describe('a kind the person may not import', () => {
+	const may = (kind: string) => kind !== 'opening_payables';
+
+	it('its rows are to fix here with the reason, the rows of the kinds they may import are not', () => {
+		const kind = workbookImportKind('open_bills', may);
+		const rows = draftRows([...bills(1, 'Customer', 'R'), ...bills(1, 'Supplier', 'S')]);
+		expect(kind.localChecks(rows)).toEqual(new Map([[1, { '': ['not_permitted'] }]]));
+	});
+
+	it('is in no request', () => {
+		const kind = workbookImportKind('open_bills', may);
+		const rows = draftRows([...bills(1, 'Customer', 'R'), ...bills(2, 'Supplier', 'S')]);
+		expect(kind.plan!(rows, 'b.xlsx').map((p) => p.leg)).toEqual(['opening_receivables']);
+	});
+
+	it('a Customers row whose account the person may not import is to fix whole: no customer without its account', () => {
+		const { legs, unrouted } = routeSheetRows(
+			WORKBOOK_SHEETS.customers,
+			customers(2),
+			(kind) => kind !== 'customer_accounts'
+		);
+		expect(legs).toEqual([]);
+		expect(unrouted.map((u) => [u.at, u.reason])).toEqual([
+			[0, { field: '', code: 'not_permitted' }],
+			[1, { field: '', code: 'not_permitted' }]
+		]);
+	});
+});
+
+describe('the past-imports lists of a sheet', () => {
+	it('is one list per kind the person may import', () => {
+		expect(workbookImportKind('customers').logs?.map((log) => log.kind)).toEqual([
+			'customers',
+			'customer_accounts'
+		]);
+		expect(
+			workbookImportKind('customers', (kind) => kind === 'customers').logs?.map((log) => log.kind)
+		).toEqual(['customers']);
+	});
+});

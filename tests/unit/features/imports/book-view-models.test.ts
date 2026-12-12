@@ -34,6 +34,7 @@ const sheet = (extra: Partial<BookSheet> = {}): BookSheet => ({
 		{ number: 3, cells: {}, row: { source_key: 'S2' }, warnings: [] }
 	],
 	warnings: ['Suppliers: column "Old" is not a v1 column: ignored'],
+	forbidden: [],
 	denied: false,
 	...extra
 });
@@ -176,9 +177,9 @@ describe('book view-models', () => {
 		expect(row?.status).toBe('Failed: row 3 is over the 9,60,000 bytes one request may carry');
 	});
 
-	it('Done says a failed sheet stopped only the sheets that link to it', () => {
+	it('Done says a failed sheet stopped only the rows that name a record of it', () => {
 		const note =
-			'A sheet that failed stopped only the sheets that link to it: the other sheets were imported.';
+			'A sheet that failed stopped only the rows that name a record of it: everything else was imported.';
 		expect(doneNote([run({ state: 'failed' }), run({ state: 'done' })])).toBe(note);
 		expect(doneNote([run({ state: 'done' })])).toBeUndefined();
 	});

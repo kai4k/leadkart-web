@@ -8,8 +8,8 @@
  * every row by its source key, so a repeat of an earlier key is Go's to flag (`duplicate_in_workbook`).
  */
 import { sendSheetChunk } from './land.ts';
-import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from './pages.ts';
-import { legOf } from './route.ts';
+import { planKinds } from './plan.ts';
+import { legOf, rowFault, type MayImport } from './route.ts';
 import { sheetNames } from '../reasons.ts';
 import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueMatch, ValueSet } from '../types.ts';
@@ -19,6 +19,7 @@ import {
 	type CellType,
 	type SheetColumn,
 	type SheetRow,
+	type WorkbookKindKey,
 	type WorkbookSheetKey
 } from './sheets.ts';
 
@@ -161,8 +162,25 @@ function recheckSet(index: number, rows: readonly DraftRow<WorkbookRow>[]): numb
 	return [index, ...others.map((row) => row.index)];
 }
 
-/** The import kind of workbook sheet `key`: a sheet that lands as several kinds sends each row to every kind that takes it. */
-export function workbookImportKind(key: WorkbookSheetKey): ImportKind<WorkbookRow> {
+/** What a kind's list of past imports is called beside its sheet's other lists. */
+const LOG_LABELS: Readonly<Record<WorkbookKindKey, string>> = {
+	suppliers: 'Suppliers',
+	products: 'Medicines',
+	batches: 'Batches',
+	customers: 'Customers',
+	customer_accounts: 'Customer accounts',
+	opening_receivables: 'Bills owed by customers',
+	opening_payables: 'Bills owed to suppliers'
+};
+
+/**
+ * The import kind of workbook sheet `key`: a sheet that lands as several kinds sends each row to every kind that takes it,
+ * as the whole-workbook run does (`planKinds`). A row of a kind the person may not import (`may`) is to fix here, not sent.
+ */
+export function workbookImportKind(
+	key: WorkbookSheetKey,
+	may: MayImport = () => true
+): ImportKind<WorkbookRow> {
 	const sheet = WORKBOOK_SHEETS[key];
 	const names = sheetNames(sheet);
 	const columns: readonly SheetColumn[] = sheet.columns;
@@ -173,6 +191,10 @@ export function workbookImportKind(key: WorkbookSheetKey): ImportKind<WorkbookRo
 	return {
 		// the import log's kind of the page: the sheet's first (a Customers sheet makes a customers and a customer accounts import)
 		key: sheet.kinds[0]?.kind ?? 'suppliers',
+		// Go's log lists one kind per request: a list for each kind of the sheet the person may import
+		logs: sheet.kinds
+			.filter((route) => may(route.kind))
+			.map((route) => ({ kind: route.kind, label: LOG_LABELS[route.kind] })),
 		title: sheet.title,
 		noun: sheet.noun,
 		fields: columns.map(fieldOf),
@@ -209,20 +231,34 @@ export function workbookImportKind(key: WorkbookSheetKey): ImportKind<WorkbookRo
 		}),
 		context: (row) => row.row,
 		recheckSet,
-		// a row no kind of the sheet takes (an open bill with no party kind) is not sent: it is to fix here
+		// a row no kind of the sheet takes (an open bill with no party kind), or one the person may not import, is not
+		// sent: it is to fix here
 		localChecks: (rows) =>
 			new Map(
 				rows.flatMap((row) => {
-					const reason = legOf(sheet, row.row) < 0 ? sheet.unrouted?.(row.row) : undefined;
+					const reason = rowFault(sheet, row.row, may);
 					return reason ? [[row.index, { [reason.field]: [reason.code] }] as const] : [];
 				})
 			),
+		// each kind's requests, as the whole-workbook run cuts them: an import ends with its own last request
+		plan: (rows, fileName) =>
+			planKinds(
+				sheet,
+				rows.map((row) => row.row),
+				fileName,
+				may
+			).flatMap((chunk) => {
+				const taken = chunk.at.flatMap((at) => rows[at] ?? []);
+				return taken.length === 0 ? [] : [{ rows: taken, leg: chunk.kind, last: chunk.last }];
+			}),
 		errorCopy: {},
 		send: (body, commandId) => sendSheetChunk(sheet, body, commandId),
 		perRow: {
-			keyOf: (row) => row.source_key ?? '',
-			inbox: WORKBOOK_PAGES[key].inbox,
-			completeYourData: COMPLETE_YOUR_DATA,
+			// the keys a row holds, per kind it lands as
+			keysOf: (row) =>
+				sheet.kinds
+					.filter((route) => route.accepts?.(row) ?? true)
+					.map((route) => ({ kind: route.kind, key: row.source_key ?? '' })),
 			// Go's names of the sheet's fields (`sheetNames`: a column's own is named as the column, without its hint)
 			cellOf: names.cellOf,
 			labels: names.labels
