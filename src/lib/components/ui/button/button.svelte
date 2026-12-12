@@ -12,9 +12,9 @@
 	 * (`rounded-full`) on every variant but `link` (plan G7, Q1). See ui/CUSTOMIZATIONS.md.
 	 */
 	// the clay body: the shadow is the token, not a re-drawn one (a `material-*` utility would also set a fill that fights the variant's)
-	// `lift-bridge` (utilities.css): the lifted button keeps the strip it rose from, so a pointer resting there does not shake it
+	// `lift-bridge` (utilities.css): the lifted button keeps the strip it rose from, so a pointer resting there does not shake it; `relative`: the bridge hangs off the button whether or not the lift is applied (a consumer's own position wins the merge)
 	const lift =
-		'lift-bridge rounded-full motion-safe:hover:-translate-y-(--lift) motion-safe:active:translate-y-0 motion-safe:active:scale-(--press-scale)';
+		'lift-bridge relative rounded-full motion-safe:hover:-translate-y-(--lift) motion-safe:active:translate-y-0 motion-safe:active:scale-(--press-scale)';
 	const clay = `${lift} border-(--solid-edge) shadow-(--shadow-clay-sm)`;
 	export const buttonVariants = cva(
 		[

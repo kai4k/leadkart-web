@@ -141,8 +141,9 @@ group), `skeleton` (shapes), `progress` (the spec's Meter is `variant="meter"`, 
   `aria-busy`, disabled) and `focusableWhileLoading`; `href` renders an `<a>` (a disabled one has no
   href). The `aria-invalid:` ring alphas are dropped. `fullWidth` is gone: `class="w-full"`.
   The clay variants lift on hover with `lift-bridge` (utilities.css): the lifted button keeps the strip it rose
-  from, so a pointer resting at its lower edge does not make it shake. An `interactive` `card` does not clip
-  its overflow, for the same bridge (`.interactive`).
+  from, so a pointer resting at its lower edge does not make it shake. The button is `relative`, so the bridge never depends on the lift's transform being applied. An
+  `interactive` `card` does not clip its overflow, for the same bridge (`.interactive`); no product page uses the variant
+  yet, and one with full-bleed children would lose its rounded-corner clipping, so it needs its own inner clip.
 - `badge/badge.svelte`: shadcn variants + soft status variants `neutral|info|success|warning|danger|brand`
   on the soft tokens (`bg-success-soft text-success`, ...). `appearance` is gone. `size` is
   `default | sm`: `sm` is the compact badge of dense lists, status columns and card corners. `count` (neutral)

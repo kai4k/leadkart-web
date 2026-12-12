@@ -187,7 +187,8 @@ test.describe('Impersonation — positive', () => {
 	});
 
 	test('start: the BFF acts as the company with the session token; End returns every call to the operator', async ({
-		page
+		page,
+		browserName
 	}) => {
 		await prepareImpersonation(page, [
 			unreadCount(2),
@@ -208,6 +209,8 @@ test.describe('Impersonation — positive', () => {
 		);
 		const held = (await page.context().cookies()).find((c) => c.name === 'lk_imp');
 		expect(held?.httpOnly).toBe(true);
+		// (the jar proves SameSite where it keeps it: Chromium and Firefox)
+		if (browserName !== 'webkit') expect(held?.sameSite).toBe('Strict');
 		// SameSite from the BFF's Set-Cookie: WebKit on Windows (Playwright's libcurl port) keeps no SameSite in its jar
 		// and reports every cookie as "None", so the jar cannot prove it there (as operator-scope-reason.spec.ts)
 		const heldHeader = setCookie.split('\n').find((c) => c.startsWith('lk_imp=')) ?? '';

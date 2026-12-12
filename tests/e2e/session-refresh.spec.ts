@@ -329,6 +329,7 @@ test.describe('session refresh', () => {
 
 		expect(resp.status()).toBe(401);
 		expect(await resp.json()).toMatchObject({ error: 'session_expired' });
+		await expectCookiesGone(context, ['lk_refresh', 'lk_csrf']);
 	});
 
 	test('refresh unavailable (Go down): 503 refresh_unavailable, session cookies kept', async ({
