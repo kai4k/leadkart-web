@@ -108,6 +108,8 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 	// what each row's requests made of it so far, joined (a row two kinds took is in two requests)
 	const landed = new SvelteMap<number, RowVerdict>();
 	let pending: ChunkVars<Row> | undefined;
+	// the next approve continues a stopped run: the answers so far stay
+	let carry: string | undefined;
 
 	const commit = createResourceMutation({
 		fn: ({ body, commandId }: ChunkVars<Row>) => draft.kind.send(body, commandId),
@@ -127,15 +129,17 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 	function takeBackUnfinished(from: number): void {
 		const open = plan.slice(from).flatMap((request) => request.rows.map((row) => row.index));
 		draft.unland(open);
-		for (const index of open) landed.delete(index);
 	}
 
 	/** Back to `idle` with no run. */
-	function clearRun(): void {
+	function clearRun(keepAnswers = false): void {
 		source = undefined;
 		plan = [];
-		held = [];
-		landed.clear();
+		carry = keepAnswers ? draft.importId : undefined;
+		if (!keepAnswers) {
+			held = [];
+			landed.clear();
+		}
 		pending = undefined;
 		chunks = 0;
 		of = 0;
@@ -179,7 +183,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 			if (draft.importId !== source.importId) return clearRun();
 			pending = undefined;
 			const verdicts = verdictsOf(rows, answer.results, !answer.refused);
-			for (const [index, verdict] of verdicts) {
+			for (const [index, verdict] of answer.refused ? [] : verdicts) {
 				const before = landed.get(index);
 				const joined = before ? joinVerdicts(before, verdict) : verdict;
 				landed.set(index, joined);
@@ -234,8 +238,12 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 				rows: draft.rows
 			};
 			plan = planCommit(source, ready);
-			held = [];
-			landed.clear();
+			// a continue after a stop keeps what the kinds that answered said of their rows: Done merges it with the rest
+			if (carry !== draft.importId) {
+				held = [];
+				landed.clear();
+			}
+			carry = undefined;
 			pending = undefined;
 			chunks = 0;
 			of = plan.length;
@@ -249,7 +257,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 
 		async recheckAndContinue() {
 			if (state !== 'stopped') return;
-			clearRun();
+			clearRun(true);
 			if (draft.step === 'done') draft.back();
 			await checker.checkAll();
 		}

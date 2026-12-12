@@ -282,6 +282,60 @@ describe('a per-row kind', () => {
 		});
 	});
 
+	describe('Done after a continue merges the kinds answered before the stop with the ones sent after', () => {
+		it("a customer landed incomplete and a row held, an account that 409'd then landed: incomplete, both gaps, every held inbox", async () => {
+			const { kind, send } = perRowKind({
+				plan: (rows) =>
+					(['suppliers', 'products'] as const).flatMap((leg) => {
+						const open = rows.filter((row) => !row.answered?.includes(leg));
+						return open.length ? [{ rows: open, leg, last: true }] : [];
+					})
+			});
+			vi.mocked(readSpreadsheet).mockResolvedValueOnce(
+				keyedTable([
+					['k1', 'gap Asha'],
+					['k2', 'bad Ravi']
+				])
+			);
+			const draft = createImportDraft(kind);
+			await draft.load(new File(['x'], 'people.xlsx'));
+			const checker = createChecker(draft);
+			await checker.checkAll();
+			// the suppliers import lands k1 incomplete (no phone) and holds k2; the products import then fails
+			send.mockImplementation((body) =>
+				body.leg === 'products' && !body.dry_run
+					? Promise.reject(new ConflictError())
+					: Promise.resolve(judgeKeyed(body))
+			);
+			const runner = createRunner(draft, checker);
+			await runner.approve();
+			expect(runner.state).toBe('stopped');
+
+			// the products import answers on the continue: k1 lands whole there, k2 is held there too
+			send.mockClear();
+			send.mockImplementation((body) => {
+				const answer = judgeKeyed(body);
+				if (!body.dry_run)
+					answer.results = answer.results.map((r) => ({
+						...r,
+						state: 'created',
+						errors: undefined
+					}));
+				return Promise.resolve(answer);
+			});
+			await runner.recheckAndContinue();
+			await runner.approve();
+			expect(runner.state).toBe('done');
+			expect(send.mock.calls.filter(([b]) => !b.dry_run).map(([b]) => b.leg)).toEqual(['products']);
+			// k1: created in one kind, incomplete in the other: the worse (incomplete), with the gap the first reported
+			expect(draft.rows[0]!.verdict).toMatchObject({ state: 'created', lands: 'incomplete' });
+			expect(draft.rows[0]!.verdict).toMatchObject({ missing: ['phone'] });
+			// k2 was held by the suppliers import before the stop: still held, and its inbox is a link of Done
+			expect(draft.rows[1]!.verdict.state).toBe('held');
+			expect(runner.held).toEqual(['suppliers']);
+		});
+	});
+
 	it('a landed row is never sent, edited or left out again; Back stays closed', async () => {
 		const { draft, checker, runner, send } = await checked(FILE);
 		await runner.approve();
