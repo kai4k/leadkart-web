@@ -75,6 +75,11 @@ export interface ImportDraft<Row> {
 	 * takes only a landing (`created`, `held`).
 	 */
 	setVerdicts(verdicts: ReadonlyMap<number, RowVerdict>): void;
+	/**
+	 * Takes a landing back: rows a run landed in one import whose other import never answered go back to unchecked, so a
+	 * re-check and a new commit send them again (a row is landed only when every import that holds it has answered).
+	 */
+	unland(indices: readonly number[]): void;
 	reset(): void;
 }
 
@@ -308,6 +313,19 @@ export function createImportDraft<Row>(kind: ImportKind<Row>): ImportDraft<Row> 
 					? { ...row, verdict, createdId: verdict.id }
 					: { ...row, verdict };
 			});
+		},
+
+		unland(indices) {
+			if (indices.length === 0) return;
+			// the rows are in file order: a row's index is its place
+			const next = [...rows];
+			for (const index of indices) {
+				const row = next[index];
+				if (!row || !isLanded(row.verdict)) continue;
+				const { createdId: _id, ...rest } = row;
+				next[index] = { ...rest, verdict: UNCHECKED };
+			}
+			rows = next;
 		},
 
 		reset() {

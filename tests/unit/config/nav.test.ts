@@ -408,8 +408,7 @@ describe('routeForPath', () => {
 			'inventoryImport',
 			P.inventoryCatalogImport,
 			P.inventoryCatalogManage
-		],
-		['/payments/import/open-bills', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead]
+		]
 	] as const)(
 		"%s is a route of its own, guarded by the kind's import permission",
 		(path, key, importing, reading) => {
@@ -471,12 +470,25 @@ describe('meetsAccess: the one permission rule behind canSee', () => {
 	});
 });
 
+describe('the open bills import page', () => {
+	it('opens with either kind: orders.customers.import or purchase.suppliers.import', () => {
+		const route = NAV_ROUTES.paymentsImportOpenBills;
+		expect(routeForPath('/payments/import/open-bills')).toBe(route);
+		expect(route.access).toEqual({
+			kind: 'any',
+			permissions: [P.ordersCustomersImport, P.purchaseSuppliersImport]
+		});
+		const sees = (...grants: string[]) => canSee(persona({ grants }), route, false);
+		expect(sees(P.ordersCustomersImport)).toBe(true);
+		expect(sees(P.purchaseSuppliersImport)).toBe(true);
+		expect(sees(P.crmCustomersImport)).toBe(false);
+	});
+});
+
 describe('the customers import page', () => {
 	it('the customers import needs crm.customers.import and orders.customers.import', () => {
 		const route = NAV_ROUTES.paymentsImportCustomers;
 		expect(routeForPath('/payments/import/customers')).toBe(route);
-		// the open bills page keeps the hub's rule
-		expect(routeForPath('/payments/import/open-bills')).toBe(NAV_ROUTES.paymentsImport);
 		expect(route.access).toEqual({
 			kind: 'all',
 			permissions: [P.crmCustomersImport, P.ordersCustomersImport]

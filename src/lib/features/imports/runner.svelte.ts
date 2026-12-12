@@ -120,6 +120,16 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 		gcTime: 0
 	});
 
+	/**
+	 * A row is landed only when every import that holds it has answered: on a stop, a row the requests from `from` on
+	 * still hold (its other kind never answered) goes back to unchecked, so continuing sends it again.
+	 */
+	function takeBackUnfinished(from: number): void {
+		const open = plan.slice(from).flatMap((request) => request.rows.map((row) => row.index));
+		draft.unland(open);
+		for (const index of open) landed.delete(index);
+	}
+
 	/** Back to `idle` with no run. */
 	function clearRun(): void {
 		source = undefined;
@@ -161,6 +171,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 				}
 				pending = undefined;
 				refused = rows.map((row) => row.index);
+				takeBackUnfinished(chunks);
 				state = 'stopped';
 				return;
 			}
@@ -179,6 +190,7 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 			draft.setVerdicts(verdicts);
 			if (answer.refused) {
 				refused = rows.map((row) => row.index);
+				takeBackUnfinished(chunks);
 				state = 'stopped';
 				return;
 			}

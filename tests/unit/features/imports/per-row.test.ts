@@ -224,6 +224,52 @@ describe('a per-row kind', () => {
 		});
 	});
 
+	describe('a row two imports hold is landed only when both have answered', () => {
+		it("an answered error on the second import takes the first import's landing back: continue resends it", async () => {
+			// the products import (second) fails after the suppliers import (first) landed every row
+			const { kind, send } = perRowKind({
+				plan: (rows) => {
+					const all = rows as never as PlannedRequest<KeyedRow>['rows'];
+					return [
+						{ rows: all, leg: 'suppliers', last: true },
+						{ rows: all, leg: 'products', last: true }
+					];
+				}
+			});
+			vi.mocked(readSpreadsheet).mockResolvedValueOnce(
+				keyedTable([
+					['k1', 'Asha'],
+					['k2', 'Ravi']
+				])
+			);
+			const draft = createImportDraft(kind);
+			await draft.load(new File(['x'], 'people.xlsx'));
+			const checker = createChecker(draft);
+			await checker.checkAll();
+			send.mockImplementation((body) =>
+				body.leg === 'products' && !body.dry_run
+					? Promise.reject(new ConflictError())
+					: Promise.resolve(judgeKeyed(body))
+			);
+			const runner = createRunner(draft, checker);
+			await runner.approve();
+			expect(runner.state).toBe('stopped');
+			// the rows are not Created: their products never landed
+			expect(draft.rows.map((row) => row.verdict.state)).not.toContain('created');
+			expect(doneSummary(draft, runner.refused).created).toBe(0);
+
+			// continue: a re-check, then the commit sends them again, both imports
+			send.mockClear();
+			send.mockImplementation((body) => Promise.resolve(judgeKeyed(body)));
+			await runner.recheckAndContinue();
+			await runner.approve();
+			expect(runner.state).toBe('done');
+			const commits = send.mock.calls.filter(([body]) => !body.dry_run).map(([body]) => body.leg);
+			expect(commits).toEqual(['suppliers', 'products']);
+			expect(draft.rows.every((row) => row.verdict.state === 'created')).toBe(true);
+		});
+	});
+
 	it('a landed row is never sent, edited or left out again; Back stays closed', async () => {
 		const { draft, checker, runner, send } = await checked(FILE);
 		await runner.approve();

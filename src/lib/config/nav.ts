@@ -329,6 +329,17 @@ export const NAV_ROUTES = {
 		access: allOf(IMPORT.customers, IMPORT.payments),
 		hidden: true
 	},
+	// Open bills sheet: bills owed by customers land through orders (orders.customers.import), bills owed to suppliers
+	// through purchase (purchase.suppliers.import); either opens the page, and the kind the person may not import is to fix
+	// here, never sent (`importableKinds`).
+	paymentsImportOpenBills: {
+		href: '/payments/import/open-bills',
+		label: 'Import open bills',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.payments, IMPORT.purchase),
+		hidden: true
+	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
 	inventory: {
@@ -663,7 +674,13 @@ export const APPS: readonly App[] = [
 		key: 'payments',
 		label: 'Payments',
 		context: 'both',
-		routes: ['payments', 'paymentsImport', 'paymentsImportCustomers', 'paymentsImportInbox'],
+		routes: [
+			'payments',
+			'paymentsImport',
+			'paymentsImportCustomers',
+			'paymentsImportOpenBills',
+			'paymentsImportInbox'
+		],
 		phonePriority: 65
 	},
 	{

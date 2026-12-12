@@ -438,7 +438,8 @@
 			"reportsTargetsSet": "Set targets",
 			"payments": "Payments",
 			"paymentsImport": "Import",
-			"paymentsImportCustomers": "Import customers"
+			"paymentsImportCustomers": "Import customers",
+			"paymentsImportOpenBills": "Import open bills"
 		}
 	},
 	"errors": {

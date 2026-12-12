@@ -160,6 +160,33 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 		held = [];
 	};
 
+	/**
+	 * A row is landed only when every import that holds it has answered: after a commit failed, a row some kind of it
+	 * never answered (its customer landed, its account did not) is to fix here, not counted as imported.
+	 */
+	function markUnfinished() {
+		const expected = sheet.rows.map(() => 0);
+		const { legs } = routeSheetRows(
+			WORKBOOK_SHEETS[sheet.key],
+			sheet.rows.map((row) => row.row),
+			(kind) => !sheet.forbidden.includes(kind)
+		);
+		for (const leg of legs) for (const { at } of leg.rows) expected[at] = (expected[at] ?? 0) + 1;
+		answers = answers.map((own, at) =>
+			own.length > 0 && own.length < (expected[at] ?? 0)
+				? [
+						...own,
+						{
+							index: at,
+							source_key: sheet.rows[at]?.row[SOURCE_KEY] ?? '',
+							state: 'to_fix',
+							reasons: [{ code: 'not_imported', field: '' }]
+						}
+					]
+				: own
+		);
+	}
+
 	return {
 		/** One import per kind of the sheet. */
 		importIdOf(kind: WorkbookKindKey): string {
@@ -187,6 +214,7 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 			state = 'failed';
 			failure = error;
 			if (!landed) forget();
+			else markUnfinished();
 		},
 		/** Not sent on: nothing of it landed (a dry run's answers are not what landed). */
 		stop(by: string) {

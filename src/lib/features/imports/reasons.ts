@@ -54,6 +54,7 @@ const REASON_COPY: Readonly<Record<string, (label: string) => string>> = {
 	waiting_for: (label) => `${label} names a record that is not imported yet.`,
 	parent_dismissed: (label) => `${label} names a record that was dismissed from the Import inbox.`,
 	not_whole: (label) => `${label} must be a whole number.`,
+	not_imported: () => 'The import stopped before every part of this row was sent: import it again.',
 	// a row of a kind the person may not import (decided here, never sent: Go would answer 403)
 	not_permitted: () => 'Your role may not import this kind of record, so it was not sent.'
 };

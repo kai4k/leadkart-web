@@ -460,6 +460,23 @@ describe('createBookRun', () => {
 		expect(new Set(states?.slice(500))).toEqual(new Set(['']));
 	});
 
+	it('a row whose customer landed and whose account failed is not Created: it is to fix, never counted done', async () => {
+		const { land } = goLanding({
+			fail: (c) =>
+				c.key === 'customer_accounts' && !c.body.dry_run ? new ConflictError() : undefined
+		});
+		const run = createBookRun(
+			[sheetOf('customers', [{ source_key: 'C1' }, { source_key: 'C2' }])],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		const [customers] = run.sheets;
+		expect(customers?.state).toBe('failed');
+		expect(customers?.counts).toEqual({ created: 0, incomplete: 0, alreadyThere: 0, toFix: 2 });
+		expect(customers?.outcomes.map((o) => o?.state)).toEqual(['to_fix', 'to_fix']);
+	});
+
 	// Go answered, but not in the contract: the same request and id would replay the same answer, so it is no lost
 	// connection and nothing retries it; the sheet fails, says so, and stops only the sheets that name its keys
 	it('an answer that is not the contract fails its sheet, not the connection: no retry replays it', async () => {
