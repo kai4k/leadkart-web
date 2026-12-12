@@ -99,6 +99,8 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	 * would find its item still in view and let the row run on past it
 	 */
 	let aim: number | null = null;
+	/** how far the row was from its aim at the last scroll event: growing means it is going elsewhere */
+	let aimGap = 0;
 	const offset = (el: HTMLElement) => (axis === 'x' ? el.scrollLeft : el.scrollTop);
 
 	function reveal(item: Element, motion: 'follow' | 'at once'): void {
@@ -125,6 +127,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		const to = now + ahead + move;
 		const how = behavior(motion);
 		aim = how === 'smooth' ? Math.min(Math.max(to, least), least + room) : null;
+		aimGap = aim === null ? 0 : Math.abs(aim - now);
 		// from where the row is now: a smooth scroll under way is replaced, in every engine
 		list.scrollBy(
 			axis === 'x' ? { left: to - now, behavior: how } : { top: to - now, behavior: how }
@@ -145,11 +148,20 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 	}
 	function onScroll(): void {
 		if (holdFor && held) keep(held);
-		if (list && aim !== null && Math.abs(offset(list) - aim) <= EDGE_PX) aim = null;
+		if (list && aim !== null) {
+			// arrived, or going away from it (the person scrolled): scrollend says so too, but Safari up to 18 has none
+			const gap = Math.abs(offset(list) - aim);
+			if (gap <= EDGE_PX || gap > aimGap + EDGE_PX) aim = null;
+			else aimGap = gap;
+		}
 		measure();
 	}
 	/** the row stopped, where the reveal aimed or elsewhere (a wheel took over) */
 	function onScrollEnd(): void {
+		aim = null;
+	}
+	/** the person takes the row (a touch, a press on a scrollbar): the reveal under way is theirs now */
+	function onTake(): void {
 		aim = null;
 	}
 
@@ -173,6 +185,7 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		const at = Math.abs(list.scrollLeft);
 		if (room <= EDGE_PX || (by * s > 0 ? at >= room - EDGE_PX : at <= EDGE_PX)) return;
 		e.preventDefault();
+		aim = null;
 		list.scrollLeft += by;
 	}
 
@@ -205,6 +218,8 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		list = el;
 		el.addEventListener('scroll', onScroll, { passive: true });
 		el.addEventListener('scrollend', onScrollEnd);
+		el.addEventListener('pointerdown', onTake, { passive: true });
+		el.addEventListener('touchstart', onTake, { passive: true });
 		// not passive: a vertical wheel turned sideways is not the page's too
 		if (options.sidewaysWheel) el.addEventListener('wheel', onWheel, { passive: false });
 		el.addEventListener('focusin', onFocusIn);
@@ -217,6 +232,8 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		return () => {
 			el.removeEventListener('scroll', onScroll);
 			el.removeEventListener('scrollend', onScrollEnd);
+			el.removeEventListener('pointerdown', onTake);
+			el.removeEventListener('touchstart', onTake);
 			el.removeEventListener('wheel', onWheel);
 			el.removeEventListener('focusin', onFocusIn);
 			resize?.disconnect();

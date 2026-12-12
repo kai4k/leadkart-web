@@ -558,4 +558,38 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		expect(document.activeElement).toBe(items()[3]);
 		expect(lefts(scrollBy)).toEqual([250, 0]);
 	});
+
+	// review of the heavy-run fixes, I-1: Safari up to 18 (iOS PWA too) never fires scrollend, so a reveal the person
+	// interrupts must clear its aim by itself or the next reveal is judged against a place the row is not heading to
+	it('an interrupted reveal does not outlive the person scrolling away, without scrollend', async () => {
+		await render({ current: 'home' });
+		// (this engine has no scrollend: nothing below dispatches it)
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		items().forEach((a, i) => placeAt(a, i * 150, 100));
+		lay(900, 600, 0);
+		const frame = () => new Promise((done) => requestAnimationFrame(done));
+		const matches = HTMLElement.prototype.matches;
+		vi.spyOn(HTMLAnchorElement.prototype, 'matches').mockImplementation(function (
+			this: HTMLAnchorElement,
+			selector: string
+		) {
+			return selector === ':focus-visible'
+				? document.activeElement === this
+				: matches.call(this, selector);
+		});
+		items()[0]!.focus();
+		press('End', {}, document.activeElement!);
+		await frame();
+		expect(lefts(scrollBy)).toEqual([250]);
+		// the reveal runs towards 250, then the person's swipe takes the row back: away from where it was heading
+		lay(900, 600, 100);
+		list().dispatchEvent(new Event('scroll'));
+		lay(900, 600, 20);
+		list().dispatchEvent(new Event('scroll'));
+		// an app past the edge where the row is (not where it was heading) is brought into view
+		items()[4]!.focus();
+		await frame();
+		expect(lefts(scrollBy)).toEqual([250, 100]);
+	});
 });
