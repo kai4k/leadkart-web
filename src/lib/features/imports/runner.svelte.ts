@@ -51,10 +51,17 @@ const LISTS: Partial<Record<ImportKindKey, () => QueryKey[]>> = {
 	suppliers: () => [queryRoots.purchase],
 	products: () => [queryRoots.inventory],
 	batches: () => [queryRoots.inventory],
-	// a customer is a converted lead, with its credit account (Payments)
-	customer_accounts: () => [queryRoots.crmLeads, queryRoots.payments, queryRoots.home],
-	// a customer's open bill is a receivable (Payments, Home), a supplier's a payable (Purchase)
-	opening_bills: () => [queryRoots.payments, queryRoots.purchase, queryRoots.home]
+	// a customer is a CRM record with its credit account (Payments); the Customers sheet lands both
+	customers: () => [queryRoots.crmLeads, queryRoots.orders, queryRoots.payments, queryRoots.home],
+	customer_accounts: () => [
+		queryRoots.crmLeads,
+		queryRoots.orders,
+		queryRoots.payments,
+		queryRoots.home
+	],
+	// a customer's open bill is a receivable (Payments, Home), a supplier's a payable (Purchase): the Open bills sheet lands both
+	opening_receivables: () => [queryRoots.payments, queryRoots.purchase, queryRoots.home],
+	opening_payables: () => [queryRoots.payments, queryRoots.purchase, queryRoots.home]
 };
 
 /** Re-read after a run that wrote something: the kind's lists and the import log. */

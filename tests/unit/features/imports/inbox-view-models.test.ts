@@ -6,10 +6,12 @@
 import { describe, expect, it } from 'vitest';
 import {
 	BulkImportBatchRow,
-	BulkImportCustomerRow,
-	BulkImportOpeningBillRow,
+	BulkImportOpeningPayableRow,
 	BulkImportProductRow,
-	BulkImportSupplierRow
+	BulkImportSupplierRow,
+	CustomerAccountImportRow,
+	CustomerImportRow,
+	OpeningReceivableImportRow
 } from '#lib/api/generated/openapi-zod.ts';
 import {
 	ROW_EDITORS,
@@ -19,8 +21,7 @@ import {
 	rowFields,
 	rowFormSchema
 } from '#lib/features/imports/inbox/row-fields.ts';
-import { WORKBOOK_PAGES } from '#lib/features/imports/workbook/pages.ts';
-import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
+import { kindColumns, type WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
 import {
 	INBOX_KINDS,
 	KIND_APP,
@@ -36,21 +37,22 @@ import {
 import { fakeInboxRow } from '../../../support/fake/vitest.ts';
 
 describe('INBOX_KINDS', () => {
-	it("each app's inbox holds the kinds its import pages land (WORKBOOK_PAGES)", () => {
+	it("each app's inbox holds the kinds its module owns: an Open bills sheet's supplier rows are Purchase's", () => {
 		expect(INBOX_KINDS).toEqual({
-			purchase: ['suppliers'],
+			purchase: ['suppliers', 'opening_payables'],
 			stock: ['products', 'batches'],
-			payments: ['customer_accounts', 'opening_bills']
+			payments: ['customers', 'customer_accounts', 'opening_receivables']
 		});
-		for (const [kind, page] of Object.entries(WORKBOOK_PAGES))
-			expect(KIND_APP[kind as keyof typeof KIND_APP]).toBe(page.app.key);
+		expect(KIND_APP.opening_payables).toBe('purchase');
+		expect(KIND_APP.customers).toBe('payments');
 	});
 });
 
 describe('kindKey', () => {
 	it("names a kind as its sheet names one record (WORKBOOK_SHEETS' noun)", () => {
 		expect(kindKey('products', 'P9')).toBe('Medicine P9');
-		expect(kindKey('opening_bills', 'OB1')).toBe('Open bill OB1');
+		expect(kindKey('opening_receivables', 'OB1')).toBe('Open bill OB1');
+		expect(kindKey('customer_accounts', 'C1')).toBe('Customer account C1');
 		expect(kindKey('batches', '')).toBe('Batch with no key');
 	});
 });
@@ -76,11 +78,9 @@ describe('reasonText', () => {
 });
 
 describe('ROW_FIELDS', () => {
-	it("is each kind's workbook sheet: its columns' headers, types, choices and formats", () => {
+	it("is each kind's columns of its workbook sheet: headers, types, choices and formats", () => {
 		for (const [kind, fields] of Object.entries(ROW_FIELDS)) {
-			const columns = WORKBOOK_SHEETS[kind as keyof typeof WORKBOOK_SHEETS].columns.filter(
-				(c) => c.member !== 'source_key'
-			);
+			const columns = kindColumns(kind as WorkbookKindKey).filter((c) => c.member !== 'source_key');
 			expect(fields.map((f) => [f.member, f.label])).toEqual(
 				columns.map((c) => [c.member, c.header])
 			);
@@ -93,7 +93,10 @@ describe('ROW_FIELDS', () => {
 			choices: ['Active', 'Inactive']
 		});
 		expect(field('suppliers', 'gstin')?.format).toBe('gstin');
-		expect(field('customer_accounts', 'email')?.format).toBe('email');
+		expect(field('customers', 'email')?.format).toBe('email');
+		// a customer's credit terms are its account's, not its profile's
+		expect(field('customer_accounts', 'credit_limit')?.input).toBe('money');
+		expect(field('customers', 'credit_limit')).toBeUndefined();
 		expect(field('batches', 'expiry')?.input).toBe('month');
 	});
 
@@ -106,8 +109,10 @@ describe('ROW_FIELDS', () => {
 		['suppliers', BulkImportSupplierRow],
 		['products', BulkImportProductRow],
 		['batches', BulkImportBatchRow],
-		['customer_accounts', BulkImportCustomerRow],
-		['opening_bills', BulkImportOpeningBillRow]
+		['customers', CustomerImportRow],
+		['customer_accounts', CustomerAccountImportRow],
+		['opening_receivables', OpeningReceivableImportRow],
+		['opening_payables', BulkImportOpeningPayableRow]
 	] as const)('%s: every other member of the bulk row is editable', (kind, schema) => {
 		const members = Object.keys(schema.shape).filter((m) => m !== 'source_key');
 		expect(ROW_FIELDS[kind].map((f) => f.member).sort()).toEqual(members.sort());
@@ -218,7 +223,7 @@ describe('the typed editors', () => {
 	});
 	const bill = fakeInboxRow({
 		id: '00000000-0000-4000-8000-0000000000e6',
-		kind: 'opening_bills',
+		kind: 'opening_receivables',
 		source_key: 'OB1',
 		payload: { source_key: 'OB1', bill_date: '31/03/2027', entry: 'opening-difference' }
 	});
@@ -246,7 +251,10 @@ describe('the typed editors', () => {
 			'Other'
 		]);
 		expect(fieldChoices(field('products', 'own_brand'))).toEqual(['Yes', 'No']);
-		expect(fieldChoices(field('opening_bills', 'entry'))).toEqual(['Bill', 'Opening difference']);
+		expect(fieldChoices(field('opening_receivables', 'entry'))).toEqual([
+			'Bill',
+			'Opening difference'
+		]);
 		expect(fieldChoices(field('products', 'name'))).toEqual([]);
 	});
 
@@ -327,7 +335,7 @@ describe('an unread cell the person leaves alone', () => {
 	});
 	const bill = fakeInboxRow({
 		id: '00000000-0000-4000-8000-0000000000e9',
-		kind: 'opening_bills',
+		kind: 'opening_receivables',
 		source_key: 'OB2',
 		payload: {
 			source_key: 'OB2',

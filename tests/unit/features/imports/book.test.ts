@@ -61,7 +61,7 @@ describe('readBook', () => {
 		);
 		expect('sheets' in book && book.sheets.map((s) => [s.key, s.name])).toEqual([
 			['suppliers', 'Suppliers'],
-			['opening_bills', 'Open bills']
+			['open_bills', 'Open bills']
 		]);
 		expect('warnings' in book && book.warnings).toEqual([
 			'sheet "Lists" is not a v1 sheet: ignored',
@@ -231,12 +231,12 @@ describe('readBook', () => {
 				sheet('Suppliers', ['Source key', 'Name'], [{ number: 2, cells: ['S1', 'Zen'] }]),
 				sheet('Customers', ['Source key', 'Name'], [{ number: 2, cells: ['C1', 'Om'] }])
 			]),
-			(key) => key === 'customer_accounts'
+			(key) => key === 'customers'
 		);
 		if (!('sheets' in book)) throw new Error('refused');
 		expect(book.sheets.map((s) => [s.key, s.denied, s.rows.length])).toEqual([
 			['suppliers', true, 1],
-			['customer_accounts', false, 1]
+			['customers', false, 1]
 		]);
 	});
 });

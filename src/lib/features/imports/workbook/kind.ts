@@ -7,8 +7,9 @@
  * by row (`perRow`): Go judges each row (four states), holds a row still to fix in the app's Import inbox, and keys
  * every row by its source key, so a repeat of an earlier key is Go's to flag (`duplicate_in_workbook`).
  */
-import { sendLandingChunk } from './api.ts';
+import { sendSheetChunk } from './land.ts';
 import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from './pages.ts';
+import { legOf } from './route.ts';
 import { sheetNames } from '../reasons.ts';
 import { TEMPLATES } from '../templates.ts';
 import type { DraftRow, ImportField, ImportKind, ValueMatch, ValueSet } from '../types.ts';
@@ -17,11 +18,12 @@ import {
 	WORKBOOK_SHEETS,
 	type CellType,
 	type SheetColumn,
-	type WorkbookKindKey
+	type SheetRow,
+	type WorkbookSheetKey
 } from './sheets.ts';
 
 /** A workbook row: the sheet's non-empty members, each as text. */
-export type WorkbookRow = Readonly<Record<string, string>>;
+export type WorkbookRow = SheetRow;
 
 const ISO_DATE = /^(\d{4}-\d{2})-\d{2}(?:T.*)?$/;
 
@@ -113,7 +115,7 @@ function rowOf(
 
 /** A whole workbook's row of sheet `key`: undone as the CLI does, by how each member's cell was `stored`; a choice as written. */
 export function workbookRow(
-	key: WorkbookKindKey,
+	key: WorkbookSheetKey,
 	values: Readonly<Record<string, string>>,
 	stored: Readonly<Record<string, StoredAs>>
 ): WorkbookRow {
@@ -159,8 +161,8 @@ function recheckSet(index: number, rows: readonly DraftRow<WorkbookRow>[]): numb
 	return [index, ...others.map((row) => row.index)];
 }
 
-/** The import kind of workbook sheet `key`. */
-export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow> {
+/** The import kind of workbook sheet `key`: a sheet that lands as several kinds sends each row to every kind that takes it. */
+export function workbookImportKind(key: WorkbookSheetKey): ImportKind<WorkbookRow> {
 	const sheet = WORKBOOK_SHEETS[key];
 	const names = sheetNames(sheet);
 	const columns: readonly SheetColumn[] = sheet.columns;
@@ -169,7 +171,8 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 	const required = columns.filter((column) => column.required).map((column) => column.header);
 
 	return {
-		key,
+		// the import log's kind of the page: the sheet's first (a Customers sheet makes a customers and a customer accounts import)
+		key: sheet.kinds[0]?.kind ?? 'suppliers',
 		title: sheet.title,
 		noun: sheet.noun,
 		fields: columns.map(fieldOf),
@@ -196,12 +199,26 @@ export function workbookImportKind(key: WorkbookKindKey): ImportKind<WorkbookRow
 		toRow: (values, match) =>
 			rowOf(columns, values, (column, value) => TIDY[column.type](value), match),
 
-		order: (rows) => ({ order: rows.map((row) => row.index), groupOf: () => undefined }),
+		// the rows go kind by kind (a kind's import ends with the chunk holding its last row): by the kind that takes each
+		order: (rows) => ({
+			order: rows
+				.map((row) => ({ index: row.index, leg: legOf(sheet, row.row) }))
+				.sort((a, b) => a.leg - b.leg || a.index - b.index)
+				.map((row) => row.index),
+			groupOf: () => undefined
+		}),
 		context: (row) => row.row,
 		recheckSet,
-		localChecks: () => new Map(),
+		// a row no kind of the sheet takes (an open bill with no party kind) is not sent: it is to fix here
+		localChecks: (rows) =>
+			new Map(
+				rows.flatMap((row) => {
+					const reason = legOf(sheet, row.row) < 0 ? sheet.unrouted?.(row.row) : undefined;
+					return reason ? [[row.index, { [reason.field]: [reason.code] }] as const] : [];
+				})
+			),
 		errorCopy: {},
-		send: (body, commandId) => sendLandingChunk(sheet.path, body, commandId),
+		send: (body, commandId) => sendSheetChunk(sheet, body, commandId),
 		perRow: {
 			keyOf: (row) => row.source_key ?? '',
 			inbox: WORKBOOK_PAGES[key].inbox,

@@ -13,7 +13,7 @@ import {
 import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
 
 const batches = sheetNames(WORKBOOK_SHEETS.batches);
-const customers = sheetNames(WORKBOOK_SHEETS.customer_accounts);
+const customers = sheetNames(WORKBOOK_SHEETS.customers);
 
 describe('reasonCopy', () => {
 	it('one wording per shared code, the label leading it', () => {
@@ -77,7 +77,8 @@ describe('landingReasonText', () => {
 			);
 		expect(waiting('products', 'P9')).toBe('Waiting for medicine P9.');
 		expect(waiting('suppliers')).toBe('Waiting for supplier K1.');
-		expect(waiting('customer_accounts')).toBe('Waiting for customer K1.');
+		expect(waiting('customers')).toBe('Waiting for customer K1.');
+		expect(waiting('customer_accounts')).toBe('Waiting for customer account K1.');
 		expect(waiting('something_else')).toBe('Waiting for record K1.');
 		expect(waiting('products', '')).toBe('Waiting for medicine with no key.');
 	});

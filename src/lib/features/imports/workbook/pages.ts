@@ -1,13 +1,13 @@
 /**
- * Where each workbook kind's import page lives: in the app that owns the kind (suppliers in Purchase; medicines and
- * batches in Stock; customers and open bills in Payments), what its back link returns to, and the app's import pages
+ * Where each workbook sheet's import page lives: in the app that owns the sheet's kinds (suppliers in Purchase; medicines
+ * and batches in Stock; customers and open bills in Payments), what its back link returns to, and the app's import pages
  * side by side (an app that imports two kinds switches between them), and where a row Go holds is finished: the app's
  * Import inbox (a row still to fix, `INBOX_PATHS`) and Complete your data (a record that landed incomplete).
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
 import { INBOX_PATHS, type InboxApp } from '../inbox/paths.ts';
-import type { WorkbookKindKey } from './sheets.ts';
+import type { WorkbookSheetKey } from './sheets.ts';
 
 export interface WorkbookPage {
 	/** The page's path, and its name beside the app's other import page. */
@@ -26,7 +26,7 @@ export const COMPLETE_YOUR_DATA = resolve('/(app)/home/complete-your-data');
 const STOCK = { key: 'stock', label: 'Stock imports' } as const;
 const PAYMENTS = { key: 'payments', label: 'Payments imports' } as const;
 
-export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
+export const WORKBOOK_PAGES: Readonly<Record<WorkbookSheetKey, WorkbookPage>> = {
 	suppliers: {
 		href: resolve('/(app)/purchase/import/suppliers'),
 		label: 'Suppliers',
@@ -54,7 +54,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 		},
 		inbox: INBOX_PATHS.stock()
 	},
-	customer_accounts: {
+	customers: {
 		href: resolve('/(app)/payments/import/customers'),
 		label: 'Customers',
 		app: PAYMENTS,
@@ -64,7 +64,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 		},
 		inbox: INBOX_PATHS.payments()
 	},
-	opening_bills: {
+	open_bills: {
 		href: resolve('/(app)/payments/import/open-bills'),
 		label: 'Open bills',
 		app: PAYMENTS,
@@ -76,8 +76,8 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookKindKey, WorkbookPage>> = {
 	}
 };
 
-/** The import pages of `key`'s app, in link order (one page: the app imports one kind). */
-export function appImportPages(key: WorkbookKindKey): WorkbookPage[] {
+/** The import pages of `key`'s app, in link order (one page: the app imports one sheet). */
+export function appImportPages(key: WorkbookSheetKey): WorkbookPage[] {
 	const app = WORKBOOK_PAGES[key].app.key;
 	return Object.values(WORKBOOK_PAGES).filter((page) => page.app.key === app);
 }

@@ -1,26 +1,32 @@
 /**
  * Gateway for the workbook kinds (ADR 0081): one chunk of rows to a per-row bulk endpoint (`POST /v1/<app>/<kind>/bulk`,
- * a dry run or a commit), every row's answer read as the row shape every kind shares (`RowAnswer`). Only the lazy
+ * a dry run or a commit), every row's answer read as the row shape every kind shares (`RowAnswer`). A sheet that lands
+ * as several kinds is sent kind by kind by `land.ts`. Only the lazy
  * workbook import pages read it: nothing of it rides a first load (the users gateway reads `../api.ts`).
  */
 import { api } from '#lib/api/client.ts';
 import { BulkLandingAnswer } from '#lib/api/generated/contract/purchase.ts';
 import { SchemaError } from '#lib/api/errors.ts';
-import type { BulkImportBody, ChunkAnswer, RowAnswer } from '../types.ts';
+import type { BulkImportBody, RowAnswer } from '../types.ts';
 
 /** The per-row bulk endpoints (the workbook kinds, ADR 0081). */
 export type LandingPath =
 	| '/v1/purchase/suppliers/bulk'
 	| '/v1/inventory/products/bulk'
 	| '/v1/inventory/batches/bulk'
+	| '/v1/crm/customers/bulk'
 	| '/v1/orders/customer-accounts/bulk'
-	| '/v1/orders/opening-bills/bulk';
+	| '/v1/orders/opening-receivables/bulk'
+	| '/v1/purchase/opening-payables/bulk';
+
+/** A kind's retry of one held row of the Import inbox (it lands the row in the owning module). */
+export type RetryPath = `${LandingPath}/retry`;
 
 /** One row as Go landed it (or would: a dry run): its state, record, reasons, notes and gaps. */
 export type LandedRow = ReturnType<typeof BulkLandingAnswer.parse>['results'][number];
 
 /** A per-row row: its state, its reasons by field (`''`: a reason that names no field), notes and gaps. */
-function landedAnswer(row: LandedRow): RowAnswer {
+export function landedAnswer(row: LandedRow): RowAnswer {
 	const answer: RowAnswer = { index: row.index, state: row.state };
 	if (row.id) answer.id = row.id;
 	if (row.reasons?.length) {
@@ -65,16 +71,4 @@ export async function landRows<Row>(
 			{ path: 'results', message: `answered ${results.length} rows, sent ${sent}` }
 		]);
 	return results;
-}
-
-/**
- * One chunk of a per-row kind as the wizard reads it (`landRows`). A commit is never refused for its rows: each row
- * lands on its own (to-fix rows are held in the Import inbox), so every answer is `{ refused: false, results }`.
- */
-export async function sendLandingChunk<Row>(
-	path: LandingPath,
-	body: BulkImportBody<Row>,
-	commandId: string
-): Promise<ChunkAnswer> {
-	return { refused: false, results: (await landRows(path, body, commandId)).map(landedAnswer) };
 }

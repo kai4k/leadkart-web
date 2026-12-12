@@ -5,4 +5,4 @@
 
 <svelte:head><title>Import open bills · LeadKart</title></svelte:head>
 
-<LazyPage load={loadWorkbookImport} props={{ kind: 'opening_bills' }} noun="the import" />
+<LazyPage load={loadWorkbookImport} props={{ kind: 'open_bills' }} noun="the import" />

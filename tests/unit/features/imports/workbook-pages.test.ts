@@ -17,8 +17,8 @@ describe('the workbook pages link through resolve()', () => {
 		['suppliers', '/base/purchase/import-inbox'],
 		['products', '/base/inventory/import-inbox'],
 		['batches', '/base/inventory/import-inbox'],
-		['customer_accounts', '/base/payments/import-inbox'],
-		['opening_bills', '/base/payments/import-inbox']
+		['customers', '/base/payments/import-inbox'],
+		['open_bills', '/base/payments/import-inbox']
 	] as const)('%s: its app Import inbox', (key, inbox) => {
 		expect(WORKBOOK_PAGES[key].inbox).toBe(inbox);
 	});

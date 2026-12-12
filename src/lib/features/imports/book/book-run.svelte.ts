@@ -7,6 +7,10 @@
  * chunk keeps its command id until it has an answer: a retry after a lost answer resends the same request with the same id,
  * and Go replays what it already did (nothing is posted twice).
  *
+ * A sheet lands as one or more kinds (`routeSheetRows`): each kind is its own import with its own import id and chunks,
+ * sent one kind after the other (a customer, then its account), and a row's answer is what its kinds answered, merged
+ * (`mergeLanded`: the worst state, every reason).
+ *
  * Unlike the CLI, which stops the whole run at the first failure, a sheet that fails (Go answered the chunk with a
  * failure, a dry run's or a commit's, or with an answer that is not the contract, which a retry with the same id would
  * only replay) stops only the sheets whose rows name a key of it, and says which; the others go on. Any other failure
@@ -19,17 +23,15 @@ import { answeredBy, listsOf } from '../runner.svelte.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
 import type { WorkbookRow } from '../workbook/kind.ts';
-import type { WorkbookKindKey } from '../workbook/sheets.ts';
-import type { BookRow, BookSheet } from './book.ts';
+import { addKey, assumeKeys, noKeys, SOURCE_KEY } from '../workbook/links.ts';
+import { mergeLanded, routeSheetRows } from '../workbook/route.ts';
 import {
-	addKey,
-	assumeKeys,
-	chunksOf,
-	linkedKinds,
-	noKeys,
-	sendable,
-	SOURCE_KEY
-} from './links.ts';
+	WORKBOOK_SHEETS,
+	type WorkbookKindKey,
+	type WorkbookSheetKey
+} from '../workbook/sheets.ts';
+import type { BookSheet } from './book.ts';
+import { linkedSheets, planSheet, sendable, type PlanChunk } from './links.ts';
 
 /** One chunk to a kind's bulk endpoint: every row as Go landed it (`workbook/api.ts` `landRows`). */
 export type LandChunk = (
@@ -53,7 +55,7 @@ interface SheetCounts {
 }
 
 export interface SheetRun {
-	readonly key: WorkbookKindKey;
+	readonly key: WorkbookSheetKey;
 	readonly name: string;
 	readonly sheet: BookSheet;
 	readonly state: SheetRunState;
@@ -66,6 +68,8 @@ export interface SheetRun {
 	/** Each row's latest answer, by row (none: not answered; a commit's replace the dry run's). */
 	readonly outcomes: readonly (LandedRow | undefined)[];
 	readonly counts: SheetCounts;
+	/** The kinds of the sheet that held a row to fix in the Import inbox (a row no kind takes is not held there). */
+	readonly held: readonly WorkbookKindKey[];
 }
 
 type BookRunState = 'idle' | 'running' | 'offline' | 'done';
@@ -91,16 +95,46 @@ interface Pending {
 	commandId: string;
 }
 
+/** The rows of the sheet no kind takes: to fix here, with the reason Go would give (they are never sent). */
+function unroutedOutcomes(sheet: BookSheet): (LandedRow | undefined)[] {
+	const outcomes: (LandedRow | undefined)[] = sheet.rows.map(() => undefined);
+	const { unrouted } = routeSheetRows(
+		WORKBOOK_SHEETS[sheet.key],
+		sheet.rows.map((row) => row.row)
+	);
+	for (const { at, reason } of unrouted)
+		outcomes[at] = {
+			index: at,
+			source_key: sheet.rows[at]?.row[SOURCE_KEY] ?? '',
+			state: 'to_fix',
+			reasons: [{ code: reason.code, field: reason.field }]
+		};
+	return outcomes;
+}
+
 /** One sheet's run state: a reactive record the run updates in place. */
 function createSheetRun(sheet: BookSheet, fileName: string) {
 	let state = $state<SheetRunState>(sendable(sheet) ? 'waiting' : 'skipped');
 	let chunks = $state(0);
 	let failure = $state.raw<unknown>();
 	let stoppedBy = $state<string>();
-	let outcomes = $state.raw<readonly (LandedRow | undefined)[]>(sheet.rows.map(() => undefined));
+	const unrouted = unroutedOutcomes(sheet);
+	// each row's answers, one per kind that took it (a commit's replace the dry run's)
+	let answers = $state.raw<readonly (readonly LandedRow[])[]>(sheet.rows.map(() => []));
+	let held = $state.raw<readonly WorkbookKindKey[]>([]);
 	let sentInAll = $state(0);
-	const importId = crypto.randomUUID();
-	let plan: BookRow[][] | undefined;
+	const importIds: Partial<Record<WorkbookKindKey, string>> = {};
+	let plan: PlanChunk[] | undefined;
+
+	const outcomes = $derived(
+		sheet.rows.map((_, i) => {
+			const own = unrouted[i];
+			return [...(own ? [own] : []), ...(answers[i] ?? [])].reduce<LandedRow | undefined>(
+				(merged, next) => (merged ? mergeLanded(merged, next) : next),
+				undefined
+			);
+		})
+	);
 
 	const counts = $derived.by(() => {
 		const c: SheetCounts = { created: 0, incomplete: 0, alreadyThere: 0, toFix: 0 };
@@ -113,12 +147,20 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 		return c;
 	});
 
+	const forget = () => {
+		answers = sheet.rows.map(() => []);
+		held = [];
+	};
+
 	return {
-		importId,
+		/** One import per kind of the sheet. */
+		importIdOf(kind: WorkbookKindKey): string {
+			return (importIds[kind] ??= crypto.randomUUID());
+		},
 		fileName,
-		/** The sheet's chunks, cut once: the commits send the dry runs' chunks. */
-		plan(): BookRow[][] {
-			plan ??= chunksOf(sheet, fileName);
+		/** The sheet's requests, cut once: the commits send the dry runs' chunks. */
+		plan(): PlanChunk[] {
+			plan ??= planSheet(sheet, fileName);
 			return plan;
 		},
 		/** The planned chunk count, once cut; 0 before. */
@@ -136,24 +178,27 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 		fail(error: unknown, landed: boolean) {
 			state = 'failed';
 			failure = error;
-			if (!landed) outcomes = sheet.rows.map(() => undefined);
+			if (!landed) forget();
 		},
 		/** Not sent on: nothing of it landed (a dry run's answers are not what landed). */
 		stop(by: string) {
 			state = 'stopped';
 			stoppedBy = by;
-			outcomes = sheet.rows.map(() => undefined);
+			forget();
 		},
-		answered(start: number, rows: readonly LandedRow[]) {
-			const next = [...outcomes];
-			for (const row of rows) next[start + row.index] = row;
-			outcomes = next;
+		answered(chunk: PlanChunk, rows: readonly LandedRow[]) {
+			const next = [...answers];
+			for (const row of rows) {
+				const at = chunk.at[row.index];
+				if (at !== undefined) next[at] = [...(next[at] ?? []), row];
+			}
+			answers = next;
+			if (rows.some((row) => row.state === 'to_fix') && !held.includes(chunk.kind))
+				held = [...held, chunk.kind];
 			chunks++;
 			sentInAll++;
 		},
-		clearOutcomes() {
-			outcomes = sheet.rows.map(() => undefined);
-		},
+		clearOutcomes: forget,
 		view: {
 			key: sheet.key,
 			name: sheet.name,
@@ -175,6 +220,9 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 			},
 			get counts() {
 				return counts;
+			},
+			get held() {
+				return held;
 			}
 		} satisfies SheetRun
 	};
@@ -230,29 +278,29 @@ export function createBookRun(
 
 	/** The sheet that stops `sheet`: one its rows name a key of that failed or stopped. */
 	const stopper = (sheet: BookSheet) => {
-		const parents = linkedKinds(sheet);
+		const parents = linkedSheets(sheet);
 		return runs.find(
 			(r) => parents.has(r.view.key) && (r.view.state === 'failed' || r.view.state === 'stopped')
 		);
 	};
 
-	/** Sends chunk `chunk` of `run` in the phase; false when the run went offline. */
+	/** Sends `part`, a request of `run`'s sheet, in the phase; false when the run went offline. */
 	async function sendChunk(
 		run: ReturnType<typeof createSheetRun>,
-		rows: readonly BookRow[],
-		last: boolean
+		part: PlanChunk
 	): Promise<boolean> {
 		const dryRun = phase === 'check';
+		const assume = dryRun ? assumeKeys(part.kind, part.rows, passed) : undefined;
 		pending ??= {
-			key: run.view.key,
+			key: part.kind,
 			commandId: crypto.randomUUID(),
 			body: {
 				dry_run: dryRun,
-				import_id: run.importId,
+				import_id: run.importIdOf(part.kind),
 				file_name: fileName,
-				last_chunk: last,
-				...(dryRun ? withAssumed(run.view.key, rows) : {}),
-				rows: rows.map((row) => row.row)
+				last_chunk: part.last,
+				...(assume ? { assume_keys: assume } : {}),
+				rows: [...part.rows]
 			}
 		};
 		let answer: LandedRow[];
@@ -271,21 +319,12 @@ export function createBookRun(
 			return true;
 		}
 		pending = undefined;
-		const start = run
-			.plan()
-			.slice(0, chunk)
-			.reduce((n, part) => n + part.length, 0);
-		run.answered(start, answer);
+		run.answered(part, answer);
 		if (dryRun)
 			for (const row of answer)
 				if (row.state === 'created' || row.state === 'incomplete')
-					addKey(passed, run.view.key, rows[row.index]?.row[SOURCE_KEY]);
+					addKey(passed, part.kind, part.rows[row.index]?.[SOURCE_KEY]);
 		return true;
-	}
-
-	function withAssumed(key: WorkbookKindKey, rows: readonly BookRow[]) {
-		const assume = assumeKeys(key, rows, passed);
-		return assume ? { assume_keys: assume } : {};
 	}
 
 	async function run(): Promise<void> {
@@ -308,8 +347,8 @@ export function createBookRun(
 					if (phase === 'import') sheet.clearOutcomes();
 				}
 				const plan = sheet.plan();
-				for (let rows = plan[chunk]; rows; rows = plan[++chunk]) {
-					if (!(await sendChunk(sheet, rows, chunk === plan.length - 1))) return;
+				for (let part = plan[chunk]; part; part = plan[++chunk]) {
+					if (!(await sendChunk(sheet, part))) return;
 					if (sheet.view.state === 'failed') break;
 				}
 				if (sheet.view.state !== 'failed') sheet.setState(phase === 'check' ? 'checked' : 'done');

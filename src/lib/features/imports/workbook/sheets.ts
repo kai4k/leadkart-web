@@ -1,10 +1,11 @@
 /**
  * The LeadKart import workbook v1 (Go's `cmd/import-workbook/workbook/layout.go`, prose twin `docs/import/workbook-v1.md`)
- * as the web reads it: per kind, its sheet's columns (the exact header, the row member it fills, how its cell is read,
- * the choices of a fixed list) and what the web adds (other header names a file may use, the kind's names, its bulk
- * endpoint, its Import inbox, the names of the fields Go's notes and gaps call by a name no column has, the template's
- * example rows). The one keyed table every workbook kind is built from (`kind.ts`): a kind's own import page reads one
- * entry, a whole workbook reads them all in `LINK_ORDER`. Pure data: `scripts/imports/build-templates.mjs` reads it too.
+ * as the web reads it: per sheet, its columns (the exact header, the row member it fills, how its cell is read,
+ * the choices of a fixed list) and what the web adds (other header names a file may use, the sheet's names, its
+ * kinds (a sheet lands as one or more kinds, each with its bulk endpoint and the members and rows it takes; conformance
+ * design 4.3), the names of the fields Go's notes and gaps call by a name no column has, the template's
+ * example rows). The one keyed table every workbook sheet is built from (`kind.ts`): a sheet's own import page reads one
+ * entry, a whole workbook reads them all in `SHEET_ORDER`. Pure data: `scripts/imports/build-templates.mjs` reads it too.
  *
  * `required` follows Go only: what Go refuses a row without (the source key, the sheet's name column, a batch's product
  * key, an opening bill's party, date and open amount). Nothing is required because a source lacks it. A sheet is read
@@ -32,9 +33,42 @@ export interface SheetColumn {
 	field?: string;
 }
 
-/** The workbook kinds (Go's `bulkimport.Kind` less `users`). */
+/** The kinds a workbook lands as (Go's `bulkimport.Kind` less `users`): a sheet lands as one or more of them. */
 export type WorkbookKindKey =
-	'suppliers' | 'products' | 'batches' | 'customer_accounts' | 'opening_bills';
+	| 'suppliers'
+	| 'products'
+	| 'batches'
+	| 'customers'
+	| 'customer_accounts'
+	| 'opening_receivables'
+	| 'opening_payables';
+
+/** The workbook's v1 sheets (a sheet is not a kind: Customers lands as two, Open bills as up to two). */
+export type WorkbookSheetKey = 'suppliers' | 'products' | 'batches' | 'customers' | 'open_bills';
+
+/** A sheet row as the importer holds it: the sheet's non-empty members, each as text. */
+export type SheetRow = Readonly<Record<string, string>>;
+
+/**
+ * One kind a sheet lands as (docs/import/workbook-v1.md, "How sheets land"): where its rows go (`path`, its retry at
+ * `${path}/retry`), which members its row carries (`only`, or every member `except` some: a kind's row is the sheet's
+ * members it knows, Go refuses any other), and which rows of the sheet it takes (`accepts`: none, every row).
+ */
+export interface KindRoute {
+	kind: WorkbookKindKey;
+	path: LandingPath;
+	/** One record of the kind, as a sentence names it. */
+	noun: string;
+	only?: readonly string[];
+	except?: readonly string[];
+	accepts?: (row: SheetRow) => boolean;
+}
+
+/** Why a row of a sheet no kind takes is still to fix (the field and the code Go would give). */
+export interface Unrouted {
+	field: string;
+	code: 'required' | 'invalid';
+}
 
 export interface WorkbookSheet {
 	/** The sheet's name in a v1 workbook. */
@@ -44,7 +78,10 @@ export interface WorkbookSheet {
 	/** "Import {title}"; `noun` names one row's record. */
 	title: string;
 	noun: string;
-	path: LandingPath;
+	/** The kinds the sheet lands as, in the order they land (a kind's parent first). */
+	kinds: readonly KindRoute[];
+	/** Why a row no kind takes is to fix; a sheet every kind takes whole has none. */
+	unrouted?: (row: SheetRow) => Unrouted;
 	columns: readonly SheetColumn[];
 	/** Go's names for fields no column carries (a note's or a gap's), as the person reads them. */
 	labels: Readonly<Record<string, string>>;
@@ -55,13 +92,16 @@ export interface WorkbookSheet {
 export const INFO_HEADERS = ['Notes', 'Filled from'] as const;
 
 /** The order a workbook lands its sheets in: a key only names a record of an earlier sheet. */
-export const LINK_ORDER = [
+export const SHEET_ORDER = [
 	'suppliers',
 	'products',
 	'batches',
-	'customer_accounts',
-	'opening_bills'
-] as const satisfies readonly WorkbookKindKey[];
+	'customers',
+	'open_bills'
+] as const satisfies readonly WorkbookSheetKey[];
+
+/** A party kind as Go compares it: its letters, trimmed and lower case. */
+const partyKind = (row: SheetRow): string => (row.party_kind ?? '').trim().toLowerCase();
 
 const sourceKey = (...aliases: string[]): SheetColumn => ({
 	header: 'Source key',
@@ -109,13 +149,13 @@ const EMAIL: SheetColumn = {
 	format: 'email'
 };
 
-export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> = {
+export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> = {
 	suppliers: {
 		sheet: 'Suppliers',
 		nameColumn: 'Name',
 		title: 'suppliers',
 		noun: 'supplier',
-		path: '/v1/purchase/suppliers/bulk',
+		kinds: [{ kind: 'suppliers', path: '/v1/purchase/suppliers/bulk', noun: 'supplier' }],
 		columns: [
 			/*#__PURE__*/ sourceKey('Supplier code', 'Party code', 'Code'),
 			{
@@ -201,7 +241,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		nameColumn: 'Name',
 		title: 'medicines',
 		noun: 'medicine',
-		path: '/v1/inventory/products/bulk',
+		kinds: [{ kind: 'products', path: '/v1/inventory/products/bulk', noun: 'medicine' }],
 		columns: [
 			/*#__PURE__*/ sourceKey('Item code', 'Product code', 'Code'),
 			{
@@ -289,7 +329,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 		nameColumn: 'Batch number',
 		title: 'batches',
 		noun: 'batch',
-		path: '/v1/inventory/batches/bulk',
+		kinds: [{ kind: 'batches', path: '/v1/inventory/batches/bulk', noun: 'batch' }],
 		columns: [
 			/*#__PURE__*/ sourceKey('Batch code'),
 			{
@@ -370,12 +410,26 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 			]
 		}
 	},
-	customer_accounts: {
+	customers: {
 		sheet: 'Customers',
 		nameColumn: 'Name',
 		title: 'customers',
 		noun: 'customer',
-		path: '/v1/orders/customer-accounts/bulk',
+		// every row lands as a customer (CRM), then as the customer's credit account (Orders), which names it by the same key
+		kinds: [
+			{
+				kind: 'customers',
+				path: '/v1/crm/customers/bulk',
+				noun: 'customer',
+				except: ['credit_limit', 'terms_days']
+			},
+			{
+				kind: 'customer_accounts',
+				path: '/v1/orders/customer-accounts/bulk',
+				noun: 'customer account',
+				only: ['source_key', 'credit_limit', 'terms_days']
+			}
+		],
 		columns: [
 			/*#__PURE__*/ sourceKey('Customer code', 'Party code', 'Code'),
 			{
@@ -455,12 +509,33 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookKindKey, WorkbookSheet>> =
 			]
 		}
 	},
-	opening_bills: {
+	open_bills: {
 		sheet: 'Open bills',
 		nameColumn: 'Bill number',
 		title: 'open bills',
 		noun: 'open bill',
-		path: '/v1/orders/opening-bills/bulk',
+		// a customer's bill is a receivable (Orders), a supplier's a payable (Purchase); the row drops its party kind
+		kinds: [
+			{
+				kind: 'opening_receivables',
+				path: '/v1/orders/opening-receivables/bulk',
+				noun: 'open bill',
+				except: ['party_kind'],
+				accepts: (row) => partyKind(row) === 'customer'
+			},
+			{
+				kind: 'opening_payables',
+				path: '/v1/purchase/opening-payables/bulk',
+				noun: 'open bill',
+				except: ['party_kind'],
+				accepts: (row) => partyKind(row) === 'supplier'
+			}
+		],
+		// a blank or unknown party kind is held by neither: still to fix, as Go would judge it
+		unrouted: (row) => ({
+			field: 'party_kind',
+			code: partyKind(row) === '' ? 'required' : 'invalid'
+		}),
 		columns: [
 			/*#__PURE__*/ sourceKey('Bill code'),
 			{
@@ -543,9 +618,52 @@ export function sheetRequiredHeaders(sheet: WorkbookSheet): string[] {
 	return name?.required ? ['Source key', sheet.nameColumn] : ['Source key'];
 }
 
+/** One value per workbook sheet (a keyed table built from the sheet), in link order. */
+export function perSheet<T>(of: (key: WorkbookSheetKey) => T): Record<WorkbookSheetKey, T> {
+	return Object.fromEntries(SHEET_ORDER.map((key) => [key, of(key)])) as Record<
+		WorkbookSheetKey,
+		T
+	>;
+}
+
+/** The kinds a workbook lands as, in link order: each sheet's kinds in turn. */
+export const KIND_ORDER: readonly WorkbookKindKey[] = SHEET_ORDER.flatMap((key) =>
+	WORKBOOK_SHEETS[key].kinds.map((route) => route.kind)
+);
+
 /** One value per workbook kind (a keyed table built from the kind), in link order. */
 export function perKind<T>(of: (key: WorkbookKindKey) => T): Record<WorkbookKindKey, T> {
-	return Object.fromEntries(LINK_ORDER.map((key) => [key, of(key)])) as Record<WorkbookKindKey, T>;
+	return Object.fromEntries(KIND_ORDER.map((key) => [key, of(key)])) as Record<WorkbookKindKey, T>;
+}
+
+/** The sheet each kind lands from, and the kind's route in it. */
+export const SHEET_OF_KIND = {} as Record<WorkbookKindKey, WorkbookSheetKey>;
+const ROUTES = {} as Record<WorkbookKindKey, KindRoute>;
+for (const key of SHEET_ORDER)
+	for (const route of WORKBOOK_SHEETS[key].kinds) {
+		SHEET_OF_KIND[route.kind] = key;
+		ROUTES[route.kind] = route;
+	}
+
+/** A kind's route in its sheet. */
+export const kindRoute = (kind: WorkbookKindKey): KindRoute => ROUTES[kind];
+
+/** Whether a route's row carries the sheet's member (`source_key` always). */
+export function routeCarries(route: KindRoute, member: string): boolean {
+	if (member === 'source_key') return true;
+	if (route.only) return route.only.includes(member);
+	return !(route.except?.includes(member) ?? false);
+}
+
+/** A kind's fields as `sheetNames` reads them: the columns of its row, and its sheet's names of Go's other fields. */
+export function kindNames(kind: WorkbookKindKey): Pick<WorkbookSheet, 'columns' | 'labels'> {
+	return { columns: kindColumns(kind), labels: WORKBOOK_SHEETS[SHEET_OF_KIND[kind]].labels };
+}
+
+/** The columns of a kind's row: its sheet's, less the members the kind does not carry. */
+export function kindColumns(kind: WorkbookKindKey): SheetColumn[] {
+	const route = kindRoute(kind);
+	return WORKBOOK_SHEETS[SHEET_OF_KIND[kind]].columns.filter((c) => routeCarries(route, c.member));
 }
 
 /** A sheet's header row as a template writes it: its columns' headers, in order (never the information columns). */

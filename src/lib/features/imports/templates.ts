@@ -4,12 +4,11 @@
  * workbook kind's, which is its v1 sheet (`WORKBOOK_SHEETS`: named as it, its columns' headers, its example rows), so
  * the templates side by side make a v1 workbook.
  */
-import type { ImportKindKey } from './types.ts';
 import {
 	WORKBOOK_SHEETS,
 	exampleCells,
 	sheetHeaders,
-	type WorkbookKindKey
+	type WorkbookSheetKey
 } from './workbook/sheets.ts';
 
 type Template = {
@@ -20,7 +19,7 @@ type Template = {
 	example: readonly string[][];
 };
 
-const workbookTemplate = (key: WorkbookKindKey): Template => {
+const workbookTemplate = (key: WorkbookSheetKey): Template => {
 	const sheet = WORKBOOK_SHEETS[key];
 	return {
 		file: sheet.template.file,
@@ -44,6 +43,6 @@ export const TEMPLATES = {
 	suppliers: /*#__PURE__*/ workbookTemplate('suppliers'),
 	products: /*#__PURE__*/ workbookTemplate('products'),
 	batches: /*#__PURE__*/ workbookTemplate('batches'),
-	customer_accounts: /*#__PURE__*/ workbookTemplate('customer_accounts'),
-	opening_bills: /*#__PURE__*/ workbookTemplate('opening_bills')
-} satisfies Partial<Record<ImportKindKey, Template>>;
+	customers: /*#__PURE__*/ workbookTemplate('customers'),
+	open_bills: /*#__PURE__*/ workbookTemplate('open_bills')
+} satisfies Partial<Record<'users' | WorkbookSheetKey, Template>>;

@@ -5,7 +5,7 @@
  * still reads as a sentence, never as Go's text. A field is named by one resolver (`fieldLabel`): its column, the name
  * a sheet gives a field of Go's no column carries or a column carries under Go's own name, else "This value". Pure.
  */
-import { WORKBOOK_SHEETS, type WorkbookSheet } from './workbook/sheets.ts';
+import { KIND_ORDER, kindRoute, type WorkbookSheet } from './workbook/sheets.ts';
 
 /**
  * The names a kind's fields go by: its columns (`key` → `label`), Go's names of fields no column carries (`labels`),
@@ -29,7 +29,7 @@ export function fieldLabel(names: FieldNames, field: string): string {
 }
 
 /** A workbook sheet's names: its columns by member, and Go's fields (a column's own, without its format hint). */
-export function sheetNames(sheet: WorkbookSheet): Required<FieldNames> {
+export function sheetNames(sheet: Pick<WorkbookSheet, 'columns' | 'labels'>): Required<FieldNames> {
 	const carried = sheet.columns.flatMap((c) => (c.field ? [c] : []));
 	return {
 		fields: sheet.columns.map((c) => ({ key: c.member, label: c.header })),
@@ -72,9 +72,11 @@ interface Ref {
 	source_key: string;
 }
 
-/** How a kind's record is named in a sentence ("medicine"): its sheet's noun; a kind no sheet has is a record. */
-export const kindNoun = (kind: string): string =>
-	own<WorkbookSheet>(WORKBOOK_SHEETS, kind)?.noun ?? 'record';
+/** How a kind's record is named in a sentence ("medicine"): its route's noun; a kind no sheet lands is a record. */
+export const kindNoun = (kind: string): string => {
+	const known = KIND_ORDER.find((k) => k === kind);
+	return known ? kindRoute(known).noun : 'record';
+};
 
 /** A row's key as it reads: a row held without a usable key has none to show. */
 export const keyText = (key: string): string => key || 'with no key';

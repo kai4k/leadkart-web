@@ -49,6 +49,7 @@ const run = (extra: Partial<SheetRun>): SheetRun => ({
 	stoppedBy: undefined,
 	outcomes: [],
 	counts: COUNTS,
+	held: [],
 	...extra
 });
 
@@ -80,7 +81,7 @@ describe('book view-models', () => {
 				name: 'Batches',
 				refused: 'the sheet has no "Batch number" column'
 			}),
-			sheet({ key: 'customer_accounts', name: 'Customers', rows: [], warnings: [] })
+			sheet({ key: 'customers', name: 'Customers', rows: [], warnings: [] })
 		]);
 		expect(rows[0]!.notes).toEqual(['Suppliers: column "Old" is not a v1 column: ignored']);
 		expect(rows.map(({ notes: _notes, ...row }) => row)).toEqual([
@@ -99,7 +100,7 @@ describe('book view-models', () => {
 				warnings: 2,
 				action: 'Refused: the sheet has no "Batch number" column'
 			},
-			{ key: 'customer_accounts', name: 'Customers', rows: 0, warnings: 0, action: 'No rows' }
+			{ key: 'customers', name: 'Customers', rows: 0, warnings: 0, action: 'No rows' }
 		]);
 	});
 
@@ -109,7 +110,7 @@ describe('book view-models', () => {
 				sheet(),
 				sheet({ key: 'products', denied: true }),
 				sheet({ key: 'batches', refused: 'x' }),
-				sheet({ key: 'customer_accounts', rows: [] })
+				sheet({ key: 'customers', rows: [] })
 			])
 		).toEqual({ line: 'company.xlsx: 1 of 4 sheets to import, in link order.', sending: 1 });
 		expect(reviewSummary('a.xlsx', [sheet({ denied: true })])).toEqual({
@@ -186,16 +187,26 @@ describe('book view-models', () => {
 		const counts = (toFix: number, incomplete = 0) => ({ ...COUNTS, toFix, incomplete });
 		expect(
 			doneLinks([
-				run({ key: 'suppliers', counts: counts(1) }),
-				run({ key: 'products', counts: counts(2) }),
-				run({ key: 'batches', counts: counts(1, 4) }),
-				run({ key: 'customer_accounts', counts: counts(0) })
+				run({ key: 'suppliers', counts: counts(1), held: ['suppliers'] }),
+				run({ key: 'products', counts: counts(2), held: ['products'] }),
+				run({ key: 'batches', counts: counts(1, 4), held: ['batches'] }),
+				run({ key: 'customers', counts: counts(0) })
 			])
 		).toEqual([
 			{ href: '/purchase/import-inbox', label: 'Open the Purchase Import inbox' },
 			{ href: '/inventory/import-inbox', label: 'Open the Stock Import inbox' },
 			{ href: '/home/complete-your-data', label: 'Complete your data' }
 		]);
+		// an Open bills sheet's supplier rows are Purchase's, its customer rows Payments'
+		expect(
+			doneLinks([
+				run({
+					key: 'open_bills',
+					counts: counts(2),
+					held: ['opening_receivables', 'opening_payables']
+				})
+			]).map((l) => l.label)
+		).toEqual(['Open the Payments Import inbox', 'Open the Purchase Import inbox']);
 		expect(doneLinks([run({ counts: COUNTS })])).toEqual([]);
 	});
 

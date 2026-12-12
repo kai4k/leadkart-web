@@ -5,7 +5,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
 import { SchemaError } from '#lib/api/errors.ts';
-import { landRows, sendLandingChunk } from '#lib/features/imports/workbook/api.ts';
+import { landRows } from '#lib/features/imports/workbook/api.ts';
+import { sendSheetChunk } from '#lib/features/imports/workbook/land.ts';
+import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -43,7 +45,7 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 			import_id: IMPORT_ID,
 			results: [fake(BulkLandedRow, { index: 0, state: 'created' })]
 		});
-		await sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID);
+		await sendSheetChunk(WORKBOOK_SHEETS.suppliers, BODY, COMMAND_ID);
 		const [url, init] = fetchMock.mock.calls[0]!;
 		expect(new URL(String(url), 'http://x').pathname).toBe('/api/v1/purchase/suppliers/bulk');
 		expect(new Headers((init as RequestInit).headers).get('X-Command-Id')).toBe(COMMAND_ID);
@@ -84,9 +86,7 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 				})
 			]
 		});
-		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', THREE, COMMAND_ID)
-		).resolves.toEqual({
+		await expect(sendSheetChunk(WORKBOOK_SHEETS.suppliers, THREE, COMMAND_ID)).resolves.toEqual({
 			refused: false,
 			results: [
 				{
@@ -108,22 +108,20 @@ describe('workbook gateway: one chunk of a per-row kind', () => {
 
 	it('a per-row commit is never refused: any failure stays an error', async () => {
 		answer({ type: 'about:blank', status: 409, error: 'import_conflict' }, 409);
-		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
-		).rejects.toMatchObject({ code: 'import_conflict' });
+		await expect(sendSheetChunk(WORKBOOK_SHEETS.suppliers, BODY, COMMAND_ID)).rejects.toMatchObject(
+			{ code: 'import_conflict' }
+		);
 	});
 
 	it('refuses an answer that is not the contract', async () => {
 		answer({ import_id: IMPORT_ID, results: [{ index: 0, source_key: 'S1', state: 'maybe' }] });
-		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
-		).rejects.toThrow();
+		await expect(sendSheetChunk(WORKBOOK_SHEETS.suppliers, BODY, COMMAND_ID)).rejects.toThrow();
 	});
 
 	it('keeps the import the chunk names: an answer for another import is not the contract', async () => {
 		answer({ import_id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', results: [] });
 		await expect(
-			sendLandingChunk('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)
+			sendSheetChunk(WORKBOOK_SHEETS.suppliers, BODY, COMMAND_ID)
 		).rejects.toBeInstanceOf(SchemaError);
 		answer({ import_id: '9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d', results: [] });
 		await expect(landRows('/v1/purchase/suppliers/bulk', BODY, COMMAND_ID)).rejects.toBeInstanceOf(

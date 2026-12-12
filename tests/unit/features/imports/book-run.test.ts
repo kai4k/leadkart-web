@@ -33,7 +33,7 @@ import {
 import { bookResult, doneLinks, runSheets } from '#lib/features/imports/book/view-models.ts';
 import type { BulkImportBody } from '#lib/features/imports/types.ts';
 import type { WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
-import type { WorkbookKindKey } from '#lib/features/imports/workbook/sheets.ts';
+import type { WorkbookKindKey, WorkbookSheetKey } from '#lib/features/imports/workbook/sheets.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
 /** The run over its landing (dry runs direct, commits one mutation), as the page makes them. */
@@ -44,16 +44,16 @@ beforeEach(() => {
 	h.qc = new QueryClient();
 });
 
-const NAMES: Record<WorkbookKindKey, string> = {
+const NAMES: Record<WorkbookSheetKey, string> = {
 	suppliers: 'Suppliers',
 	products: 'Products',
 	batches: 'Batches',
-	customer_accounts: 'Customers',
-	opening_bills: 'Open bills'
+	customers: 'Customers',
+	open_bills: 'Open bills'
 };
 
 function sheetOf(
-	key: WorkbookKindKey,
+	key: WorkbookSheetKey,
 	rows: WorkbookRow[],
 	extra: Partial<BookSheet> = {}
 ): BookSheet {
@@ -110,29 +110,34 @@ describe('createBookRun', () => {
 			[
 				sheetOf('suppliers', keys(1100, 'S')),
 				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol', manufacturer_key: 'S1' }]),
-				sheetOf('customer_accounts', keys(2, 'C'))
+				sheetOf('customers', keys(2, 'C'))
 			],
 			'company.xlsx',
 			land
 		);
 		await run.start();
 
+		// a Customers sheet lands as a customer, then its account: one import and one request per kind
 		expect(summary(calls)).toEqual([
 			'suppliers:dry:500',
 			'suppliers:dry:500',
 			'suppliers:dry:100:last',
 			'products:dry:1:last',
+			'customers:dry:2:last',
 			'customer_accounts:dry:2:last',
 			'suppliers:commit:500',
 			'suppliers:commit:500',
 			'suppliers:commit:100:last',
 			'products:commit:1:last',
+			'customers:commit:2:last',
 			'customer_accounts:commit:2:last'
 		]);
 		const imports = (key: WorkbookKindKey) =>
 			new Set(calls.filter((c) => c.key === key).map((c) => c.body.import_id));
 		expect(imports('suppliers').size).toBe(1);
 		expect(imports('products')).not.toEqual(imports('suppliers'));
+		expect(imports('customer_accounts')).not.toEqual(imports('customers'));
+		expect(imports('customers').size).toBe(1);
 		expect(new Set(calls.map((c) => c.commandId)).size).toBe(calls.length);
 		expect(calls.every((c) => c.body.file_name === 'company.xlsx')).toBe(true);
 		// a commit never assumes: what it names has landed
@@ -141,9 +146,9 @@ describe('createBookRun', () => {
 		expect(run.sheets.map((s) => [s.key, s.state, s.counts.created])).toEqual([
 			['suppliers', 'done', 1100],
 			['products', 'done', 1],
-			['customer_accounts', 'done', 2]
+			['customers', 'done', 2]
 		]);
-		expect(run.progress).toEqual({ done: 10, of: 10 });
+		expect(run.progress).toEqual({ done: 12, of: 12 });
 	});
 
 	it("a dry run's failure goes to the session guard, as a commit's does through its mutation", async () => {
@@ -164,7 +169,7 @@ describe('createBookRun', () => {
 		const { land, calls } = goLanding();
 		const build = vi.spyOn(h.qc.getMutationCache(), 'build');
 		const run = createBookRun(
-			[sheetOf('suppliers', keys(600, 'S')), sheetOf('customer_accounts', keys(2, 'C'))],
+			[sheetOf('suppliers', keys(600, 'S')), sheetOf('customers', keys(2, 'C'))],
 			'company.xlsx',
 			land
 		);
@@ -173,12 +178,14 @@ describe('createBookRun', () => {
 		expect(summary(calls)).toEqual([
 			'suppliers:dry:500',
 			'suppliers:dry:100:last',
+			'customers:dry:2:last',
 			'customer_accounts:dry:2:last',
 			'suppliers:commit:500',
 			'suppliers:commit:100:last',
+			'customers:commit:2:last',
 			'customer_accounts:commit:2:last'
 		]);
-		expect(build).toHaveBeenCalledTimes(3);
+		expect(build).toHaveBeenCalledTimes(4);
 	});
 
 	it('a dry run assumes the parents earlier sheets passed, and its own keys earlier chunks passed', async () => {
@@ -191,7 +198,7 @@ describe('createBookRun', () => {
 					{ source_key: 'B1', batch_number: 'X', product_key: 'P9', manufacturer_key: 'S1' },
 					{ source_key: 'B2', batch_number: 'Y', manufacturer_key: 'S2' }
 				]),
-				sheetOf('opening_bills', [
+				sheetOf('open_bills', [
 					{ source_key: 'OB1', party_kind: 'supplier', party_key: 'S3' },
 					{ source_key: 'OB2', party_kind: 'Customer', party_key: 'S3' }
 				])
@@ -207,7 +214,8 @@ describe('createBookRun', () => {
 			{ suppliers: ['S1'] },
 			// S2 is to fix (not passed); P9 is no sheet's
 			{ suppliers: ['S1'] },
-			// a party key names the kind its row's party kind says
+			// a customer's bill names a customer account (none landed), a supplier's bill names a supplier
+			undefined,
 			{ suppliers: ['S3'] }
 		]);
 	});
@@ -221,8 +229,8 @@ describe('createBookRun', () => {
 				sheetOf('suppliers', keys(2, 'S')),
 				sheetOf('products', [{ source_key: 'P1', manufacturer_key: 'S1' }]),
 				sheetOf('batches', [{ source_key: 'B1', product_key: 'P9', manufacturer_key: 'S2' }]),
-				sheetOf('customer_accounts', keys(2, 'C')),
-				sheetOf('opening_bills', [
+				sheetOf('customers', keys(2, 'C')),
+				sheetOf('open_bills', [
 					{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' },
 					{ source_key: 'O2', party_kind: 'Supplier', party_key: 'S1' }
 				])
@@ -233,7 +241,9 @@ describe('createBookRun', () => {
 		await run.start();
 		expect(summary(calls)).toEqual([
 			'suppliers:dry:2:last',
+			'customers:dry:2:last',
 			'customer_accounts:dry:2:last',
+			'customers:commit:2:last',
 			'customer_accounts:commit:2:last'
 		]);
 		expect(run.sheets.map((s) => [s.key, s.state, s.stoppedBy])).toEqual([
@@ -241,8 +251,8 @@ describe('createBookRun', () => {
 			['products', 'stopped', 'Suppliers'],
 			// batches link suppliers too: the failure is named
 			['batches', 'stopped', 'Suppliers'],
-			['customer_accounts', 'done', undefined],
-			['opening_bills', 'stopped', 'Suppliers']
+			['customers', 'done', undefined],
+			['open_bills', 'stopped', 'Suppliers']
 		]);
 		expect(run.sheets[0]!.failure).toBeInstanceOf(ConflictError);
 		expect(run.state).toBe('done');
@@ -256,15 +266,68 @@ describe('createBookRun', () => {
 			[
 				sheetOf('suppliers', keys(1, 'S')),
 				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol' }]),
-				sheetOf('customer_accounts', keys(1, 'C')),
-				sheetOf('opening_bills', [{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' }])
+				sheetOf('customers', keys(1, 'C')),
+				sheetOf('open_bills', [{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' }])
 			],
 			'company.xlsx',
 			land
 		);
 		await run.start();
 		expect(run.sheets.map((s) => s.state)).toEqual(['failed', 'done', 'done', 'done']);
-		expect(summary(calls)).toContain('opening_bills:commit:1:last');
+		expect(summary(calls)).toContain('opening_receivables:commit:1:last');
+	});
+
+	it('an Open bills sheet is two imports: customer rows to Orders, supplier rows to Purchase, a blank party kind held here', async () => {
+		const { land, calls } = goLanding();
+		const run = createBookRun(
+			[
+				sheetOf('open_bills', [
+					{ source_key: 'O1', party_kind: 'Customer', party_key: 'C1' },
+					{ source_key: 'O2', party_kind: 'Supplier', party_key: 'S1' },
+					{ source_key: 'O3', party_key: 'S1' },
+					{ source_key: 'O4', party_kind: 'Customer', party_key: 'C2' }
+				])
+			],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		expect(summary(calls)).toEqual([
+			'opening_receivables:dry:2:last',
+			'opening_payables:dry:1:last',
+			'opening_receivables:commit:2:last',
+			'opening_payables:commit:1:last'
+		]);
+		const imports = new Set(calls.map((c) => c.body.import_id));
+		expect(imports.size).toBe(2);
+		// the party kind is the router's: neither kind's row carries it
+		expect(calls.some((c) => c.body.rows.some((row) => 'party_kind' in row))).toBe(false);
+		const [bills] = run.sheets;
+		expect(bills?.state).toBe('done');
+		expect(bills?.counts).toEqual({ created: 3, incomplete: 0, alreadyThere: 0, toFix: 1 });
+		expect(bills?.outcomes[2]).toMatchObject({
+			state: 'to_fix',
+			reasons: [{ code: 'required', field: 'party_kind' }]
+		});
+		// the row held here is not in an inbox: no link to one
+		expect(doneLinks(run.sheets)).toEqual([]);
+	});
+
+	it('a Customers row answers once: the worst of its customer and its account, with both reasons', async () => {
+		const { land } = goLanding({ toFix: ['C2'] });
+		const run = createBookRun(
+			[sheetOf('customers', [{ source_key: 'C1' }, { source_key: 'C2' }])],
+			'company.xlsx',
+			land
+		);
+		await run.start();
+		const [customers] = run.sheets;
+		expect(customers?.counts).toEqual({ created: 1, incomplete: 0, alreadyThere: 0, toFix: 1 });
+		expect(customers?.outcomes.map((o) => o?.state)).toEqual(['created', 'to_fix']);
+		expect(customers?.held).toEqual(['customers', 'customer_accounts']);
+		expect(doneLinks(run.sheets)).toEqual([
+			{ href: '/payments/import-inbox', label: 'Open the Payments Import inbox' }
+		]);
 	});
 
 	it("a sheet whose commit fails stops its dependents' commits", async () => {
@@ -347,7 +410,7 @@ describe('createBookRun', () => {
 			[
 				sheetOf('suppliers', keys(600, 'S')),
 				sheetOf('products', [{ source_key: 'P1', name: 'Paracetamol', manufacturer_key: 'S1' }]),
-				sheetOf('customer_accounts', keys(2, 'C'))
+				sheetOf('customers', keys(2, 'C'))
 			],
 			'company.xlsx',
 			land
@@ -406,14 +469,19 @@ describe('createBookRun', () => {
 				sheetOf('suppliers', keys(1, 'S'), { refused: 'the sheet has no "Name" column' }),
 				sheetOf('products', keys(1, 'P'), { denied: true }),
 				sheetOf('batches', []),
-				sheetOf('customer_accounts', keys(1, 'C'))
+				sheetOf('customers', keys(1, 'C'))
 			],
 			'company.xlsx',
 			land
 		);
 		expect(run.sheets.map((s) => s.state)).toEqual(['skipped', 'skipped', 'skipped', 'waiting']);
 		await run.start();
-		expect(calls.map((c) => c.key)).toEqual(['customer_accounts', 'customer_accounts']);
+		expect(calls.map((c) => c.key)).toEqual([
+			'customers',
+			'customer_accounts',
+			'customers',
+			'customer_accounts'
+		]);
 		// a sheet that is not sent stops nothing: Go judges the keys its dependents name
 		expect(run.sheets.map((s) => s.state)).toEqual(['skipped', 'skipped', 'skipped', 'done']);
 	});

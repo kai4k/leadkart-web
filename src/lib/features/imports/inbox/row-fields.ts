@@ -1,6 +1,6 @@
 /**
- * What a held row is edited by, per kind: its workbook sheet's columns (`WORKBOOK_SHEETS`, the one table of the v1
- * workbook), one field per member of Go's bulk row, named by its column, so the person fixing a row reads the name
+ * What a held row is edited by, per kind: the columns of its workbook sheet its kind carries (`kindColumns`, from
+ * `WORKBOOK_SHEETS`, the one table of the v1 workbook), one field per member of Go's bulk row, named by its column, so the person fixing a row reads the name
  * they filled in. An existing source key is never edited: a row's key is how the import knows it, and Go refuses to
  * change it (`not_editable`). A row held without one takes one (`rowFields`), which Go checks as it checks a workbook's
  * key. The kind is the inbox's own.
@@ -15,7 +15,7 @@
 import { z } from 'zod';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import type { TextFormat } from '#lib/utils/indian-formats.ts';
-import { WORKBOOK_SHEETS, perKind, type CellType, type SheetColumn } from '../workbook/sheets.ts';
+import { kindColumns, perKind, type CellType, type SheetColumn } from '../workbook/sheets.ts';
 import type { InboxKind, InboxRowDto } from './schemas';
 
 /** How a cell is typed in the workbook: its column's type (`CellType`). */
@@ -76,7 +76,9 @@ const KEY_MEMBER = 'source_key';
 
 /** Each kind's fields: its sheet's columns but the source key (a row's key is how the import knows it). */
 export const ROW_FIELDS: Readonly<Record<InboxKind, readonly RowField[]>> = perKind((kind) =>
-	WORKBOOK_SHEETS[kind].columns.filter((c) => c.member !== KEY_MEMBER).map(rowField)
+	kindColumns(kind)
+		.filter((c) => c.member !== KEY_MEMBER)
+		.map(rowField)
 );
 
 /** A typed month goes empty or when it reads (Go reads `YYYY-MM`; a printed `09/2027` is written back so). */

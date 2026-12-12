@@ -141,7 +141,7 @@ describe('BookImport', () => {
 	});
 
 	it('Review shows each sheet, its warnings and what it will do; the notes say what is ignored', async () => {
-		render(['suppliers', 'customer_accounts']);
+		render(['suppliers', 'customers']);
 		await pick(RAW);
 		await until(() => expect(row('Suppliers')).toContain('Imports 2 rows'));
 		expect(row('Suppliers')).toContain('1'); // the unknown column
@@ -167,15 +167,17 @@ describe('BookImport', () => {
 				)
 			)
 		);
-		render(['suppliers', 'customer_accounts']);
+		render(['suppliers', 'customers']);
 		await pick(RAW);
 		await press('Import');
 		await until(() => expect(text()).toContain('Download the result'));
 		expect(vi.mocked(landRows).mock.calls.map(([path, body]) => `${path}:${body.dry_run}`)).toEqual(
 			[
 				'/v1/purchase/suppliers/bulk:true',
+				'/v1/crm/customers/bulk:true',
 				'/v1/orders/customer-accounts/bulk:true',
 				'/v1/purchase/suppliers/bulk:false',
+				'/v1/crm/customers/bulk:false',
 				'/v1/orders/customer-accounts/bulk:false'
 			]
 		);
@@ -198,7 +200,7 @@ describe('BookImport', () => {
 						body.rows.map((_r, index) => fake(BulkLandedRow, { index, state: 'created' }))
 					)
 		);
-		render(['suppliers', 'customer_accounts']);
+		render(['suppliers', 'customers']);
 		await pick(RAW);
 		await press('Import');
 		await until(() => expect(text()).toContain('Download the result'));

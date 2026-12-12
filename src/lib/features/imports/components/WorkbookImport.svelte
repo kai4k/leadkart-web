@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * WorkbookImport: the import page of one workbook kind (suppliers, medicines, batches, customers, open bills): the
+	 * WorkbookImport: the import page of one workbook sheet (suppliers, medicines, batches, customers, open bills): the
 	 * kind built from its v1 sheet (`workbookImportKind`) in the import wizard, its back link to the app's list, and,
 	 * in an app that imports two kinds, the two pages side by side in the header. Done links the rows still to fix to
 	 * the app's Import inbox and the records Go took incomplete to Complete your data.
@@ -8,10 +8,10 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { workbookImportKind } from '../workbook/kind.ts';
 	import { WORKBOOK_PAGES, appImportPages } from '../workbook/pages.ts';
-	import type { WorkbookKindKey } from '../workbook/sheets.ts';
+	import type { WorkbookSheetKey } from '../workbook/sheets.ts';
 	import ImportWizard from './ImportWizard.svelte';
 
-	let { kind: key }: { kind: WorkbookKindKey } = $props();
+	let { kind: key }: { kind: WorkbookSheetKey } = $props();
 
 	const kind = $derived(workbookImportKind(key));
 	const page = $derived(WORKBOOK_PAGES[key]);

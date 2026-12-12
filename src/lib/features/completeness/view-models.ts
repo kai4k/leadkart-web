@@ -77,8 +77,10 @@ const INBOX: Readonly<Record<ToFixKind, { one: string; many: string; app: AppKey
 	suppliers: { one: 'supplier', many: 'suppliers', app: 'purchase' },
 	products: { one: 'product', many: 'products', app: 'stock' },
 	batches: { one: 'batch', many: 'batches', app: 'stock' },
+	customers: { one: 'customer', many: 'customers', app: 'payments' },
 	customer_accounts: { one: 'customer account', many: 'customer accounts', app: 'payments' },
-	opening_bills: { one: 'opening bill', many: 'opening bills', app: 'payments' }
+	opening_receivables: { one: 'customer bill', many: 'customer bills', app: 'payments' },
+	opening_payables: { one: 'supplier bill', many: 'supplier bills', app: 'purchase' }
 };
 
 /** The rows waiting in an Import inbox, most first (Go's order). */

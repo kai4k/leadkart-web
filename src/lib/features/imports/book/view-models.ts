@@ -7,8 +7,9 @@ import { formatCount } from '#lib/utils/format.ts';
 import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../chunks.ts';
 import { GST_FIELD } from '../gst-rates.ts';
 import { sheetNames } from '../reasons.ts';
-import { COMPLETE_YOUR_DATA, WORKBOOK_PAGES } from '../workbook/pages.ts';
-import { WORKBOOK_SHEETS, type WorkbookKindKey } from '../workbook/sheets.ts';
+import { INBOX_PATHS, KIND_APP } from '../inbox/paths.ts';
+import { COMPLETE_YOUR_DATA } from '../workbook/pages.ts';
+import { WORKBOOK_SHEETS, type WorkbookSheetKey } from '../workbook/sheets.ts';
 import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
 import type { SheetRun, SheetRunState } from './book-run.svelte.ts';
 import type { BookReadFailure, ResultSheet } from './raw.ts';
@@ -33,7 +34,7 @@ export function refusalText(refusal: BookRefusal): string {
 }
 
 const rowsText = (n: number) => `${formatCount(n)} ${n === 1 ? 'row' : 'rows'}`;
-const denied = (key: WorkbookKindKey) =>
+const denied = (key: WorkbookSheetKey) =>
 	`Not imported: you can't import ${WORKBOOK_SHEETS[key].title}`;
 
 /** Why a sheet is not sent, if it is not. */
@@ -48,7 +49,7 @@ const warningsOf = (sheet: BookSheet) =>
 	sheet.warnings.length + sheet.rows.reduce((n, row) => n + row.warnings.length, 0);
 
 export interface ReviewSheet {
-	key: WorkbookKindKey;
+	key: WorkbookSheetKey;
 	name: string;
 	rows: number;
 	warnings: number;
@@ -99,7 +100,7 @@ export function bookGstValues(sheets: readonly BookSheet[]): string[] {
 }
 
 export interface RunSheet {
-	key: WorkbookKindKey;
+	key: WorkbookSheetKey;
 	name: string;
 	created: number;
 	incomplete: number;
@@ -184,11 +185,11 @@ const APP_NAMES = { purchase: 'Purchase', stock: 'Stock', payments: 'Payments' }
 /** Done's links: each app's Import inbox that holds rows to fix, then Complete your data when a record landed incomplete. */
 export function doneLinks(runs: readonly SheetRun[]): Array<{ href: string; label: string }> {
 	const links = new Map<string, string>();
-	for (const run of runs) {
-		if (run.counts.toFix === 0) continue;
-		const page = WORKBOOK_PAGES[run.key];
-		links.set(page.inbox, `Open the ${APP_NAMES[page.app.key]} Import inbox`);
-	}
+	for (const run of runs)
+		for (const kind of run.held) {
+			const app = KIND_APP[kind];
+			links.set(INBOX_PATHS[app](), `Open the ${APP_NAMES[app]} Import inbox`);
+		}
 	if (runs.some((run) => run.counts.incomplete > 0))
 		links.set(COMPLETE_YOUR_DATA, 'Complete your data');
 	return [...links].map(([href, label]) => ({ href, label }));

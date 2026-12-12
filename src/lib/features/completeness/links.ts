@@ -5,7 +5,7 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
-import { WORKBOOK_PAGES } from '#lib/features/imports/index.ts';
+import { inboxOfKind } from '#lib/features/imports/index.ts';
 import type { RecordKind, ToFixKind } from './schemas.ts';
 
 const withQuery = (path: string, query: Record<string, string>): ResolvedPathname =>
@@ -30,5 +30,5 @@ const LIST: Readonly<Record<RecordKind, (field: string) => ResolvedPathname>> = 
 
 export const listHref = (kind: RecordKind, field: string): ResolvedPathname => LIST[kind](field);
 
-/** Each import kind's Import inbox, in the app that owns the rows: the importer's own table (`WORKBOOK_PAGES`). */
-export const inboxHref = (kind: ToFixKind): ResolvedPathname => WORKBOOK_PAGES[kind].inbox;
+/** Each import kind's Import inbox, in the app that owns the rows: the importer's own table (`INBOX_KINDS`). */
+export const inboxHref = (kind: ToFixKind): ResolvedPathname => inboxOfKind(kind);

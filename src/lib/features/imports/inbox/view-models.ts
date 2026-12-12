@@ -10,9 +10,7 @@ import { formatDate } from '#lib/utils/format.ts';
 import { fromDateOnly } from '#lib/utils/date-only.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { keyText, kindNoun, landingReasonText, sheetNames } from '../reasons';
-import { WORKBOOK_PAGES } from '../workbook/pages';
-import { LINK_ORDER, WORKBOOK_SHEETS, perKind } from '../workbook/sheets';
-import type { InboxApp } from './paths';
+import { perKind, kindNames } from '../workbook/sheets';
 import { ROW_FIELDS, fieldChoices, rowFields, type RowField, type RowInput } from './row-fields';
 import type {
 	InboxKind,
@@ -25,17 +23,7 @@ import type {
 
 export type { InboxApp } from './paths';
 
-/** The app whose inbox holds a kind (a waiting row of another kind opens in its own app): its import page's app. */
-export const KIND_APP: Readonly<Record<InboxKind, InboxApp>> = perKind(
-	(kind) => WORKBOOK_PAGES[kind].app.key
-);
-
-/** Each app's inbox: the kinds its import pages land, in link order. */
-export const INBOX_KINDS: Readonly<Record<InboxApp, readonly InboxKind[]>> = {
-	purchase: LINK_ORDER.filter((kind) => KIND_APP[kind] === 'purchase'),
-	stock: LINK_ORDER.filter((kind) => KIND_APP[kind] === 'stock'),
-	payments: LINK_ORDER.filter((kind) => KIND_APP[kind] === 'payments')
-};
+export { INBOX_KINDS, KIND_APP } from './paths';
 
 /** "Medicine P9": a row's kind, as its sheet names one record, and its key. */
 export const kindKey = (kind: InboxKind, key: string): string => {
@@ -43,8 +31,8 @@ export const kindKey = (kind: InboxKind, key: string): string => {
 	return `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${keyText(key)}`;
 };
 
-/** Each kind's field names: its sheet's (`sheetNames`). */
-const NAMES = perKind((kind) => sheetNames(WORKBOOK_SHEETS[kind]));
+/** Each kind's field names: its columns' (`sheetNames`). */
+const NAMES = perKind((kind) => sheetNames(kindNames(kind)));
 
 /** Why a row is held, in one sentence (a parent it waits for is named). */
 export const reasonText = (reason: InboxReason, kind: InboxKind): string =>

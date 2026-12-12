@@ -15,16 +15,16 @@
 import { workbookRow, type StoredAs, type WorkbookRow } from '../workbook/kind.ts';
 import {
 	INFO_HEADERS,
-	LINK_ORDER,
+	SHEET_ORDER,
 	sheetRequiredHeaders,
 	WORKBOOK_SHEETS,
 	type SheetColumn,
-	type WorkbookKindKey
+	type WorkbookSheetKey
 } from '../workbook/sheets.ts';
 import type { CellMark, RawBook, RawRow, RawSheet } from './raw.ts';
 
 /** The sheets the worker reads, in link order. */
-export const BOOK_SHEETS: readonly string[] = LINK_ORDER.map((key) => WORKBOOK_SHEETS[key].sheet);
+export const BOOK_SHEETS: readonly string[] = SHEET_ORDER.map((key) => WORKBOOK_SHEETS[key].sheet);
 
 const README = 'Read me';
 const VERSION = 'Workbook version';
@@ -42,7 +42,7 @@ export interface BookRow {
 }
 
 export interface BookSheet {
-	key: WorkbookKindKey;
+	key: WorkbookSheetKey;
 	name: string;
 	/** The sheet's headers in file order, once each, unknown ones included. */
 	headers: readonly string[];
@@ -51,7 +51,7 @@ export interface BookSheet {
 	warnings: readonly string[];
 	/** Why the sheet is refused (the CLI's words); absent when it is read. */
 	refused?: string;
-	/** The person may not import the kind: the sheet is not sent. */
+	/** The person may not import a kind of the sheet: the sheet is not sent. */
 	denied: boolean;
 }
 
@@ -94,7 +94,7 @@ function cellWarning(column: SheetColumn, value: string, mark: CellMark | undefi
 }
 
 /** One v1 sheet: its headers by the rules, then its rows. */
-function sheetOf(key: WorkbookKindKey, raw: RawSheet, denied: boolean): BookSheet {
+function sheetOf(key: WorkbookSheetKey, raw: RawSheet, denied: boolean): BookSheet {
 	const sheet = WORKBOOK_SHEETS[key];
 	const byHeader = new Map(sheet.columns.map((column) => [column.header, column]));
 	const known = (name: string) =>
@@ -161,10 +161,10 @@ function sheetOf(key: WorkbookKindKey, raw: RawSheet, denied: boolean): BookShee
 	};
 }
 
-/** The workbook `raw` by the v1 rules; `may` says which kinds the person may import. */
+/** The workbook `raw` by the v1 rules; `may` says which sheets the person may import (every kind it lands as). */
 export function readBook(
 	raw: RawBook,
-	may: (key: WorkbookKindKey) => boolean
+	may: (key: WorkbookSheetKey) => boolean
 ): Book | { refused: BookRefusal } {
 	if (!raw.readMe) return { refused: 'no_read_me' };
 	const version = raw.readMe[VERSION] ?? '';
@@ -178,7 +178,7 @@ export function readBook(
 	if (cutOver !== '' && !isCutOver(cutOver))
 		warnings.push(`the cut-over date ${quote(cutOver)} is not a date (YYYY-MM-DD)`);
 
-	const sheets = LINK_ORDER.flatMap((key) => {
+	const sheets = SHEET_ORDER.flatMap((key) => {
 		const found = raw.sheets.find((sheet) => sheet.name === WORKBOOK_SHEETS[key].sheet);
 		return found ? [sheetOf(key, found, !may(key))] : [];
 	});

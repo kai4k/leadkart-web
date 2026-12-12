@@ -10,14 +10,14 @@
 	import { createBookImport } from '../book/book-import.svelte.ts';
 	import { resultFileName } from '../book/view-models.ts';
 	import { MAX_FILE_BYTES } from '../types.ts';
-	import type { WorkbookKindKey } from '../workbook/sheets.ts';
+	import type { WorkbookSheetKey } from '../workbook/sheets.ts';
 	import BookReviewStep from './BookReviewStep.svelte';
 	import BookRunStep from './BookRunStep.svelte';
 	import ImportSheet from './ImportSheet.svelte';
 
 	type Props = {
 		/** The kinds the person may import: a sheet of any other is read and not imported. */
-		may: readonly WorkbookKindKey[];
+		may: readonly WorkbookSheetKey[];
 		back: { href: string; label: string };
 		onRestart: () => void;
 		/** This flow was started by the person from a former one (focus goes to the file). */
