@@ -17,10 +17,12 @@
 	import { createPaneSelection } from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import { session } from '#lib/features/auth/index.ts';
 	import { INBOX_PATHS } from '../paths';
+	import { readableKinds } from '../permissions';
 	import { inboxList } from '../queries';
 	import type { InboxStatus } from '../schemas';
-	import { INBOX_EMPTY, INBOX_KINDS, STATUS_CHIPS, inboxRow, type InboxApp } from '../view-models';
+	import { INBOX_EMPTY, STATUS_CHIPS, inboxRow, type InboxApp } from '../view-models';
 	import InboxRowDetail from './InboxRowDetail.svelte';
 
 	type Props = {
@@ -37,7 +39,7 @@
 
 	let status = $state<InboxStatus>('open');
 	const rows = inboxList(
-		() => INBOX_KINDS[app],
+		() => readableKinds(app, (permission) => session.can(permission)),
 		() => status
 	);
 

@@ -82,6 +82,7 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	orders: ShoppingCart,
 	payments: Coins,
 	paymentsImport: Coins,
+	paymentsImportCustomers: Coins,
 	paymentsImportInbox: Inbox,
 	quotations: FileText,
 	inventory: Boxes,

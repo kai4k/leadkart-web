@@ -88,6 +88,7 @@ describe('catalogue list', () => {
 			'home.data_completeness.view',
 			'purchase.suppliers.import',
 			'inventory.catalog.import',
+			'crm.customers.import',
 			'orders.customers.import'
 		]) {
 			expect(go, name).toContain(name);
@@ -311,6 +312,7 @@ describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07
 				// the workbook importer (ADR 0081)
 				'purchase.suppliers.import',
 				'inventory.catalog.import',
+				'crm.customers.import',
 				'orders.customers.import'
 			].sort()
 		);

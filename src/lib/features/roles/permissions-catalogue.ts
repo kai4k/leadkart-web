@@ -152,6 +152,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 
 	// --- CRM ---
+	{
+		name: 'crm.customers.import',
+		description: 'Import customers from a workbook',
+		group: 'crm'
+	},
 	{ name: 'crm.leads.read', description: 'View assigned leads', group: 'crm' },
 	{
 		name: 'crm.leads.read_team',
@@ -450,6 +455,7 @@ export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
 	// the workbook importer (ADR 0081): an import moves a company's whole records in
 	'purchase.suppliers.import',
 	'inventory.catalog.import',
+	'crm.customers.import',
 	'orders.customers.import'
 ]);
 

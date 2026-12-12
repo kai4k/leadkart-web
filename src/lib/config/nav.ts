@@ -18,7 +18,7 @@
  *   access   any-of permissions (or just "signed in").
  */
 import type { ResolvedPathname } from '$app/types';
-import { canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
+import { can, canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
 
 export type Caps = Capabilities | null | undefined;
@@ -42,7 +42,8 @@ type NavContext = 'own' | 'scope' | 'both';
 type NavSectionId = 'main' | 'operator' | 'tenantContext' | 'administration' | 'crm' | 'account';
 export type AccessRule =
 	| { readonly kind: 'authenticated' }
-	| { readonly kind: 'any'; readonly permissions: readonly string[] };
+	| { readonly kind: 'any'; readonly permissions: readonly string[] }
+	| { readonly kind: 'all'; readonly permissions: readonly string[] };
 
 export interface NavRoute {
 	readonly href: ResolvedPathname;
@@ -55,13 +56,16 @@ export interface NavRoute {
 }
 
 const AUTHENTICATED: AccessRule = { kind: 'authenticated' };
+const allOf = (...permissions: string[]): AccessRule => ({ kind: 'all', permissions });
 const anyOf = (...permissions: string[]): AccessRule => ({ kind: 'any', permissions });
 
 /** Each app's import permission, as Go gates its bulk endpoints: its import pages' guard, and any of them the workbook's. */
 const IMPORT = {
 	purchase: P.purchaseSuppliersImport,
 	inventory: P.inventoryCatalogImport,
-	payments: P.ordersCustomersImport
+	payments: P.ordersCustomersImport,
+	/** The customers kind is Customers' (crm), its accounts Payments' (orders): a customers sheet lands as both. */
+	customers: P.crmCustomersImport
 } as const;
 
 export const NAV_ROUTES = {
@@ -303,7 +307,7 @@ export const NAV_ROUTES = {
 		label: 'Import inbox',
 		section: 'crm',
 		context: 'own',
-		access: anyOf(IMPORT.payments)
+		access: anyOf(IMPORT.payments, IMPORT.customers)
 	},
 	// Go: POST /orders/customer-accounts/bulk, /orders/opening-bills/bulk and GET /imports?kind= need
 	// orders.customers.import (Administrator tier): the customers and open bills import pages.
@@ -313,6 +317,16 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(IMPORT.payments),
+		hidden: true
+	},
+	// Customers sheet: lands as customers (POST /crm/customers/bulk, crm.customers.import) then their accounts (POST
+	// /orders/customer-accounts/bulk, orders.customers.import), so it needs both. Longer than /payments/import, so it wins.
+	paymentsImportCustomers: {
+		href: '/payments/import/customers',
+		label: 'Import customers',
+		section: 'crm',
+		context: 'own',
+		access: allOf(IMPORT.customers, IMPORT.payments),
 		hidden: true
 	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
@@ -531,9 +545,11 @@ export function meetsAccess(
 	inTenantContext = false
 ): boolean {
 	if (!caps) return false;
-	return route.access.kind === 'authenticated'
-		? true
-		: canAny(caps, route.access.permissions, inTenantContext);
+	const { access } = route;
+	if (access.kind === 'authenticated') return true;
+	if (access.kind === 'all')
+		return access.permissions.every((permission) => can(caps, permission, inTenantContext));
+	return canAny(caps, access.permissions, inTenantContext);
 }
 
 export function canSee(caps: Caps, route: NavRoute, inTenantContext = false): boolean {
@@ -647,7 +663,7 @@ export const APPS: readonly App[] = [
 		key: 'payments',
 		label: 'Payments',
 		context: 'both',
-		routes: ['payments', 'paymentsImport', 'paymentsImportInbox'],
+		routes: ['payments', 'paymentsImport', 'paymentsImportCustomers', 'paymentsImportInbox'],
 		phonePriority: 65
 	},
 	{

@@ -123,6 +123,7 @@ describe('tenant context (Go tenant_scope_read_only / tenant_scope_not_supported
 			P.purchaseBillsManage,
 			P.purchasePaymentsRecord,
 			P.inventoryCatalogImport,
+			P.crmCustomersImport,
 			P.ordersCustomersImport,
 			P.companySettingsManage,
 			P.companySettingsTaxManage

@@ -64,6 +64,8 @@ export const P = {
 
 	// CRM.
 	crmLeadsRead: 'crm.leads.read',
+	/** The workbook importer's customers kind (ADR 0081, Administrator tier): its bulk route, retry and inbox rows. */
+	crmCustomersImport: 'crm.customers.import',
 	crmLeadsReadTeam: 'crm.leads.read_team',
 	crmLeadsReadAll: 'crm.leads.read_all',
 	/** The unassigned pool: leads with no assignee (ADR 0076 V5). Widens `crm.leads.read` only. */

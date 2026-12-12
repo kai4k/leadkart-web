@@ -197,9 +197,9 @@
 					}}
 				>
 					{#snippet action()}
-						<!-- customers and their open bills from a file (Go's orders.customers.import, the page's own rule) -->
+						<!-- customers and their open bills from a file (crm.customers.import and orders.customers.import, the page's own rule) -->
 						<ImportAction
-							route={NAV_ROUTES.paymentsImport}
+							route={NAV_ROUTES.paymentsImportCustomers}
 							caps={session.capabilities}
 							inTenantContext={session.inTenantContext}
 							href={resolve('/(app)/payments/import/customers')}

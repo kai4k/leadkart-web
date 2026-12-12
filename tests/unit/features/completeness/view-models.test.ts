@@ -11,6 +11,7 @@ import {
 	isComplete,
 	toFixLines
 } from '#lib/features/completeness/view-models.ts';
+import { ImportRowKind } from '#lib/api/generated/contract/imports.ts';
 import { fakeDataCompleteness } from '../../../support/fake/vitest.ts';
 
 // the real route ids filled in, as SvelteKit does (the default stub hands the route id back)
@@ -90,13 +91,15 @@ describe('the company and the import inbox', () => {
 			to_fix: [
 				{ kind: 'products', rows: 14 },
 				{ kind: 'suppliers', rows: 1 },
-				{ kind: 'opening_bills', rows: 2 }
+				{ kind: 'opening_receivables', rows: 2 },
+				{ kind: 'opening_payables', rows: 3 }
 			]
 		});
 		expect(toFixLines(dto).map((l) => [l.text, l.href])).toEqual([
 			['14 products wait in the Import inbox', '/inventory/import-inbox'],
 			['1 supplier waits in the Import inbox', '/purchase/import-inbox'],
-			['2 opening bills wait in the Import inbox', '/payments/import-inbox']
+			['2 customer bills wait in the Import inbox', '/payments/import-inbox'],
+			['3 supplier bills wait in the Import inbox', '/purchase/import-inbox']
 		]);
 	});
 });
@@ -122,5 +125,20 @@ describe('the card', () => {
 		expect(
 			isComplete(fakeDataCompleteness({ ...NOTHING, to_fix: [{ kind: 'batches', rows: 1 }] }))
 		).toBe(false);
+	});
+});
+
+describe('every import kind', () => {
+	it('completeness labels every import kind', () => {
+		const dto = fakeDataCompleteness({
+			...NOTHING,
+			to_fix: ImportRowKind.options.map((kind) => ({ kind, rows: 2 }))
+		});
+		const lines = toFixLines(dto);
+		expect(lines).toHaveLength(ImportRowKind.options.length);
+		for (const line of lines) {
+			expect(line.text, line.key).toMatch(/^2 [a-z ]+ wait in the Import inbox$/);
+			expect(line.href, line.key).toMatch(/\/import-inbox$/);
+		}
 	});
 });

@@ -409,7 +409,6 @@ describe('routeForPath', () => {
 			P.inventoryCatalogImport,
 			P.inventoryCatalogManage
 		],
-		['/payments/import/customers', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead],
 		['/payments/import/open-bills', 'paymentsImport', P.ordersCustomersImport, P.ordersPaymentsRead]
 	] as const)(
 		"%s is a route of its own, guarded by the kind's import permission",
@@ -472,6 +471,23 @@ describe('meetsAccess: the one permission rule behind canSee', () => {
 	});
 });
 
+describe('the customers import page', () => {
+	it('the customers import needs crm.customers.import and orders.customers.import', () => {
+		const route = NAV_ROUTES.paymentsImportCustomers;
+		expect(routeForPath('/payments/import/customers')).toBe(route);
+		// the open bills page keeps the hub's rule
+		expect(routeForPath('/payments/import/open-bills')).toBe(NAV_ROUTES.paymentsImport);
+		expect(route.access).toEqual({
+			kind: 'all',
+			permissions: [P.crmCustomersImport, P.ordersCustomersImport]
+		});
+		const sees = (...grants: string[]) => canSee(persona({ grants }), route, false);
+		expect(sees(P.ordersCustomersImport)).toBe(false);
+		expect(sees(P.crmCustomersImport)).toBe(false);
+		expect(sees(P.crmCustomersImport, P.ordersCustomersImport)).toBe(true);
+	});
+});
+
 describe('the Import inbox of each app (workbook importer)', () => {
 	const CASES = [
 		['purchase', 'purchaseImportInbox', '/purchase/import-inbox', P.purchaseSuppliersImport],
@@ -484,7 +500,11 @@ describe('the Import inbox of each app (workbook importer)', () => {
 		(app, key, href, perm) => {
 			const route = NAV_ROUTES[key];
 			expect(route.href).toBe(href);
-			expect(route.access).toEqual({ kind: 'any', permissions: [perm] });
+			// Payments' inbox also holds the customers kind (crm.customers.import): either opens it
+			expect(route.access).toEqual({
+				kind: 'any',
+				permissions: app === 'payments' ? [perm, P.crmCustomersImport] : [perm]
+			});
 			expect(routeForPath(`${href}/00000000-0000-4000-8000-0000000000e1`)).toBe(route);
 			expect(appForPath(href)?.key).toBe(app);
 			expect(canSee(persona({ grants: [perm] }), route, false)).toBe(true);

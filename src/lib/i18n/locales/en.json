@@ -437,7 +437,8 @@
 			"reportsTargets": "Targets",
 			"reportsTargetsSet": "Set targets",
 			"payments": "Payments",
-			"paymentsImport": "Import"
+			"paymentsImport": "Import",
+			"paymentsImportCustomers": "Import customers"
 		}
 	},
 	"errors": {
