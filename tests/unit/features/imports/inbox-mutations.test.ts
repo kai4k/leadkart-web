@@ -108,17 +108,21 @@ describe('retryRow', () => {
 	});
 });
 
+/** What the edit mutation takes: the row as read (its id, kind and version) and the payload to send. */
+const edit = (version: number, payload: Record<string, string>) =>
+	Object.assign(fakeInboxRow({ id: ID, kind: 'products', version }), { payload });
+
 describe('editRow', () => {
 	it('the answer fills the row; a 204 reads it again', async () => {
 		const answer = fakeInboxRow({ id: ID, kind: 'products', status: 'open', version: 4 });
 		gw.editInboxRow.mockResolvedValue(answer);
-		await run(editRow(), { id: ID, kind: 'products', version: 3, payload: { source_key: 'P9' } });
+		await run(editRow(), edit(3, { source_key: 'P9' }));
 		expect(gw.editInboxRow).toHaveBeenCalledWith(ID, { version: 3, payload: { source_key: 'P9' } });
 		expect(h.qc.getQueryData(inboxKeys.row(ID))).toEqual(answer);
 
 		gw.editInboxRow.mockResolvedValue(null);
 		h.qc.removeQueries({ queryKey: inboxKeys.row(ID) });
-		await run(editRow(), { id: ID, kind: 'products', version: 4, payload: {} });
+		await run(editRow(), edit(4, {}));
 		expect(invalidated).toContainEqual(inboxKeys.row(ID));
 	});
 });
@@ -226,8 +230,8 @@ describe('the row actions', () => {
 });
 
 describe('pollRow', () => {
-	const from = { id: ID, kind: 'batches', status: 'open', version: 4 } as const;
 	const open = fakeInboxRow({ id: ID, kind: 'batches', status: 'open', version: 4 });
+	const from = open;
 
 	it('the row polls until it is no longer open, at most 10 s', async () => {
 		vi.useFakeTimers();

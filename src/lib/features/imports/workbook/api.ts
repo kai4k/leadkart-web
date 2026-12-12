@@ -19,9 +19,6 @@ export type LandingPath =
 	| '/v1/orders/opening-receivables/bulk'
 	| '/v1/purchase/opening-payables/bulk';
 
-/** A kind's retry of one held row of the Import inbox (it lands the row in the owning module). */
-export type RetryPath = `${LandingPath}/retry`;
-
 /** One row as Go landed it (or would: a dry run): its state, record, reasons, notes and gaps. */
 export type LandedRow = ReturnType<typeof BulkLandingAnswer.parse>['results'][number];
 

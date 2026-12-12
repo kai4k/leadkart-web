@@ -24,7 +24,7 @@ export const ROW_REFUSED = {
 } as const;
 
 /** What the owning module answered of a retry: where the row landed, and why not when it did not. */
-export interface RetryResult {
+interface RetryResult {
 	state: RetryAnswer['result']['state'];
 	reasons: readonly InboxReason[];
 }

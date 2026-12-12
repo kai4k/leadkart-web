@@ -618,14 +618,6 @@ export function sheetRequiredHeaders(sheet: WorkbookSheet): string[] {
 	return name?.required ? ['Source key', sheet.nameColumn] : ['Source key'];
 }
 
-/** One value per workbook sheet (a keyed table built from the sheet), in link order. */
-export function perSheet<T>(of: (key: WorkbookSheetKey) => T): Record<WorkbookSheetKey, T> {
-	return Object.fromEntries(SHEET_ORDER.map((key) => [key, of(key)])) as Record<
-		WorkbookSheetKey,
-		T
-	>;
-}
-
 /** The kinds a workbook lands as, in link order: each sheet's kinds in turn. */
 export const KIND_ORDER: readonly WorkbookKindKey[] = SHEET_ORDER.flatMap((key) =>
 	WORKBOOK_SHEETS[key].kinds.map((route) => route.kind)

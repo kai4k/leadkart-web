@@ -34,7 +34,7 @@ const CUT_OVER = 'Cut-over date';
 export type BookRefusal = 'no_read_me' | 'no_version' | 'no_sheets' | { version: string };
 
 /** One row of a sheet: its number in the sheet, every column's value by header, the row sent, its warnings. */
-export interface BookRow {
+interface BookRow {
 	number: number;
 	cells: Readonly<Record<string, string>>;
 	row: WorkbookRow;

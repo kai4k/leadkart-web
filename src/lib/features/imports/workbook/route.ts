@@ -13,13 +13,13 @@ import {
 } from './sheets.ts';
 
 /** One row of a kind's request: the row as that kind carries it, and where it stands in the rows routed (`at`). */
-export interface RoutedRow {
+interface RoutedRow {
 	at: number;
 	row: SheetRow;
 }
 
 /** The rows one kind takes, in the order given. */
-export interface Leg {
+interface Leg {
 	route: KindRoute;
 	rows: RoutedRow[];
 }
