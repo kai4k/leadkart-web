@@ -10,7 +10,7 @@ import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
 import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import { planKinds } from '#lib/features/imports/workbook/plan.ts';
 import { routeSheetRows } from '#lib/features/imports/workbook/route.ts';
-import { WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
+import { routeCarries, WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
 
 const ready: RowVerdict = { state: 'ready', warnings: [] };
 
@@ -170,5 +170,17 @@ describe('a row a kind has answered is not sent to that kind again', () => {
 		// nothing of the marker reaches Go
 		expect(routed.legs.every((leg) => leg.rows.every((r) => !('answered' in r.row)))).toBe(true);
 		expect(kind.perRow!.keysOf(sent[0]!).map((k) => k.kind)).toEqual(['customer_accounts']);
+	});
+});
+
+describe('the answered marker is never a member a kind carries', () => {
+	it('no route of any sheet carries it, whether it lists members (only) or all but some (except)', () => {
+		for (const sheet of Object.values(WORKBOOK_SHEETS)) {
+			for (const route of sheet.kinds) expect(routeCarries(route, 'answered')).toBe(false);
+			const rows = [{ source_key: 'K', party_kind: 'Customer', party_key: 'P', answered: 'x' }];
+			const { legs } = routeSheetRows(sheet, rows);
+			for (const leg of legs)
+				for (const { row } of leg.rows) expect(row).not.toHaveProperty('answered');
+		}
 	});
 });

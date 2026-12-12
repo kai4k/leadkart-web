@@ -6,6 +6,7 @@
 import type { LandedRow } from './api.ts';
 import {
 	routeCarries,
+	ANSWERED,
 	type KindRoute,
 	type SheetRow,
 	type Unrouted,
@@ -36,12 +37,6 @@ export interface Routed {
 	/** The rows no kind takes: still to fix, and why (they are never sent). */
 	unrouted: { at: number; reason: Unrouted }[];
 }
-
-/**
- * The member a row carries (never sent: a kind's row drops members it does not know) naming the kinds that have answered
- * it already, commas apart. A kind in it is not sent the row again.
- */
-const ANSWERED = 'answered';
 
 /** `row` as the draft row's kind sends it: with the kinds that answered it named. */
 export function withAnswered(row: SheetRow, answered: readonly string[] | undefined): SheetRow {

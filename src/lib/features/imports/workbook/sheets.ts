@@ -644,8 +644,15 @@ for (const key of SHEET_ORDER)
 export const kindRoute = (kind: WorkbookKindKey): KindRoute => ROUTES[kind];
 
 /** Whether a route's row carries the sheet's member (`source_key` always). */
+/**
+ * The member a draft row carries (never sent) naming the kinds that have answered it already, commas apart: a kind in it
+ * is not sent the row again (`route.ts`). No kind carries it, whatever its `only` / `except`.
+ */
+export const ANSWERED = 'answered';
+
 export function routeCarries(route: KindRoute, member: string): boolean {
 	if (member === 'source_key') return true;
+	if (member === ANSWERED) return false;
 	if (route.only) return route.only.includes(member);
 	return !(route.except?.includes(member) ?? false);
 }
