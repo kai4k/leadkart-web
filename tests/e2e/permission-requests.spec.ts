@@ -303,7 +303,11 @@ test.describe('Permission requests — approver flow', () => {
 			.getByRole('dialog', { name: 'Approve this request' })
 			.getByRole('button', { name: /^approve$/i })
 			.click();
-		await expect(page.getByText(/request approved/i)).toBeVisible({ timeout: 5000 });
+		// the toast itself: a toast posted before the lazy toaster arrived is also read out by the page's own announcer
+		// (ToasterLoader), so the words are on the page twice for a while (heavy run 2026-12-12, Firefox under load)
+		await expect(
+			page.locator('[data-sonner-toast]').filter({ hasText: /request approved/i })
+		).toBeVisible({ timeout: 5000 });
 		await expect(detail.getByText('Approved')).toBeVisible();
 	});
 

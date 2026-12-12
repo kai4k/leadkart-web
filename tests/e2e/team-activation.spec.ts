@@ -5,6 +5,7 @@ import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeUserDto } from './helpers/fake-jwt';
 import { NO_LEAVER_REPORTS } from './helpers/member-reads';
+import { animationsEnded } from './helpers/settle';
 import { fake } from '../support/fake/playwright';
 import { ActivatedUserDto, ActivateUsersResponse } from '../../src/lib/api/generated/openapi-zod';
 
@@ -212,6 +213,9 @@ test.describe('Team: activate switched-off members', () => {
 		const sheet = await openSheet(page);
 		await sheet.getByRole('button', { name: 'Activate all (3)' }).click();
 		await expect(page.getByRole('dialog', { name: '2 members activated' })).toBeVisible();
+		// axe reads colours as painted: a dialog still fading in measures washed out (heavy run 2026-12-12, WebKit: 3.03 and
+		// 2.2 for tokens that meet 4.5)
+		await animationsEnded(page);
 		const results = await new AxeBuilder({ page })
 			.withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
 			.include('[data-slot="dialog-content"]')
