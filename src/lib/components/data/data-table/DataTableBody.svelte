@@ -141,7 +141,13 @@
 	 * Focus a row once the rows have settled: in the next frame, never in the task that moved it. WebKit scrolls a row
 	 * focused in the same rendering update its node was moved in into view, `preventScroll` or not (heavy run
 	 * 2026-12-12: 2 to 3 reorders in 100 under load, 37 in 144 with the frames watched; focused a frame later, none).
-	 * The person may have put focus somewhere else meanwhile (a click, Tab): it stays there.
+	 * The person may have put focus somewhere else meanwhile (a click, Tab, a control of this very row): it stays
+	 * there; only focus on nothing is restored.
+	 *
+	 * Follow-up, not done (review M-2): the gap exists because the keyed each moves the focused node and a moved node
+	 * loses focus. WAI-ARIA APG's other grid model, aria-activedescendant (DOM focus stays on the grid, which reorders
+	 * never touch), removes it; Element.moveBefore() would too but is Chromium-only. Take it up as its own reviewed
+	 * change if keyboard users report lost keys.
 	 */
 	let refocus = 0;
 	function focusSettled(id: string): void {
@@ -149,7 +155,7 @@
 		refocus = requestAnimationFrame(() => {
 			const active = document.activeElement;
 			if (!focusInside || focusedId !== id) return;
-			if (active && active !== document.body && !tbody?.contains(active)) return;
+			if (active && active !== document.body) return;
 			refs.get(id)?.focus({ preventScroll: true });
 		});
 	}

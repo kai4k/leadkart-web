@@ -24,6 +24,7 @@ function render(props: Record<string, unknown>) {
 	flushSync();
 }
 afterEach(() => {
+	vi.restoreAllMocks();
 	if (component) unmount(component);
 	component = undefined;
 	target?.remove();
@@ -259,7 +260,35 @@ describe('DataTable focus follows the row, by id', () => {
 		expect(focus.mock.contexts.map((el) => (el as HTMLElement).dataset.rowId)).toEqual(['i-2']);
 		expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
 		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-2');
-		focus.mockRestore();
+	});
+
+	// review of the heavy-run fixes, M-1: focus the person put on a control of the same row between the reorder and the
+	// frame (a Tab from <body> lands on the row's checkbox) is theirs; only focus on nothing is restored
+	it('focus put on a control of the same row in between stays there', async () => {
+		const state = createBulkSelection<{ id: string }>();
+		const props = reactiveProps<Record<string, unknown>>(
+			base({
+				data: items(6),
+				nav: createKeyboardListNav<Item>(),
+				selection: { mode: 'multi', state, rowLabel: (r: Item) => `Select ${r.name}` }
+			})
+		);
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(DataTable as never, { target, props });
+		flushSync();
+		rows()[1]!.focus();
+		flushSync();
+		props.data = items(6).reverse();
+		flushSync();
+		(document.activeElement as HTMLElement).blur();
+		await tick();
+		await new Promise((r) => setTimeout(r, 0));
+		const box = target.querySelector<HTMLElement>(
+			'tr[data-row-id="i-2"] input[type="checkbox"], tr[data-row-id="i-2"] [role="checkbox"]'
+		)!;
+		box.focus();
+		await frame();
+		expect(document.activeElement).toBe(box);
 	});
 });
 
