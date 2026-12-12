@@ -6,19 +6,14 @@
  */
 import { z } from 'zod';
 import { BulkLandingReason } from './BulkLandingReason';
+import { ImportRowKind } from './ImportRowKind';
 import { InboxRowStatus } from './InboxRowStatus';
 
 export const InboxRowSummary = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
 		import_id: /*#__PURE__*/ z.string().uuid(),
-		kind: /*#__PURE__*/ z.enum([
-			'suppliers',
-			'products',
-			'batches',
-			'customer_accounts',
-			'opening_bills'
-		]),
+		kind: ImportRowKind,
 		source_key: /*#__PURE__*/ z.string(),
 		status: InboxRowStatus,
 		payload: /*#__PURE__*/ z.object({}).partial().passthrough(),

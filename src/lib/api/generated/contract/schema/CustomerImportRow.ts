@@ -1,12 +1,12 @@
 /**
  * AUTO-GENERATED — do not edit by hand. Regenerate with `npm run openapi:codegen`.
  *
- * The `BulkImportCustomerRow` schema of leadkart-go/api/openapi.yaml.
+ * The `CustomerImportRow` schema of leadkart-go/api/openapi.yaml.
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
 
-export const BulkImportCustomerRow = /*#__PURE__*/ z
+export const CustomerImportRow = /*#__PURE__*/ z
 	.object({
 		source_key: /*#__PURE__*/ z.string(),
 		name: /*#__PURE__*/ z.string(),
@@ -22,8 +22,6 @@ export const BulkImportCustomerRow = /*#__PURE__*/ z
 		drug_licence_numbers: /*#__PURE__*/ z.string(),
 		phone: /*#__PURE__*/ z.string(),
 		email: /*#__PURE__*/ z.string(),
-		credit_limit: /*#__PURE__*/ z.string(),
-		terms_days: /*#__PURE__*/ z.string(),
 		business_type: /*#__PURE__*/ z.string(),
 		medicine_system: /*#__PURE__*/ z.string()
 	})

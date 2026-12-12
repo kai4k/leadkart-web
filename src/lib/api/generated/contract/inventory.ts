@@ -20,6 +20,8 @@ export { BulkLandedRow } from './schema/BulkLandedRow';
 export { BulkLandingAnswer } from './schema/BulkLandingAnswer';
 export { BulkImportBatchRow } from './schema/BulkImportBatchRow';
 export { BulkLandingBatchesRequest } from './schema/BulkLandingBatchesRequest';
+export { RetryHeldRowRequest } from './schema/RetryHeldRowRequest';
+export { RetryHeldRowAnswer } from './schema/RetryHeldRowAnswer';
 export { UpdateProductRequest } from './schema/UpdateProductRequest';
 export { ProductCategoryDto } from './schema/ProductCategoryDto';
 export { ListProductCategoriesResponse } from './schema/ListProductCategoriesResponse';

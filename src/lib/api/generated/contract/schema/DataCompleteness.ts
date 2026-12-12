@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { ImportRowKind } from './ImportRowKind';
 import { MissingFieldGap } from './MissingFieldGap';
 
 export const DataCompleteness = /*#__PURE__*/ z
@@ -30,16 +31,7 @@ export const DataCompleteness = /*#__PURE__*/ z
 		),
 		to_fix: /*#__PURE__*/ z.array(
 			/*#__PURE__*/ z
-				.object({
-					kind: /*#__PURE__*/ z.enum([
-						'suppliers',
-						'products',
-						'batches',
-						'customer_accounts',
-						'opening_bills'
-					]),
-					rows: /*#__PURE__*/ z.number().int().gte(1)
-				})
+				.object({ kind: ImportRowKind, rows: /*#__PURE__*/ z.number().int().gte(1) })
 				.passthrough()
 		),
 		company: /*#__PURE__*/ z

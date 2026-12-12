@@ -5,18 +5,13 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { ImportRowKind } from './ImportRowKind';
 import { InboxRowStatus } from './InboxRowStatus';
 
 export const InboxChild = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
-		kind: /*#__PURE__*/ z.enum([
-			'suppliers',
-			'products',
-			'batches',
-			'customer_accounts',
-			'opening_bills'
-		]),
+		kind: ImportRowKind,
 		source_key: /*#__PURE__*/ z.string(),
 		status: InboxRowStatus
 	})

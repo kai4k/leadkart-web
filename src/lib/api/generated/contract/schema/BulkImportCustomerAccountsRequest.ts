@@ -5,7 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
-import { BulkImportCustomerRow } from './BulkImportCustomerRow';
+import { CustomerAccountImportRow } from './CustomerAccountImportRow';
 
 export const BulkImportCustomerAccountsRequest = /*#__PURE__*/ z.object({
 	dry_run: /*#__PURE__*/ z.boolean(),
@@ -15,5 +15,5 @@ export const BulkImportCustomerAccountsRequest = /*#__PURE__*/ z.object({
 	assume_keys: /*#__PURE__*/ z
 		.record(/*#__PURE__*/ z.string(), /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()))
 		.optional(),
-	rows: /*#__PURE__*/ z.array(BulkImportCustomerRow).min(1).max(500)
+	rows: /*#__PURE__*/ z.array(CustomerAccountImportRow).min(1).max(500)
 });
