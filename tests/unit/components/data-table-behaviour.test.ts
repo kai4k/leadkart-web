@@ -231,9 +231,39 @@ describe('DataTable focus follows the row, by id', () => {
 		await tick();
 		await new Promise((r) => setTimeout(r, 0));
 		flushSync();
+		await frame();
 		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-4');
 	});
+
+	// heavy run 2026-12-12 (data-table.spec "rows reordered under the focused row ... do not scroll", WebKit, 2-3% under
+	// load): WebKit scrolls a row focused in the same rendering update its node was moved in into view, preventScroll or
+	// not; a row focused a frame later stays where it is
+	it('a row moved from under focus is focused again in the next frame, not in the task that moved it', async () => {
+		const props = reactiveProps<Record<string, unknown>>(
+			base({ data: items(6), nav: createKeyboardListNav<Item>() })
+		);
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(DataTable as never, { target, props });
+		flushSync();
+		rows()[1]!.focus();
+		flushSync();
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		props.data = items(6).reverse();
+		flushSync();
+		// the browser drops focus from the moved row (jsdom keeps it: dropped here, as Chromium reports it)
+		(document.activeElement as HTMLElement).blur();
+		await tick();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(focus).not.toHaveBeenCalled();
+		await frame();
+		expect(focus.mock.contexts.map((el) => (el as HTMLElement).dataset.rowId)).toEqual(['i-2']);
+		expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-2');
+		focus.mockRestore();
+	});
 });
+
+const frame = () => new Promise((r) => requestAnimationFrame(r));
 
 describe('DataTable sorting', () => {
 	const run = (data: Item[], column: Partial<DataTableColumn<Item>>) => {
