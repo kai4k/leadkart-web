@@ -199,10 +199,13 @@ test("the rep's name rides with the bike: the same offset to it while the bike d
 			};
 		}, SCENE);
 	const first = await gap();
-	await page.waitForTimeout(4000);
+	// the bike has driven (it stands at its stop at the start): until it has, not for a guessed while (a fixed 4 s saw it
+	// move 3 px in Firefox under load, heavy run 2026-12-12)
+	await expect
+		.poll(async () => Math.abs((await gap()).bikeX - first.bikeX), { timeout: 15_000 })
+		.toBeGreaterThan(5);
 	const later = await gap();
-	// the bike has driven (it stands at its stop at the start), and the name is where it was to the bike
-	expect(Math.abs(later.bikeX - first.bikeX)).toBeGreaterThan(5);
+	// and the name is where it was to the bike
 	expect(Math.abs(later.x - first.x)).toBeLessThan(3);
 	expect(Math.abs(later.y - first.y)).toBeLessThan(3);
 });
