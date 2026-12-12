@@ -506,6 +506,21 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		expect(scrollBy).toHaveBeenCalledTimes(1);
 	});
 
+	// heavy run 2026-12-12: Firefox's range runs a fraction past scrollWidth's whole pixels (909 - 765 = 144, the end at
+	// 144.6); stopped at 144, the last app stayed 0.6 px under the edge
+	it('a reveal past the end of the range is stopped by the browser, at its own edge', async () => {
+		await render({ current: 'home' });
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		placeAt(items().at(-1)!, 820, 100);
+		lay(900, 600, 0);
+		// (a keyboard focus)
+		vi.spyOn(HTMLAnchorElement.prototype, 'matches').mockReturnValue(true);
+		items().at(-1)!.focus();
+		await new Promise((done) => requestAnimationFrame(done));
+		expect(lefts(scrollBy)).toEqual([320]);
+	});
+
 	// heavy run 2026-12-12 (dock.spec "arrow keys, Home and End", 7 of 96 under load): End set the list off towards the
 	// end, Home landed before it had moved, and its reveal, seeing the first app in view, let the list run on to the end
 	it('a key reveal judges where the list is heading: Home before End has moved brings the list back', async () => {

@@ -120,9 +120,11 @@ export function createOverflowScroll(options: OverflowScrollOptions = {}): Overf
 		const room =
 			axis === 'x' ? list.scrollWidth - list.clientWidth : list.scrollHeight - list.clientHeight;
 		const least = axis === 'x' && sign(list) < 0 ? -room : 0;
-		const to = Math.min(Math.max(now + ahead + move, least), least + room);
+		// (past an end, the browser stops the row at its own edge: its range may run a fraction past the whole pixels
+		// scrollWidth gives, Firefox's does; the aim, where the row is judged, stops at the range they give)
+		const to = now + ahead + move;
 		const how = behavior(motion);
-		aim = how === 'smooth' ? to : null;
+		aim = how === 'smooth' ? Math.min(Math.max(to, least), least + room) : null;
 		// from where the row is now: a smooth scroll under way is replaced, in every engine
 		list.scrollBy(
 			axis === 'x' ? { left: to - now, behavior: how } : { top: to - now, behavior: how }
