@@ -14,6 +14,8 @@ import type { ConsignmentNoteDto } from '../../src/lib/api/generated/openapi-zod
  *
  *   List:    notes in the caller's orders scope; each section of the nav is Go's `?status=`.
  *   Detail:  the note beside the list, its timeline, and ONLY the steps Go's domain allows next, in the pane's footer.
+ *   Saga:    a dispatch answers Dispatching and the open note settles by polling; a refused one shows its reason and
+ *            can be sent again; a stalled one offers Try again with its own docket (X4E-4).
  *   Steps:   dispatch needs a docket; failing needs a reason; each answers the updated note (ADR 0074).
  *   Gate:    without `dispatch.consignment_notes.manage` the steps are not offered.
  *   Links:   the old `/dispatch/{id}` opens the note beside the list of every note.
@@ -131,14 +133,14 @@ test.describe('Dispatch', () => {
 				method: 'POST',
 				path: `${LIST}/${NOTE_ID}/dispatch`,
 				status: 409,
-				body: { error: 'order_not_invoiced' }
+				body: { error: 'dispatch_in_progress' }
 			}
 		]);
 		await page.goto(`/dispatch/all/${NOTE_ID}`);
 		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
 		await page.getByLabel('Docket number').fill('DKT-1');
 		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
-		await expect(page.getByText(/no invoice yet/i)).toBeVisible();
+		await expect(page.getByText(/is being dispatched/i)).toBeVisible();
 	});
 
 	test('a dispatched note offers Delivered as its one main step, In transit beside it', async ({
@@ -178,6 +180,98 @@ test.describe('Dispatch', () => {
 		await page.getByRole('button', { name: 'Mark delivered' }).last().click();
 		await expect(page.getByText('Marked delivered')).toBeVisible();
 		await expect(footer(page)).toHaveCount(0);
+	});
+
+	test('dispatch shows Dispatching, then Dispatched', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
+		const settled = note({
+			status: 'dispatched',
+			docket_number: 'DKT-48213',
+			dispatched_at: '2026-11-26T08:00:00Z'
+		});
+		await registerMocks([
+			{ method: 'GET', path: LIST, status: 200, body: { items: [note()], has_more: false } },
+			// the note as GET returns it: pending on the first read, then what the saga settled it to
+			{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: settled },
+			{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: note(), times: 1 },
+			{
+				method: 'POST',
+				path: `${LIST}/${NOTE_ID}/dispatch`,
+				status: 200,
+				body: note({ status: 'dispatching', docket_number: 'DKT-48213' })
+			}
+		]);
+		await page.goto(`/dispatch/all/${NOTE_ID}`);
+		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
+		await page.getByLabel('Docket number').fill('DKT-48213');
+		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
+		const detail = page.getByTestId('consignment-note-detail');
+		await expect(detail.getByText('Dispatching').first()).toBeVisible();
+		await expect(page.getByTestId('dispatch-progress')).toBeVisible();
+		// no footer step while Go settles it
+		await expect(footer(page)).toHaveCount(0);
+		// the open note is read again until it settles
+		await expect(page.getByTestId('dispatch-progress')).toHaveCount(0, { timeout: 15_000 });
+		await expect(detail.getByText('Dispatched').first()).toBeVisible();
+		await expect(footer(page).getByRole('button', { name: 'Mark delivered' })).toBeVisible();
+	});
+
+	test('a failed dispatch shows its reason and can be dispatched again', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
+		await serve(
+			note({
+				status: 'dispatch_failed',
+				docket_number: 'DKT-1',
+				dispatch_failure: { code: 'order_stock_expired', failed_at: '2026-11-26T08:00:00Z' }
+			})
+		);
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `${LIST}/${NOTE_ID}/dispatch`,
+				status: 200,
+				body: note({ status: 'dispatching', docket_number: 'DKT-2' })
+			}
+		]);
+		await page.goto(`/dispatch/all/${NOTE_ID}`);
+		const detail = page.getByTestId('consignment-note-detail');
+		await expect(detail.getByText('Dispatch failed').first()).toBeVisible();
+		await expect(page.getByTestId('dispatch-failure')).toContainText(/past its expiry date/i);
+		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
+		await page.getByLabel('Docket number').fill('DKT-2');
+		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
+		await expect(detail.getByText('Dispatching').first()).toBeVisible();
+		await expect(page.getByTestId('dispatch-failure')).toHaveCount(0);
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/dispatch') && c.body);
+		expect(JSON.parse(sent!.body)).toEqual({ docket_number: 'DKT-2' });
+	});
+
+	test('a stalled dispatch offers Try again', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
+		await serve(
+			note({
+				status: 'dispatching',
+				docket_number: 'DKT-1',
+				stalled: true,
+				dispatch_requested_at: '2026-11-26T07:00:00Z'
+			})
+		);
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `${LIST}/${NOTE_ID}/dispatch`,
+				status: 200,
+				body: note({ status: 'dispatching', docket_number: 'DKT-1', stalled: false })
+			}
+		]);
+		await page.goto(`/dispatch/all/${NOTE_ID}`);
+		await expect(page.getByTestId('dispatch-progress')).toContainText(/Still working/);
+		await footer(page).getByRole('button', { name: 'Try again' }).click();
+		await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/dispatch') && c.body);
+		// the same press: the docket the note holds, no dialog
+		expect(JSON.parse(sent!.body)).toEqual({ docket_number: 'DKT-1' });
+		await expect(page.getByTestId('dispatch-progress')).not.toContainText(/Still working/);
 	});
 
 	test('without the manage permission the steps are not offered', async ({ page }) => {

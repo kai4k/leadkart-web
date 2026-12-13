@@ -61,7 +61,11 @@ describe('the code table', () => {
 			'invalid_cursor',
 			'invalid_filter',
 			'credit_note_limit_reached',
-			'reminder_not_found'
+			'reminder_not_found',
+			// X4E-4 and X4E-5: a dispatch in flight, a settled document
+			'dispatch_in_progress',
+			'order_dispatch_in_progress',
+			'not_pending'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}

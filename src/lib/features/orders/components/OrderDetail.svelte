@@ -6,6 +6,7 @@
 	 * the last word (a stale screen is a 409 the dialog reads).
 	 */
 	import { resolve } from '$app/paths';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
@@ -399,7 +400,20 @@
 
 		{#snippet orderFooter()}
 			{#if canManage && more.cancel}
-				<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
+				{#if more.cancelBlocked}
+					<span class="flex min-w-0 items-center gap-2">
+						<Button variant="ghost" disabled aria-describedby="cancel-blocked">Cancel order</Button>
+						<span
+							id="cancel-blocked"
+							class="caption text-muted-foreground"
+							data-testid="cancel-blocked"
+						>
+							{codeCopy('order_dispatch_in_progress')}
+						</span>
+					</span>
+				{:else}
+					<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
+				{/if}
 			{/if}
 			{#if next && (next.key === 'token' ? canRecord : canManage)}
 				<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>

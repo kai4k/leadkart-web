@@ -256,6 +256,16 @@ describe('the order journey', () => {
 		]);
 	});
 
+	it('shows an order being dispatched on the Dispatched stone, named Dispatching', () => {
+		const s = orderStones('dispatching');
+		expect(s.map((x) => x.key)).toEqual(orderStones('dispatched').map((x) => x.key));
+		expect(s.find((x) => x.key === 'dispatched')).toMatchObject({
+			label: 'Dispatching',
+			state: 'current'
+		});
+		expect(s.filter((x) => x.state === 'complete')).toHaveLength(5);
+	});
+
 	it('shows a cancelled order with a Cancelled stone in error after the journey', () => {
 		expect(orderStones('cancelled').at(-1)).toMatchObject({ key: 'cancelled', state: 'error' });
 	});
@@ -272,6 +282,7 @@ describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () 
 
 	it('leaves dispatch to the Dispatch app: an invoiced or dispatched order has no action here', () => {
 		expect(nextOrderAction('invoiced')).toBeNull();
+		expect(nextOrderAction('dispatching')).toBeNull();
 		expect(nextOrderAction('dispatched')).toBeNull();
 	});
 
@@ -279,6 +290,15 @@ describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () 
 		expect(orderActions('confirmed').cancel).toBe(true);
 		expect(orderActions('complete').cancel).toBe(false);
 		expect(orderActions('cancelled').cancel).toBe(false);
+	});
+
+	it('keeps Cancel on an order being dispatched, but not available: Go refuses it', () => {
+		expect(orderActions('dispatching')).toMatchObject({
+			cancel: true,
+			cancelBlocked: true,
+			creditNote: true
+		});
+		expect(orderActions('invoiced').cancelBlocked).toBe(false);
 	});
 
 	it('takes the balance and mints credit notes only once there is an invoice', () => {

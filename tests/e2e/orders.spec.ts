@@ -281,6 +281,40 @@ test.describe('Orders: one order', () => {
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Customer withdrew' });
 	});
 
+	test('cancel is disabled while the order is dispatching', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'dispatching', { invoice_id: U(70), consignment_note_id: U(71) })
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 200,
+				body: { credit_notes: [] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/invoice`,
+				status: 200,
+				body: invoice(U(1))
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const detail = page.getByTestId('order-detail');
+		await expect(detail.getByText('Dispatching').first()).toBeVisible();
+		await expect(detail.getByRole('button', { name: 'Cancel order' })).toBeDisabled();
+		await expect(page.getByTestId('cancel-blocked')).toContainText(/being dispatched/i);
+	});
+
 	test('the consignment note is a linked record, and an invoiced order has no step here', async ({
 		page
 	}) => {

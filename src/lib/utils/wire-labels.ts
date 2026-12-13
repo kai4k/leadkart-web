@@ -20,6 +20,7 @@ export const ORDER_STATE_LABEL = {
 	confirmed: 'Confirmed',
 	packed: 'Packed',
 	invoiced: 'Invoiced',
+	dispatching: 'Dispatching',
 	dispatched: 'Dispatched',
 	delivered: 'Delivered',
 	complete: 'Complete',

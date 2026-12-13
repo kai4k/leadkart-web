@@ -445,6 +445,7 @@ const ORDER_STATE_VARIANT: Record<OrderState, BadgeVariant> = {
 	confirmed: 'brand',
 	packed: 'brand',
 	invoiced: 'warning',
+	dispatching: 'info',
 	dispatched: 'warning',
 	delivered: 'success',
 	complete: 'success',
@@ -466,7 +467,16 @@ const JOURNEY: ReadonlyArray<OrderState> = [
 
 /** The stones of the order stepper. A cancelled order shows its journey pending and a Cancelled stone in error. */
 export const orderStones = (state: OrderState): Stone<OrderState>[] =>
-	journeyStones(JOURNEY, state, (s) => ORDER_STATE_LABEL[s], 'cancelled');
+	// an order being dispatched stands on the Dispatched stone, which says so until the saga settles
+	journeyStones(
+		JOURNEY,
+		state === 'dispatching' ? 'dispatched' : state,
+		(s) =>
+			s === 'dispatched' && state === 'dispatching'
+				? ORDER_STATE_LABEL[state]
+				: ORDER_STATE_LABEL[s],
+		'cancelled'
+	);
 
 export type OrderActionKey = 'token' | 'confirm' | 'pack' | 'invoice' | 'complete';
 
@@ -487,17 +497,26 @@ export const nextOrderAction = (state: OrderState) => NEXT[state] ?? null;
 
 export interface OrderActions {
 	cancel: boolean;
+	/** Cancel is shown but cannot be pressed: Go refuses it while the dispatch is in flight (`order_dispatch_in_progress`) */
+	cancelBlocked: boolean;
 	/** the balance can be received (after delivery) */
 	balance: boolean;
 	creditNote: boolean;
 }
 
-const INVOICED_ON: ReadonlyArray<OrderState> = ['invoiced', 'dispatched', 'delivered', 'complete'];
+const INVOICED_ON: ReadonlyArray<OrderState> = [
+	'invoiced',
+	'dispatching',
+	'dispatched',
+	'delivered',
+	'complete'
+];
 
 /** The secondary actions: cancel until the order is finished, the balance once delivered, credit notes once invoiced. */
 export function orderActions(state: OrderState): OrderActions {
 	return {
 		cancel: state !== 'complete' && state !== 'cancelled',
+		cancelBlocked: state === 'dispatching',
 		balance: state === 'delivered',
 		creditNote: INVOICED_ON.includes(state)
 	};

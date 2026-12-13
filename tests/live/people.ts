@@ -101,7 +101,9 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	imports: 'ownership',
 	inbox: 'ownership',
 	completeness: 'ownership',
-	'import-impersonation': 'impersonation'
+	'import-impersonation': 'impersonation',
+	// dispatches an order of the company as the company (an impersonation session)
+	dispatch: 'impersonation'
 };
 
 /** A person the setup enrolled: the password is the one THEY chose at their first sign-in (the setup made it). */

@@ -1,10 +1,13 @@
 /**
  * TanStack Query hooks for dispatch. A transition answers the note as GET returns it (written into the detail), or
- * 204 (the detail is re-read); every list is re-read either way, and an order's own view follows its note.
+ * 204 (the detail is re-read); every list is re-read either way, and an order's own view follows its note. Dispatching
+ * is a saga (X4E-4): the press answers `dispatching`, the open detail is read again until the note settles, and the
+ * settle re-reads what the outcome moved (the order and the stock).
  */
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
+import { settlingDetailOptions, settlingPollDelay } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
@@ -30,13 +33,25 @@ export function consignmentNotesList(
 	});
 }
 
+/**
+ * The note's detail. While Go's saga is dispatching it, the note is read again, less often each time (a note that
+ * settles stops the poll); a read that finds another status re-reads the lists, its order and the stock.
+ */
 export function consignmentNoteQuery(getId: () => string) {
+	const qc = useQueryClient();
 	return createQuery(() => {
 		const id = getId();
 		return {
-			queryKey: dispatchKeys.detail(id),
-			queryFn: ({ signal }: { signal: AbortSignal }) => api.getConsignmentNote(id, signal),
-			enabled: Boolean(id)
+			...settlingDetailOptions<ConsignmentNote>({
+				qc,
+				queryKey: dispatchKeys.detail(id),
+				read: (signal) => api.getConsignmentNote(id, signal),
+				statusOf: (note) => note.status,
+				onSettle: dispatchSettled
+			}),
+			enabled: Boolean(id),
+			refetchInterval: (query: { state: { data?: ConsignmentNote; dataUpdateCount: number } }) =>
+				settlingPollDelay(query.state.data?.status === 'dispatching', query.state.dataUpdateCount)
 		};
 	});
 }
@@ -55,8 +70,8 @@ const transitionCache = {
 };
 
 /**
- * Dispatching also deducts the order's stock in the same transaction (ADR 0072): the product lists and what is cached
- * under a product (detail, batches, ledger). The other steps move no stock.
+ * The stock a dispatched order leaves: the product lists and what is cached under a product (detail, batches, ledger).
+ * It moves when the saga settles, not on the press.
  */
 const stockCache = () => [
 	sharedKeys.productLists(),
@@ -64,12 +79,18 @@ const stockCache = () => [
 	sharedKeys.batchLedgers()
 ];
 
+/** A note's status changed under an open detail (the saga settled): re-read the lists, its order and the stock. */
+export function dispatchSettled(qc: QueryClient, note: ConsignmentNote): void {
+	for (const queryKey of [...transitionCache.invalidate(note), ...stockCache()])
+		void qc.invalidateQueries({ queryKey });
+}
+
 export function markDispatchedMutation() {
 	return createResourceMutation({
 		fn: ({ id, docket }: { id: string; docket: string }) => api.markDispatched(id, docket),
 		writes: ({ id }, note) => transitionCache.writes(id, note),
-		invalidate: (_vars, note) => [...transitionCache.invalidate(note), ...stockCache()],
-		successToast: 'Marked dispatched',
+		invalidate: (_vars, note) => transitionCache.invalidate(note),
+		successToast: 'Dispatching…',
 		inlineErrors: true
 	});
 }

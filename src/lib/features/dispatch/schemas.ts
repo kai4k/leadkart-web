@@ -1,6 +1,7 @@
 /**
  * Dispatch (consignment notes) as Go sends them: the generated contract, unchanged. A note is the shipping slot of
- * one packed order; it moves `pending` -> `dispatched` -> `in_transit` -> `delivered`, or ends `failed`.
+ * one packed order; it moves `pending` -> `dispatching` -> `dispatched` -> `in_transit` -> `delivered`, or ends `failed`; a dispatch that
+ * Go's saga refused is `dispatch_failed` and may be pressed again (X4E-4).
  */
 import type { z } from 'zod';
 import { requiredText } from '#lib/api/request-schema.ts';
@@ -18,6 +19,8 @@ export type ConsignmentStatus = ConsignmentNote['status'];
 /** The statuses in the order a note walks them: the list's filter chips and the detail's stepper. */
 export const CONSIGNMENT_STATUSES = [
 	'pending',
+	'dispatching',
+	'dispatch_failed',
 	'dispatched',
 	'in_transit',
 	'delivered',

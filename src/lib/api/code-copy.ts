@@ -153,6 +153,11 @@ const CODES = [
 	'order_stock_expired',
 	'order_stock_not_held',
 	'order_stock_mismatch',
+	// Dispatch is a saga (X4E-4): a note or an order mid-dispatch refuses another step
+	'dispatch_in_progress',
+	'order_dispatch_in_progress',
+	// a retry of a purchase document Inventory has already answered (X4E-5)
+	'not_pending',
 	// Quotation prices come from the product master; discount and write-off approvals (orders/ports/errcodes.go)
 	'product_not_found',
 	'product_unpriced',

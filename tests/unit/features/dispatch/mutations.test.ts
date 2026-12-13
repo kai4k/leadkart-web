@@ -1,6 +1,6 @@
 /**
  * Dispatch transitions (ADR 0074): the note fills its detail (a 204 re-reads it); the lists, the order (Go moves it)
- * and the stock (dispatching deducts it in the same transaction, ADR 0072) are re-read.
+ * are re-read. The stock moves when the saga settles (X4E-4), so only the settle re-reads it.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
@@ -25,6 +25,7 @@ vi.mock('#lib/features/dispatch/api.ts', () => gw);
 vi.mock('#lib/features/dispatch/api', () => gw);
 
 import {
+	dispatchSettled,
 	markDeliveredMutation,
 	markDispatchedMutation,
 	markFailedMutation,
@@ -70,15 +71,22 @@ describe.each([
 		expect(invalidated).not.toContainEqual(['orders']);
 	});
 
-	it(`${_name === 'dispatch' ? 'dispatching re-reads' : 'a step that moves no stock leaves'} the stock`, async () => {
+	it('leaves the stock: it moves when the saga settles, not on the press', async () => {
 		gwFn.mockResolvedValue({ id: 'n1', order_id: 'o1' });
 		await run();
-		const stock = invalidated.filter((k) => k[0] === 'inventory');
-		if (_name === 'dispatch') {
-			expect(stock).toContainEqual(['inventory', 'list']);
-			expect(stock).toContainEqual(['inventory', 'product']);
-			// the reference data (categories, GST rates) did not change
-			expect(stock).not.toContainEqual(['inventory']);
-		} else expect(stock).toEqual([]);
+		expect(invalidated.filter((k) => k[0] === 'inventory')).toEqual([]);
+	});
+});
+
+describe('a note that settles', () => {
+	it('re-reads the lists, its order and the stock', () => {
+		dispatchSettled(h.qc, { id: 'n1', order_id: 'o1' } as never);
+		expect(invalidated).toContainEqual(['dispatch', 'list']);
+		expect(invalidated).toContainEqual(['orders', 'order-list']);
+		expect(invalidated).toContainEqual(['orders', 'order', 'o1']);
+		expect(invalidated).toContainEqual(['inventory', 'list']);
+		expect(invalidated).toContainEqual(['inventory', 'product']);
+		// the reference data (categories, GST rates) did not change
+		expect(invalidated).not.toContainEqual(['inventory']);
 	});
 });

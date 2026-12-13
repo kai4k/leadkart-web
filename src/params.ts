@@ -37,7 +37,15 @@ export const params = defineParams({
 	/** The views of the Stock app (`/inventory/low`): a section of its nav, so the open product keeps its view in the path. */
 	stockview: oneOf(['medicines', 'low', 'expiring', 'held', 'inactive']),
 	/** The views of the Dispatch app (`/dispatch/in-transit`): a section of its nav, so the open note keeps its view in the path. */
-	dispatchview: oneOf(['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed']),
+	dispatchview: oneOf([
+		'all',
+		'pending',
+		'dispatch-failed',
+		'dispatched',
+		'in-transit',
+		'delivered',
+		'failed'
+	]),
 	/** The two boxes of the Approvals app: `/approvals/mine/…` (the caller's own) and `/approvals/queue/…` (to decide). */
 	requestbox: oneOf(['mine', 'queue']),
 	/** The kinds of the Approvals app: permission requests, quotation discounts, write-offs and email changes. */

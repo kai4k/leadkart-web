@@ -26,7 +26,8 @@ import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
-import { handoverPollDelay } from './view-models-handover';
+import { handoverMoving } from './view-models-handover';
+import { settlingDetailOptions, settlingPollDelay } from '#lib/api/settling.ts';
 import type {
 	CreateUserRequest,
 	MarkUserLeftRequest,
@@ -239,14 +240,13 @@ export function reportingHistoryList(getId: () => string): InfiniteList<Reportin
  */
 function userDetailOptions(qc: QueryClient, id: string) {
 	return {
-		queryKey: usersKeys.detail(id),
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			const before = qc.getQueryData<UserDto>(usersKeys.detail(id))?.handover?.status;
-			const member = await api.getUser(id, signal);
-			if (before && member.handover?.status !== before)
-				void qc.invalidateQueries({ queryKey: usersKeys.list() });
-			return member;
-		},
+		...settlingDetailOptions<UserDto>({
+			qc,
+			queryKey: usersKeys.detail(id),
+			read: (signal) => api.getUser(id, signal),
+			statusOf: (member) => member.handover?.status,
+			onSettle: (client) => void client.invalidateQueries({ queryKey: usersKeys.list() })
+		}),
 		enabled: Boolean(id)
 	};
 }
@@ -254,14 +254,17 @@ function userDetailOptions(qc: QueryClient, id: string) {
 /**
  * Single-membership detail — GET /v1/users/{membershipId}. A leaver's work moves from the outbox within seconds
  * (ADR 0077): while their hand-over runs it is asked again, less often each time, and never past a cap or once it
- * has settled or needs attention (`handoverPollDelay`).
+ * has settled or needs attention (`settlingPollDelay`).
  */
 export function userDetailQuery(getId: () => string) {
 	const qc = useQueryClient();
 	return createQuery(() => ({
 		...userDetailOptions(qc, getId()),
 		refetchInterval: (query: { state: { data?: UserDto; dataUpdateCount: number } }) =>
-			handoverPollDelay(query.state.data?.handover?.status, query.state.dataUpdateCount)
+			settlingPollDelay(
+				handoverMoving(query.state.data?.handover?.status),
+				query.state.dataUpdateCount
+			)
 	}));
 }
 
