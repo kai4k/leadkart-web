@@ -9258,7 +9258,7 @@ INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed
 						'purchase_order_overdue',
 						'purchase_bill_due',
 						'email_change',
-						'members_imported',
+						'members_added',
 						'member_signed_in_elsewhere'
 					])
 					.optional()
@@ -24932,9 +24932,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `Canonical slug-lookup per ADR 0052. Returns &#x60;{tenants: [0..1 match]}&#x60;.
 Enumeration-safe per ADR 0044 — callers who lack access to the matched
 tenant see an empty list, indistinguishable from &quot;no such slug.&quot;
-
-Supersedes &#x60;GET /api/v1/tenants/by-slug/{slug}&#x60; (deprecated; grandfathered
-for v0.2 frontend-contract compatibility per ADR 0049).
 
 v0.2 supports &#x60;slug&#x60; only; future filters (&#x60;status&#x60;, &#x60;created_after&#x60;)
 land per Stripe listing-endpoint canon.

@@ -199,7 +199,7 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	purchase_order_overdue: entry(ShoppingBag, 'notifications.category.purchase_order_overdue'),
 	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due'),
 	email_change: entry(Mail, 'notifications.category.email_change'),
-	members_imported: entry(Users, 'notifications.category.members_imported'),
+	members_added: entry(Users, 'notifications.category.members_added'),
 	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere')
 };
 

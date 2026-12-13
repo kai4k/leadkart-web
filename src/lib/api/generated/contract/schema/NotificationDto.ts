@@ -29,7 +29,7 @@ export const NotificationDto = /*#__PURE__*/ z
 			'purchase_order_overdue',
 			'purchase_bill_due',
 			'email_change',
-			'members_imported',
+			'members_added',
 			'member_signed_in_elsewhere'
 		]),
 		title: /*#__PURE__*/ z.string(),

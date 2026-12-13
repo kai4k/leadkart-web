@@ -1016,9 +1016,6 @@ export interface paths {
 		 *     Enumeration-safe per ADR 0044 — callers who lack access to the matched
 		 *     tenant see an empty list, indistinguishable from "no such slug."
 		 *
-		 *     Supersedes `GET /api/v1/tenants/by-slug/{slug}` (deprecated; grandfathered
-		 *     for v0.2 frontend-contract compatibility per ADR 0049).
-		 *
 		 *     v0.2 supports `slug` only; future filters (`status`, `created_after`)
 		 *     land per Stripe listing-endpoint canon.
 		 *
@@ -1195,7 +1192,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1325,7 +1322,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1471,7 +1468,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1613,7 +1610,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1751,7 +1748,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1887,7 +1884,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2023,7 +2020,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2161,7 +2158,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2247,73 +2244,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/tenants/by-slug/{slug}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * [DEPRECATED] Get tenant by slug — use GET /api/v1/tenants?slug=
-		 * @deprecated
-		 * @description **DEPRECATED per ADR 0052.** Use `GET /api/v1/tenants?slug=acme`
-		 *     instead — the canonical Stripe / Auth0 listing-with-filter shape.
-		 *     This path-segment lookup is grandfathered for v0.2 frontend-contract
-		 *     compatibility per ADR 0049; removed in v0.4+ once frontend migrates.
-		 *
-		 *     Returns 404 for both "slug doesn't exist" AND "caller lacks
-		 *     access to this tenant" (response bodies byte-identical). Per
-		 *     ADR 0044 enumeration safety; same canon as GitHub
-		 *     `/orgs/{slug}`, Stripe customer lookup, Auth0 user lookup.
-		 *
-		 *     Requires `identity.tenants.view` (held by a tenant admin through `tenant.admin`, in the
-		 *     caller's own tenant) or `platform.tenants.view`; a caller holding neither is refused with
-		 *     403 `forbidden` before any lookup.
-		 *
-		 *     A platform operator reading a company other than their own enters it, exactly like the
-		 *     `X-Tenant-Id` and `/tenants/{tenantId}/...` doors (ADR 0076 P3, P4; review G4 final M-9): the
-		 *     request needs `X-Tenant-Scope-Reason` (400 `tenant_scope_reason_required` without it) and leaves
-		 *     one `platform.scope.read` row in the access trail. The company's own people, and an operator
-		 *     reading their own company, need no reason.
-		 */
-		get: {
-			parameters: {
-				query?: never;
-				header?: {
-					/** @description Why an operator enters another company (1 to 500 characters). Required only for a platform operator reading a company other than their own. */
-					'X-Tenant-Scope-Reason'?: string;
-				};
-				path: {
-					slug: string;
-				};
-				cookie?: never;
-			};
-			requestBody?: never;
-			responses: {
-				/** @description Tenant */
-				200: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['TenantDto'];
-					};
-				};
-				400: components['responses']['BadRequest'];
-				403: components['responses']['Forbidden'];
-				404: components['responses']['NotFound'];
-				429: components['responses']['TooManyRequests'];
-			};
-		};
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/api/v1/tenants/{tenantId}/audit/events': {
 		parameters: {
 			query?: never;
@@ -2355,7 +2285,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2489,7 +2419,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2643,7 +2573,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2791,7 +2721,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2919,7 +2849,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3035,7 +2965,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3155,7 +3085,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3285,7 +3215,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3406,7 +3336,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3539,7 +3469,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3690,7 +3620,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3834,7 +3764,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3988,7 +3918,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4161,7 +4091,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4354,7 +4284,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4522,7 +4452,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4660,7 +4590,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4803,7 +4733,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4936,7 +4866,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5051,7 +4981,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5208,7 +5138,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5371,7 +5301,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5551,7 +5481,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5692,7 +5622,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5807,7 +5737,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5935,7 +5865,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6078,7 +6008,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6227,7 +6157,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6358,7 +6288,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6514,7 +6444,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6672,7 +6602,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6814,7 +6744,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6955,7 +6885,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8377,7 +8307,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8495,7 +8425,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8624,7 +8554,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8774,7 +8704,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8930,7 +8860,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9080,7 +9010,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9204,7 +9134,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9325,7 +9255,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9467,7 +9397,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9610,7 +9540,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9756,7 +9686,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9915,7 +9845,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10544,7 +10474,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10692,7 +10622,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10813,7 +10743,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10963,7 +10893,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11135,7 +11065,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11293,7 +11223,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11456,7 +11386,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11615,7 +11545,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11736,7 +11666,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11864,7 +11794,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11988,7 +11918,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12100,7 +12030,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12224,7 +12154,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12349,7 +12279,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12469,7 +12399,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12601,7 +12531,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12709,7 +12639,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12823,7 +12753,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12963,7 +12893,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13091,7 +13021,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13279,7 +13209,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13394,7 +13324,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13522,7 +13452,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13642,7 +13572,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13796,7 +13726,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13919,7 +13849,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14062,7 +13992,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14210,7 +14140,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14367,7 +14297,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14506,7 +14436,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14623,7 +14553,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14743,7 +14673,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14859,7 +14789,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14976,7 +14906,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15126,7 +15056,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15276,7 +15206,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15388,7 +15318,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15504,7 +15434,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15616,7 +15546,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15756,7 +15686,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15892,7 +15822,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16002,7 +15932,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16125,7 +16055,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16262,7 +16192,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16399,7 +16329,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16557,7 +16487,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16715,7 +16645,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16833,7 +16763,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16958,7 +16888,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17081,7 +17011,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17225,7 +17155,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17357,7 +17287,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17489,7 +17419,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17641,7 +17571,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17778,7 +17708,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17894,7 +17824,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18026,7 +17956,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18182,7 +18112,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18313,7 +18243,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18443,7 +18373,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18966,7 +18896,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19119,7 +19049,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19279,7 +19209,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19404,7 +19334,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19512,7 +19442,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19627,7 +19557,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19772,7 +19702,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19940,7 +19870,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20073,7 +20003,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20191,7 +20121,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20301,7 +20231,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20420,7 +20350,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20545,7 +20475,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20687,7 +20617,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20828,7 +20758,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20951,7 +20881,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21062,7 +20992,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21175,7 +21105,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21330,7 +21260,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21481,7 +21411,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21664,7 +21594,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21815,7 +21745,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21984,7 +21914,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22096,7 +22026,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22232,7 +22162,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22346,7 +22276,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22479,7 +22409,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22616,7 +22546,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22749,7 +22679,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22888,7 +22818,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23020,7 +22950,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23153,7 +23083,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23286,7 +23216,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23423,7 +23353,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23557,7 +23487,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23706,7 +23636,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23809,7 +23739,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23932,7 +23862,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24094,7 +24024,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24230,7 +24160,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24362,7 +24292,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24469,7 +24399,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24609,7 +24539,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24753,7 +24683,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24873,7 +24803,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24990,7 +24920,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25130,7 +25060,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25259,7 +25189,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25421,7 +25351,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25543,7 +25473,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25735,7 +25665,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25894,7 +25824,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26008,7 +25938,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26126,7 +26056,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26278,7 +26208,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26438,7 +26368,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26584,7 +26514,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26746,7 +26676,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26911,7 +26841,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27039,7 +26969,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27175,7 +27105,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27316,7 +27246,7 @@ export interface paths {
 						| 'purchase_order_overdue'
 						| 'purchase_bill_due'
 						| 'email_change'
-						| 'members_imported'
+						| 'members_added'
 						| 'member_signed_in_elsewhere';
 				};
 				header?: never;
@@ -27617,7 +27547,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27746,7 +27676,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27864,7 +27794,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27978,7 +27908,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28091,7 +28021,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28225,7 +28155,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28338,7 +28268,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28445,7 +28375,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28571,7 +28501,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28703,7 +28633,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28827,7 +28757,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28945,7 +28875,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29054,7 +28984,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29184,7 +29114,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29312,7 +29242,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29442,7 +29372,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29579,7 +29509,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29690,7 +29620,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29860,7 +29790,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30023,7 +29953,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30188,7 +30118,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30368,7 +30298,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30504,7 +30434,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30609,7 +30539,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30723,7 +30653,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30872,7 +30802,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31012,7 +30942,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31139,7 +31069,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31253,7 +31183,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31360,7 +31290,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31486,7 +31416,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31591,7 +31521,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31705,7 +31635,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31854,7 +31784,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31994,7 +31924,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32134,7 +32064,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32274,7 +32204,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32407,7 +32337,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32516,7 +32446,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32634,7 +32564,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32748,7 +32678,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32897,7 +32827,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33046,7 +32976,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33199,7 +33129,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33351,7 +33281,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33476,7 +33406,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33603,7 +33533,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33732,7 +33662,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33870,7 +33800,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33982,7 +33912,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34109,7 +34039,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34237,7 +34167,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34365,7 +34295,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34479,7 +34409,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34606,7 +34536,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34737,7 +34667,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -34880,7 +34810,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35019,7 +34949,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35127,7 +35057,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35248,7 +35178,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35362,7 +35292,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35489,7 +35419,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35615,7 +35545,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35770,7 +35700,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -35909,7 +35839,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36018,7 +35948,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36147,7 +36077,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36265,7 +36195,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36381,7 +36311,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36510,7 +36440,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36651,7 +36581,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36782,7 +36712,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -36905,7 +36835,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -37045,7 +36975,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -37170,7 +37100,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -37311,7 +37241,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -37474,7 +37404,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -42726,7 +42656,7 @@ export interface components {
 				| 'purchase_order_overdue'
 				| 'purchase_bill_due'
 				| 'email_change'
-				| 'members_imported'
+				| 'members_added'
 				| 'member_signed_in_elsewhere';
 			title: string;
 			body?: string;
@@ -44279,7 +44209,7 @@ export interface components {
 		 *     impersonation tokens) and on routes where it cannot apply: all
 		 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 		 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-		 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+		 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 		 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 		 *
 		 *     Writes are read-only under a foreign header by default: a non-read
