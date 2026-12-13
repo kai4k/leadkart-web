@@ -53,7 +53,7 @@ describe('explicit copy for the routes that matter', () => {
 		['PATCH', '/api/v1/imports/inbox/{rowId}', 'Edited an import inbox row'],
 		['POST', '/api/v1/crm/customers/bulk', 'Imported customers'],
 		['POST', '/api/v1/inventory/products/bulk/retry', 'Retried a product import row'],
-		['POST', '/api/v1/auth/change-password', 'Changed own password'],
+		['POST', '/api/v1/auth/change-password', 'Changed their password'],
 		['POST', '/api/v1/notifications/read-all', 'Marked all notifications read'],
 		['POST', '/api/v1/permission-requests/{requestId}/approve', 'Approved a permission request']
 	])('%s %s', (method, route, title) => {

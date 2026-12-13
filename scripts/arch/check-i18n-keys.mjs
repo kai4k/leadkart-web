@@ -62,7 +62,17 @@ export const REGISTRY = [
 					([, m]) =>
 						`audit.request.${m}:${path.replace(/^\/api\/v1/, '').replace(/\{[^}]*\}/g, '{}')}`
 				)
-			)
+			),
+		// a second, independent count: every method line under the API's paths; a path the parse above does not see
+		// (another formatting, a quoted key) would otherwise be silently unchecked
+		verify: (read, expanded) => {
+			const spec = read('src/lib/api/generated/openapi.yaml');
+			const paths = spec.slice(spec.indexOf('\npaths:'), spec.indexOf('\ncomponents:'));
+			const methods = (paths.match(/^ {4}(post|put|patch|delete):/gm) ?? []).length;
+			return methods === expanded.length
+				? null
+				: `registry audit.request.*: extracted ${expanded.length} write operations but the spec's paths have ${methods} method lines (a path is formatted in a way the extraction misses)`;
+		}
 	},
 	{
 		template: 'auth.brand.features.${}',
