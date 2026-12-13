@@ -21,8 +21,8 @@
 		stalled?: boolean;
 		/** the reader may press Try again (the button is theirs to show) */
 		canRetry?: boolean;
-		/** what the wait is for, while it is not yet stalled */
-		waiting: string;
+		/** what the wait is for, while it is not yet stalled (said only while `moving`) */
+		waiting?: string;
 		/** the error of the last send or Try again, when it was refused */
 		error?: unknown;
 		/** said when the error has no words of its own */
@@ -34,7 +34,7 @@
 		moving = false,
 		stalled = false,
 		canRetry = false,
-		waiting,
+		waiting = '',
 		error = null,
 		errorFallback = 'It could not be sent. Try again.'
 	}: Props = $props();

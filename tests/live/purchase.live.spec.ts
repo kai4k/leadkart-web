@@ -164,15 +164,16 @@ test('a receipt and a return settle on Go: Pending, then Received and Issued', a
 				})
 			).body
 		);
-		expect(['pending', 'issued']).toContain(returned.status);
+		// Go answers a goods return Pending: only a short or rate-difference note needs nothing from Inventory
+		expect(returned.status).toBe('pending');
 		const noteId = String(returned.id);
 		await settles(`/api/v1/purchase/debit-notes/${noteId}`, 'issued');
 
 		// and the screens read what Go did
 		await page.goto(`/purchase/receipts/${receiptId}`);
-		await expect(page.getByTestId('goods-receipt-detail')).toContainText('Received');
+		await expect(page.getByTestId('receipt-status')).toHaveText('Received');
 		await page.goto(`/purchase/returns/${noteId}`);
-		await expect(page.getByTestId('debit-note-detail')).toContainText('Issued');
+		await expect(page.getByTestId('debit-note-status')).toHaveText('Issued');
 		expectClean(diag);
 	} finally {
 		// nothing is deleted: the product and the supplier are made inactive, so a rerun starts from the same state

@@ -32,6 +32,7 @@ import {
 	allocateOldestFirst,
 	billLinesFromReceipt,
 	canRetrySettling,
+	creditTone,
 	debitNoteFailure,
 	debitNoteRow,
 	debitNoteStatus,
@@ -776,10 +777,36 @@ describe('the purchase saga (X4E-5): a receipt and a return settle by event', ()
 		});
 	});
 
+	it('says an unknown status as it came, never as a status it knows', () => {
+		expect(receiptStatus('odd')).toEqual({ label: 'odd', variant: 'neutral' });
+		expect(debitNoteStatus('odd')).toEqual({ label: 'odd', variant: 'neutral' });
+	});
+
+	it('words whether the supplier has credited an issued return, once for the list and the detail', () => {
+		expect(creditTone({ supplier_credit_ref: 'CN-1' })).toEqual({
+			label: 'Credited',
+			variant: 'success'
+		});
+		expect(creditTone({ supplier_credit_ref: '' })).toEqual({
+			label: 'Awaiting credit',
+			variant: 'warning'
+		});
+	});
+
 	it('has no failure to show on a receipt or a return that did not fail', () => {
 		expect(receiptFailure(fakeGoodsReceipt({ status: 'pending' }))).toBeNull();
 		expect(receiptFailure(fakeGoodsReceipt({ status: 'received' }))).toBeNull();
 		expect(debitNoteFailure(fakeDebitNote({ status: 'issued' }))).toBeNull();
+	});
+
+	it('a return refused on a batch keeps the batch, so the screen can name its line', () => {
+		const out = debitNoteFailure(
+			fakeDebitNote({
+				status: 'failed',
+				failure: { code: 'not_quarantined', batch_id: U(7), failed_at: AT }
+			})
+		);
+		expect(out?.batchId).toBe(U(7));
 	});
 
 	it.each(['batch_not_found', 'not_quarantined'] as const)(
@@ -788,7 +815,7 @@ describe('the purchase saga (X4E-5): a receipt and a return settle by event', ()
 			const out = debitNoteFailure(
 				fakeDebitNote({ status: 'failed', failure: { code, failed_at: AT } })
 			);
-			expect(out).toEqual({ code, at: AT });
+			expect(out).toEqual({ code, at: AT, batchId: undefined });
 			expect(codeCopy(code), code).toBeTruthy();
 		}
 	);

@@ -439,24 +439,29 @@ export function owingTone(b: { outstanding_paise: number }, daysPastDue?: number
 
 const PENDING: Tone = { label: 'Pending', variant: 'info' };
 const FAILED: Tone = { label: 'Failed', variant: 'danger' };
-/** A goods receipt's saga state: Pending until Inventory takes the stock in, then Received or Failed. */
+type ReceiptStatus = GoodsReceipt['status'];
+type DebitNoteStatus = DebitNote['status'];
+const RECEIPT_STATUS: Readonly<Record<ReceiptStatus, Tone>> = {
+	pending: PENDING,
+	received: { label: 'Received', variant: 'success' },
+	failed: FAILED
+};
+const DEBIT_NOTE_STATUS: Readonly<Record<DebitNoteStatus, Tone>> = {
+	pending: PENDING,
+	issued: { label: 'Issued', variant: 'success' },
+	failed: FAILED
+};
+/** A goods receipt's saga state: Pending until Stock takes the goods in, then Received or Failed. */
 export const receiptStatus = (status: string): Tone =>
-	status === 'pending'
-		? PENDING
-		: status === 'received'
-			? { label: 'Received', variant: 'success' }
-			: status === 'failed'
-				? FAILED
-				: { label: status, variant: 'neutral' };
-/** A debit note's saga state: Pending until Inventory sends the goods back, then Issued or Failed. */
+	RECEIPT_STATUS[status as ReceiptStatus] ?? { label: status, variant: 'neutral' };
+/** A debit note's saga state: Pending until Stock sends the goods back, then Issued or Failed. */
 export const debitNoteStatus = (status: string): Tone =>
-	status === 'pending'
-		? PENDING
-		: status === 'issued'
-			? { label: 'Issued', variant: 'success' }
-			: status === 'failed'
-				? FAILED
-				: { label: status, variant: 'neutral' };
+	DEBIT_NOTE_STATUS[status as DebitNoteStatus] ?? { label: status, variant: 'neutral' };
+/** Whether the supplier has credited an issued return: the list row and the detail say it the same way. */
+export const creditTone = (n: { supplier_credit_ref: string }): Tone =>
+	n.supplier_credit_ref
+		? { label: 'Credited', variant: 'success' }
+		: { label: 'Awaiting credit', variant: 'warning' };
 
 /**
  * A pending document Go says has waited five minutes or more (`stalled`, derived on read) is sent to Inventory again by
@@ -510,12 +515,17 @@ export function receiptFailure(receipt: Pick<GoodsReceipt, 'failure'>): {
 	};
 }
 
-/** Why Inventory did not send a return's goods back (`failure`, only on a failed note), and when. Null otherwise. */
-export function debitNoteFailure(
-	note: Pick<DebitNote, 'failure'>
-): { code: DebitNoteFailureCode; at: string } | null {
+/**
+ * Why Stock did not send a return's goods back (`failure`, only on a failed note): the code, the batch it refused (the
+ * note's line that carries it names the item) and when. Null otherwise.
+ */
+export function debitNoteFailure(note: Pick<DebitNote, 'failure'>): {
+	code: DebitNoteFailureCode;
+	batchId?: string;
+	at: string;
+} | null {
 	const f = note.failure;
-	return f ? { code: f.code, at: f.failed_at } : null;
+	return f ? { code: f.code, batchId: f.batch_id, at: f.failed_at } : null;
 }
 
 export const challanTone = (state: string): Tone =>
@@ -626,12 +636,7 @@ export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({
 	sub: RETURN_REASON_LABEL[n.reason] ?? n.reason,
 	meta: formatDate(n.created_at),
 	amount: formatMoney(n.amount_paise),
-	badge:
-		n.status !== 'issued'
-			? debitNoteStatus(n.status)
-			: n.supplier_credit_ref
-				? { label: 'Credited', variant: 'success' }
-				: { label: 'Awaiting credit', variant: 'warning' }
+	badge: n.status === 'issued' ? creditTone(n) : debitNoteStatus(n.status)
 });
 
 export const supplierRow = (s: SupplierRow): PurchaseRowVm => ({

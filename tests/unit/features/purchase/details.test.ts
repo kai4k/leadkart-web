@@ -62,6 +62,7 @@ import {
 	PurchaseChallanLine,
 	PurchaseChallanReceipt,
 	PurchaseItc04,
+	PurchaseDebitNoteLine,
 	PurchaseLinkedDoc,
 	PurchaseOrderLine,
 	PurchaseReceiptLine
@@ -357,7 +358,9 @@ describe('goods receipt: the saga (X4E-5)', () => {
 		world.data.receipt = pending();
 		hold(P.purchaseBillsManage, P.purchaseReceiptsManage);
 		const root = mountIn(ReceiptDetail, { id: ID });
-		expect(root.textContent).toContain('Pending');
+		expect(root.querySelector('[data-testid="receipt-status"]')?.textContent?.trim()).toBe(
+			'Pending'
+		);
 		expect(root.querySelector('[data-testid="receipt-progress"]')).not.toBeNull();
 		expect(button(root, 'Enter the bill')).toBeUndefined();
 		expect(button(root, 'Try again')).toBeUndefined();
@@ -404,8 +407,24 @@ describe('goods receipt: the saga (X4E-5)', () => {
 		const tray = root.querySelector('[data-testid="receipt-failure"]')!;
 		expect(tray.textContent).toContain('Line 3');
 		expect(tray.textContent).toContain('Maker is required');
+		// the field is what is wrong: the code's own advice about dates would contradict it
+		expect(tray.textContent).not.toMatch(/manufacture date/i);
 		expect(button(root, 'Enter the bill')).toBeUndefined();
 		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('names the line’s item when the receipt holds it, and the code’s words when no field is named', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'failed',
+			billing: 'unbilled',
+			bills: [],
+			lines: [fake(PurchaseReceiptLine, { line_no: 2, description: 'Paracip 500' })],
+			failure: { code: 'batch_expired', line_no: 2, failed_at: '2026-12-13T09:30:00Z' }
+		});
+		const root = mountIn(ReceiptDetail, { id: ID });
+		const tray = root.querySelector('[data-testid="receipt-failure"]')!;
+		expect(tray.textContent).toContain('Line 2 (Paracip 500)');
+		expect(tray.textContent).toMatch(/batch has expired/i);
 	});
 
 	it('a received receipt shows Received beside what is left to bill', () => {
@@ -417,7 +436,10 @@ describe('goods receipt: the saga (X4E-5)', () => {
 		});
 		hold(P.purchaseBillsManage);
 		const root = mountIn(ReceiptDetail, { id: ID });
-		expect(root.textContent).toContain('Received');
+		// the status pill itself: the pane also says "Received on" and "Goods received" while it is pending
+		expect(root.querySelector('[data-testid="receipt-status"]')?.textContent?.trim()).toBe(
+			'Received'
+		);
 		expect(root.textContent).toContain('To bill');
 		expect(button(root, 'Enter the bill')).toBeDefined();
 	});
@@ -513,15 +535,35 @@ describe('return to supplier: the saga (X4E-5)', () => {
 		const root = mountIn(DebitNoteDetail, { id: ID });
 		expect(root.textContent).toContain('Failed');
 		expect(root.querySelector('[data-testid="debit-note-failure"]')).not.toBeNull();
+		expect(root.querySelector('[data-testid="debit-note-status"]')?.textContent?.trim()).toBe(
+			'Failed'
+		);
 		expect(button(root, "Record supplier's credit note")).toBeUndefined();
 		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a failed return names the line whose batch Inventory refused', () => {
+		const BATCH = '00000000-0000-4000-8000-0000000000b9';
+		world.data.debitNote = note({
+			status: 'failed',
+			lines: [
+				fake(PurchaseDebitNoteLine, { line_no: 1, description: 'Paracip 500', batch_id: BATCH })
+			],
+			failure: { code: 'batch_not_found', batch_id: BATCH, failed_at: '2026-12-13T09:30:00Z' }
+		});
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.querySelector('[data-testid="debit-note-failure"]')?.textContent).toContain(
+			'Paracip 500'
+		);
 	});
 
 	it('an issued return shows Issued beside whether the supplier has credited it', () => {
 		world.data.debitNote = note({ status: 'issued' });
 		hold(P.purchaseBillsManage);
 		const root = mountIn(DebitNoteDetail, { id: ID });
-		expect(root.textContent).toContain('Issued');
+		expect(root.querySelector('[data-testid="debit-note-status"]')?.textContent?.trim()).toBe(
+			'Issued'
+		);
 		expect(root.textContent).toContain('Awaiting credit');
 		expect(button(root, "Record supplier's credit note")).toBeDefined();
 	});

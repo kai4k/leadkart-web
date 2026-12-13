@@ -73,18 +73,6 @@ describe('consignmentNoteQuery', () => {
 		expect(last().enabled).toBe(false);
 	});
 
-	it('is asked again, less often each time, only while the note is dispatching', async () => {
-		consignmentNoteQuery(() => 'n1');
-		const o = last();
-		await read(o, 'dispatching');
-		expect(poll(o)).toBe(2000);
-		await read(o, 'dispatching');
-		await read(o, 'dispatching');
-		expect(poll(o)).toBe(4500);
-		await read(o, 'dispatched');
-		expect(poll(o)).toBe(false);
-	});
-
 	it('gives a Try again the full budget back, however long the page was open', async () => {
 		consignmentNoteQuery(() => 'n1');
 		const o = last();

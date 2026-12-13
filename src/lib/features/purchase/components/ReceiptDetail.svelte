@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * One goods receipt: what came in, batch by batch (with its dates and MRP), what was rejected, what has been billed,
-	 * and the bills entered against it. A receipt is a saga (X4E-5): it reads Pending until Inventory takes the stock in,
+	 * and the bills entered against it. A receipt is a saga (X4E-5): it reads Pending until Stock takes the goods in,
 	 * then Received (a bill can be entered) or Failed (final: its reason is shown and a new receipt is booked); a stalled one
 	 * offers Try again. It is never edited: a mistake is put right by a stock adjustment or a return.
 	 */
@@ -49,14 +49,17 @@
 		}
 	}
 
-	/** Why Inventory refused it, in a sentence: the line, the code's words, and the printed field when one is named. */
+	/**
+	 * Why Stock refused it, in a sentence: the line (and its item when the receipt holds it), then what is wrong with the
+	 * printed field when one is named (the field is the reason, so the code's own advice is left out), else the code's words.
+	 */
 	function failureText(g: GoodsReceipt): string | null {
 		const f = receiptFailure(g);
 		if (!f) return null;
+		const item = g.lines.find((l) => l.line_no === f.line)?.description;
 		return [
-			f.line ? `Line ${f.line}:` : '',
-			codeCopy(f.code) ?? 'Inventory could not take this in.',
-			f.field ? `${f.field} ${f.problem}.` : '',
+			f.line ? `Line ${f.line}${item ? ` (${item})` : ''}:` : '',
+			f.field ? `${f.field} ${f.problem}.` : (codeCopy(f.code) ?? 'Stock could not take this in.'),
 			`(${formatDateTime(f.at)})`
 		]
 			.filter(Boolean)
@@ -102,7 +105,7 @@
 			{#snippet title()}{g.number} · {g.supplier_name}{/snippet}
 			{#snippet meta()}<p>Goods receipt · {formatDate(g.received_on)}</p>{/snippet}
 			{#snippet badge()}
-				<Badge variant={status.variant}>{status.label}</Badge>
+				<Badge variant={status.variant} data-testid="receipt-status">{status.label}</Badge>
 				{#if g.status === 'received'}<Badge variant={tone.variant}>{tone.label}</Badge>{/if}
 			{/snippet}
 
@@ -112,7 +115,7 @@
 				moving={g.status === 'pending'}
 				stalled={g.stalled}
 				canRetry={retry}
-				waiting="The stock comes in once Inventory confirms it."
+				waiting="The stock comes in once Stock confirms it."
 				error={again.error}
 				errorFallback="The receipt could not be sent again. Try again."
 			/>

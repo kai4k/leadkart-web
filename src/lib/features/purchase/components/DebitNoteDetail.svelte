@@ -2,7 +2,7 @@
 	/**
 	 * One return to a supplier (a debit note): what went back and why, the value, and the supplier's own credit note once
 	 * they send it. Until the supplier credits it, the return is awaiting credit; the payable already fell when it was issued.
-	 * A return is a saga (X4E-5): it reads Pending until Inventory sends the goods back, then Issued or Failed (final: its
+	 * A return is a saga (X4E-5): it reads Pending until Stock sends the goods back, then Issued or Failed (final: its
 	 * reason is shown and the bill is restored); a stalled one offers Try again.
 	 */
 	import { resolve } from '$app/paths';
@@ -27,6 +27,7 @@
 	import { creditNoteFormSchema, type DebitNote } from '../schemas';
 	import {
 		canRetrySettling,
+		creditTone,
 		debitNoteFailure,
 		debitNoteStatus,
 		RETURN_REASON_LABEL
@@ -51,12 +52,18 @@
 		}
 	}
 
-	/** Why Inventory did not send the goods back, in a sentence, and when. */
+	/** Why Stock did not send the goods back, in a sentence: the code's words, the line of the batch it refused, and when. */
 	function failureText(n: DebitNote): string | null {
 		const f = debitNoteFailure(n);
-		return f
-			? `${codeCopy(f.code) ?? 'Inventory could not send these goods back.'} (${formatDateTime(f.at)})`
-			: null;
+		if (!f) return null;
+		const item = n.lines.find((l) => l.batch_id === f.batchId)?.description;
+		return [
+			item ? `${item}:` : '',
+			codeCopy(f.code) ?? 'Stock could not send these goods back.',
+			`(${formatDateTime(f.at)})`
+		]
+			.filter(Boolean)
+			.join(' ');
 	}
 
 	const facts = (n: DebitNote): DescriptionItem[] => [
@@ -84,17 +91,16 @@
 <QueryState {query} noun="return" notFound="This return doesn't exist or you don't have access.">
 	{#snippet children(n)}
 		{@const status = debitNoteStatus(n.status)}
-		{@const credit = mayManage && n.status === 'issued' && !n.supplier_credit_ref}
+		{@const mayCredit = mayManage && n.status === 'issued' && !n.supplier_credit_ref}
 		{@const retry = mayManage && canRetrySettling(n)}
-		<DetailPane testId="debit-note-detail" footer={credit || retry ? noteFooter : undefined}>
+		<DetailPane testId="debit-note-detail" footer={mayCredit || retry ? noteFooter : undefined}>
 			{#snippet title()}{n.number} · {n.supplier_name}{/snippet}
 			{#snippet meta()}<p>Return to supplier · {formatDate(n.created_at)}</p>{/snippet}
 			{#snippet badge()}
-				<Badge variant={status.variant}>{status.label}</Badge>
+				<Badge variant={status.variant} data-testid="debit-note-status">{status.label}</Badge>
 				{#if n.status === 'issued'}
-					<Badge variant={n.supplier_credit_ref ? 'success' : 'warning'}>
-						{n.supplier_credit_ref ? 'Credited' : 'Awaiting credit'}
-					</Badge>
+					{@const credit = creditTone(n)}
+					<Badge variant={credit.variant}>{credit.label}</Badge>
 				{/if}
 			{/snippet}
 
@@ -104,7 +110,7 @@
 				moving={n.status === 'pending'}
 				stalled={n.stalled}
 				canRetry={retry}
-				waiting="The goods go back once Inventory confirms it."
+				waiting="The goods go back once Stock confirms it."
 				error={again.error}
 				errorFallback="The return could not be sent again. Try again."
 			/>

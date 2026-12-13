@@ -727,11 +727,10 @@
 			moving
 			waiting="The stock comes in once Inventory confirms it."
 		/>
-		<SettlingTray testId="sg-stalled" moving stalled canRetry waiting="" />
+		<SettlingTray testId="sg-stalled" moving stalled canRetry />
 		<SettlingTray
 			testId="sg-failed"
 			failure="Line 2: A batch has expired: its stock can't be received, shipped or packed."
-			waiting=""
 		/>
 	</div>
 

@@ -10,7 +10,12 @@
  * never the entry's earlier life, so a page left open for an hour still watches a re-send in
  * full.
  */
-import type { QueryClient, QueryKey } from '@tanstack/svelte-query';
+import {
+	createQuery,
+	useQueryClient,
+	type QueryClient,
+	type QueryKey
+} from '@tanstack/svelte-query';
 
 const POLL_FIRST_MS = 2000;
 const POLL_MAX_MS = 30_000;
@@ -112,4 +117,42 @@ export function settlingRefetch<T>(isMoving: (value: T | undefined) => boolean) 
 		book.moving = moving;
 		return settlingPollDelay(moving, book.reads);
 	};
+}
+
+/**
+ * The detail query of a thing that settles by event (a consignment note, a goods receipt, a return): read by its id
+ * (nothing without one), asked again while `isMoving`, and a read that finds another status calls `onSettle`. The one
+ * place the detail read, its poll budget and its settle are wired together.
+ */
+export function createSettlingQuery<T>({
+	getId,
+	queryKey,
+	read,
+	statusOf,
+	isMoving,
+	onSettle
+}: {
+	getId: () => string;
+	queryKey: (id: string) => QueryKey;
+	read: (id: string, signal: AbortSignal) => Promise<T>;
+	statusOf: (value: T) => string | undefined;
+	isMoving: (value: T | undefined) => boolean;
+	onSettle: (qc: QueryClient, fresh: T) => void;
+}) {
+	const qc = useQueryClient();
+	const refetchInterval = settlingRefetch<T>(isMoving);
+	return createQuery(() => {
+		const id = getId();
+		return {
+			...settlingDetailOptions<T>({
+				qc,
+				queryKey: queryKey(id),
+				read: (signal) => read(id, signal),
+				statusOf,
+				onSettle
+			}),
+			enabled: Boolean(id),
+			refetchInterval
+		};
+	});
 }

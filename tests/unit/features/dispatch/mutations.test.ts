@@ -4,6 +4,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
+import { ConflictError } from '#lib/api/errors.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
@@ -88,5 +89,17 @@ describe('a note that settles', () => {
 		expect(invalidated).toContainEqual(['inventory', 'product']);
 		// the reference data (categories, GST rates) did not change
 		expect(invalidated).not.toContainEqual(['inventory']);
+	});
+});
+
+describe('a dispatch answered 409 (dispatch_in_progress, a note that moved meanwhile)', () => {
+	it('re-reads the note, so the screen shows where it is and Try again goes away', async () => {
+		gw.markDispatched.mockRejectedValue(
+			new ConflictError(undefined, undefined, 'dispatch_in_progress')
+		);
+		await (markDispatchedMutation() as unknown as MutationObserver<unknown, Error, never>)
+			.mutate({ id: 'n1', docket: 'D-1' } as never)
+			.catch(() => undefined);
+		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
 	});
 });

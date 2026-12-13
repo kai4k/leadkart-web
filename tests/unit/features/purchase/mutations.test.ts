@@ -5,6 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
+import { ConflictError } from '#lib/api/errors.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
@@ -178,5 +179,27 @@ describe('Try again (X4E-5)', () => {
 		await run(retryDebitNoteMutation, { id: 'd1' });
 		expect(gw.retryDebitNote).toHaveBeenCalledWith('d1');
 		expect(h.qc.getQueryData(['purchase', 'detail', 'debitNote', 'd1'])).toEqual(note);
+	});
+});
+
+describe('Try again answered not_pending (X4E-5)', () => {
+	const settledMeanwhile = () => new ConflictError(undefined, undefined, 'not_pending');
+
+	it.each([
+		['receipt', retryReceiptMutation, gw.retryReceipt, 'g1'],
+		['debitNote', retryDebitNoteMutation, gw.retryDebitNote, 'd1']
+	] as const)(
+		'a %s Inventory already answered is re-read: the screen no longer says Pending',
+		async (kind, make, call, id) => {
+			call.mockRejectedValue(settledMeanwhile());
+			await run(make, { id }).catch(() => undefined);
+			expect(invalidated).toContainEqual(['purchase', 'detail', kind, id]);
+		}
+	);
+
+	it('a retry that worked re-reads nothing on its own account: the answer is written', async () => {
+		gw.retryReceipt.mockResolvedValue({ id: 'g1', status: 'pending', stalled: false });
+		await run(retryReceiptMutation, { id: 'g1' });
+		expect(invalidated).not.toContainEqual(['purchase', 'detail', 'receipt', 'g1']);
 	});
 });

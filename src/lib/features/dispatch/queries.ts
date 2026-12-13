@@ -4,10 +4,10 @@
  * is a saga (X4E-4): the press answers `dispatching`, the open detail is read again until the note settles, and the
  * settle re-reads what the outcome moved (the order and the stock).
  */
-import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
+import type { QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
-import { settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
@@ -33,29 +33,19 @@ export function consignmentNotesList(
 	});
 }
 
-const noteRefetch = settlingRefetch<ConsignmentNote>((note) => note?.status === 'dispatching');
-
 /**
  * The note's detail. While Go's saga is dispatching it, the note is read again, less often each time (a note that
  * settles stops the poll); a read that finds another status re-reads the lists, its order and the stock.
  */
-export function consignmentNoteQuery(getId: () => string) {
-	const qc = useQueryClient();
-	return createQuery(() => {
-		const id = getId();
-		return {
-			...settlingDetailOptions<ConsignmentNote>({
-				qc,
-				queryKey: dispatchKeys.detail(id),
-				read: (signal) => api.getConsignmentNote(id, signal),
-				statusOf: (note) => note.status,
-				onSettle: dispatchSettled
-			}),
-			enabled: Boolean(id),
-			refetchInterval: noteRefetch
-		};
+export const consignmentNoteQuery = (getId: () => string) =>
+	createSettlingQuery<ConsignmentNote>({
+		getId,
+		queryKey: dispatchKeys.detail,
+		read: api.getConsignmentNote,
+		statusOf: (note) => note.status,
+		isMoving: (note) => note?.status === 'dispatching',
+		onSettle: dispatchSettled
 	});
-}
 
 /**
  * What every transition changes: the note's detail (the answer, or a re-read after a 204), the lists, and its order
@@ -92,6 +82,8 @@ export function markDispatchedMutation() {
 		writes: ({ id }, note) => transitionCache.writes(id, note),
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Dispatching…',
+		// a refusal (409 dispatch_in_progress: the note moved meanwhile) leaves the screen stale until it is read again
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
 		inlineErrors: true
 	});
 }

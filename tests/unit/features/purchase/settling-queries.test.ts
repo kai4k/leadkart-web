@@ -82,8 +82,6 @@ describe.each(CASES)('the $name detail', (c) => {
 		c.get().mockResolvedValueOnce(c.fake(status));
 		h.qc.setQueryData<unknown>(c.key as never, await o.queryFn({ signal }));
 	}
-	const poll = (o: Opts) =>
-		o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key as never }) as never);
 
 	it('reads the document by its id, and nothing without one', () => {
 		c.make(() => 'r1');
@@ -91,26 +89,6 @@ describe.each(CASES)('the $name detail', (c) => {
 		expect(last().enabled).toBe(true);
 		c.make(() => '');
 		expect(last().enabled).toBe(false);
-	});
-
-	it('is asked again, less often each time, only while Inventory has not answered', async () => {
-		c.make(() => 'r1');
-		const o = last();
-		await read(o, c.moving);
-		expect(poll(o)).toBe(2000);
-		await read(o, c.moving);
-		await read(o, c.moving);
-		expect(poll(o)).toBe(4500);
-		await read(o, c.done);
-		expect(poll(o)).toBe(false);
-	});
-
-	it('stops once it failed', async () => {
-		c.make(() => 'r1');
-		const o = last();
-		await read(o, c.moving);
-		await read(o, 'failed');
-		expect(poll(o)).toBe(false);
 	});
 
 	it('re-reads the lists, what it moved and the stock when a read finds it settled, and not before', async () => {

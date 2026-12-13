@@ -6,16 +6,11 @@
  * Goods in and returns are sagas (X4E-5): the press answers Pending, the open detail is read again until Inventory
  * answers, and the settle re-reads the godown with what the outcome moved (the order or the bill, the lists).
  */
-import {
-	createQuery,
-	useQueryClient,
-	type QueryClient,
-	type QueryKey
-} from '@tanstack/svelte-query';
+import { createQuery, type QueryKey } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
-import { settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
@@ -221,39 +216,26 @@ function detail<T>(kind: DocKind, get: (id: string, signal: AbortSignal) => Prom
 		});
 }
 
-/** A detail whose document settles by event (a receipt, a return): it carries `status`, and `stalled` once Inventory is slow. */
-type Settling = { status: string };
-
 /**
- * A saga document's detail: read again, less often each time, while it is `pending` (the poll stops when Inventory
- * answers); a read that finds another status re-reads the lists, what its outcome moved and the godown.
+ * A saga document's detail (a receipt, a return): read again, less often each time, while it is `pending`; a read that
+ * finds another status re-reads the lists, what its outcome moved and the godown.
  */
-function settling<T extends Settling>(
+function settling<T extends { status: string }>(
 	kind: DocKind,
 	get: (id: string, signal: AbortSignal) => Promise<T>
 ) {
-	const refetch = settlingRefetch<T>((doc) => doc?.status === 'pending');
-	const settled = (qc: QueryClient) => {
-		for (const queryKey of [...touches(kind), ...stockSlices()])
-			void qc.invalidateQueries({ queryKey });
-	};
-	return (getId: () => string) => {
-		const qc = useQueryClient();
-		return createQuery(() => {
-			const id = getId();
-			return {
-				...settlingDetailOptions<T>({
-					qc,
-					queryKey: purchaseKeys.detail(kind, id),
-					read: (signal) => get(id, signal),
-					statusOf: (doc) => doc.status,
-					onSettle: settled
-				}),
-				enabled: Boolean(id),
-				refetchInterval: refetch
-			};
+	return (getId: () => string) =>
+		createSettlingQuery<T>({
+			getId,
+			queryKey: (id) => purchaseKeys.detail(kind, id),
+			read: get,
+			statusOf: (doc) => doc.status,
+			isMoving: (doc) => doc?.status === 'pending',
+			onSettle: (qc) => {
+				for (const queryKey of [...touches(kind), ...stockSlices()])
+					void qc.invalidateQueries({ queryKey });
+			}
 		});
-	};
 }
 
 export const supplierQuery = detail('supplier', api.getSupplier);
@@ -419,12 +401,14 @@ function changing<V extends { id: string }>(
 	kind: DocKind,
 	fn: (vars: V) => Promise<unknown>,
 	successToast: string,
-	names = false
+	{ names = false, rereadOnError = false }: { names?: boolean; rereadOnError?: boolean } = {}
 ) {
 	return createResourceMutation({
 		fn,
 		writes: (v: V, doc) => [[purchaseKeys.detail(kind, v.id), doc]],
 		invalidate: () => touches(kind, names),
+		// a send refused because the document moved meanwhile (409 not_pending) leaves the screen stale until it is read
+		invalidateOnError: rereadOnError ? (v: V) => [purchaseKeys.detail(kind, v.id)] : undefined,
 		successToast,
 		inlineErrors: true
 	});
@@ -447,7 +431,7 @@ export const updateSupplierMutation = () =>
 		({ id, body }: { id: string; body: SupplierBody }) => api.updateSupplier(id, body),
 		'Supplier saved',
 		// the name is on every document of the supplier
-		true
+		{ names: true }
 	);
 export const setSupplierActiveMutation = () =>
 	changing(
@@ -506,7 +490,9 @@ export const postReceiptMutation = () =>
 	creating('receipt', api.postReceipt, savedOrPending('Goods in', 'taking stock in'));
 /** Sends a stalled receipt to Inventory again: the answer fills its detail, whose poll then watches it settle. */
 export const retryReceiptMutation = () =>
-	changing('receipt', (v: { id: string }) => api.retryReceipt(v.id), 'Sent again');
+	changing('receipt', (v: { id: string }) => api.retryReceipt(v.id), 'Sent again', {
+		rereadOnError: true
+	});
 export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
 export const acceptVarianceMutation = () =>
 	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
@@ -521,7 +507,9 @@ export const allocatePaymentMutation = () =>
 export const issueDebitNoteMutation = () =>
 	creating('debitNote', api.issueDebitNote, savedOrPending('Return', 'taking stock out'));
 export const retryDebitNoteMutation = () =>
-	changing('debitNote', (v: { id: string }) => api.retryDebitNote(v.id), 'Sent again');
+	changing('debitNote', (v: { id: string }) => api.retryDebitNote(v.id), 'Sent again', {
+		rereadOnError: true
+	});
 export const recordCreditNoteMutation = () =>
 	changing(
 		'debitNote',
