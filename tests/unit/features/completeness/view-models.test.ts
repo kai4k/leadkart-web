@@ -65,6 +65,19 @@ describe('completenessLines', () => {
 	});
 });
 
+// lane OW: an imported customer nobody owns yet misses its owner; it blocks nothing
+it('a customer without an owner is a line of its own, opening the customers that miss one', () => {
+	const [line] = completenessLines(
+		fakeDataCompleteness({
+			...NOTHING,
+			fields: [{ kind: 'customer', field: 'owner', records: 12, blocks: [] }]
+		})
+	);
+	expect(`${line!.text} · ${line!.blocks}`).toBe('12 customers have no owner · blocks nothing');
+	expect(line!.href).toBe('/leads?missing=owner');
+	expect(line!.blocking).toBe(false);
+});
+
 describe('the company and the import inbox', () => {
 	it('the company profile’s gaps open the section that holds the field', () => {
 		const dto = fakeDataCompleteness({

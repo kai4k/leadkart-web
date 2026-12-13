@@ -5,5 +5,7 @@ export const CUSTOMER_WORDS = {
 	phone: { name: 'mobile' },
 	pincode: { name: 'PIN code' },
 	address: { name: 'address', article: 'an' },
-	state_code: { name: 'state' }
+	state_code: { name: 'state' },
+	// lane OW: an imported customer whose Owner mobile or email matched no member yet
+	owner: { name: 'owner', article: 'an' }
 } as const satisfies Record<string, FieldWords>;

@@ -164,6 +164,8 @@ describe('the list query', () => {
 
 	it('the customers an import left without a field (`?missing=`, "Complete your data"); an unknown gap is dropped', () => {
 		expect(leadListParams('all', { missing: 'phone' }, me)).toEqual({ missing: 'phone' });
+		// lane OW: an imported customer nobody owns yet
+		expect(leadListParams('all', { missing: 'owner' }, me)).toEqual({ missing: 'owner' });
 		expect(leadListParams('all', { missing: 'gstin' }, me)).toEqual({});
 	});
 
