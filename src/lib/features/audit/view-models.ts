@@ -52,9 +52,9 @@ const NOUN_KEYS: Readonly<Record<string, string>> = {
 const NO_NOUN_KEY = 'audit.request.nouns.request';
 
 /** A request's subject: an i18n key of a fixed noun, or the route's own words. */
-export type RequestNoun = { key: string } | { text: string };
+type RequestNoun = { key: string } | { text: string };
 
-export interface RequestRow {
+interface RequestRow {
 	/** i18n key of "Updated {noun}". */
 	verbKey: string;
 	noun: RequestNoun;
