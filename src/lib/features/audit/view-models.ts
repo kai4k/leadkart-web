@@ -42,8 +42,46 @@ const ACTION_KEYS: Readonly<Record<string, string>> = {
 	reactivate: 'audit.request.reactivated',
 	approve: 'audit.request.approved',
 	reject: 'audit.request.rejected',
-	cancel: 'audit.request.cancelled'
+	deny: 'audit.request.denied',
+	cancel: 'audit.request.cancelled',
+	complete: 'audit.request.completed',
+	confirm: 'audit.request.confirmed',
+	assign: 'audit.request.assigned',
+	reassign: 'audit.request.reassigned',
+	'bulk-assign': 'audit.request.assigned',
+	'bulk-reassign': 'audit.request.reassigned',
+	transfer: 'audit.request.transferred',
+	grant: 'audit.request.granted',
+	revoke: 'audit.request.revoked',
+	verify: 'audit.request.verified',
+	start: 'audit.request.started',
+	convert: 'audit.request.converted',
+	lose: 'audit.request.lost',
+	revise: 'audit.request.revised',
+	pack: 'audit.request.packed',
+	dispatch: 'audit.request.dispatched',
+	'global-suspend': 'audit.request.globallySuspended',
+	'lift-global-suspension': 'audit.request.suspensionLifted'
 };
+
+/**
+ * A segment that qualifies the noun before it and is never a noun itself ("…/products/bulk"). Under it the verb is its
+ * own, and an action after it ("…/bulk/retry") has its own sentence.
+ */
+const QUALIFIERS: Readonly<
+	Record<string, { verbKey: string; actionKeys: Readonly<Record<string, string>> }>
+> = {
+	bulk: {
+		verbKey: 'audit.request.imported',
+		actionKeys: { retry: 'audit.request.importRetried' }
+	}
+};
+
+/** Words that read as a verb or a qualifier, never as a request's subject: no title may end on one. */
+export const NOUN_STOP_WORDS: readonly string[] = [
+	...Object.keys(QUALIFIERS),
+	...Object.keys(ACTION_KEYS)
+];
 
 /** A static path that means little by its last segment alone: the i18n key of its noun. */
 const NOUN_KEYS: Readonly<Record<string, string>> = {
@@ -89,11 +127,18 @@ function requestRow(payload: Record<string, unknown>, succeeded: boolean): Reque
 	const method = text(payload, 'method')?.toUpperCase();
 	let segments = staticSegments(text(payload, 'route'));
 	let verbKey = (method && VERB_KEYS[method]) || OTHER_VERB_KEY;
-	const last = segments.at(-1);
-	if (segments.length > 1 && last && ACTION_KEYS[last]) {
-		verbKey = ACTION_KEYS[last];
+	const take = (table: Readonly<Record<string, unknown>>): string | undefined => {
+		const last = segments.at(-1);
+		if (segments.length < 2 || !last || !(last in table)) return undefined;
 		segments = segments.slice(0, -1);
-	}
+		return last;
+	};
+	const action = take(ACTION_KEYS);
+	const qualifier = take(QUALIFIERS);
+	const actionKey = action ? ACTION_KEYS[action] : undefined;
+	const q = qualifier ? QUALIFIERS[qualifier] : undefined;
+	if (q) verbKey = (action && q.actionKeys[action]) || actionKey || q.verbKey;
+	else if (actionKey) verbKey = actionKey;
 	const suppressed = payload.suppressed;
 	return {
 		verbKey,

@@ -1080,6 +1080,25 @@
 			"approved": "Approved {noun}",
 			"rejected": "Rejected {noun}",
 			"cancelled": "Cancelled {noun}",
+			"denied": "Denied {noun}",
+			"completed": "Completed {noun}",
+			"confirmed": "Confirmed {noun}",
+			"assigned": "Assigned {noun}",
+			"reassigned": "Reassigned {noun}",
+			"transferred": "Transferred {noun}",
+			"granted": "Granted {noun}",
+			"revoked": "Revoked {noun}",
+			"verified": "Verified {noun}",
+			"started": "Started {noun}",
+			"converted": "Converted {noun}",
+			"lost": "Marked {noun} lost",
+			"revised": "Revised {noun}",
+			"packed": "Packed {noun}",
+			"dispatched": "Dispatched {noun}",
+			"globallySuspended": "Globally suspended {noun}",
+			"suspensionLifted": "Lifted the global suspension of {noun}",
+			"imported": "Imported {noun}",
+			"importRetried": "Retried import of {noun}",
 			"nouns": {
 				"importInbox": "import inbox",
 				"request": "request"
@@ -1095,7 +1114,7 @@
 			"failed": "Did not go through",
 			"refusedEarly": "Turned away before it was processed.",
 			"support": "LeadKart support",
-			"suppressed": "and {n} more like it"
+			"suppressed": "{n} more like it were refused in the same minute."
 		}
 	},
 	"pages": {

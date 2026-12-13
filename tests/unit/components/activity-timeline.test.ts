@@ -198,7 +198,7 @@ describe('ActivityTimeline: request rows (ADR 0087)', () => {
 	it('a refusal before routing says it was turned away, and a summary row counts the rest', () => {
 		render(loaded([refused('r-1', { stage: 'before_routing', suppressed: 7 })]));
 		expect(text()).toContain('Turned away before it was processed.');
-		expect(text()).toContain('and 7 more like it');
+		expect(text()).toContain('7 more like it were refused in the same minute.');
 	});
 
 	it('a request row offers no raw payload (ids and tier flags stay out of the page)', () => {

@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { activityRow } from '#lib/features/audit/view-models.ts';
+import { readFileSync } from 'node:fs';
+import { parse } from 'yaml';
+import en from '../../../../src/lib/i18n/locales/en.json';
+import { activityRow, NOUN_STOP_WORDS } from '#lib/features/audit/view-models.ts';
 import type { ActivityDto } from '#lib/features/audit/schemas.ts';
 import { activityOf } from '../../../support/activity.ts';
 
@@ -66,7 +69,25 @@ describe('request sentence: verb from the method, noun from the route', () => {
 			'audit.request.retried',
 			{ key: 'audit.request.nouns.importInbox' }
 		],
-		['POST', '/api/v1/notifications/inbox', 'audit.request.submitted', { text: 'inbox' }]
+		['POST', '/api/v1/inventory/products/bulk', 'audit.request.imported', { text: 'products' }],
+		[
+			'POST',
+			'/api/v1/inventory/products/bulk/retry',
+			'audit.request.importRetried',
+			{ text: 'products' }
+		],
+		[
+			'POST',
+			'/api/v1/notifications/{notificationId}/dismiss',
+			'audit.request.dismissed',
+			{ text: 'notifications' }
+		],
+		[
+			'POST',
+			'/api/v1/permission-requests/{id}/deny',
+			'audit.request.denied',
+			{ text: 'permission requests' }
+		]
 	])('%s %s', (method, route, verb, noun) => {
 		expect(sentence(request(method, route))).toEqual({ verb, noun });
 	});
@@ -112,5 +133,41 @@ describe('who did it', () => {
 			actorName: undefined,
 			bySupport: false
 		});
+	});
+});
+
+/** The sentence a reader gets: the verb's copy around the noun, from en.json. */
+function titleOf(method: string, route: string): string {
+	const r = activityRow(request(method, route)).request!;
+	const at = (key: string) =>
+		key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], en) as string;
+	const noun = 'key' in r.noun ? at(r.noun.key) : r.noun.text;
+	return at(r.verbKey).replace('{noun}', noun);
+}
+
+describe('every write route Go serves reads as a sentence', () => {
+	const spec = parse(readFileSync('src/lib/api/generated/openapi.yaml', 'utf8')) as {
+		paths: Record<string, Record<string, unknown>>;
+	};
+	const writes = Object.entries(spec.paths).flatMap(([path, ops]) =>
+		['post', 'put', 'patch', 'delete'].filter((m) => m in ops).map((m) => [m.toUpperCase(), path])
+	);
+
+	it('walks the whole spec', () => {
+		expect(writes.length).toBeGreaterThan(150);
+	});
+
+	it('has no empty title, no brace, and never a qualifier or an action as its noun', () => {
+		const bad = writes.flatMap(([method, route]) => {
+			const title = titleOf(method!, route!);
+			const noun = title.split(' ').at(-1)!;
+			const stop =
+				NOUN_STOP_WORDS.includes(noun) ||
+				NOUN_STOP_WORDS.includes(title.split(' ').slice(1).join(' '));
+			return !title.trim() || title.includes('{') || stop
+				? [`${method} ${route} -> "${title}"`]
+				: [];
+		});
+		expect(bad).toEqual([]);
 	});
 });
