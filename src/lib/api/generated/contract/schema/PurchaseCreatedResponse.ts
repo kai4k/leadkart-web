@@ -12,6 +12,7 @@ export const PurchaseCreatedResponse = /*#__PURE__*/ z
 		number: /*#__PURE__*/ z.string().optional(),
 		warnings: /*#__PURE__*/ z
 			.array(/*#__PURE__*/ z.enum(['past_sellable_cutoff', 'cash_over_limit']))
-			.optional()
+			.optional(),
+		status: /*#__PURE__*/ z.enum(['pending', 'received', 'issued']).optional()
 	})
 	.passthrough();

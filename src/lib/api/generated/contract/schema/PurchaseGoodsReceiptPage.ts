@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { PurchaseReceiptFailure } from './PurchaseReceiptFailure';
 
 export const PurchaseGoodsReceiptPage = /*#__PURE__*/ z
 	.object({
@@ -19,7 +20,10 @@ export const PurchaseGoodsReceiptPage = /*#__PURE__*/ z
 					supplier_ref: /*#__PURE__*/ z.string(),
 					received_on: /*#__PURE__*/ z.string(),
 					billing: /*#__PURE__*/ z.enum(['unbilled', 'part_billed', 'billed', 'nothing_to_bill']),
-					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+					status: /*#__PURE__*/ z.enum(['pending', 'received', 'failed']),
+					stalled: /*#__PURE__*/ z.boolean(),
+					failure: /*#__PURE__*/ PurchaseReceiptFailure.optional()
 				})
 				.passthrough()
 		),

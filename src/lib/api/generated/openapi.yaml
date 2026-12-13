@@ -5748,7 +5748,7 @@ paths:
         - name: status
           in: query
           required: false
-          schema: { type: string, enum: [pending, dispatched, in_transit, delivered, failed] }
+          schema: { type: string, enum: [pending, dispatching, dispatch_failed, dispatched, in_transit, delivered, failed] }
           description: "List only (with `order_id`: 400 `invalid_filter`). Any other value is 400 `invalid_status_filter`."
         - { $ref: '#/components/parameters/Cursor' }
         - { $ref: '#/components/parameters/PageSize' }
@@ -5792,7 +5792,7 @@ paths:
   /api/v1/dispatch/consignment-notes/{consignmentNoteId}/dispatch:
     post:
       tags: [dispatch]
-      summary: Mark dispatched (pending → dispatched, captures docket number)
+      summary: Dispatch the note (pending or dispatch_failed → dispatching; the saga then settles it dispatched or dispatch_failed)
       parameters:
         - { $ref: '#/components/parameters/ConsignmentNoteId' }
         - { $ref: '#/components/parameters/XCommandId' }
@@ -5805,7 +5805,7 @@ paths:
       responses:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '200':
-          description: The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it
+          description: "The consignment note as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it: `dispatching`. Dispatch is a saga (design X4E, ADR 0086): this call only asks. Orders locks the order and Inventory ships the hold, each in its own transaction, and the answer settles the note `dispatched`, or `dispatch_failed` with `dispatch_failure.code`. Read the note (or wait for `dispatch.consignment_note_dispatched.v1`) for the outcome. The same docket again while `dispatching` is a 200 that changes nothing, and once `stalled` it sends the same attempt again; after `dispatch_failed` a press starts a new attempt (the docket may change)."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ConsignmentNoteDto' }
@@ -5815,11 +5815,11 @@ paths:
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: "`invalid_status_transition` — the note is not `pending`. A `pending` note is dispatched in ONE transaction over the order, the stock and the note (ADR 0072), or nothing changes: `order_not_invoiced` — the order has no tax invoice (it was never invoiced, or the invoice was refused on expired stock); `order_not_dispatchable` — the order has an invoice but is not `invoiced` (cancelled, or already past dispatch; an invoice is never removed); `order_stock_not_held` — the order holds no stock to ship (goods never leave without a deduction); `order_stock_mismatch` — for some product the stock held for the order is not EQUAL to the quantity the order confirmed, less or more (goods leave only for what was ordered), or the order has no confirmed items (nothing to ship); `order_stock_expired` — a batch the order holds is past its printed expiry month on the company's business day (the goods are still in the warehouse until this call). The note stays `pending` and no stock, order or event changes on each. A note already dispatched with the same docket is a 204 that changes nothing (no second deduction); a note already past `pending` is not judged again. A step that cannot answer is a 500, never a dispatch. The order is `invoiced` while its note is `pending` and `dispatched` after this call; stock falls here, not at the pack."
+          description: "`dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered` or `failed`. The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`)."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
-        '422': { description: "`docket_number_too_long` — over 100 characters; otherwise `invalid_body`; `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000); `missing_field` — the customer has no address (`missing{kind: customer, field: address}`) or, with one, no pincode (`customer` `pincode`): the body names the customer (`missing{kind, record_id, record_name, field, action: dispatch}`), fill it first; the note stays `pending` and nothing changes", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '422': { description: "`docket_number_too_long` — over 100 characters; otherwise `invalid_body`, which is also the answer for another docket on a note already `dispatched` (the docket is fixed once the goods left); `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000); `missing_field` — the customer has no address (`missing{kind: customer, field: address}`) or, with one, no pincode (`customer` `pincode`): the body names the customer (`missing{kind, record_id, record_name, field, action: dispatch}`), fill it first; the note stays as it was and nothing changes", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '500': { $ref: '#/components/responses/InternalServerError' }
 
   /api/v1/dispatch/consignment-notes/{consignmentNoteId}/in-transit:
@@ -5843,7 +5843,7 @@ paths:
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Invalid status transition
+          description: "`dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -5871,7 +5871,7 @@ paths:
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Invalid status transition
+          description: "`dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -5904,7 +5904,7 @@ paths:
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Invalid status transition
+          description: "`dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -7621,7 +7621,7 @@ paths:
         - $ref: '#/components/parameters/Cursor'
         - $ref: '#/components/parameters/PageSize'
         - $ref: '#/components/parameters/XTenantId'
-        - { name: status, in: query, required: false, schema: { type: string, enum: [quotation_draft, quotation_approved, token_paid, confirmed, packed, invoiced, dispatched, delivered, complete, cancelled] } }
+        - { name: status, in: query, required: false, schema: { type: string, enum: [quotation_draft, quotation_approved, token_paid, confirmed, packed, invoiced, dispatching, dispatched, delivered, complete, cancelled] } }
         - { name: customer_lead_id, in: query, required: false, schema: { type: string, format: uuid } }
         - { name: customer, in: query, required: false, schema: { type: string, minLength: 3, maxLength: 100 }, description: "LB-10: orders whose customer's name STARTS with this text; same rules and errors as on the quotation list." }
         - { name: placed_from, in: query, required: false, schema: { type: string, format: date } }
@@ -7850,7 +7850,7 @@ paths:
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409':
-          description: Order already terminal
+          description: "`order_dispatch_in_progress` — a dispatch attempt holds the order (state `dispatching`): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to `invoiced` when Inventory refused). Otherwise the order is already terminal (`invalid_state_transition`)."
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ErrorResponse' }
@@ -9863,11 +9863,18 @@ paths:
       tags: [purchase]
       summary: Post a goods receipt (GRN)
       description: |
-        ONE tenant transaction: the order's received quantities move (the over-receipt guard), each
-        medicine line goes into Inventory (the batch `(product, batch_number)` is found or created;
-        accepted plus free units come in as one inbound movement carrying the GRN number, costed at the
-        landed rate `rate x qty / (qty + free)`), packing material goes into the material ledger. Rejected
-        units never enter stock. Without `purchase_order_id` the caller also needs
+        A saga (design X4E §3). Inventory first judges the medicine lines (a bad MRP, expiry or maker, an
+        unknown or inactive product, a batch that exists with other facts is refused at once, `201` never
+        sent). Then ONE tenant transaction saves the receipt `pending` and moves the order's received
+        quantities (the over-receipt guard); a line that takes units asks Inventory by event, which takes
+        the stock in (the batch `(product, batch_number)` is found or created; accepted plus free units come
+        in as one inbound movement carrying the GRN number, costed at the landed rate
+        `rate x qty / (qty + free)`) and answers: the receipt becomes `received` (its packing material goes
+        into the material ledger and it can be billed) or `failed` with its `failure` (the order's
+        quantities are released; the receipt keeps its number and is never deleted). A receipt whose lines
+        take no units (packing material only, or every unit rejected) is `received` at once and creates no
+        batch. A `pending` receipt is not billable (409 `receipt_not_received`). Rejected units never
+        enter stock. Without `purchase_order_id` the caller also needs
         `purchase.receipts.direct` (403 `direct_receipt_not_allowed`). Both the purchase team and the
         godown hold `purchase.receipts.manage`. Non-fatal `warnings`: `past_sellable_cutoff`.
         A new batch carries the maker printed on it: a `manufacturer`'s receipt stamps the manufacturer
@@ -9884,12 +9891,12 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/PurchaseGoodsReceiptRequest' }
       responses:
-        '201': { description: Receipt posted, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseCreatedResponse' } } } }
+        '201': { description: "Receipt saved (`status` pending, or received when no line takes units)", content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseCreatedResponse' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "`po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `batch_conflict` (another receipt created the same new batch at the same moment: post again), `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`validation_failed` with `errors` keyed by the line (0-based): `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line from a `packing` or `other` supplier), `errors['lines[i].manufacturer_name']` or `errors['lines[i].manufacturing_licence_number'] = [required | too_long | invalid_characters]` (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `missing_field` (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, `missing{kind: supplier, record_id, record_name, field, action: receiving_goods}`; a product line without a GST rate: `missing{kind: product, field: gst_rate, action: purchasing}`), `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -9933,6 +9940,29 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/purchase/goods-receipts/{receiptId}/retry:
+    post:
+      tags: [purchase]
+      summary: Try a pending goods receipt again
+      description: |
+        Sends the receipt's request to Inventory again, as it was and under the same id, and restarts its
+        five-minute clock (Inventory answers a request it already decided from its ledger, so the stock moves
+        once). For a receipt that is `pending` and `stalled`; a receipt that is no longer pending answers 409
+        `not_pending`. Gate `purchase.receipts.manage`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: receiptId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: The receipt as GET returns it, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseGoodsReceipt' } } } }
+        '204': { description: Sent; the caller may not read receipts }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`not_pending` (Inventory already answered)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/purchase/bills:
     post:
       tags: [purchase]
@@ -9958,7 +9988,7 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
-        '409': { description: "`duplicate_bill`, `over_billed`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '409': { description: "`duplicate_bill`, `over_billed`, `receipt_not_received` (a receipt still waiting for Inventory, or failed, is not billable)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
@@ -10222,10 +10252,14 @@ paths:
       tags: [purchase]
       summary: Issue a debit note
       description: |
-        Reasons: `expired` and `damaged` send quarantined units back to the maker through Inventory's
-        `return_to_maker` (every line names `product_id` and `batch_id`; 409 `not_quarantined` when fewer
-        units are set apart); `short` and `rate_difference` have no stock lines. With `bill_id` the value
-        comes off the bill's outstanding amount (409 `exceeds_outstanding`). Gate `purchase.bills.manage`.
+        Reasons: `expired` and `damaged` send quarantined units back to the maker (every line names `batch_id`;
+        `product_id` is optional and checked): a saga (design X4E §4). The note is saved `pending` after a
+        quarantine pre-check (409 `not_quarantined` when fewer units are set apart, 404 `batch_not_found`)
+        and, with `bill_id`, its value comes off the bill's outstanding amount at once (409
+        `exceeds_outstanding`). Inventory then sends the units back by event: the note becomes `issued`, or
+        `failed` with its `failure` (the bill's outstanding amount is restored; the note keeps its number and
+        is never deleted). `short` and `rate_difference` have no stock lines and are `issued` at once. Gate
+        `purchase.bills.manage`.
       parameters:
         - { $ref: '#/components/parameters/XCommandId' }
         - $ref: '#/components/parameters/XTenantId'
@@ -10235,7 +10269,7 @@ paths:
           application/json:
             schema: { $ref: '#/components/schemas/PurchaseDebitNoteRequest' }
       responses:
-        '201': { description: Debit note issued, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseCreatedResponse' } } } }
+        '201': { description: "Debit note saved (`status` pending for a goods return, issued otherwise)", content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseCreatedResponse' } } } }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
@@ -10301,7 +10335,30 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`debit_note_failed` (Inventory refused to send the goods back: a failed note is final)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '422': { description: "`invalid_debit_note`", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '500': { $ref: '#/components/responses/InternalServerError' }
+  /api/v1/purchase/debit-notes/{noteId}/retry:
+    post:
+      tags: [purchase]
+      summary: Try a pending debit note again
+      description: |
+        Sends the note's request to Inventory again, as it was and under the same id, and restarts its
+        five-minute clock (the units go back once). For a note that is `pending` and `stalled`; a note that is
+        no longer pending answers 409 `not_pending`. Gate `purchase.bills.manage`.
+      parameters:
+        - { $ref: '#/components/parameters/XCommandId' }
+        - { name: noteId, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/XTenantId'
+      responses:
+        '200': { description: The debit note as GET returns it, content: { application/json: { schema: { $ref: '#/components/schemas/PurchaseDebitNote' } } } }
+        '204': { description: Sent; the caller may not read debit notes }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/TenantScopeReadOnly' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: "`not_pending` (Inventory already answered)", content: { application/json: { schema: { $ref: '#/components/schemas/ErrorResponse' } } } }
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '500': { $ref: '#/components/responses/InternalServerError' }
   /api/v1/purchase/job-work-challans:
@@ -14165,7 +14222,7 @@ components:
         order_id:                 { type: string, format: uuid }
         order_number_display:     { type: string, example: 'SO-0412', description: 'RW2-2: the order''s human number (one batched read per page); empty when the order is not found' }
         customer_name:            { type: string, description: 'RW2-2: the order''s customer (the lead''s contact name); empty when the lead is gone, as on OrderDto' }
-        status:                   { type: string, enum: [pending, dispatched, in_transit, delivered, failed] }
+        status:                   { type: string, enum: [pending, dispatching, dispatch_failed, dispatched, in_transit, delivered, failed] }
         carrier_name:             { type: string }
         docket_number:            { type: string }
         box_count:                { type: integer, format: int32, minimum: 1 }
@@ -14176,6 +14233,15 @@ components:
         delivered_at:             { type: string, format: date-time }
         failed_at:                { type: string, format: date-time }
         failure_reason:           { type: string }
+        dispatch_requested_at:    { type: string, format: date-time, description: 'When the last dispatch attempt was asked (the saga, design X4E, ADR 0086); absent on a note never asked' }
+        stalled:                  { type: boolean, description: 'True while `dispatching` and no answer came within 5 minutes of `dispatch_requested_at`: the same press of Dispatch (same docket) sends the attempt again. Derived on read; absent when false' }
+        dispatch_failure:
+          type: object
+          description: 'Present only while the note is `dispatch_failed`: why the last attempt was refused; cleared by the next attempt'
+          required: [code, failed_at]
+          properties:
+            code:      { type: string, enum: [order_not_invoiced, order_not_dispatchable, order_stock_not_held, order_stock_mismatch, order_stock_expired], description: 'Orders refuses the first two, Inventory the other three; a closed list' }
+            failed_at: { type: string, format: date-time }
         created_at:               { type: string, format: date-time }
         created_by_membership_id: { type: string, format: uuid }
 
@@ -14927,7 +14993,7 @@ components:
         customer_lead_id:      { type: string, format: uuid }
         customer_name:         { type: string, description: 'LB-7: the lead''s contact name; empty when the lead is gone' }
         customer_phone_e164:   { type: string }
-        state: { type: string, enum: [quotation_draft, quotation_approved, token_paid, confirmed, packed, invoiced, dispatched, delivered, complete, cancelled] }
+        state: { type: string, enum: [quotation_draft, quotation_approved, token_paid, confirmed, packed, invoiced, dispatching, dispatched, delivered, complete, cancelled] }
         items: { type: array, items: { $ref: '#/components/schemas/OrderLineItemDto' } }
         subtotal_paise:      { type: integer, format: int64 }
         tax_paise:           { type: integer, format: int64 }
@@ -15743,6 +15809,27 @@ components:
         warnings:
           type: array
           items: { type: string, enum: [past_sellable_cutoff, cash_over_limit] }
+        status: { type: string, enum: [pending, received, issued], description: "A goods receipt or a debit note that returns goods is saved `pending` until Inventory answers; a receipt whose lines take no units (packing material only, or every unit rejected) and a short or rate_difference note are `received` / `issued` at once. Absent for the other documents." }
+
+    PurchaseReceiptFailure:
+      type: object
+      description: Why Inventory refused a goods receipt; nothing of it came in, its order is released.
+      required: [code, failed_at]
+      properties:
+        code: { type: string, enum: [product_not_found, product_inactive, batch_mismatch, batch_expired, invalid_batch] }
+        line_no: { type: integer, minimum: 1, description: The line Inventory refused }
+        field: { type: string, description: "The printed field a maker or date refusal names, e.g. manufacturer_name" }
+        field_code: { type: string, description: "The refusal of that field: required, too_long, invalid_characters" }
+        failed_at: { type: string, format: date-time }
+
+    PurchaseDebitNoteFailure:
+      type: object
+      description: Why Inventory did not send a note's goods back; the bill's outstanding amount is restored.
+      required: [code, failed_at]
+      properties:
+        code: { type: string, enum: [batch_not_found, not_quarantined] }
+        batch_id: { type: string, format: uuid }
+        failed_at: { type: string, format: date-time }
 
     PurchaseLinkedDoc:
       type: object
@@ -15752,6 +15839,7 @@ components:
         id: { type: string, format: uuid }
         number: { type: string }
         label: { type: string }
+        status: { type: string, enum: [pending, received, failed], description: "A goods receipt's saga state; absent on a bill." }
 
     PurchaseSupplierRequest:
       type: object
@@ -16093,7 +16181,7 @@ components:
 
     PurchaseGoodsReceipt:
       type: object
-      required: [id, number, supplier_id, supplier_name, supplier_ref, received_on, billing, lines, bills, version, created_at]
+      required: [id, number, supplier_id, supplier_name, supplier_ref, received_on, billing, lines, bills, version, created_at, status, stalled]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, example: GRN-0007 }
@@ -16108,6 +16196,9 @@ components:
         bills: { type: array, items: { $ref: '#/components/schemas/PurchaseLinkedDoc' } }
         version: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }
+        status: { type: string, enum: [pending, received, failed], description: "pending = Inventory has not answered; only a received receipt can be billed. A failed receipt is final and keeps its number." }
+        stalled: { type: boolean, description: "A pending receipt that has waited five minutes or more (derived on read): offer Try again" }
+        failure: { $ref: '#/components/schemas/PurchaseReceiptFailure' }
 
     PurchaseGoodsReceiptPage:
       type: object
@@ -16117,7 +16208,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, supplier_id, supplier_name, supplier_ref, received_on, billing, created_at]
+            required: [id, number, supplier_id, supplier_name, supplier_ref, received_on, billing, created_at, status, stalled]
             properties:
               id: { type: string, format: uuid }
               number: { type: string }
@@ -16128,6 +16219,9 @@ components:
               received_on: { type: string, format: date }
               billing: { type: string, enum: [unbilled, part_billed, billed, nothing_to_bill] }
               created_at: { type: string, format: date-time }
+              status: { type: string, enum: [pending, received, failed] }
+              stalled: { type: boolean }
+              failure: { $ref: '#/components/schemas/PurchaseReceiptFailure' }
         has_more: { type: boolean }
         next_cursor: { type: string }
 
@@ -16397,7 +16491,7 @@ components:
 
     PurchaseDebitNote:
       type: object
-      required: [id, number, supplier_id, supplier_name, reason, supplier_credit_ref, lines, amount_paise, created_at]
+      required: [id, number, supplier_id, supplier_name, reason, supplier_credit_ref, lines, amount_paise, created_at, status, stalled]
       properties:
         id: { type: string, format: uuid }
         number: { type: string, example: DN-0002 }
@@ -16414,6 +16508,9 @@ components:
         amount_paise: { type: integer, format: int64, description: 'The value with GST, what comes off the bill' }
         version: { type: integer, format: int64 }
         created_at: { type: string, format: date-time }
+        status: { type: string, enum: [pending, issued, failed], description: "A goods return waits for Inventory (pending): it already lowers its bill; a failed note restores the bill and is final. short and rate_difference notes are issued at once." }
+        stalled: { type: boolean, description: "A pending note that has waited five minutes or more (derived on read): offer Try again" }
+        failure: { $ref: '#/components/schemas/PurchaseDebitNoteFailure' }
 
     PurchaseDebitNotePage:
       type: object
@@ -16423,7 +16520,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, number, supplier_id, supplier_name, reason, supplier_credit_ref, amount_paise, created_at]
+            required: [id, number, supplier_id, supplier_name, reason, supplier_credit_ref, amount_paise, created_at, status, stalled]
             properties:
               id: { type: string, format: uuid }
               number: { type: string }
@@ -16434,6 +16531,9 @@ components:
               supplier_credit_ref: { type: string }
               amount_paise: { type: integer, format: int64 }
               created_at: { type: string, format: date-time }
+              status: { type: string, enum: [pending, issued, failed] }
+              stalled: { type: boolean }
+              failure: { $ref: '#/components/schemas/PurchaseDebitNoteFailure' }
         has_more: { type: boolean }
         next_cursor: { type: string }
 

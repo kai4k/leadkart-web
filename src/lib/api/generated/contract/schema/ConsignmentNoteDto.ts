@@ -13,7 +13,15 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 		order_id: /*#__PURE__*/ z.string().uuid(),
 		order_number_display: /*#__PURE__*/ z.string(),
 		customer_name: /*#__PURE__*/ z.string(),
-		status: /*#__PURE__*/ z.enum(['pending', 'dispatched', 'in_transit', 'delivered', 'failed']),
+		status: /*#__PURE__*/ z.enum([
+			'pending',
+			'dispatching',
+			'dispatch_failed',
+			'dispatched',
+			'in_transit',
+			'delivered',
+			'failed'
+		]),
 		carrier_name: /*#__PURE__*/ z.string(),
 		docket_number: /*#__PURE__*/ z.string().optional(),
 		box_count: /*#__PURE__*/ z.number().int().gte(1),
@@ -24,6 +32,21 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 		delivered_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		failed_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		failure_reason: /*#__PURE__*/ z.string().optional(),
+		dispatch_requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		stalled: /*#__PURE__*/ z.boolean().optional(),
+		dispatch_failure: /*#__PURE__*/ z
+			.object({
+				code: /*#__PURE__*/ z.enum([
+					'order_not_invoiced',
+					'order_not_dispatchable',
+					'order_stock_not_held',
+					'order_stock_mismatch',
+					'order_stock_expired'
+				]),
+				failed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+			})
+			.passthrough()
+			.optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		created_by_membership_id: /*#__PURE__*/ z.string().uuid()
 	})

@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { PurchaseLinkedDoc } from './PurchaseLinkedDoc';
+import { PurchaseReceiptFailure } from './PurchaseReceiptFailure';
 import { PurchaseReceiptLine } from './PurchaseReceiptLine';
 
 export const PurchaseGoodsReceipt = /*#__PURE__*/ z
@@ -22,6 +23,9 @@ export const PurchaseGoodsReceipt = /*#__PURE__*/ z
 		lines: /*#__PURE__*/ z.array(PurchaseReceiptLine),
 		bills: /*#__PURE__*/ z.array(PurchaseLinkedDoc),
 		version: /*#__PURE__*/ z.number().int(),
-		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		status: /*#__PURE__*/ z.enum(['pending', 'received', 'failed']),
+		stalled: /*#__PURE__*/ z.boolean(),
+		failure: /*#__PURE__*/ PurchaseReceiptFailure.optional()
 	})
 	.passthrough();

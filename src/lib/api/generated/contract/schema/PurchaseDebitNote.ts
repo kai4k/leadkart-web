@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { PurchaseDebitNoteFailure } from './PurchaseDebitNoteFailure';
 import { PurchaseDebitNoteLine } from './PurchaseDebitNoteLine';
 
 export const PurchaseDebitNote = /*#__PURE__*/ z
@@ -23,6 +24,9 @@ export const PurchaseDebitNote = /*#__PURE__*/ z
 		igst_paise: /*#__PURE__*/ z.number().int().optional(),
 		amount_paise: /*#__PURE__*/ z.number().int(),
 		version: /*#__PURE__*/ z.number().int().optional(),
-		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		status: /*#__PURE__*/ z.enum(['pending', 'issued', 'failed']),
+		stalled: /*#__PURE__*/ z.boolean(),
+		failure: /*#__PURE__*/ PurchaseDebitNoteFailure.optional()
 	})
 	.passthrough();

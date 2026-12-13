@@ -16688,7 +16688,14 @@ export interface paths {
 				query?: {
 					order_id?: string;
 					/** @description List only (with `order_id`: 400 `invalid_filter`). Any other value is 400 `invalid_status_filter`. */
-					status?: 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'failed';
+					status?:
+						| 'pending'
+						| 'dispatching'
+						| 'dispatch_failed'
+						| 'dispatched'
+						| 'in_transit'
+						| 'delivered'
+						| 'failed';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
@@ -17040,7 +17047,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** Mark dispatched (pending → dispatched, captures docket number) */
+		/** Dispatch the note (pending or dispatch_failed → dispatching; the saga then settles it dispatched or dispatch_failed) */
 		post: {
 			parameters: {
 				query?: never;
@@ -17133,7 +17140,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				/** @description The consignment note as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it: `dispatching`. Dispatch is a saga (design X4E, ADR 0086): this call only asks. Orders locks the order and Inventory ships the hold, each in its own transaction, and the answer settles the note `dispatched`, or `dispatch_failed` with `dispatch_failure.code`. Read the note (or wait for `dispatch.consignment_note_dispatched.v1`) for the outcome. The same docket again while `dispatching` is a 200 that changes nothing, and once `stalled` it sends the same attempt again; after `dispatch_failed` a press starts a new attempt (the docket may change). */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -17147,7 +17154,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_status_transition` — the note is not `pending`. A `pending` note is dispatched in ONE transaction over the order, the stock and the note (ADR 0072), or nothing changes: `order_not_invoiced` — the order has no tax invoice (it was never invoiced, or the invoice was refused on expired stock); `order_not_dispatchable` — the order has an invoice but is not `invoiced` (cancelled, or already past dispatch; an invoice is never removed); `order_stock_not_held` — the order holds no stock to ship (goods never leave without a deduction); `order_stock_mismatch` — for some product the stock held for the order is not EQUAL to the quantity the order confirmed, less or more (goods leave only for what was ordered), or the order has no confirmed items (nothing to ship); `order_stock_expired` — a batch the order holds is past its printed expiry month on the company's business day (the goods are still in the warehouse until this call). The note stays `pending` and no stock, order or event changes on each. A note already dispatched with the same docket is a 204 that changes nothing (no second deduction); a note already past `pending` is not judged again. A step that cannot answer is a 500, never a dispatch. The order is `invoiced` while its note is `pending` and `dispatched` after this call; stock falls here, not at the pack. */
+				/** @description `dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered` or `failed`. The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`). */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -17156,7 +17163,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `docket_number_too_long` — over 100 characters; otherwise `invalid_body`; `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000); `missing_field` — the customer has no address (`missing{kind: customer, field: address}`) or, with one, no pincode (`customer` `pincode`): the body names the customer (`missing{kind, record_id, record_name, field, action: dispatch}`), fill it first; the note stays `pending` and nothing changes */
+				/** @description `docket_number_too_long` — over 100 characters; otherwise `invalid_body`, which is also the answer for another docket on a note already `dispatched` (the docket is fixed once the goods left); `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000); `missing_field` — the customer has no address (`missing{kind: customer, field: address}`) or, with one, no pincode (`customer` `pincode`): the body names the customer (`missing{kind, record_id, record_name, field, action: dispatch}`), fill it first; the note stays as it was and nothing changes */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -17287,7 +17294,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid status transition */
+				/** @description `dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -17419,7 +17426,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid status transition */
+				/** @description `dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -17555,7 +17562,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid status transition */
+				/** @description `dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -23673,6 +23680,7 @@ export interface paths {
 						| 'confirmed'
 						| 'packed'
 						| 'invoiced'
+						| 'dispatching'
 						| 'dispatched'
 						| 'delivered'
 						| 'complete'
@@ -24674,7 +24682,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Order already terminal */
+				/** @description `order_dispatch_in_progress` — a dispatch attempt holds the order (state `dispatching`): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to `invoiced` when Inventory refused). Otherwise the order is already terminal (`invalid_state_transition`). */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -33415,11 +33423,18 @@ export interface paths {
 		put?: never;
 		/**
 		 * Post a goods receipt (GRN)
-		 * @description ONE tenant transaction: the order's received quantities move (the over-receipt guard), each
-		 *     medicine line goes into Inventory (the batch `(product, batch_number)` is found or created;
-		 *     accepted plus free units come in as one inbound movement carrying the GRN number, costed at the
-		 *     landed rate `rate x qty / (qty + free)`), packing material goes into the material ledger. Rejected
-		 *     units never enter stock. Without `purchase_order_id` the caller also needs
+		 * @description A saga (design X4E §3). Inventory first judges the medicine lines (a bad MRP, expiry or maker, an
+		 *     unknown or inactive product, a batch that exists with other facts is refused at once, `201` never
+		 *     sent). Then ONE tenant transaction saves the receipt `pending` and moves the order's received
+		 *     quantities (the over-receipt guard); a line that takes units asks Inventory by event, which takes
+		 *     the stock in (the batch `(product, batch_number)` is found or created; accepted plus free units come
+		 *     in as one inbound movement carrying the GRN number, costed at the landed rate
+		 *     `rate x qty / (qty + free)`) and answers: the receipt becomes `received` (its packing material goes
+		 *     into the material ledger and it can be billed) or `failed` with its `failure` (the order's
+		 *     quantities are released; the receipt keeps its number and is never deleted). A receipt whose lines
+		 *     take no units (packing material only, or every unit rejected) is `received` at once and creates no
+		 *     batch. A `pending` receipt is not billable (409 `receipt_not_received`). Rejected units never
+		 *     enter stock. Without `purchase_order_id` the caller also needs
 		 *     `purchase.receipts.direct` (403 `direct_receipt_not_allowed`). Both the purchase team and the
 		 *     godown hold `purchase.receipts.manage`. Non-fatal `warnings`: `past_sellable_cutoff`.
 		 *     A new batch carries the maker printed on it: a `manufacturer`'s receipt stamps the manufacturer
@@ -33518,7 +33533,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Receipt posted */
+				/** @description Receipt saved (`status` pending, or received when no line takes units) */
 				201: {
 					headers: {
 						[name: string]: unknown;
@@ -33531,7 +33546,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `batch_conflict` (another receipt created the same new batch at the same moment: post again), `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt) */
+				/** @description `po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -33662,6 +33677,149 @@ export interface paths {
 		};
 		put?: never;
 		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/goods-receipts/{receiptId}/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Try a pending goods receipt again
+		 * @description Sends the receipt's request to Inventory again, as it was and under the same id, and restarts its
+		 *     five-minute clock (Inventory answers a request it already decided from its ledger, so the stock moves
+		 *     once). For a receipt that is `pending` and `stalled`; a receipt that is no longer pending answers 409
+		 *     `not_pending`. Gate `purchase.receipts.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					receiptId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The receipt as GET returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseGoodsReceipt'];
+					};
+				};
+				/** @description Sent; the caller may not read receipts */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `not_pending` (Inventory already answered) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		delete?: never;
 		options?: never;
 		head?: never;
@@ -33894,7 +34052,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `duplicate_bill`, `over_billed` */
+				/** @description `duplicate_bill`, `over_billed`, `receipt_not_received` (a receipt still waiting for Inventory, or failed, is not billable) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -35162,10 +35320,14 @@ export interface paths {
 		put?: never;
 		/**
 		 * Issue a debit note
-		 * @description Reasons: `expired` and `damaged` send quarantined units back to the maker through Inventory's
-		 *     `return_to_maker` (every line names `product_id` and `batch_id`; 409 `not_quarantined` when fewer
-		 *     units are set apart); `short` and `rate_difference` have no stock lines. With `bill_id` the value
-		 *     comes off the bill's outstanding amount (409 `exceeds_outstanding`). Gate `purchase.bills.manage`.
+		 * @description Reasons: `expired` and `damaged` send quarantined units back to the maker (every line names `batch_id`;
+		 *     `product_id` is optional and checked): a saga (design X4E §4). The note is saved `pending` after a
+		 *     quarantine pre-check (409 `not_quarantined` when fewer units are set apart, 404 `batch_not_found`)
+		 *     and, with `bill_id`, its value comes off the bill's outstanding amount at once (409
+		 *     `exceeds_outstanding`). Inventory then sends the units back by event: the note becomes `issued`, or
+		 *     `failed` with its `failure` (the bill's outstanding amount is restored; the note keeps its number and
+		 *     is never deleted). `short` and `rate_difference` have no stock lines and are `issued` at once. Gate
+		 *     `purchase.bills.manage`.
 		 */
 		post: {
 			parameters: {
@@ -35257,7 +35419,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Debit note issued */
+				/** @description Debit note saved (`status` pending for a goods return, issued otherwise) */
 				201: {
 					headers: {
 						[name: string]: unknown;
@@ -35532,8 +35694,159 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
+				/** @description `debit_note_failed` (Inventory refused to send the goods back: a failed note is final) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				/** @description `invalid_debit_note` */
 				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/debit-notes/{noteId}/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Try a pending debit note again
+		 * @description Sends the note's request to Inventory again, as it was and under the same id, and restarts its
+		 *     five-minute clock (the units go back once). For a note that is `pending` and `stalled`; a note that is
+		 *     no longer pending answers 409 `not_pending`. Gate `purchase.bills.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					noteId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The debit note as GET returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseDebitNote'];
+					};
+				};
+				/** @description Sent; the caller may not read debit notes */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `not_pending` (Inventory already answered) */
+				409: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -40533,7 +40846,14 @@ export interface components {
 			/** @description RW2-2: the order's customer (the lead's contact name); empty when the lead is gone, as on OrderDto */
 			customer_name: string;
 			/** @enum {string} */
-			status: 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'failed';
+			status:
+				| 'pending'
+				| 'dispatching'
+				| 'dispatch_failed'
+				| 'dispatched'
+				| 'in_transit'
+				| 'delivered'
+				| 'failed';
 			carrier_name: string;
 			docket_number?: string;
 			/** Format: int32 */
@@ -40551,6 +40871,28 @@ export interface components {
 			/** Format: date-time */
 			failed_at?: string;
 			failure_reason?: string;
+			/**
+			 * Format: date-time
+			 * @description When the last dispatch attempt was asked (the saga, design X4E, ADR 0086); absent on a note never asked
+			 */
+			dispatch_requested_at?: string;
+			/** @description True while `dispatching` and no answer came within 5 minutes of `dispatch_requested_at`: the same press of Dispatch (same docket) sends the attempt again. Derived on read; absent when false */
+			stalled?: boolean;
+			/** @description Present only while the note is `dispatch_failed`: why the last attempt was refused; cleared by the next attempt */
+			dispatch_failure?: {
+				/**
+				 * @description Orders refuses the first two, Inventory the other three; a closed list
+				 * @enum {string}
+				 */
+				code:
+					| 'order_not_invoiced'
+					| 'order_not_dispatchable'
+					| 'order_stock_not_held'
+					| 'order_stock_mismatch'
+					| 'order_stock_expired';
+				/** Format: date-time */
+				failed_at: string;
+			};
 			/** Format: date-time */
 			created_at: string;
 			/** Format: uuid */
@@ -41336,6 +41678,7 @@ export interface components {
 				| 'confirmed'
 				| 'packed'
 				| 'invoiced'
+				| 'dispatching'
 				| 'dispatched'
 				| 'delivered'
 				| 'complete'
@@ -42467,6 +42810,38 @@ export interface components {
 			/** @description The document number: PO-0001, GRN-0001, PB-0001, PAY-0001, DN-0001, JW-0001 */
 			number?: string;
 			warnings?: ('past_sellable_cutoff' | 'cash_over_limit')[];
+			/**
+			 * @description A goods receipt or a debit note that returns goods is saved `pending` until Inventory answers; a receipt whose lines take no units (packing material only, or every unit rejected) and a short or rate_difference note are `received` / `issued` at once. Absent for the other documents.
+			 * @enum {string}
+			 */
+			status?: 'pending' | 'received' | 'issued';
+		};
+		/** @description Why Inventory refused a goods receipt; nothing of it came in, its order is released. */
+		PurchaseReceiptFailure: {
+			/** @enum {string} */
+			code:
+				| 'product_not_found'
+				| 'product_inactive'
+				| 'batch_mismatch'
+				| 'batch_expired'
+				| 'invalid_batch';
+			/** @description The line Inventory refused */
+			line_no?: number;
+			/** @description The printed field a maker or date refusal names, e.g. manufacturer_name */
+			field?: string;
+			/** @description The refusal of that field: required, too_long, invalid_characters */
+			field_code?: string;
+			/** Format: date-time */
+			failed_at: string;
+		};
+		/** @description Why Inventory did not send a note's goods back; the bill's outstanding amount is restored. */
+		PurchaseDebitNoteFailure: {
+			/** @enum {string} */
+			code: 'batch_not_found' | 'not_quarantined';
+			/** Format: uuid */
+			batch_id?: string;
+			/** Format: date-time */
+			failed_at: string;
 		};
 		PurchaseLinkedDoc: {
 			/** @enum {string} */
@@ -42475,6 +42850,11 @@ export interface components {
 			id: string;
 			number: string;
 			label?: string;
+			/**
+			 * @description A goods receipt's saga state; absent on a bill.
+			 * @enum {string}
+			 */
+			status?: 'pending' | 'received' | 'failed';
 		};
 		/** @description All fields are optional on PATCH; on POST `name`, `kind` and (without a GSTIN) `state_code` are required; a `manufacturer` needs both licences and a `supplier` its `drug_licence`. */
 		PurchaseSupplierRequest: {
@@ -42891,6 +43271,14 @@ export interface components {
 			version: number;
 			/** Format: date-time */
 			created_at: string;
+			/**
+			 * @description pending = Inventory has not answered; only a received receipt can be billed. A failed receipt is final and keeps its number.
+			 * @enum {string}
+			 */
+			status: 'pending' | 'received' | 'failed';
+			/** @description A pending receipt that has waited five minutes or more (derived on read): offer Try again */
+			stalled: boolean;
+			failure?: components['schemas']['PurchaseReceiptFailure'];
 		};
 		PurchaseGoodsReceiptPage: {
 			items: {
@@ -42909,6 +43297,10 @@ export interface components {
 				billing: 'unbilled' | 'part_billed' | 'billed' | 'nothing_to_bill';
 				/** Format: date-time */
 				created_at: string;
+				/** @enum {string} */
+				status: 'pending' | 'received' | 'failed';
+				stalled: boolean;
+				failure?: components['schemas']['PurchaseReceiptFailure'];
 			}[];
 			has_more: boolean;
 			next_cursor?: string;
@@ -43256,6 +43648,14 @@ export interface components {
 			version?: number;
 			/** Format: date-time */
 			created_at: string;
+			/**
+			 * @description A goods return waits for Inventory (pending): it already lowers its bill; a failed note restores the bill and is final. short and rate_difference notes are issued at once.
+			 * @enum {string}
+			 */
+			status: 'pending' | 'issued' | 'failed';
+			/** @description A pending note that has waited five minutes or more (derived on read): offer Try again */
+			stalled: boolean;
+			failure?: components['schemas']['PurchaseDebitNoteFailure'];
 		};
 		PurchaseDebitNotePage: {
 			items: {
@@ -43273,6 +43673,10 @@ export interface components {
 				amount_paise: number;
 				/** Format: date-time */
 				created_at: string;
+				/** @enum {string} */
+				status: 'pending' | 'issued' | 'failed';
+				stalled: boolean;
+				failure?: components['schemas']['PurchaseDebitNoteFailure'];
 			}[];
 			has_more: boolean;
 			next_cursor?: string;

@@ -24,6 +24,7 @@ export const OrderDto = /*#__PURE__*/ z
 			'confirmed',
 			'packed',
 			'invoiced',
+			'dispatching',
 			'dispatched',
 			'delivered',
 			'complete',

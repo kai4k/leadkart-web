@@ -348,6 +348,7 @@ import { PurchaseOrder } from './contract/schema/PurchaseOrder';
 import { PurchaseReasonRequest } from './contract/schema/PurchaseReasonRequest';
 import { PurchaseReceiptLineRequest } from './contract/schema/PurchaseReceiptLineRequest';
 import { PurchaseGoodsReceiptRequest } from './contract/schema/PurchaseGoodsReceiptRequest';
+import { PurchaseReceiptFailure } from './contract/schema/PurchaseReceiptFailure';
 import { PurchaseGoodsReceiptPage } from './contract/schema/PurchaseGoodsReceiptPage';
 import { PurchaseReceiptLine } from './contract/schema/PurchaseReceiptLine';
 import { PurchaseGoodsReceipt } from './contract/schema/PurchaseGoodsReceipt';
@@ -367,6 +368,7 @@ import { PurchaseBucket } from './contract/schema/PurchaseBucket';
 import { PurchaseAgeing } from './contract/schema/PurchaseAgeing';
 import { PurchaseDebitNoteLineRequest } from './contract/schema/PurchaseDebitNoteLineRequest';
 import { PurchaseDebitNoteRequest } from './contract/schema/PurchaseDebitNoteRequest';
+import { PurchaseDebitNoteFailure } from './contract/schema/PurchaseDebitNoteFailure';
 import { PurchaseDebitNotePage } from './contract/schema/PurchaseDebitNotePage';
 import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
 import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
@@ -739,6 +741,7 @@ export {
 	PurchaseReasonRequest,
 	PurchaseReceiptLineRequest,
 	PurchaseGoodsReceiptRequest,
+	PurchaseReceiptFailure,
 	PurchaseGoodsReceiptPage,
 	PurchaseReceiptLine,
 	PurchaseGoodsReceipt,
@@ -758,6 +761,7 @@ export {
 	PurchaseAgeing,
 	PurchaseDebitNoteLineRequest,
 	PurchaseDebitNoteRequest,
+	PurchaseDebitNoteFailure,
 	PurchaseDebitNotePage,
 	PurchaseDebitNoteLine,
 	PurchaseDebitNote,
@@ -1131,6 +1135,7 @@ export const schemas = {
 	PurchaseReasonRequest,
 	PurchaseReceiptLineRequest,
 	PurchaseGoodsReceiptRequest,
+	PurchaseReceiptFailure,
 	PurchaseGoodsReceiptPage,
 	PurchaseReceiptLine,
 	PurchaseGoodsReceipt,
@@ -1150,6 +1155,7 @@ export const schemas = {
 	PurchaseAgeing,
 	PurchaseDebitNoteLineRequest,
 	PurchaseDebitNoteRequest,
+	PurchaseDebitNoteFailure,
 	PurchaseDebitNotePage,
 	PurchaseDebitNoteLine,
 	PurchaseDebitNote,
@@ -5894,7 +5900,17 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 			{
 				name: 'status',
 				type: 'Query',
-				schema: z.enum(['pending', 'dispatched', 'in_transit', 'delivered', 'failed']).optional()
+				schema: z
+					.enum([
+						'pending',
+						'dispatching',
+						'dispatch_failed',
+						'dispatched',
+						'in_transit',
+						'delivered',
+						'failed'
+					])
+					.optional()
 			},
 			{
 				name: 'cursor',
@@ -6099,7 +6115,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid status transition`,
+				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; (the dispatch saga is running; wait for its outcome). &#x60;invalid_status_transition&#x60; — any other invalid status transition.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6191,12 +6207,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;invalid_status_transition&#x60; — the note is not &#x60;pending&#x60;. A &#x60;pending&#x60; note is dispatched in ONE transaction over the order, the stock and the note (ADR 0072), or nothing changes: &#x60;order_not_invoiced&#x60; — the order has no tax invoice (it was never invoiced, or the invoice was refused on expired stock); &#x60;order_not_dispatchable&#x60; — the order has an invoice but is not &#x60;invoiced&#x60; (cancelled, or already past dispatch; an invoice is never removed); &#x60;order_stock_not_held&#x60; — the order holds no stock to ship (goods never leave without a deduction); &#x60;order_stock_mismatch&#x60; — for some product the stock held for the order is not EQUAL to the quantity the order confirmed, less or more (goods leave only for what was ordered), or the order has no confirmed items (nothing to ship); &#x60;order_stock_expired&#x60; — a batch the order holds is past its printed expiry month on the company&#x27;s business day (the goods are still in the warehouse until this call). The note stays &#x60;pending&#x60; and no stock, order or event changes on each. A note already dispatched with the same docket is a 204 that changes nothing (no second deduction); a note already past &#x60;pending&#x60; is not judged again. A step that cannot answer is a 500, never a dispatch. The order is &#x60;invoiced&#x60; while its note is &#x60;pending&#x60; and &#x60;dispatched&#x60; after this call; stock falls here, not at the pack.`,
+				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. &#x60;invalid_status_transition&#x60; — the note is &#x60;in_transit&#x60;, &#x60;delivered&#x60; or &#x60;failed&#x60;. The refusals of the order and the goods (&#x60;order_not_invoiced&#x60;, &#x60;order_not_dispatchable&#x60;, &#x60;order_stock_not_held&#x60;, &#x60;order_stock_mismatch&#x60;, &#x60;order_stock_expired&#x60;) are no longer answers of this call: they arrive as &#x60;dispatch_failure.code&#x60; on a &#x60;dispatch_failed&#x60; note, and nothing moved (the order is back in &#x60;invoiced&#x60;).`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;docket_number_too_long&#x60; — over 100 characters; otherwise &#x60;invalid_body&#x60;; &#x60;docket_number_invalid_characters&#x60; — the docket number holds the NUL character (U+0000); &#x60;missing_field&#x60; — the customer has no address (&#x60;missing{kind: customer, field: address}&#x60;) or, with one, no pincode (&#x60;customer&#x60; &#x60;pincode&#x60;): the body names the customer (&#x60;missing{kind, record_id, record_name, field, action: dispatch}&#x60;), fill it first; the note stays &#x60;pending&#x60; and nothing changes`,
+				description: `&#x60;docket_number_too_long&#x60; — over 100 characters; otherwise &#x60;invalid_body&#x60;, which is also the answer for another docket on a note already &#x60;dispatched&#x60; (the docket is fixed once the goods left); &#x60;docket_number_invalid_characters&#x60; — the docket number holds the NUL character (U+0000); &#x60;missing_field&#x60; — the customer has no address (&#x60;missing{kind: customer, field: address}&#x60;) or, with one, no pincode (&#x60;customer&#x60; &#x60;pincode&#x60;): the body names the customer (&#x60;missing{kind, record_id, record_name, field, action: dispatch}&#x60;), fill it first; the note stays as it was and nothing changes`,
 				schema: ErrorResponse
 			},
 			{
@@ -6283,7 +6299,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid status transition`,
+				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; (the dispatch saga is running; wait for its outcome). &#x60;invalid_status_transition&#x60; — any other invalid status transition.`,
 				schema: ErrorResponse
 			},
 			{
@@ -6370,7 +6386,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid status transition`,
+				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; (the dispatch saga is running; wait for its outcome). &#x60;invalid_status_transition&#x60; — any other invalid status transition.`,
 				schema: ErrorResponse
 			},
 			{
@@ -12881,6 +12897,7 @@ A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x
 						'confirmed',
 						'packed',
 						'invoiced',
+						'dispatching',
 						'dispatched',
 						'delivered',
 						'complete',
@@ -13096,7 +13113,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Order already terminal`,
+				description: `&#x60;order_dispatch_in_progress&#x60; — a dispatch attempt holds the order (state &#x60;dispatching&#x60;): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to &#x60;invoiced&#x60; when Inventory refused). Otherwise the order is already terminal (&#x60;invalid_state_transition&#x60;).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17797,7 +17814,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;duplicate_bill&#x60;, &#x60;over_billed&#x60;`,
+				description: `&#x60;duplicate_bill&#x60;, &#x60;over_billed&#x60;, &#x60;receipt_not_received&#x60; (a receipt still waiting for Inventory, or failed, is not billable)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18078,10 +18095,14 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/purchase/debit-notes',
 		alias: 'postApiv1purchasedebitNotes',
-		description: `Reasons: &#x60;expired&#x60; and &#x60;damaged&#x60; send quarantined units back to the maker through Inventory&#x27;s
-&#x60;return_to_maker&#x60; (every line names &#x60;product_id&#x60; and &#x60;batch_id&#x60;; 409 &#x60;not_quarantined&#x60; when fewer
-units are set apart); &#x60;short&#x60; and &#x60;rate_difference&#x60; have no stock lines. With &#x60;bill_id&#x60; the value
-comes off the bill&#x27;s outstanding amount (409 &#x60;exceeds_outstanding&#x60;). Gate &#x60;purchase.bills.manage&#x60;.
+		description: `Reasons: &#x60;expired&#x60; and &#x60;damaged&#x60; send quarantined units back to the maker (every line names &#x60;batch_id&#x60;;
+&#x60;product_id&#x60; is optional and checked): a saga (design X4E §4). The note is saved &#x60;pending&#x60; after a
+quarantine pre-check (409 &#x60;not_quarantined&#x60; when fewer units are set apart, 404 &#x60;batch_not_found&#x60;)
+and, with &#x60;bill_id&#x60;, its value comes off the bill&#x27;s outstanding amount at once (409
+&#x60;exceeds_outstanding&#x60;). Inventory then sends the units back by event: the note becomes &#x60;issued&#x60;, or
+&#x60;failed&#x60; with its &#x60;failure&#x60; (the bill&#x27;s outstanding amount is restored; the note keeps its number and
+is never deleted). &#x60;short&#x60; and &#x60;rate_difference&#x60; have no stock lines and are &#x60;issued&#x60; at once. Gate
+&#x60;purchase.bills.manage&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -18379,6 +18400,11 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 				schema: ErrorResponse
 			},
 			{
+				status: 409,
+				description: `&#x60;debit_note_failed&#x60; (Inventory refused to send the goods back: a failed note is final)`,
+				schema: ErrorResponse
+			},
+			{
 				status: 422,
 				description: `&#x60;invalid_debit_note&#x60;`,
 				schema: ErrorResponse
@@ -18412,13 +18438,106 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/purchase/debit-notes/:noteId/retry',
+		alias: 'postApiv1purchasedebitNotesNoteIdretry',
+		description: `Sends the note&#x27;s request to Inventory again, as it was and under the same id, and restarts its
+five-minute clock (the units go back once). For a note that is &#x60;pending&#x60; and &#x60;stalled&#x60;; a note that is
+no longer pending answers 409 &#x60;not_pending&#x60;. Gate &#x60;purchase.bills.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'noteId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseDebitNote,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;not_pending&#x60; (Inventory already answered)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/purchase/goods-receipts',
 		alias: 'postApiv1purchasegoodsReceipts',
-		description: `ONE tenant transaction: the order&#x27;s received quantities move (the over-receipt guard), each
-medicine line goes into Inventory (the batch &#x60;(product, batch_number)&#x60; is found or created;
-accepted plus free units come in as one inbound movement carrying the GRN number, costed at the
-landed rate &#x60;rate x qty / (qty + free)&#x60;), packing material goes into the material ledger. Rejected
-units never enter stock. Without &#x60;purchase_order_id&#x60; the caller also needs
+		description: `A saga (design X4E §3). Inventory first judges the medicine lines (a bad MRP, expiry or maker, an
+unknown or inactive product, a batch that exists with other facts is refused at once, &#x60;201&#x60; never
+sent). Then ONE tenant transaction saves the receipt &#x60;pending&#x60; and moves the order&#x27;s received
+quantities (the over-receipt guard); a line that takes units asks Inventory by event, which takes
+the stock in (the batch &#x60;(product, batch_number)&#x60; is found or created; accepted plus free units come
+in as one inbound movement carrying the GRN number, costed at the landed rate
+&#x60;rate x qty / (qty + free)&#x60;) and answers: the receipt becomes &#x60;received&#x60; (its packing material goes
+into the material ledger and it can be billed) or &#x60;failed&#x60; with its &#x60;failure&#x60; (the order&#x27;s
+quantities are released; the receipt keeps its number and is never deleted). A receipt whose lines
+take no units (packing material only, or every unit rejected) is &#x60;received&#x60; at once and creates no
+batch. A &#x60;pending&#x60; receipt is not billable (409 &#x60;receipt_not_received&#x60;). Rejected units never
+enter stock. Without &#x60;purchase_order_id&#x60; the caller also needs
 &#x60;purchase.receipts.direct&#x60; (403 &#x60;direct_receipt_not_allowed&#x60;). Both the purchase team and the
 godown hold &#x60;purchase.receipts.manage&#x60;. Non-fatal &#x60;warnings&#x60;: &#x60;past_sellable_cutoff&#x60;.
 A new batch carries the maker printed on it: a &#x60;manufacturer&#x60;&#x27;s receipt stamps the manufacturer
@@ -18475,7 +18594,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;po_not_receivable&#x60;, &#x60;over_receipt&#x60; (accepted units above the order plus the company&#x27;s &#x60;purchase.over_receipt_bps&#x60; allowance, default 0, or free units above the scheme), &#x60;batch_mismatch&#x60; (the batch exists with another expiry or MRP), &#x60;batch_expired&#x60;, &#x60;batch_conflict&#x60; (another receipt created the same new batch at the same moment: post again), &#x60;insufficient_material_stock&#x60;, &#x60;duplicate_receipt&#x60; (this challan&#x27;s line is already booked; &#x60;existing_number&#x60; names the receipt)`,
+				description: `&#x60;po_not_receivable&#x60;, &#x60;over_receipt&#x60; (accepted units above the order plus the company&#x27;s &#x60;purchase.over_receipt_bps&#x60; allowance, default 0, or free units above the scheme), &#x60;batch_mismatch&#x60; (the batch exists with another expiry or MRP), &#x60;batch_expired&#x60;, &#x60;insufficient_material_stock&#x60;, &#x60;duplicate_receipt&#x60; (this challan&#x27;s line is already booked; &#x60;existing_number&#x60; names the receipt)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18642,6 +18761,93 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/goods-receipts/:receiptId/retry',
+		alias: 'postApiv1purchasegoodsReceiptsReceiptIdretry',
+		description: `Sends the receipt&#x27;s request to Inventory again, as it was and under the same id, and restarts its
+five-minute clock (Inventory answers a request it already decided from its ledger, so the stock moves
+once). For a receipt that is &#x60;pending&#x60; and &#x60;stalled&#x60;; a receipt that is no longer pending answers 409
+&#x60;not_pending&#x60;. Gate &#x60;purchase.receipts.manage&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'receiptId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseGoodsReceipt,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;not_pending&#x60; (Inventory already answered)`,
 				schema: ErrorResponse
 			},
 			{
