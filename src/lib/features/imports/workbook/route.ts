@@ -124,6 +124,7 @@ export function mergeLanded(a: LandedRow, b: LandedRow): LandedRow {
 	const reasons = joined(a.reasons, b.reasons);
 	const notes = joined(a.notes, b.notes);
 	const gaps = joined(a.missing_fields, b.missing_fields);
+	const takes = joined(a.takes, b.takes);
 	return {
 		index: worst.index,
 		source_key: worst.source_key,
@@ -131,6 +132,7 @@ export function mergeLanded(a: LandedRow, b: LandedRow): LandedRow {
 		...(id ? { id } : {}),
 		...(reasons ? { reasons } : {}),
 		...(notes ? { notes } : {}),
-		...(gaps ? { missing_fields: gaps } : {})
+		...(gaps ? { missing_fields: gaps } : {}),
+		...(takes ? { takes } : {})
 	};
 }

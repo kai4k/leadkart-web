@@ -9,6 +9,7 @@
  */
 import { sendSheetChunk } from './land.ts';
 import { planKinds } from './plan.ts';
+import { takesOf } from '../requests.ts';
 import { legOf, pendingRoutes, rowFault, withAnswered, type MayImport } from './route.ts';
 import { sheetNames } from '../reasons.ts';
 import { TEMPLATES } from '../templates.ts';
@@ -246,7 +247,8 @@ export function workbookImportKind(
 				sheet,
 				rows.map((row) => withAnswered(row.row, row.answered)),
 				fileName,
-				may
+				may,
+				rows.map((row) => takesOf(row.verdict))
 			).flatMap((chunk) => {
 				const taken = chunk.at.flatMap((at) => rows[at] ?? []);
 				return taken.length === 0 ? [] : [{ rows: taken, leg: chunk.kind, last: chunk.last }];

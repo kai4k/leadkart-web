@@ -5,6 +5,7 @@
  * is a kind that lands row by row (the workbook kinds): a source key and a name.
  */
 import { vi } from 'vitest';
+import { takenValue } from '#lib/features/imports/taken.ts';
 import type {
 	BulkImportBody,
 	ChunkAnswer,
@@ -125,10 +126,12 @@ export interface KeyedRow {
 /**
  * Go's per-row answer: a name starting `bad` is to fix, `gap` lands incomplete (missing `phone`), `old` is already
  * there; a key on an earlier row of the request, or assumed, is `duplicate_in_workbook`. A commit lands every row
- * (to-fix rows are held), never refused.
+ * (to-fix rows are held), never refused. Each `#tag` of a name is a unique value the row takes (as the gateway names it,
+ * with its kind); one an earlier row of the request took, or the request carries as taken, is `clashes_with`.
  */
 export function judgeKeyed(body: BulkImportBody<KeyedRow>): ChunkAnswer {
 	const seen = new Set(body.assume_keys?.suppliers ?? []);
+	const took = new Set(Object.keys(body.taken ?? {}));
 	const results = body.rows.map((row, index): RowAnswer => {
 		const repeat = seen.has(row.source_key);
 		seen.add(row.source_key);
@@ -136,10 +139,18 @@ export function judgeKeyed(body: BulkImportBody<KeyedRow>): ChunkAnswer {
 		if (repeat) return { index, state: 'to_fix', errors: { '': ['duplicate_in_workbook'] } };
 		if (row.name.startsWith('bad'))
 			return { index, state: 'to_fix', errors: { name: ['invalid'] } };
-		if (row.name.startsWith('gap')) return { index, state: 'incomplete', id, missing: ['phone'] };
+		const values = [...row.name.matchAll(/#(\w+)/g)].map(([, tag]) =>
+			takenValue('suppliers', tag!)
+		);
+		if (values.some((value) => took.has(value)))
+			return { index, state: 'to_fix', errors: { gstin: ['clashes_with'] } };
+		values.forEach((value) => took.add(value));
+		const takes = values.length > 0 ? { takes: { key: row.source_key, values } } : {};
+		if (row.name.startsWith('gap'))
+			return { index, state: 'incomplete', id, missing: ['phone'], ...takes };
 		if (row.name.startsWith('old'))
 			return { index, state: 'already_there', id: '00000000-0000-4000-8000-000000000001' };
-		return { index, state: 'created', id };
+		return { index, state: 'created', id, ...takes };
 	});
 	return { refused: false, results };
 }

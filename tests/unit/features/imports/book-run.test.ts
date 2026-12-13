@@ -72,22 +72,40 @@ function sheetOf(
 
 type Call = { key: WorkbookKindKey; body: BulkImportBody<WorkbookRow>; commandId: string };
 
-/** Go: every row created, unless `toFix` names its key; a call `fail` answers rejects with what it gives. */
-function goLanding(opts: { toFix?: string[]; fail?: (call: Call) => Error | undefined } = {}) {
+/**
+ * Go: every row created, unless `toFix` names its key; a call `fail` answers rejects with what it gives. `takes` names the
+ * unique values a row takes: one an earlier row of the request took, or the request carries (`assume_taken`), is to fix.
+ */
+function goLanding(
+	opts: {
+		toFix?: string[];
+		fail?: (call: Call) => Error | undefined;
+		takes?: Record<string, string[]>;
+	} = {}
+) {
 	const calls: Call[] = [];
 	const land = vi.fn<LandChunk>((key, body, commandId) => {
 		const call = { key, body, commandId };
 		calls.push(call);
 		const error = opts.fail?.(call);
 		if (error) return Promise.reject(error);
+		const took = new Set(Object.keys(body.assume_taken ?? {}));
 		return Promise.resolve(
-			body.rows.map((row, index) =>
-				fake(BulkLandedRow, {
+			body.rows.map((row, index) => {
+				const values = opts.takes?.[row.source_key ?? ''] ?? [];
+				const clash = values.some((v) => took.has(v));
+				values.forEach((v) => took.add(v));
+				return fake(BulkLandedRow, {
 					index,
 					source_key: row.source_key ?? '',
-					state: opts.toFix?.includes(row.source_key ?? '') ? 'to_fix' : 'created'
-				})
-			)
+					...(clash
+						? { state: 'to_fix', reasons: [{ code: 'clashes_with', field: 'gstin' }] }
+						: {
+								state: opts.toFix?.includes(row.source_key ?? '') ? 'to_fix' : 'created',
+								...(values.length > 0 ? { takes: values } : {})
+							})
+				});
+			})
 		);
 	});
 	return { land, calls };
@@ -220,6 +238,46 @@ describe('createBookRun', () => {
 			undefined,
 			{ suppliers: ['S3'] }
 		]);
+	});
+
+	// lane DR (BFF 5y), as the CLI's `run/taken.go`: a dry run lands nothing, so a later chunk is told what earlier ones took
+	it('a dry-run chunk whose row takes a value an earlier chunk took goes again carrying it; the commit carries it too', async () => {
+		const { land, calls } = goLanding({ takes: { S1: ['GSTIN-1'], S550: ['GSTIN-1'] } });
+		const run = createBookRun([sheetOf('suppliers', keys(600, 'S'))], 'company.xlsx', land);
+		await run.start();
+		expect(calls.map((c) => [c.body.dry_run, c.body.rows.length, c.body.assume_taken])).toEqual([
+			[true, 500, undefined],
+			[true, 100, undefined],
+			// the same chunk again, under a new command id: its second answer stands
+			[true, 100, { 'GSTIN-1': 'S1' }],
+			[false, 500, undefined],
+			// the commit carries what its rows would take that the earlier commits took
+			[false, 100, { 'GSTIN-1': 'S1' }]
+		]);
+		expect(new Set(calls.map((c) => c.commandId)).size).toBe(5);
+		expect(calls[2]!.body.import_id).toBe(calls[1]!.body.import_id);
+		const [suppliers] = run.sheets;
+		expect(suppliers!.counts).toMatchObject({ created: 599, toFix: 1 });
+		expect(suppliers!.outcomes[549]?.reasons).toEqual([{ code: 'clashes_with', field: 'gstin' }]);
+		expect(run.progress).toEqual({ done: 4, of: 4 });
+	});
+
+	it('a chunk is cut so every value its rows could send back fits beside them: the rest start the next chunk', async () => {
+		const takes = Object.fromEntries(
+			Array.from({ length: 500 }, (_, i) => [`S${i + 1}`, [`G${i}`, `H${i}`]])
+		);
+		const { land, calls } = goLanding({ takes });
+		const run = createBookRun([sheetOf('suppliers', keys(500, 'S'))], 'company.xlsx', land);
+		await run.start();
+		// two values a row: 250 rows carry 500
+		expect(summary(calls)).toEqual([
+			'suppliers:dry:500:last',
+			'suppliers:dry:250',
+			'suppliers:dry:250:last',
+			'suppliers:commit:250',
+			'suppliers:commit:250:last'
+		]);
+		expect(run.sheets[0]!.counts.created).toBe(500);
 	});
 
 	it('a sheet that fails stops the sheets that depend on it, and says why; the others go on', async () => {

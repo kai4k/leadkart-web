@@ -55,7 +55,10 @@ const NOTE_COPY: Record<string, (label: string, original?: string, field?: strin
 	// a customer's owner (lane OW): nobody holds the value yet (Go quotes it masked), or the two name different people
 	no_member: (label, original, field) =>
 		`${[label, original].filter(Boolean).join(' ')} matches no team member yet; adding a member with this ${OWNER_KEY[field ?? ''] ?? 'value'} assigns this customer.`,
-	owner_conflict: () => 'Owner email and Owner mobile name different people; the email was used.'
+	owner_conflict: () => 'Owner email and Owner mobile name different people; the email was used.',
+	// one phone is one customer (lane DR, BFF 5z): the row lands without it, incomplete
+	phone_shared_blanked: () =>
+		'This phone is already on another customer, so it was left empty here.'
 };
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';

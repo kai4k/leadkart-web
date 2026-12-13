@@ -28,6 +28,7 @@ import type { Checker } from './checker.svelte.ts';
 import type { ImportDraft } from './draft.svelte.ts';
 import { pollHeldRows } from './inbox/queries.ts';
 import {
+	commitTaken,
 	joinVerdicts,
 	planCommit,
 	requestBody,
@@ -159,7 +160,9 @@ export function createRunner<Row>(draft: ImportDraft<Row>, checker: Checker): Ru
 				body: requestBody(source, rows, landedIndices(draft.rows), {
 					dryRun: false,
 					last: request.last,
-					leg: request.leg
+					leg: request.leg,
+					// what its rows took on the dry run that the earlier commits took (lane DR)
+					taken: commitTaken(draft.rows, rows)
 				}),
 				commandId: crypto.randomUUID()
 			};

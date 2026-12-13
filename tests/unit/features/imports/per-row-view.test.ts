@@ -156,6 +156,37 @@ describe('Review of a per-row kind', () => {
 		});
 	});
 
+	// lane DR (BFF 5z): a phone another customer keeps lands the row without it, incomplete, never held
+	it('a phone another customer keeps is left empty here, and the row counts with the incomplete ones', () => {
+		const customers = workbookImportKind('customers');
+		const [row] = reviewRows(
+			{
+				kind: customers,
+				table: undefined,
+				rows: [
+					{
+						index: 0,
+						source: [],
+						values: { source_key: 'C2' },
+						row: {},
+						excluded: false,
+						verdict: {
+							state: 'ready',
+							warnings: [],
+							lands: 'incomplete',
+							missing: ['phone'],
+							notes: [{ field: 'phone', code: 'phone_shared_blanked', original: '98765 00001' }]
+						}
+					}
+				]
+			},
+			false
+		);
+		expect(row!.fieldNotes).toEqual({
+			phone: 'This phone is already on another customer, so it was left empty here.'
+		});
+	});
+
 	it('"Ready" keeps every row Go takes; "Needs a fix" the rows to fix', () => {
 		const rows = reviewRows(
 			draftOf([

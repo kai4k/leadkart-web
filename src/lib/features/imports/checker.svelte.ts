@@ -7,10 +7,12 @@
  * `recheck(index)` after an edit sends the kind's recheck set (the row and the rows its verdict depends on) with every
  * row still waiting (one whose local flag cleared). Edits made while a call runs join one queued call, and an answer
  * for values edited since it was sent is dropped: the latest edit wins. A per-row kind's dry run assumes the source keys
- * the rows before it land (`assumedKeys`), so a repeat is to fix before the commit says so.
+ * the rows before it land (`assumedKeys`), so a repeat is to fix before the commit says so; and a chunk whose row takes
+ * a unique value a row before it took goes again carrying it (`dryRunAgain`, lane DR), cut so that what it carries fits,
+ * the rest starting the next chunk: its second answer stands.
  */
 import type { ImportDraft } from './draft.svelte.ts';
-import { assumedKeys, planRequests, requestBody, verdictsOf } from './requests.ts';
+import { assumedKeys, dryRunAgain, planRequests, requestBody, verdictsOf } from './requests.ts';
 import { isLanded, landedIndices, recheckIndices } from './rows.ts';
 import type { DraftRow } from './types.ts';
 
@@ -85,15 +87,38 @@ export function createChecker<Row>(
 		};
 		const chunks = planRequests(source, rows);
 		const earlier = landedIndices(draft.rows);
-		for (const [n, chunk] of chunks.entries()) {
+		const utf8 = new TextEncoder();
+		for (let n = 0, chunk = chunks[0]; chunk; chunk = chunks[++n]) {
 			// the verdicts as they are now: the chunks before this one were answered
-			const body = requestBody(source, chunk, earlier, {
-				dryRun: true,
-				last: n === chunks.length - 1,
-				assume: assumedKeys(draft.kind, draft.rows, chunk)
-			});
-			const { results } = await draft.kind.send(body, crypto.randomUUID());
+			const bodyOf = (part: DraftRow<Row>[], taken?: Record<string, string>) =>
+				requestBody(source, part, earlier, {
+					dryRun: true,
+					last: n === chunks.length - 1,
+					assume: assumedKeys(draft.kind, draft.rows, part),
+					taken
+				});
+			let { results } = await draft.kind.send(bodyOf(chunk), crypto.randomUUID());
 			if (draft.importId !== source.importId) return;
+			const again = dryRunAgain(
+				draft.rows,
+				chunk,
+				results,
+				(rows, taken) => utf8.encode(JSON.stringify(bodyOf(chunk.slice(0, rows), taken))).length
+			);
+			if (again) {
+				if (again.rows < chunk.length) {
+					chunks.splice(n + 1, 0, chunk.slice(again.rows));
+					chunk = chunk.slice(0, again.rows);
+				}
+				const first = results;
+				({ results } = await draft.kind.send(bodyOf(chunk, again.taken), crypto.randomUUID()));
+				if (draft.importId !== source.importId) return;
+				// each row keeps what its first answer took: the commit carries it back, as the CLI's does
+				results = results.map((result) => {
+					const takes = first.find((r) => r.index === result.index)?.takes;
+					return takes ? { ...result, takes } : result;
+				});
+			}
 			const verdicts = verdictsOf(chunk, results, false);
 			for (const row of chunk) {
 				if (draft.rows[row.index]?.values !== row.values) verdicts.delete(row.index);

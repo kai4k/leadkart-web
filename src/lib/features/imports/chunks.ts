@@ -1,6 +1,7 @@
 /**
  * Cuts an import's rows into the requests that send them: at most `maxRows` rows (Go's 500) and `maxBytes` of
- * UTF-8 body (under Go's 1 MiB limit) each. Rows of one group (`groupOf`: a reporting cycle that must be created in one
+ * UTF-8 body (under Go's 1 MiB limit) each, and at most `maxValues` of what `valuesOf` counts (the values a row may
+ * send back, `taken.ts`). Rows of one group (`groupOf`: a reporting cycle that must be created in one
  * request) travel together: a group's rows join its first row's place.
  */
 const MAX_CHUNK_ROWS = 500;
@@ -53,9 +54,22 @@ function unitsOf<T>(
 export function chunkRows<T>(
 	rows: readonly T[],
 	encode: (rows: T[]) => string,
-	opts: { maxRows?: number; maxBytes?: number; groupOf?: (row: T) => string | undefined } = {}
+	opts: {
+		maxRows?: number;
+		maxBytes?: number;
+		groupOf?: (row: T) => string | undefined;
+		valuesOf?: (row: T) => number;
+		maxValues?: number;
+	} = {}
 ): T[][] {
-	const { maxRows = MAX_CHUNK_ROWS, maxBytes = MAX_CHUNK_BYTES, groupOf } = opts;
+	const {
+		maxRows = MAX_CHUNK_ROWS,
+		maxBytes = MAX_CHUNK_BYTES,
+		groupOf,
+		valuesOf = () => 0,
+		maxValues = Infinity
+	} = opts;
+	const valuesIn = (unit: readonly T[]) => unit.reduce((n, row) => n + valuesOf(row), 0);
 	const size = (part: T[]) => utf8.encode(encode(part)).length;
 	const { units, firsts } = unitsOf(rows, groupOf);
 	units.forEach((unit, i) => {
@@ -66,9 +80,14 @@ export function chunkRows<T>(
 	const chunks: T[][] = [];
 	for (let start = 0; start < units.length;) {
 		let end = start + 1; // one unit always fits (checked above)
-		for (let count = units[start].length; end < units.length; end++) {
+		for (
+			let count = units[start].length, values = valuesIn(units[start]);
+			end < units.length;
+			end++
+		) {
 			count += units[end].length;
-			if (count > maxRows) break;
+			values += valuesIn(units[end]);
+			if (count > maxRows || values > maxValues) break;
 		}
 		let fits = start + 1;
 		while (fits < end) {

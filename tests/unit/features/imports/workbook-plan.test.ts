@@ -6,6 +6,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { assumedKeys } from '#lib/features/imports/requests.ts';
+import { takenValue } from '#lib/features/imports/taken.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
 import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
 import { planKinds } from '#lib/features/imports/workbook/plan.ts';
@@ -44,6 +45,33 @@ describe("the wizard's commit plan", () => {
 		const plan = kind.plan!(draftRows(customers(600)), 'c.xlsx');
 		expect(plan.map((p) => [p.leg, p.rows.length, p.last])).toEqual([
 			['customers', 500, false],
+			['customers', 100, true],
+			['customer_accounts', 500, false],
+			['customer_accounts', 100, true]
+		]);
+	});
+
+	// lane DR (BFF 5y): a commit carries back what its rows took that earlier commits took; it must fit beside them
+	it("each kind's requests fit every value its rows took on the dry run: at most 500, the kind's own", () => {
+		const kind = workbookImportKind('customers');
+		const rows = draftRows(customers(600)).map((row, i) => ({
+			...row,
+			verdict: {
+				...ready,
+				takes: {
+					key: `C${i}`,
+					values: [
+						takenValue('customers', `+9198765${String(i).padStart(5, '0')}`),
+						takenValue('customers', `e${i}`)
+					]
+				}
+			}
+		}));
+		const plan = kind.plan!(rows, 'c.xlsx');
+		// two values a customer: 250 a request; its accounts take none of them
+		expect(plan.map((p) => [p.leg, p.rows.length, p.last])).toEqual([
+			['customers', 250, false],
+			['customers', 250, false],
 			['customers', 100, true],
 			['customer_accounts', 500, false],
 			['customer_accounts', 100, true]

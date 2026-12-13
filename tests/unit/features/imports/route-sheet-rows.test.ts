@@ -9,7 +9,8 @@ vi.mock('#lib/features/imports/workbook/api.ts', async (importOriginal) => ({
 	landRows: vi.fn()
 }));
 import { BulkLandedRow } from '#lib/api/generated/contract/purchase.ts';
-import { landRows, type LandedRow } from '#lib/features/imports/workbook/api.ts';
+import { landedAnswer, landRows, type LandedRow } from '#lib/features/imports/workbook/api.ts';
+import { takenValue } from '#lib/features/imports/taken.ts';
 import { derivedId, landSheetChunk } from '#lib/features/imports/workbook/land.ts';
 import { assumeKeys, noKeys, addKey } from '#lib/features/imports/workbook/links.ts';
 import { mergeLanded, routeSheetRows } from '#lib/features/imports/workbook/route.ts';
@@ -268,6 +269,74 @@ describe('landSheetChunk (the single-sheet wizard)', () => {
 			derivedId('11111111-1111-4111-8111-111111111111', 'opening_payables')
 		);
 		expect(answers.map((a) => a.state)).toEqual(['created']);
+	});
+
+	// lane DR (BFF 5y): Go names the values a row takes; each kind is sent back its own
+	it('names each value a row takes with the kind that took it, and sends each kind its own assume_taken', async () => {
+		vi.mocked(landRows).mockImplementation((_path, b) =>
+			Promise.resolve(
+				b.rows.map((_, index) =>
+					landed({
+						index,
+						source_key: (b.rows[index] as WorkbookRow | undefined)?.source_key ?? '',
+						state: 'created',
+						takes: ['INV-7']
+					})
+				)
+			)
+		);
+		const bill = { entry: 'Bill', bill_date: '2025-02-14', open_amount: '1.00' };
+		const answers = await landSheetChunk(
+			WORKBOOK_SHEETS.open_bills,
+			body(
+				[
+					{ source_key: 'OB1', party_kind: 'Customer', party_key: 'C1', ...bill },
+					{ source_key: 'OB2', party_kind: 'Supplier', party_key: 'S1', ...bill }
+				],
+				{
+					dry_run: true,
+					taken: {
+						[takenValue('opening_payables', 'INV-7')]: 'OB0',
+						[takenValue('customers', '+919876500001')]: 'C0'
+					}
+				}
+			),
+			'cmd-1'
+		);
+		const sent = Object.fromEntries(
+			vi.mocked(landRows).mock.calls.map(([path, b]) => [path, b.assume_taken])
+		);
+		expect(sent['/v1/orders/opening-receivables/bulk']).toBeUndefined();
+		expect(sent['/v1/purchase/opening-payables/bulk']).toEqual({ 'INV-7': 'OB0' });
+		// the same value two kinds took is two values
+		expect(answers.map((a) => a.takes)).toEqual([
+			[takenValue('opening_receivables', 'INV-7')],
+			[takenValue('opening_payables', 'INV-7')]
+		]);
+		expect(landedAnswer(answers[1]!).takes).toEqual({
+			key: 'OB2',
+			values: [takenValue('opening_payables', 'INV-7')]
+		});
+	});
+
+	it('a row two kinds answered takes what each took', async () => {
+		vi.mocked(landRows).mockImplementation((path, b) =>
+			Promise.resolve(
+				b.rows.map((_, index) =>
+					landed({
+						index,
+						state: 'created',
+						...(path.includes('customers/bulk') ? { takes: ['+919876500001'] } : {})
+					})
+				)
+			)
+		);
+		const [answer] = await landSheetChunk(
+			WORKBOOK_SHEETS.customers,
+			body([{ source_key: 'C1', name: 'A', credit_limit: '10' }], { dry_run: true }),
+			'cmd-1'
+		);
+		expect(answer?.takes).toEqual([takenValue('customers', '+919876500001')]);
 	});
 
 	it('the keys a dry run assumes are each for the kind that holds them', async () => {

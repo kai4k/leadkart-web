@@ -36,6 +36,8 @@ export function landedAnswer(row: LandedRow): RowAnswer {
 			original === undefined ? { field, code } : { field, code, original }
 		);
 	if (row.missing_fields?.length) answer.missing = row.missing_fields.map((gap) => gap.field);
+	// the values it takes, as the sheet names them (`land.ts`: each with the kind that took it)
+	if (row.takes?.length) answer.takes = { key: row.source_key, values: row.takes };
 	return answer;
 }
 

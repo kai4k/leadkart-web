@@ -25,6 +25,7 @@ import { createRunner } from '#lib/features/imports/runner.svelte.ts';
 import { doneSummary } from '#lib/features/imports/view-models.ts';
 import { heldLinks } from '#lib/features/imports/workbook/pages.ts';
 import type { PlannedRequest } from '#lib/features/imports/types.ts';
+import { takenValue } from '#lib/features/imports/taken.ts';
 import { judgeKeyed, keyedTable, perRowKind, type KeyedRow } from './fake-kind.ts';
 
 beforeEach(() => {
@@ -88,6 +89,71 @@ describe('a per-row kind', () => {
 			errors: { '': ['duplicate_in_workbook'] }
 		});
 		expect(draft.rows[601]!.verdict.state).toBe('fix');
+	});
+
+	// lane DR (BFF 5y, the CLI's `run/taken.go`): a dry run lands nothing, so a later chunk is told what earlier ones took
+	describe('the unique values rows take, across chunks', () => {
+		const filler = (from: number, to: number) =>
+			Array.from({ length: to - from }, (_, i) => [`k${from + i}`, `P${from + i}`] as const);
+
+		it('a dry-run chunk whose row takes a value an earlier chunk took goes again carrying it; its second answer stands', async () => {
+			const { draft, send } = await checked([
+				...filler(0, 10),
+				['k10', 'Asha #gst1'],
+				...filler(11, 550),
+				['k550', 'Ravi #gst1'],
+				...filler(551, 600)
+			]);
+			const bodies = send.mock.calls.map(([body]) => body);
+			expect(bodies.map((b) => [b.rows.length, b.taken])).toEqual([
+				[500, undefined],
+				[100, undefined],
+				[100, { [takenValue('suppliers', 'gst1')]: 'k10' }]
+			]);
+			// a new command id: Go keys a chunk on it, and the same one would replay the first answer
+			expect(new Set(send.mock.calls.map(([, id]) => id)).size).toBe(3);
+			expect(draft.rows[550]!.verdict).toEqual({
+				state: 'fix',
+				errors: { gstin: ['clashes_with'] },
+				takes: { key: 'k550', values: [takenValue('suppliers', 'gst1')] }
+			});
+			expect(draft.rows[10]!.verdict).toMatchObject({
+				state: 'ready',
+				takes: { key: 'k10', values: [takenValue('suppliers', 'gst1')] }
+			});
+		});
+
+		it('a chunk is cut so every value its rows could send back fits (at most 500); the rest start the next chunk', async () => {
+			const rows = Array.from({ length: 500 }, (_, i) => [`k${i}`, `P #a${i} #b${i}`] as const);
+			const { draft, runner, send } = await checked(rows);
+			expect(send.mock.calls.map(([body]) => body.rows.length)).toEqual([500, 250, 250]);
+			expect(draft.counts).toMatchObject({ ready: 500, fix: 0 });
+			send.mockClear();
+			await runner.approve();
+			// the commit is cut the same way: what its rows took on the dry run fits beside them
+			expect(send.mock.calls.map(([body]) => [body.rows.length, body.last_chunk])).toEqual([
+				[250, false],
+				[250, true]
+			]);
+		});
+
+		it('a commit carries the values its rows would take that an earlier commit of the import took', async () => {
+			const { draft, runner, send } = await checked([
+				['k0', 'Asha #gst1'],
+				...filler(1, 599),
+				['k599', 'Ravi #gst1']
+			]);
+			// the dry run found k599 to fix, keeping what it would take: its commit carries it back, naming the row
+			expect(draft.rows[599]!.verdict.state).toBe('fix');
+			send.mockClear();
+			await runner.approve();
+			const commits = send.mock.calls.map(([body]) => body);
+			expect(commits.map((b) => b.taken)).toEqual([
+				undefined,
+				{ [takenValue('suppliers', 'gst1')]: 'k0' }
+			]);
+			expect(draft.rows[599]!.verdict.state).toBe('held');
+		});
 	});
 
 	it('the commit lands every row sent: records, a key already there, and rows held in the inbox', async () => {

@@ -516,6 +516,67 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		expect(accounts[0]!.body).toMatchObject({ assume_keys: { customers: ['C1'] } });
 	});
 
+	// lane OW: a customer names its owner by mobile or email; lane DR: one phone is one customer, a repeat lands without it
+	test('customers: the owner columns travel; Review says an owner no member has yet, and a phone another customer keeps', async ({
+		page
+	}) => {
+		const CUSTOMERS = '/api/v1/crm/customers/bulk';
+		const ACCOUNTS = '/api/v1/orders/customer-accounts/bulk';
+		const row = (index: number, extra: Partial<ReturnType<typeof BulkLandedRow.parse>>) =>
+			fake(BulkLandedRow, {
+				index,
+				source_key: `C${index + 1}`,
+				state: 'incomplete',
+				reasons: [],
+				...extra
+			});
+		await openImport(page, '/payments/import/customers', [
+			answer(CUSTOMERS, [
+				row(0, {
+					missing_fields: [{ field: 'owner', blocks: [] }],
+					notes: [{ field: 'owner_mobile', code: 'no_member', original: '****0001' }]
+				}),
+				row(1, {
+					missing_fields: [{ field: 'phone', blocks: ['calling'] }],
+					notes: [
+						{
+							field: 'phone',
+							code: 'phone_shared_blanked',
+							original: '98765 00009',
+							ref: { kind: 'customers', source_key: 'C1' }
+						}
+					]
+				})
+			]),
+			answer(ACCOUNTS, [row(0, { state: 'created' }), row(1, { state: 'created' })])
+		]);
+		await toReview(
+			page,
+			csvFile(
+				'customers.csv',
+				['Source key', 'Name', 'Mobile', 'Owner mobile', 'Owner email'],
+				[
+					['C1', 'Sharma Medicals', '98765 00009', '98765 00001', ''],
+					['C2', 'Gupta Pharma', '98765 00009', '', 'arjun.patel@example.com']
+				]
+			)
+		);
+		await expect(summary(page)).toHaveText('2 rows · 2 ready · 0 need a fix');
+		await expect(
+			page.getByText(
+				'Owner mobile ****0001 matches no team member yet; adding a member with this mobile assigns this customer.'
+			)
+		).toBeVisible();
+		await expect(
+			page.getByText('This phone is already on another customer, so it was left empty here.')
+		).toBeVisible();
+		const [dry] = await bulkCalls(CUSTOMERS);
+		expect(dry!.body.rows.map((r) => [r.owner_mobile, r.owner_email])).toEqual([
+			['98765 00001', undefined],
+			[undefined, 'arjun.patel@example.com']
+		]);
+	});
+
 	test("open bills: supplier rows go to Purchase's opening payables, customer rows to Orders' receivables", async ({
 		page
 	}) => {

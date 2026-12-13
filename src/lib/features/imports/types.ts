@@ -8,6 +8,7 @@ import type {
 	ImportKind,
 	ImportLogEntry as ImportLogEntrySchema
 } from '#lib/api/generated/contract/imports.ts';
+import type { RowTakes } from './taken.ts';
 import type { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import type { QueryLike } from '#lib/components/feedback/index.ts';
 
@@ -79,6 +80,8 @@ export interface RowAnswer {
 	warnings?: string[];
 	notes?: RowNote[];
 	missing?: string[];
+	/** The unique values the row takes, each named with its kind (`taken.ts`), and its source key (a per-row kind). */
+	takes?: RowTakes;
 }
 
 /**
@@ -144,6 +147,13 @@ export type BulkImportBody<Row> = {
 	 * (`PlannedRequest.leg`). None: the request goes to every kind that takes a row of it (a dry run).
 	 */
 	leg?: ImportKindKey;
+	/**
+	 * The values these rows take that an earlier chunk of the import took, each named with its kind, with the row that
+	 * took it first (`taken.ts`): the gateway sends each kind its own as `assume_taken` (lane DR, BFF 5y).
+	 */
+	taken?: Record<string, string>;
+	/** One kind's request, as Go takes it: the values of `taken` that are the kind's own (`assumeTakenOf`). */
+	assume_taken?: Record<string, string>;
 	rows: Row[];
 };
 
@@ -167,6 +177,7 @@ interface Taken {
 	lands?: 'incomplete' | 'already_there';
 	notes?: RowNote[];
 	missing?: string[];
+	takes?: RowTakes;
 }
 
 /**
@@ -176,7 +187,8 @@ interface Taken {
 export type RowVerdict =
 	| { state: 'unchecked' }
 	| ({ state: 'ready' } & Taken)
-	| { state: 'fix'; errors: Record<string, string[]> }
+	// a dry run's row to fix keeps what it would take (its first answer's): a commit carries it back (lane DR)
+	| { state: 'fix'; errors: Record<string, string[]>; takes?: RowTakes }
 	| ({ state: 'created'; id: string } & Taken)
 	| { state: 'held'; errors: Record<string, string[]> };
 

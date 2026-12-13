@@ -12,6 +12,7 @@
  */
 import type { BulkImportBody, ChunkAnswer } from '../types.ts';
 import { landedAnswer, landRows, type LandedRow } from './api.ts';
+import { assumeTakenOf, takenValue } from '../taken.ts';
 import { addKey, assumeKeys, noKeys } from './links.ts';
 import { mergeLanded, routeSheetRows } from './route.ts';
 import type { SheetRow, WorkbookSheet } from './sheets.ts';
@@ -70,6 +71,8 @@ export async function landSheetChunk(
 					passed
 				)
 			: undefined;
+		// the values of earlier chunks these rows take, this kind's own (lane DR, BFF 5y)
+		const taken = assumeTakenOf(route.kind, body.taken);
 		const answer = await landRows(
 			route.path,
 			{
@@ -78,6 +81,7 @@ export async function landSheetChunk(
 				file_name: body.file_name,
 				last_chunk: body.last_chunk,
 				...(assume ? { assume_keys: assume } : {}),
+				...(taken ? { assume_taken: taken } : {}),
 				rows: leg.rows.map(({ row }) => row)
 			},
 			first || body.leg ? commandId : derivedId(commandId, route.kind)
@@ -85,7 +89,9 @@ export async function landSheetChunk(
 		for (const row of answer) {
 			const at = leg.rows[row.index]?.at;
 			if (at === undefined) continue;
-			const mine = { ...row, index: at };
+			// a value is unique within the kind that took it: the row's answer names it with the kind
+			const takes = row.takes?.map((value) => takenValue(route.kind, value));
+			const mine = { ...row, index: at, ...(takes?.length ? { takes } : {}) };
 			const before = merged[at];
 			merged[at] = before ? mergeLanded(before, mine) : mine;
 			if (row.state === 'created' || row.state === 'incomplete')

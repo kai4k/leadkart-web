@@ -3,7 +3,8 @@
  * split), each chunk's body with every row in its context, the source keys a per-row kind's dry run assumes, and the
  * verdicts its answer gives. Shared by the checker and the runner. Pure.
  */
-import { chunkRows } from './chunks.ts';
+import { chunkRows, MAX_CHUNK_BYTES } from './chunks.ts';
+import { claimedBy, claimsOf, MAX_ASSUME_TAKEN, sendAgain, type RowTakes } from './taken.ts';
 import type {
 	BulkImportBody,
 	DraftRow,
@@ -33,7 +34,14 @@ export function requestBody<Row>(
 	source: ImportSource<Row>,
 	rows: readonly DraftRow<Row>[],
 	earlier: ReadonlySet<number>,
-	opts: { dryRun: boolean; last: boolean; assume?: AssumedKeys; leg?: PlannedRequest<Row>['leg'] }
+	opts: {
+		dryRun: boolean;
+		last: boolean;
+		assume?: AssumedKeys;
+		leg?: PlannedRequest<Row>['leg'];
+		/** The values the rows take that an earlier chunk took (`taken.ts`), a dry run's and a commit's alike. */
+		taken?: Record<string, string>;
+	}
 ): BulkImportBody<Row> {
 	const inRequest = new Set(rows.map((row) => row.index));
 	return {
@@ -43,6 +51,7 @@ export function requestBody<Row>(
 		last_chunk: opts.last,
 		...(opts.dryRun && opts.assume ? { assume_keys: opts.assume } : {}),
 		...(opts.leg ? { leg: opts.leg } : {}),
+		...(opts.taken ? { taken: opts.taken } : {}),
 		rows: rows.map((row) => source.kind.context(row, earlier, inRequest, source.rows))
 	};
 }
@@ -83,8 +92,73 @@ export function assumedKeys<Row>(
 }
 
 /**
+ * The values a row takes, as its verdict keeps them: a commit's, or the dry run's first answer (what a commit of the row
+ * carries back, `dryRunAgain`), a row to fix's too. None for a row not judged.
+ */
+export const takesOf = (verdict: RowVerdict): RowTakes | undefined =>
+	verdict.state === 'ready' || verdict.state === 'created' || verdict.state === 'fix'
+		? verdict.takes
+		: undefined;
+
+/** Every value `rows` took, with the row: the most a request of them can carry back (`taken`); none when none. */
+function everyTaken<Row>(rows: readonly DraftRow<Row>[]): Record<string, string> | undefined {
+	const every = claimsOf(rows.map((row) => takesOf(row.verdict)));
+	return every.size > 0 ? Object.fromEntries(every) : undefined;
+}
+
+/** How many values a row may carry back: what its last verdict took. */
+const takenCount = <Row>(row: DraftRow<Row>): number => takesOf(row.verdict)?.values.length ?? 0;
+
+/**
+ * Whether a dry-run chunk goes again (lane DR, BFF 5y; `taken.ts` `sendAgain`), from its first `results`: a row
+ * that takes a value a row before it outside the chunk took (not left out, judged to land), each value with the first
+ * row that took it. `size` is the body of the chunk's first rows carrying a `taken`.
+ */
+export function dryRunAgain<Row>(
+	rows: readonly DraftRow<Row>[],
+	chunk: readonly DraftRow<Row>[],
+	results: readonly RowAnswer[],
+	size: (rows: number, taken: Record<string, string>) => number
+) {
+	const inChunk = new Set(chunk.map((row) => row.index));
+	const first = new Map<string, { key: string; index: number }>();
+	for (const row of rows) {
+		if (inChunk.has(row.index) || row.excluded || row.verdict.state !== 'ready') continue;
+		const { takes } = row.verdict;
+		if (!takes) continue;
+		for (const value of takes.values)
+			if (!first.has(value)) first.set(value, { key: takes.key, index: row.index });
+	}
+	const takes: (RowTakes | undefined)[] = chunk.map(() => undefined);
+	for (const result of results) if (result.index < chunk.length) takes[result.index] = result.takes;
+	const claim = (value: string, at: number) => {
+		const claimer = first.get(value);
+		return claimer && claimer.index < (chunk[at]?.index ?? -1) ? claimer.key : undefined;
+	};
+	return sendAgain(takes, claim, size, MAX_CHUNK_BYTES);
+}
+
+/**
+ * What a commit of `chunk` carries back: the values its rows took on their dry run that an earlier commit of the import
+ * took (a row created), each with the row that took it.
+ */
+export function commitTaken<Row>(
+	rows: readonly DraftRow<Row>[],
+	chunk: readonly DraftRow<Row>[]
+): Record<string, string> | undefined {
+	const committed = claimsOf(
+		rows.flatMap((row) => (row.verdict.state === 'created' ? [row.verdict.takes] : []))
+	);
+	return claimedBy(
+		chunk.map((row) => takesOf(row.verdict)),
+		committed
+	);
+}
+
+/**
  * `rows` in the kind's order, cut into requests. A chunk's size is measured with every other row taken as sent
- * earlier and, for a per-row kind, every key of the chunk assumed: the largest its body can be.
+ * earlier and, for a per-row kind, every key of the chunk assumed and every value its rows took carried back: the
+ * largest its body can be.
  */
 export function planRequests<Row>(
 	source: ImportSource<Row>,
@@ -97,14 +171,22 @@ export function planRequests<Row>(
 	const everyRow = new Set(byIndex.keys());
 	const keysOf = source.kind.perRow?.keysOf;
 	const encode = (part: DraftRow<Row>[]) => {
-		const body = requestBody(source, part, everyRow, { dryRun: false, last: false });
+		const body = requestBody(source, part, everyRow, {
+			dryRun: false,
+			last: false,
+			taken: everyTaken(part)
+		});
 		if (!keysOf) return JSON.stringify(body);
 		const assume: AssumedKeys = {};
 		for (const row of part)
 			for (const { kind, key } of keysOf(row.row)) (assume[kind] ??= []).push(key);
 		return JSON.stringify({ ...body, assume_keys: assume });
 	};
-	return chunkRows(ordered, encode, { groupOf });
+	return chunkRows(ordered, encode, {
+		groupOf,
+		valuesOf: takenCount,
+		maxValues: MAX_ASSUME_TAKEN
+	});
 }
 
 /**
@@ -128,7 +210,8 @@ function taken(answer: RowAnswer) {
 			? { lands: answer.state }
 			: {}),
 		...(answer.notes?.length ? { notes: answer.notes } : {}),
-		...(answer.missing?.length ? { missing: answer.missing } : {})
+		...(answer.missing?.length ? { missing: answer.missing } : {}),
+		...(answer.takes ? { takes: answer.takes } : {})
 	};
 }
 
@@ -152,7 +235,7 @@ export function verdictsOf<Row>(
 			result.state === 'to_fix'
 				? committed
 					? { state: 'held', errors }
-					: { state: 'fix', errors }
+					: { state: 'fix', errors, ...(result.takes ? { takes: result.takes } : {}) }
 				: committed
 					? { state: 'created', id: result.id ?? '', ...taken(result) }
 					: { state: 'ready', ...taken(result) }
@@ -185,12 +268,15 @@ export function joinVerdicts(a: RowVerdict, b: RowVerdict): RowVerdict {
 		(note, i, all) => all.findIndex((n) => JSON.stringify(n) === JSON.stringify(note)) === i
 	);
 	const missing = once([...(a.missing ?? []), ...(b.missing ?? [])]);
+	const took = once([...(a.takes?.values ?? []), ...(b.takes?.values ?? [])]);
+	const key = a.takes?.key ?? b.takes?.key;
 	return {
 		state: 'created',
 		id: a.id || b.id,
 		warnings: once([...a.warnings, ...b.warnings]),
 		...(lands ? { lands } : {}),
 		...(notes.length > 0 ? { notes } : {}),
-		...(missing.length > 0 ? { missing } : {})
+		...(missing.length > 0 ? { missing } : {}),
+		...(key !== undefined && took.length > 0 ? { takes: { key, values: took } } : {})
 	};
 }

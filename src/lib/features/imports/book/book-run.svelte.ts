@@ -11,6 +11,11 @@
  * sent one kind after the other (a customer, then its account), and a row's answer is what its kinds answered, merged
  * (`mergeLanded`: the worst state, every reason).
  *
+ * A dry-run chunk whose row takes a unique value an earlier chunk of its kind took goes again carrying it, cut as the
+ * CLI cuts it so that what its rows could carry back fits (`taken.ts` `sendAgain`, lane DR): its second answer stands,
+ * and the rest of the chunk starts the next one. Each commit carries what its rows would take (their first dry-run
+ * answer) that the kind's earlier commits took.
+ *
  * Unlike the CLI, which stops the whole run at the first failure, a sheet that fails (Go answered the chunk with a
  * failure, a dry run's or a commit's, or with an answer that is not the contract, which a retry with the same id would
  * only replay) stops only the kinds whose rows name a key of it (conformance design 4.2.2: a customer's bill names its
@@ -27,6 +32,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { useSessionGuard } from '#lib/api/query-client.ts';
 import { pollHeldRows } from '../inbox/queries.ts';
 import { answeredBy, listsOf } from '../runner.svelte.ts';
+import { claimedBy, sendAgain, type RowTakes } from '../taken.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
 import type { WorkbookRow } from '../workbook/kind.ts';
@@ -133,6 +139,12 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 	let sentInAll = $state(0);
 	const importIds: Partial<Record<WorkbookKindKey, string>> = {};
 	let plan: PlanChunk[] | undefined;
+	// per kind (the CLI's kindRun): what each row would take, by row (its first dry-run answer), and each value the
+	// phase's answers so far took, with the row that took it first (a commit's replace the dry run's)
+	// (bookkeeping of the run, never drawn: plain records)
+	const takes: Partial<Record<WorkbookKindKey, (RowTakes | undefined)[]>> = {};
+	let taken: Partial<Record<WorkbookKindKey, Record<string, string>>> = {};
+	const takenBy = (kind: WorkbookKindKey) => (taken[kind] ??= {});
 
 	const outcomes = $derived(
 		sheet.rows.map((_, i) => {
@@ -197,6 +209,46 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 		plan(): PlanChunk[] {
 			plan ??= planSheet(sheet, fileName);
 			return plan;
+		},
+		/** Request `n` cut after its first `rows` rows (answers the head): the rest is the next request, the kind's last if it was. */
+		cut(n: number, rows: number): PlanChunk {
+			const cut = (plan ??= planSheet(sheet, fileName));
+			const part = cut[n];
+			if (!part) throw new RangeError(`no request ${n}`);
+			const head = {
+				...part,
+				at: part.at.slice(0, rows),
+				rows: part.rows.slice(0, rows),
+				last: false
+			};
+			const tail = { ...part, at: part.at.slice(rows), rows: part.rows.slice(rows) };
+			cut.splice(n, 1, head, tail);
+			return head;
+		},
+		/** What `part`'s rows would take, as the first dry-run answer says. */
+		wouldTake(part: PlanChunk, rows: readonly LandedRow[]) {
+			const own = (takes[part.kind] ??= sheet.rows.map(() => undefined));
+			for (const row of rows) {
+				const at = part.at[row.index];
+				if (at !== undefined)
+					own[at] = row.takes?.length ? { key: row.source_key, values: row.takes } : undefined;
+			}
+		},
+		/** What `part`'s rows would take that the phase's earlier answers took: the request's `assume_taken`. */
+		takenOf(part: PlanChunk) {
+			return claimedBy(
+				part.at.map((at) => takes[part.kind]?.[at]),
+				new Map(Object.entries(takenBy(part.kind)))
+			);
+		},
+		/** The value `part`'s rows take, as their answer says, for the later requests: the first row keeps it. */
+		keepTaken(part: PlanChunk, rows: readonly LandedRow[]) {
+			const own = takenBy(part.kind);
+			for (const row of rows) for (const value of row.takes ?? []) own[value] ??= row.source_key;
+		},
+		/** The value each kind's answers took so far: none (a commit starts over). */
+		forgetTaken: () => {
+			taken = {};
 		},
 		/** The planned chunk count, once cut; 0 before. */
 		get planned() {
@@ -358,14 +410,15 @@ export function createBookRun(
 	// the kinds of each sheet stopped for this phase, by what stops them
 	let stopped: Partial<Record<WorkbookKindKey, string>> = {};
 
-	/** Sends `part`, a request of `run`'s sheet, in the phase; false when the run went offline. */
-	async function sendChunk(
+	/** The request of `part`: what it carries back (`taken`) and, on a dry run, the keys it assumes. */
+	function requestOf(
 		run: ReturnType<typeof createSheetRun>,
-		part: PlanChunk
-	): Promise<boolean> {
-		const dryRun = phase === 'check';
+		part: PlanChunk,
+		dryRun: boolean,
+		taken = dryRun ? undefined : run.takenOf(part)
+	): Pending {
 		const assume = dryRun ? assumeKeys(part.kind, part.rows, passed) : undefined;
-		pending ??= {
+		return {
 			key: part.kind,
 			commandId: crypto.randomUUID(),
 			body: {
@@ -374,26 +427,75 @@ export function createBookRun(
 				file_name: fileName,
 				last_chunk: part.last,
 				...(assume ? { assume_keys: assume } : {}),
+				...(taken ? { assume_taken: taken } : {}),
 				rows: [...part.rows]
 			}
 		};
-		let answer: LandedRow[];
+	}
+
+	/** Posts `request` (the pending one): Go's rows, or what the failure leaves (`offline`, or the sheet failed). */
+	async function post(
+		run: ReturnType<typeof createSheetRun>,
+		request: Pending
+	): Promise<LandedRow[] | 'offline' | 'failed'> {
+		const dryRun = request.body.dry_run;
 		try {
-			answer = dryRun
-				? await send.check(pending.key, pending.body, pending.commandId)
-				: await send.commit.mutateAsync(pending);
+			return dryRun
+				? await send.check(request.key, request.body, request.commandId)
+				: await send.commit.mutateAsync(request);
 		} catch (error) {
 			if (!answeredBy(error)) {
 				failure = error;
 				state = 'offline';
-				return false;
+				return 'offline';
 			}
 			pending = undefined;
 			run.fail(error, !dryRun);
-			return true;
+			return 'failed';
+		}
+	}
+
+	const utf8 = new TextEncoder();
+
+	/** Sends `planned`, request `n` of `run`'s sheet, in the phase (cut, if it must be); false when the run went offline. */
+	async function sendChunk(
+		run: ReturnType<typeof createSheetRun>,
+		planned: PlanChunk,
+		n: number
+	): Promise<boolean> {
+		const dryRun = phase === 'check';
+		let part = planned;
+		const request = (pending ??= requestOf(run, part, dryRun));
+		let answer = await post(run, request);
+		if (answer === 'offline') return false;
+		if (answer === 'failed') return true;
+		// a dry run's first answer: what its rows would take; again when one takes what an earlier chunk took (lane DR)
+		if (dryRun && !request.body.assume_taken) {
+			run.wouldTake(part, answer);
+			const first = answer;
+			const own = run.takenOf(part);
+			const again = sendAgain(
+				part.rows.map((_, i) => {
+					const row = first.find((r) => r.index === i);
+					return row?.takes?.length ? { key: row.source_key, values: row.takes } : undefined;
+				}),
+				(value) => own?.[value],
+				(rows, every) =>
+					utf8.encode(
+						JSON.stringify({ ...request.body, rows: part.rows.slice(0, rows), assume_taken: every })
+					).length
+			);
+			if (again) {
+				if (again.rows < part.rows.length) part = run.cut(n, again.rows);
+				const second = (pending = requestOf(run, part, true, again.taken));
+				answer = await post(run, second);
+				if (answer === 'offline') return false;
+				if (answer === 'failed') return true;
+			}
 		}
 		pending = undefined;
 		run.answered(part, answer);
+		run.keepTaken(part, answer);
 		if (dryRun)
 			for (const row of answer)
 				if (row.state === 'created' || row.state === 'incomplete')
@@ -418,8 +520,11 @@ export function createBookRun(
 					}
 					stopped = stops.found;
 					sheet.setState(phase === 'check' ? 'checking' : 'importing');
-					// the commit's answers are what landed: a row it does not reach has none
-					if (phase === 'import') sheet.clearOutcomes();
+					// the commit's answers are what landed: a row it does not reach has none; what it takes too
+					if (phase === 'import') {
+						sheet.clearOutcomes();
+						sheet.forgetTaken();
+					}
 				}
 				const plan = sheet.plan();
 				for (let part = plan[chunk]; part; part = plan[++chunk]) {
@@ -428,7 +533,7 @@ export function createBookRun(
 						sheet.waiting(part);
 						continue;
 					}
-					if (!(await sendChunk(sheet, part))) return;
+					if (!(await sendChunk(sheet, part, chunk))) return;
 					if (sheet.view.state === 'failed') break;
 				}
 				if (sheet.view.state !== 'failed') sheet.setState(phase === 'check' ? 'checked' : 'done');
