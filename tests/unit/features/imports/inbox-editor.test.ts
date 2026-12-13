@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { fakeInboxRow } from '../../../support/fake/vitest.ts';
 import { editedLine } from '#lib/features/imports/inbox/view-models.ts';
 
 const NOW = new Date('2026-12-13T12:00:00Z');
@@ -28,11 +29,11 @@ describe('editedLine', () => {
 
 	it('says LeadKart support for staff and never shows the operator person id', () => {
 		const line = editedLine(
-			{
+			fakeInboxRow({
 				edited_at: '2026-12-13T10:00:00Z',
 				edited_by_support: true,
 				edited_by_operator_person_id: '33333333-3333-4333-8333-333333333333'
-			},
+			}),
 			nameOf,
 			NOW
 		);

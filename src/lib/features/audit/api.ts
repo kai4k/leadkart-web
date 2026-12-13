@@ -31,6 +31,7 @@ function toActivityPage(page: AuditEventsResponse): ActivityListResponse {
 			event_type: e.action,
 			actor_id: e.actor_id ?? null,
 			actor_name: e.actor_name ?? null,
+			by_support: e.changed_by_support ?? false,
 			occurred_at: e.occurred_at,
 			succeeded: e.succeeded,
 			failure_reason: e.failure_reason ?? null,

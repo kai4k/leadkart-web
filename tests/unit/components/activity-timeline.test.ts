@@ -18,6 +18,7 @@ const event = (over: Partial<ActivityDto> = {}): ActivityDto => ({
 	event_type: 'identity.user.role_assigned',
 	actor_id: 'p-1',
 	actor_name: null,
+	by_support: false,
 	occurred_at: '2026-11-20T10:00:00Z',
 	succeeded: true,
 	failure_reason: null,
@@ -163,6 +164,49 @@ describe('ActivityTimeline: the events', () => {
 		flushSync();
 		expect(target.querySelector('pre')!.textContent).toContain('"role": "admin"');
 		expect(button('Hide details')).toBeDefined();
+	});
+});
+
+describe('ActivityTimeline: request rows (ADR 0087)', () => {
+	const request = (over: Partial<ActivityDto> = {}) =>
+		event({
+			id: 'r-1',
+			event_type: 'api.write',
+			payload: { method: 'PATCH', route: 'PATCH /v1/imports/inbox/{rowId}', status: 200 },
+			...over
+		});
+
+	it('a request row reads in plain English beside an event row, with its own icon', () => {
+		render(loaded([request(), event()]));
+		expect(text()).toContain('Updated import inbox');
+		expect(text()).toContain('identity.user.role assigned');
+		expect(text()).not.toContain('api.write');
+		const icons = [...target.querySelectorAll('li svg')].map((s) => s.getAttribute('class'));
+		expect(new Set(icons).size).toBe(2);
+	});
+
+	it('a refused request wears the Failed badge and a known code, never an unknown one', () => {
+		render(
+			loaded([
+				request({
+					succeeded: false,
+					payload: { method: 'POST', route: 'POST /v1/leads', status: 409, code: 'duplicate_phone' }
+				}),
+				request({
+					id: 'r-2',
+					succeeded: false,
+					payload: { method: 'POST', route: 'POST /v1/leads', status: 500, code: 'pq_table_leads' }
+				})
+			])
+		);
+		expect(text().match(/Did not go through/g)).toHaveLength(2);
+		expect(text()).not.toContain('pq_table_leads');
+		expect(text()).not.toContain('duplicate_phone');
+	});
+
+	it('a support row with no name says LeadKart support', () => {
+		render(loaded([request({ by_support: true })]));
+		expect(text()).toContain('LeadKart support');
 	});
 });
 

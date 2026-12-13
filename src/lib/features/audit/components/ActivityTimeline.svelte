@@ -9,11 +9,13 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { InfiniteListFooter } from '#lib/components/data/index.ts';
-	import { Activity, User, Building2, Shield, AlertCircle } from '#lib/icons/index.ts';
+	import { Activity, User, Building2, Shield, AlertCircle, Send } from '#lib/icons/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import type { InfiniteList } from '#lib/hooks/index.ts';
 	import { relativeTime } from '#lib/utils/format.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ActivityDto } from '../schemas';
+	import { actorLine, eventTitle, isRequestRow, requestRow } from '../view-models';
 
 	/**
 	 * ActivityTimeline — keyset-paged vertical timeline of audit events, newest first.
@@ -44,21 +46,13 @@
 		'person.suspension_lifted': User
 	};
 
-	function iconFor(eventType: string): typeof Activity {
-		return EVENT_ICONS[eventType] ?? Activity;
+	function iconFor(ev: ActivityDto): typeof Activity {
+		return isRequestRow(ev) ? Send : (EVENT_ICONS[ev.event_type] ?? Activity);
 	}
 
 	/** Suspensions are drawn as warnings; everything else is neutral. */
-	function accentFor(eventType: string): TimelineItemAccent {
-		return EVENT_ICONS[eventType] === AlertCircle ? 'warning' : 'neutral';
-	}
-
-	/**
-	 * What happened. The actor is named only when Go names one (`actor_name`): "System" for a suspension a person
-	 * performed would be a false statement, so a row without a name shows none.
-	 */
-	function summarise(ev: ActivityDto): string {
-		return ev.event_type.replace(/_/g, ' ');
+	function accentFor(ev: ActivityDto): TimelineItemAccent {
+		return EVENT_ICONS[ev.event_type] === AlertCircle ? 'warning' : 'neutral';
 	}
 
 	/** Expandable payload state per event ID. */
@@ -101,20 +95,30 @@
 		{#each items as ev (ev.id)}
 			{@const isExpanded = expanded.has(ev.id)}
 			<Timeline.Item
-				icon={iconFor(ev.event_type)}
-				iconAccent={accentFor(ev.event_type)}
-				title={summarise(ev)}
+				icon={iconFor(ev)}
+				iconAccent={accentFor(ev)}
+				title={eventTitle(ev)}
 				time={relativeTime(ev.occurred_at)}
 				datetime={ev.occurred_at}
 			>
-				{#if ev.actor_name}
-					<p class="caption text-muted-foreground">{ev.actor_name}</p>
+				{@const actor = actorLine(ev)}
+				{#if actor}
+					<p class="caption text-muted-foreground">{actor}</p>
 				{/if}
 				{#if !ev.succeeded}
 					<!-- recorded, and it did not happen: an audit reader must not take a refused command for a change. Go's own error text is not shown: it can name a table or a constraint. -->
 					<p class="caption cluster cluster-tight">
 						<Badge variant="danger" size="sm">{$_('audit.timeline.failed')}</Badge>
 					</p>
+					{#if isRequestRow(ev)}
+						{@const request = requestRow(ev)}
+						<!-- only a code the table knows: Go's own text and unknown codes are never shown -->
+						{@const why = codeCopy(request.code)}
+						{#if why}<p class="caption text-muted-foreground">{why}</p>{/if}
+						{#if request.early}
+							<p class="caption text-muted-foreground">{$_('audit.timeline.refusedEarly')}</p>
+						{/if}
+					{/if}
 				{/if}
 				{#if ev.trace_id}
 					<p class="caption text-subtle-foreground font-mono">ref: {ev.trace_id}</p>

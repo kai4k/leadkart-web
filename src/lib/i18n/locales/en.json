@@ -1072,7 +1072,8 @@
 			"showDetails": "Show details",
 			"hideDetails": "Hide details",
 			"label": "Activity timeline",
-			"failed": "Did not go through"
+			"failed": "Did not go through",
+			"refusedEarly": "Turned away before it reached its handler."
 		}
 	},
 	"pages": {
