@@ -146,3 +146,45 @@ describe('settlingRefetch: the read budget counts from when the thing last start
 		expect(delay()).toBe(false);
 	});
 });
+
+describe('settlingRefetch: a re-read that runs because the entry was invalidated restarts the budget', () => {
+	const key = ['thing', 'detail', '3'] as const;
+	type Thing = { status: string };
+
+	it('a 204 answer to a send re-reads the detail: that read is a restart, not one more read', async () => {
+		const qc = new QueryClient();
+		const options = settlingDetailOptions<Thing>({
+			qc,
+			queryKey: key,
+			read: () => Promise.resolve({ status: 'moving' }),
+			statusOf: (t) => t.status,
+			onSettle: () => {}
+		});
+		const refetch = settlingRefetch<Thing>((t) => t?.status === 'moving');
+		qc.setQueryData(key, { status: 'moving' });
+		const query = () => qc.getQueryCache().find({ queryKey: key })!;
+		const read = async () =>
+			qc.setQueryData(key, await options.queryFn({ signal: new AbortController().signal }));
+		for (let i = 0; i < 16; i++) await read();
+		expect(refetch(query() as never)).toBe(settlingPollDelay(true, 16));
+		// what `createResourceMutation` does on a 204: the written key is invalidated, and the detail is read again
+		await qc.invalidateQueries({ queryKey: key, refetchType: 'none' });
+		await read();
+		expect(refetch(query() as never)).toBe(2000);
+		await read();
+		expect(refetch(query() as never)).toBe(2000);
+	});
+
+	it('counts nothing for an entry that is gone', async () => {
+		const qc = new QueryClient();
+		const options = settlingDetailOptions<Thing>({
+			qc,
+			queryKey: key,
+			read: () => Promise.resolve({ status: 'moving' }),
+			statusOf: (t) => t.status,
+			onSettle: () => {}
+		});
+		await options.queryFn({ signal: new AbortController().signal });
+		expect(qc.getQueryCache().find({ queryKey: key })).toBeUndefined();
+	});
+});

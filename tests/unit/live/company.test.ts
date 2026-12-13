@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Api, ApiAnswer, Method } from '../../live/api.ts';
-import { ensureCompany, slugOf } from '../../live/company.ts';
+import { ensureCompany, ensureSellingDetails, slugOf } from '../../live/company.ts';
 
 /** The suite's company fixture: found by name, activated when not active, registered when missing, never duplicated. */
 const noSleep = { sleep: () => Promise.resolve() };
@@ -58,5 +58,60 @@ describe('ensureCompany', () => {
 	it('does not take a company whose name only contains the name', async () => {
 		const go = fakeGo([{ id: 'x', display_name: 'Acme Pharma Distributors', status: 'active' }]);
 		expect(await ensureCompany(go.api, 'Acme Pharma', noSleep)).toBe('new-id');
+	});
+});
+
+describe('ensureSellingDetails', () => {
+	/** Go's company record, as the PATCHes of the statutory IDs and the admin contact change it. */
+	function fakeCompany(start: Record<string, unknown> = {}) {
+		const calls: Array<{ call: string; body?: Record<string, unknown> }> = [];
+		const tenant: Record<string, unknown> = { id: 't1', admin_address: {}, ...start };
+		const api: Api = (method: Method, path: string, body?: unknown) => {
+			calls.push({ call: `${method} ${path}`, body: body as Record<string, unknown> });
+			if (method === 'PATCH' && path.endsWith('/statutory')) Object.assign(tenant, body as object);
+			if (method === 'PATCH' && path.endsWith('/admin-contact')) {
+				const b = body as { phone: string; address: Record<string, string> };
+				Object.assign(tenant, { admin_phone: b.phone, admin_address: b.address });
+			}
+			return Promise.resolve(ok(tenant));
+		};
+		return { api, calls, tenant };
+	}
+
+	it('gives a company with neither a GSTIN nor a state both, so a quotation can be priced', async () => {
+		const go = fakeCompany();
+		await ensureSellingDetails(go.api, 't1', noSleep);
+		expect(go.calls.map((c) => c.call)).toEqual([
+			'GET /api/v1/tenants/t1',
+			'PATCH /api/v1/tenants/t1/statutory',
+			'PATCH /api/v1/tenants/t1/admin-contact'
+		]);
+		expect(go.tenant.gst_number).toMatch(/^27[A-Z]{5}\d{4}[A-Z]\d[A-Z][0-9A-Z]$/);
+		expect((go.tenant.admin_address as Record<string, string>).state_code).toBe('27');
+	});
+
+	it('changes nothing in a company that has them, and keeps what else it holds when it adds one', async () => {
+		const has = fakeCompany({
+			gst_number: '27AAPFU0939F1ZV',
+			admin_address: { state_code: '27', state: 'Maharashtra' }
+		});
+		await ensureSellingDetails(has.api, 't1', noSleep);
+		expect(has.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1']);
+
+		const half = fakeCompany({
+			gst_number: '27AAPFU0939F1ZV',
+			pan_number: 'AAPFU0939F',
+			admin_phone: '+919812345678',
+			admin_address: { city: 'Pune' }
+		});
+		await ensureSellingDetails(half.api, 't1', noSleep);
+		expect(half.calls.map((c) => c.call)).toEqual([
+			'GET /api/v1/tenants/t1',
+			'PATCH /api/v1/tenants/t1/admin-contact'
+		]);
+		expect(half.calls[1]?.body).toMatchObject({
+			phone: '+919812345678',
+			address: { city: 'Pune', state_code: '27' }
+		});
 	});
 });

@@ -322,6 +322,7 @@ test.describe('Dispatch', () => {
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect.poll(stockReads).toBeGreaterThan(0);
 		const before = await stockReads();
+		const firstRead = Date.now();
 		await dock('/dispatch').click();
 		await page.getByTestId('consignment-notes-list').getByRole('link').first().click();
 		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
@@ -350,6 +351,8 @@ test.describe('Dispatch', () => {
 		await expect(detail.getByText('Dispatched').first()).toBeVisible({ timeout: 15_000 });
 		await dock('/inventory').click();
 		await expect.poll(stockReads).toBeGreaterThan(before);
+		// inside the 30 s staleTime, so the second read is the invalidation and not the cache going stale
+		expect(Date.now() - firstRead).toBeLessThan(30_000);
 	});
 
 	test('without the manage permission the steps are not offered', async ({ page }) => {

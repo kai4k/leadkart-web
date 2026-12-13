@@ -450,13 +450,24 @@ const dispatchSaga: Refine<Rec> = (v, c) => {
 	if (!asked) {
 		drop(v, c, 'dispatch_requested_at');
 		drop(v, c, 'dispatch_failure');
+		drop(v, c, 'stalled');
 		return;
 	}
-	set(v, c, 'dispatch_requested_at', new Date(FAKE_NOW - 3 * HOUR).toISOString());
+	// asked a minute or two ago; Go says `stalled` from five minutes on, so a stalled note was asked ten minutes ago
+	const stalled = c.isGiven('stalled') && v.stalled === true;
+	set(
+		v,
+		c,
+		'dispatch_requested_at',
+		new Date(FAKE_NOW - (stalled ? 10 * 60_000 : 90_000)).toISOString()
+	);
+	if (v.status === 'dispatching' && FAKE_NOW - Date.parse(v.dispatch_requested_at) >= 5 * 60_000)
+		set(v, c, 'stalled', true);
+	else drop(v, c, 'stalled');
 	if (v.status === 'dispatch_failed')
 		set(v, c, 'dispatch_failure', {
 			code: c.f.helpers.arrayElement(DISPATCH_FAILURES),
-			failed_at: later(v.dispatch_requested_at, 1)
+			failed_at: new Date(Date.parse(v.dispatch_requested_at) + 30_000).toISOString()
 		});
 	else drop(v, c, 'dispatch_failure');
 };

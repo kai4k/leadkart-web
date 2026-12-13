@@ -88,3 +88,55 @@ export async function ensureCompany(
 	if (typeof id !== 'string') throw new Error('POST /api/v1/tenants answered no tenant_id');
 	return id;
 }
+
+/** A GSTIN Go's validator accepts (Maharashtra, `27`): a quotation is priced from the company's state, an invoice names it. */
+const LIVE_GSTIN = '27AAPFU0939F1ZV';
+
+/**
+ * Make sure the company can sell: Go refuses a quotation for a company without a GSTIN or a state (the supply's tax is
+ * worked out from it), and a fresh company has neither. Only what is missing is written, and what else the company
+ * holds is sent back as it is (both routes replace). Called for the company the dispatch spec sells from, not for every
+ * company the suite makes.
+ */
+export async function ensureSellingDetails(
+	api: Api,
+	tenantId: string,
+	options: RetryOptions = {}
+): Promise<void> {
+	const opts = retryOptions(options);
+	const tenant = asRecord(
+		(await answered(api, 'GET', `/api/v1/tenants/${tenantId}`, undefined, opts)).body
+	);
+	const text = (v: unknown, fallback = ''): string => (typeof v === 'string' && v ? v : fallback);
+	if (!text(tenant.gst_number))
+		await answered(
+			api,
+			'PATCH',
+			`/api/v1/tenants/${tenantId}/statutory`,
+			{
+				gst_number: LIVE_GSTIN,
+				pan_number: text(tenant.pan_number),
+				drug_licence_number: text(tenant.drug_licence_number)
+			},
+			opts
+		);
+	const address = asRecord(tenant.admin_address);
+	if (!text(address.state_code))
+		await answered(
+			api,
+			'PATCH',
+			`/api/v1/tenants/${tenantId}/admin-contact`,
+			{
+				phone: text(tenant.admin_phone, '+919812345678'),
+				address: {
+					street: text(address.street, '1 Live Road'),
+					city: text(address.city, 'Pune'),
+					district: text(address.district, 'Pune'),
+					state: text(address.state, 'Maharashtra'),
+					state_code: '27',
+					pincode: text(address.pincode, '411001')
+				}
+			},
+			opts
+		);
+}

@@ -52,8 +52,11 @@ beforeEach(() => {
 	h.queries = [];
 });
 
+const note = (status: string) => fakeConsignmentNote({ order_id: ORDER, status: status as never });
+
 /** One poll read: the queryFn runs and its answer lands in the cache, as a fetch does. */
 async function read(o: Opts, status: string) {
+	if (!h.qc.getQueryCache().find({ queryKey: key })) h.qc.setQueryData(key, note(status));
 	gw.getConsignmentNote.mockResolvedValueOnce(
 		fakeConsignmentNote({ order_id: ORDER, status: status as never })
 	);

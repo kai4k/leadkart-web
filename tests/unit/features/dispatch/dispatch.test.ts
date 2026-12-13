@@ -28,6 +28,7 @@ import {
 	transitionLabel
 } from '#lib/features/dispatch/view-models.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
+import { FAKE_NOW } from '../../../support/fake/index.ts';
 import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -206,6 +207,21 @@ describe('the dispatch saga (X4E-4)', () => {
 		expect(failed.dispatch_failure?.code).toBeTruthy();
 		expect(failed.dispatched_at).toBeUndefined();
 		expect(fakeConsignmentNote({ status: 'dispatched' }).dispatch_failure).toBeUndefined();
+	});
+
+	it('a fake dispatching note is as old as Go says it is stalled: asked a minute or two ago, or five minutes and more', () => {
+		const age = (n: { dispatch_requested_at?: string }) =>
+			FAKE_NOW - Date.parse(n.dispatch_requested_at!);
+		const fresh = fakeConsignmentNote({ status: 'dispatching' });
+		expect(age(fresh)).toBeLessThan(5 * 60_000);
+		expect(fresh.stalled).toBeUndefined();
+		const stalled = fakeConsignmentNote({ status: 'dispatching', stalled: true });
+		expect(age(stalled)).toBeGreaterThanOrEqual(5 * 60_000);
+		const old = fakeConsignmentNote({
+			status: 'dispatching',
+			dispatch_requested_at: new Date(FAKE_NOW - 20 * 60_000).toISOString()
+		});
+		expect(old.stalled).toBe(true);
 	});
 
 	const AT = '2026-12-13T09:30:00Z';

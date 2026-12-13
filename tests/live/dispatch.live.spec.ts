@@ -21,7 +21,8 @@ import { endImpersonation, impersonate, scopeFingerprint } from './flows.ts';
  * company's own; this file's person may open a session and nothing else across companies, people.ts). Records are never
  * deleted: the run's product is made inactive at the end, and the order and customer stay, named for the run.
  *
- * The company needs its GSTIN and state set (the invoice refuses without them); a refusal says which step Go refused.
+ * The company needs its GSTIN and state: Go refuses the quotation without them (the supply's tax is worked out from
+ * them). The global setup gives the suite's company both (`ensureSellingDetails`); the test checks it and fails saying so.
  */
 signedInAsOwnPerson(import.meta.filename);
 
@@ -49,6 +50,14 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 		const call = (method: 'GET' | 'POST', path: string, body?: unknown) =>
 			answered(api!, method, path, body, opts);
 		const read = async (path: string) => asRecord((await call('GET', path)).body);
+
+		// the precondition the global setup provides, said clearly when it is not met (never a skip: that proves nothing)
+		const caps = await read('/api/v1/auth/me/capabilities');
+		const company = await read(`/api/v1/tenants/${String(caps.tenant_id)}`);
+		expect(
+			company.gst_number && asRecord(company.admin_address).state_code,
+			'the live company has no GSTIN or state: the global setup (ensureSellingDetails, tests/live/company.ts) provisions them'
+		).toBeTruthy();
 
 		// stock: one product on an active GST rate, one batch holding ten units
 		const rates = (await read('/api/v1/company/gst-rates')).items as Array<{

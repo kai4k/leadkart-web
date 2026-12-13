@@ -5,8 +5,9 @@
  * stale. No fetch here: the caller's `read` is its gateway call.
  *
  * The read budget (20) counts from when the thing last started moving: the status changed into moving, or a write
- * from outside the poll (the answer of a send or a Try again) put a fresh copy in the cache. It never counts the
- * writes themselves and never the entry's earlier life, so a page left open for an hour still watches a re-send in
+ * from outside the poll put a fresh copy in the cache (the answer of a send or a Try again), or invalidated the entry
+ * so that the poll's next read is the re-read of one (a send answered 204). It never counts the writes themselves and
+ * never the entry's earlier life, so a page left open for an hour still watches a re-send in
  * full.
  */
 import type { QueryClient, QueryKey } from '@tanstack/svelte-query';
@@ -37,12 +38,14 @@ interface Book {
 	/** `dataUpdateCount` at the last `refetchInterval` call. */
 	updates: number;
 	moving: boolean;
+	/** A read ran on an invalidated entry: someone else changed it, so this read starts the count again. */
+	restart: boolean;
 }
 const books = new WeakMap<object, Book>();
 const bookOf = (query: object, updates: number): Book => {
 	let book = books.get(query);
 	if (!book) {
-		book = { reads: 0, made: 0, seenMade: 0, updates, moving: false };
+		book = { reads: 0, made: 0, seenMade: 0, updates, moving: false, restart: false };
 		books.set(query, book);
 	}
 	return book;
@@ -71,9 +74,16 @@ export function settlingDetailOptions<T>({
 		queryFn: async ({ signal }: { signal: AbortSignal }): Promise<T> => {
 			const cached = qc.getQueryData<T>(queryKey);
 			const before = cached === undefined ? undefined : statusOf(cached);
+			const query = qc.getQueryCache().find({ queryKey, exact: true });
+			// `success` only: an invalidated entry that last failed is not a change someone made
+			const invalidated = query?.state.isInvalidated === true && query.state.status === 'success';
 			const fresh = await read(signal);
-			const query = qc.getQueryCache().build(qc, { queryKey });
-			bookOf(query, query.state.dataUpdateCount).made++;
+			// an entry removed during the read has nothing to count on
+			if (query) {
+				const book = bookOf(query, query.state.dataUpdateCount);
+				book.made++;
+				if (invalidated) book.restart = true;
+			}
 			if (before !== undefined && statusOf(fresh) !== before) onSettle(qc, fresh);
 			return fresh;
 		}
@@ -82,8 +92,8 @@ export function settlingDetailOptions<T>({
 
 /**
  * The `refetchInterval` of a settling detail: `settlingPollDelay` over the reads since the thing last started moving.
- * A write that is not a read (the answer of a send or a Try again, put in the cache by `writes`) and the status
- * changing into moving each start the count again.
+ * A write that is not a read (the answer of a send or a Try again, put in the cache by `writes`), a re-read of an
+ * invalidated entry (the 204 of one) and the status changing into moving each start the count again.
  */
 export function settlingRefetch<T>(isMoving: (value: T | undefined) => boolean) {
 	return (query: { state: { data?: T; dataUpdateCount: number } }): number | false => {
@@ -95,7 +105,9 @@ export function settlingRefetch<T>(isMoving: (value: T | undefined) => boolean) 
 		book.seenMade = book.made;
 		book.updates = dataUpdateCount;
 		const moving = isMoving(query.state.data);
-		if (wrote) book.reads = 0;
+		const restart = book.restart;
+		book.restart = false;
+		if (wrote || restart) book.reads = 0;
 		else if (moving && !book.moving) book.reads = pending;
 		book.moving = moving;
 		return settlingPollDelay(moving, book.reads);

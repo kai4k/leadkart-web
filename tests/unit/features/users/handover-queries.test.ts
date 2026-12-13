@@ -164,6 +164,9 @@ describe('userDetailQuery', () => {
 		const member = fakeMember({
 			handover: fakeUserHandover({ status: status as never, work: [] })
 		});
+		// a fetch always has its entry: seed it with what the read will find, so the read is not a change
+		if (!h.qc.getQueryData(usersKeys.detail('m1')))
+			h.qc.setQueryData(usersKeys.detail('m1'), member);
 		gw.getUser.mockResolvedValueOnce(member);
 		h.qc.setQueryData(usersKeys.detail('m1'), await o.queryFn({ signal } as never));
 	};
