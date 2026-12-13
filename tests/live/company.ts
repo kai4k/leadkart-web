@@ -92,6 +92,15 @@ export async function ensureCompany(
 /** A GSTIN Go's validator accepts (Maharashtra, `27`): a quotation is priced from the company's state, an invoice names it. */
 const LIVE_GSTIN = '27AAPFU0939F1ZV';
 
+/** What an address the company lacks is filled with (a plain list: the body is a request, not a record). */
+const ADDRESS_FALLBACK = [
+	['street', '1 Live Road'],
+	['city', 'Pune'],
+	['district', 'Pune'],
+	['state', 'Maharashtra'],
+	['pincode', '411001']
+] as const;
+
 /**
  * Make sure the company can sell: Go refuses a quotation for a company without a GSTIN or a state (the supply's tax is
  * worked out from it), and a fresh company has neither. Only what is missing is written, and what else the company
@@ -129,12 +138,10 @@ export async function ensureSellingDetails(
 			{
 				phone: text(tenant.admin_phone, '+919812345678'),
 				address: {
-					street: text(address.street, '1 Live Road'),
-					city: text(address.city, 'Pune'),
-					district: text(address.district, 'Pune'),
-					state: text(address.state, 'Maharashtra'),
-					state_code: '27',
-					pincode: text(address.pincode, '411001')
+					...Object.fromEntries(
+						ADDRESS_FALLBACK.map(([field, fallback]) => [field, text(address[field], fallback)])
+					),
+					state_code: '27'
 				}
 			},
 			opts
