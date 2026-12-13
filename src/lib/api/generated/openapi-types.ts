@@ -2657,7 +2657,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); `staff_email` — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart's own tenant adds its staff as ever); nothing was created */
+				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); `staff_email` — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart's own tenant adds its staff as ever); `mobile_taken` — another current member of the company holds `mobile` (with `errors{mobile: ["mobile_taken"]}`); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -3999,7 +3999,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `user_already_active` — the member is active; nothing was issued; `user_not_left` — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed */
+				/** @description `user_already_active` — the member is active; nothing was issued; `user_not_left` — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed; `mobile_taken` (with `errors{mobile: ["mobile_taken"]}`) — another current member took the leaver's mobile meanwhile: clear or change it first */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -4252,7 +4252,7 @@ export interface paths {
 		 *     `already_member`, `staff_email` (an address of LeadKart staff, never imported by a company; owner decision 3
 		 *     of 2026-12-08, dry run included); `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`:
 		 *     `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`,
-		 *     `manager_row_invalid` (the manager's own row fails). `warnings`: none today (the field stays for the future).
+		 *     `manager_row_invalid` (the manager's own row fails). `mobile`: `duplicate_in_import`, `mobile_taken` (a current member of the company holds it, whoever set it; a member who left frees theirs). `warnings`: `mobile_invalid` (the row's mobile is no Indian mobile number: the member lands without one; lane OW round 1).
 		 *
 		 *     Admin tier only (Company Owner, Administrator, Office Administrator, through `tenant.admin`):
 		 *     `identity.users.import` cannot be held, requested or conferred below it (`admin_tier_required`, 403). LeadKart
@@ -10869,7 +10869,8 @@ export interface paths {
 		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required`). Every chunk spends one token of the
 		 *     company's bulk import budget (429 `import_rate_limited` with `Retry-After`). A commit the company changed under
 		 *     (a SKU or key taken meanwhile) is 409 `import_conflict`, nothing written. A body over 1 MiB is 413
-		 *     `import_chunk_too_large`. `assume_keys` (dry runs only) names keys earlier chunks of this run are taken to land.
+		 *     `import_chunk_too_large`. `assume_keys` (dry runs only) names keys earlier chunks of this run are taken to land;
+		 *     `assume_taken` (`BulkAssumeTaken`) the SKUs earlier chunks of this import took, each named by its row.
 		 *     A commit emits one `inventory.products_imported.v1` (the import log). Members holding `inventory.catalog.import`,
 		 *     or LeadKart staff inside the company's operator scope (the product then names the operator, not a member).
 		 */
@@ -10961,7 +10962,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -11133,7 +11134,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -13184,7 +13185,7 @@ export interface paths {
 					 * @description Keeps the customers (leads at stage `converted`) missing this field (a gap
 					 *     `missing_fields` names). Any other value is 400 `invalid_missing_filter`.
 					 */
-					missing?: 'phone' | 'pincode' | 'address' | 'state_code';
+					missing?: 'phone' | 'pincode' | 'address' | 'state_code' | 'owner';
 					city?: string;
 					pincode?: string;
 					business_type?: 'PCD' | 'ThirdParty';
@@ -21328,7 +21329,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` (a commit without `X-Command-Id`) */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -21662,7 +21663,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` (a commit without `X-Command-Id`) */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -26479,11 +26480,13 @@ export interface paths {
 		 *     Every row ends in one state:
 		 *     - `created`: a customer lead, complete (`id`; none on a dry run).
 		 *     - `incomplete`: a customer lead missing a field the sheet may leave out (`phone`, `pincode`, `address`,
-		 *       `state_code`); `missing_fields` names each.
+		 *       `state_code`, `owner`: nobody in the company holds its `owner_mobile` or `owner_email`, or the row names none); `missing_fields` names each. A customer whose owner a current member holds lands assigned to them (`assignee_membership_id`). A phone another customer keeps is left out too (one phone is one
+		 *       customer, but an import never holds a row for its phone): the first to claim it keeps it, a lead of the
+		 *       company or else the first row of the import (an earlier chunk's through `assume_taken`); a later row lands
+		 *       without it, noted `phone_shared_blanked` on `phone` with `ref` (that row) or else `record_id` (that lead).
 		 *     - `already_there`: its source key was imported before; skipped, `id` names that lead.
 		 *     - `to_fix`: `reasons` say why; a commit holds the row in the Import inbox. `required` / `too_long` on
-		 *       `source_key` or `name`; `duplicate_in_workbook` (the key on an earlier row; `ref` names it); `clashes_with`
-		 *       on `phone` (a lead of the company holds it: `record_id`; or an earlier row of the chunk: `ref`).
+		 *       `source_key` or `name`; `duplicate_in_workbook` (the key on an earlier row; `ref` names it).
 		 *
 		 *     A commit is one transaction: its leads, the source keys they claim, its to-fix rows held in the inbox and one
 		 *     `crm.customers_imported.v1` event (the import log, `GET /imports?kind=customers`). A key or phone another import
@@ -26582,7 +26585,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -29735,7 +29738,8 @@ export interface paths {
 		 *     500 `rows`. A dry run may leave `import_id` out: Go mints it and answers it; every later chunk of the sheet,
 		 *     the commit included, sends it (a commit without one is 400, `errors: {import_id: [required]}`). `assume_keys`
 		 *     (dry runs only, at most 1,500 keys in all) are the keys the run takes as landed by earlier chunks of the
-		 *     sheet: a repeat of one is `duplicate_in_workbook`.
+		 *     sheet: a repeat of one is `duplicate_in_workbook`. `assume_taken` (`BulkAssumeTaken`) are the GSTINs earlier chunks
+		 *     of this import took, each named by its row: an active row taking one again is `clashes_with` naming that row.
 		 *
 		 *     Every row ends in one state, the answer is 200 `{import_id, results}` for a dry run and a commit alike, and a
 		 *     row problem never refuses the chunk:
@@ -29858,7 +29862,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -30366,7 +30370,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows` or `assume_keys`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -38567,6 +38571,8 @@ export interface components {
 			/** Format: uuid */
 			reports_to?: string;
 			role_ids: string[];
+			/** @description Lane OW: the member's mobile in E.164 (an Indian mobile number). Present for the member themselves and for a caller who holds `identity.users.update` (on `GET /users`, `GET /users/{userId}` and every user write's answer); absent for anyone else, on the member picker and on `GET /platform/persons/{personId}/memberships`, and when the member has none. */
+			mobile?: string;
 			/** @description RW3-1: the company's display name. Present on `GET /platform/persons/{personId}/memberships` only; omitted when the company is unknown. */
 			tenant_display_name?: string;
 			/** @description RW3-1: the company's slug (the operator-scope entry posts it). Same route and rule as `tenant_display_name`. */
@@ -38636,6 +38642,8 @@ export interface components {
 			manager_id?: string;
 			/** @description Optional why, kept on that history row. Over 500 characters is 422 `manager_reason_too_long`; U+0000 is 422 `manager_reason_invalid_characters`. */
 			manager_reason?: string;
+			/** @description Optional (lane OW). The member's mobile, an Indian mobile number as typed (spaces, hyphens, a +91 or 0 prefix read off), stored in E.164. Not one is 422 `validation_failed` with `errors{mobile: ["invalid_phone"]}`; a number another current member of the company holds is 409 `mobile_taken` with `errors{mobile: ["mobile_taken"]}` (a member who left frees theirs). Nothing is created on either. */
+			mobile?: string;
 		};
 		/**
 		 * @description The new user exactly as `GET /users/{userId}` returns it to this caller (a mutation answers the
@@ -38644,7 +38652,7 @@ export interface components {
 		 *     password, whoever the person is (ADR 0079 amendment, 2026-12-09).
 		 */
 		CreateUserResponse: components['schemas']['UserDto'];
-		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
+		/** @description Full replace. Every field but `mobile` is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
 		UpdateUserProfileRequest: {
 			/** @description Trimmed, then at most 120 bytes of UTF-8 (not characters); longer is 422 `user_invalid` with `errors{designation: ["too_long"]}`. A stored value over the cap, re-sent unchanged, is accepted. */
 			designation: string;
@@ -38652,6 +38660,8 @@ export interface components {
 			department: string;
 			/** @description Trimmed, then at most 280 bytes of UTF-8; longer is 422 `user_invalid` with `errors{status_message: ["too_long"]}`. */
 			status_message: string;
+			/** @description Optional (lane OW). Absent or null leaves the stored mobile; an empty string clears it; otherwise an Indian mobile number as typed, stored in E.164 (not one is 422 `validation_failed` with `errors{mobile: ["invalid_phone"]}`). The member sets their own; another member's is changed only at the Administrator tier (403 `admin_tier_required` below it), re-sending the stored one is no change. A number another current member of the company holds is 409 `mobile_taken` with `errors{mobile: ["mobile_taken"]}`. Who sets it is stored with it (lane OW round 1): a number set by the Administrator tier or above, a super user or LeadKart staff in the company (their own included) is admin-set, and so is re-saving a member's own number; a member below the tier sets only their own, which is kept but not admin-set. Only an admin-set number names an owner: the update is published on `identity.membership_profile_updated.v1` (`mobile_changed`, `mobile_set_by_admin`; never the number) and assigns the company's imported customers waiting for that owner mobile. */
+			mobile?: string | null;
 		};
 		SwitchOffUserRequest: {
 			/** @description Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
@@ -38682,6 +38692,8 @@ export interface components {
 			manager_email?: string;
 			/** @description The manager is a row of the same import in another chunk. */
 			manager_in_import?: boolean;
+			/** @description Optional (lane OW). The member's mobile, an Indian mobile number as typed; once in the import, held by no current member of the company. Admin-set (the import is an admin's). One that is no Indian mobile is left out with the row warning `mobile_invalid`. */
+			mobile?: string;
 		};
 		BulkImportAnswer: {
 			results: components['schemas']['BulkImportRowResult'][];
@@ -38699,7 +38711,7 @@ export interface components {
 			errors?: {
 				[key: string]: string[];
 			};
-			/** @description None today (`person_existed` is gone since ADR 0079's amendment of 2026-12-09). */
+			/** @description Codes that do not stop the row: `mobile_invalid` (team import: the mobile is no Indian mobile number, so the member lands without one; lane OW round 1). `person_existed` is gone since ADR 0079's amendment of 2026-12-09. */
 			warnings?: string[];
 		};
 		/** @description The 422 of a refused commit; an ErrorResponse that also carries the verdict of every row. */
@@ -38722,6 +38734,8 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			/** @description Accepted and ignored: a customer account takes no unique value (a repeat is a repeated `source_key`, which `assume_keys` covers). */
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['CustomerAccountImportRow'][];
 		};
 		BulkImportOpeningReceivablesRequest: {
@@ -38740,6 +38754,7 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['OpeningReceivableImportRow'][];
 		};
 		/**
@@ -38771,6 +38786,10 @@ export interface components {
 			business_type?: string;
 			/** @description Allopathic or Ayurvedic. */
 			medicine_system?: string;
+			/** @description The team member who owns the customer, by the mobile on their membership (an Indian mobile, as people write it). Only a mobile an admin set (or endorsed) names its member; one a member set themself names nobody. A current (not left) member of the company holding it becomes the assignee; nobody yet: the customer lands unowned with a `no_member` note and is assigned when a member with that mobile joins or is given it by an admin. A value that is no mobile is an `invalid` note (quoted masked), never a hold. */
+			owner_mobile?: string;
+			/** @description The team member who owns the customer, by sign-in email (case ignored); matched like `owner_mobile`, and when both name different members the email wins (`owner_conflict` note on `owner_mobile`). A customer waiting on an address is assigned when a member signing in with it joins, or an admin, an approver or LeadKart staff changes a member's sign-in email to it. */
+			owner_email?: string;
 		};
 		BulkImportCustomersRequest: {
 			/** @description Each row's state only: nothing is written. */
@@ -38788,6 +38807,7 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['CustomerImportRow'][];
 		};
 		/**
@@ -38928,12 +38948,23 @@ export interface components {
 			 * @description The record created (a commit), or the one already there.
 			 */
 			id?: string;
+			/**
+			 * Format: uuid
+			 * @description Customers only: the member the row's `owner_mobile` or `owner_email` named, who owns the customer (a dry run names them too).
+			 */
+			assignee_membership_id?: string;
 			/** @description An incomplete row's gaps. */
 			missing_fields?: components['schemas']['MissingFieldGap'][];
 			/** @description Why a row is to fix. */
 			reasons?: components['schemas']['BulkLandingReason'][];
 			/** @description Values Go left empty. */
 			notes?: components['schemas']['ImportNote'][];
+			/** @description A created or incomplete row's unique values (a customer's phone, a supplier's GSTIN, a product's SKU, a batch number under its product, an opening bill's or difference's natural key), each an opaque string: a later chunk of the same import sends each back in `assume_taken` with this row's `source_key`, unless an earlier row took it. Never read it. */
+			takes?: string[];
+		};
+		/** @description Dry runs and commits: the unique values earlier chunks of this import took (their answers' `takes`) that this chunk's rows take too, each mapped to the `source_key` of the row that took it first. A row of this chunk taking one is `to_fix` `clashes_with` naming that row in `ref`, as a repeat inside the chunk is (customers: a shared phone instead lands `incomplete` without it, noted `phone_shared_blanked` with `ref`): on a dry run always (nothing landed); on a commit only when the record that holds the value is the one THIS import landed under that `source_key` (the record decides), else the row names the record alone (`record_id`). At most 500 (`bulkimport.MaxAssumeTaken`, one per row of a full chunk); more is `400 import_request_invalid` `errors: {assume_taken: [too_many]}`, a value over 8 KiB (`bulkimport.MaxTakenValueBytes`) `[too_long]`, an empty value or a key no row can carry `[invalid]`. Optional: a client that sends none sees a repeat across chunks only on the commit, naming the record alone. */
+		BulkAssumeTaken: {
+			[key: string]: string;
 		};
 		BulkLandingReason: {
 			/** @description `required`, `too_long`, `invalid`, `invalid_characters`, `duplicate_in_workbook`, `clashes_with`, `waiting_for`, `parent_dismissed`, `not_whole`. */
@@ -38951,10 +38982,13 @@ export interface components {
 			 */
 			record_id?: string;
 		};
-		/** @description A value an import left empty, and why. */
+		/** @description A value an import left empty, and why. `phone_shared_blanked` (customers): another customer kept the phone (one phone is one customer); the row landed without it, and `ref` or `record_id` names who kept it. */
 		ImportNote: {
 			field: string;
-			/** @enum {string} */
+			/**
+			 * @description `no_member`: no current member holds the customer's `owner_mobile` or `owner_email` yet (`original` masked: `****NNNN`, `r***@domain`); the customer waits unowned and is assigned when one does. `owner_conflict`: `owner_mobile` names another member than `owner_email`, which won.
+			 * @enum {string}
+			 */
 			code:
 				| 'invalid'
 				| 'too_long'
@@ -38965,9 +38999,22 @@ export interface components {
 				| 'schedule_off'
 				| 'in_future'
 				| 'negative_stock_zeroed'
-				| 'expired_no_stock';
+				| 'expired_no_stock'
+				| 'phone_shared_blanked'
+				| 'no_member'
+				| 'owner_conflict';
 			/** @description The value as the file had it (absent for a value with invalid characters). */
 			original?: string;
+			/** @description `phone_shared_blanked`: the workbook row that kept the value (an earlier row of this import). Absent when a record kept it (`record_id`). */
+			ref?: {
+				kind: string;
+				source_key: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description `phone_shared_blanked`: the record that kept the value, when no row of this import did (`ref`).
+			 */
+			record_id?: string;
 		};
 		/** @description Exactly one of `membership_ids` or `all_inactive`. */
 		ActivateUsersRequest: {
@@ -39653,7 +39700,7 @@ export interface components {
 			profile_updated_at?: string;
 			/** Format: uuid */
 			profile_updated_by_membership_id?: string;
-			/** @description The lead's gaps (phone, pincode, address, state_code), each with the actions it blocks, named at any stage (the actions refuse on them at any stage); always present, empty for a complete lead. */
+			/** @description The lead's gaps (phone, pincode, address, state_code), each with the actions it blocks, named at any stage (the actions refuse on them at any stage), and for a customer (stage converted) without an assignee `owner`, which blocks nothing; always present, empty for a complete lead. */
 			missing_fields: components['schemas']['MissingFieldGap'][];
 			/** @description `missing_fields` is not empty. */
 			incomplete: boolean;
@@ -40140,6 +40187,7 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['BulkImportSupplierRow'][];
 		};
 		/** @description One row of the Suppliers sheet (workbook v1); every cell as text, Go parses each value. */
@@ -40184,6 +40232,7 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['BulkImportOpeningPayableRow'][];
 		};
 		/** @description One supplier row of the Open bills sheet (workbook v1); every cell as text, Go parses each value. */
@@ -40207,7 +40256,7 @@ export interface components {
 		};
 		/** @description One missing field of an incomplete record (workbook importer) and the actions it blocks. An action that needs the field answers 422 `missing_field` naming the record and the field. */
 		MissingFieldGap: {
-			/** @description The field code (product: dosage_form, pack_size, hsn_code, gst_rate, drug_schedule; batch: expiry_date, mrp, purchase_price, manufacturer_name, manufacturing_licence_number; supplier: drug_licence, mfg_licence; customer: phone, pincode, address, state_code; company: gstin, state, pan, drug_licence, phone, address). */
+			/** @description The field code (product: dosage_form, pack_size, hsn_code, gst_rate, drug_schedule; batch: expiry_date, mrp, purchase_price, manufacturer_name, manufacturing_licence_number; supplier: drug_licence, mfg_licence; customer: phone, pincode, address, state_code, owner; company: gstin, state, pan, drug_licence, phone, address). */
 			field: string;
 			/** @description Empty: the gap is only shown. */
 			blocks: (
@@ -40233,6 +40282,7 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['BulkImportProductRow'][];
 		};
 		/** @description One row of the Products sheet (workbook v1); every value is the cell's text. */
@@ -40267,6 +40317,7 @@ export interface components {
 			assume_keys?: {
 				[key: string]: string[];
 			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['BulkImportBatchRow'][];
 		};
 		/** @description One row of the Batches sheet (workbook v1); every value is the cell's text. */

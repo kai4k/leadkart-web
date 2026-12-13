@@ -28,8 +28,14 @@ export interface DraftView<Row> {
 	readonly rows: readonly DraftRow<Row>[];
 }
 
+/** What a member is found by, per owner column of the Customers sheet (the `no_member` note). */
+const OWNER_KEY: Readonly<Record<string, string>> = {
+	owner_mobile: 'mobile',
+	owner_email: 'email'
+};
+
 /** What Go did with an optional value it could not keep (a per-row kind's notes): the value is left empty. */
-const NOTE_COPY: Record<string, (label: string, original?: string) => string> = {
+const NOTE_COPY: Record<string, (label: string, original?: string, field?: string) => string> = {
 	invalid: (label) => `${label} was not valid and is left empty.`,
 	too_long: (label) => `${label} was too long and is left empty.`,
 	invalid_characters: (label) =>
@@ -43,7 +49,11 @@ const NOTE_COPY: Record<string, (label: string, original?: string) => string> = 
 	schedule_off: (label) => `Your company does not use drug schedules: ${label} is left empty.`,
 	in_future: (label) => `${label} is in the future and is left empty.`,
 	negative_stock_zeroed: () => 'Opening stock was below zero and is set to 0.',
-	expired_no_stock: () => 'The batch has expired: its opening stock is set to 0.'
+	expired_no_stock: () => 'The batch has expired: its opening stock is set to 0.',
+	// a customer's owner (lane OW): nobody holds the value yet (Go quotes it masked), or the two name different people
+	no_member: (label, original, field) =>
+		`${[label, original].filter(Boolean).join(' ')} matches no team member yet; adding a member with this ${OWNER_KEY[field ?? ''] ?? 'value'} assigns this customer.`,
+	owner_conflict: () => 'Owner email and Owner mobile name different people; the email was used.'
 };
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';
@@ -70,7 +80,10 @@ function cellOf<Row>(kind: ImportKind<Row>, field: string): string | undefined {
 }
 
 function noteCopy<Row>(kind: ImportKind<Row>, note: RowNote): string {
-	return NOTE_COPY[note.code]?.(labelOf(kind, note.field), note.original) ?? NOTE_FALLBACK_COPY;
+	return (
+		NOTE_COPY[note.code]?.(labelOf(kind, note.field), note.original, note.field) ??
+		NOTE_FALLBACK_COPY
+	);
 }
 
 /** A row Go takes: each note on the cell of the value it concerns (the first one there), as a field's error is. */

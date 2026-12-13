@@ -23,6 +23,8 @@ export const CustomerImportRow = /*#__PURE__*/ z
 		phone: /*#__PURE__*/ z.string(),
 		email: /*#__PURE__*/ z.string(),
 		business_type: /*#__PURE__*/ z.string(),
-		medicine_system: /*#__PURE__*/ z.string()
+		medicine_system: /*#__PURE__*/ z.string(),
+		owner_mobile: /*#__PURE__*/ z.string(),
+		owner_email: /*#__PURE__*/ z.string()
 	})
 	.partial();

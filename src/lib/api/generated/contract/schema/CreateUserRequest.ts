@@ -13,6 +13,7 @@ export const CreateUserRequest = /*#__PURE__*/ z
 		first_name: /*#__PURE__*/ z.string(),
 		last_name: /*#__PURE__*/ z.string(),
 		manager_id: /*#__PURE__*/ z.string().uuid().optional(),
-		manager_reason: /*#__PURE__*/ z.string().max(500).optional()
+		manager_reason: /*#__PURE__*/ z.string().max(500).optional(),
+		mobile: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

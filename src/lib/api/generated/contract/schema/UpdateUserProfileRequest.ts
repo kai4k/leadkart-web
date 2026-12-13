@@ -10,6 +10,7 @@ export const UpdateUserProfileRequest = /*#__PURE__*/ z
 	.object({
 		designation: /*#__PURE__*/ z.string().max(120),
 		department: /*#__PURE__*/ z.string().max(120),
-		status_message: /*#__PURE__*/ z.string().max(280)
+		status_message: /*#__PURE__*/ z.string().max(280),
+		mobile: /*#__PURE__*/ z.string().nullish()
 	})
 	.passthrough();

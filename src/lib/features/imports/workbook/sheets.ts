@@ -477,7 +477,22 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 				aliases: ['Credit days', 'Payment terms']
 			},
 			{ header: 'Business type', member: 'business_type', type: 'text', aliases: ['Party type'] },
-			{ header: 'Medicine system', member: 'medicine_system', type: 'text' }
+			{ header: 'Medicine system', member: 'medicine_system', type: 'text' },
+			// the member who owns the customer (lane OW): by the mobile an admin gave them, or their sign-in email
+			{
+				header: 'Owner mobile',
+				member: 'owner_mobile',
+				type: 'text',
+				aliases: ['Owner phone', 'MR mobile'],
+				format: 'phone'
+			},
+			{
+				header: 'Owner email',
+				member: 'owner_email',
+				type: 'text',
+				aliases: ['MR email'],
+				format: 'email'
+			}
 		],
 		labels: { address: 'Address', state_code: 'State' },
 		template: {
@@ -498,7 +513,8 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 					credit_limit: '50000',
 					terms_days: '30',
 					business_type: 'Retailer',
-					medicine_system: 'Allopathy'
+					medicine_system: 'Allopathy',
+					owner_mobile: '9876500001'
 				},
 				{
 					source_key: 'C002',
@@ -507,7 +523,8 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 					state: 'Madhya Pradesh',
 					phone: '9755098765',
 					email: 'purchase@citycare.example.com',
-					business_type: 'Hospital'
+					business_type: 'Hospital',
+					owner_email: 'arjun.patel@example.com'
 				}
 			]
 		}

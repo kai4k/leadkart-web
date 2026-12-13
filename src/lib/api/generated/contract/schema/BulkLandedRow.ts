@@ -15,8 +15,10 @@ export const BulkLandedRow = /*#__PURE__*/ z
 		source_key: /*#__PURE__*/ z.string(),
 		state: /*#__PURE__*/ z.enum(['created', 'incomplete', 'already_there', 'to_fix']),
 		id: /*#__PURE__*/ z.string().uuid().optional(),
+		assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap).optional(),
 		reasons: /*#__PURE__*/ z.array(BulkLandingReason).optional(),
-		notes: /*#__PURE__*/ z.array(ImportNote).optional()
+		notes: /*#__PURE__*/ z.array(ImportNote).optional(),
+		takes: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()).optional()
 	})
 	.passthrough();

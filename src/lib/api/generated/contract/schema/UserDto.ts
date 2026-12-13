@@ -24,6 +24,10 @@ export const UserDto = /*#__PURE__*/ z
 		left_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		reports_to: /*#__PURE__*/ z.string().uuid().optional(),
 		role_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()),
+		mobile: /*#__PURE__*/ z
+			.string()
+			.regex(/^\+91[6-9][0-9]{9}$/)
+			.optional(),
 		tenant_display_name: /*#__PURE__*/ z.string().optional(),
 		tenant_slug: /*#__PURE__*/ z.string().optional(),
 		permission_overrides: /*#__PURE__*/ UserPermissionOverridesDto.optional(),

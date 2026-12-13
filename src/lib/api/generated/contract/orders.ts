@@ -7,6 +7,7 @@
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { MissingFieldGap } from './schema/MissingFieldGap';
+export { BulkAssumeTaken } from './schema/BulkAssumeTaken';
 export { BulkLandingReason } from './schema/BulkLandingReason';
 export { ImportNote } from './schema/ImportNote';
 export { BulkLandedRow } from './schema/BulkLandedRow';

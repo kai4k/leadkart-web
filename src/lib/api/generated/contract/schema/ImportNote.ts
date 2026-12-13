@@ -19,8 +19,16 @@ export const ImportNote = /*#__PURE__*/ z
 			'schedule_off',
 			'in_future',
 			'negative_stock_zeroed',
-			'expired_no_stock'
+			'expired_no_stock',
+			'phone_shared_blanked',
+			'no_member',
+			'owner_conflict'
 		]),
-		original: /*#__PURE__*/ z.string().optional()
+		original: /*#__PURE__*/ z.string().optional(),
+		ref: /*#__PURE__*/ z
+			.object({ kind: /*#__PURE__*/ z.string(), source_key: /*#__PURE__*/ z.string() })
+			.passthrough()
+			.optional(),
+		record_id: /*#__PURE__*/ z.string().uuid().optional()
 	})
 	.passthrough();

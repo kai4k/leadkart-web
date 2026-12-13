@@ -96,6 +96,66 @@ describe('Review of a per-row kind', () => {
 		]);
 	});
 
+	// lane OW: a customer's owner is named by a member's mobile or email; nobody yet, or two different members
+	it("a customer's owner nobody holds yet waits for the member; two owners named, the email wins", () => {
+		const customers = workbookImportKind('customers');
+		const [row] = reviewRows(
+			{
+				kind: customers,
+				table: undefined,
+				rows: [
+					{
+						index: 0,
+						source: [],
+						values: { source_key: 'C1', owner_mobile: '9876501234', owner_email: 'r@x.in' },
+						row: {},
+						excluded: false,
+						verdict: {
+							state: 'ready',
+							warnings: [],
+							lands: 'incomplete',
+							notes: [
+								{ field: 'owner_mobile', code: 'no_member', original: '****1234' },
+								{ field: 'owner_email', code: 'no_member', original: 'r***@x.in' }
+							]
+						}
+					}
+				]
+			},
+			false
+		);
+		expect(row!.fieldNotes).toEqual({
+			owner_mobile:
+				'Owner mobile ****1234 matches no team member yet; adding a member with this mobile assigns this customer.',
+			owner_email:
+				'Owner email r***@x.in matches no team member yet; adding a member with this email assigns this customer.'
+		});
+		const [conflict] = reviewRows(
+			{
+				kind: customers,
+				table: undefined,
+				rows: [
+					{
+						index: 0,
+						source: [],
+						values: { source_key: 'C1' },
+						row: {},
+						excluded: false,
+						verdict: {
+							state: 'ready',
+							warnings: [],
+							notes: [{ field: 'owner_mobile', code: 'owner_conflict' }]
+						}
+					}
+				]
+			},
+			false
+		);
+		expect(conflict!.fieldNotes).toEqual({
+			owner_mobile: 'Owner email and Owner mobile name different people; the email was used.'
+		});
+	});
+
 	it('"Ready" keeps every row Go takes; "Needs a fix" the rows to fix', () => {
 		const rows = reviewRows(
 			draftOf([

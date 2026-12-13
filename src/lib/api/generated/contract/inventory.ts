@@ -12,6 +12,7 @@ export { CreateProductRequest } from './schema/CreateProductRequest';
 export { CreateProductResponse } from './schema/CreateProductResponse';
 export { ProductDto } from './schema/ProductDto';
 export { ListProductsResponse } from './schema/ListProductsResponse';
+export { BulkAssumeTaken } from './schema/BulkAssumeTaken';
 export { BulkImportProductRow } from './schema/BulkImportProductRow';
 export { BulkLandingProductsRequest } from './schema/BulkLandingProductsRequest';
 export { BulkLandingReason } from './schema/BulkLandingReason';

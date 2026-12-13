@@ -131,6 +131,7 @@ import { CreateProductRequest } from './contract/schema/CreateProductRequest';
 import { CreateProductResponse } from './contract/schema/CreateProductResponse';
 import { ProductDto } from './contract/schema/ProductDto';
 import { ListProductsResponse } from './contract/schema/ListProductsResponse';
+import { BulkAssumeTaken } from './contract/schema/BulkAssumeTaken';
 import { BulkImportProductRow } from './contract/schema/BulkImportProductRow';
 import { BulkLandingProductsRequest } from './contract/schema/BulkLandingProductsRequest';
 import { BulkLandingReason } from './contract/schema/BulkLandingReason';
@@ -524,6 +525,7 @@ export {
 	CreateProductResponse,
 	ProductDto,
 	ListProductsResponse,
+	BulkAssumeTaken,
 	BulkImportProductRow,
 	BulkLandingProductsRequest,
 	BulkLandingReason,
@@ -918,6 +920,7 @@ export const schemas = {
 	CreateProductResponse,
 	ProductDto,
 	ListProductsResponse,
+	BulkAssumeTaken,
 	BulkImportProductRow,
 	BulkLandingProductsRequest,
 	BulkLandingReason,
@@ -3534,11 +3537,13 @@ run first, &#x60;import_id&#x60; on every later chunk (a commit without one is 4
 Every row ends in one state:
 - &#x60;created&#x60;: a customer lead, complete (&#x60;id&#x60;; none on a dry run).
 - &#x60;incomplete&#x60;: a customer lead missing a field the sheet may leave out (&#x60;phone&#x60;, &#x60;pincode&#x60;, &#x60;address&#x60;,
-  &#x60;state_code&#x60;); &#x60;missing_fields&#x60; names each.
+  &#x60;state_code&#x60;, &#x60;owner&#x60;: nobody in the company holds its &#x60;owner_mobile&#x60; or &#x60;owner_email&#x60;, or the row names none); &#x60;missing_fields&#x60; names each. A customer whose owner a current member holds lands assigned to them (&#x60;assignee_membership_id&#x60;). A phone another customer keeps is left out too (one phone is one
+  customer, but an import never holds a row for its phone): the first to claim it keeps it, a lead of the
+  company or else the first row of the import (an earlier chunk&#x27;s through &#x60;assume_taken&#x60;); a later row lands
+  without it, noted &#x60;phone_shared_blanked&#x60; on &#x60;phone&#x60; with &#x60;ref&#x60; (that row) or else &#x60;record_id&#x60; (that lead).
 - &#x60;already_there&#x60;: its source key was imported before; skipped, &#x60;id&#x60; names that lead.
 - &#x60;to_fix&#x60;: &#x60;reasons&#x60; say why; a commit holds the row in the Import inbox. &#x60;required&#x60; / &#x60;too_long&#x60; on
-  &#x60;source_key&#x60; or &#x60;name&#x60;; &#x60;duplicate_in_workbook&#x60; (the key on an earlier row; &#x60;ref&#x60; names it); &#x60;clashes_with&#x60;
-  on &#x60;phone&#x60; (a lead of the company holds it: &#x60;record_id&#x60;; or an earlier row of the chunk: &#x60;ref&#x60;).
+  &#x60;source_key&#x60; or &#x60;name&#x60;; &#x60;duplicate_in_workbook&#x60; (the key on an earlier row; &#x60;ref&#x60; names it).
 
 A commit is one transaction: its leads, the source keys they claim, its to-fix rows held in the inbox and one
 &#x60;crm.customers_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;customers&#x60;). A key or phone another import
@@ -3571,7 +3576,7 @@ Gate &#x60;crm.customers.import&#x60; (admin tier). LeadKart staff import throug
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -3883,7 +3888,7 @@ the holder may assign (within the assignment target rule).
 			{
 				name: 'missing',
 				type: 'Query',
-				schema: z.enum(['phone', 'pincode', 'address', 'state_code']).optional()
+				schema: z.enum(['phone', 'pincode', 'address', 'state_code', 'owner']).optional()
 			},
 			{
 				name: 'city',
@@ -7909,7 +7914,7 @@ stays. A batch without a licence is incomplete, never refused.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -9065,7 +9070,8 @@ valid are dropped with a note.
 &#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60;). Every chunk spends one token of the
 company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A commit the company changed under
 (a SKU or key taken meanwhile) is 409 &#x60;import_conflict&#x60;, nothing written. A body over 1 MiB is 413
-&#x60;import_chunk_too_large&#x60;. &#x60;assume_keys&#x60; (dry runs only) names keys earlier chunks of this run are taken to land.
+&#x60;import_chunk_too_large&#x60;. &#x60;assume_keys&#x60; (dry runs only) names keys earlier chunks of this run are taken to land;
+&#x60;assume_taken&#x60; (&#x60;BulkAssumeTaken&#x60;) the SKUs earlier chunks of this import took, each named by its row.
 A commit emits one &#x60;inventory.products_imported.v1&#x60; (the import log). Members holding &#x60;inventory.catalog.import&#x60;,
 or LeadKart staff inside the company&#x27;s operator scope (the product then names the operator, not a member).
 `,
@@ -9091,7 +9097,7 @@ or LeadKart staff inside the company&#x27;s operator scope (the product then nam
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -11571,7 +11577,7 @@ operator is recorded as the author).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -12685,7 +12691,7 @@ operator is recorded as the author).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -20177,7 +20183,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import t
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -22229,7 +22235,8 @@ included, is 400 &#x60;import_request_invalid&#x60;, as is a blank or over-255-c
 500 &#x60;rows&#x60;. A dry run may leave &#x60;import_id&#x60; out: Go mints it and answers it; every later chunk of the sheet,
 the commit included, sends it (a commit without one is 400, &#x60;errors: {import_id: [required]}&#x60;). &#x60;assume_keys&#x60;
 (dry runs only, at most 1,500 keys in all) are the keys the run takes as landed by earlier chunks of the
-sheet: a repeat of one is &#x60;duplicate_in_workbook&#x60;.
+sheet: a repeat of one is &#x60;duplicate_in_workbook&#x60;. &#x60;assume_taken&#x60; (&#x60;BulkAssumeTaken&#x60;) are the GSTINs earlier chunks
+of this import took, each named by its row: an active row taking one again is &#x60;clashes_with&#x60; naming that row.
 
 Every row ends in one state, the answer is 200 &#x60;{import_id, results}&#x60; for a dry run and a commit alike, and a
 row problem never refuses the chunk:
@@ -22286,7 +22293,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import t
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60; or &#x60;assume_keys&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -26090,7 +26097,7 @@ Text a person types that other people read is refused when it holds control char
 			},
 			{
 				status: 409,
-				description: `&#x60;user_already_member&#x60; — the person is an inactive member of this company: reactivate them; &#x60;person_memberships_changing&#x60; — the person&#x27;s memberships changed while being added (retry); &#x60;staff_email&#x60; — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart&#x27;s own tenant adds its staff as ever); nothing was created`,
+				description: `&#x60;user_already_member&#x60; — the person is an inactive member of this company: reactivate them; &#x60;person_memberships_changing&#x60; — the person&#x27;s memberships changed while being added (retry); &#x60;staff_email&#x60; — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart&#x27;s own tenant adds its staff as ever); &#x60;mobile_taken&#x60; — another current member of the company holds &#x60;mobile&#x60; (with &#x60;errors{mobile: [&quot;mobile_taken&quot;]}&#x60;); nothing was created`,
 				schema: ErrorResponse
 			},
 			{
@@ -27125,7 +27132,7 @@ reset&#x27;s budget per ACTING person (2 a minute, burst 20, by default): &#x60;
 			},
 			{
 				status: 409,
-				description: `&#x60;user_already_active&#x60; — the member is active; nothing was issued; &#x60;user_not_left&#x60; — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60; (retry); nothing was changed`,
+				description: `&#x60;user_already_active&#x60; — the member is active; nothing was issued; &#x60;user_not_left&#x60; — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; &#x60;person_memberships_changing&#x60; or &#x60;member_roles_inconsistent&#x60; (retry); nothing was changed; &#x60;mobile_taken&#x60; (with &#x60;errors{mobile: [&quot;mobile_taken&quot;]}&#x60;) — another current member took the leaver&#x27;s mobile meanwhile: clear or change it first`,
 				schema: ErrorResponse
 			},
 			{
@@ -27799,7 +27806,7 @@ Row fields and codes (&#x60;results[].errors&#x60; maps a row field to its codes
 &#x60;already_member&#x60;, &#x60;staff_email&#x60; (an address of LeadKart staff, never imported by a company; owner decision 3
 of 2026-12-08, dry run included); &#x60;role_ids&#x60;: &#x60;required&#x60;, &#x60;unknown_role&#x60;, &#x60;role_not_assignable&#x60;; &#x60;manager_email&#x60;:
 &#x60;manager_not_found&#x60;, &#x60;manager_left&#x60;, &#x60;manager_is_self&#x60;, &#x60;manager_cycle&#x60;, &#x60;manager_not_eligible&#x60;,
-&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;warnings&#x60;: none today (the field stays for the future).
+&#x60;manager_row_invalid&#x60; (the manager&#x27;s own row fails). &#x60;mobile&#x60;: &#x60;duplicate_in_import&#x60;, &#x60;mobile_taken&#x60; (a current member of the company holds it, whoever set it; a member who left frees theirs). &#x60;warnings&#x60;: &#x60;mobile_invalid&#x60; (the row&#x27;s mobile is no Indian mobile number: the member lands without one; lane OW round 1).
 
 Admin tier only (Company Owner, Administrator, Office Administrator, through &#x60;tenant.admin&#x60;):
 &#x60;identity.users.import&#x60; cannot be held, requested or conferred below it (&#x60;admin_tier_required&#x60;, 403). LeadKart
