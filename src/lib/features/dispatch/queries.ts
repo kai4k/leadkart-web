@@ -41,7 +41,7 @@ export const consignmentNoteQuery = (getId: () => string) =>
 	createSettlingQuery<ConsignmentNote>({
 		getId,
 		queryKey: dispatchKeys.detail,
-		read: api.getConsignmentNote,
+		read: (id, signal) => api.getConsignmentNote(id, signal),
 		statusOf: (note) => note.status,
 		isMoving: (note) => note?.status === 'dispatching',
 		onSettle: dispatchSettled

@@ -27,7 +27,7 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
 import { handoverMoving } from './view-models-handover';
-import { settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import type {
 	CreateUserRequest,
 	MarkUserLeftRequest,
@@ -234,24 +234,17 @@ export function reportingHistoryList(getId: () => string): InfiniteList<Reportin
 }
 
 /**
- * The member's detail read. When a re-read finds their hand-over in another state (it settled, or needs
- * attention), the lists are marked stale too: the Team list's "Work waiting" flag follows the detail instead of
- * waiting for the next list read (LVR-M16).
+ * The member's detail, as a settling thing: when a re-read finds their hand-over in another state (it settled, or
+ * needs attention), the lists are marked stale too, so the Team list's "Work waiting" flag follows the detail instead
+ * of waiting for the next list read (LVR-M16). Stated once; the detail and the sheets over a row are built from it.
  */
-function userDetailOptions(qc: QueryClient, id: string) {
-	return {
-		...settlingDetailOptions<UserDto>({
-			qc,
-			queryKey: usersKeys.detail(id),
-			read: (signal) => api.getUser(id, signal),
-			statusOf: (member) => member.handover?.status,
-			onSettle: (client) => void client.invalidateQueries({ queryKey: usersKeys.list() })
-		}),
-		enabled: Boolean(id)
-	};
-}
-
-const handoverRefetch = settlingRefetch<UserDto>((m) => handoverMoving(m?.handover?.status));
+const memberSettling = {
+	queryKey: usersKeys.detail,
+	read: (id: string, signal: AbortSignal) => api.getUser(id, signal),
+	statusOf: (member: UserDto) => member.handover?.status,
+	isMoving: (member: UserDto | undefined) => handoverMoving(member?.handover?.status),
+	onSettle: (client: QueryClient) => void client.invalidateQueries({ queryKey: usersKeys.list() })
+};
 
 /**
  * Single-membership detail — GET /v1/users/{membershipId}. A leaver's work moves from the outbox within seconds
@@ -259,13 +252,8 @@ const handoverRefetch = settlingRefetch<UserDto>((m) => handoverMoving(m?.handov
  * has settled or needs attention (`settlingRefetch`: the budget counts from when it last started running,
  * so a retry is watched in full).
  */
-export function userDetailQuery(getId: () => string) {
-	const qc = useQueryClient();
-	return createQuery(() => ({
-		...userDetailOptions(qc, getId()),
-		refetchInterval: handoverRefetch
-	}));
-}
+export const userDetailQuery = (getId: () => string) =>
+	createSettlingQuery<UserDto>({ getId, ...memberSettling });
 
 /**
  * Re-send a leaver's hand-over that needs attention (LVR-I4: a kind of work did not report in time). The answer
@@ -301,14 +289,15 @@ export function memberDetailWhileOpen<Row extends { membership_id: string }>(
 	isOpen: () => boolean,
 	getRow: () => Row | null | undefined
 ) {
-	const qc = useQueryClient();
-	const query = createQuery(() => {
-		const row = getRow();
-		return {
-			...userDetailOptions(qc, isOpen() && row ? row.membership_id : ''),
-			// a key change is not a mount, so only a zero stale time re-reads on open
-			staleTime: 0
-		};
+	// a key change is not a mount, so only a zero stale time re-reads on open; the sheet follows the member, it does not poll
+	const query = createSettlingQuery<UserDto>({
+		getId: () => {
+			const row = getRow();
+			return isOpen() && row ? row.membership_id : '';
+		},
+		...memberSettling,
+		staleTime: 0,
+		poll: false
 	});
 	return {
 		query,

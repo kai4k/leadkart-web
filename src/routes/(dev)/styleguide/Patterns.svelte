@@ -725,7 +725,7 @@
 		<SettlingTray
 			testId="sg-moving"
 			moving
-			waiting="The stock comes in once Inventory confirms it."
+			waiting="The stock comes in once the receipt is confirmed."
 		/>
 		<SettlingTray testId="sg-stalled" moving stalled canRetry />
 		<SettlingTray

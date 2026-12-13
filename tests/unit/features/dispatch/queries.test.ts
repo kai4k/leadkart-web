@@ -73,6 +73,15 @@ describe('consignmentNoteQuery', () => {
 		expect(last().enabled).toBe(false);
 	});
 
+	it('is asked again while dispatching, and not once it settled', async () => {
+		consignmentNoteQuery(() => 'n1');
+		const o = last();
+		await read(o, 'dispatching');
+		expect(poll(o)).toBe(2000);
+		await read(o, 'dispatched');
+		expect(poll(o)).toBe(false);
+	});
+
 	it('gives a Try again the full budget back, however long the page was open', async () => {
 		consignmentNoteQuery(() => 'n1');
 		const o = last();

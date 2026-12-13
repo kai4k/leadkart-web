@@ -83,6 +83,20 @@ describe.each(CASES)('the $name detail', (c) => {
 		h.qc.setQueryData<unknown>(c.key as never, await o.queryFn({ signal }));
 	}
 
+	// the kind's own idea of moving: pending is moving, whatever it settled to is not
+	it('is asked again while pending, and not once it settled', async () => {
+		c.make(() => 'r1');
+		const o = last();
+		await read(o, c.moving);
+		expect(
+			o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key as never }) as never)
+		).toBe(2000);
+		await read(o, c.done);
+		expect(
+			o.refetchInterval(h.qc.getQueryCache().find({ queryKey: c.key as never }) as never)
+		).toBe(false);
+	});
+
 	it('reads the document by its id, and nothing without one', () => {
 		c.make(() => 'r1');
 		expect(last().queryKey).toEqual(c.key);

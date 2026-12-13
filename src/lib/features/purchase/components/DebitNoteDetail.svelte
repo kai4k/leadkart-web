@@ -56,7 +56,7 @@
 	function failureText(n: DebitNote): string | null {
 		const f = debitNoteFailure(n);
 		if (!f) return null;
-		const item = n.lines.find((l) => l.batch_id === f.batchId)?.description;
+		const item = f.batchId ? n.lines.find((l) => l.batch_id === f.batchId)?.description : undefined;
 		return [
 			item ? `${item}:` : '',
 			codeCopy(f.code) ?? 'Stock could not send these goods back.',
@@ -110,7 +110,7 @@
 				moving={n.status === 'pending'}
 				stalled={n.stalled}
 				canRetry={retry}
-				waiting="The goods go back once Stock confirms it."
+				waiting="The goods go back once the return is confirmed."
 				error={again.error}
 				errorFallback="The return could not be sent again. Try again."
 			/>

@@ -2,7 +2,7 @@
 	/**
 	 * Book goods in. Against a purchase order the lines start from what the order still waits for; without one (for a
 	 * member who may book goods in directly) the lines are added by hand. Each line carries the batch, its manufacturing
-	 * and expiry dates and the MRP, because that is what puts the stock into the godown, batch by batch, once Stock confirms it.
+	 * and expiry dates and the MRP, because that is what puts the stock into the godown, batch by batch, once the receipt is confirmed.
 	 * A line may also carry free stock and rejected stock: rejected units are counted but never enter the godown.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
@@ -107,7 +107,7 @@
 	{onOpenChange}
 	size="lg"
 	title="Book goods in"
-	description="Stock enters the godown, batch by batch, once Stock confirms the receipt."
+	description="Stock enters the godown, batch by batch, once the receipt is confirmed."
 	submitLabel="Book goods in"
 	schema={receiptFormSchema}
 	initial={() => ({

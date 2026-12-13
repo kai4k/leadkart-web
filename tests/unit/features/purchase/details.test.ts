@@ -557,6 +557,21 @@ describe('return to supplier: the saga (X4E-5)', () => {
 		);
 	});
 
+	it('a failed return that names no batch names no line either', () => {
+		world.data.debitNote = note({
+			status: 'failed',
+			// a line without a batch (a short note) must not match a failure without one
+			lines: [
+				fake(PurchaseDebitNoteLine, { line_no: 1, description: 'Paracip 500', batch_id: undefined })
+			],
+			failure: { code: 'batch_not_found', failed_at: '2026-12-13T09:30:00Z' }
+		});
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		const tray = root.querySelector('[data-testid="debit-note-failure"]')!;
+		expect(tray.textContent).not.toContain('Paracip 500');
+		expect(tray.textContent).toMatch(/not in stock any more/);
+	});
+
 	it('an issued return shows Issued beside whether the supplier has credited it', () => {
 		world.data.debitNote = note({ status: 'issued' });
 		hold(P.purchaseBillsManage);

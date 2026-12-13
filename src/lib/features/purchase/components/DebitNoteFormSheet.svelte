@@ -90,7 +90,7 @@
 	{onOpenChange}
 	size="lg"
 	title="Return goods to supplier"
-	description="Issues a debit note. The supplier's payable falls at once, and expired or damaged stock leaves the godown once Stock confirms it."
+	description="Issues a debit note. The supplier's payable falls at once, and expired or damaged stock leaves the godown once the return is confirmed."
 	submitLabel="Return goods"
 	schema={debitNoteFormSchema}
 	initial={() => ({

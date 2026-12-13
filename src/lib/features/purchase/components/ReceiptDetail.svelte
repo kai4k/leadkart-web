@@ -115,7 +115,7 @@
 				moving={g.status === 'pending'}
 				stalled={g.stalled}
 				canRetry={retry}
-				waiting="The stock comes in once Stock confirms it."
+				waiting="The stock comes in once the receipt is confirmed."
 				error={again.error}
 				errorFallback="The receipt could not be sent again. Try again."
 			/>

@@ -130,7 +130,9 @@ export function createSettlingQuery<T>({
 	read,
 	statusOf,
 	isMoving,
-	onSettle
+	onSettle,
+	staleTime,
+	poll = true
 }: {
 	getId: () => string;
 	queryKey: (id: string) => QueryKey;
@@ -138,6 +140,10 @@ export function createSettlingQuery<T>({
 	statusOf: (value: T) => string | undefined;
 	isMoving: (value: T | undefined) => boolean;
 	onSettle: (qc: QueryClient, fresh: T) => void;
+	/** a view that must read fresh on every open (a sheet over a row) sets 0 */
+	staleTime?: number;
+	/** `false`: read and settle like any detail, but never ask again by itself (a sheet that follows the member) */
+	poll?: boolean;
 }) {
 	const qc = useQueryClient();
 	const refetchInterval = settlingRefetch<T>(isMoving);
@@ -152,7 +158,8 @@ export function createSettlingQuery<T>({
 				onSettle
 			}),
 			enabled: Boolean(id),
-			refetchInterval
+			...(poll && { refetchInterval }),
+			...(staleTime !== undefined && { staleTime })
 		};
 	});
 }
