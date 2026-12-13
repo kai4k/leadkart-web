@@ -1,14 +1,16 @@
+import { randomUUID } from 'node:crypto';
 import type { BrowserContext, Page } from '@playwright/test';
 import {
 	BulkImportBatchRow,
 	BulkImportProductRow,
 	BulkImportSupplierRow,
+	BulkRetryAnswer,
 	InboxRow,
-	ListInboxResponse,
-	BulkRetryAnswer
+	ListInboxResponse
 } from '../../src/lib/api/generated/openapi-zod.ts';
+import type { WorkbookKindKey } from '../../src/lib/features/imports/workbook/sheets.ts';
 import { fake } from '../support/fake/playwright.ts';
-import { answered, asRecord, retryOptions, type Api } from './api.ts';
+import { answered, asRecord, retryOptions, type Api, type ApiAnswer } from './api.ts';
 import {
 	cleanup,
 	expect,
@@ -22,6 +24,7 @@ import { asOwnPersonInCompany, hydrated, switchOffIfActive } from './flows.ts';
 import {
 	addCompanyAdmin,
 	apiOf,
+	bulkPath,
 	callerOf,
 	companyAdmin,
 	landSheet,
@@ -31,11 +34,14 @@ import {
 } from './import-flows.ts';
 
 /**
- * The Import inbox on the real Go (ADR 0081; leadkart-go `fix/wbi-final-review`, internal/imports): the rows a real
- * bulk import held, listed and read one by one, retried (at the version read; a keyless row given a key; an edit that
- * repeats another open row is refused with that row's id) and dismissed with a reason, through the API and the
- * Purchase app's Import inbox. The importer is the company's Administrator, a member the run makes. The rows the run
- * leaves open are dismissed at the end (a row is never deleted). Serial: each test takes up the rows the last left.
+ * The Import inbox on the real Go (ADR 0081, conformance design 4.2.3; leadkart-go conf/main 05970927, internal/imports):
+ * the rows a real bulk import held, listed and read one by one; EDITED in the inbox (`PATCH /imports/inbox/{rowId}`:
+ * the row stays open, nothing lands, http.go:64, inbox_http.go:189-207) and RETRIED in the module that owns the kind
+ * (`POST <kind's bulk path>/retry` with `{row_id, version}` and an X-Command-Id; the inbox has no retry route of its
+ * own, http.go:61-64, bulkimporthttp/retry.go:65-98); the rows waiting for a landed parent released and retried by
+ * their owners; a row dismissed with a reason, through the API and the Purchase app's Import inbox. The importer is the
+ * company's Administrator, a member the run makes. The rows the run leaves open are dismissed at the end (a row is
+ * never deleted). Serial: each test takes up the rows the last left.
  */
 signedInAsOwnPerson(import.meta.filename);
 test.describe.configure({ mode: 'serial' });
@@ -58,11 +64,25 @@ const inboxRow = async (api: Api, id: string): Promise<Row> =>
 		(await answered(api, 'GET', `/api/v1/imports/inbox/${id}`, undefined, retryOptions())).body
 	);
 
-const retry = (api: Api, row: Row, payload?: Record<string, unknown>, version = row.version) =>
-	sent(api, 'POST', `/api/v1/imports/inbox/${row.id}/retry`, {
-		version,
-		...(payload === undefined ? {} : { payload })
-	});
+/** PATCH /v1/imports/inbox/{rowId}: `{version, payload}` (InboxRowEditRequest); 200 is the row as its GET (inbox_http.go:189-207). */
+const edit = (api: Api, row: Row, payload: Record<string, unknown>, version = row.version) =>
+	sent(api, 'PATCH', `/api/v1/imports/inbox/${row.id}`, { version, payload });
+
+/**
+ * The retry in the module that owns `kind`: `POST <bulk path>/retry` with `{row_id, version}` (BulkRetryRequest,
+ * retry.go:39-42) and a command id of its own unless one is given (a commit without one is refused, retry.go:79-82).
+ */
+const retry = (
+	kind: WorkbookKindKey,
+	row: Pick<Row, 'id' | 'version'>,
+	commandId: string | null = randomUUID()
+) =>
+	sent(
+		apiOf(caller!, commandId === null ? {} : { 'x-command-id': commandId }),
+		'POST',
+		`${bulkPath(kind)}/retry`,
+		{ row_id: row.id, version: row.version }
+	);
 
 const dismiss = (api: Api, row: Row, reason: string) =>
 	sent(api, 'POST', `/api/v1/imports/inbox/${row.id}/dismiss`, { version: row.version, reason });
@@ -81,6 +101,36 @@ async function heldRows(api: Api, importId: string): Promise<Map<string, Row>> {
 	for (const item of items)
 		rows.set(String(item.payload.name ?? item.source_key), await inboxRow(api, item.id));
 	return rows;
+}
+
+/**
+ * The inbox row once it reads `status`: a retry answers the row's outcome at once, but the row itself changes when the
+ * import log consumes the chunk's event, typically within 2 s (openapi: the bulk retry routes); a released row is
+ * retried by its own module after that.
+ */
+async function rowWhen(
+	api: Api,
+	id: string,
+	status: Row['status'],
+	timeout = 30_000
+): Promise<Row> {
+	let row: Row | undefined;
+	await expect
+		.poll(
+			async () => {
+				row = await inboxRow(api, id);
+				return row.status;
+			},
+			{ message: `inbox row ${id} reads ${status}`, timeout }
+		)
+		.toBe(status);
+	return row!;
+}
+
+/** What a retry answers (BulkRetryAnswer, retry.go:45-49: `{import_id, row_id, result}`), 200 or the test fails here. */
+function landed(answer: ApiAnswer): ReturnType<typeof BulkRetryAnswer.parse> {
+	expect(answer.status).toBe(200);
+	return BulkRetryAnswer.parse(answer.body);
 }
 
 const keyA = liveName('inbox-a');
@@ -103,8 +153,9 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
-	// no state is the one field a supplier may not lack (import_suppliers.go:379-380); the second row repeats the
-	// first's key (triage.go:42-73, rule 2: duplicate_in_workbook); the third has no key (rule 1)
+	// no state is the one field a supplier may not lack (import_suppliers.go:379-380 is the field map; the rule is the
+	// row rules'); the second row repeats the first's key (triage.go:65-66, rule 2: duplicate_in_workbook); the third
+	// has no key (rule 1)
 	const suppliers = await landSheet(caller!, 'suppliers', {
 		file: `${liveName('inbox-suppliers')}.xlsx`,
 		rows: [
@@ -118,7 +169,7 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 	expect(suppliers.results[1]!.reasons).toContainEqual(
 		expect.objectContaining({ code: 'duplicate_in_workbook' })
 	);
-	// a product with no name is to fix; its batch waits for it (triage.go:94-105)
+	// a product with no name is to fix; its batch waits for it (triage.go:56-60, batches' link to its product)
 	const productKey = liveName('inbox-product');
 	const products = await landSheet(caller!, 'products', {
 		file: `${liveName('inbox-products')}.xlsx`,
@@ -140,7 +191,11 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 	expect(batches.results[0]).toMatchObject({ state: 'to_fix', reasons: [{ code: 'waiting_for' }] });
 	imports.push(suppliers.import_id, products.import_id, batches.import_id);
 
-	// inbox_http.go:54-104 (list by import), :141-160 (one row)
+	// the rows reach the inbox when the import log consumes the chunk's event (inbox_http.go:57-107 list by import,
+	// :142-163 one row)
+	await expect
+		.poll(async () => (await heldRows(api, suppliers.import_id)).size, { timeout: 20_000 })
+		.toBe(4);
 	const held = await heldRows(api, suppliers.import_id);
 	expect([...held.keys()].sort()).toEqual([names.a, names.twin, names.keyless, names.d].sort());
 	expect(held.get(names.keyless)).toMatchObject({
@@ -151,104 +206,186 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 	expect(held.get(names.a)!.reasons).toContainEqual(
 		expect.objectContaining({ code: 'required', field: 'state' })
 	);
+	await expect
+		.poll(async () => (await heldRows(api, batches.import_id)).size, { timeout: 20_000 })
+		.toBe(1);
 	const batch = [...(await heldRows(api, batches.import_id)).values()][0]!;
 	expect(batch.waiting_for).toMatchObject({ kind: 'products', source_key: productKey });
 	expectClean(d);
 });
 
-test('retry: the version read, an edit that repeats an open row, a key that may not change, and a fixed row lands', async () => {
+test('live: a held row reaches the inbox and a retry lands it', async () => {
+	await adminPage();
+	const api = apiOf(caller!);
+	const a = (await heldRows(api, imports[0]!)).get(names.a)!;
+	const fixed = { ...a.payload, kind: 'Packing', state: 'Punjab' };
+
+	// an edit lands nothing: the row stays open, a version on, with the payload as edited (edit_row.go:13-16,
+	// the answer is the row as its GET: inbox_http.go:189-207)
+	const edited = InboxRow.parse((await edit(api, a, fixed).then(okBody)).body);
+	expect(edited).toMatchObject({ status: 'open', payload: fixed });
+	expect(edited.version).toBeGreaterThan(a.version);
+	expect(edited.record_id).toBeUndefined();
+
+	// the retry is the owning module's route (purchase/ports/import_http.go:47), at the version the edit made
+	const command = randomUUID();
+	const answer = await retry('suppliers', edited, command);
+	const result = landed(answer);
+	expect(result).toMatchObject({
+		import_id: a.import_id,
+		row_id: a.id,
+		result: { state: 'created', source_key: keyA, id: expect.any(String) }
+	});
+
+	// the same command again: the idempotency middleware answers the stored 200 (retry.go:59-60)
+	const replay = await retry('suppliers', edited, command);
+	expect(replay.status).toBe(200);
+	expect(BulkRetryAnswer.parse(replay.body)).toEqual(result);
+
+	// the inbox row changes a moment later: resolved as the record the retry landed
+	const resolved = await rowWhen(api, a.id, 'resolved');
+	expect(resolved).toMatchObject({ resolved_state: 'created', record_id: result.result.id });
+
+	// a closed row is not retried again (retry.go:137-138: 409 inbox_row_closed)
+	const again = await retry('suppliers', resolved);
+	expect(again.status).toBe(409);
+	expect(asRecord(again.body).error).toBe('inbox_row_closed');
+});
+
+test('a row held without a key is given one by its edit, and lands under it', async () => {
+	await adminPage();
+	const api = apiOf(caller!);
+	const keyless = (await heldRows(api, imports[0]!)).get(names.keyless)!;
+	const key = liveName('inbox-keyed');
+	// an empty key is the one thing an edit may set (row_rules.go:30-63, domain/inbox/row.go:243-256)
+	const edited = InboxRow.parse(
+		(
+			await edit(api, keyless, {
+				...keyless.payload,
+				source_key: key,
+				kind: 'Packing',
+				state: 'Punjab'
+			}).then(okBody)
+		).body
+	);
+	expect(edited).toMatchObject({ status: 'open', source_key: key });
+	const result = landed(await retry('suppliers', edited));
+	expect(result.result).toMatchObject({ state: 'created', source_key: key });
+	expect(await rowWhen(api, keyless.id, 'resolved')).toMatchObject({
+		record_id: result.result.id
+	});
+});
+
+test('edit and retry refuse what Go refuses: a repeat of an open row, a stale version, a changed key, another kind, no command id', async () => {
 	await adminPage();
 	const api = apiOf(caller!);
 	const held = await heldRows(api, imports[0]!);
-	const a = held.get(names.a)!;
 	const twin = held.get(names.twin)!;
+	const d = held.get(names.d)!;
 
-	// the edit makes the row the same as another open one (same kind, key, payload): that one is named (inbox_http.go:279-283)
-	const same = await retry(api, twin, a.payload);
-	expect(same.status).toBe(409);
-	expect(asRecord(same.body)).toMatchObject({ error: 'inbox_row_duplicate', twin_row_id: a.id });
-
-	// a write names the version it read (retry_row.go:155-166)
-	const stale = await retry(api, twin, undefined, twin.version + 1);
+	// an edit names the version it read (inbox_http.go:322-329 versionGiven; inbox.ErrVersionConflict is 409, :278-279)
+	const stale = await edit(api, twin, twin.payload, twin.version + 1);
 	expect(stale.status).toBe(409);
 	expect(asRecord(stale.body).error).toBe('version_conflict');
 
-	// fixed (a Packing supplier needs no licence, only its state): it lands and the row is resolved
-	const fixed = BulkRetryAnswer.parse(
-		(
-			await answered(
-				api,
-				'POST',
-				`/api/v1/imports/inbox/${a.id}/retry`,
-				{ version: a.version, payload: { ...a.payload, kind: 'Packing', state: 'Punjab' } },
-				retryOptions()
-			)
-		).body
-	);
-	expect(fixed).toMatchObject({
-		status: 'resolved',
-		resolved_state: 'created',
-		record_id: expect.any(String)
-	});
+	// a retry names the version it read too (retry.go:139-140: 409 version_conflict)
+	const moved = await retry('suppliers', { id: twin.id, version: twin.version + 1 });
+	expect(moved.status).toBe(409);
+	expect(asRecord(moved.body).error).toBe('version_conflict');
 
-	// a row held without a key is given one (retry_row.go:172-208: an empty key is still required)
-	const keyless = held.get(names.keyless)!;
-	const keyed = await answered(
-		api,
-		'POST',
-		`/api/v1/imports/inbox/${keyless.id}/retry`,
-		{
-			version: keyless.version,
-			payload: {
-				...keyless.payload,
-				source_key: liveName('inbox-keyed'),
-				kind: 'Packing',
-				state: 'Punjab'
-			}
-		},
-		retryOptions()
-	);
-	expect(BulkRetryAnswer.parse(keyed.body)).toMatchObject({
-		status: 'resolved',
-		source_key: liveName('inbox-keyed')
-	});
-
-	// a keyed row's key is not editable (retry_row.go:198-199, inbox_http.go:287-288)
-	const d = held.get(names.d)!;
-	const rekeyed = await retry(api, d, { ...d.payload, source_key: liveName('inbox-d-other') });
+	// a keyed row's key is not editable (row_rules.go:61, inbox_http.go:288-289: 422 inbox_payload_invalid)
+	const rekeyed = await edit(api, d, { ...d.payload, source_key: liveName('inbox-d-other') });
 	expect(rekeyed.status).toBe(422);
 	expect(asRecord(rekeyed.body)).toMatchObject({
 		error: 'inbox_payload_invalid',
 		errors: { source_key: ['not_editable'] }
 	});
+
+	// another kind's retry never reveals this row (bulkimport/held.go:20-22, retry.go:135-136: 404 inbox_row_not_found)
+	const wrongKind = await retry('products', d);
+	expect(wrongKind.status).toBe(404);
+	expect(asRecord(wrongKind.body).error).toBe('inbox_row_not_found');
+
+	// a retry without a command id is refused before anything lands (retry.go:79-82: 400 import_command_id_required)
+	const bare = await retry('suppliers', d, null);
+	expect(bare.status).toBe(400);
+	expect(asRecord(bare.body)).toMatchObject({
+		error: 'import_command_id_required',
+		errors: { 'X-Command-Id': ['required'] }
+	});
+
+	// a body that is not exactly {row_id, version} is 400 import_request_invalid (retry.go:103-125)
+	const noVersion = await sent(
+		apiOf(caller!, { 'x-command-id': randomUUID() }),
+		'POST',
+		`${bulkPath('suppliers')}/retry`,
+		{ row_id: d.id }
+	);
+	expect(noVersion.status).toBe(400);
+	expect(asRecord(noVersion.body)).toMatchObject({
+		error: 'import_request_invalid',
+		errors: { version: ['required'] }
+	});
+	// nothing above changed the row
+	expect(await inboxRow(api, d.id)).toMatchObject({ status: 'open', version: d.version });
 });
 
-test('a retried parent lands the rows waiting for it', async () => {
+test('an edit that repeats another open row names that row', async () => {
+	await adminPage();
+	const api = apiOf(caller!);
+	// two open rows of one kind and key: a supplier key held twice by two imports (each import's repeat is its own
+	// duplicate_in_workbook, so the key is held once per import; the second import's row is the twin)
+	const key = liveName('inbox-twin-key');
+	const first = await landSheet(caller!, 'suppliers', {
+		file: `${liveName('inbox-twin-1')}.xlsx`,
+		rows: [fake(BulkImportSupplierRow, { source_key: key, name: liveName('inbox-twin-a') })]
+	});
+	const second = await landSheet(caller!, 'suppliers', {
+		file: `${liveName('inbox-twin-2')}.xlsx`,
+		rows: [fake(BulkImportSupplierRow, { source_key: key, name: liveName('inbox-twin-b') })]
+	});
+	imports.push(first.import_id, second.import_id);
+	// the second import's row is held too, unless the key is "already there": a held row claims nothing (triage.go:61-72)
+	expect(second.results[0]!.state).toBe('to_fix');
+	await expect
+		.poll(async () => (await heldRows(api, first.import_id)).size, { timeout: 20_000 })
+		.toBe(1);
+	await expect
+		.poll(async () => (await heldRows(api, second.import_id)).size, { timeout: 20_000 })
+		.toBe(1);
+	const one = [...(await heldRows(api, first.import_id)).values()][0]!;
+	const other = [...(await heldRows(api, second.import_id)).values()][0]!;
+
+	const same = await edit(api, other, one.payload);
+	expect(same.status).toBe(409);
+	expect(asRecord(same.body)).toMatchObject({ error: 'inbox_row_duplicate', twin_row_id: one.id });
+});
+
+test('a retried parent releases the rows waiting for it, and their owner lands them', async () => {
 	await adminPage();
 	const api = apiOf(caller!);
 	const product = [...(await heldRows(api, imports[1]!)).values()][0]!;
 	const batch = [...(await heldRows(api, imports[2]!)).values()][0]!;
-	const landed = await answered(
-		api,
-		'POST',
-		`/api/v1/imports/inbox/${product.id}/retry`,
-		{ version: product.version, payload: { ...product.payload, name: names.product } },
-		retryOptions()
+
+	const edited = InboxRow.parse(
+		(await edit(api, product, { ...product.payload, name: names.product }).then(okBody)).body
 	);
-	// retry_row.go RetryRowHandler: once the row is resolved, the rows waiting for it land in the same transaction
-	expect(BulkRetryAnswer.parse(landed.body)).toMatchObject({ status: 'resolved' });
-	expect(asRecord(landed.body).children_left_open).toBeUndefined();
-	expect(await inboxRow(api, batch.id)).toMatchObject({
-		status: 'resolved',
-		record_id: expect.any(String)
-	});
+	const result = landed(await retry('products', edited));
+	// a product with no HSN lands incomplete, as a product of an import does (product_import.go gaps)
+	expect(result.result.state).toMatch(/^(created|incomplete)$/);
+	await rowWhen(api, product.id, 'resolved');
+
+	// the batch waited for that product key: the retry's commit releases it (imports/integrationevents/released.go:12-33)
+	// and Inventory retries it as a chunk of its own (inventory/ports/subscribers/held_rows_released.go)
+	const landedBatch = await rowWhen(api, batch.id, 'resolved', 60_000);
+	expect(landedBatch.record_id).toEqual(expect.any(String));
 });
 
 test('dismiss: a reason is required, and a dismissed row is closed', async () => {
 	await adminPage();
 	const api = apiOf(caller!);
 	const d = (await heldRows(api, imports[0]!)).get(names.d)!;
-	// row.go:297-300: a blank reason is required (inbox_http.go:289-290)
+	// row.go:297-300 (humantext required) → inbox_http.go:290-291: 422 inbox_dismiss_invalid
 	const blank = await dismiss(api, d, '   ');
 	expect(blank.status).toBe(422);
 	expect(asRecord(blank.body)).toMatchObject({
@@ -270,7 +407,7 @@ test('dismiss: a reason is required, and a dismissed row is closed', async () =>
 	);
 	expect(dismissed).toMatchObject({ status: 'dismissed', dismiss_reason: reason });
 
-	// inbox_http.go:275-276
+	// inbox_http.go:276-277
 	const twice = await dismiss(api, dismissed, reason);
 	expect(twice.status).toBe(409);
 	expect(asRecord(twice.body).error).toBe('inbox_row_closed');
@@ -319,3 +456,9 @@ test.afterAll(async ({ browser, baseURL }) => {
 		cleanup(`member ${admin.email}`, () => switchOffIfActive(page, admin.email))
 	);
 });
+
+/** A write's answer that must be a 200: the status is named when it is not. */
+function okBody<T extends { status: number; body: unknown }>(answer: T): T {
+	expect(answer.status, JSON.stringify(asRecord(answer.body).error)).toBe(200);
+	return answer;
+}

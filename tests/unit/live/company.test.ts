@@ -114,4 +114,62 @@ describe('ensureSellingDetails', () => {
 			address: { city: 'Pune', state_code: '27' }
 		});
 	});
+	it('adapts to a hand-edited company: a PAN it holds is kept and the GSTIN is built on it, in the state it holds', async () => {
+		const go = fakeCompany({
+			pan_number: 'BBBBB1234B',
+			admin_phone: '+919812345678',
+			admin_address: {
+				street: '9 Mill Road',
+				city: 'Ludhiana',
+				state: 'Punjab',
+				state_code: '03',
+				pincode: '141001'
+			}
+		});
+		await ensureSellingDetails(go.api, 't1', noSleep);
+		expect(go.calls.map((c) => c.call)).toEqual([
+			'GET /api/v1/tenants/t1',
+			'PATCH /api/v1/tenants/t1/statutory'
+		]);
+		// Go refuses a PAN that is not the one inside the GSTIN (gstin_pan_mismatch)
+		expect(go.tenant.gst_number).toMatch(/^03BBBBB1234B1Z[0-9A-Z]$/);
+		expect(go.tenant.pan_number).toBe('BBBBB1234B');
+	});
+
+	it('takes the state from a GSTIN the company holds, naming it as the table does', async () => {
+		const go = fakeCompany({ gst_number: '29AAPFU0939F1ZV' });
+		await ensureSellingDetails(go.api, 't1', noSleep);
+		expect(go.calls.map((c) => c.call)).toEqual([
+			'GET /api/v1/tenants/t1',
+			'PATCH /api/v1/tenants/t1/admin-contact'
+		]);
+		expect(go.calls[1]?.body).toMatchObject({
+			phone: '+919812345678',
+			address: { state: 'Karnataka', state_code: '29' }
+		});
+	});
+
+	it('fails before writing anything, naming the fix, when what the company holds cannot be built on', async () => {
+		for (const [start, fix] of [
+			[{ pan_number: 'not-a-pan' }, /PAN/],
+			[{ admin_address: { state_code: '38' } }, /state code/],
+			[{ admin_address: { pincode: '12' } }, /pincode/],
+			[{ admin_phone: '98123' }, /phone/]
+		] as const) {
+			const go = fakeCompany(start);
+			await expect(ensureSellingDetails(go.api, 't1', noSleep)).rejects.toThrow(fix);
+			expect(go.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1']);
+		}
+	});
+
+	it('says what was written, and how to finish, when the second write is refused', async () => {
+		const go = fakeCompany();
+		const refuse: Api = (method, path, body) =>
+			method === 'PATCH' && path.endsWith('/admin-contact')
+				? Promise.resolve({ status: 422, body: { error: 'validation_failed' } })
+				: go.api(method, path, body);
+		await expect(ensureSellingDetails(refuse, 't1', noSleep)).rejects.toThrow(
+			/GSTIN was written.*Settings/s
+		);
+	});
 });

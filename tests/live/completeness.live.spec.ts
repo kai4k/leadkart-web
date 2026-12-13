@@ -1,5 +1,6 @@
 import type { BrowserContext, Page } from '@playwright/test';
 import {
+	CustomerAccountImportRow,
 	CustomerImportRow,
 	OpeningReceivableImportRow,
 	BulkImportProductRow,
@@ -39,7 +40,7 @@ import {
 } from './import-flows.ts';
 
 /**
- * What an import leaves to complete, on the real Go (leadkart-go `fix/wbi-final-review`): `GET /v1/data-completeness`
+ * What an import leaves to complete, on the real Go (leadkart-go conf/main 05970927): `GET /v1/data-completeness`
  * and Home's "Complete your data" card and page, an opening receivable an Open bills sheet creates (Payments → Due
  * opens it as a record of its own), the refusals of an action a missing field stops, and Home's first screen in the
  * server's HTML. The importer is the company's Administrator, a member the run makes; the file's own staff person
@@ -108,6 +109,12 @@ test('an import leaves gaps: data-completeness counts them, for the company and 
 	await landSheet(caller!, 'customers', {
 		file: `${liveName('gaps-customers')}.xlsx`,
 		rows: [fake(CustomerImportRow, { source_key: key('customer'), name: customerName })]
+	});
+	// a customer's open bill names the customer's account by the same key, so the account lands first
+	// (orders/app/command/import_opening_receivables.go:178-206)
+	await landSheet(caller!, 'customer_accounts', {
+		file: `${liveName('gaps-accounts')}.xlsx`,
+		rows: [fake(CustomerAccountImportRow, { source_key: key('customer') })]
 	});
 	const bills = await landSheet(caller!, 'opening_receivables', {
 		file: `${liveName('gaps-bills')}.xlsx`,

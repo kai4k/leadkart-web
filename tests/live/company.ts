@@ -7,6 +7,7 @@
  * No Playwright import: plain HTTP through `Api` (api.ts), unit-tested in tests/unit/live/company.test.ts.
  */
 import { answered, asRecord, retryOptions, type Api, type RetryOptions } from './api.ts';
+import { GST_STATE_OPTIONS } from '../../src/lib/utils/gst-states.ts';
 import { newPassword } from './people.ts';
 
 /**
@@ -89,23 +90,42 @@ export async function ensureCompany(
 	return id;
 }
 
-/** A GSTIN Go's validator accepts (Maharashtra, `27`): a quotation is priced from the company's state, an invoice names it. */
-const LIVE_GSTIN = '27AAPFU0939F1ZV';
+/** What a company the suite sells from is given when it holds nothing of its own: a state Go knows and a PAN whose letters it accepts. */
+const FALLBACK_STATE_CODE = '27';
+const FALLBACK_PAN = 'AAPFU0939F';
+/** The entity digit and the fixed Z a GSTIN carries after the PAN; the last character is not checked by Go (gst.go). */
+const GSTIN_TAIL = '1Z5';
+const FALLBACK_PHONE = '+919812345678';
 
 /** What an address the company lacks is filled with (a plain list: the body is a request, not a record). */
 const ADDRESS_FALLBACK = [
 	['street', '1 Live Road'],
 	['city', 'Pune'],
 	['district', 'Pune'],
-	['state', 'Maharashtra'],
 	['pincode', '411001']
 ] as const;
 
+/** Go's own patterns (common/pan, phone, postaladdress; gst.go's state range 1 to 37, or 97), checked before anything is written. */
+const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
+const PHONE_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+const PINCODE_PATTERN = /^[1-9][0-9]{5}$/;
+const gstinStateOk = (code: string): boolean =>
+	/^[0-9]{2}$/.test(code) && ((Number(code) >= 1 && Number(code) <= 37) || code === '97');
+
+const stateName = (code: string): string | undefined =>
+	GST_STATE_OPTIONS.find((state) => state.value === code)?.label;
+
 /**
  * Make sure the company can sell: Go refuses a quotation for a company without a GSTIN or a state (the supply's tax is
- * worked out from it), and a fresh company has neither. Only what is missing is written, and what else the company
- * holds is sent back as it is (both routes replace). Called for the company the dispatch spec sells from, not for every
- * company the suite makes.
+ * worked out from it), and a fresh company has neither. A company that holds some of it (a hand-edited development
+ * database) is built on, never overwritten: its PAN stays and the GSTIN is made on it (Go refuses a PAN that is not the
+ * GSTIN's: gstin_pan_mismatch), its state stays and the GSTIN opens with it, a GSTIN it holds names the state it lacks,
+ * its phone and address parts stay. Both routes replace, so what else the company holds is sent back as it is.
+ *
+ * Everything is checked against Go's own patterns first: a company that cannot be built on (a malformed PAN, a state
+ * code a GSTIN cannot carry, a bad pincode or phone) throws before one write, naming what to fix in Settings, so no
+ * company is left half provisioned by a refused first write. A refused second write says what the first wrote. Called
+ * for the company the dispatch spec sells from, not for every company the suite makes.
  */
 export async function ensureSellingDetails(
 	api: Api,
@@ -117,33 +137,65 @@ export async function ensureSellingDetails(
 		(await answered(api, 'GET', `/api/v1/tenants/${tenantId}`, undefined, opts)).body
 	);
 	const text = (v: unknown, fallback = ''): string => (typeof v === 'string' && v ? v : fallback);
-	if (!text(tenant.gst_number))
+	const refuse = (what: string, fix: string): never => {
+		throw new Error(
+			`ensureSellingDetails: company ${tenantId} ${what}; fix it in Settings (${fix}) and run again`
+		);
+	};
+
+	const gstin = text(tenant.gst_number);
+	const pan = text(tenant.pan_number);
+	const address = asRecord(tenant.admin_address);
+	const holdsState = text(address.state_code) !== '';
+	const needsGstin = gstin === '';
+
+	const named = GST_STATE_OPTIONS.find((state) => state.label === text(address.state))?.value;
+	const stateCode = text(address.state_code) || named || gstin.slice(0, 2) || FALLBACK_STATE_CODE;
+	if ((needsGstin || !holdsState) && !gstinStateOk(stateCode))
+		refuse(`has the state code ${stateCode}, which no GSTIN carries`, 'the company state code');
+	if (pan && !PAN_PATTERN.test(pan)) refuse('holds a PAN Go would refuse', 'the company PAN');
+
+	const phone = text(tenant.admin_phone, FALLBACK_PHONE);
+	if (!PHONE_PATTERN.test(phone)) refuse('holds a phone Go would refuse', 'the admin phone');
+	const parts = Object.fromEntries(
+		ADDRESS_FALLBACK.map(([field, fallback]) => [field, text(address[field], fallback)])
+	);
+	if (!PINCODE_PATTERN.test(parts.pincode!))
+		refuse('holds a pincode Go would refuse', 'the pincode');
+
+	if (needsGstin)
 		await answered(
 			api,
 			'PATCH',
 			`/api/v1/tenants/${tenantId}/statutory`,
 			{
-				gst_number: LIVE_GSTIN,
-				pan_number: text(tenant.pan_number),
+				gst_number: `${stateCode}${pan || FALLBACK_PAN}${GSTIN_TAIL}`,
+				pan_number: pan,
 				drug_licence_number: text(tenant.drug_licence_number)
 			},
 			opts
 		);
-	const address = asRecord(tenant.admin_address);
-	if (!text(address.state_code))
+	if (holdsState) return;
+	try {
 		await answered(
 			api,
 			'PATCH',
 			`/api/v1/tenants/${tenantId}/admin-contact`,
 			{
-				phone: text(tenant.admin_phone, '+919812345678'),
+				phone,
 				address: {
-					...Object.fromEntries(
-						ADDRESS_FALLBACK.map(([field, fallback]) => [field, text(address[field], fallback)])
-					),
-					state_code: '27'
+					...parts,
+					state: text(address.state, stateName(stateCode) ?? ''),
+					state_code: stateCode
 				}
 			},
 			opts
 		);
+	} catch (error) {
+		const written = needsGstin ? 'The GSTIN was written, the state was not' : 'Nothing was written';
+		throw new Error(
+			`ensureSellingDetails: company ${tenantId}: ${written}. Set the state in Settings (company profile, admin contact) and run again.`,
+			{ cause: error }
+		);
+	}
 }

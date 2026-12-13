@@ -3,12 +3,16 @@ import type { BrowserContext, Page } from '@playwright/test';
 import {
 	BulkImportAnswer,
 	BulkImportBatchRow,
+	BulkImportOpeningPayableRow,
+	CustomerAccountImportRow,
 	CustomerImportRow,
 	OpeningReceivableImportRow,
 	BulkImportProductRow,
 	BulkImportSupplierRow,
 	BulkImportUserRow,
-	ListRolesResponse
+	ListRolesResponse,
+	PurchasePayablePage,
+	CustomerAccountDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake } from '../support/fake/playwright.ts';
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
@@ -48,10 +52,11 @@ import {
 	WORKBOOK_SHEETS,
 	type WorkbookKindKey
 } from '../../src/lib/features/imports/workbook/sheets.ts';
+import { mergeLanded } from '../../src/lib/features/imports/workbook/route.ts';
 
 /**
- * The bulk imports on the real Go (ADR 0080, 0081; leadkart-go branch `fix/wbi-final-review`): the team import
- * (`POST /v1/users/bulk`), the five workbook kinds in link order, the BFF's body limit in front of them, a whole v1
+ * The bulk imports on the real Go (ADR 0080, 0081; leadkart-go conf/main 05970927): the team import
+ * (`POST /v1/users/bulk`), the workbook kinds in link order (customers then their accounts, bills of both parties), customers then accounts, an opening payable in Purchase, the continue after a refused team chunk, the BFF's body limit in front of them, a whole v1
  * workbook through Settings → Import a workbook, and the import log. The importer is the company's Administrator, a
  * member the run makes (the file's own staff person adds them and assigns the role; LeadKart staff hold no workbook
  * import permission, BFF_API_CHANGES 5q). Every key and name is `live-<run>-<what>`; members are switched off at the
@@ -86,6 +91,16 @@ async function importedMembers(api: Api, importId: string): Promise<unknown[]> {
 	return (asRecord(listed.body).users as unknown[]).map((u) => asRecord(u).membership_id);
 }
 
+/** The company's Sales Manager role (GET /roles), the one the team import rows name. */
+async function salesManager(api: Api): Promise<string> {
+	const roles = ListRolesResponse.parse(
+		(await answered(api, 'GET', '/api/v1/roles', undefined, retryOptions())).body
+	);
+	const role = roles.roles.find((r) => r.name === 'Sales Manager');
+	expect(role, 'Acme Pharma has the Sales Manager role').toBeDefined();
+	return role!.id;
+}
+
 /** The imports the log test reads back: kind, Go's import id and the file it named. */
 const imported: Array<{ kind: 'users' | WorkbookKindKey; importId: string; file: string }> = [];
 
@@ -98,13 +113,9 @@ test('team import: a dry run, a commit only with X-Command-Id, and the same comm
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
-	const roles = ListRolesResponse.parse(
-		(await answered(api, 'GET', '/api/v1/roles', undefined, retryOptions())).body
-	);
-	const role = roles.roles.find((r) => r.name === 'Sales Manager');
-	expect(role, 'Acme Pharma has the Sales Manager role').toBeDefined();
+	const role = await salesManager(api);
 	const rows = ['team-a', 'team-b'].map((what) =>
-		fake(BulkImportUserRow, { email: liveEmail(what), role_ids: [role!.id] })
+		fake(BulkImportUserRow, { email: liveEmail(what), role_ids: [role] })
 	);
 	// the team import's request always names its import (decode.go:80-84: import_id required, dry run included)
 	const importId = randomUUID();
@@ -178,7 +189,7 @@ test("the BFF's 1 MiB body limit stands in front of Go's, so Go's own 413 is out
 	expect(at.status).toBe(200);
 });
 
-test('the five workbook kinds land in link order: dry runs assume the keys an earlier sheet lands, then the commits', async () => {
+test('the workbook kinds land in link order: dry runs assume the keys an earlier sheet lands, then the commits', async () => {
 	const page = await adminPage();
 	const d = watchPage(page);
 	const key = (what: string) => liveName(`wb-${what}`);
@@ -297,6 +308,32 @@ test('the five workbook kinds land in link order: dry runs assume the keys an ea
 	expect(rowOf(customers).missing_fields).toContainEqual(
 		expect.objectContaining({ field: 'phone' })
 	);
+	// a customer's open bill names the customer's ACCOUNT by the same key (import_opening_receivables.go:178-206): until the
+	// account has landed the bill waits for it, and a dry run lands it once it assumes the account
+	const billRow = { file: file('opening_receivables'), rows: [bill] };
+	expect(rowOf(await dryRun(caller!, 'opening_receivables', billRow))).toMatchObject({
+		state: 'to_fix',
+		reasons: [
+			{
+				code: 'waiting_for',
+				field: 'party_key',
+				ref: { kind: 'customer_accounts', source_key: key('customer') }
+			}
+		]
+	});
+	expect(
+		rowOf(
+			await dryRun(caller!, 'opening_receivables', {
+				...billRow,
+				assume: { customer_accounts: [key('customer')] }
+			})
+		).state
+	).toBe('created');
+	const accounts = await landSheet(caller!, 'customer_accounts', {
+		file: file('customer_accounts'),
+		rows: [fake(CustomerAccountImportRow, { source_key: key('customer') })]
+	});
+	expect(rowOf(accounts)).toMatchObject({ state: 'created', id: rowOf(customers).id });
 	const bills = await landSheet(caller!, 'opening_receivables', {
 		file: file('opening_receivables'),
 		rows: [bill]
@@ -315,6 +352,7 @@ test('the five workbook kinds land in link order: dry runs assume the keys an ea
 		['products', products],
 		['batches', batches],
 		['customers', customers],
+		['customer_accounts', accounts],
 		['opening_receivables', bills]
 	];
 	for (const [kind, answer] of landed)
@@ -358,6 +396,18 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 					open_amount: '700'
 				}),
 				party_kind: 'Customer'
+			},
+			// a supplier's bill: the same sheet lands it as Purchase's opening payable
+			{
+				...fake(BulkImportOpeningPayableRow, {
+					source_key: key('payable'),
+					party_key: key('supplier'),
+					entry: 'Bill',
+					bill_number: liveName('book-pay'),
+					bill_date: '2026-03-31',
+					open_amount: '300'
+				}),
+				party_kind: 'Supplier'
 			}
 		]
 	});
@@ -374,10 +424,23 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 
 	const run = page.getByRole('table', { name: 'What each sheet became' });
 	for (const sheet of Object.values(WORKBOOK_SHEETS)) {
-		const answer = commits.get(sheet.kinds[0]!.kind);
-		expect(answer, `${sheet.sheet}: Go answered its commit`).toBeDefined();
-		const counts = tally(answer!);
-		expect(counts.to_fix, `${sheet.sheet}: nothing to fix`).toBe(0);
+		// every kind the sheet lands as answered its own commit (Customers: customers and accounts; Open bills:
+		// receivables and payables), and a row's answer is the worst of its kinds' (route.ts mergeLanded)
+		const rows = new Map<string, LandingAnswer['results'][number]>();
+		for (const route of sheet.kinds) {
+			const answer = commits.get(route.kind);
+			expect(answer, `${sheet.sheet}: Go answered its ${route.kind} commit`).toBeDefined();
+			expect(tally(answer!).to_fix, `${sheet.sheet}: ${route.kind} has nothing to fix`).toBe(0);
+			expect(
+				answer!.results.length,
+				`${sheet.sheet}: ${route.kind} answered its rows`
+			).toBeGreaterThan(0);
+			for (const row of answer!.results) {
+				const earlier = rows.get(row.source_key);
+				rows.set(row.source_key, earlier ? mergeLanded(earlier, row) : row);
+			}
+		}
+		const counts = tally({ import_id: '', results: [...rows.values()] });
 		const row = run
 			.getByRole('row')
 			.filter({ has: page.getByRole('cell', { name: sheet.sheet, exact: true }) });
@@ -390,6 +453,229 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 			'Imported'
 		]);
 	}
+	expectClean(d);
+});
+
+test('live: customers then accounts', async () => {
+	const page = await adminPage();
+	const d = watchPage(page);
+	const api = apiOf(caller!);
+	const key = liveName('acct-customer');
+	const name = liveName('acct-customer-name');
+	const customer = fake(CustomerImportRow, { source_key: key, name });
+	// a limit of ₹25,000 and 45 days: the account's own terms (customer_accounts: credit_limit, terms_days)
+	const account = fake(CustomerAccountImportRow, {
+		source_key: key,
+		credit_limit: '25000',
+		terms_days: '45'
+	});
+	const file = (kind: WorkbookKindKey) => `${liveName(`acct-${kind}`)}.xlsx`;
+
+	// the account names its customer by the same key (import_customer_accounts.go:179-197, Parents.Link at
+	// triage.go:90-100): until the customer has landed the row waits for it ...
+	const waiting = await dryRun(caller!, 'customer_accounts', {
+		file: file('customer_accounts'),
+		rows: [account]
+	});
+	expect(rowOf(waiting)).toMatchObject({
+		state: 'to_fix',
+		reasons: [{ code: 'waiting_for', ref: { kind: 'customers', source_key: key } }]
+	});
+	// ... and a dry run lands it once it assumes the customer (import_customer_accounts.go:187-190), with no record yet
+	const assumed = rowOf(
+		await dryRun(caller!, 'customer_accounts', {
+			file: file('customer_accounts'),
+			rows: [account],
+			assume: { customers: [key] }
+		})
+	);
+	expect(assumed.state).toBe('created');
+	expect(assumed.id).toBeUndefined();
+
+	// the customer first (CRM: its lead id is the record), then its account (Orders), which is that lead's account
+	const customers = await landSheet(caller!, 'customers', {
+		file: file('customers'),
+		rows: [customer]
+	});
+	const lead = rowOf(customers).id!;
+	expect(rowOf(customers)).toMatchObject({ state: 'incomplete', id: expect.any(String) });
+	const accounts = await landSheet(caller!, 'customer_accounts', {
+		file: file('customer_accounts'),
+		rows: [account]
+	});
+	expect(rowOf(accounts)).toMatchObject({ state: 'created', id: lead });
+
+	// Orders holds the account under the customer's lead (GET /orders/customer-accounts/{leadId}, orders/ports/http.go
+	// "customer-accounts"; gate orders.payments.read, which tenant.admin implies): 45 days and ₹25,000 in paise
+	const read = CustomerAccountDto.parse(
+		(
+			await answered(
+				api,
+				'GET',
+				`/api/v1/orders/customer-accounts/${lead}`,
+				undefined,
+				retryOptions()
+			)
+		).body
+	);
+	expect(read).toMatchObject({
+		customer_lead_id: lead,
+		customer_name: name,
+		terms_days: 45,
+		limit_paise: 2_500_000
+	});
+
+	// the same key again, in another import: the account is already there (triage.go:67-70, rule 3)
+	const again = await landSheet(caller!, 'customer_accounts', {
+		file: file('customer_accounts'),
+		rows: [account]
+	});
+	expect(rowOf(again).state).toBe('already_there');
+	expectClean(d);
+});
+
+test('live: an opening payable lands in Purchase', async () => {
+	const page = await adminPage();
+	const d = watchPage(page);
+	const api = apiOf(caller!);
+	const supplierKey = liveName('pay-supplier');
+	const supplierName = liveName('pay-supplier-name');
+	const billNumber = liveName('pay-inv');
+	const supplier = fake(BulkImportSupplierRow, {
+		source_key: supplierKey,
+		name: supplierName,
+		kind: 'Packing',
+		state: 'Punjab'
+	});
+	// a supplier's bill names the supplier by its source key (import_opening_payables.go:215-262); a bill needs its
+	// number and date, and a due date it lacks is the bill date plus the supplier's terms (import_opening_payable_rows.go)
+	const bill = fake(BulkImportOpeningPayableRow, {
+		source_key: liveName('pay-bill'),
+		party_key: supplierKey,
+		entry: 'Bill',
+		bill_number: billNumber,
+		bill_date: '2026-03-31',
+		due_date: '2026-04-30',
+		open_amount: '2500.50'
+	});
+	const file = (kind: WorkbookKindKey) => `${liveName(`pay-${kind}`)}.xlsx`;
+
+	// until the supplier has landed the bill waits for it (import_opening_payables.go:221-243: party_key, waiting_for)
+	const waiting = await dryRun(caller!, 'opening_payables', {
+		file: file('opening_payables'),
+		rows: [bill]
+	});
+	expect(rowOf(waiting)).toMatchObject({
+		state: 'to_fix',
+		reasons: [
+			{
+				code: 'waiting_for',
+				field: 'party_key',
+				ref: { kind: 'suppliers', source_key: supplierKey }
+			}
+		]
+	});
+
+	const suppliers = await landSheet(caller!, 'suppliers', {
+		file: file('suppliers'),
+		rows: [supplier]
+	});
+	const supplierId = rowOf(suppliers).id!;
+	expect(rowOf(suppliers).state).toBe('created');
+	const payables = await landSheet(caller!, 'opening_payables', {
+		file: file('opening_payables'),
+		rows: [bill]
+	});
+	expect(rowOf(payables)).toMatchObject({ state: 'created', id: expect.any(String) });
+
+	// Purchase lists it among what the company owes: an `opening_bill` of the supplier, the old books' number as its
+	// invoice number, the open amount (₹2,500.50) as total and outstanding (purchase/adapters/db/bills.sql.go:396-399;
+	// GET /purchase/payables, payments_http.go:30, gate purchase.payments.read)
+	const listed = PurchasePayablePage.parse(
+		(
+			await answered(
+				api,
+				'GET',
+				`/api/v1/purchase/payables?supplier_id=${supplierId}`,
+				undefined,
+				retryOptions()
+			)
+		).body
+	);
+	expect(listed.items.find((i) => i.id === rowOf(payables).id)).toMatchObject({
+		kind: 'opening_bill',
+		supplier_id: supplierId,
+		supplier_name: supplierName,
+		invoice_no: billNumber,
+		bill_date: '2026-03-31',
+		due_on: '2026-04-30',
+		total_paise: 250_050,
+		outstanding_paise: 250_050
+	});
+	imported.push(
+		{ kind: 'suppliers', importId: suppliers.import_id, file: file('suppliers') },
+		{ kind: 'opening_payables', importId: payables.import_id, file: file('opening_payables') }
+	);
+	expectClean(d);
+});
+
+test('live: continue after a stop: a refused team chunk stops the import, and the corrected chunk under the same import id continues it', async () => {
+	const page = await adminPage();
+	const d = watchPage(page);
+	const api = apiOf(caller!);
+	const role = await salesManager(api);
+	const importId = randomUUID();
+	const file = `${liveName('team-continue')}.csv`;
+	const good = fake(BulkImportUserRow, { email: liveEmail('team-c1'), role_ids: [role] });
+	const bad = fake(BulkImportUserRow, { email: 'not-an-email', role_ids: [role] });
+	const chunk = (dry: boolean, rows: unknown[], last: boolean) => ({
+		dry_run: dry,
+		import_id: importId,
+		file_name: file,
+		last_chunk: last,
+		rows
+	});
+	const command = () => apiOf(caller!, { 'x-command-id': randomUUID() });
+
+	// a commit with one failing row writes nothing and is refused whole: 422 import_chunk_refused with every row's
+	// result (bulkimporthttp/answer.go:21-24, :54-61; import_members.go:181-188)
+	const refused = await sent(command(), 'POST', USERS_BULK, chunk(false, [good, bad], false));
+	expect(refused.status).toBe(422);
+	expect(asRecord(refused.body).error).toBe('import_chunk_refused');
+	expect(asRecord(refused.body).results).toMatchObject([
+		{ index: 0, ok: true },
+		{ index: 1, ok: false, errors: { email: ['invalid'] } }
+	]);
+	expect(await importedMembers(api, importId)).toEqual([]);
+	// the refusal is recorded: the import reads stopped, a failed row, nothing created (importlog/entry.go:199-231,
+	// import_members.go:200-212)
+	await logLine(api, 'users', importId, { status: 'stopped', created_count: 0, failed_count: 1 });
+
+	// "Re-check and continue": the corrected rows are judged again (a dry run writes nothing) ...
+	const fixed = fake(BulkImportUserRow, { email: liveEmail('team-c2'), role_ids: [role] });
+	const checked = BulkImportAnswer.parse(
+		(await answered(api, 'POST', USERS_BULK, chunk(true, [good, fixed], true), retryOptions())).body
+	);
+	expect(checked.results.map((r) => r.ok)).toEqual([true, true]);
+	expect(await importedMembers(api, importId)).toEqual([]);
+
+	// ... and the commit under the same import id and a command id of its own lands both: a committed chunk runs the
+	// import again and the last one finishes it (importlog/entry.go:199-231); the failed row of the refusal stays counted
+	const continued = BulkImportAnswer.parse(
+		(
+			await answered(
+				command(),
+				'POST',
+				USERS_BULK,
+				chunk(false, [good, fixed], true),
+				retryOptions()
+			)
+		).body
+	);
+	expect(continued.results.every((r) => r.ok && typeof r.id === 'string')).toBe(true);
+	expect(await importedMembers(api, importId)).toHaveLength(2);
+	await logLine(api, 'users', importId, { status: 'done', created_count: 2, failed_count: 1 });
+	imported.push({ kind: 'users', importId, file });
 	expectClean(d);
 });
 

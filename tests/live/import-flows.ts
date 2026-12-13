@@ -3,7 +3,7 @@
  * Administrator made for the run and signed in on a browser of their own, the chunks sent to Go's bulk endpoints
  * through the BFF (`/api/v1/...`, the page's CSRF header and context fingerprint), a v1 workbook built in memory for
  * Settings → Import a workbook, and the import log read back. Go's contract is `internal/common/bulkimport` (cited
- * from the importer's branch, leadkart-go `fix/wbi-final-review`): a dry run judges and writes nothing, a commit
+ * from leadkart-go conf/main 05970927): a dry run judges and writes nothing, a commit
  * needs an X-Command-Id, and every record is named `live-<run>-<what>`. Nothing is ever deleted.
  */
 import { randomUUID } from 'node:crypto';
@@ -120,15 +120,17 @@ export interface Chunk {
 	file: string;
 	rows: readonly object[];
 	importId?: string;
+	/** Whether this is the import's last chunk (default: it is); a chunk before the last leaves the import running. */
+	last?: boolean;
 	assume?: Partial<Record<WorkbookKindKey, string[]>>;
 }
 
-/** The bulk request (leadkart-go internal/common/bulkimport/landing.go `LandingRequest`): one chunk, the last. */
+/** The bulk request (leadkart-go internal/common/bulkimport/landing.go `LandingRequest`): one chunk (the last unless `c.last` says otherwise). */
 export const chunkBody = (dryRun: boolean, c: Chunk): Record<string, unknown> => ({
 	dry_run: dryRun,
 	...(c.importId === undefined ? {} : { import_id: c.importId }),
 	file_name: c.file,
-	last_chunk: true,
+	last_chunk: c.last ?? true,
 	...(c.assume === undefined ? {} : { assume_keys: c.assume }),
 	rows: c.rows
 });
