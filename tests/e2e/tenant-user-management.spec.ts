@@ -1,6 +1,6 @@
 import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
-import { resetMock, registerMocks, registerMock } from './helpers/mock';
+import { listMockCalls, resetMock, registerMocks, registerMock } from './helpers/mock';
 import { holdingsReads, memberReads } from './helpers/member-reads';
 import { fakeHandoverPreview } from '../support/fake/playwright';
 import { fakeUserDto, TEST_TENANT_ID, TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
@@ -203,6 +203,118 @@ test.describe('Tenant user management — positive', () => {
 				'Member added. They sign in to your company with the temporary password you set.'
 			)
 		).toBeVisible({ timeout: 5000 });
+	});
+});
+
+// lane OW: a member's mobile, set by an admin, is the number imported customers are assigned by
+test.describe('Tenant user management — a member’s mobile', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	const openAddMember = async (page: Page) => {
+		await page.goto('/settings/users');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		await page
+			.locator('#main-content')
+			.getByRole('button', { name: /add member/i })
+			.first()
+			.click();
+		await page.getByLabel(/^email/i).fill('newhire@acme.test');
+		await page.getByLabel(/first name/i).fill('New');
+		await page.getByLabel(/last name/i).fill('Hire');
+		await page.getByLabel(/initial password/i).fill('Sup3rSecret!');
+	};
+
+	test('Add member sends the mobile tidied to +91; another member’s number is said on the field', async ({
+		page
+	}) => {
+		await signInAsTenantAdmin(page);
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+			// last match wins: the refusal answers once, then the create
+			{
+				method: 'POST',
+				path: '/api/v1/users',
+				status: 201,
+				body: { id: '00000000-0000-4000-8000-000000000110' }
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/users',
+				status: 409,
+				times: 1,
+				body: { error: 'mobile_taken', message: 'GO TEXT', errors: { mobile: ['mobile_taken'] } }
+			}
+		]);
+		await openAddMember(page);
+		const mobile = page.getByLabel(/^mobile/i);
+		await expect(mobile).toHaveAttribute('type', 'tel');
+		await mobile.fill('98765 00001');
+		await page.getByRole('button', { name: /create user/i }).click();
+
+		await expect(mobile).toHaveAttribute('aria-invalid', 'true');
+		await expect(
+			page.getByText('Another member of your team already has this mobile number.')
+		).toBeVisible();
+		await expect(page.getByText('GO TEXT')).toHaveCount(0);
+
+		await mobile.fill('9876500002');
+		await page.getByRole('button', { name: /create user/i }).click();
+		await expect(page.getByText(/^Member added\. They sign in/)).toBeVisible();
+		const posts = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path === '/api/v1/users'
+		);
+		expect(posts.map((c) => JSON.parse(c.body).mobile)).toEqual(['+919876500001', '+919876500002']);
+	});
+
+	test('the member pane shows the mobile; an admin changes it, the rest of the profile as read', async ({
+		page
+	}) => {
+		const member = { ...OTHER_USER, mobile: '+919876500001', status_message: 'On leave' };
+		await signInAsTenantAdmin(page);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				status: 200,
+				body: { users: [member], has_more: false }
+			},
+			{ method: 'GET', path: `/api/v1/users/${member.membership_id}`, status: 200, body: member },
+			{
+				method: 'GET',
+				path: '/api/v1/users',
+				query: { reports_to: member.membership_id },
+				status: 200,
+				body: { users: [], has_more: false }
+			},
+			...memberReads(member.membership_id),
+			{
+				method: 'PATCH',
+				path: `/api/v1/users/${member.membership_id}/profile`,
+				status: 200,
+				body: { ...member, mobile: '+919876500009' }
+			}
+		]);
+		await page.goto('/settings/users');
+		await page.getByRole('button', { name: /Alice Anderson/ }).click();
+		const pane = page.getByTestId('member-detail');
+		await expect(pane.getByTestId('member-mobile')).toHaveText('+91 98765 00001');
+
+		await pane.getByRole('button', { name: 'Change mobile' }).click();
+		const dialog = page.getByRole('dialog', { name: /mobile/i });
+		await dialog.getByLabel('Mobile').fill('98765 00009');
+		await dialog.getByRole('button', { name: 'Save mobile' }).click();
+		await expect(page.getByText('Mobile saved')).toBeVisible();
+		await expect(pane.getByTestId('member-mobile')).toHaveText('+91 98765 00009');
+
+		const patch = (await listMockCalls()).find((c) => c.method === 'PATCH');
+		expect(JSON.parse(patch!.body)).toEqual({
+			designation: 'Sales Lead',
+			department: 'Sales',
+			status_message: 'On leave',
+			mobile: '+919876500009'
+		});
 	});
 });
 

@@ -28,6 +28,7 @@ import {
 	type ReminderDto as GoReminderDto
 } from '#lib/api/generated/contract/crm.ts';
 import { PIN_PATTERN } from '#lib/utils/indian-formats.ts';
+import { mobileField } from '#lib/api/request-schema.ts';
 
 // ── The lead ────────────────────────────────────────────────────────
 
@@ -91,11 +92,9 @@ export type LoseLeadRequest = { reason: string };
 
 // ── Create and edit ─────────────────────────────────────────────────
 
-const PHONE_E164 = /^\+91[6-9][0-9]{9}$/;
-
 const leadProfileFields = {
 	contact_name: z.string().trim().min(1, 'form.required').max(200),
-	phone_e164: z.string().regex(PHONE_E164, 'form.errors.mobileInvalid'),
+	phone_e164: mobileField,
 	city: z.string().trim().max(120),
 	district: z.string().trim().max(120),
 	// GOR-I1: the state is picked from Go's one list, never typed; `''` is "not set" (left out on create, clears on edit)

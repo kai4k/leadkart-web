@@ -34,10 +34,10 @@ export const TEMPLATES = {
 	users: {
 		file: '/import-templates/team.xlsx',
 		sheet: 'Team',
-		headers: ['First name', 'Last name', 'Email', 'Role', 'Reports to (email)'],
+		headers: ['First name', 'Last name', 'Email', 'Role', 'Reports to (email)', 'Mobile'],
 		example: [
-			['Meera', 'Sharma', 'meera.sharma@example.com', 'Area Manager', ''],
-			['Arjun', 'Patel', 'arjun.patel@example.com', 'MR', 'meera.sharma@example.com']
+			['Meera', 'Sharma', 'meera.sharma@example.com', 'Area Manager', '', '9876500001'],
+			['Arjun', 'Patel', 'arjun.patel@example.com', 'MR', 'meera.sharma@example.com', '9876500002']
 		]
 	},
 	suppliers: /*#__PURE__*/ workbookTemplate('suppliers'),

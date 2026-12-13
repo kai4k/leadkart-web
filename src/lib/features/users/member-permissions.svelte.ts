@@ -68,6 +68,15 @@ export function createMemberPermissions() {
 				!isBelowAdminTier(caps.rank)
 			);
 		},
+		/**
+		 * Set another member's mobile (lane OW): `identity.users.update` at the Administrator tier or above, or LeadKart
+		 * staff in the company's scope with the platform equivalent; below the tier Go answers `admin_tier_required`.
+		 */
+		setMobileIn(scope: 'own' | 'operator'): boolean {
+			const caps = session.capabilities;
+			if (!may(ACTION.userUpdate) || caps === null) return false;
+			return scope === 'operator' || !isBelowAdminTier(caps.rank);
+		},
 		get deactivate() {
 			return may(ACTION.userDeactivate);
 		},

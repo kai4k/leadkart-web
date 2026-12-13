@@ -20,7 +20,7 @@
  *   //              error={form.errors.field1}
  *   // On submit:   form.submit(e, async (values) => mutation.mutate(values))
  */
-import { describeError, ValidationError, type DescribeErrorOptions } from '#lib/api/errors.ts';
+import { describeError, refusesFields, type DescribeErrorOptions } from '#lib/api/errors.ts';
 import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 import { clientProblems, recheck, serverProblems } from '#lib/hooks/unshown-banner.ts';
 import type { z } from 'zod';
@@ -181,9 +181,10 @@ export function useForm<TSchema extends AnyObjectSchema>(
 			await submitFn(result.data as z.output<TSchema>, current);
 		} catch (err) {
 			if (!current() || opts.says?.(err)) return;
-			if (err instanceof ValidationError && err.hasFieldErrors) {
-				// the API names a refused field with a code (`too_long`, `invalid_characters`): the field shows its message;
-				// a field this form does not render has nowhere to show it, so the banner says something instead of nothing
+			if (refusesFields(err)) {
+				// the API names a refused field with a code (`too_long`, `invalid_characters`, a conflict's `mobile_taken`):
+				// the field shows its message; a field this form does not render has nowhere to show it, so the banner says
+				// something instead of nothing
 				({ errors, banner: bannerError } = serverProblems(err.fields, err.code, formEl));
 				void focusFirstInvalid(formEl);
 			} else {

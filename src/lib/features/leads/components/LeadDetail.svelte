@@ -38,7 +38,6 @@
 		isTerminal,
 		leadStateText,
 		locationLabel,
-		phoneLabel,
 		profileLabels,
 		stageStones,
 		STAGE_LABEL,
@@ -47,6 +46,7 @@
 		TEMPERATURE_LABEL,
 		TEMPERATURES
 	} from '../view-models';
+	import { phoneLabel } from '#lib/utils/indian-formats.ts';
 	import LeadActivity from './LeadActivity.svelte';
 	import LeadFormSheet from './LeadFormSheet.svelte';
 	import LogCallDialog from './LogCallDialog.svelte';

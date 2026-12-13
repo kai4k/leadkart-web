@@ -17,7 +17,8 @@ import { UpdateUserProfileRequest, UserDto } from '#lib/api/generated/contract/u
 import {
 	currentPasswordField,
 	lookupEmailField,
-	newPasswordField
+	newPasswordField,
+	optionalMobileField
 } from '#lib/api/request-schema.ts';
 
 /**
@@ -91,11 +92,12 @@ export const revokeOtherSessionsResponseSchema = RevokeAllSessionsResponse;
 
 /**
  * UpdateProfileRequest — strict so extra fields (first_name, email) are
- * caught at the gateway boundary. Only the three editable fields are
- * accepted, and all three are required by the form.
+ * caught at the gateway boundary. The three text fields are required by the
+ * form; the mobile (lane OW) is optional: absent keeps it, blank clears it.
  */
 export const updateProfileRequestSchema = UpdateUserProfileRequest.extend({
 	designation: z.string().max(120, 'form.tooLong'),
 	department: z.string().max(120, 'form.tooLong'),
-	status_message: z.string().max(280, 'form.tooLong')
+	status_message: z.string().max(280, 'form.tooLong'),
+	mobile: optionalMobileField.optional()
 }).strict();

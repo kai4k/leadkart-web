@@ -16,6 +16,8 @@ import {
 	checkGstinMatchesPan,
 	checkPan,
 	checkPhone,
+	INDIAN_MOBILE,
+	phoneLabel,
 	tidyDrugLicence,
 	tidyIdentifier,
 	tidyPhone,
@@ -221,4 +223,23 @@ describe('tidy: what is written back into the input', () => {
 	});
 
 	it('a pincode loses its inner space', () => expect(tidyPincode(' 400 001 ')).toBe('400001'));
+});
+
+describe("phoneLabel (a lead's phone, a member's mobile)", () => {
+	it('writes an Indian mobile in groups, and leaves anything else as given', () => {
+		expect(phoneLabel('+919876543210')).toBe('+91 98765 43210');
+		expect(phoneLabel('+14155550123')).toBe('+14155550123');
+		// an imported customer, a member, may have none
+		expect(phoneLabel(null)).toBe('');
+		expect(phoneLabel(undefined)).toBe('');
+	});
+});
+
+describe("INDIAN_MOBILE (Go's ParseIndianMobile, as stored)", () => {
+	it('is +91 and 10 digits starting 6 to 9', () => {
+		expect(INDIAN_MOBILE.test('+919876543210')).toBe(true);
+		expect(INDIAN_MOBILE.test('+915876543210')).toBe(false);
+		expect(INDIAN_MOBILE.test('9876543210')).toBe(false);
+		expect(INDIAN_MOBILE.test('+9198765432100')).toBe(false);
+	});
 });

@@ -17,8 +17,11 @@ describe('TEMPLATES', () => {
 			'Last name',
 			'Email',
 			'Role',
-			'Reports to (email)'
+			'Reports to (email)',
+			'Mobile'
 		]);
+		// each example person has a mobile, so the template shows the column filled
+		expect(TEMPLATES.users?.example.map((row) => row.at(-1))).toEqual(['9876500001', '9876500002']);
 	});
 
 	it.each(Object.entries(WORKBOOK_SHEETS))(

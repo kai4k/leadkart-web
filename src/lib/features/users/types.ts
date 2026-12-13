@@ -12,10 +12,14 @@ import type {
 	transferReportsRequestSchema,
 	transferReportsResponseSchema,
 	handoverPreviewSchema,
-	bulkImportUserRowSchema
+	bulkImportUserRowSchema,
+	memberMobileFormSchema,
+	updateMemberProfileRequestSchema
 } from './schemas';
 
-export type { UserDto } from '#lib/features/auth/types.ts';
+import type { UserDto } from '#lib/features/auth/types.ts';
+
+export type { UserDto };
 
 export type ListUsersResponse = z.output<typeof listUsersResponseSchema>;
 export type CreateUserRequest = z.output<typeof createUserRequestSchema>;
@@ -35,6 +39,15 @@ export type AssignManagerRequest = z.output<typeof assignManagerRequestSchema>;
 export type TransferReportsRequest = z.input<typeof transferReportsRequestSchema>;
 export type TransferReportsResult = z.output<typeof transferReportsResponseSchema>;
 export type HandoverPreview = z.output<typeof handoverPreviewSchema>;
+/** A member's profile as `PATCH /v1/users/{id}/profile` replaces it: the three texts as read, and the mobile (lane OW). */
+export type UpdateMemberProfileRequest = z.output<typeof updateMemberProfileRequestSchema>;
+/** What a profile write re-sends as read (Go replaces the profile whole): the member and their three texts. */
+export type MemberProfile = Pick<
+	UserDto,
+	'membership_id' | 'designation' | 'department' | 'status_message'
+>;
+/** The admin's mobile form: blank clears the member's number. */
+export type MemberMobileForm = z.output<typeof memberMobileFormSchema>;
 /** One row of a team import as Go takes it (`POST /v1/users/bulk`). */
 export type BulkImportUserRow = z.input<typeof bulkImportUserRowSchema>;
 export type { RoleDto } from '#lib/features/roles/types.ts';

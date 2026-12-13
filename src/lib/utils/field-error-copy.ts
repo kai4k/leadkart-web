@@ -30,6 +30,8 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_pan: 'form.errors.panInvalid',
 	invalid_drug_licence: 'form.errors.drugLicenceInvalid',
 	invalid_phone: 'form.errors.phoneInvalid',
+	// a member's mobile another current member of the company holds (409 `errors{mobile: [mobile_taken]}`, lane OW)
+	mobile_taken: 'form.errors.mobileTaken',
 	// the postal address names its part (`address.pincode`): required / too_long above, these two below
 	invalid_pincode: 'form.errors.pinInvalid',
 	invalid_city: 'form.errors.cityPincodeMismatch',

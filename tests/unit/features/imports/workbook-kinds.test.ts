@@ -226,9 +226,13 @@ describe('workbookImportKind', () => {
 		expect(workbookImportKind('batches').perRow?.labels.expiry_date).toBe('Expiry');
 	});
 
-	it('edits an email column as an address', () => {
+	it('edits an email column as an address, a mobile column on the phone keypad', () => {
 		const email = workbookImportKind('suppliers').fields.find((f) => f.key === 'email');
 		expect(email?.editor).toBe('email');
+		const customers = workbookImportKind('customers').fields;
+		expect(customers.find((f) => f.key === 'phone')?.editor).toBe('phone');
+		expect(customers.find((f) => f.key === 'owner_mobile')?.editor).toBe('phone');
+		expect(customers.find((f) => f.key === 'name')?.editor).toBe('text');
 	});
 
 	it('maps a fixed list as a value set, and nothing else', () => {

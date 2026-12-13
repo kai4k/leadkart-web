@@ -34,6 +34,7 @@
 	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
+	import { phoneLabel } from '#lib/utils/indian-formats.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
 		activateMembersMutation,
@@ -69,6 +70,7 @@
 	import TransferReportsDialog from './TransferReportsDialog.svelte';
 
 	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
+	const loadMobileDialog = () => import('./MemberMobileDialog.svelte');
 
 	type Props = {
 		id: string;
@@ -174,6 +176,10 @@
 	let managerOpen = $state(false);
 	let overridesOpen = $state(false);
 	let transferring = $state(false);
+	let editingMobile = $state(false);
+
+	// lane OW: a current member's mobile is set by the Administrator tier (the number customers are assigned by)
+	const canSetMobile = $derived(user?.status !== 'left' && may.setMobileIn(scope));
 
 	// the manager on record, named for the manager picker and the transfer's default (the pickers search the
 	// directory; nobody reads the whole company)
@@ -187,6 +193,16 @@
 	function facts(member: NonNullable<typeof user>): DescriptionItem[] {
 		return [
 			{ label: 'Email', value: member.email, span: 2 },
+			// Go answers the mobile to a caller who may update users: anyone else reads no line rather than a false "none"
+			...(member.mobile || canSetMobile
+				? [
+						{
+							label: 'Mobile',
+							value: phoneLabel(member.mobile),
+							render: canSetMobile ? mobile : undefined
+						}
+					]
+				: []),
 			{ label: 'Designation', value: member.designation },
 			{ label: 'Department', value: member.department },
 			{ label: 'Joined', value: member.joined_at ? formatDate(member.joined_at) : null },
@@ -251,6 +267,17 @@
 		'move-reports': { icon: Users, run: () => (transferring = true) }
 	};
 </script>
+
+<!-- the Mobile line with its change, for a caller who may set it (a snippet the facts list renders) -->
+{#snippet mobile()}
+	<span class="flex items-center gap-2">
+		<span data-testid="member-mobile">{phoneLabel(user?.mobile) || '—'}</span>
+		<Button variant="ghost" size="sm" onclick={() => (editingMobile = true)}>
+			<Icon icon={Edit} size="xs" />
+			{user?.mobile ? 'Change mobile' : 'Add mobile'}
+		</Button>
+	</span>
+{/snippet}
 
 <QueryState
 	query={detail}
@@ -480,6 +507,16 @@
 				open: switchingOff,
 				onOpenChange: (o: boolean) => (switchingOff = o),
 				user: member
+			}}
+		/>
+		<LazyComponent
+			load={loadMobileDialog}
+			when={editingMobile}
+			onerror={() => (editingMobile = false)}
+			props={{
+				open: editingMobile,
+				onOpenChange: (o: boolean) => (editingMobile = o),
+				member
 			}}
 		/>
 		<MarkAsLeftDialog

@@ -30,7 +30,7 @@ const PERMISSIONS = [
 	'identity.roles.view'
 ];
 const ROLE_ID = '00000000-0000-4000-8000-0000000c0001';
-const HEADERS = ['First name', 'Last name', 'Email', 'Role', 'Reports to (email)'];
+const HEADERS = ['First name', 'Last name', 'Email', 'Role', 'Reports to (email)', 'Mobile'];
 
 const BULK = '/api/v1/users/bulk';
 
@@ -39,7 +39,13 @@ type Body = {
 	last_chunk: boolean;
 	import_id: string;
 	file_name: string;
-	rows: Array<{ first_name: string; last_name: string; email: string; role_ids: string[] }>;
+	rows: Array<{
+		first_name: string;
+		last_name: string;
+		email: string;
+		role_ids: string[];
+		mobile?: string;
+	}>;
 };
 
 /** `n` team members, every one with the Sales Rep role and no manager. */
@@ -49,6 +55,7 @@ function members(n: number, lastName = (i: number) => `Member ${i}`): string[][]
 		lastName(i),
 		`asha.${i}@sunrise.example`,
 		'Sales Rep',
+		'',
 		''
 	]);
 }
@@ -177,6 +184,53 @@ test.describe('Team: import members from a file', () => {
 		const recheck = (await bulkCalls()).at(-1)!.body;
 		expect(recheck.dry_run).toBe(true);
 		expect(recheck.rows.map((r) => r.email)).toEqual(['asha.one@sunrise.example']);
+	});
+
+	// lane OW: the mobile travels as written; Go keeps a member whose mobile is no Indian mobile, without it (a warning),
+	// and a mobile another member holds stops the row on its cell; a mobile twice in the file is caught here
+	test('the Mobile column: sent as written, a warning said on the row, another member’s number on its cell', async ({
+		page
+	}) => {
+		const verdicts = allOk(4);
+		verdicts[1] = fake(BulkImportRowResult, { index: 1, ok: true, warnings: ['mobile_invalid'] });
+		verdicts[2] = fake(BulkImportRowResult, {
+			index: 2,
+			ok: false,
+			errors: { mobile: ['mobile_taken'] }
+		});
+		await openImport(page, [answer(verdicts, 1)]);
+		const rows = members(5);
+		rows[0][5] = '98765 00001';
+		rows[1][5] = '12345';
+		rows[2][5] = '9876500003';
+		rows[4][5] = '+91 98765 00001';
+		await uploadToReview(page, csvFile(rows));
+		await expect(summary(page)).toHaveText('5 rows · 3 ready · 2 need a fix');
+		await expect(
+			page.getByRole('cell', {
+				name: /^Ready Mobile is not an Indian mobile number: the member is added without it.$/
+			})
+		).toBeVisible();
+		await expect(
+			page.getByRole('cell', {
+				name: /^Needs a fix Another member of your team already has this mobile./
+			})
+		).toBeVisible();
+		await expect(
+			page.getByRole('cell', { name: /^Needs a fix Mobile appears more than once in the file./ })
+		).toBeVisible();
+
+		const sent = (await bulkCalls()).flatMap((c) => c.body.rows);
+		expect(sent.map((r) => r.mobile)).toEqual(['98765 00001', '12345', '9876500003', undefined]);
+
+		// the cell is edited on the phone keypad and tidied as Go stores it
+		await page.getByRole('button', { name: 'Edit mobile, row 4' }).click();
+		const editor = page.getByRole('dialog', { name: 'Edit mobile, row 4' });
+		const field = editor.getByLabel('Mobile');
+		await expect(field).toHaveAttribute('type', 'tel');
+		await field.fill('98765 00009');
+		await field.blur();
+		await expect(field).toHaveValue('+919876500009');
 	});
 
 	test('a row naming a role the company does not have is flagged here and never sent', async ({

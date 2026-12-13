@@ -108,6 +108,7 @@ vi.mock('#lib/features/users/components/PermissionOverridesPanel.svelte', empty)
 vi.mock('#lib/features/users/components/ReportingHistory.svelte', empty);
 vi.mock('#lib/features/users/components/RoleAssignmentDrawer.svelte', empty);
 vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
+vi.mock('#lib/features/users/components/MemberMobileDialog.svelte', empty);
 
 import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
@@ -205,6 +206,47 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.userDeactivate];
 		await open();
 		expect(buttons()).toContain('Mark as left');
+	});
+
+	// lane OW: Go answers a member's mobile to a caller who may update users; only an admin-set one assigns customers
+	describe('the mobile', () => {
+		const mobileAction = () => buttons().find((b) => b === 'Change mobile' || b === 'Add mobile');
+
+		it('is shown in groups when Go answers it', async () => {
+			h.member = member({ mobile: '+919876500001' });
+			await open();
+			expect(document.body.textContent).toContain('+91 98765 00001');
+		});
+
+		it('is offered to an Administrator-tier caller who may update, as Add or Change', async () => {
+			h.held = [...ACTION.userUpdate];
+			await open();
+			expect(mobileAction()).toBe('Add mobile');
+			h.member = member({ mobile: '+919876500001' });
+			await open();
+			expect(mobileAction()).toBe('Change mobile');
+		});
+
+		it('is not offered without the permission, below the Administrator tier, or for a leaver', async () => {
+			h.member = member({ mobile: '+919876500001' });
+			await open();
+			expect(mobileAction()).toBeUndefined();
+			h.held = [...ACTION.userUpdate];
+			h.me.rank = 15;
+			await open();
+			expect(mobileAction()).toBeUndefined();
+			h.me.rank = 5;
+			h.member = member({ status: 'left', mobile: '+919876500001' });
+			await open();
+			expect(mobileAction()).toBeUndefined();
+		});
+
+		it('is offered to LeadKart staff inside the company who may update its users', async () => {
+			h.held = [...ACTION.userUpdate];
+			h.me.rank = 50;
+			await open({ scope: 'operator' });
+			expect(mobileAction()).toBe('Add mobile');
+		});
 	});
 
 	// ADR 0078: an admin changes a sign-in email or resets a password; Go decides rank and company per target

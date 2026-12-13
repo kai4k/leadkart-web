@@ -8,6 +8,7 @@
  *   - GST+PAN internal/identity/domain/tenant/statutory.go   the PAN inside the GSTIN (characters 3-12) equals the PAN
  *   - licence internal/common/druglicence/druglicence.go    8-30 of A-Z 0-9 space / -, one letter and one digit
  *   - phone   internal/common/phone/phone.go            E.164, `+`, first digit 1-9, 8 to 15 digits in all
+ *   - mobile  internal/common/phone (ParseIndianMobile)  +91 and 10 digits starting 6 to 9 (a member's, a lead's)
  *   - address internal/common/postaladdress/postaladdress.go   street 200 / city, district, state 80 / state code 4
  *             (BYTES, as Go counts), pincode `^[1-9][0-9]{5}$`; blank street, city, state, pincode refused
  * A blank value is "not declared" wherever Go accepts it (GSTIN, PAN, licence, phone, and a wholly blank address).
@@ -21,6 +22,8 @@ const PAN_PATTERN = /^[A-Z]{5}[0-9]{4}[A-Z]$/;
 const PAN_ENTITY_TYPES = 'PFHCATBLJG';
 const DRUG_LICENCE_CHARS = /^[A-Z0-9 /-]+$/;
 const E164_PATTERN = /^\+[1-9][0-9]{7,14}$/;
+/** An Indian mobile as Go stores it (`phone.ParseIndianMobile`): +91, then 10 digits starting 6 to 9. */
+export const INDIAN_MOBILE = /^\+91[6-9][0-9]{9}$/;
 /** India Post: 6 digits, the first 1-9. */
 export const PIN_PATTERN = /^[1-9][0-9]{5}$/;
 
@@ -62,6 +65,16 @@ export function tidyPhone(text: string): string {
 	if (national === null) return typed;
 	const candidate = `+91${national}`;
 	return E164_PATTERN.test(candidate) ? candidate : typed;
+}
+
+/**
+ * An Indian mobile in groups ("+91 98765 43210"); any other number as given. None (an imported customer, a member
+ * without one): empty, and the caller leaves it out.
+ */
+export function phoneLabel(e164: string | null | undefined): string {
+	if (!e164) return '';
+	const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
+	return m ? `+91 ${m[1]} ${m[2]}` : e164;
 }
 
 // ---- check: null when Go would accept it, else the code Go answers with ------------------------------------------

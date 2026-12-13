@@ -47,6 +47,7 @@ import type {
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
+	UpdateMemberProfileRequest,
 	UserDto,
 	UserFilters,
 	UserStatusFilter
@@ -140,11 +141,13 @@ export function getUser(membershipId: string, signal?: AbortSignal): Promise<Use
 
 /** 201 with the member (or just its `id`, when the caller cannot read it), or 204 (`null`). */
 export function createUser(req: CreateUserRequest): Promise<CreateUserResponse | null> {
-	// A blank "Reports to" is no manager (and no reason for one): Go would refuse '' as an invalid id.
-	const { manager_id, manager_reason, ...member } = req;
-	const body = manager_id
-		? { ...member, manager_id, ...(manager_reason ? { manager_reason } : {}) }
-		: member;
+	// A blank "Reports to" is no manager (and no reason for one): Go would refuse '' as an invalid id. A blank mobile is none.
+	const { manager_id, manager_reason, mobile, ...member } = req;
+	const body = {
+		...member,
+		...(manager_id ? { manager_id, ...(manager_reason ? { manager_reason } : {}) } : {}),
+		...(mobile ? { mobile } : {})
+	};
 	return api.postResource('/v1/users', body, createUserResponseSchema).catch((err: unknown) => {
 		// Go names no field on a breached or common temporary password: it is the initial password's
 		throw codeOnField(err, 'password_breached', 'password');
@@ -228,6 +231,18 @@ export function replacePermissionOverrides(
 		body,
 		userDtoSchema
 	);
+}
+
+/**
+ * A member's profile, replaced whole (`PATCH /v1/users/{id}/profile`): an admin sets another member's mobile with it
+ * (lane OW, the Administrator tier: `403 admin_tier_required` below it; `409 mobile_taken` on the field). The member as
+ * `GET` returns it, or `null` on 204.
+ */
+export function updateMemberProfile(
+	membershipId: string,
+	body: UpdateMemberProfileRequest
+): Promise<UserDto | null> {
+	return api.patchResource(`/v1/users/${seg(membershipId)}/profile`, body, userDtoSchema);
 }
 
 /**

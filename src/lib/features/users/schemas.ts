@@ -25,11 +25,13 @@ import {
 	type ReportingChangeDto,
 	SearchMembersResponse,
 	TransferReportsRequest,
-	TransferReportsResponse
+	TransferReportsResponse,
+	UpdateUserProfileRequest
 } from '#lib/api/generated/contract/users.ts';
 import {
 	formEmailField,
 	newPasswordField,
+	optionalMobileField,
 	optionalReasonField,
 	personNameField,
 	reasonField
@@ -62,7 +64,9 @@ export const createUserRequestSchema = CreateUserRequest.extend({
 	password: newPasswordField,
 	// "Reports to" (ADR 0076 G4d): the form's empty choice is '' (no manager); the gateway leaves a blank one out
 	manager_id: z.union([z.literal(''), z.string().uuid()]).optional(),
-	manager_reason: optionalReasonField.optional()
+	manager_reason: optionalReasonField.optional(),
+	// lane OW: blank is none (the gateway leaves it out); set on create, it is admin-set
+	mobile: optionalMobileField.optional()
 }).strict();
 
 /** A creator who may not read users (`identity.users.view`) gets 201 with only the membership id. */
@@ -70,6 +74,15 @@ const createUserIdOnlySchema = z.object({ id: z.string().uuid() });
 
 /** The member as GET returns it, or `{ id }` (a 204 is `null` before it gets here). */
 export const createUserResponseSchema = z.union([CreateUserResponse, createUserIdOnlySchema]);
+
+/** `PATCH /v1/users/{id}/profile`: a full replace (Go's `UpdateUserProfileRequest`); the mobile is optional. */
+export const updateMemberProfileRequestSchema = UpdateUserProfileRequest;
+
+/**
+ * An admin sets a member's mobile (lane OW: only an admin-set number assigns the customers waiting for it): blank clears
+ * it, else an Indian mobile as Go stores it.
+ */
+export const memberMobileFormSchema = z.object({ mobile: optionalMobileField }).strict();
 
 export const markUserLeftRequestSchema = MarkUserLeftRequest.extend({
 	reason: reasonField

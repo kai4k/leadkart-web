@@ -8,6 +8,7 @@ import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
+import { phoneLabel } from '#lib/utils/indian-formats.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -139,14 +140,6 @@ export const STATE_NOT_SET = 'State not set';
 /** The lead's GST state as "Madhya Pradesh (23)", or that it is not set. */
 export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
 	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
-
-/** An Indian mobile in groups ("+91 98765 43210"); any other number as given. */
-/** An imported customer may have no phone (Go 5q): then empty, and the caller leaves it out. */
-export function phoneLabel(e164: string | null): string {
-	if (!e164) return '';
-	const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
-	return m ? `+91 ${m[1]} ${m[2]}` : e164;
-}
 
 export interface LeadRowVm {
 	id: string;

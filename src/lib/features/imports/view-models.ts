@@ -5,8 +5,10 @@
 import { formatCount, formatDateTime } from '#lib/utils/format.ts';
 import { toCsv } from '#lib/utils/csv.ts';
 import { attributedTo } from '#lib/utils/attribution.ts';
+import type { TextFormat } from '#lib/utils/indian-formats.ts';
 import type {
 	DraftRow,
+	ImportField,
 	ImportKind,
 	ImportLogEntry,
 	ReadFailure,
@@ -98,8 +100,9 @@ function fieldNotesOf<Row>(kind: ImportKind<Row>, verdict: RowVerdict): Record<s
 }
 
 /**
- * What Go said of a row it takes that no cell holds, as sentences: the fields the record misses, then a note on a
- * value no column carries.
+ * What Go said of a row it takes that no cell holds, as sentences: the fields the record misses, a note on a value no
+ * column carries, then a strict kind's warning in the kind's words (the team's `mobile_invalid`); a warning the kind
+ * has no words for is not shown.
  */
 function takenNotes<Row>(kind: ImportKind<Row>, verdict: RowVerdict): string[] {
 	if (verdict.state !== 'ready' && verdict.state !== 'created') return [];
@@ -109,7 +112,8 @@ function takenNotes<Row>(kind: ImportKind<Row>, verdict: RowVerdict): string[] {
 	const notes = (verdict.notes ?? [])
 		.filter((note) => cellOf(kind, note.field) === undefined)
 		.map((note) => noteCopy(kind, note));
-	return [...missing, ...notes];
+	const warnings = verdict.warnings.flatMap((code) => kind.errorCopy[code] ?? []);
+	return [...missing, ...notes, ...warnings];
 }
 
 function errorCopies<Row>(kind: ImportKind<Row>, verdict: RowVerdict): string[] {
@@ -243,6 +247,14 @@ function labelsOf<V extends string>(
 
 /** Each Review status's label (`REVIEW_STATUS_OPTIONS`). */
 export const REVIEW_STATUS_LABELS = labelsOf(REVIEW_STATUS_OPTIONS);
+
+/** The text format each Review editor types with (its keyboard and tidy-up); plain text and tags have none. */
+export const EDITOR_FORMAT: Readonly<Record<ImportField['editor'], TextFormat | undefined>> = {
+	text: undefined,
+	email: 'email',
+	phone: 'phone',
+	tags: undefined
+};
 
 /** A tags field's text ("MR, Area Manager") as its tags, and back. */
 export const tags = {

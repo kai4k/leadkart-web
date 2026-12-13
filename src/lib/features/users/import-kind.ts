@@ -1,7 +1,8 @@
 /**
  * The team kind of import (plan 2): a file of people, each with a first and last name, an email, one or more roles of
  * the company (by name) and, optionally, the email of the person they report to (a member, or another row of the
- * file). Imported members are created switched off (ADR 0079): activation gives them their sign-in.
+ * file) and their mobile (lane OW: an imported mobile is admin-set, so customers waiting for it are assigned to the
+ * member). Imported members are created switched off (ADR 0079): activation gives them their sign-in.
  *
  * Rows are sent managers first (`orderTeamRows`), so a manager in the file exists before the people who report to
  * them; a reporting cycle in the file travels as one group, for Go to name it. Field keys are Go's row fields
@@ -18,6 +19,7 @@ import {
 	type ValueSet
 } from '#lib/features/imports/index.ts';
 import { rolesListQuery } from '#lib/features/roles/index.ts';
+import { INDIAN_MOBILE, tidyPhone } from '#lib/utils/indian-formats.ts';
 import { bulkImportUsers } from './import/api.ts';
 import { createImportManagerPicker } from './import-manager-picker.svelte.ts';
 import type { BulkImportUserRow } from './types';
@@ -60,6 +62,13 @@ const FIELDS: readonly ImportField[] = [
 		required: false,
 		aliases: ['reports to', 'manager', 'manager email', 'reporting manager'],
 		editor: 'text'
+	},
+	{
+		key: 'mobile',
+		label: 'Mobile',
+		required: false,
+		aliases: ['phone', 'mobile number', 'contact number', 'whatsapp'],
+		editor: 'phone'
 	}
 ];
 
@@ -76,11 +85,20 @@ const ERROR_COPY: Record<string, string> = {
 	manager_cycle: 'These people report to each other.',
 	manager_not_eligible: 'This person cannot be their manager.',
 	manager_row_invalid: "Their manager's row needs a fix first.",
-	staff_email: 'This address belongs to LeadKart staff.'
+	staff_email: 'This address belongs to LeadKart staff.',
+	mobile_taken: 'Another member of your team already has this mobile.',
+	// a warning, not a failure: the member is created without the mobile
+	mobile_invalid: 'Mobile is not an Indian mobile number: the member is added without it.'
 };
 
 /** An address as Go compares them: trimmed, lower case. */
 const emailKey = (email: string | undefined): string => (email ?? '').trim().toLowerCase();
+
+/** A mobile as Go stores it (E.164), or '' when the cell is no Indian mobile (Go warns on it and keeps nobody's). */
+const mobileKey = (mobile: string | undefined): string => {
+	const tidy = tidyPhone((mobile ?? '').trim());
+	return INDIAN_MOBILE.test(tidy) ? tidy : '';
+};
 
 /** The roles a cell names, each once trimmed (`MR, Area Manager`). */
 const rolesIn = (text: string | undefined): string[] =>
@@ -242,12 +260,15 @@ export function teamImportKind(): ImportKind<TeamRow> {
 			const roleIds = rolesIn(values.role_ids).flatMap((role) => match('roles', role) ?? []);
 			const manager = (values.manager_email ?? '').trim();
 			const managerEmail = manager ? (match('manager', manager) ?? manager) : '';
+			// as written: Go reads a mobile as people write it, and warns on one that is none
+			const mobile = (values.mobile ?? '').trim();
 			return {
 				first_name: (values.first_name ?? '').trim(),
 				last_name: (values.last_name ?? '').trim(),
 				email: (values.email ?? '').trim(),
 				role_ids: roleIds,
-				...(managerEmail ? { manager_email: managerEmail } : {})
+				...(managerEmail ? { manager_email: managerEmail } : {}),
+				...(mobile ? { mobile } : {})
 			};
 		},
 
@@ -276,12 +297,17 @@ export function teamImportKind(): ImportKind<TeamRow> {
 
 		localChecks(rows) {
 			const seen = new Set<string>();
+			// Go finds a repeated mobile within one request only: the file's whole is checked here, as the email is
+			const mobiles = new Set<string>();
 			const found = new Map<number, Record<string, string[]>>();
 			for (const row of rows) {
 				const errors: Record<string, string[]> = {};
 				const key = emailKey(row.values.email);
 				if (key && seen.has(key)) errors.email = ['duplicate_in_import'];
 				if (key) seen.add(key);
+				const mobile = mobileKey(row.values.mobile);
+				if (mobile && mobiles.has(mobile)) errors.mobile = ['duplicate_in_import'];
+				if (mobile) mobiles.add(mobile);
 				// a role named that matched none of the company's: never sent as text (Go's role_ids are ids)
 				if (row.row.role_ids.length < rolesIn(row.values.role_ids).length)
 					errors.role_ids = ['unknown_role'];

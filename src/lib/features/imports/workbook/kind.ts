@@ -133,7 +133,7 @@ const fieldOf = (column: SheetColumn): ImportField => ({
 	label: column.header,
 	required: column.required === true,
 	aliases: [column.header, ...(column.aliases ?? [])],
-	editor: column.format === 'email' ? 'email' : 'text'
+	editor: column.format === 'email' || column.format === 'phone' ? column.format : 'text'
 });
 
 /** A column's fixed list, matched value by value (a label the file spells pre-matches); unmatched is sent as written. */

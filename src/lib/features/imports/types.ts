@@ -49,7 +49,8 @@ export interface ImportField {
 	label: string;
 	required: boolean;
 	aliases: readonly string[];
-	editor: 'text' | 'email' | 'tags';
+	/** How a cell is edited in Review: text, or with a keyboard and tidy-up of its own (`email`, `phone`), or as tags. */
+	editor: 'text' | 'email' | 'phone' | 'tags';
 }
 
 /**

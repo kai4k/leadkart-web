@@ -24,6 +24,16 @@ describe('createUserRequestSchema', () => {
 		expect(createUserRequestSchema.parse(ok)).toEqual(ok);
 		expect(() => createUserRequestSchema.parse({ ...ok, sneaky: 'no' })).toThrow();
 	});
+	it('a mobile is optional: blank, or an Indian mobile as Go stores it', () => {
+		const ok = { email: 'a@b.com', password: 'CorrectHorse-1', first_name: 'A', last_name: 'B' };
+		expect(createUserRequestSchema.parse({ ...ok, mobile: '' }).mobile).toBe('');
+		expect(createUserRequestSchema.parse({ ...ok, mobile: '+919876500001' }).mobile).toBe(
+			'+919876500001'
+		);
+		const bad = createUserRequestSchema.safeParse({ ...ok, mobile: '+911234500001' });
+		expect(bad.success).toBe(false);
+		expect(bad.error?.issues[0]?.message).toBe('form.errors.mobileInvalid');
+	});
 	it('rejects invalid email', () => {
 		expect(() =>
 			createUserRequestSchema.parse({ email: 'no', password: 'x', first_name: 'A', last_name: 'B' })

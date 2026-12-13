@@ -64,6 +64,15 @@
 				maxlength={280}
 				error={fieldError('status_message')}
 			/>
+			<!-- lane OW: the member's own number is kept, but only one an admin sets assigns customers to them -->
+			<TextField
+				label="Mobile"
+				name="mobile"
+				format="phone"
+				value={String(value('mobile') ?? profile.mobile ?? '')}
+				hint="Your admin sets the number customers are assigned by."
+				error={fieldError('mobile')}
+			/>
 		</section>
 	{/snippet}
 </ActionForm>

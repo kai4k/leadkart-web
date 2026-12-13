@@ -5,6 +5,7 @@ import { readSpreadsheet } from '#lib/features/imports/read-file.ts';
 import { createImportDraft } from '#lib/features/imports/draft.svelte.ts';
 import {
 	doneSummary,
+	EDITOR_FORMAT,
 	notImportedCsv,
 	PAST_IMPORT_STATUS_LABELS,
 	PAST_IMPORT_STATUS_OPTIONS,
@@ -90,6 +91,43 @@ describe('reviewRows', () => {
 		// no check running (one failed): a row waiting is not checked, not "Checking"
 		expect(reviewRows(draft, false)[3]!.status).toBe('not_checked');
 		expect(reviewRows(draft, false)[1]!.fieldErrors).toEqual({ name: 'Name is not valid.' });
+	});
+});
+
+describe('EDITOR_FORMAT', () => {
+	it('an email or a phone cell is typed with its own keyboard and tidy-up; text and tags with none', () => {
+		expect(EDITOR_FORMAT).toEqual({
+			text: undefined,
+			email: 'email',
+			phone: 'phone',
+			tags: undefined
+		});
+	});
+});
+
+describe('reviewRows: a strict kind’s warnings', () => {
+	// the team import's `mobile_invalid` (lane OW): the row is taken, the value is not; a warning without words is not shown
+	it('a warning the kind has words for is a note of the row; one it has none for says nothing', async () => {
+		const { kind } = fakeKind({
+			valueSets: [],
+			errorCopy: {
+				mobile_invalid: 'Mobile is not an Indian mobile number: the member is added without it.'
+			}
+		});
+		vi.mocked(readSpreadsheet).mockResolvedValueOnce(tableOf(['Asha', 'Ravi']));
+		const draft = createImportDraft(kind);
+		await draft.load(new File(['x'], 'team.xlsx'));
+		draft.setVerdicts(
+			new Map([
+				[0, { state: 'ready', warnings: ['mobile_invalid'] }],
+				[1, { state: 'created', id: crypto.randomUUID(), warnings: ['person_existed'] }]
+			])
+		);
+		const [asha, ravi] = reviewRows(draft);
+		expect(asha!.notes).toEqual([
+			'Mobile is not an Indian mobile number: the member is added without it.'
+		]);
+		expect(ravi!.notes).toEqual([]);
 	});
 });
 

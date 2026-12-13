@@ -24,6 +24,7 @@
 	import { createGstCheck } from '../gst-check.svelte.ts';
 	import {
 		draftGstValues,
+		EDITOR_FORMAT,
 		inReviewFilter,
 		ofText,
 		REVIEW_STATUS_LABELS,
@@ -115,7 +116,7 @@
 					/>
 				{:else}
 					<TextField
-						type={field.editor === 'email' ? 'email' : 'text'}
+						format={EDITOR_FORMAT[field.editor]}
 						label={field.label}
 						bind:value={() => value, set}
 					/>

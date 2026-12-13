@@ -210,7 +210,8 @@ export class ApiError extends Error {
 						holdersOf(body),
 						existingLeadOf(body),
 						code === 'credit_hold' ? creditHoldOf(body) : undefined,
-						twinRowOf(body)
+						twinRowOf(body),
+						flattenFieldErrors(body?.errors)
 					);
 				}
 				break;
@@ -516,6 +517,8 @@ export class ConflictError extends ApiError {
 	readonly creditHold: CreditHold | undefined;
 	/** 409 `inbox_row_duplicate`: the open Import inbox row the edit would repeat (to open it); else undefined. */
 	readonly twinRowId: string | undefined;
+	/** The field a conflict is on, as Go names it (`errors{mobile: [mobile_taken]}`): its first code per field. */
+	readonly fields: Record<string, string>;
 
 	constructor(
 		copy?: string,
@@ -524,7 +527,8 @@ export class ConflictError extends ApiError {
 		holders?: { count?: number; names?: readonly string[] },
 		existingLeadId?: string,
 		creditHold?: CreditHold,
-		twinRowId?: string
+		twinRowId?: string,
+		fields: Record<string, string> = {}
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -534,8 +538,20 @@ export class ConflictError extends ApiError {
 		this.existingLeadId = existingLeadId;
 		this.creditHold = creditHold;
 		this.twinRowId = twinRowId;
+		this.fields = fields;
 		this.message = copy ?? CONFLICT_COPY;
 	}
+}
+
+/**
+ * Whether a refusal names fields, each with its first code: a validation error (400 / 422), or a conflict Go puts on
+ * a field (409 `mobile_taken` on `mobile`). One that names none, or no refusal of the API, is said by the banner.
+ */
+export function refusesFields(err: unknown): err is ValidationError | ConflictError {
+	return (
+		(err instanceof ValidationError || err instanceof ConflictError) &&
+		Object.keys(err.fields).length > 0
+	);
 }
 
 /** The inbox row an `inbox_row_duplicate` body names, when it is a real id; anything else is dropped. */

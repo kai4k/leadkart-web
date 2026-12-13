@@ -32,6 +32,7 @@ import type {
 	CreateUserRequest,
 	MarkUserLeftRequest,
 	ActivateUsersRequest,
+	MemberProfile,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -470,6 +471,26 @@ export function assignManagerMutation() {
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories(), usersKeys.leaverReports()],
 		successToast: 'Manager assigned',
+		inlineErrors: true
+	});
+}
+
+/**
+ * An admin sets a member's mobile (lane OW): Go replaces the profile whole, so the member's designation, department and
+ * status message go as read. Blank clears the number. The dialog says a refusal itself (`mobile_taken` on the field).
+ */
+export function setMemberMobileMutation() {
+	return createResourceMutation({
+		fn: ({ member, mobile }: { member: MemberProfile; mobile: string }) =>
+			api.updateMemberProfile(member.membership_id, {
+				designation: member.designation,
+				department: member.department,
+				status_message: member.status_message,
+				mobile
+			}),
+		writes: ({ member }, answer) => [[usersKeys.detail(member.membership_id), answer]],
+		invalidate: () => [usersKeys.list()],
+		successToast: 'Mobile saved',
 		inlineErrors: true
 	});
 }

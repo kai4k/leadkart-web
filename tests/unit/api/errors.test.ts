@@ -14,7 +14,8 @@ import {
 	parseRetryAfter,
 	describeError,
 	describeReasonError,
-	ImportRefusedError
+	ImportRefusedError,
+	refusesFields
 } from '#lib/api/errors.ts';
 import { SCOPE_EXPIRED_MESSAGE } from '#lib/api/scope-header.ts';
 import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
@@ -160,6 +161,21 @@ describe('ApiError.fromResponse — status mapping', () => {
 			existing_lead_id: '../x'
 		});
 		expect((bogus as ConflictError).existingLeadId).toBeUndefined();
+	});
+
+	// lane OW: Go names the field a conflict is on (`errors{mobile: [mobile_taken]}`), for the form to mark it
+	it('a 409 that names a field carries it as typed field errors; one that names none has none', () => {
+		const err = ApiError.fromResponse(res(409), {
+			error: 'mobile_taken',
+			errors: { mobile: ['mobile_taken'] }
+		});
+		expect(err).toBeInstanceOf(ConflictError);
+		expect((err as ConflictError).fields).toEqual({ mobile: 'mobile_taken' });
+		expect(refusesFields(err)).toBe(true);
+		expect(refusesFields(ApiError.fromResponse(res(409), { error: 'slug_taken' }))).toBe(false);
+		expect(refusesFields(new ValidationError({ email: 'invalid_email' }, 422))).toBe(true);
+		expect(refusesFields(new ValidationError({}, 422))).toBe(false);
+		expect(refusesFields(new Error('x'))).toBe(false);
 	});
 
 	it('any other 409 has no holders', () => {

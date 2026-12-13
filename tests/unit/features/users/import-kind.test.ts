@@ -30,7 +30,7 @@ const MR = '22222222-2222-4222-8222-222222222222';
 const IMPORT = '33333333-3333-4333-8333-333333333333';
 
 const kind = teamImportKind();
-type Person = { email: string; manager?: string; first?: string; last?: string };
+type Person = { email: string; manager?: string; first?: string; last?: string; mobile?: string };
 
 /** The file's rows, in file order: each person by email, reporting to `manager` (an email). */
 function rowsOf(people: readonly Person[]): DraftRow<BulkImportUserRow>[] {
@@ -41,7 +41,8 @@ function rowsOf(people: readonly Person[]): DraftRow<BulkImportUserRow>[] {
 			['last_name', p.last ?? 'Rao'],
 			['email', p.email],
 			['role_ids', 'MR'],
-			['manager_email', p.manager ?? '']
+			['manager_email', p.manager ?? ''],
+			['mobile', p.mobile ?? '']
 		]);
 		return {
 			index,
@@ -66,12 +67,15 @@ describe('teamImportKind', () => {
 			'last_name',
 			'email',
 			'role_ids',
-			'manager_email'
+			'manager_email',
+			'mobile'
 		]);
 		expect(kind.recognise(headers)).toEqual(columns);
 		expect(kind.recognise(headers.map((x) => x.toUpperCase()))).toEqual(columns);
 		expect(kind.recognise(['Email', ...headers.slice(1)])).toBeNull();
 		expect(kind.recognise(headers.slice(0, 4))).toBeNull();
+		// a file of the template before the Mobile column is matched by its headers instead
+		expect(kind.recognise(headers.slice(0, 5))).toBeNull();
 		expect(kind.template.file).toBe('/import-templates/team.xlsx');
 	});
 
@@ -111,6 +115,24 @@ describe('teamImportKind', () => {
 		const manager = kind.valueSets.find((set) => set.key === 'manager');
 		expect(manager?.skip?.('boss@sunrisepharma.in')).toBe(true);
 		expect(manager?.skip?.('Arjun Patel')).toBe(false);
+	});
+
+	it('a mobile is optional, found by its usual headers, typed on a phone keypad, and sent as written when there', () => {
+		const mobile = kind.fields.find((field) => field.key === 'mobile');
+		expect(mobile).toEqual({
+			key: 'mobile',
+			label: 'Mobile',
+			required: false,
+			aliases: ['phone', 'mobile number', 'contact number', 'whatsapp'],
+			editor: 'phone'
+		});
+		const match = matchOf({ roles: { mr: MR } });
+		expect(
+			kind.toRow({ email: 'a@b.in', role_ids: 'MR', mobile: ' 98765 00001 ' }, match).mobile
+		).toBe('98765 00001');
+		expect(kind.toRow({ email: 'a@b.in', role_ids: 'MR', mobile: ' ' }, match)).not.toHaveProperty(
+			'mobile'
+		);
 	});
 
 	it('the roles are the company’s, by name; the list is the roles query (its loading and failure states)', () => {
@@ -240,6 +262,22 @@ describe('teamImportKind', () => {
 		expect(found.get(1)).toEqual({ email: ['duplicate_in_import'] });
 	});
 
+	it('flags a mobile an earlier row has, however it is written; one that is no mobile is left to Go', () => {
+		const rows = rowsOf([
+			{ email: 'a@x.in', mobile: '9876500001' },
+			{ email: 'b@x.in', mobile: '+91 98765-00001' },
+			{ email: 'c@x.in', mobile: '09876500001' },
+			{ email: 'd@x.in', mobile: '12345' },
+			{ email: 'e@x.in', mobile: '12345' },
+			{ email: 'f@x.in', mobile: '' },
+			{ email: 'g@x.in', mobile: '' },
+			{ email: 'h@x.in', mobile: '9876500002' }
+		]);
+		const found = kind.localChecks(rows);
+		expect([...found.keys()]).toEqual([1, 2]);
+		expect(found.get(1)).toEqual({ mobile: ['duplicate_in_import'] });
+	});
+
 	it('flags a role the company does not have locally: the row is never sent with it', () => {
 		const rows = rowsOf([
 			{ email: 'meera@x.in' },
@@ -270,6 +308,13 @@ describe('teamImportKind', () => {
 			'Already in your team. Reactivate them from the Team page.'
 		);
 		expect(kind.errorCopy.manager_row_invalid).toBe("Their manager's row needs a fix first.");
+		// lane OW: a mobile another member holds stops the row; one that is no mobile is a warning (the member lands without it)
+		expect(kind.errorCopy.mobile_taken).toBe(
+			'Another member of your team already has this mobile.'
+		);
+		expect(kind.errorCopy.mobile_invalid).toBe(
+			'Mobile is not an Indian mobile number: the member is added without it.'
+		);
 	});
 
 	it('Done links to the Inactive members of the import, in the scope it ran in', () => {

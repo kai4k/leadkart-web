@@ -8,7 +8,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { formInRoot } from '../helpers/form-root.svelte.ts';
 import { quiet } from '../helpers/wait.ts';
-import { NetworkError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, NetworkError, ValidationError } from '#lib/api/errors.ts';
 
 const testSchema = z.object({
 	email: z.string().email('form.errors.emailInvalid'),
@@ -71,6 +71,25 @@ describe('Form.submit — error handling', () => {
 
 		// a code from the API is translated; Go's own words are never shown
 		expect(form.errors.email).toBe(en.form.invalidCharacters);
+		expect(form.bannerError).toBeNull();
+	});
+
+	it('maps the field a conflict names (409 mobile_taken) to that field', async () => {
+		const form = formInRoot(testSchema, { email: 'alice@example.com', name: 'Alice' }).form;
+		const conflict = new ConflictError(
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			undefined,
+			{
+				email: 'mobile_taken'
+			}
+		);
+		await form.submit(makeEvent(), vi.fn().mockRejectedValue(conflict));
+		expect(form.errors.email).toBe(en.form.errors.mobileTaken);
 		expect(form.bannerError).toBeNull();
 	});
 

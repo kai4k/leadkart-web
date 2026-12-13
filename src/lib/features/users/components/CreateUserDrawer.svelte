@@ -77,7 +77,8 @@
 		first_name: '',
 		last_name: '',
 		manager_id: '',
-		manager_reason: ''
+		manager_reason: '',
+		mobile: ''
 	})}
 	{onSubmit}
 	closeOnSuccess={false}
@@ -116,6 +117,15 @@
 			required
 			maxlength={100}
 			error={form.errors.last_name}
+		/>
+		<!-- lane OW: a mobile set here is the admin's, so customers imported for this number are assigned to the member -->
+		<TextField
+			label="Mobile (optional)"
+			name="mobile"
+			format="phone"
+			bind:value={() => form.values.mobile ?? '', (v) => (form.values.mobile = v)}
+			hint="Customers imported with this number are assigned to them."
+			error={form.errors.mobile}
 		/>
 		<PasswordField
 			label="Initial password"

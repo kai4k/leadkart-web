@@ -438,3 +438,59 @@ describe('Add user: the typed password does not outlive the request', () => {
 		expect(input.getAttribute('aria-invalid')).toBe('true');
 	});
 });
+
+// lane OW: a mobile set as the member is added is admin-set, so customers waiting for it go to the member
+describe('Add user: the optional mobile', () => {
+	const fill = (name: string, value: string) => {
+		const el = document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+		el.value = value;
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	const fillRequired = () => {
+		fill('email', 'new@example.com');
+		fill('first_name', 'Asha');
+		fill('last_name', 'Rao');
+		fill('password', 'Str0ng-Passw0rd!');
+	};
+	const submit = () => {
+		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+		flushSync();
+	};
+
+	it('is typed on the phone keypad and travels with the new member, tidied to +91', async () => {
+		gw.createUser.mockResolvedValue(null);
+		mountDrawer();
+		const mobile = document.querySelector<HTMLInputElement>('input[name="mobile"]')!;
+		expect(mobile.type).toBe('tel');
+		expect(mobile.required).toBe(false);
+		fillRequired();
+		fill('mobile', '98765 00001');
+		mobile.dispatchEvent(new FocusEvent('blur'));
+		flushSync();
+		submit();
+		await vi.waitFor(() => expect(gw.createUser).toHaveBeenCalledTimes(1));
+		expect(gw.createUser.mock.calls[0]![0]).toMatchObject({ mobile: '+919876500001' });
+	});
+
+	it('another member’s mobile (409 mobile_taken) is said on the field, keyed on the code', async () => {
+		gw.createUser.mockRejectedValue(
+			ApiError.fromResponse(new Response(null, { status: 409 }), {
+				error: 'mobile_taken',
+				message: 'GO TEXT',
+				errors: { mobile: ['mobile_taken'] }
+			})
+		);
+		mountDrawer();
+		fillRequired();
+		fill('mobile', '+919876500001');
+		submit();
+		await vi.waitFor(() => {
+			flushSync();
+			const mobile = document.querySelector<HTMLInputElement>('input[name="mobile"]')!;
+			expect(mobile.getAttribute('aria-invalid')).toBe('true');
+		});
+		expect(document.body.textContent).toContain(en.form.errors.mobileTaken);
+		expect(document.body.textContent).not.toContain('GO TEXT');
+	});
+});
