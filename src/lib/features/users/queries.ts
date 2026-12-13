@@ -27,7 +27,7 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
 import { handoverMoving } from './view-models-handover';
-import { settlingDetailOptions, settlingPollDelay } from '#lib/api/settling.ts';
+import { settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
 import type {
 	CreateUserRequest,
 	MarkUserLeftRequest,
@@ -251,20 +251,19 @@ function userDetailOptions(qc: QueryClient, id: string) {
 	};
 }
 
+const handoverRefetch = settlingRefetch<UserDto>((m) => handoverMoving(m?.handover?.status));
+
 /**
  * Single-membership detail — GET /v1/users/{membershipId}. A leaver's work moves from the outbox within seconds
  * (ADR 0077): while their hand-over runs it is asked again, less often each time, and never past a cap or once it
- * has settled or needs attention (`settlingPollDelay`).
+ * has settled or needs attention (`settlingRefetch`: the budget counts from when it last started running,
+ * so a retry is watched in full).
  */
 export function userDetailQuery(getId: () => string) {
 	const qc = useQueryClient();
 	return createQuery(() => ({
 		...userDetailOptions(qc, getId()),
-		refetchInterval: (query: { state: { data?: UserDto; dataUpdateCount: number } }) =>
-			settlingPollDelay(
-				handoverMoving(query.state.data?.handover?.status),
-				query.state.dataUpdateCount
-			)
+		refetchInterval: handoverRefetch
 	}));
 }
 

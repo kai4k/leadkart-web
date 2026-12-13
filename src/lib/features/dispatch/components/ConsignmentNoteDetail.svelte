@@ -180,9 +180,13 @@
 					tone={note.stalled ? 'warning' : 'info'}
 					data-testid="dispatch-progress"
 				>
-					{note.stalled
-						? 'Still working. Press Try again to send the dispatch again.'
-						: 'The stock leaves once the dispatch is confirmed.'}
+					{#if !note.stalled}
+						The stock leaves once the dispatch is confirmed.
+					{:else if mayManage && retry}
+						Still working. Press Try again to send the dispatch again.
+					{:else}
+						Still working. This is taking longer than usual.
+					{/if}
 				</Alert>
 			{/if}
 
@@ -234,7 +238,7 @@
 	description="Enter the carrier's docket number. The order's stock leaves the warehouse once the dispatch is confirmed."
 	submitLabel="Mark dispatched"
 	schema={markDispatchedSchema}
-	initial={() => ({ docket_number: '' })}
+	initial={() => ({ docket_number: query.data?.docket_number ?? '' })}
 	onSubmit={async (values) => {
 		await dispatched.mutateAsync({ id, docket: values.docket_number });
 	}}

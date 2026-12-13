@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { CATALOG_LOOKUPS, EMPTY_STOCK_PAGE, STOCK_READ } from './helpers/stock-fixtures';
 import { settleForScan } from './helpers/settle';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { fakeConsignmentNote, type Overrides } from '../support/fake/playwright';
@@ -141,6 +142,11 @@ test.describe('Dispatch', () => {
 		await page.getByLabel('Docket number').fill('DKT-1');
 		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
 		await expect(page.getByText(/is being dispatched/i)).toBeVisible();
+		// the refusal moved nothing: the note is still pending
+		await page.keyboard.press('Escape');
+		await expect(
+			page.getByTestId('consignment-note-detail').getByText('Pending').first()
+		).toBeVisible();
 	});
 
 	test('a dispatched note offers Delivered as its one main step, In transit beside it', async ({
@@ -186,8 +192,7 @@ test.describe('Dispatch', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 		const settled = note({
 			status: 'dispatched',
-			docket_number: 'DKT-48213',
-			dispatched_at: '2026-11-26T08:00:00Z'
+			docket_number: 'DKT-48213'
 		});
 		await registerMocks([
 			{ method: 'GET', path: LIST, status: 200, body: { items: [note()], has_more: false } },
@@ -238,6 +243,8 @@ test.describe('Dispatch', () => {
 		await expect(detail.getByText('Dispatch failed').first()).toBeVisible();
 		await expect(page.getByTestId('dispatch-failure')).toContainText(/past its expiry date/i);
 		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
+		// the stored docket is the likely answer: it starts in the field
+		await expect(page.getByLabel('Docket number')).toHaveValue('DKT-1');
 		await page.getByLabel('Docket number').fill('DKT-2');
 		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
 		await expect(detail.getByText('Dispatching').first()).toBeVisible();
@@ -252,8 +259,7 @@ test.describe('Dispatch', () => {
 			note({
 				status: 'dispatching',
 				docket_number: 'DKT-1',
-				stalled: true,
-				dispatch_requested_at: '2026-11-26T07:00:00Z'
+				stalled: true
 			})
 		);
 		await registerMocks([
@@ -272,6 +278,78 @@ test.describe('Dispatch', () => {
 		// the same press: the docket the note holds, no dialog
 		expect(JSON.parse(sent!.body)).toEqual({ docket_number: 'DKT-1' });
 		await expect(page.getByTestId('dispatch-progress')).not.toContainText(/Still working/);
+	});
+
+	test('a reader who may not manage is not told to press Try again', async ({ page }) => {
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['dispatch.consignment_notes.read']
+		});
+		await serve(note({ status: 'dispatching', docket_number: 'DKT-1', stalled: true }));
+		await page.goto(`/dispatch/all/${NOTE_ID}`);
+		await expect(page.getByTestId('dispatch-progress')).toContainText(/Still working/);
+		await expect(page.getByTestId('dispatch-progress')).not.toContainText(/Try again/);
+		await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+	});
+
+	test('the stock lists are re-read only after the settle, not on the press', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: [...MANAGE, ...STOCK_READ] });
+		const stockReads = async () =>
+			(await listMockCalls()).filter((c) => c.path === '/api/v1/inventory/products').length;
+		const dock = (href: string) =>
+			page.getByRole('navigation', { name: 'Apps' }).locator(`a[href^="${href}"]`);
+		await registerMocks([
+			...CATALOG_LOOKUPS,
+			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE },
+			{ method: 'GET', path: LIST, status: 200, body: { items: [note()], has_more: false } },
+			// pending on the first read, still dispatching on every read after it
+			{
+				method: 'GET',
+				path: `${LIST}/${NOTE_ID}`,
+				status: 200,
+				body: note({ status: 'dispatching', docket_number: 'DKT-1' })
+			},
+			{ method: 'GET', path: `${LIST}/${NOTE_ID}`, status: 200, body: note(), times: 1 },
+			{
+				method: 'POST',
+				path: `${LIST}/${NOTE_ID}/dispatch`,
+				status: 200,
+				body: note({ status: 'dispatching', docket_number: 'DKT-1' })
+			}
+		]);
+		// Stock is read once and kept (30 s); then the note is dispatched from the Dispatch app
+		await page.goto('/inventory/medicines');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect.poll(stockReads).toBeGreaterThan(0);
+		const before = await stockReads();
+		await dock('/dispatch').click();
+		await page.getByTestId('consignment-notes-list').getByRole('link').first().click();
+		await footer(page).getByRole('button', { name: 'Mark dispatched' }).click();
+		await page.getByLabel('Docket number').fill('DKT-1');
+		await page.getByRole('button', { name: 'Mark dispatched' }).last().click();
+		const detail = page.getByTestId('consignment-note-detail');
+		await expect(detail.getByText('Dispatching').first()).toBeVisible();
+
+		// the press moved no stock: Stock opens from its cache, with no new read
+		await dock('/inventory').click();
+		await expect(page.getByRole('heading', { level: 1, name: 'Stock' })).toBeVisible();
+		await page.waitForTimeout(500);
+		expect(await stockReads()).toBe(before);
+
+		// the note settles while it is open; only then are the stock lists stale
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${LIST}/${NOTE_ID}`,
+				status: 200,
+				body: note({ status: 'dispatched', docket_number: 'DKT-1' })
+			}
+		]);
+		await dock('/dispatch').click();
+		await page.getByTestId('consignment-notes-list').getByRole('link').first().click();
+		await expect(detail.getByText('Dispatched').first()).toBeVisible({ timeout: 15_000 });
+		await dock('/inventory').click();
+		await expect.poll(stockReads).toBeGreaterThan(before);
 	});
 
 	test('without the manage permission the steps are not offered', async ({ page }) => {

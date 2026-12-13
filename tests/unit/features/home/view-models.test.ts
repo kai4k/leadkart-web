@@ -208,6 +208,19 @@ describe('stoneCounts', () => {
 			{ id: 'sent', count: 46 }
 		]);
 	});
+	it('counts an order being dispatched with the invoiced ones, so the stones add up to the total', () => {
+		const byState = [
+			{ state: 'confirmed', count: 4 },
+			{ state: 'invoiced', count: 3 },
+			{ state: 'dispatching', count: 2 },
+			{ state: 'dispatched', count: 5 }
+		];
+		const stones = stoneCounts(byState);
+		expect(stones.find((s) => s.id === 'send')?.count).toBe(5);
+		expect(stones.reduce((sum, s) => sum + s.count, 0)).toBe(
+			byState.reduce((sum, s) => sum + s.count, 0)
+		);
+	});
 	it('adds the states of one stone and ignores a state it does not know', () => {
 		expect(
 			stoneCounts([

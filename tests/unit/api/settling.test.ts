@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 import { QueryClient } from '@tanstack/svelte-query';
-import { settlingDetailOptions, settlingPollDelay } from '#lib/api/settling.ts';
+import { settlingDetailOptions, settlingPollDelay, settlingRefetch } from '#lib/api/settling.ts';
 
 describe('settlingPollDelay', () => {
 	it('is 2 s, then half as long again each read, at most 30 s', () => {
@@ -72,5 +72,77 @@ describe('settlingDetailOptions', () => {
 		qc.setQueryData(key, { status: 'moving' });
 		await run();
 		expect(onSettle).not.toHaveBeenCalled();
+	});
+});
+
+describe('settlingRefetch: the read budget counts from when the thing last started moving', () => {
+	const key = ['thing', 'detail', '2'] as const;
+	type Thing = { status: string };
+	const moving = (t: Thing | undefined) => t?.status === 'moving';
+
+	function setup() {
+		const qc = new QueryClient();
+		const next = { value: { status: 'moving' } as Thing };
+		const options = settlingDetailOptions<Thing>({
+			qc,
+			queryKey: key,
+			read: () => Promise.resolve(next.value),
+			statusOf: (t) => t.status,
+			onSettle: () => {}
+		});
+		const refetch = settlingRefetch<Thing>(moving);
+		// the first write creates the entry, as a first fetch would
+		qc.setQueryData(key, { status: 'moving' });
+		const query = () => qc.getQueryCache().find({ queryKey: key })!;
+		/** One poll read: the queryFn runs, and its answer lands in the cache (what a fetch does). */
+		const read = async (value: Thing = { status: 'moving' }) => {
+			next.value = value;
+			qc.setQueryData(key, await options.queryFn({ signal: new AbortController().signal }));
+		};
+		/** A write from outside a read (the answer of a send). */
+		const write = (value: Thing = { status: 'moving' }) => qc.setQueryData(key, value);
+		return { qc, read, write, delay: () => refetch(query() as never) };
+	}
+
+	it('backs off by the reads it made while the thing moves, and stops after 20', async () => {
+		const { read, delay } = setup();
+		await read();
+		expect(delay()).toBe(2000);
+		await read();
+		expect(delay()).toBe(3000);
+		await read();
+		expect(delay()).toBe(4500);
+		for (let i = 3; i < 20; i++) await read();
+		expect(delay()).toBe(false);
+	});
+
+	it('a write is not a read: it gives the budget back, so a re-send after a long wait is watched in full', async () => {
+		const { read, write, delay } = setup();
+		for (let i = 0; i < 16; i++) await read();
+		expect(delay()).toBe(settlingPollDelay(true, 16));
+		write();
+		expect(delay()).toBe(2000);
+		await read();
+		expect(delay()).toBe(2000);
+		for (let i = 1; i < 19; i++) await read();
+		expect(delay()).toBe(30_000);
+		await read();
+		expect(delay()).toBe(false);
+	});
+
+	it('starts afresh when the thing starts moving again', async () => {
+		const { read, delay } = setup();
+		for (let i = 0; i < 20; i++) await read();
+		expect(delay()).toBe(false);
+		await read({ status: 'failed' });
+		expect(delay()).toBe(false);
+		await read({ status: 'moving' });
+		expect(delay()).toBe(2000);
+	});
+
+	it('is false while the thing is not moving', async () => {
+		const { read, delay } = setup();
+		await read({ status: 'done' });
+		expect(delay()).toBe(false);
 	});
 });

@@ -1,7 +1,7 @@
 /**
  * Dispatch (consignment notes) as Go sends them: the generated contract, unchanged. A note is the shipping slot of
- * one packed order; it moves `pending` -> `dispatching` -> `dispatched` -> `in_transit` -> `delivered`, or ends `failed`; a dispatch that
- * Go's saga refused is `dispatch_failed` and may be pressed again (X4E-4).
+ * one packed order; it moves `pending` -> `dispatching` -> `dispatched` -> `in_transit` -> `delivered`, or ends `failed`;
+ * a dispatch that Go's saga refused is `dispatch_failed` and may be pressed again (X4E-4).
  */
 import type { z } from 'zod';
 import { requiredText } from '#lib/api/request-schema.ts';

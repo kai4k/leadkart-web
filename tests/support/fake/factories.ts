@@ -433,10 +433,39 @@ const docket: Refine<Rec> = (v, c) => {
 	if (v.status === 'pending') drop(v, c, 'docket_number');
 };
 
+/**
+ * Go's dispatch saga on a note (X4E-4): a note being dispatched has been asked for (`dispatch_requested_at`), one whose
+ * dispatch was refused carries the request and why (`dispatch_failure`, one of the five codes), and no other note
+ * carries either.
+ */
+const DISPATCH_FAILURES = [
+	'order_not_invoiced',
+	'order_not_dispatchable',
+	'order_stock_not_held',
+	'order_stock_mismatch',
+	'order_stock_expired'
+] as const;
+const dispatchSaga: Refine<Rec> = (v, c) => {
+	const asked = v.status === 'dispatching' || v.status === 'dispatch_failed';
+	if (!asked) {
+		drop(v, c, 'dispatch_requested_at');
+		drop(v, c, 'dispatch_failure');
+		return;
+	}
+	set(v, c, 'dispatch_requested_at', new Date(FAKE_NOW - 3 * HOUR).toISOString());
+	if (v.status === 'dispatch_failed')
+		set(v, c, 'dispatch_failure', {
+			code: c.f.helpers.arrayElement(DISPATCH_FAILURES),
+			failed_at: later(v.dispatch_requested_at, 1)
+		});
+	else drop(v, c, 'dispatch_failure');
+};
+
 export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
 	include: ['docket_number', 'expected_delivery_at'],
 	refine: both(
 		docket,
+		dispatchSaga,
 		lifecycle({
 			state: 'status',
 			path: ['pending', 'dispatched', 'in_transit', 'delivered'],

@@ -76,6 +76,7 @@
 	import PaymentDialog from './PaymentDialog.svelte';
 
 	let { id }: { id: string } = $props();
+	const cancelBlockedId = $props.id();
 
 	const detail = orderQuery(() => id);
 	const canManage = $derived(session.canAny(...ACTION.orderManage));
@@ -402,9 +403,11 @@
 			{#if canManage && more.cancel}
 				{#if more.cancelBlocked}
 					<span class="flex min-w-0 items-center gap-2">
-						<Button variant="ghost" disabled aria-describedby="cancel-blocked">Cancel order</Button>
+						<Button variant="ghost" disabled aria-describedby={cancelBlockedId}>
+							Cancel order
+						</Button>
 						<span
-							id="cancel-blocked"
+							id={cancelBlockedId}
 							class="caption text-muted-foreground"
 							data-testid="cancel-blocked"
 						>

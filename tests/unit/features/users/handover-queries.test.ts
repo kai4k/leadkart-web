@@ -159,21 +159,43 @@ describe('reportingHistoryList', () => {
 });
 
 describe('userDetailQuery', () => {
-	const poll = (o: Opts, status: string | undefined, count: number) =>
-		o.refetchInterval!({
-			state: { data: status ? { handover: { status } } : undefined, dataUpdateCount: count }
-		} as never);
+	/** One poll read of the member: the queryFn runs and its answer lands in the cache, as a fetch does. */
+	const read = async (o: Opts, status: string) => {
+		const member = fakeMember({
+			handover: fakeUserHandover({ status: status as never, work: [] })
+		});
+		gw.getUser.mockResolvedValueOnce(member);
+		h.qc.setQueryData(usersKeys.detail('m1'), await o.queryFn({ signal } as never));
+	};
+	const poll = (o: Opts) =>
+		o.refetchInterval!(h.qc.getQueryCache().find({ queryKey: usersKeys.detail('m1') }) as never);
 
-	it('asks again, less often each time, only while the hand-over runs', () => {
+	it('asks again, less often each time, only while the hand-over runs', async () => {
 		userDetailQuery(() => 'm1');
 		const o = last();
 		expect(o.queryKey).toEqual(usersKeys.detail('m1'));
-		expect(poll(o, 'running', 1)).toBe(2000);
-		expect(poll(o, 'running', 3)).toBe(4500);
-		expect(poll(o, 'running', 20)).toBe(false);
-		expect(poll(o, 'needs_attention', 1)).toBe(false);
-		expect(poll(o, 'done', 1)).toBe(false);
-		expect(poll(o, undefined, 0)).toBe(false);
+		await read(o, 'running');
+		expect(poll(o)).toBe(2000);
+		await read(o, 'running');
+		await read(o, 'running');
+		expect(poll(o)).toBe(4500);
+		await read(o, 'needs_attention');
+		expect(poll(o)).toBe(false);
+		await read(o, 'done');
+		expect(poll(o)).toBe(false);
+	});
+
+	it('sending a stuck hand-over again gives the poll its full budget back', async () => {
+		userDetailQuery(() => 'm1');
+		const o = last();
+		for (let i = 0; i < 20; i++) await read(o, 'running');
+		expect(poll(o)).toBe(false);
+		// the answer of the retry is written into the detail: not a read, and the hand-over runs again
+		h.qc.setQueryData(
+			usersKeys.detail('m1'),
+			fakeMember({ handover: fakeUserHandover({ status: 'running', work: [] }) })
+		);
+		expect(poll(o)).toBe(2000);
 	});
 
 	it('is off without a member', () => {

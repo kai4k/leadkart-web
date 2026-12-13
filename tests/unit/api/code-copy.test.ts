@@ -82,6 +82,8 @@ describe('the code table', () => {
 		expect(codeCopy('tenant_scope_reason_required')).toBe(
 			'Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.'
 		);
+		// the press names another docket, or a person's edge is used on a note being dispatched: no advice that fits one only
+		expect(codeCopy('dispatch_in_progress')).not.toMatch(/press|again/i);
 		// ADR 0079: a person may be Active in several companies, so these two refusals are gone
 		expect(goCodeKey('email_has_active_membership')).toBeUndefined();
 		expect(goCodeKey('person_active_elsewhere')).toBeUndefined();

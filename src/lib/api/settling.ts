@@ -3,6 +3,11 @@
  * dispatched, a goods receipt waiting on stock (design X4E §10). While the thing is still moving its detail is read
  * again, less often each time; when a read finds another status the lists (and whatever the change moved) are marked
  * stale. No fetch here: the caller's `read` is its gateway call.
+ *
+ * The read budget (20) counts from when the thing last started moving: the status changed into moving, or a write
+ * from outside the poll (the answer of a send or a Try again) put a fresh copy in the cache. It never counts the
+ * writes themselves and never the entry's earlier life, so a page left open for an hour still watches a re-send in
+ * full.
  */
 import type { QueryClient, QueryKey } from '@tanstack/svelte-query';
 
@@ -20,8 +25,33 @@ export function settlingPollDelay(moving: boolean, reads: number): number | fals
 }
 
 /**
+ * One query entry's poll book. The entry is the per-request cache's own object, so the book lives and dies with it
+ * (a WeakMap, never shared between requests).
+ */
+interface Book {
+	/** Reads made since the thing last started moving. */
+	reads: number;
+	/** Reads ever made by the queryFn, and as many as the last `refetchInterval` call had seen. */
+	made: number;
+	seenMade: number;
+	/** `dataUpdateCount` at the last `refetchInterval` call. */
+	updates: number;
+	moving: boolean;
+}
+const books = new WeakMap<object, Book>();
+const bookOf = (query: object, updates: number): Book => {
+	let book = books.get(query);
+	if (!book) {
+		book = { reads: 0, made: 0, seenMade: 0, updates, moving: false };
+		books.set(query, book);
+	}
+	return book;
+};
+
+/**
  * A detail read that notices the status change: the `queryFn` compares the cached status with the fresh one and calls
- * `onSettle(qc, fresh)` when they differ. The first read (nothing cached) never settles.
+ * `onSettle(qc, fresh)` when they differ. The first read (nothing cached) never settles. Each read is counted for
+ * `settlingRefetch`.
  */
 export function settlingDetailOptions<T>({
 	qc,
@@ -42,8 +72,32 @@ export function settlingDetailOptions<T>({
 			const cached = qc.getQueryData<T>(queryKey);
 			const before = cached === undefined ? undefined : statusOf(cached);
 			const fresh = await read(signal);
+			const query = qc.getQueryCache().build(qc, { queryKey });
+			bookOf(query, query.state.dataUpdateCount).made++;
 			if (before !== undefined && statusOf(fresh) !== before) onSettle(qc, fresh);
 			return fresh;
 		}
+	};
+}
+
+/**
+ * The `refetchInterval` of a settling detail: `settlingPollDelay` over the reads since the thing last started moving.
+ * A write that is not a read (the answer of a send or a Try again, put in the cache by `writes`) and the status
+ * changing into moving each start the count again.
+ */
+export function settlingRefetch<T>(isMoving: (value: T | undefined) => boolean) {
+	return (query: { state: { data?: T; dataUpdateCount: number } }): number | false => {
+		const { dataUpdateCount } = query.state;
+		const book = bookOf(query, dataUpdateCount);
+		const pending = book.made - book.seenMade;
+		const wrote = dataUpdateCount - book.updates > pending;
+		book.reads += pending;
+		book.seenMade = book.made;
+		book.updates = dataUpdateCount;
+		const moving = isMoving(query.state.data);
+		if (wrote) book.reads = 0;
+		else if (moving && !book.moving) book.reads = pending;
+		book.moving = moving;
+		return settlingPollDelay(moving, book.reads);
 	};
 }

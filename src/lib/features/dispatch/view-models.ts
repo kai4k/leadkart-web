@@ -1,8 +1,8 @@
 /**
  * Pure transforms for dispatch screens: no async, no DOM. The transition table mirrors Go's domain
  * (`consignmentnote/status.go`): the web only decides what to OFFER; Go answers 409 `invalid_status_transition`
- * for anything else, and the five dispatch refusals (`order_not_invoiced`, `order_stock_*`) arrive on a `dispatch_failed` note and
- * come with their own copy from the code table.
+ * for anything else. The five dispatch refusals (`order_not_invoiced`, `order_stock_*`) arrive on a `dispatch_failed`
+ * note and come with their own copy from the code table.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
@@ -75,7 +75,10 @@ export function consignmentStatus(status: ConsignmentStatus): {
 
 export type TransitionKind = 'dispatch' | 'in_transit' | 'delivered' | 'failed';
 
-/** What a note in `status` may do next (Go: pending|dispatch_failed -> dispatching (the saga settles it), dispatching -> nothing by hand, pending|dispatch_failed -> failed, dispatched -> in_transit|delivered|failed, in_transit -> delivered|failed). */
+/**
+ * What a note in `status` may do next (Go): pending and dispatch_failed -> dispatch (the saga settles it) or failed;
+ * dispatching -> nothing by hand; dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
+ */
 const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
 	pending: ['dispatch', 'failed'],
 	dispatching: [],
@@ -117,19 +120,18 @@ export function noteActions(status: ConsignmentStatus): NoteActions {
 	};
 }
 
+/** The five reasons Go's saga refuses a dispatch: the screen words each from the code table. */
+export type DispatchFailureCode = NonNullable<ConsignmentNote['dispatch_failure']>['code'];
+
 /**
- * Why Go's saga refused a dispatch (one of the five `order_*` codes: the screen words it from the code table), and when (`dispatch_failure`, present only on a `dispatch_failed` note).
+ * Why Go's saga refused a dispatch, and when (`dispatch_failure`, present only on a `dispatch_failed` note).
  * Null for any other note.
  */
 export function dispatchFailure(
 	note: Pick<ConsignmentNote, 'dispatch_failure'>
-): { code: string; at: string } | null {
+): { code: DispatchFailureCode; at: string } | null {
 	const failure = note.dispatch_failure;
-	if (!failure) return null;
-	return {
-		code: failure.code,
-		at: failure.failed_at
-	};
+	return failure ? { code: failure.code, at: failure.failed_at } : null;
 }
 
 /**

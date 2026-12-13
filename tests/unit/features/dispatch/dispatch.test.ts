@@ -200,6 +200,14 @@ describe('view-model', () => {
 });
 
 describe('the dispatch saga (X4E-4)', () => {
+	it('the fake note of each saga status carries what Go sends with it', () => {
+		expect(fakeConsignmentNote({ status: 'dispatching' }).dispatch_requested_at).toBeTruthy();
+		const failed = fakeConsignmentNote({ status: 'dispatch_failed' });
+		expect(failed.dispatch_failure?.code).toBeTruthy();
+		expect(failed.dispatched_at).toBeUndefined();
+		expect(fakeConsignmentNote({ status: 'dispatched' }).dispatch_failure).toBeUndefined();
+	});
+
 	const AT = '2026-12-13T09:30:00Z';
 
 	it.each([

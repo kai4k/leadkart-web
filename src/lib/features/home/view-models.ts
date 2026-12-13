@@ -10,7 +10,7 @@ const ORDER_STONES: ReadonlyArray<{ id: string; states: readonly string[] }> = [
 	{ id: 'quote', states: ['quotation_draft', 'quotation_approved'] },
 	{ id: 'pack', states: ['token_paid', 'confirmed'] },
 	{ id: 'invoice', states: ['packed'] },
-	{ id: 'send', states: ['invoiced'] },
+	{ id: 'send', states: ['invoiced', 'dispatching'] },
 	{ id: 'sent', states: ['dispatched', 'delivered', 'complete'] }
 ];
 

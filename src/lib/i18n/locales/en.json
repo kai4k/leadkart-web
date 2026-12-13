@@ -554,7 +554,7 @@
 			"order_stock_expired": "Some of the stock held for this order is past its expiry date, so it can't be sold or dispatched.",
 			"order_stock_not_held": "No stock is held for this order, so there is nothing to dispatch.",
 			"order_stock_mismatch": "The stock held for this order doesn't match the quantities ordered, so it can't be dispatched.",
-			"dispatch_in_progress": "This consignment is being dispatched. Wait for it to finish, or press Dispatch again with the same docket.",
+			"dispatch_in_progress": "This consignment is being dispatched. Wait for the dispatch to finish.",
 			"order_dispatch_in_progress": "This order is being dispatched, so it can't be cancelled until the dispatch finishes or fails.",
 			"not_pending": "This was already settled, so there is nothing to send again.",
 			"product_not_found": "A product on this quote is not in your catalogue.",

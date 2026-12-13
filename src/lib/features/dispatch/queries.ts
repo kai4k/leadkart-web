@@ -7,7 +7,7 @@
 import { createQuery, useQueryClient, type QueryClient } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
-import { settlingDetailOptions, settlingPollDelay } from '#lib/api/settling.ts';
+import { settlingDetailOptions, settlingRefetch } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
@@ -33,6 +33,8 @@ export function consignmentNotesList(
 	});
 }
 
+const noteRefetch = settlingRefetch<ConsignmentNote>((note) => note?.status === 'dispatching');
+
 /**
  * The note's detail. While Go's saga is dispatching it, the note is read again, less often each time (a note that
  * settles stops the poll); a read that finds another status re-reads the lists, its order and the stock.
@@ -50,8 +52,7 @@ export function consignmentNoteQuery(getId: () => string) {
 				onSettle: dispatchSettled
 			}),
 			enabled: Boolean(id),
-			refetchInterval: (query: { state: { data?: ConsignmentNote; dataUpdateCount: number } }) =>
-				settlingPollDelay(query.state.data?.status === 'dispatching', query.state.dataUpdateCount)
+			refetchInterval: noteRefetch
 		};
 	});
 }
