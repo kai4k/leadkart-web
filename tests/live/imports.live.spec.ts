@@ -471,7 +471,7 @@ test('live: customers then accounts', async () => {
 	});
 	const file = (kind: WorkbookKindKey) => `${liveName(`acct-${kind}`)}.xlsx`;
 
-	// the account names its customer by the same key (import_customer_accounts.go:179-197, Parents.Link at
+	// the account names its customer by the same key (import_customer_accounts.go:171-196, Parents.Link at
 	// triage.go:90-100): until the customer has landed the row waits for it ...
 	const waiting = await dryRun(caller!, 'customer_accounts', {
 		file: file('customer_accounts'),
@@ -481,7 +481,7 @@ test('live: customers then accounts', async () => {
 		state: 'to_fix',
 		reasons: [{ code: 'waiting_for', ref: { kind: 'customers', source_key: key } }]
 	});
-	// ... and a dry run lands it once it assumes the customer (import_customer_accounts.go:187-190), with no record yet
+	// ... and a dry run lands it once it assumes the customer (import_customer_accounts.go:184), with no record yet
 	const assumed = rowOf(
 		await dryRun(caller!, 'customer_accounts', {
 			file: file('customer_accounts'),
@@ -547,7 +547,7 @@ test('live: an opening payable lands in Purchase', async () => {
 		kind: 'Packing',
 		state: 'Punjab'
 	});
-	// a supplier's bill names the supplier by its source key (import_opening_payables.go:215-262); a bill needs its
+	// a supplier's bill names the supplier by its source key (import_opening_payables.go:202-239); a bill needs its
 	// number and date, and a due date it lacks is the bill date plus the supplier's terms (import_opening_payable_rows.go)
 	const bill = fake(BulkImportOpeningPayableRow, {
 		source_key: liveName('pay-bill'),
@@ -560,7 +560,7 @@ test('live: an opening payable lands in Purchase', async () => {
 	});
 	const file = (kind: WorkbookKindKey) => `${liveName(`pay-${kind}`)}.xlsx`;
 
-	// until the supplier has landed the bill waits for it (import_opening_payables.go:221-243: party_key, waiting_for)
+	// until the supplier has landed the bill waits for it (import_opening_payables.go:226-236: party_key, waiting_for)
 	const waiting = await dryRun(caller!, 'opening_payables', {
 		file: file('opening_payables'),
 		rows: [bill]
