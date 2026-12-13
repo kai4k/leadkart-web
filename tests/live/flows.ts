@@ -381,11 +381,12 @@ export async function reactivateMember(page: Page, email: string): Promise<strin
  */
 export async function scopeFingerprint(
 	page: Page,
-	listPage = '/operator/scope/members'
+	listPage = '/operator/scope/members',
+	apiPath = '/api/v1/users'
 ): Promise<string> {
 	const [request] = await Promise.all([
 		page.waitForRequest(
-			(r) => new URL(r.url()).pathname === '/api/v1/users' && !!r.headers()['x-lk-scope-context']
+			(r) => new URL(r.url()).pathname === apiPath && !!r.headers()['x-lk-scope-context']
 		),
 		page.goto(listPage)
 	]);

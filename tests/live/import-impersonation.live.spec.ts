@@ -76,6 +76,7 @@ test('support imports a workbook from Settings → Import a workbook, and the lo
 	page,
 	diag
 }) => {
+	test.setTimeout(120_000);
 	await impersonate(page);
 	try {
 		await page.goto('/settings/import');

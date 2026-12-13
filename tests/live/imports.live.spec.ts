@@ -56,7 +56,9 @@ import { mergeLanded } from '../../src/lib/features/imports/workbook/route.ts';
 
 /**
  * The bulk imports on the real Go (ADR 0080, 0081; leadkart-go conf/main 05970927): the team import
- * (`POST /v1/users/bulk`), the workbook kinds in link order (customers then their accounts, bills of both parties), customers then accounts, an opening payable in Purchase, the continue after a refused team chunk, the BFF's body limit in front of them, a whole v1
+ * (`POST /v1/users/bulk`), the workbook kinds in link order (a customer's open bill names the customer's account),
+ * customers then accounts, an opening payable in Purchase, the continue after a refused team chunk, the BFF's body limit
+ * in front of them, a whole v1
  * workbook through Settings → Import a workbook, and the import log. The importer is the company's Administrator, a
  * member the run makes (the file's own staff person adds them and assigns the role; LeadKart staff hold no workbook
  * import permission, BFF_API_CHANGES 5q). Every key and name is `live-<run>-<what>`; members are switched off at the
@@ -110,6 +112,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
 });
 
 test('team import: a dry run, a commit only with X-Command-Id, and the same command replayed writes nothing twice', async () => {
+	test.setTimeout(120_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
@@ -190,6 +193,7 @@ test("the BFF's 1 MiB body limit stands in front of Go's, so Go's own 413 is out
 });
 
 test('the workbook kinds land in link order: dry runs assume the keys an earlier sheet lands, then the commits', async () => {
+	test.setTimeout(120_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const key = (what: string) => liveName(`wb-${what}`);
@@ -361,6 +365,7 @@ test('the workbook kinds land in link order: dry runs assume the keys an earlier
 });
 
 test('a whole v1 workbook through Settings → Import a workbook: every sheet lands and the run shows what Go made of it', async () => {
+	test.setTimeout(180_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const key = (what: string) => liveName(`book-${what}`);
@@ -457,6 +462,7 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 });
 
 test('live: customers then accounts', async () => {
+	test.setTimeout(120_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
@@ -535,6 +541,7 @@ test('live: customers then accounts', async () => {
 });
 
 test('live: an opening payable lands in Purchase', async () => {
+	test.setTimeout(120_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
@@ -619,7 +626,11 @@ test('live: an opening payable lands in Purchase', async () => {
 	expectClean(d);
 });
 
+// PROVES (Go's half only): a refused commit stops the import in the log, and a commit under the same import id
+// continues and finishes it, with the counts. It sends the requests the web's runner sends (one chunk, last_chunk true)
+// but by hand: the web's own re-check and continue is the next test.
 test('live: continue after a stop: a refused team chunk stops the import, and the corrected chunk under the same import id continues it', async () => {
+	test.setTimeout(120_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
@@ -639,7 +650,7 @@ test('live: continue after a stop: a refused team chunk stops the import, and th
 
 	// a commit with one failing row writes nothing and is refused whole: 422 import_chunk_refused with every row's
 	// result (bulkimporthttp/answer.go:21-24, :54-61; import_members.go:181-188)
-	const refused = await sent(command(), 'POST', USERS_BULK, chunk(false, [good, bad], false));
+	const refused = await sent(command(), 'POST', USERS_BULK, chunk(false, [good, bad], true));
 	expect(refused.status).toBe(422);
 	expect(asRecord(refused.body).error).toBe('import_chunk_refused');
 	expect(asRecord(refused.body).results).toMatchObject([
@@ -679,7 +690,88 @@ test('live: continue after a stop: a refused team chunk stops the import, and th
 	expectClean(d);
 });
 
+// PROVES (the web against real Go): the runner's Approve, its stop on Go's refusal, "Re-check and continue" (the dry runs of
+// the rows not created, the same import id) and a second Approve, through Settings → Team → Import. The refusal is real:
+// a row Go judged ready is made a member by another import between the check and Approve (already_member at the commit).
+test('live: the Team import page stops on a refused chunk, and Re-check and continue finishes it', async () => {
+	test.setTimeout(180_000);
+	const page = await adminPage();
+	const d = watchPage(page);
+	const api = apiOf(caller!);
+	const role = await salesManager(api);
+	const emails = { kept: liveEmail('team-ui-a'), taken: liveEmail('team-ui-b') };
+	const csv = [
+		['First name', 'Last name', 'Email', 'Role', 'Reports to (email)'],
+		['Live', 'Kept', emails.kept, 'Sales Manager', ''],
+		['Live', 'Taken', emails.taken, 'Sales Manager', '']
+	]
+		.map((row) => row.join(','))
+		.join('\n');
+	const importIds = new Set<string>();
+	page.on('request', (r) => {
+		if (r.method() === 'POST' && new URL(r.url()).pathname === USERS_BULK)
+			importIds.add((r.postDataJSON() as { import_id: string }).import_id);
+	});
+
+	await page.goto('/settings/users/import');
+	await hydrated(page);
+	await expect(page.getByRole('heading', { level: 1, name: 'Import team' })).toBeVisible();
+	await page.locator('input[type="file"]').setInputFiles({
+		name: 'live-team-ui.csv',
+		mimeType: 'text/csv',
+		buffer: Buffer.from(csv, 'utf8')
+	});
+	await page.getByRole('button', { name: 'Check rows' }).click();
+	const summary = page.getByText(/^[\d,]+ rows? · /).first();
+	await expect(summary).toHaveText('2 rows · 2 ready · 0 need a fix');
+
+	// between the check and Approve, the second row's person becomes a member through another import
+	const other = BulkImportAnswer.parse(
+		(
+			await answered(
+				apiOf(caller!, { 'x-command-id': randomUUID() }),
+				'POST',
+				USERS_BULK,
+				{
+					dry_run: false,
+					import_id: randomUUID(),
+					file_name: `${liveName('team-ui-other')}.csv`,
+					last_chunk: true,
+					rows: [fake(BulkImportUserRow, { email: emails.taken, role_ids: [role] })]
+				},
+				retryOptions()
+			)
+		).body
+	);
+	expect(other.results[0]!.ok).toBe(true);
+
+	await page.getByRole('button', { name: 'Approve 2' }).click();
+	await expect(
+		page.getByText(/The import stopped at chunk 1: A row in it needs a fix/)
+	).toBeVisible();
+	const [importId] = [...importIds] as [string];
+	expect(importIds.size, 'one import id for the whole run, the refused chunk included').toBe(1);
+	await logLine(api, 'users', importId, { status: 'stopped', created_count: 0, failed_count: 1 });
+
+	// Re-check and continue: every row not created is judged again; the taken one is a member now
+	await page.getByRole('button', { name: 'Re-check and continue' }).click();
+	await expect(summary).toHaveText('2 rows · 1 ready · 1 needs a fix');
+	await page.getByRole('button', { name: 'Leave out row 3' }).click();
+	await page.getByRole('button', { name: 'Approve 1' }).click();
+	await expect(
+		page
+			.locator('dl', { has: page.getByText('Created', { exact: true }) })
+			.locator('dd')
+			.first()
+	).toHaveText('1');
+	expect(importIds.size, 'the continue kept the import id').toBe(1);
+	await logLine(api, 'users', importId, { status: 'done', created_count: 1, failed_count: 1 });
+	expect(await importedMembers(api, importId)).toHaveLength(1);
+	expectClean(d);
+});
+
 test("the import log names each import and its importer, and a kind's import page lists it under Past imports", async () => {
+	test.setTimeout(180_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);

@@ -149,8 +149,20 @@ export async function ensureSellingDetails(
 	const holdsState = text(address.state_code) !== '';
 	const needsGstin = gstin === '';
 
-	const named = GST_STATE_OPTIONS.find((state) => state.label === text(address.state))?.value;
-	const stateCode = text(address.state_code) || named || gstin.slice(0, 2) || FALLBACK_STATE_CODE;
+	// Go stores the state name as typed and requires it, but not its code: a held code stands; else a held GSTIN decides
+	// (its prefix, which the name must agree with); else the held name; a company with none of them is given 27
+	const heldName = text(address.state);
+	const named = GST_STATE_OPTIONS.find(
+		(state) => state.label.toLowerCase() === heldName.toLowerCase()
+	)?.value;
+	if (!holdsState && heldName && !named)
+		refuse(`holds the state "${heldName}", which names no GST state`, 'the company state');
+	if (!holdsState && gstin && named && named !== gstin.slice(0, 2))
+		refuse(
+			`holds the state "${heldName}" (${named}) against a GSTIN of state ${gstin.slice(0, 2)}`,
+			'the company state or GSTIN'
+		);
+	const stateCode = text(address.state_code) || gstin.slice(0, 2) || named || FALLBACK_STATE_CODE;
 	if ((needsGstin || !holdsState) && !gstinStateOk(stateCode))
 		refuse(`has the state code ${stateCode}, which no GSTIN carries`, 'the company state code');
 	if (pan && !PAN_PATTERN.test(pan)) refuse('holds a PAN Go would refuse', 'the company PAN');
@@ -185,7 +197,7 @@ export async function ensureSellingDetails(
 				phone,
 				address: {
 					...parts,
-					state: text(address.state, stateName(stateCode) ?? ''),
+					state: stateName(stateCode) ?? heldName,
 					state_code: stateCode
 				}
 			},

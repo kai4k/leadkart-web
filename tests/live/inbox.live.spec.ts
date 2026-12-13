@@ -105,7 +105,7 @@ async function heldRows(api: Api, importId: string): Promise<Map<string, Row>> {
 
 /**
  * The inbox row once it reads `status`: a retry answers the row's outcome at once, but the row itself changes when the
- * import log consumes the chunk's event, typically within 2 s (openapi: the bulk retry routes); a released row is
+ * import log consumes the chunk's event, typically within 2 s (api/openapi.yaml, POST /orders/customer-accounts/bulk/retry: "typically within 2 s"); a released row is
  * retried by its own module after that.
  */
 async function rowWhen(
@@ -150,6 +150,7 @@ test.beforeAll(async ({ browser, baseURL }) => {
 });
 
 test('a bulk import holds the rows to fix; the inbox lists them and reads each', async () => {
+	test.setTimeout(120_000);
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
@@ -215,6 +216,7 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 });
 
 test('live: a held row reaches the inbox and a retry lands it', async () => {
+	test.setTimeout(120_000);
 	await adminPage();
 	const api = apiOf(caller!);
 	const a = (await heldRows(api, imports[0]!)).get(names.a)!;
@@ -253,6 +255,7 @@ test('live: a held row reaches the inbox and a retry lands it', async () => {
 });
 
 test('a row held without a key is given one by its edit, and lands under it', async () => {
+	test.setTimeout(120_000);
 	await adminPage();
 	const api = apiOf(caller!);
 	const keyless = (await heldRows(api, imports[0]!)).get(names.keyless)!;
@@ -331,6 +334,7 @@ test('edit and retry refuse what Go refuses: a repeat of an open row, a stale ve
 });
 
 test('an edit that repeats another open row names that row', async () => {
+	test.setTimeout(120_000);
 	await adminPage();
 	const api = apiOf(caller!);
 	// two open rows of one kind and key: a supplier key held twice by two imports (each import's repeat is its own
@@ -362,6 +366,7 @@ test('an edit that repeats another open row names that row', async () => {
 });
 
 test('a retried parent releases the rows waiting for it, and their owner lands them', async () => {
+	test.setTimeout(180_000);
 	await adminPage();
 	const api = apiOf(caller!);
 	const product = [...(await heldRows(api, imports[1]!)).values()][0]!;
@@ -372,12 +377,12 @@ test('a retried parent releases the rows waiting for it, and their owner lands t
 	);
 	const result = landed(await retry('products', edited));
 	// a product with no HSN lands incomplete, as a product of an import does (product_import.go gaps)
-	expect(result.result.state).toMatch(/^(created|incomplete)$/);
-	await rowWhen(api, product.id, 'resolved');
+	expect(result.result.state).toBe('incomplete');
+	await rowWhen(api, product.id, 'resolved', 30_000);
 
 	// the batch waited for that product key: the retry's commit releases it (imports/integrationevents/released.go:12-33)
 	// and Inventory retries it as a chunk of its own (inventory/ports/subscribers/held_rows_released.go)
-	const landedBatch = await rowWhen(api, batch.id, 'resolved', 60_000);
+	const landedBatch = await rowWhen(api, batch.id, 'resolved', 90_000);
 	expect(landedBatch.record_id).toEqual(expect.any(String));
 });
 

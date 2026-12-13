@@ -171,5 +171,46 @@ describe('ensureSellingDetails', () => {
 		await expect(ensureSellingDetails(refuse, 't1', noSleep)).rejects.toThrow(
 			/GSTIN was written.*Settings/s
 		);
+		expect(go.calls.map((c) => c.call)).toEqual([
+			'GET /api/v1/tenants/t1',
+			'PATCH /api/v1/tenants/t1/statutory'
+		]);
+	});
+
+	it('reads a held state name whatever its case, and writes the state code of that name', async () => {
+		const go = fakeCompany({
+			gst_number: '03AAPFU0939F1ZV',
+			admin_address: { street: '1 Road', city: 'Ludhiana', state: 'pUNJAB', pincode: '141001' }
+		});
+		await ensureSellingDetails(go.api, 't1', noSleep);
+		expect(go.calls[1]?.body).toMatchObject({ address: { state: 'Punjab', state_code: '03' } });
+
+		const bare = fakeCompany({ admin_address: { state: 'KARNATAKA' } });
+		await ensureSellingDetails(bare.api, 't1', noSleep);
+		expect(bare.tenant.gst_number).toMatch(/^29AAPFU0939F1Z/);
+		expect((bare.tenant.admin_address as Record<string, string>).state_code).toBe('29');
+	});
+
+	it('never falls back to 27 for a state name it does not know, nor for one the GSTIN contradicts', async () => {
+		for (const start of [
+			{ admin_address: { state: 'Atlantis' } },
+			{ gst_number: '29AAPFU0939F1ZV', admin_address: { state: 'Atlantis' } },
+			{ gst_number: '29AAPFU0939F1ZV', admin_address: { state: 'Punjab' } }
+		]) {
+			const go = fakeCompany(start);
+			await expect(ensureSellingDetails(go.api, 't1', noSleep)).rejects.toThrow(/state/);
+			expect(go.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1']);
+		}
+	});
+
+	it('leaves the company as it was, and says so, when the first write is refused', async () => {
+		const go = fakeCompany();
+		const refuse: Api = (method, path, body) =>
+			method === 'PATCH' && path.endsWith('/statutory')
+				? Promise.resolve({ status: 422, body: { error: 'validation_failed' } })
+				: go.api(method, path, body);
+		await expect(ensureSellingDetails(refuse, 't1', noSleep)).rejects.toThrow(/statutory/);
+		expect(go.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1']);
+		expect(go.tenant.gst_number).toBeUndefined();
 	});
 });

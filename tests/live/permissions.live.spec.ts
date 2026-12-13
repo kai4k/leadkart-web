@@ -1,3 +1,7 @@
+import { CustomerImportRow } from '../../src/lib/api/generated/openapi-zod.ts';
+import { fake } from '../support/fake/playwright.ts';
+import { asRecord } from './api.ts';
+import { chunkBody } from './import-flows.ts';
 import {
 	LIVE_USER_CHOSEN_PASSWORD,
 	LIVE_USER_PASSWORD,
@@ -5,6 +9,7 @@ import {
 	expect,
 	expectClean,
 	liveEmail,
+	liveApi,
 	liveName,
 	ownSessionFor,
 	signIn,
@@ -21,6 +26,7 @@ import {
 	dockNav,
 	firstSignIn,
 	hydrated,
+	scopeFingerprint,
 	setRolePermissions
 } from './flows.ts';
 
@@ -96,5 +102,42 @@ test('a route the role does not allow sends the member home, with no crash', asy
 	const missing = await page.goto('/this-route-does-not-exist');
 	expect(missing?.status()).toBe(404);
 	await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+	expectClean(diag);
+});
+
+// The import permissions are Administrator-tier only (identity authority/admin_tier.go:47-51), so a level-50 member can
+// never hold crm.customers.import, by name or implied: its gate, authn.RequirePermission (authn.go:236-253), answers 403
+// `forbidden` before the body is read, and the inbox's RequireAnyPermission over the five import permissions
+// (imports/ports/http.go:53-60; authn.go:285-299) answers the same.
+test('an import is refused below the Administrator tier: 403 forbidden on the customers bulk route, its retry and the inbox', async ({
+	page,
+	diag
+}) => {
+	await signIn(page, member.email, LIVE_USER_CHOSEN_PASSWORD);
+	await page.waitForURL(/\/home$/);
+	await hydrated(page);
+	// the member's own calls carry the page's context fingerprint (their Leads list is the first API call)
+	const api = liveApi(page, await scopeFingerprint(page, '/leads', '/api/v1/crm/leads'), {
+		'x-command-id': crypto.randomUUID()
+	});
+	const rows = [
+		fake(CustomerImportRow, { source_key: liveName('perm-c'), name: liveName('perm-c') })
+	];
+	const refused = [
+		await api(
+			'POST',
+			'/api/v1/crm/customers/bulk',
+			chunkBody(true, { file: 'live-permission.xlsx', rows })
+		),
+		await api('POST', '/api/v1/crm/customers/bulk/retry', {
+			row_id: crypto.randomUUID(),
+			version: 0
+		}),
+		await api('GET', '/api/v1/imports/inbox')
+	];
+	for (const answer of refused) {
+		expect(answer.status).toBe(403);
+		expect(asRecord(answer.body).error).toBe('forbidden');
+	}
 	expectClean(diag);
 });
