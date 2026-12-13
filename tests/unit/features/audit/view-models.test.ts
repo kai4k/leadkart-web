@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import en from '../../../../src/lib/i18n/locales/en.json';
-import { activityRow, NOUN_STOP_WORDS } from '#lib/features/audit/view-models.ts';
+import { activityRow, requestKey } from '#lib/features/audit/view-models.ts';
 import type { ActivityDto } from '#lib/features/audit/schemas.ts';
 import { activityOf } from '../../../support/activity.ts';
 
@@ -12,10 +12,16 @@ const request = (method: string, route: string, extra: Partial<ActivityDto> = {}
 		payload: { method, route: `${method} ${route}`, status: 200, ...p },
 		...extra
 	});
-const sentence = (ev: ActivityDto) => {
-	const r = activityRow(ev).request!;
-	return { verb: r.verbKey, noun: r.noun };
+
+/** en.json by its dotted key (the locale file is nested; svelte-i18n flattens it the same way). */
+const copy = (key: string): string | undefined => {
+	const flat = (o: object, prefix = ''): [string, unknown][] =>
+		Object.entries(o).flatMap(([k, v]) =>
+			typeof v === 'object' && v !== null ? flat(v, `${prefix}${k}.`) : [[`${prefix}${k}`, v]]
+		);
+	return flat(en).find(([k]) => k === key)?.[1] as string | undefined;
 };
+const sentence = (ev: ActivityDto) => copy(activityRow(ev).request!.key);
 
 describe('activityRow kind', () => {
 	it.each(['api.write', 'platform.scope.write', 'platform.scope.read'])(
@@ -32,87 +38,61 @@ describe('activityRow kind', () => {
 	});
 });
 
-describe('request sentence: verb from the method, noun from the route', () => {
+describe('requestKey', () => {
+	it('is the method and the route pattern, without the API prefix and with params blanked', () => {
+		expect(requestKey('PATCH', 'PATCH /api/v1/imports/inbox/{rowId}')).toBe(
+			'audit.request.patch:/imports/inbox/{}'
+		);
+		expect(requestKey('post', '/api/v1/auth/login')).toBe('audit.request.post:/auth/login');
+	});
+});
+
+describe('explicit copy for the routes that matter', () => {
 	it.each([
-		[
-			'PATCH',
-			'/api/v1/imports/inbox/{rowId}',
-			'audit.request.updated',
-			{ key: 'audit.request.nouns.importInbox' }
-		],
-		['POST', '/api/v1/leads', 'audit.request.submitted', { text: 'leads' }],
-		[
-			'PUT',
-			'/api/v1/products/{productId}/rate-card',
-			'audit.request.updated',
-			{ text: 'rate card' }
-		],
-		[
-			'DELETE',
-			'/api/v1/leads/{leadId}/reminders/{id}',
-			'audit.request.removed',
-			{ text: 'reminders' }
-		],
-		['GET', '/api/v1/leads', 'audit.request.viewed', { text: 'leads' }],
-		['POST', '/api/v1/auth/sign_in', 'audit.request.submitted', { text: 'sign in' }],
-		['POST', '/api/v1/{x}', 'audit.request.submitted', { key: 'audit.request.nouns.request' }],
-		['OPTIONS', '/api/v1/leads', 'audit.request.changed', { text: 'leads' }],
-		[
-			'POST',
-			'/api/v1/imports/inbox/{rowId}/dismiss',
-			'audit.request.dismissed',
-			{ key: 'audit.request.nouns.importInbox' }
-		],
-		[
-			'POST',
-			'/api/v1/imports/inbox/{rowId}/retry',
-			'audit.request.retried',
-			{ key: 'audit.request.nouns.importInbox' }
-		],
-		['POST', '/api/v1/inventory/products/bulk', 'audit.request.imported', { text: 'products' }],
-		[
-			'POST',
-			'/api/v1/inventory/products/bulk/retry',
-			'audit.request.importRetried',
-			{ text: 'products' }
-		],
-		[
-			'POST',
-			'/api/v1/notifications/{notificationId}/dismiss',
-			'audit.request.dismissed',
-			{ text: 'notifications' }
-		],
-		[
-			'POST',
-			'/api/v1/permission-requests/{id}/deny',
-			'audit.request.denied',
-			{ text: 'permission requests' }
-		]
-	])('%s %s', (method, route, verb, noun) => {
-		expect(sentence(request(method, route))).toEqual({ verb, noun });
+		['POST', '/api/v1/imports/inbox/{rowId}/dismiss', 'Dismissed an import inbox row'],
+		['PATCH', '/api/v1/imports/inbox/{rowId}', 'Edited an import inbox row'],
+		['POST', '/api/v1/crm/customers/bulk', 'Imported customers'],
+		['POST', '/api/v1/inventory/products/bulk/retry', 'Retried a product import row'],
+		['POST', '/api/v1/auth/change-password', 'Changed own password'],
+		['POST', '/api/v1/notifications/read-all', 'Marked all notifications read'],
+		['POST', '/api/v1/permission-requests/{requestId}/approve', 'Approved a permission request']
+	])('%s %s', (method, route, title) => {
+		expect(sentence(request(method!, route!))).toBe(title);
 	});
 
-	it('no route is a plain request', () => {
-		expect(sentence(activityOf({ event_type: 'api.write', payload: {} }))).toEqual({
-			verb: 'audit.request.changed',
-			noun: { key: 'audit.request.nouns.request' }
-		});
+	it('a route with no copy falls back to its method, never the raw route', () => {
+		const row = activityRow(request('POST', '/api/v1/gone/{id}/thing')).request!;
+		expect(copy(row.key)).toBeUndefined();
+		expect(row.fallbackKey).toBe('audit.request.fallback.post');
+		expect(copy('audit.request.fallback.post')).toBe('Made a change');
+		expect(copy('audit.request.fallback.patch')).toBe('Updated a record');
+		expect(copy('audit.request.fallback.put')).toBe('Updated a record');
+		expect(copy('audit.request.fallback.delete')).toBe('Removed a record');
+		expect(activityRow(request('GET', '/x')).request!.fallbackKey).toBe(
+			'audit.request.fallback.get'
+		);
+		expect(activityRow(request('OPTIONS', '/x')).request!.fallbackKey).toBe(
+			'audit.request.fallback.other'
+		);
+		expect(
+			activityRow(activityOf({ event_type: 'api.write', payload: {} })).request!.fallbackKey
+		).toBe('audit.request.fallback.other');
 	});
 });
 
 describe('refusals', () => {
 	const refused = (p: Record<string, unknown>) =>
-		request('POST', '/api/v1/leads', { succeeded: false }, p);
+		request('POST', '/api/v1/crm/leads', { succeeded: false }, p);
 
 	it('carries the problem code of a refusal only', () => {
 		expect(activityRow(refused({ code: 'duplicate_phone' })).request!.code).toBe('duplicate_phone');
 		expect(
-			activityRow(request('POST', '/api/v1/leads', {}, { code: 'x_y' })).request!.code
+			activityRow(request('POST', '/api/v1/crm/leads', {}, { code: 'x_y' })).request!.code
 		).toBeUndefined();
 		expect(activityRow(refused({ code: 7 })).request!.code).toBeUndefined();
 	});
 
-	it('names a refusal before routing, and a summary row\u2019s count', () => {
+	it('names a refusal before routing, and a summary row’s count', () => {
 		expect(activityRow(refused({ stage: 'before_routing', suppressed: 4 })).request).toMatchObject({
 			early: true,
 			suppressed: 4
@@ -136,38 +116,40 @@ describe('who did it', () => {
 	});
 });
 
-/** The sentence a reader gets: the verb's copy around the noun, from en.json. */
-function titleOf(method: string, route: string): string {
-	const r = activityRow(request(method, route)).request!;
-	const at = (key: string) =>
-		key.split('.').reduce<unknown>((o, k) => (o as Record<string, unknown>)[k], en) as string;
-	const noun = 'key' in r.noun ? at(r.noun.key) : r.noun.text;
-	return at(r.verbKey).replace('{noun}', noun);
-}
-
-describe('every write route Go serves reads as a sentence', () => {
+describe('the copy table tracks the spec, both ways', () => {
 	const spec = parse(readFileSync('src/lib/api/generated/openapi.yaml', 'utf8')) as {
 		paths: Record<string, Record<string, unknown>>;
 	};
 	const writes = Object.entries(spec.paths).flatMap(([path, ops]) =>
-		['post', 'put', 'patch', 'delete'].filter((m) => m in ops).map((m) => [m.toUpperCase(), path])
+		['post', 'put', 'patch', 'delete']
+			.filter((m) => m in ops)
+			.map((m) => [m.toUpperCase(), path] as const)
 	);
 
 	it('walks the whole spec', () => {
 		expect(writes.length).toBeGreaterThan(150);
 	});
 
-	it('has no empty title, no brace, and never a qualifier or an action as its noun', () => {
-		const bad = writes.flatMap(([method, route]) => {
-			const title = titleOf(method!, route!);
-			const noun = title.split(' ').at(-1)!;
-			const stop =
-				NOUN_STOP_WORDS.includes(noun) ||
-				NOUN_STOP_WORDS.includes(title.split(' ').slice(1).join(' '));
-			return !title.trim() || title.includes('{') || stop
-				? [`${method} ${route} -> "${title}"`]
-				: [];
-		});
+	it('every write operation has plain copy (a new Go route fails here until it is written)', () => {
+		const missing = writes
+			.filter(([m, p]) => !copy(requestKey(m, p))?.trim())
+			.map(([m, p]) => `${m} ${p}`);
+		expect(missing).toEqual([]);
+	});
+
+	it('the copy carries no braces, no route words and no developer notes', () => {
+		const bad = writes
+			.map(([m, p]) => [`${m} ${p}`, copy(requestKey(m, p)) ?? ''] as const)
+			.filter(([, t]) => /[{}/⟨⟩]|Platform-only|canon/i.test(t) || !/^[A-Z]/.test(t));
 		expect(bad).toEqual([]);
+	});
+
+	it('has no orphan key: every audit.request key is a spec operation or a fallback', () => {
+		const known = new Set(writes.map(([m, p]) => requestKey(m, p)));
+		const keys = Object.keys(en.audit.request)
+			.filter((k) => k !== 'fallback')
+			.map((k) => `audit.request.${k}`);
+		expect(keys.filter((k) => !known.has(k))).toEqual([]);
+		expect(keys.length).toBe(known.size);
 	});
 });

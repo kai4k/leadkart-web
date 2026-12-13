@@ -49,6 +49,22 @@ export const REGISTRY = [
 			)
 	},
 	{
+		// one sentence per write operation of the API (the audit feeds' request rows): `requestKey` in
+		// features/audit/view-models.ts is method + route pattern, params blanked
+		template: 'audit.request.${}:${}',
+		expand: (read) =>
+			[
+				...read('src/lib/api/generated/openapi.yaml').matchAll(
+					/^ {2}(\/api\/v1\S*):\n((?: {4}.*\n| {0,3}#.*\n|\n)*)/gm
+				)
+			].flatMap(([, path, ops]) =>
+				[...ops.matchAll(/^ {4}(post|put|patch|delete):/gm)].map(
+					([, m]) =>
+						`audit.request.${m}:${path.replace(/^\/api\/v1/, '').replace(/\{[^}]*\}/g, '{}')}`
+				)
+			)
+	},
+	{
 		template: 'auth.brand.features.${}',
 		expand: (read) =>
 			[...read('src/lib/layouts/AuthBrandPanel.svelte').matchAll(/key:\s*'(\w+)'/g)].map(

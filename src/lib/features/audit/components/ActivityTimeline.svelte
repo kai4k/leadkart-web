@@ -65,11 +65,9 @@
 
 	const items = $derived(list.items);
 
-	/** A request row's sentence ("Updated import inbox"): the verb's copy around the route's noun. */
-	function requestTitle(request: NonNullable<ActivityRow['request']>): string {
-		const noun = 'key' in request.noun ? $_(request.noun.key) : request.noun.text;
-		return $_(request.verbKey, { values: { noun } });
-	}
+	/** A request row's sentence; a route with no copy reads as its method's generic line. */
+	const requestTitle = (request: NonNullable<ActivityRow['request']>): string =>
+		$_(request.key, { default: $_(request.fallbackKey) });
 </script>
 
 <QueryState

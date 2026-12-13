@@ -168,7 +168,7 @@ describe('ActivityTimeline: request rows (ADR 0087)', () => {
 
 	it('a request row reads in plain English beside an event row, with its own icon', () => {
 		render(loaded([request(), event()]));
-		expect(text()).toContain('Updated import inbox');
+		expect(text()).toContain('Edited an import inbox row');
 		expect(text()).toContain('identity.user.role assigned');
 		expect(text()).not.toContain('api.write');
 		const icons = [...target.querySelectorAll('li svg')].map((s) => s.getAttribute('class'));
@@ -179,7 +179,7 @@ describe('ActivityTimeline: request rows (ADR 0087)', () => {
 		request({
 			id,
 			succeeded: false,
-			payload: { method: 'POST', route: 'POST /api/v1/leads', ...payload }
+			payload: { method: 'POST', route: 'POST /api/v1/crm/leads', ...payload }
 		});
 
 	it('a refused request wears the Failed badge and says why when the code is known', () => {
@@ -204,11 +204,26 @@ describe('ActivityTimeline: request rows (ADR 0087)', () => {
 	it('a request row offers no raw payload (ids and tier flags stay out of the page)', () => {
 		render(
 			loaded([
-				request({ payload: { method: 'POST', route: 'POST /api/v1/leads', is_platform: true } })
+				request({ payload: { method: 'POST', route: 'POST /api/v1/crm/leads', is_platform: true } })
 			])
 		);
 		expect(button('Show details')).toBeUndefined();
 		expect(text()).not.toContain('is_platform');
+	});
+
+	it('a route Go no longer serves reads as its method\u2019s generic line, never the raw route', () => {
+		render(
+			loaded([
+				request({ payload: { method: 'PATCH', route: 'PATCH /api/v1/gone/{id}', status: 200 } })
+			])
+		);
+		expect(text()).toContain('Updated a record');
+		expect(text()).not.toContain('/gone');
+	});
+
+	it('one refusal like it is singular', () => {
+		render(loaded([refused('r-1', { stage: 'before_routing', suppressed: 1 })]));
+		expect(text()).toContain('1 more like it was refused in the same minute.');
 	});
 
 	it('a support row with no name says LeadKart support', () => {
