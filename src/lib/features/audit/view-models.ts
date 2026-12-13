@@ -1,6 +1,5 @@
 /** Pure transforms for the activity feeds: what the filters ask of Go. No async, no DOM, no side effects. */
 import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
-import { SUPPORT_NAME } from '#lib/utils/attribution.ts';
 import type { ActivityDto } from './schemas';
 import type { ActivityParams } from './types';
 
@@ -9,33 +8,62 @@ export function activityParams(actor: string, range: DayRange): ActivityParams {
 	return { actor: actor || undefined, ...dayRangeInstants(range) };
 }
 
-/** Go's action of the edge row every write leaves, success or refusal (ADR 0087, `audit.ActionAPIWrite`). */
-const REQUEST_ACTION = 'api.write';
+/**
+ * The actions of the edge row every write leaves (ADR 0087, `audit.Action*`): `api.write`, and an operator's read or
+ * write inside a company, which `GET /auth/me/activity` returns in the operator's own feed.
+ */
+const REQUEST_ACTIONS: ReadonlySet<string> = new Set([
+	'api.write',
+	'platform.scope.write',
+	'platform.scope.read'
+]);
 
 /** The edge row of one HTTP write, as against a domain event. */
-export const isRequestRow = (ev: Pick<ActivityDto, 'event_type'>): boolean =>
-	ev.event_type === REQUEST_ACTION;
+const isRequestRow = (ev: Pick<ActivityDto, 'event_type'>): boolean =>
+	REQUEST_ACTIONS.has(ev.event_type);
 
-/** The verb a request's method reads as. */
-const VERBS: Readonly<Record<string, string>> = {
-	POST: 'Submitted',
-	PUT: 'Updated',
-	PATCH: 'Updated',
-	DELETE: 'Removed'
+/** The i18n key of the sentence a request's method reads as (`{noun}` is its subject). */
+const VERB_KEYS: Readonly<Record<string, string>> = {
+	POST: 'audit.request.submitted',
+	PUT: 'audit.request.updated',
+	PATCH: 'audit.request.updated',
+	DELETE: 'audit.request.removed',
+	GET: 'audit.request.viewed'
 };
-const OTHER_VERB = 'Changed';
+const OTHER_VERB_KEY = 'audit.request.changed';
 
-/** A last segment that means little without its parent reads as the pair. */
-const NOUNS: Readonly<Record<string, string>> = { inbox: 'import inbox' };
-const NO_NOUN = 'request';
+/** A route's last segment that is itself the act ("…/{rowId}/dismiss"): it replaces the method's verb. */
+const ACTION_KEYS: Readonly<Record<string, string>> = {
+	dismiss: 'audit.request.dismissed',
+	retry: 'audit.request.retried',
+	suspend: 'audit.request.suspended',
+	activate: 'audit.request.activated',
+	deactivate: 'audit.request.deactivated',
+	reactivate: 'audit.request.reactivated',
+	approve: 'audit.request.approved',
+	reject: 'audit.request.rejected',
+	cancel: 'audit.request.cancelled'
+};
+
+/** A static path that means little by its last segment alone: the i18n key of its noun. */
+const NOUN_KEYS: Readonly<Record<string, string>> = {
+	'imports/inbox': 'audit.request.nouns.importInbox'
+};
+const NO_NOUN_KEY = 'audit.request.nouns.request';
+
+/** A request's subject: an i18n key of a fixed noun, or the route's own words. */
+export type RequestNoun = { key: string } | { text: string };
 
 export interface RequestRow {
-	/** "Updated import inbox". */
-	title: string;
+	/** i18n key of "Updated {noun}". */
+	verbKey: string;
+	noun: RequestNoun;
 	/** The problem code of a refusal; the caller shows it only when the code table knows it. */
 	code: string | undefined;
 	/** Refused before it was routed (an early limiter), so no handler saw it. */
 	early: boolean;
+	/** The further refusals in the same window that got no row of their own (a summary row), else 0. */
+	suppressed: number;
 }
 
 const text = (payload: Record<string, unknown>, key: string): string | undefined => {
@@ -43,35 +71,58 @@ const text = (payload: Record<string, unknown>, key: string): string | undefined
 	return typeof v === 'string' && v !== '' ? v : undefined;
 };
 
-/** The last static segment of Go's route pattern, humanised: no `v1`, no `{param}`. */
-function routeNoun(route: string | undefined): string {
-	const last = (route?.split(' ').at(-1) ?? '')
+/** The static segments of Go's route pattern ("PATCH /api/v1/imports/inbox/{rowId}"): no `api`, `v1` or `{param}`. */
+const staticSegments = (route: string | undefined): string[] =>
+	(route?.split(' ').at(-1) ?? '')
 		.split('/')
-		.filter((s) => s !== '' && s !== 'v1' && !s.startsWith('{'))
-		.at(-1);
-	if (!last) return NO_NOUN;
-	return NOUNS[last] ?? last.replace(/[_-]/g, ' ');
+		.filter((s) => s !== '' && s !== 'api' && s !== 'v1' && !s.startsWith('{'));
+
+function nounOf(segments: string[]): RequestNoun {
+	const path = segments.join('/');
+	const known = Object.entries(NOUN_KEYS).find(([p]) => path === p || path.endsWith(`/${p}`));
+	if (known) return { key: known[1] };
+	const last = segments.at(-1);
+	return last ? { text: last.replace(/[_-]/g, ' ') } : { key: NO_NOUN_KEY };
 }
 
-/** One edge row in plain English: what was asked (method and route), and how it was refused when it was. */
-export function requestRow(ev: Pick<ActivityDto, 'payload' | 'succeeded'>): RequestRow {
-	const method = text(ev.payload, 'method')?.toUpperCase();
+function requestRow(payload: Record<string, unknown>, succeeded: boolean): RequestRow {
+	const method = text(payload, 'method')?.toUpperCase();
+	let segments = staticSegments(text(payload, 'route'));
+	let verbKey = (method && VERB_KEYS[method]) || OTHER_VERB_KEY;
+	const last = segments.at(-1);
+	if (segments.length > 1 && last && ACTION_KEYS[last]) {
+		verbKey = ACTION_KEYS[last];
+		segments = segments.slice(0, -1);
+	}
+	const suppressed = payload.suppressed;
 	return {
-		title: `${(method && VERBS[method]) || OTHER_VERB} ${routeNoun(text(ev.payload, 'route'))}`,
-		code: ev.succeeded ? undefined : text(ev.payload, 'code'),
-		early: text(ev.payload, 'stage') === 'before_routing'
+		verbKey,
+		noun: nounOf(segments),
+		code: succeeded ? undefined : text(payload, 'code'),
+		early: text(payload, 'stage') === 'before_routing',
+		suppressed: typeof suppressed === 'number' && suppressed > 0 ? suppressed : 0
 	};
 }
 
-/** What happened: a request in plain English, a domain event as its action (the underscores read as spaces). */
-export function eventTitle(ev: Pick<ActivityDto, 'event_type' | 'payload' | 'succeeded'>): string {
-	return isRequestRow(ev) ? requestRow(ev).title : ev.event_type.replace(/_/g, ' ');
+/** One feed entry as the timeline draws it: the branching on request or event lives here, not in the component. */
+export interface ActivityRow {
+	kind: 'request' | 'event';
+	/** An event's action, the underscores read as spaces; empty for a request (its sentence is `request`'s). */
+	title: string;
+	request: RequestRow | undefined;
+	/** The name when Go names one ("System" for a person's act would be false, so none otherwise). */
+	actorName: string | undefined;
+	/** LeadKart support acted and Go names nobody. */
+	bySupport: boolean;
 }
 
-/**
- * Who did it: the name when Go names one, "LeadKart support" when it marks support, else none ("System" for a person's
- * act would be false).
- */
-export function actorLine(ev: Pick<ActivityDto, 'actor_name' | 'by_support'>): string | undefined {
-	return ev.actor_name ?? (ev.by_support ? SUPPORT_NAME : undefined);
+export function activityRow(ev: ActivityDto): ActivityRow {
+	const request = isRequestRow(ev) ? requestRow(ev.payload, ev.succeeded) : undefined;
+	return {
+		kind: request ? 'request' : 'event',
+		title: request ? '' : ev.event_type.replace(/_/g, ' '),
+		request,
+		actorName: ev.actor_name ?? undefined,
+		bySupport: !ev.actor_name && ev.by_support
+	};
 }

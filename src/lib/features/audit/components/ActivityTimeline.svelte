@@ -15,7 +15,7 @@
 	import { relativeTime } from '#lib/utils/format.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ActivityDto } from '../schemas';
-	import { actorLine, eventTitle, isRequestRow, requestRow } from '../view-models';
+	import { activityRow, type ActivityRow } from '../view-models';
 
 	/**
 	 * ActivityTimeline — keyset-paged vertical timeline of audit events, newest first.
@@ -46,8 +46,8 @@
 		'person.suspension_lifted': User
 	};
 
-	function iconFor(ev: ActivityDto): typeof Activity {
-		return isRequestRow(ev) ? Send : (EVENT_ICONS[ev.event_type] ?? Activity);
+	function iconFor(ev: ActivityDto, row: ActivityRow): typeof Activity {
+		return row.kind === 'request' ? Send : (EVENT_ICONS[ev.event_type] ?? Activity);
 	}
 
 	/** Suspensions are drawn as warnings; everything else is neutral. */
@@ -64,6 +64,12 @@
 	}
 
 	const items = $derived(list.items);
+
+	/** A request row's sentence ("Updated import inbox"): the verb's copy around the route's noun. */
+	function requestTitle(request: NonNullable<ActivityRow['request']>): string {
+		const noun = 'key' in request.noun ? $_(request.noun.key) : request.noun.text;
+		return $_(request.verbKey, { values: { noun } });
+	}
 </script>
 
 <QueryState
@@ -94,24 +100,26 @@
 	<Timeline.Root aria-label={$_('audit.timeline.label')}>
 		{#each items as ev (ev.id)}
 			{@const isExpanded = expanded.has(ev.id)}
+			{@const row = activityRow(ev)}
+			{@const request = row.request}
 			<Timeline.Item
-				icon={iconFor(ev)}
+				icon={iconFor(ev, row)}
 				iconAccent={accentFor(ev)}
-				title={eventTitle(ev)}
+				title={request ? requestTitle(request) : row.title}
 				time={relativeTime(ev.occurred_at)}
 				datetime={ev.occurred_at}
 			>
-				{@const actor = actorLine(ev)}
-				{#if actor}
-					<p class="caption text-muted-foreground">{actor}</p>
+				{#if row.actorName}
+					<p class="caption text-muted-foreground">{row.actorName}</p>
+				{:else if row.bySupport}
+					<p class="caption text-muted-foreground">{$_('audit.timeline.support')}</p>
 				{/if}
 				{#if !ev.succeeded}
 					<!-- recorded, and it did not happen: an audit reader must not take a refused command for a change. Go's own error text is not shown: it can name a table or a constraint. -->
 					<p class="caption cluster cluster-tight">
 						<Badge variant="danger" size="sm">{$_('audit.timeline.failed')}</Badge>
 					</p>
-					{#if isRequestRow(ev)}
-						{@const request = requestRow(ev)}
+					{#if request}
 						<!-- only a code the table knows: Go's own text and unknown codes are never shown -->
 						{@const why = codeCopy(request.code)}
 						{#if why}<p class="caption text-muted-foreground">{why}</p>{/if}
@@ -120,10 +128,16 @@
 						{/if}
 					{/if}
 				{/if}
+				{#if request && request.suppressed > 0}
+					<p class="caption text-muted-foreground">
+						{$_('audit.timeline.suppressed', { values: { n: request.suppressed } })}
+					</p>
+				{/if}
 				{#if ev.trace_id}
 					<p class="caption text-subtle-foreground font-mono">ref: {ev.trace_id}</p>
 				{/if}
-				{#if Object.keys(ev.payload).length > 0}
+				<!-- a request row's payload also holds ids, tier flags and unknown codes: only what the lines above say is shown -->
+				{#if !request && Object.keys(ev.payload).length > 0}
 					<button
 						type="button"
 						class="caption text-primary-text focus-visible:ring-ring self-start hover:underline focus-visible:ring-2 focus-visible:outline-none"

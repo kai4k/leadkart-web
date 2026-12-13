@@ -1065,6 +1065,26 @@
 		"flat": "No change"
 	},
 	"audit": {
+		"request": {
+			"submitted": "Submitted {noun}",
+			"updated": "Updated {noun}",
+			"removed": "Removed {noun}",
+			"viewed": "Viewed {noun}",
+			"changed": "Changed {noun}",
+			"dismissed": "Dismissed {noun}",
+			"retried": "Retried {noun}",
+			"suspended": "Suspended {noun}",
+			"activated": "Activated {noun}",
+			"deactivated": "Deactivated {noun}",
+			"reactivated": "Reactivated {noun}",
+			"approved": "Approved {noun}",
+			"rejected": "Rejected {noun}",
+			"cancelled": "Cancelled {noun}",
+			"nouns": {
+				"importInbox": "import inbox",
+				"request": "request"
+			}
+		},
 		"timeline": {
 			"noun": "activity",
 			"emptyTitle": "No activity",
@@ -1073,7 +1093,9 @@
 			"hideDetails": "Hide details",
 			"label": "Activity timeline",
 			"failed": "Did not go through",
-			"refusedEarly": "Turned away before it reached its handler."
+			"refusedEarly": "Turned away before it was processed.",
+			"support": "LeadKart support",
+			"suppressed": "and {n} more like it"
 		}
 	},
 	"pages": {

@@ -8,7 +8,9 @@ import { cursorQuery } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	auditEventsResponseSchema,
+	type ActivityDto,
 	type ActivityListResponse,
+	type AuditEvent,
 	type AuditEventsResponse
 } from './schemas';
 import type { ActivityParams } from './types';
@@ -23,21 +25,26 @@ function windowQuery(params: ActivityParams | undefined): QueryParams {
 	});
 }
 
+/** One of Go's audit events as the timeline reads it. */
+export function toActivity(e: AuditEvent): ActivityDto {
+	return {
+		id: e.id,
+		event_type: e.action,
+		actor_id: e.actor_id ?? null,
+		actor_name: e.actor_name ?? null,
+		by_support: e.changed_by_support ?? false,
+		occurred_at: e.occurred_at,
+		succeeded: e.succeeded,
+		failure_reason: e.failure_reason ?? null,
+		trace_id: e.correlation_id ?? null,
+		payload: e.payload ?? {}
+	};
+}
+
 /** Go's page (`events`, `has_more`, `next_cursor`) as the timeline reads it. */
 function toActivityPage(page: AuditEventsResponse): ActivityListResponse {
 	return {
-		items: page.events.map((e) => ({
-			id: e.id,
-			event_type: e.action,
-			actor_id: e.actor_id ?? null,
-			actor_name: e.actor_name ?? null,
-			by_support: e.changed_by_support ?? false,
-			occurred_at: e.occurred_at,
-			succeeded: e.succeeded,
-			failure_reason: e.failure_reason ?? null,
-			trace_id: e.correlation_id ?? null,
-			payload: e.payload ?? {}
-		})),
+		items: page.events.map(toActivity),
 		next_cursor: page.has_more ? (page.next_cursor ?? null) : null
 	};
 }

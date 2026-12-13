@@ -3,6 +3,7 @@
  * calls): ONE entry shape the paged timeline draws, and the ONE mapper for Go's three assignment trails.
  * Pure: names arrive as a lookup, never fetched here.
  */
+import { attributedTo } from './attribution.ts';
 import { relativeTime } from './format.ts';
 
 /** One event as the timeline draws it. */
@@ -40,11 +41,13 @@ export function assignmentEntry(
 		? `Reassigned · ${nameOf(row.previous_assignee_membership_id)} → ${to}`
 		: `Assigned · ${to}`;
 	// platform staff who moved it read as "LeadKart support": the operator is never named
-	const who = row.assigned_by_membership_id
-		? nameOf(row.assigned_by_membership_id)
-		: row.by_support
-			? 'LeadKart support'
-			: nameOf('');
+	const who = attributedTo(
+		{
+			bySupport: !row.assigned_by_membership_id && Boolean(row.by_support),
+			membershipId: row.assigned_by_membership_id
+		},
+		nameOf
+	);
 	const by = `By ${who}${row.batch_id ? ' · part of a bulk move' : ''}`;
 	return {
 		id: row.id,
