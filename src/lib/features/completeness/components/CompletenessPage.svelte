@@ -28,7 +28,9 @@
 		product: { label: 'Products', noun: 'active products' },
 		batch: { label: 'Batches', noun: 'batches' },
 		supplier: { label: 'Suppliers', noun: 'active suppliers' },
-		customer: { label: 'Customers', noun: 'customers' }
+		customer: { label: 'Customers', noun: 'customers' },
+		opening_receivable: { label: 'Opening bills (customers)', noun: 'open opening bills' },
+		opening_payable: { label: 'Opening bills (suppliers)', noun: 'open opening bills' }
 	};
 	const TILE_SPAN = '@min-pane-2/widgets:col-span-3';
 </script>

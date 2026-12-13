@@ -38,7 +38,10 @@ const KIND_LIST: Readonly<Record<RecordKind, { one: string; many: string }>> = {
 	// a batch field counts the PRODUCTS with such a batch (Go: `?missing=batch.<field>` on the products list)
 	batch: { one: 'product', many: 'products' },
 	supplier: { one: 'supplier', many: 'suppliers' },
-	customer: { one: 'customer', many: 'customers' }
+	customer: { one: 'customer', many: 'customers' },
+	// an opening bill still owed from the old books (lane OA, BFF 5ab)
+	opening_receivable: { one: 'customer opening bill', many: 'customer opening bills' },
+	opening_payable: { one: 'supplier opening bill', many: 'supplier opening bills' }
 };
 
 function fieldLine(g: FieldGap): CompletenessLine {

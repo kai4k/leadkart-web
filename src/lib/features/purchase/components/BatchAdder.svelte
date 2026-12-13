@@ -7,7 +7,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { createQuery } from '@tanstack/svelte-query';
-	import { listBatches } from '#lib/features/inventory/index.ts';
+	import { batchName, listBatches } from '#lib/features/inventory/index.ts';
 	import { Select } from '#lib/components/form/index.ts';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
@@ -49,7 +49,7 @@
 			hsn: product.hsn,
 			gstRateBps: product.gstRateBps,
 			batchId: b.id,
-			batchNumber: b.batch_number,
+			batchNumber: batchName(b),
 			held: b.quantity_quarantined,
 			costPaise: b.purchase_price_paise
 		});
@@ -74,7 +74,7 @@
 					: 'No units are held back'}
 			options={held.map((b) => ({
 				value: b.id,
-				label: `${b.batch_number} · exp ${formatDate(b.expiry_date)} · ${b.quantity_quarantined} held back`
+				label: `${batchName(b)} · exp ${formatDate(b.expiry_date)} · ${b.quantity_quarantined} held back`
 			}))}
 			bind:value={() => '', choose}
 		/>

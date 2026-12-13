@@ -5,4 +5,5 @@
  * reached through the gateway files.
  */
 export { listBatches } from './api';
+export { batchName } from './view-models';
 export { createProductPicker } from './product-picker.svelte.ts';

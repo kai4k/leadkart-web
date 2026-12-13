@@ -94,8 +94,19 @@ const DUE_STATUSES: Record<ReceivableStatus, StatusVm> = {
 };
 export const dueStatusView = (status: ReceivableStatus): StatusVm => DUE_STATUSES[status];
 
+/**
+ * An opening receivable's pill: a bill's due status; an on-account receipt (lane OA, BFF 5aa) is "On account", quiet: a
+ * credit is never due and never paid.
+ */
+export const openingStatusView = (status: OpeningReceivable['status']): StatusVm =>
+	status === 'on_account' ? { label: 'On account', variant: 'neutral' } : dueStatusView(status);
+
 /** "12 days late", "due in 3 days", "due today": the line under a due pill. */
-export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 'due_on'>): string {
+export function dueDistance(
+	r: Pick<ReceivableDto, 'days_past_due' | 'due_on'> & {
+		status: ReceivableDto['status'] | 'on_account';
+	}
+): string {
 	if (r.status === 'overdue') {
 		return r.days_past_due === 1 ? '1 day late' : `${r.days_past_due} days late`;
 	}
@@ -105,16 +116,19 @@ export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 
 
 const OPENING_KIND: Readonly<Record<OpeningReceivable['kind'], string>> = {
 	bill: 'Open bill from the old books',
-	difference: 'Ledger difference from the old books'
+	difference: 'Ledger difference from the old books',
+	// a receipt the old books never set against a bill (lane OA): a credit on the account
+	on_account: 'On-account receipt'
 };
 
 /**
  * The facts of an opening receivable (owed before LeadKart). A field the import left out (the bill amount, the
  * customer's mobile) stays in the list with no value, drawn as missing; a negative opening is a credit the customer
- * holds, so nothing is owed.
+ * holds, so nothing is owed. An on-account receipt has no bill amount and no terms: they are not shown.
  */
 export function openingFacts(r: OpeningReceivable): DescriptionItem[] {
 	const money = (paise: number) => (paise ? formatMoney(paise) : null);
+	const bill = r.kind !== 'on_account';
 	return [
 		{ label: 'What it is', value: OPENING_KIND[r.kind] },
 		{
@@ -126,13 +140,17 @@ export function openingFacts(r: OpeningReceivable): DescriptionItem[] {
 			value:
 				r.open_paise < 0 ? `Credit of ${formatMoney(-r.open_paise)}` : formatMoney(r.open_paise)
 		},
-		{
-			label: 'Bill amount',
-			value: r.bill_amount_paise === null ? null : formatMoney(r.bill_amount_paise)
-		},
+		...(bill
+			? [
+					{
+						label: 'Bill amount',
+						value: r.bill_amount_paise === null ? null : formatMoney(r.bill_amount_paise)
+					}
+				]
+			: []),
 		{ label: 'Received', value: money(r.received_paise) },
 		{ label: 'Credits applied', value: money(r.credit_applied_paise) },
-		{ label: 'Terms', value: `${r.terms_days} days` },
+		...(bill ? [{ label: 'Terms', value: `${r.terms_days} days` }] : []),
 		{ label: 'Mobile', value: r.customer_phone_e164 ?? null }
 	];
 }

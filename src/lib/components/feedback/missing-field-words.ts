@@ -8,6 +8,14 @@
  * the lazy notes, live here.
  */
 
+import type { MissingKind } from '#lib/api/errors.ts';
+
+/**
+ * Every kind of record a gap is counted on: the kinds a refusal names (`MissingKind`) and the opening bills, whose gap
+ * blocks nothing (lane OA, BFF 5ab): "Complete your data" counts them, no action is refused for them.
+ */
+export type GapKind = MissingKind | 'opening_receivable' | 'opening_payable';
+
 /** A field's name in a line ("No HSN") and its article in a sentence ("Add an HSN"): `a` unless it says. */
 export interface FieldWords {
 	readonly name: string;

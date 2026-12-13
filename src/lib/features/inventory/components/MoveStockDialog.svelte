@@ -14,7 +14,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { logMovementMutation } from '../queries';
 	import { logMovementFormSchema, type Batch } from '../schemas';
-	import { logMovementBody, movementOptions } from '../view-models';
+	import { batchName, logMovementBody, movementOptions } from '../view-models';
 
 	type Props = { open: boolean; onOpenChange: (open: boolean) => void; batch: Batch };
 	let { open = $bindable(false), onOpenChange, batch }: Props = $props();
@@ -31,7 +31,7 @@
 <FormDialog
 	bind:open
 	{onOpenChange}
-	title="Change the stock of batch {batch.batch_number}"
+	title="Change the stock of batch {batchName(batch)}"
 	description="Each change is kept in the batch's ledger with its reason. It cannot be edited afterwards."
 	submitLabel="Save change"
 	schema={logMovementFormSchema}

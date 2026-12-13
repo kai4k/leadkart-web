@@ -17,7 +17,7 @@
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import { openingReceivableQuery } from '../queries';
-	import { dueDistance, dueStatusView, openingFacts } from '../view-models';
+	import { dueDistance, openingFacts, openingStatusView } from '../view-models';
 
 	let { id }: { id: string } = $props();
 
@@ -32,7 +32,7 @@
 	notFound="This opening balance is no longer available to you."
 >
 	{#snippet children(r)}
-		{@const status = dueStatusView(r.status)}
+		{@const status = openingStatusView(r.status)}
 		{@const owed = r.outstanding_paise > 0}
 		<DetailPane testId="opening-detail" footer={canRecord && owed ? openingFooter : undefined}>
 			{#snippet title()}{r.customer_name || 'Customer'}{/snippet}

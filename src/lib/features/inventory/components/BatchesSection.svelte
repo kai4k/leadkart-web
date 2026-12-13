@@ -16,7 +16,7 @@
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
-	import { batchStatus, movementOptions } from '../view-models';
+	import { batchName, batchStatus, movementOptions } from '../view-models';
 	import FillBatchSheet from './FillBatchSheet.svelte';
 	import LedgerTable from './LedgerTable.svelte';
 	import MoveStockDialog from './MoveStockDialog.svelte';
@@ -93,7 +93,7 @@
 		{
 			id: 'number',
 			header: 'Batch',
-			accessor: (b) => b.batch_number,
+			accessor: batchName,
 			primary: true,
 			class: 'font-mono'
 		},
@@ -124,7 +124,7 @@
 {/snippet}
 
 {#snippet rowActions(batch: Batch)}
-	<RowActionsMenu label={`batch ${batch.batch_number}`} actions={actions(batch)} />
+	<RowActionsMenu label={`batch ${batchName(batch)}`} actions={actions(batch)} />
 {/snippet}
 
 {#snippet empty()}
@@ -181,7 +181,7 @@
 <Dialog.Root bind:open={historyOpen}>
 	<Dialog.Content size="lg">
 		<Dialog.Header>
-			<Dialog.Title>Stock history of batch {history?.batch_number}</Dialog.Title>
+			<Dialog.Title>Stock history of batch {history ? batchName(history) : ''}</Dialog.Title>
 			<Dialog.Description>Every change to this batch, newest first.</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Body>

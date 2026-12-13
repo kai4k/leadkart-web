@@ -13,6 +13,9 @@ export const PRODUCT_WORDS = {
 } as const satisfies Record<string, FieldWords>;
 
 export const BATCH_WORDS = {
+	// lane LN (BFF 5ac): a batch an import landed without a number, or with an opening stock that was no whole count
+	batch_number: { name: 'batch number' },
+	opening_stock: { name: 'counted opening stock' },
 	expiry_date: { name: 'expiry', article: 'an' },
 	mrp: { name: 'MRP', article: 'an' },
 	purchase_price: { name: 'purchase price' },

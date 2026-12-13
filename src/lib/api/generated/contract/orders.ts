@@ -34,6 +34,7 @@ export { PaymentReminderDto } from './schema/PaymentReminderDto';
 export { ReceivableDetailDto } from './schema/ReceivableDetailDto';
 export { PaymentDto } from './schema/PaymentDto';
 export { OpeningReceivableDto } from './schema/OpeningReceivableDto';
+export { FillOpeningBillNumberRequest } from './schema/FillOpeningBillNumberRequest';
 export { RecordPaymentRequest } from './schema/RecordPaymentRequest';
 export { RecordPaymentResponse } from './schema/RecordPaymentResponse';
 export { ChangeDueDateRequest } from './schema/ChangeDueDateRequest';

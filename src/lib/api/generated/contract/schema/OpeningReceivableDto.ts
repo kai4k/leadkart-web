@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { MissingFieldGap } from './MissingFieldGap';
 import { PaymentDto } from './PaymentDto';
 
 export const OpeningReceivableDto = /*#__PURE__*/ z
@@ -13,7 +14,7 @@ export const OpeningReceivableDto = /*#__PURE__*/ z
 		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
 		customer_name: /*#__PURE__*/ z.string(),
 		customer_phone_e164: /*#__PURE__*/ z.string().optional(),
-		kind: /*#__PURE__*/ z.enum(['bill', 'difference']),
+		kind: /*#__PURE__*/ z.enum(['bill', 'difference', 'on_account']),
 		number: /*#__PURE__*/ z.string(),
 		bill_date: /*#__PURE__*/ z.string(),
 		due_on: /*#__PURE__*/ z.string(),
@@ -23,11 +24,19 @@ export const OpeningReceivableDto = /*#__PURE__*/ z
 		received_paise: /*#__PURE__*/ z.number().int(),
 		credit_applied_paise: /*#__PURE__*/ z.number().int().gte(0),
 		outstanding_paise: /*#__PURE__*/ z.number().int(),
-		status: /*#__PURE__*/ z.enum(['paid', 'not_due', 'due_soon', 'due_today', 'overdue']),
+		status: /*#__PURE__*/ z.enum([
+			'paid',
+			'not_due',
+			'due_soon',
+			'due_today',
+			'overdue',
+			'on_account'
+		]),
 		days_past_due: /*#__PURE__*/ z.number().int().gte(0),
 		bucket: /*#__PURE__*/ z.enum(['not_due', '1-30', '31-60', '61-90', '90+']).optional(),
 		import_id: /*#__PURE__*/ z.string().uuid(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		payments: /*#__PURE__*/ z.array(PaymentDto)
+		payments: /*#__PURE__*/ z.array(PaymentDto),
+		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap)
 	})
 	.passthrough();

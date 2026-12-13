@@ -10601,11 +10601,13 @@ export interface paths {
 						| 'hsn_code'
 						| 'gst_rate'
 						| 'drug_schedule'
+						| 'batch.batch_number'
 						| 'batch.expiry_date'
 						| 'batch.mrp'
 						| 'batch.purchase_price'
 						| 'batch.manufacturer_name'
-						| 'batch.manufacturing_licence_number';
+						| 'batch.manufacturing_licence_number'
+						| 'batch.opening_stock';
 				};
 				header?: {
 					/**
@@ -11028,18 +11030,22 @@ export interface paths {
 		/**
 		 * Import batches with their opening stock in chunks, row by row (workbook importer)
 		 * @description The Batches sheet, landed row by row as `POST /inventory/products/bulk` (the same states, notes, budget, command
-		 *     id and errors; one `inventory.batches_imported.v1` per commit). `source_key`, `batch_number` (at most 100
-		 *     characters) and `product_key` are required. The product comes from `product_key`, a products row an earlier
+		 *     id and errors; one `inventory.batches_imported.v1` per commit). `source_key` and `product_key` are required;
+		 *     `batch_number` is at most 100 characters. A row without a `batch_number` lands `incomplete` with the gap
+		 *     `batch_number` (blocks selling and invoicing), keyed by its `source_key` (two such rows of one product both
+		 *     land); its stock counts, but it is never reserved, sold, invoiced or shipped until `PATCH
+		 *     /inventory/batches/{batchId}` sets the number. It takes no `takes` value. The product comes from `product_key`, a products row an earlier
 		 *     import landed; on a dry run also a key of `assume_keys.products`. A product not landed yet is `to_fix`
 		 *     `waiting_for` (`ref` `{kind: products, source_key}`; the held row lands once its product does). A product key
-		 *     is never a supplier. The same batch number under that product with another key, or on an earlier row of the
-		 *     chunk, is `clashes_with` on `batch_number`.
+		 *     is never a supplier. The same (present) batch number under that product with another key, or on an earlier row
+		 *     of the chunk, is `clashes_with` on `batch_number`.
 		 *
 		 *     `expiry` is `YYYY-MM` (the month's last day); `manufacture_date` `YYYY-MM-DD`, not after the company's business
 		 *     day (`in_future` otherwise); `mrp` and `purchase_price` rupees to two places. A value that does not read is
 		 *     dropped with the note `invalid`, the batch incomplete when the field is a gap (`expiry_date` blocks selling,
-		 *     `mrp` quoting and invoicing). `opening_stock` is a whole number of units: a fraction is `to_fix` `not_whole`,
-		 *     text `to_fix` `invalid`; a negative count is taken as none (`negative_stock_zeroed`); a batch past its printed
+		 *     `mrp` quoting and invoicing). `opening_stock` is a whole number of units: a fraction lands the batch `incomplete` with no stock
+		 *     (never rounded): the gap `opening_stock` (blocks nothing; `opening_stock_pending` keeps the value) and the note
+		 *     `not_whole` quoting it; any stock movement on the batch counts it in and ends the gap. Text is `to_fix` `invalid`; a negative count is taken as none (`negative_stock_zeroed`); a batch past its printed
 		 *     expiry on the business day takes none (`expired_no_stock`). A positive stock is posted as ONE `inbound`
 		 *     movement, reason `Opening stock`, with the batch. A re-run answers the batch `already_there` and posts nothing.
 		 *     `manufacturer_key` (a landed supplier) or a name exactly one supplier carries links the batch's supplier; an
@@ -12718,8 +12724,9 @@ export interface paths {
 		/**
 		 * Fill the missing fields of a Batch
 		 * @description Requires `inventory.stock.manage`. Fills the printed fields a workbook import left missing
-		 *     (`FillBatchRequest`): fill-only, a value is never changed or cleared. Once the batch has an
-		 *     expiry it may be reserved and sold (and, with an MRP, FEFO offers it).
+		 *     (`FillBatchRequest`), the batch number included: fill-only, a value is never changed or cleared.
+		 *     Once the batch has its number and an expiry it may be reserved and sold (and, with an MRP, FEFO
+		 *     offers it).
 		 */
 		patch: {
 			parameters: {
@@ -12826,7 +12833,7 @@ export interface paths {
 				400: components['responses']['TenantScopeInvalid'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `concurrency_conflict`: the batch changed at the same moment; retry. */
+				/** @description `concurrency_conflict`: the batch changed at the same moment; retry. `already_exists` (`errors{batch_number: [already_exists]}`): another batch of the product has that batch number. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -12971,6 +12978,9 @@ export interface paths {
 		 *     the batch's quantity_on_hand atomically (single tx). Idempotency
 		 *     via `X-Command-Id` per ADR 0031.
 		 *
+		 *     Any movement on a batch an import landed with a fractional opening stock counts its stock in: the gap
+		 *     `opening_stock` and `opening_stock_pending` clear.
+		 *
 		 *     Quantity is the POSITIVE magnitude — direction is implicit in
 		 *     Type (Outbound subtracts). Adjustment writes the positive
 		 *     magnitude in slice 1; future `direction` field for up/down.
@@ -13102,7 +13112,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_movement_type` — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (`reservation` and `release` are not public); `missing_field` — an `outbound` from a batch without an expiry (an imported batch): the body names the batch and the field (`missing{kind, record_id, record_name, field, action}`), fill it first; otherwise validation (`validation_failed`) */
+				/** @description `invalid_movement_type` — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (`reservation` and `release` are not public); `missing_field` — an `outbound` from a batch without its batch number or an expiry (an imported batch; the number is named first): the body names the batch and the field (`missing{kind, record_id, record_name, field, action}`), fill it first; otherwise validation (`validation_failed`) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -19166,6 +19176,11 @@ export interface paths {
 		 *     - `customer`: leads at stage converted only (a lead's own `missing_fields` names every
 		 *       action-blocking field at any stage, but the counts, like `GET /crm/leads?missing=`, read the
 		 *       customers).
+		 *     - `opening_receivable`: what customers still owe from the old books (the opening rows
+		 *       `GET /orders/receivables` lists, after the cover of their opening credits); field `bill_number`
+		 *       (a bill imported without one; blocks nothing). Lane OA round 1.
+		 *     - `opening_payable`: what the company still owes its suppliers from the old books (the opening rows
+		 *       `GET /purchase/payables` lists); field `bill_number`, as above.
 		 *
 		 *     `fields`: every field some record misses, across kinds, each with its `kind`, `records` (how many
 		 *     miss it) and `blocks` (the actions it blocks, from the gap table every record's
@@ -19177,6 +19192,13 @@ export interface paths {
 		 *     - `supplier` field X: `GET /purchase/suppliers?missing=X&active=active` (the list's default is
 		 *       every supplier; the count is active ones only).
 		 *     - `customer` field X: `GET /crm/leads?missing=X` (converted leads).
+		 *     - `opening_receivable` field `bill_number`: `GET /orders/receivables?missing=bill_number`.
+		 *     - `opening_payable` field `bill_number`: `GET /purchase/payables?missing=bill_number`.
+		 *
+		 *     Imported gaps count like any other: a batch imported without its number is `batch` field
+		 *     `batch_number` (it blocks selling and invoicing), one whose opening stock was a fraction is `batch` field
+		 *     `opening_stock` (only shown: any stock movement counts it in), and a supplier imported without its state is
+		 *     `supplier` field `state` (it blocks purchasing).
 		 *
 		 *     Go owns the order of `fields`, and a client keeps it: fields that block an action first, then the
 		 *     most `records` first, then the kind's order above, then the gap table's field order.
@@ -19307,7 +19329,9 @@ export interface paths {
 		 *     `customer_lead_id` (400 `invalid_customer_lead_id`), `customer` (starts-with, same rules as the
 		 *     order list). An opening credit (an advance received) is never listed: it covers its customer's open
 		 *     opening receivables oldest first (`credit_applied_paise`), and a row it clears is not listed.
-		 *     Gate `orders.payments.read`.
+		 *     `missing=bill_number` narrows to the opening bills imported without a number (Complete your data;
+		 *     the `opening_receivable` count of `GET /data-completeness` is exactly these rows); any other value
+		 *     is 400 `invalid_missing_filter`. Gate `orders.payments.read`.
 		 */
 		get: {
 			parameters: {
@@ -19316,6 +19340,8 @@ export interface paths {
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					status?: 'not_due' | 'due_soon' | 'due_today' | 'overdue';
+					/** @description Only the opening bills without a number. */
+					missing?: 'bill_number';
 					bucket?: 'not_due' | '1-30' | '31-60' | '61-90' | '90+';
 					customer_lead_id?: string;
 					customer?: string;
@@ -19651,7 +19677,164 @@ export interface paths {
 		delete?: never;
 		options?: never;
 		head?: never;
-		patch?: never;
+		/**
+		 * Fill the number of an opening bill imported without one
+		 * @description Complete your data (lane OA round 1): sets `bill_number` on a bill (`kind: bill`) the workbook
+		 *     import landed without a number (its `missing_fields` names `bill_number`). Fill-only: a bill that has
+		 *     a number (the old books' history, or one filled before) answers 422 `field_already_set`
+		 *     (`errors.bill_number: [field_already_set]`) and nothing changes; the same number again changes
+		 *     nothing. A number the customer's bill of the same `bill_date` already has is 409 `bill_number_taken`
+		 *     (`errors.bill_number: [bill_number_taken]`), nothing written. A difference or an on-account receipt is
+		 *     422 `validation_failed` (`errors.bill_number: [not_a_bill]`); an empty or absent number is
+		 *     `[required]`, one over 100 characters `[invalid]`. The write is audited. Answers the opening
+		 *     receivable as `GET` does (ADR 0074) to a caller who may read it (`orders.payments.read`), else 204.
+		 *     Unknown: 404 `opening_receivable_not_found`. Gate `orders.customers.import` (who imports the Open
+		 *     bills of customers).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['FillOpeningBillNumberRequest'];
+				};
+			};
+			responses: {
+				/** @description The opening receivable, as `GET /orders/opening-receivables/{openingReceivableId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningReceivableDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_opening_receivable_id`, or a body that is not JSON */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_receivable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `bill_number_taken` (`errors.bill_number: [bill_number_taken]`): the customer's bill of that date has this number. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `field_already_set` (`errors.bill_number: [field_already_set]`) or `validation_failed` (`errors.bill_number`: `required`, `invalid`, `not_a_bill`). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
 		trace?: never;
 	};
 	'/api/v1/orders/opening-receivables/{openingReceivableId}/payments': {
@@ -19668,7 +19851,9 @@ export interface paths {
 		 * @description Kinds `full` (a receipt) and `refund` only, never by cheque (ruling 17: an opening receivable
 		 *     takes payments, not cheque allocations). The receivable's outstanding moves in the same
 		 *     transaction. Unknown, or its customer outside the caller's lead scope: 404
-		 *     `opening_receivable_not_found`, nothing written. Gate `orders.payments.record`.
+		 *     `opening_receivable_not_found`, nothing written. An on-account receipt is a credit on the customer's
+		 *     account, never paid: 409 `on_account_not_payable`, nothing written (applying it to a bill is a later
+		 *     feature). Gate `orders.payments.record`.
 		 */
 		post: {
 			parameters: {
@@ -19791,7 +19976,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `payment_duplicate_reference` */
+				/** @description `payment_duplicate_reference`; `on_account_not_payable` (an on-account receipt takes no payment) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -21540,27 +21725,34 @@ export interface paths {
 		/**
 		 * Post customers' open bills as opening receivables, row by row (workbook importer)
 		 * @description Workbook importer (ADR 0081), the Open bills sheet's customer rows, chunked and answered as the Customers
-		 *     sheet is (dry run, then commit; `created`, `already_there` or `to_fix`, never `incomplete`: an entry has no
-		 *     gaps). `party_key` names the customer by the `source_key` its `customer_accounts` row landed under; a row
+		 *     sheet is (dry run, then commit; `created`, `incomplete`, `already_there` or `to_fix`: a bill without its
+		 *     `bill_number` is `incomplete`, see below). `party_key` names the customer by the `source_key` its `customer_accounts` row landed under; a row
 		 *     naming one not landed yet is `to_fix` `waiting_for` it, and the Import inbox retries the row when it lands.
 		 *     A row is `OpeningReceivableImportRow`; a supplier's rows are Purchase's `opening_payables` kind, and a
 		 *     `party_kind` member is refused (400, `errors` names `rows`). A landed row is an Orders opening receivable
 		 *     (`GET /orders/opening-receivables/{id}`) carrying the row's `source_key`: a rerun of the workbook answers
-		 *     `already_there` and posts nothing twice. Each is also posted once per natural key: a bill once per
-		 *     (customer, `bill_number`, `bill_date`), an opening difference once per customer; a row naming one already
-		 *     posted under another `source_key` is `to_fix` `clashes_with`.
+		 *     `already_there` and posts nothing twice. Each is also posted once per natural key: a bill or an on-account
+		 *     receipt with a number, once per (customer, `bill_number`, `bill_date`), an opening difference once per
+		 *     customer (a bill or an on-account receipt without a number has none: only its `source_key` protects it); a row naming
+		 *     one already posted under another `source_key` is `to_fix` `clashes_with`.
 		 *
-		 *     `entry` is `Bill` (the default) or `Opening difference` (the customer's ledger total less its open bills; no
-		 *     bill number). `bill_number` is required only for a bill. `bill_date` (YYYY-MM-DD) and a non-zero `open_amount`
+		 *     `entry` is `Bill` (the default), `Opening difference` (the customer's ledger total less its open bills and
+		 *     on-account receipts; no bill number) or `On-account receipt` (money the customer paid that the old books never
+		 *     set against a bill: a credit on its account, kind `on_account`, never due, aged or paid; `bill_number` is the
+		 *     voucher's, optional; `open_amount` below zero; a `due_date` or `bill_amount` is left out with a `notes` entry
+		 *     `not_applicable`, and the row still lands). `On-account payment` is a supplier's: `invalid` here.
+		 *     `bill_number` is optional: a bill without one (MARG keeps some, invoice type I) lands `incomplete`, its
+		 *     `missing_fields` `[{field: bill_number, blocks: []}]`, and no number is made up. `bill_date` (YYYY-MM-DD) and a non-zero `open_amount`
 		 *     (rupees, at most 2 decimals; negative is an advance received) are required. `due_date` is kept when given
 		 *     (never before the bill date); else it is the bill date plus the customer account's terms, else the company
 		 *     default (`credit.default_terms_days`). `bill_amount` is information only: a value that is not money is left
 		 *     out with a `notes` entry.
 		 *
-		 *     `to_fix` reasons: `required` (`source_key`, `party_key`, `bill_number` of a bill, `bill_date`, `open_amount`),
+		 *     `to_fix` reasons: `required` (`source_key`, `party_key`, `bill_date`, `open_amount`),
 		 *     `invalid` (`entry`, `bill_date`, one after the company's business day included, `due_date`, `open_amount`, zero
-		 *     included), `too_long` (`source_key`, `party_key`, `bill_number` over 100 characters), `invalid_characters`
-		 *     (U+0000 in any cell), `duplicate_in_workbook`, `clashes_with` (`field` `bill_number` for a bill, `entry` for an
+		 *     included, and zero or above on an on-account receipt), `too_long` (`source_key`, `party_key`, `bill_number` over
+		 *     100 characters), `invalid_characters` (U+0000 in any cell), `duplicate_in_workbook`, `clashes_with` (`field`
+		 *     `bill_number` for a bill or an on-account receipt, `entry` for an
 		 *     opening difference; `record_id` the opening already posted with that natural key; a repeat of an earlier row
 		 *     of the chunk names it in `ref` and, on a commit, its new opening in `record_id`), `waiting_for` (`field`
 		 *     `party_key`, `ref` the customer account not landed yet).
@@ -24478,7 +24670,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `missing_field` — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (`missing{kind: company, field: gstin}`) or no state (`company` `state`); the customer has no state (`customer` `state_code`); a batch the order holds has no MRP (`batch` `mrp`, the invoice prints it). The body names the record (`missing{kind, record_id, record_name, field, action: invoicing}`); fill it first. The order stays `packed` and no invoice number is taken. */
+				/** @description `missing_field` — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (`missing{kind: company, field: gstin}`) or no state (`company` `state`); the customer has no state (`customer` `state_code`); a batch the order holds has no batch number (`batch` `batch_number`) or, with one, no MRP (`batch` `mrp`): the invoice prints both. The body names the record (`missing{kind, record_id, record_name, field, action: invoicing}`); fill it first. The order stays `packed` and no invoice number is taken. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29491,8 +29683,8 @@ export interface paths {
 					q?: components['parameters']['PurchaseSearch'];
 					active?: 'active' | 'inactive';
 					kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
-					/** @description Keeps the suppliers missing this licence their kind needs (a gap `missing_fields` names). Any other value is 400 `invalid_missing_filter`. */
-					missing?: 'drug_licence' | 'mfg_licence';
+					/** @description Keeps the suppliers missing their state (an imported supplier with neither a GSTIN nor a State) or this licence their kind needs (a gap `missing_fields` names). Any other value is 400 `invalid_missing_filter`. */
+					missing?: 'state' | 'drug_licence' | 'mfg_licence';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
@@ -29744,17 +29936,19 @@ export interface paths {
 		 *     Every row ends in one state, the answer is 200 `{import_id, results}` for a dry run and a commit alike, and a
 		 *     row problem never refuses the chunk:
 		 *     - `created`: a supplier, complete (`id`; none on a dry run).
-		 *     - `incomplete`: a supplier missing a licence its kind needs (a manufacturer its drug and manufacturing licence,
-		 *       a trader its drug licence); `missing_fields` names each, blocking only `receiving_goods`. An import never
-		 *       answers the hand-made supplier's `licence_required`.
+		 *     - `incomplete`: a supplier missing its state (neither a valid GSTIN nor a `state`: `state` blocks `purchasing`, so
+		 *       no bill, debit note or job-work challan is made until `PATCH /purchase/suppliers/{supplierId}` sets
+		 *       `state_code`; goods may still come in) or a licence its kind needs (a manufacturer its drug and manufacturing
+		 *       licence, a trader its drug licence; each blocks `receiving_goods`); `missing_fields` names each. An import
+		 *       never answers the hand-made supplier's `licence_required`.
 		 *     - `already_there`: its source key was imported before; skipped, `id` names that supplier.
 		 *     - `to_fix`: `reasons` say why, and its `notes` too; a commit holds the row in the Import inbox. `required` /
 		 *       `too_long` on `source_key` or `name`; `invalid_characters` on `source_key` or `name` (U+0000; the inbox holds
 		 *       the row without it, a member that lost one noted unless a reason or note names it); `duplicate_in_workbook` (the
 		 *       key on an earlier row of the import; `ref` names it); `clashes_with` on `gstin` for an active row (a live
 		 *       supplier of the company holds it: `record_id`; or an earlier active row of the chunk: `ref`; an inactive row
-		 *       never clashes, as only live suppliers hold a GSTIN); `required` on `state` (no valid GSTIN and no readable
-		 *       State).
+		 *       never clashes, as only live suppliers hold a GSTIN); `invalid` on `state` (a `state` that names no state, and
+		 *       no valid GSTIN to settle it: a wrong value, not a missing one).
 		 *
 		 *     Values: `kind` Manufacturer, Supplier, Packing or Other in any case (empty: Supplier; anything else: Supplier
 		 *     and a note); `status` Active or Inactive (empty: Active; Inactive lands the supplier inactive; anything else:
@@ -30071,6 +30265,291 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/opening-payables/{openingPayableId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One opening payable
+		 * @description What the company owed a supplier at the cut-over to LeadKart, imported from its old books (workbook
+		 *     importer): an open bill (`kind: bill`), the ledger difference (`kind: difference`) or an on-account
+		 *     payment (`kind: on_account`), with what was paid against it and what is still owed. Its
+		 *     `missing_fields` names `bill_number` for a bill imported without one (lane OA round 1). Unknown: 404
+		 *     `opening_payable_not_found`. Gate `purchase.payments.read`, as the payables list.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingPayableId: components['parameters']['OpeningPayableId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The opening payable */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningPayableDto'];
+					};
+				};
+				/** @description `invalid_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `opening_payable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		/**
+		 * Fill the number of an opening bill imported without one
+		 * @description Complete your data (lane OA round 1): sets `bill_number` on a bill (`kind: bill`) the workbook
+		 *     import landed without a number. Fill-only: a bill that has a number answers 422 `field_already_set`
+		 *     (`errors.bill_number: [field_already_set]`) and nothing changes; the same number again changes
+		 *     nothing. A number the supplier's bill of the same `bill_date` already has is 409 `bill_number_taken`
+		 *     (`errors.bill_number: [bill_number_taken]`), nothing written. A difference or an on-account payment is
+		 *     422 `validation_failed` (`errors.bill_number: [not_a_bill]`); an empty or absent number is
+		 *     `[required]`, one over 100 characters `[invalid]`. The write is audited and moves `version`.
+		 *     Answers the opening payable as `GET` does (ADR 0074) to a caller who may read it
+		 *     (`purchase.payments.read`), else 204. Unknown: 404 `opening_payable_not_found`. Gate
+		 *     `purchase.suppliers.import` (who imports the Open bills of suppliers).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingPayableId: components['parameters']['OpeningPayableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['FillOpeningBillNumberRequest'];
+				};
+			};
+			responses: {
+				/** @description The opening payable, as `GET /purchase/opening-payables/{openingPayableId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningPayableDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_id`, or a body that is not JSON */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_payable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `bill_number_taken` (`errors.bill_number: [bill_number_taken]`): the supplier's bill of that date has this number. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `field_already_set` (`errors.bill_number: [field_already_set]`) or `validation_failed` (`errors.bill_number`: `required`, `invalid`, `not_a_bill`). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		trace?: never;
+	};
 	'/api/v1/purchase/opening-payables/bulk/retry': {
 		parameters: {
 			query?: never;
@@ -30254,21 +30733,29 @@ export interface paths {
 		 *
 		 *     Every row ends in one state:
 		 *     - `created`: an opening payable (`id`; none on a dry run). A bill is owed (a positive `open_amount`); a
-		 *       negative one is an advance the company paid, which stands on the supplier's account.
+		 *       negative one is an advance the company paid, which stands on the supplier's account. An `On-account
+		 *       payment` (money the company paid that the old books never set against a bill) is kind `on_account`: a
+		 *       credit on the supplier's account, never due, aged or paid; its `open_amount` is below zero, its
+		 *       `bill_number` (the voucher's) optional, and a `due_date` or `bill_amount` is left out with a `notes` entry
+		 *       `not_applicable` (the row still lands).
+		 *     - `incomplete`: a bill without its `bill_number` (MARG keeps some, invoice type I), posted as `created` is,
+		 *       with `missing_fields` `[{field: bill_number, blocks: []}]`; no number is made up.
 		 *     - `already_there`: its source key was imported before; skipped, `id` names that opening payable.
 		 *     - `to_fix`: `reasons` say why, and its `notes` too; a commit holds the row in the Import inbox.
 		 *       `required` / `too_long` / `invalid_characters` on `source_key`; `duplicate_in_workbook` (the key on an
-		 *       earlier row of the import; `ref` names it); `required` on `party_key`, `bill_number` (a bill), `bill_date`
-		 *       or `open_amount`; `invalid` on `entry` (neither Bill nor Opening difference), `bill_date` (not a
+		 *       earlier row of the import; `ref` names it); `required` on `party_key`, `bill_date`
+		 *       or `open_amount`; `invalid` on `entry` (none of Bill, Opening difference and On-account payment: an
+		 *       `On-account receipt` is a customer's), `bill_date` (not a
 		 *       YYYY-MM-DD date, or after the company's business day), `due_date` (not a date, or before the bill date) or
-		 *       `open_amount` (not money, or zero); `waiting_for` on `party_key` (`ref` names the supplier row the bill
+		 *       `open_amount` (not money, or zero; zero or above on an on-account payment); `waiting_for` on `party_key` (`ref` names the supplier row the bill
 		 *       waits for: no supplier carries that source key yet, or its row is still to fix; the retry lands it once
-		 *       the supplier is there); `clashes_with` on `bill_number` (a bill) or `entry` (a difference), the entry
+		 *       the supplier is there); `clashes_with` on `bill_number` (a bill or an on-account payment) or `entry` (a difference), the entry
 		 *       already posted for that natural key (`record_id`), or an earlier row of the chunk (`ref`, and the
-		 *       `record_id` it posted). A bill's natural key is its supplier, number and bill date; a supplier has one
+		 *       `record_id` it posted). A numbered bill's natural key is its supplier, number and bill date, and so is a numbered
+		 *       on-account payment's (a bill or an on-account payment without a number has none: only its source key protects it); a supplier has one
 		 *       difference.
 		 *
-		 *     Values: `entry` Bill or Opening difference in any case (empty: Bill); `due_date` empty is the bill date plus
+		 *     Values: `entry` Bill, Opening difference or On-account payment in any case (empty: Bill); `due_date` empty is the bill date plus
 		 *     the supplier's payment terms (45 days at most for a micro or small supplier); `bill_amount`, information
 		 *     only, is dropped with a note when it is not money.
 		 *
@@ -33995,7 +34482,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too) */
+				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, the bill takes its tax heads from it, set it first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -34376,7 +34863,8 @@ export interface paths {
 		 *     and a bill held for a rate variance takes none (409 `bill_needs_review`). An allocation may name an
 		 *     opening payable (`opening_payable_id`: what was owed at the cut-over to LeadKart) instead of a bill:
 		 *     it is settled the same way under its lock (404 `opening_payable_not_found`; an advance paid takes
-		 *     nothing, 409 `exceeds_outstanding`). Cash above 10,000 rupees
+		 *     nothing, 409 `exceeds_outstanding`; an on-account payment of the old books takes nothing, 409
+		 *     `on_account_not_payable`). Cash above 10,000 rupees
 		 *     to one supplier in a day answers a `cash_over_limit` warning, never a refusal (Income Tax Act
 		 *     s.40A(3)). A supplier switched off can still be paid. Gate `purchase.payments.record`.
 		 */
@@ -34483,7 +34971,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `exceeds_outstanding`, `bill_needs_review` */
+				/** @description `exceeds_outstanding`, `bill_needs_review`, `on_account_not_payable` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -34635,7 +35123,8 @@ export interface paths {
 		 *     Account). One transaction: the payment is locked first (the sum is at most `on_account_paise`,
 		 *     else 409 `exceeds_on_account`), then each bill in id order (at most what it owes, else 409
 		 *     `exceeds_outstanding`; a held bill takes none, 409 `bill_needs_review`); an allocation may name an
-		 *     opening payable (`opening_payable_id`) instead, settled after the bills, in id order. Gate
+		 *     opening payable (`opening_payable_id`) instead, settled after the bills, in id order. An on-account payment
+		 *     of the old books takes none (409 `on_account_not_payable`). Gate
 		 *     `purchase.payments.record`; answers the payment to a holder of `purchase.payments.read` (ADR 0074).
 		 */
 		post: {
@@ -34752,7 +35241,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `exceeds_on_account`, `exceeds_outstanding`, `bill_needs_review` */
+				/** @description `exceeds_on_account`, `exceeds_outstanding`, `bill_needs_review`, `on_account_not_payable` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -34926,11 +35415,15 @@ export interface paths {
 		 * @description The open bills and the open opening payables (what was owed at the cut-over to LeadKart, `kind:
 		 *     opening_bill`), earliest due first (keyset on `(due_on, id)`). `bucket` narrows to an ageing
 		 *     bucket by days past due at `as_of` (default today in IST): `not_due`, `1_15`, `16_30`, `31_60`,
-		 *     `over_60`. Red means overdue only. Gate `purchase.payments.read`.
+		 *     `over_60`. Red means overdue only. `missing=bill_number` narrows to the opening bills imported without
+		 *     a number (Complete your data; the `opening_payable` count of `GET /data-completeness` is exactly these
+		 *     rows); any other value is 400 `invalid_missing_filter`. Gate `purchase.payments.read`.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/** @description Only the opening bills without a number. */
+					missing?: 'bill_number';
 					bucket?: 'not_due' | '1_15' | '16_30' | '31_60' | 'over_60';
 					supplier_id?: string;
 					as_of?: string;
@@ -35375,7 +35868,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN) */
+				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, set it first, before any batch is checked) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -36031,7 +36524,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_job_work`, `supplier_inactive`, `material_inactive` */
+				/** @description `invalid_job_work`, `supplier_inactive`, `material_inactive`, `missing_field` (a job worker an import brought without its state: `missing{kind: supplier, record_id, record_name, field: state, action: purchasing}`; ITC-04 reports it, so set the state first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -38834,9 +39327,9 @@ export interface components {
 			source_key?: string;
 			/** @description The `source_key` of the customer (Customers sheet); required. */
 			party_key?: string;
-			/** @description `Bill` (default when empty) or `Opening difference`. */
+			/** @description `Bill` (default when empty), `Opening difference` or `On-account receipt` (a credit: `open_amount` below zero, no due date or bill amount, `bill_number` optional). `On-account payment` is a supplier's: `invalid` here. */
 			entry?: string;
-			/** @description The old system's bill number (at most 100 characters); required for a bill only. */
+			/** @description The old system's bill or voucher number (at most 100 characters); optional: a bill without one lands incomplete. */
 			bill_number?: string;
 			/** @description YYYY-MM-DD; required. */
 			bill_date?: string;
@@ -38858,9 +39351,9 @@ export interface components {
 			source_key?: string;
 			/** @description The `source_key` of the supplier (Suppliers sheet); required. */
 			party_key?: string;
-			/** @description `Bill` (default when empty) or `Opening difference`. */
+			/** @description `Bill` (default when empty), `Opening difference` or `On-account payment` (a credit: `open_amount` below zero, no due date or bill amount, `bill_number` optional). `On-account receipt` is a customer's: `invalid` here. */
 			entry?: string;
-			/** @description The supplier's bill number (at most 100 characters); required for a bill only. */
+			/** @description The supplier's bill or voucher number (at most 100 characters); optional: a bill without one lands incomplete. */
 			bill_number?: string;
 			/** @description YYYY-MM-DD; required. */
 			bill_date?: string;
@@ -38967,7 +39460,7 @@ export interface components {
 			[key: string]: string;
 		};
 		BulkLandingReason: {
-			/** @description `required`, `too_long`, `invalid`, `invalid_characters`, `duplicate_in_workbook`, `clashes_with`, `waiting_for`, `parent_dismissed`, `not_whole`. */
+			/** @description `required`, `too_long`, `invalid`, `invalid_characters`, `duplicate_in_workbook`, `clashes_with`, `waiting_for`, `parent_dismissed`. (`not_whole` is a note since 2026-12-14: a fractional opening stock lands with none.) */
 			code: string;
 			/** @description The row member at fault. */
 			field?: string;
@@ -38982,7 +39475,7 @@ export interface components {
 			 */
 			record_id?: string;
 		};
-		/** @description A value an import left empty, and why. `phone_shared_blanked` (customers): another customer kept the phone (one phone is one customer); the row landed without it, and `ref` or `record_id` names who kept it. */
+		/** @description A value an import left empty, and why. `phone_shared_blanked` (customers): another customer kept the phone (one phone is one customer); the row landed without it, and `ref` or `record_id` names who kept it. `not_applicable` (opening_receivables, opening_payables): an on-account entry has no due date or bill amount; the value was left out and the row landed. `not_whole` (batches): the opening stock had a fraction; the batch landed with none, never rounded, `original` quoting it, and incomplete with the gap `opening_stock` until a stock movement counts it in. */
 		ImportNote: {
 			field: string;
 			/**
@@ -39001,6 +39494,8 @@ export interface components {
 				| 'negative_stock_zeroed'
 				| 'expired_no_stock'
 				| 'phone_shared_blanked'
+				| 'not_whole'
+				| 'not_applicable'
 				| 'no_member'
 				| 'owner_conflict';
 			/** @description The value as the file had it (absent for a value with invalid characters). */
@@ -40241,9 +40736,9 @@ export interface components {
 			source_key: string;
 			/** @description The source key of the supplier the bill is owed to (a Suppliers sheet row). */
 			party_key: string;
-			/** @description Bill or Opening difference (any case); empty is Bill. */
+			/** @description Bill, Opening difference or On-account payment (any case); empty is Bill. On-account receipt is a customer's: invalid here. */
 			entry?: string;
-			/** @description The supplier's bill number, at most 100 characters; required on a bill, none on a difference. */
+			/** @description The supplier's bill or voucher number, at most 100 characters; optional (a bill without one lands incomplete), none on a difference. */
 			bill_number?: string;
 			/** @description YYYY-MM-DD, not after the company's business day. */
 			bill_date?: string;
@@ -40256,7 +40751,7 @@ export interface components {
 		};
 		/** @description One missing field of an incomplete record (workbook importer) and the actions it blocks. An action that needs the field answers 422 `missing_field` naming the record and the field. */
 		MissingFieldGap: {
-			/** @description The field code (product: dosage_form, pack_size, hsn_code, gst_rate, drug_schedule; batch: expiry_date, mrp, purchase_price, manufacturer_name, manufacturing_licence_number; supplier: drug_licence, mfg_licence; customer: phone, pincode, address, state_code, owner; company: gstin, state, pan, drug_licence, phone, address). */
+			/** @description The field code (product: dosage_form, pack_size, hsn_code, gst_rate, drug_schedule; batch: expiry_date, mrp, purchase_price, manufacturer_name, manufacturing_licence_number; supplier: drug_licence, mfg_licence; customer: phone, pincode, address, state_code, owner; opening_receivable, opening_payable: bill_number; company: gstin, state, pan, drug_licence, phone, address). */
 			field: string;
 			/** @description Empty: the gap is only shown. */
 			blocks: (
@@ -40518,7 +41013,7 @@ export interface components {
 			next_cursor?: string;
 			status_counts?: components['schemas']['StatusCounts'];
 		};
-		/** @description A batch a workbook import created may be INCOMPLETE: the printed fields it had none of are null and `missing_fields` names them. A batch without an expiry takes stock in but is never reserved or sold (`sellable` false, its free units unsellable); one without an MRP is never reserved (the invoice prints it). `PATCH /inventory/batches/{batchId}` fills them once. */
+		/** @description A batch a workbook import created may be INCOMPLETE: the printed fields it had none of are null and `missing_fields` names them. A batch without its batch number or an expiry takes stock in but is never reserved, sold, invoiced or shipped (`sellable` false, its free units unsellable); one without an MRP is never reserved (the invoice prints it). `PATCH /inventory/batches/{batchId}` fills them once. One whose opening stock was a fraction landed with no stock, never rounded: `opening_stock` is its gap (only shown) and `opening_stock_pending` the value as imported, until any stock movement on it counts the stock in. */
 		BatchDto: {
 			/** Format: uuid */
 			id: string;
@@ -40526,7 +41021,8 @@ export interface components {
 			product_id: string;
 			/** Format: uuid */
 			tenant_id: string;
-			batch_number: string;
+			/** @description Null only on an imported batch that had none (`missing_fields` names `batch_number`); set it once with `PATCH /inventory/batches/{batchId}`. */
+			batch_number: string | null;
 			/**
 			 * Format: date-time
 			 * @description Null when the batch has none (optional on every batch).
@@ -40553,6 +41049,10 @@ export interface components {
 			 * @description The purchase supplier an import resolved the manufacturer to; null when none.
 			 */
 			supplier_id: string | null;
+			/** @description The workbook row an import landed the batch from; null for a batch made by hand. Show it as the batch name while `batch_number` is null. */
+			source_key: string | null;
+			/** @description The opening stock an import could not take in (a fraction, never rounded), as the file had it, while `missing_fields` names `opening_stock`; any stock movement on the batch counts the stock in and clears it. Null otherwise. */
+			opening_stock_pending: string | null;
 			/** @description The batch gaps, each with the actions it blocks; always present, empty when complete. */
 			missing_fields: components['schemas']['MissingFieldGap'][];
 			/** @description `missing_fields` is not empty. */
@@ -40579,7 +41079,7 @@ export interface components {
 			 * @description The free units once the batch is past the company cut-off (not quarantined yet); 0 while it is sellable.
 			 */
 			quantity_unsellable: number;
-			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. */
+			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. False for a batch without its batch number. */
 			sellable: boolean;
 			/**
 			 * Format: date
@@ -40619,6 +41119,8 @@ export interface components {
 		};
 		/** @description Fills the printed fields an import left missing. Fill-only: a member the batch already has with another value answers 422 `field_already_set`, `errors{<member>: [field_already_set]}`, and nothing is changed; the same value again changes nothing. Omitted members are left alone; a value is never cleared. Other refusals: `errors.expiry: [invalid_format]` (not a `YYYY-MM` month), 422 `validation_failed` (an empty text, a negative amount, an expiry not after the manufacture date). */
 		FillBatchRequest: {
+			/** @description Unique per product: a number another batch of the product has answers 409 `already_exists`, `errors{batch_number: [already_exists]}`, and nothing is changed. */
+			batch_number?: string;
 			/** @description The month printed on the label, `2027-03`; the batch is valid through its last day. */
 			expiry?: string;
 			/**
@@ -40697,6 +41199,7 @@ export interface components {
 		};
 		/** @description A ledger row of a whole product (C-5): the movement plus the number of the batch it moved, so a line names its batch without a lookup per line. */
 		ProductMovementDto: components['schemas']['MovementDto'] & {
+			/** @description The batch number; the import source key of a batch an import landed without one. */
 			batch_number: string;
 		};
 		ListProductMovementsResponse: {
@@ -41207,7 +41710,8 @@ export interface components {
 			/** @description product, batch, supplier, customer, in that order. */
 			kinds: {
 				/** @enum {string} */
-				kind: 'product' | 'batch' | 'supplier' | 'customer';
+				kind:
+					'product' | 'batch' | 'supplier' | 'customer' | 'opening_receivable' | 'opening_payable';
 				/**
 				 * Format: int64
 				 * @description Records of the kind the counts read (batch: batches).
@@ -41222,7 +41726,8 @@ export interface components {
 			/** @description Every field some record misses (never one with 0), across kinds, in the order Go owns: blocking first, then the most records, then the kinds order, then the gap table's field order. */
 			fields: (components['schemas']['MissingFieldGap'] & {
 				/** @enum {string} */
-				kind: 'product' | 'batch' | 'supplier' | 'customer';
+				kind:
+					'product' | 'batch' | 'supplier' | 'customer' | 'opening_receivable' | 'opening_payable';
 				/**
 				 * Format: int64
 				 * @description The rows the kind's list ?missing= filter opens (batch: the products with a batch missing the field).
@@ -42063,9 +42568,12 @@ export interface components {
 			customer_name: string;
 			/** @description Absent for a customer imported without a phone (workbook importer). */
 			customer_phone_e164?: string;
-			/** @enum {string} */
-			kind: 'bill' | 'difference';
-			/** @description The old books' bill number; empty for a difference. */
+			/**
+			 * @description `on_account` is an on-account receipt of the old books (label it On-account receipt): a credit on the customer's account, never due, aged or paid.
+			 * @enum {string}
+			 */
+			kind: 'bill' | 'difference' | 'on_account';
+			/** @description The old books' bill or voucher number; empty for a difference, maybe for a bill (then incomplete) or an on-account receipt. */
 			number: string;
 			/** Format: date */
 			bill_date: string;
@@ -42097,8 +42605,11 @@ export interface components {
 			 * @description open − received − credit_applied; negative for an unused credit.
 			 */
 			outstanding_paise: number;
-			/** @enum {string} */
-			status: 'paid' | 'not_due' | 'due_soon' | 'due_today' | 'overdue';
+			/**
+			 * @description `on_account` for an on-account receipt (label it On account): a credit, never due.
+			 * @enum {string}
+			 */
+			status: 'paid' | 'not_due' | 'due_soon' | 'due_today' | 'overdue' | 'on_account';
 			days_past_due: number;
 			/**
 			 * @description Absent for a credit: it is never aged.
@@ -42110,6 +42621,63 @@ export interface components {
 			/** Format: date-time */
 			created_at: string;
 			payments: components['schemas']['PaymentDto'][];
+			/** @description What the import left missing: `bill_number` for a bill imported without one (it blocks nothing; fill it with PATCH). Empty otherwise. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+		};
+		/** @description What the company owed a supplier at the cut-over to LeadKart, imported from its old books (lane OA round 1). */
+		OpeningPayableDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			supplier_id: string;
+			supplier_name: string;
+			/**
+			 * @description `on_account` is an on-account payment of the old books (label it On-account payment): a credit on the supplier's account, never due, aged or paid.
+			 * @enum {string}
+			 */
+			kind: 'bill' | 'difference' | 'on_account';
+			/** @description The old books' bill or voucher number; empty for a difference, maybe for a bill (then incomplete) or an on-account payment. */
+			number: string;
+			/** Format: date */
+			bill_date: string;
+			/** Format: date */
+			due_on: string;
+			terms_days: number;
+			/**
+			 * Format: int64
+			 * @description The bill's full amount when the old books had it (information only).
+			 */
+			bill_amount_paise: number | null;
+			/**
+			 * Format: int64
+			 * @description Open at the cut-over; negative is an advance or an on-account payment (a credit).
+			 */
+			open_paise: number;
+			/**
+			 * Format: int64
+			 * @description Supplier payments allocated to it.
+			 */
+			paid_paise: number;
+			/**
+			 * Format: int64
+			 * @description open − paid; negative for a credit.
+			 */
+			outstanding_paise: number;
+			/** Format: uuid */
+			import_id: string;
+			/** Format: int64 */
+			version: number;
+			/** Format: date-time */
+			created_at: string;
+			/** Format: date-time */
+			updated_at: string;
+			/** @description What the import left missing: `bill_number` for a bill imported without one (it blocks nothing; fill it with PATCH). Empty otherwise. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+		};
+		/** @description The number of an opening bill imported without one (fill-only). */
+		FillOpeningBillNumberRequest: {
+			/** @description Trimmed; the old books' bill number. */
+			bill_number: string;
 		};
 		PaymentReminderDto: {
 			/** Format: uuid */
@@ -42875,7 +43443,7 @@ export interface components {
 			drug_licence?: string;
 			mfg_licence?: string;
 		};
-		/** @description A supplier a workbook import created may be INCOMPLETE: a licence its kind needs is empty (a `manufacturer` needs `drug_licence` and `mfg_licence`, a `supplier` `drug_licence`), and `missing_fields` names each gap; it blocks `receiving_goods` (a goods receipt of a medicine from it answers 422 `missing_field`). The PATCH fills a missing licence and cannot clear a held one; a supplier whose new kind needs a licence brings it. */
+		/** @description A supplier a workbook import created may be INCOMPLETE: its state is empty (`state_code` `''`: neither a GSTIN nor a State came; the gap `state` blocks `purchasing`, so a bill, a debit note or a job-work challan answers 422 `missing_field`) or a licence its kind needs is empty (a `manufacturer` needs `drug_licence` and `mfg_licence`, a `supplier` `drug_licence`; each blocks `receiving_goods`: a goods receipt of a medicine from it answers 422 `missing_field`), and `missing_fields` names each gap. The PATCH fills a missing state or licence and cannot clear a held one; a supplier whose new kind needs a licence brings it. */
 		PurchaseSupplier: {
 			/** Format: uuid */
 			id: string;
@@ -42884,6 +43452,7 @@ export interface components {
 			kind: 'manufacturer' | 'packing' | 'supplier' | 'other';
 			gstin?: string;
 			pan?: string;
+			/** @description The GST state code; empty only on an imported supplier that had neither a GSTIN nor a State (`missing_fields` names `state`). */
 			state_code: string;
 			address?: string;
 			phone?: string;
@@ -42894,7 +43463,7 @@ export interface components {
 			msme_category?: '' | 'micro' | 'small' | 'medium';
 			drug_licence?: string;
 			mfg_licence?: string;
-			/** @description The supplier gaps (a licence its kind needs: `drug_licence` for a manufacturer or a supplier, `mfg_licence` for a manufacturer), each blocking `receiving_goods`; always present, empty when complete. */
+			/** @description The supplier gaps, in order: `state` (blocks `purchasing`), then a licence its kind needs (`drug_licence` for a manufacturer or a supplier, `mfg_licence` for a manufacturer; each blocks `receiving_goods`); always present, empty when complete. */
 			missing_fields: components['schemas']['MissingFieldGap'][];
 			/** @description `missing_fields` is not empty. */
 			incomplete: boolean;
@@ -42951,10 +43520,10 @@ export interface components {
 		PurchaseLedgerPage: {
 			items: {
 				/**
-				 * @description `opening_bill` is an opening payable: owed at the cut-over (credit) or an advance paid (debit); its `number` is the old books' number.
+				 * @description `opening_bill` is an opening payable: owed at the cut-over (credit) or an advance paid (debit); its `number` is the old books' number, empty for a bill imported without one. `opening_on_account` is an on-account payment of the old books (label it On-account payment): money paid the supplier that was never set against a bill (debit); its `number` is the voucher's, maybe empty.
 				 * @enum {string}
 				 */
-				kind: 'bill' | 'payment' | 'debit_note' | 'opening_bill';
+				kind: 'bill' | 'payment' | 'debit_note' | 'opening_bill' | 'opening_on_account';
 				/** Format: uuid */
 				document_id: string;
 				number: string;
@@ -43447,7 +44016,7 @@ export interface components {
 			has_more: boolean;
 			next_cursor?: string;
 		};
-		/** @description An open bill (`kind: bill`) or an open opening payable (`kind: opening_bill`, what was owed at the cut-over: `number` empty, the old books' number in `invoice_no`, `review` ok). An advance paid is never listed. */
+		/** @description An open bill (`kind: bill`) or an open opening payable (`kind: opening_bill`, what was owed at the cut-over: `number` empty, the old books' number in `invoice_no`, empty for a bill imported without one, `review` ok). An advance paid is never listed. */
 		PurchasePayableRow: {
 			/** @enum {string} */
 			kind: 'bill' | 'opening_bill';
@@ -44344,6 +44913,7 @@ export interface components {
 		OrderId: string;
 		InvoiceId: string;
 		OpeningReceivableId: string;
+		OpeningPayableId: string;
 		ChequeId: string;
 		BankAccountId: string;
 		DepositSlipId: string;

@@ -78,6 +78,36 @@ it('a customer without an owner is a line of its own, opening the customers that
 	expect(line!.blocking).toBe(false);
 });
 
+// lanes OA and LN (BFF 5ab, 5ac): rows that only lack data land; their gaps are lines that open the records to fill
+it('the new gaps: a numberless batch, an uncounted opening stock, a stateless supplier, an opening bill without a number', () => {
+	const lines = completenessLines(
+		fakeDataCompleteness({
+			...NOTHING,
+			fields: [
+				{ kind: 'supplier', field: 'state', records: 2, blocks: ['purchasing'] },
+				{ kind: 'batch', field: 'batch_number', records: 3, blocks: ['selling', 'invoicing'] },
+				{ kind: 'batch', field: 'opening_stock', records: 1, blocks: [] },
+				{ kind: 'opening_receivable', field: 'bill_number', records: 4, blocks: [] },
+				{ kind: 'opening_payable', field: 'bill_number', records: 1, blocks: [] }
+			]
+		})
+	);
+	expect(lines.map((l) => `${l.text} · ${l.blocks}`)).toEqual([
+		'2 suppliers have no state · blocks buying them',
+		'3 products have a batch with no batch number · blocks selling and invoicing them',
+		'1 product has a batch with no counted opening stock · blocks nothing',
+		'4 customer opening bills have no bill number · blocks nothing',
+		'1 supplier opening bill has no bill number · blocks nothing'
+	]);
+	expect(lines.map((l) => [l.href, l.place])).toEqual([
+		['/purchase/suppliers?missing=state&active=active', 'purchase'],
+		['/inventory/medicines?missing=batch.batch_number', 'stock'],
+		['/inventory/medicines?missing=batch.opening_stock', 'stock'],
+		['/payments/due?missing=bill_number', 'payments'],
+		['/purchase/payables?missing=bill_number', 'purchase']
+	]);
+});
+
 describe('the company and the import inbox', () => {
 	it('the company profile’s gaps open the section that holds the field', () => {
 		const dto = fakeDataCompleteness({

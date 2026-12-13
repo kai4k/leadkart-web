@@ -9,7 +9,7 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { fillBatchMutation } from '../queries';
 	import { fillBatchFormSchema, type Batch } from '../schemas';
-	import { batchAsks, fillBatchBody } from '../view-models';
+	import { batchAsks, batchName, fillBatchBody } from '../view-models';
 
 	type Props = {
 		open: boolean;
@@ -27,7 +27,7 @@
 <FormSheet
 	bind:open
 	{onOpenChange}
-	title="Fill in batch {batch.batch_number}"
+	title="Fill in batch {batchName(batch)}"
 	description="What the import left out, as printed on the pack. A field left blank stays missing."
 	submitLabel="Save"
 	schema={fillBatchFormSchema}

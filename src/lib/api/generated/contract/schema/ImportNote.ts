@@ -21,6 +21,8 @@ export const ImportNote = /*#__PURE__*/ z
 			'negative_stock_zeroed',
 			'expired_no_stock',
 			'phone_shared_blanked',
+			'not_whole',
+			'not_applicable',
 			'no_member',
 			'owner_conflict'
 		]),

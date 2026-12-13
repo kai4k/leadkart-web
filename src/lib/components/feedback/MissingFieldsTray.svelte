@@ -10,14 +10,14 @@
 	 * feedback barrel.
 	 */
 	import type { Snippet } from 'svelte';
-	import type { MissingKind } from '#lib/api/errors.ts';
+	import type { GapKind } from './missing-field-words.ts';
 	// through the ui barrel, as the pages that fetch this lazily do: a lazy chunk that reaches only the alert's part
 	// of the shared ui chunk splits that chunk on every first load
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { missingItems, type MissingGap } from './missing-field-copy.ts';
 
 	type Props = {
-		kind: MissingKind;
+		kind: GapKind;
 		gaps: readonly MissingGap[];
 		title?: string;
 		quiet?: boolean;

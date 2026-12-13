@@ -5,6 +5,8 @@
 import type { FieldWords } from './missing-field-words.ts';
 
 export const SUPPLIER_WORDS = {
+	// lane LN (BFF 5ac): neither a GSTIN nor a state, so its bills cannot be taxed
+	state: { name: 'state' },
 	drug_licence: { name: 'drug licence' },
 	mfg_licence: { name: 'manufacturing licence' }
 } as const satisfies Record<string, FieldWords>;

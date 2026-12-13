@@ -13,7 +13,14 @@ export const DataCompleteness = /*#__PURE__*/ z
 		kinds: /*#__PURE__*/ z.array(
 			/*#__PURE__*/ z
 				.object({
-					kind: /*#__PURE__*/ z.enum(['product', 'batch', 'supplier', 'customer']),
+					kind: /*#__PURE__*/ z.enum([
+						'product',
+						'batch',
+						'supplier',
+						'customer',
+						'opening_receivable',
+						'opening_payable'
+					]),
 					total: /*#__PURE__*/ z.number().int().gte(0),
 					incomplete: /*#__PURE__*/ z.number().int().gte(0)
 				})
@@ -23,7 +30,14 @@ export const DataCompleteness = /*#__PURE__*/ z
 			/*#__PURE__*/ MissingFieldGap.and(
 				/*#__PURE__*/ z
 					.object({
-						kind: /*#__PURE__*/ z.enum(['product', 'batch', 'supplier', 'customer']),
+						kind: /*#__PURE__*/ z.enum([
+							'product',
+							'batch',
+							'supplier',
+							'customer',
+							'opening_receivable',
+							'opening_payable'
+						]),
 						records: /*#__PURE__*/ z.number().int().gte(1)
 					})
 					.passthrough()

@@ -227,6 +227,7 @@ import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
 import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
 import { PaymentDto } from './contract/schema/PaymentDto';
 import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
+import { FillOpeningBillNumberRequest } from './contract/schema/FillOpeningBillNumberRequest';
 import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
 import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
@@ -328,6 +329,7 @@ import { PurchaseSupplierRow } from './contract/schema/PurchaseSupplierRow';
 import { PurchaseSupplierPage } from './contract/schema/PurchaseSupplierPage';
 import { BulkImportSupplierRow } from './contract/schema/BulkImportSupplierRow';
 import { BulkImportSuppliersRequest } from './contract/schema/BulkImportSuppliersRequest';
+import { OpeningPayableDto } from './contract/schema/OpeningPayableDto';
 import { BulkImportOpeningPayableRow } from './contract/schema/BulkImportOpeningPayableRow';
 import { BulkImportOpeningPayablesRequest } from './contract/schema/BulkImportOpeningPayablesRequest';
 import { PurchaseSupplierOptions } from './contract/schema/PurchaseSupplierOptions';
@@ -621,6 +623,7 @@ export {
 	ReceivableDetailDto,
 	PaymentDto,
 	OpeningReceivableDto,
+	FillOpeningBillNumberRequest,
 	RecordPaymentRequest,
 	RecordPaymentResponse,
 	ChangeDueDateRequest,
@@ -722,6 +725,7 @@ export {
 	PurchaseSupplierPage,
 	BulkImportSupplierRow,
 	BulkImportSuppliersRequest,
+	OpeningPayableDto,
 	BulkImportOpeningPayableRow,
 	BulkImportOpeningPayablesRequest,
 	PurchaseSupplierOptions,
@@ -1016,6 +1020,7 @@ export const schemas = {
 	ReceivableDetailDto,
 	PaymentDto,
 	OpeningReceivableDto,
+	FillOpeningBillNumberRequest,
 	RecordPaymentRequest,
 	RecordPaymentResponse,
 	ChangeDueDateRequest,
@@ -1117,6 +1122,7 @@ export const schemas = {
 	PurchaseSupplierPage,
 	BulkImportSupplierRow,
 	BulkImportSuppliersRequest,
+	OpeningPayableDto,
 	BulkImportOpeningPayableRow,
 	BulkImportOpeningPayablesRequest,
 	PurchaseSupplierOptions,
@@ -5685,6 +5691,11 @@ least one field (&#x60;incomplete&#x60;), in this order:
 - &#x60;customer&#x60;: leads at stage converted only (a lead&#x27;s own &#x60;missing_fields&#x60; names every
   action-blocking field at any stage, but the counts, like &#x60;GET /crm/leads?missing&#x3D;&#x60;, read the
   customers).
+- &#x60;opening_receivable&#x60;: what customers still owe from the old books (the opening rows
+  &#x60;GET /orders/receivables&#x60; lists, after the cover of their opening credits); field &#x60;bill_number&#x60;
+  (a bill imported without one; blocks nothing). Lane OA round 1.
+- &#x60;opening_payable&#x60;: what the company still owes its suppliers from the old books (the opening rows
+  &#x60;GET /purchase/payables&#x60; lists); field &#x60;bill_number&#x60;, as above.
 
 &#x60;fields&#x60;: every field some record misses, across kinds, each with its &#x60;kind&#x60;, &#x60;records&#x60; (how many
 miss it) and &#x60;blocks&#x60; (the actions it blocks, from the gap table every record&#x27;s
@@ -5696,6 +5707,13 @@ miss it) and &#x60;blocks&#x60; (the actions it blocks, from the gap table every
 - &#x60;supplier&#x60; field X: &#x60;GET /purchase/suppliers?missing&#x3D;X&amp;active&#x3D;active&#x60; (the list&#x27;s default is
   every supplier; the count is active ones only).
 - &#x60;customer&#x60; field X: &#x60;GET /crm/leads?missing&#x3D;X&#x60; (converted leads).
+- &#x60;opening_receivable&#x60; field &#x60;bill_number&#x60;: &#x60;GET /orders/receivables?missing&#x3D;bill_number&#x60;.
+- &#x60;opening_payable&#x60; field &#x60;bill_number&#x60;: &#x60;GET /purchase/payables?missing&#x3D;bill_number&#x60;.
+
+Imported gaps count like any other: a batch imported without its number is &#x60;batch&#x60; field
+&#x60;batch_number&#x60; (it blocks selling and invoicing), one whose opening stock was a fraction is &#x60;batch&#x60; field
+&#x60;opening_stock&#x60; (only shown: any stock movement counts it in), and a supplier imported without its state is
+&#x60;supplier&#x60; field &#x60;state&#x60; (it blocks purchasing).
 
 Go owns the order of &#x60;fields&#x60;, and a client keeps it: fields that block an action first, then the
 most &#x60;records&#x60; first, then the kind&#x27;s order above, then the gap table&#x27;s field order.
@@ -7575,8 +7593,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/inventory/batches/:batchId',
 		alias: 'patchApiv1inventorybatchesBatchId',
 		description: `Requires &#x60;inventory.stock.manage&#x60;. Fills the printed fields a workbook import left missing
-(&#x60;FillBatchRequest&#x60;): fill-only, a value is never changed or cleared. Once the batch has an
-expiry it may be reserved and sold (and, with an MRP, FEFO offers it).
+(&#x60;FillBatchRequest&#x60;), the batch number included: fill-only, a value is never changed or cleared.
+Once the batch has its number and an expiry it may be reserved and sold (and, with an MRP, FEFO
+offers it).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -7632,7 +7651,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;concurrency_conflict&#x60;: the batch changed at the same moment; retry.`,
+				description: `&#x60;concurrency_conflict&#x60;: the batch changed at the same moment; retry. &#x60;already_exists&#x60; (&#x60;errors{batch_number: [already_exists]}&#x60;): another batch of the product has that batch number.`,
 				schema: ErrorResponse
 			},
 			{
@@ -7669,6 +7688,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `Requires &#x60;inventory.stock.manage&#x60;. Persists the movement + bumps
 the batch&#x27;s quantity_on_hand atomically (single tx). Idempotency
 via &#x60;X-Command-Id&#x60; per ADR 0031.
+
+Any movement on a batch an import landed with a fractional opening stock counts its stock in: the gap
+&#x60;opening_stock&#x60; and &#x60;opening_stock_pending&#x60; clear.
 
 Quantity is the POSITIVE magnitude — direction is implicit in
 Type (Outbound subtracts). Adjustment writes the positive
@@ -7747,7 +7769,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_movement_type&#x60; — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (&#x60;reservation&#x60; and &#x60;release&#x60; are not public); &#x60;missing_field&#x60; — an &#x60;outbound&#x60; from a batch without an expiry (an imported batch): the body names the batch and the field (&#x60;missing{kind, record_id, record_name, field, action}&#x60;), fill it first; otherwise validation (&#x60;validation_failed&#x60;)`,
+				description: `&#x60;invalid_movement_type&#x60; — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (&#x60;reservation&#x60; and &#x60;release&#x60; are not public); &#x60;missing_field&#x60; — an &#x60;outbound&#x60; from a batch without its batch number or an expiry (an imported batch; the number is named first): the body names the batch and the field (&#x60;missing{kind, record_id, record_name, field, action}&#x60;), fill it first; otherwise validation (&#x60;validation_failed&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -7874,18 +7896,22 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/inventory/batches/bulk',
 		alias: 'postApiv1inventorybatchesbulk',
 		description: `The Batches sheet, landed row by row as &#x60;POST /inventory/products/bulk&#x60; (the same states, notes, budget, command
-id and errors; one &#x60;inventory.batches_imported.v1&#x60; per commit). &#x60;source_key&#x60;, &#x60;batch_number&#x60; (at most 100
-characters) and &#x60;product_key&#x60; are required. The product comes from &#x60;product_key&#x60;, a products row an earlier
+id and errors; one &#x60;inventory.batches_imported.v1&#x60; per commit). &#x60;source_key&#x60; and &#x60;product_key&#x60; are required;
+&#x60;batch_number&#x60; is at most 100 characters. A row without a &#x60;batch_number&#x60; lands &#x60;incomplete&#x60; with the gap
+&#x60;batch_number&#x60; (blocks selling and invoicing), keyed by its &#x60;source_key&#x60; (two such rows of one product both
+land); its stock counts, but it is never reserved, sold, invoiced or shipped until &#x60;PATCH
+/inventory/batches/{batchId}&#x60; sets the number. It takes no &#x60;takes&#x60; value. The product comes from &#x60;product_key&#x60;, a products row an earlier
 import landed; on a dry run also a key of &#x60;assume_keys.products&#x60;. A product not landed yet is &#x60;to_fix&#x60;
 &#x60;waiting_for&#x60; (&#x60;ref&#x60; &#x60;{kind: products, source_key}&#x60;; the held row lands once its product does). A product key
-is never a supplier. The same batch number under that product with another key, or on an earlier row of the
-chunk, is &#x60;clashes_with&#x60; on &#x60;batch_number&#x60;.
+is never a supplier. The same (present) batch number under that product with another key, or on an earlier row
+of the chunk, is &#x60;clashes_with&#x60; on &#x60;batch_number&#x60;.
 
 &#x60;expiry&#x60; is &#x60;YYYY-MM&#x60; (the month&#x27;s last day); &#x60;manufacture_date&#x60; &#x60;YYYY-MM-DD&#x60;, not after the company&#x27;s business
 day (&#x60;in_future&#x60; otherwise); &#x60;mrp&#x60; and &#x60;purchase_price&#x60; rupees to two places. A value that does not read is
 dropped with the note &#x60;invalid&#x60;, the batch incomplete when the field is a gap (&#x60;expiry_date&#x60; blocks selling,
-&#x60;mrp&#x60; quoting and invoicing). &#x60;opening_stock&#x60; is a whole number of units: a fraction is &#x60;to_fix&#x60; &#x60;not_whole&#x60;,
-text &#x60;to_fix&#x60; &#x60;invalid&#x60;; a negative count is taken as none (&#x60;negative_stock_zeroed&#x60;); a batch past its printed
+&#x60;mrp&#x60; quoting and invoicing). &#x60;opening_stock&#x60; is a whole number of units: a fraction lands the batch &#x60;incomplete&#x60; with no stock
+(never rounded): the gap &#x60;opening_stock&#x60; (blocks nothing; &#x60;opening_stock_pending&#x60; keeps the value) and the note
+&#x60;not_whole&#x60; quoting it; any stock movement on the batch counts it in and ends the gap. Text is &#x60;to_fix&#x60; &#x60;invalid&#x60;; a negative count is taken as none (&#x60;negative_stock_zeroed&#x60;); a batch past its printed
 expiry on the business day takes none (&#x60;expired_no_stock&#x60;). A positive stock is posted as ONE &#x60;inbound&#x60;
 movement, reason &#x60;Opening stock&#x60;, with the batch. A re-run answers the batch &#x60;already_there&#x60; and posts nothing.
 &#x60;manufacturer_key&#x60; (a landed supplier) or a name exactly one supplier carries links the batch&#x27;s supplier; an
@@ -8266,11 +8292,13 @@ earlier.
 						'hsn_code',
 						'gst_rate',
 						'drug_schedule',
+						'batch.batch_number',
 						'batch.expiry_date',
 						'batch.mrp',
 						'batch.purchase_price',
 						'batch.manufacturer_name',
-						'batch.manufacturing_licence_number'
+						'batch.manufacturing_licence_number',
+						'batch.opening_stock'
 					])
 					.optional()
 			},
@@ -12536,13 +12564,119 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'patch',
+		path: '/api/v1/orders/opening-receivables/:openingReceivableId',
+		alias: 'patchApiv1ordersopeningReceivablesOpeningReceivableId',
+		description: `Complete your data (lane OA round 1): sets &#x60;bill_number&#x60; on a bill (&#x60;kind: bill&#x60;) the workbook
+import landed without a number (its &#x60;missing_fields&#x60; names &#x60;bill_number&#x60;). Fill-only: a bill that has
+a number (the old books&#x27; history, or one filled before) answers 422 &#x60;field_already_set&#x60;
+(&#x60;errors.bill_number: [field_already_set]&#x60;) and nothing changes; the same number again changes
+nothing. A number the customer&#x27;s bill of the same &#x60;bill_date&#x60; already has is 409 &#x60;bill_number_taken&#x60;
+(&#x60;errors.bill_number: [bill_number_taken]&#x60;), nothing written. A difference or an on-account receipt is
+422 &#x60;validation_failed&#x60; (&#x60;errors.bill_number: [not_a_bill]&#x60;); an empty or absent number is
+&#x60;[required]&#x60;, one over 100 characters &#x60;[invalid]&#x60;. The write is audited. Answers the opening
+receivable as &#x60;GET&#x60; does (ADR 0074) to a caller who may read it (&#x60;orders.payments.read&#x60;), else 204.
+Unknown: 404 &#x60;opening_receivable_not_found&#x60;. Gate &#x60;orders.customers.import&#x60; (who imports the Open
+bills of customers).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ bill_number: z.string().min(1).max(100) })
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'openingReceivableId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: OpeningReceivableDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_opening_receivable_id&#x60;, or a body that is not JSON`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;opening_receivable_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;bill_number_taken&#x60; (&#x60;errors.bill_number: [bill_number_taken]&#x60;): the customer&#x27;s bill of that date has this number.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;field_already_set&#x60; (&#x60;errors.bill_number: [field_already_set]&#x60;) or &#x60;validation_failed&#x60; (&#x60;errors.bill_number&#x60;: &#x60;required&#x60;, &#x60;invalid&#x60;, &#x60;not_a_bill&#x60;).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/orders/opening-receivables/:openingReceivableId/payments',
 		alias: 'postApiv1ordersopeningReceivablesOpeningReceivableIdpayments',
 		description: `Kinds &#x60;full&#x60; (a receipt) and &#x60;refund&#x60; only, never by cheque (ruling 17: an opening receivable
 takes payments, not cheque allocations). The receivable&#x27;s outstanding moves in the same
 transaction. Unknown, or its customer outside the caller&#x27;s lead scope: 404
-&#x60;opening_receivable_not_found&#x60;, nothing written. Gate &#x60;orders.payments.record&#x60;.
+&#x60;opening_receivable_not_found&#x60;, nothing written. An on-account receipt is a credit on the customer&#x27;s
+account, never paid: 409 &#x60;on_account_not_payable&#x60;, nothing written (applying it to a bill is a later
+feature). Gate &#x60;orders.payments.record&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -12597,7 +12731,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;payment_duplicate_reference&#x60;`,
+				description: `&#x60;payment_duplicate_reference&#x60;; &#x60;on_account_not_payable&#x60; (an on-account receipt takes no payment)`,
 				schema: ErrorResponse
 			},
 			{
@@ -12637,27 +12771,34 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/orders/opening-receivables/bulk',
 		alias: 'postApiv1ordersopeningReceivablesbulk',
 		description: `Workbook importer (ADR 0081), the Open bills sheet&#x27;s customer rows, chunked and answered as the Customers
-sheet is (dry run, then commit; &#x60;created&#x60;, &#x60;already_there&#x60; or &#x60;to_fix&#x60;, never &#x60;incomplete&#x60;: an entry has no
-gaps). &#x60;party_key&#x60; names the customer by the &#x60;source_key&#x60; its &#x60;customer_accounts&#x60; row landed under; a row
+sheet is (dry run, then commit; &#x60;created&#x60;, &#x60;incomplete&#x60;, &#x60;already_there&#x60; or &#x60;to_fix&#x60;: a bill without its
+&#x60;bill_number&#x60; is &#x60;incomplete&#x60;, see below). &#x60;party_key&#x60; names the customer by the &#x60;source_key&#x60; its &#x60;customer_accounts&#x60; row landed under; a row
 naming one not landed yet is &#x60;to_fix&#x60; &#x60;waiting_for&#x60; it, and the Import inbox retries the row when it lands.
 A row is &#x60;OpeningReceivableImportRow&#x60;; a supplier&#x27;s rows are Purchase&#x27;s &#x60;opening_payables&#x60; kind, and a
 &#x60;party_kind&#x60; member is refused (400, &#x60;errors&#x60; names &#x60;rows&#x60;). A landed row is an Orders opening receivable
 (&#x60;GET /orders/opening-receivables/{id}&#x60;) carrying the row&#x27;s &#x60;source_key&#x60;: a rerun of the workbook answers
-&#x60;already_there&#x60; and posts nothing twice. Each is also posted once per natural key: a bill once per
-(customer, &#x60;bill_number&#x60;, &#x60;bill_date&#x60;), an opening difference once per customer; a row naming one already
-posted under another &#x60;source_key&#x60; is &#x60;to_fix&#x60; &#x60;clashes_with&#x60;.
+&#x60;already_there&#x60; and posts nothing twice. Each is also posted once per natural key: a bill or an on-account
+receipt with a number, once per (customer, &#x60;bill_number&#x60;, &#x60;bill_date&#x60;), an opening difference once per
+customer (a bill or an on-account receipt without a number has none: only its &#x60;source_key&#x60; protects it); a row naming
+one already posted under another &#x60;source_key&#x60; is &#x60;to_fix&#x60; &#x60;clashes_with&#x60;.
 
-&#x60;entry&#x60; is &#x60;Bill&#x60; (the default) or &#x60;Opening difference&#x60; (the customer&#x27;s ledger total less its open bills; no
-bill number). &#x60;bill_number&#x60; is required only for a bill. &#x60;bill_date&#x60; (YYYY-MM-DD) and a non-zero &#x60;open_amount&#x60;
+&#x60;entry&#x60; is &#x60;Bill&#x60; (the default), &#x60;Opening difference&#x60; (the customer&#x27;s ledger total less its open bills and
+on-account receipts; no bill number) or &#x60;On-account receipt&#x60; (money the customer paid that the old books never
+set against a bill: a credit on its account, kind &#x60;on_account&#x60;, never due, aged or paid; &#x60;bill_number&#x60; is the
+voucher&#x27;s, optional; &#x60;open_amount&#x60; below zero; a &#x60;due_date&#x60; or &#x60;bill_amount&#x60; is left out with a &#x60;notes&#x60; entry
+&#x60;not_applicable&#x60;, and the row still lands). &#x60;On-account payment&#x60; is a supplier&#x27;s: &#x60;invalid&#x60; here.
+&#x60;bill_number&#x60; is optional: a bill without one (MARG keeps some, invoice type I) lands &#x60;incomplete&#x60;, its
+&#x60;missing_fields&#x60; &#x60;[{field: bill_number, blocks: []}]&#x60;, and no number is made up. &#x60;bill_date&#x60; (YYYY-MM-DD) and a non-zero &#x60;open_amount&#x60;
 (rupees, at most 2 decimals; negative is an advance received) are required. &#x60;due_date&#x60; is kept when given
 (never before the bill date); else it is the bill date plus the customer account&#x27;s terms, else the company
 default (&#x60;credit.default_terms_days&#x60;). &#x60;bill_amount&#x60; is information only: a value that is not money is left
 out with a &#x60;notes&#x60; entry.
 
-&#x60;to_fix&#x60; reasons: &#x60;required&#x60; (&#x60;source_key&#x60;, &#x60;party_key&#x60;, &#x60;bill_number&#x60; of a bill, &#x60;bill_date&#x60;, &#x60;open_amount&#x60;),
+&#x60;to_fix&#x60; reasons: &#x60;required&#x60; (&#x60;source_key&#x60;, &#x60;party_key&#x60;, &#x60;bill_date&#x60;, &#x60;open_amount&#x60;),
 &#x60;invalid&#x60; (&#x60;entry&#x60;, &#x60;bill_date&#x60;, one after the company&#x27;s business day included, &#x60;due_date&#x60;, &#x60;open_amount&#x60;, zero
-included), &#x60;too_long&#x60; (&#x60;source_key&#x60;, &#x60;party_key&#x60;, &#x60;bill_number&#x60; over 100 characters), &#x60;invalid_characters&#x60;
-(U+0000 in any cell), &#x60;duplicate_in_workbook&#x60;, &#x60;clashes_with&#x60; (&#x60;field&#x60; &#x60;bill_number&#x60; for a bill, &#x60;entry&#x60; for an
+included, and zero or above on an on-account receipt), &#x60;too_long&#x60; (&#x60;source_key&#x60;, &#x60;party_key&#x60;, &#x60;bill_number&#x60; over
+100 characters), &#x60;invalid_characters&#x60; (U+0000 in any cell), &#x60;duplicate_in_workbook&#x60;, &#x60;clashes_with&#x60; (&#x60;field&#x60;
+&#x60;bill_number&#x60; for a bill or an on-account receipt, &#x60;entry&#x60; for an
 opening difference; &#x60;record_id&#x60; the opening already posted with that natural key; a repeat of an earlier row
 of the chunk names it in &#x60;ref&#x60; and, on a commit, its new opening in &#x60;record_id&#x60;), &#x60;waiting_for&#x60; (&#x60;field&#x60;
 &#x60;party_key&#x60;, &#x60;ref&#x60; the customer account not landed yet).
@@ -13702,7 +13843,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;missing_field&#x60; — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (&#x60;missing{kind: company, field: gstin}&#x60;) or no state (&#x60;company&#x60; &#x60;state&#x60;); the customer has no state (&#x60;customer&#x60; &#x60;state_code&#x60;); a batch the order holds has no MRP (&#x60;batch&#x60; &#x60;mrp&#x60;, the invoice prints it). The body names the record (&#x60;missing{kind, record_id, record_name, field, action: invoicing}&#x60;); fill it first. The order stays &#x60;packed&#x60; and no invoice number is taken.`,
+				description: `&#x60;missing_field&#x60; — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (&#x60;missing{kind: company, field: gstin}&#x60;) or no state (&#x60;company&#x60; &#x60;state&#x60;); the customer has no state (&#x60;customer&#x60; &#x60;state_code&#x60;); a batch the order holds has no batch number (&#x60;batch&#x60; &#x60;batch_number&#x60;) or, with one, no MRP (&#x60;batch&#x60; &#x60;mrp&#x60;): the invoice prints both. The body names the record (&#x60;missing{kind, record_id, record_name, field, action: invoicing}&#x60;); fill it first. The order stays &#x60;packed&#x60; and no invoice number is taken.`,
 				schema: ErrorResponse
 			},
 			{
@@ -15082,7 +15223,9 @@ is red. &#x60;bucket&#x60; is the ageing bucket in days PAST due: &#x60;not_due&
 &#x60;customer_lead_id&#x60; (400 &#x60;invalid_customer_lead_id&#x60;), &#x60;customer&#x60; (starts-with, same rules as the
 order list). An opening credit (an advance received) is never listed: it covers its customer&#x27;s open
 opening receivables oldest first (&#x60;credit_applied_paise&#x60;), and a row it clears is not listed.
-Gate &#x60;orders.payments.read&#x60;.
+&#x60;missing&#x3D;bill_number&#x60; narrows to the opening bills imported without a number (Complete your data;
+the &#x60;opening_receivable&#x60; count of &#x60;GET /data-completeness&#x60; is exactly these rows); any other value
+is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;orders.payments.read&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -15105,6 +15248,11 @@ Gate &#x60;orders.payments.read&#x60;.
 				name: 'status',
 				type: 'Query',
 				schema: z.enum(['not_due', 'due_soon', 'due_today', 'overdue']).optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.literal('bill_number').optional()
 			},
 			{
 				name: 'bucket',
@@ -17825,7 +17973,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too)`,
+				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, the bill takes its tax heads from it, set it first)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18163,7 +18311,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN)`,
+				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, set it first, before any batch is checked)`,
 				schema: ErrorResponse
 			},
 			{
@@ -19012,7 +19160,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_job_work&#x60;, &#x60;supplier_inactive&#x60;, &#x60;material_inactive&#x60;`,
+				description: `&#x60;invalid_job_work&#x60;, &#x60;supplier_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a job worker an import brought without its state: &#x60;missing{kind: supplier, record_id, record_name, field: state, action: purchasing}&#x60;; ITC-04 reports it, so set the state first)`,
 				schema: ErrorResponse
 			},
 			{
@@ -20123,6 +20271,191 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/purchase/opening-payables/:openingPayableId',
+		alias: 'getApiv1purchaseopeningPayablesOpeningPayableId',
+		description: `What the company owed a supplier at the cut-over to LeadKart, imported from its old books (workbook
+importer): an open bill (&#x60;kind: bill&#x60;), the ledger difference (&#x60;kind: difference&#x60;) or an on-account
+payment (&#x60;kind: on_account&#x60;), with what was paid against it and what is still owed. Its
+&#x60;missing_fields&#x60; names &#x60;bill_number&#x60; for a bill imported without one (lane OA round 1). Unknown: 404
+&#x60;opening_payable_not_found&#x60;. Gate &#x60;purchase.payments.read&#x60;, as the payables list.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'openingPayableId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: OpeningPayableDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_id&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;opening_payable_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'patch',
+		path: '/api/v1/purchase/opening-payables/:openingPayableId',
+		alias: 'patchApiv1purchaseopeningPayablesOpeningPayableId',
+		description: `Complete your data (lane OA round 1): sets &#x60;bill_number&#x60; on a bill (&#x60;kind: bill&#x60;) the workbook
+import landed without a number. Fill-only: a bill that has a number answers 422 &#x60;field_already_set&#x60;
+(&#x60;errors.bill_number: [field_already_set]&#x60;) and nothing changes; the same number again changes
+nothing. A number the supplier&#x27;s bill of the same &#x60;bill_date&#x60; already has is 409 &#x60;bill_number_taken&#x60;
+(&#x60;errors.bill_number: [bill_number_taken]&#x60;), nothing written. A difference or an on-account payment is
+422 &#x60;validation_failed&#x60; (&#x60;errors.bill_number: [not_a_bill]&#x60;); an empty or absent number is
+&#x60;[required]&#x60;, one over 100 characters &#x60;[invalid]&#x60;. The write is audited and moves &#x60;version&#x60;.
+Answers the opening payable as &#x60;GET&#x60; does (ADR 0074) to a caller who may read it
+(&#x60;purchase.payments.read&#x60;), else 204. Unknown: 404 &#x60;opening_payable_not_found&#x60;. Gate
+&#x60;purchase.suppliers.import&#x60; (who imports the Open bills of suppliers).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ bill_number: z.string().min(1).max(100) })
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'openingPayableId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: OpeningPayableDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_id&#x60;, or a body that is not JSON`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;opening_payable_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;bill_number_taken&#x60; (&#x60;errors.bill_number: [bill_number_taken]&#x60;): the supplier&#x27;s bill of that date has this number.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;field_already_set&#x60; (&#x60;errors.bill_number: [field_already_set]&#x60;) or &#x60;validation_failed&#x60; (&#x60;errors.bill_number&#x60;: &#x60;required&#x60;, &#x60;invalid&#x60;, &#x60;not_a_bill&#x60;).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/purchase/opening-payables/bulk',
 		alias: 'postApiv1purchaseopeningPayablesbulk',
@@ -20133,21 +20466,29 @@ What the company owed a supplier on the day it moved to LeadKart. The chunk cont
 
 Every row ends in one state:
 - &#x60;created&#x60;: an opening payable (&#x60;id&#x60;; none on a dry run). A bill is owed (a positive &#x60;open_amount&#x60;); a
-  negative one is an advance the company paid, which stands on the supplier&#x27;s account.
+  negative one is an advance the company paid, which stands on the supplier&#x27;s account. An &#x60;On-account
+  payment&#x60; (money the company paid that the old books never set against a bill) is kind &#x60;on_account&#x60;: a
+  credit on the supplier&#x27;s account, never due, aged or paid; its &#x60;open_amount&#x60; is below zero, its
+  &#x60;bill_number&#x60; (the voucher&#x27;s) optional, and a &#x60;due_date&#x60; or &#x60;bill_amount&#x60; is left out with a &#x60;notes&#x60; entry
+  &#x60;not_applicable&#x60; (the row still lands).
+- &#x60;incomplete&#x60;: a bill without its &#x60;bill_number&#x60; (MARG keeps some, invoice type I), posted as &#x60;created&#x60; is,
+  with &#x60;missing_fields&#x60; &#x60;[{field: bill_number, blocks: []}]&#x60;; no number is made up.
 - &#x60;already_there&#x60;: its source key was imported before; skipped, &#x60;id&#x60; names that opening payable.
 - &#x60;to_fix&#x60;: &#x60;reasons&#x60; say why, and its &#x60;notes&#x60; too; a commit holds the row in the Import inbox.
   &#x60;required&#x60; / &#x60;too_long&#x60; / &#x60;invalid_characters&#x60; on &#x60;source_key&#x60;; &#x60;duplicate_in_workbook&#x60; (the key on an
-  earlier row of the import; &#x60;ref&#x60; names it); &#x60;required&#x60; on &#x60;party_key&#x60;, &#x60;bill_number&#x60; (a bill), &#x60;bill_date&#x60;
-  or &#x60;open_amount&#x60;; &#x60;invalid&#x60; on &#x60;entry&#x60; (neither Bill nor Opening difference), &#x60;bill_date&#x60; (not a
+  earlier row of the import; &#x60;ref&#x60; names it); &#x60;required&#x60; on &#x60;party_key&#x60;, &#x60;bill_date&#x60;
+  or &#x60;open_amount&#x60;; &#x60;invalid&#x60; on &#x60;entry&#x60; (none of Bill, Opening difference and On-account payment: an
+  &#x60;On-account receipt&#x60; is a customer&#x27;s), &#x60;bill_date&#x60; (not a
   YYYY-MM-DD date, or after the company&#x27;s business day), &#x60;due_date&#x60; (not a date, or before the bill date) or
-  &#x60;open_amount&#x60; (not money, or zero); &#x60;waiting_for&#x60; on &#x60;party_key&#x60; (&#x60;ref&#x60; names the supplier row the bill
+  &#x60;open_amount&#x60; (not money, or zero; zero or above on an on-account payment); &#x60;waiting_for&#x60; on &#x60;party_key&#x60; (&#x60;ref&#x60; names the supplier row the bill
   waits for: no supplier carries that source key yet, or its row is still to fix; the retry lands it once
-  the supplier is there); &#x60;clashes_with&#x60; on &#x60;bill_number&#x60; (a bill) or &#x60;entry&#x60; (a difference), the entry
+  the supplier is there); &#x60;clashes_with&#x60; on &#x60;bill_number&#x60; (a bill or an on-account payment) or &#x60;entry&#x60; (a difference), the entry
   already posted for that natural key (&#x60;record_id&#x60;), or an earlier row of the chunk (&#x60;ref&#x60;, and the
-  &#x60;record_id&#x60; it posted). A bill&#x27;s natural key is its supplier, number and bill date; a supplier has one
+  &#x60;record_id&#x60; it posted). A numbered bill&#x27;s natural key is its supplier, number and bill date, and so is a numbered
+  on-account payment&#x27;s (a bill or an on-account payment without a number has none: only its source key protects it); a supplier has one
   difference.
 
-Values: &#x60;entry&#x60; Bill or Opening difference in any case (empty: Bill); &#x60;due_date&#x60; empty is the bill date plus
+Values: &#x60;entry&#x60; Bill, Opening difference or On-account payment in any case (empty: Bill); &#x60;due_date&#x60; empty is the bill date plus
 the supplier&#x27;s payment terms (45 days at most for a micro or small supplier); &#x60;bill_amount&#x60;, information
 only, is dropped with a note when it is not money.
 
@@ -20965,10 +21306,17 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `The open bills and the open opening payables (what was owed at the cut-over to LeadKart, &#x60;kind:
 opening_bill&#x60;), earliest due first (keyset on &#x60;(due_on, id)&#x60;). &#x60;bucket&#x60; narrows to an ageing
 bucket by days past due at &#x60;as_of&#x60; (default today in IST): &#x60;not_due&#x60;, &#x60;1_15&#x60;, &#x60;16_30&#x60;, &#x60;31_60&#x60;,
-&#x60;over_60&#x60;. Red means overdue only. Gate &#x60;purchase.payments.read&#x60;.
+&#x60;over_60&#x60;. Red means overdue only. &#x60;missing&#x3D;bill_number&#x60; narrows to the opening bills imported without
+a number (Complete your data; the &#x60;opening_payable&#x60; count of &#x60;GET /data-completeness&#x60; is exactly these
+rows); any other value is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;purchase.payments.read&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.literal('bill_number').optional()
+			},
 			{
 				name: 'bucket',
 				type: 'Query',
@@ -21127,7 +21475,8 @@ checked against the bill&#x27;s outstanding amount under the bill&#x27;s lock (4
 and a bill held for a rate variance takes none (409 &#x60;bill_needs_review&#x60;). An allocation may name an
 opening payable (&#x60;opening_payable_id&#x60;: what was owed at the cut-over to LeadKart) instead of a bill:
 it is settled the same way under its lock (404 &#x60;opening_payable_not_found&#x60;; an advance paid takes
-nothing, 409 &#x60;exceeds_outstanding&#x60;). Cash above 10,000 rupees
+nothing, 409 &#x60;exceeds_outstanding&#x60;; an on-account payment of the old books takes nothing, 409
+&#x60;on_account_not_payable&#x60;). Cash above 10,000 rupees
 to one supplier in a day answers a &#x60;cash_over_limit&#x60; warning, never a refusal (Income Tax Act
 s.40A(3)). A supplier switched off can still be paid. Gate &#x60;purchase.payments.record&#x60;.
 `,
@@ -21179,7 +21528,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;exceeds_outstanding&#x60;, &#x60;bill_needs_review&#x60;`,
+				description: `&#x60;exceeds_outstanding&#x60;, &#x60;bill_needs_review&#x60;, &#x60;on_account_not_payable&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -21373,7 +21722,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 Account). One transaction: the payment is locked first (the sum is at most &#x60;on_account_paise&#x60;,
 else 409 &#x60;exceeds_on_account&#x60;), then each bill in id order (at most what it owes, else 409
 &#x60;exceeds_outstanding&#x60;; a held bill takes none, 409 &#x60;bill_needs_review&#x60;); an allocation may name an
-opening payable (&#x60;opening_payable_id&#x60;) instead, settled after the bills, in id order. Gate
+opening payable (&#x60;opening_payable_id&#x60;) instead, settled after the bills, in id order. An on-account payment
+of the old books takes none (409 &#x60;on_account_not_payable&#x60;). Gate
 &#x60;purchase.payments.record&#x60;; answers the payment to a holder of &#x60;purchase.payments.read&#x60; (ADR 0074).
 `,
 		requestFormat: 'json',
@@ -21429,7 +21779,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;exceeds_on_account&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;bill_needs_review&#x60;`,
+				description: `&#x60;exceeds_on_account&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;bill_needs_review&#x60;, &#x60;on_account_not_payable&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -21741,7 +22091,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			{
 				name: 'missing',
 				type: 'Query',
-				schema: z.enum(['drug_licence', 'mfg_licence']).optional()
+				schema: z.enum(['state', 'drug_licence', 'mfg_licence']).optional()
 			},
 			{
 				name: 'cursor',
@@ -22241,17 +22591,19 @@ of this import took, each named by its row: an active row taking one again is &#
 Every row ends in one state, the answer is 200 &#x60;{import_id, results}&#x60; for a dry run and a commit alike, and a
 row problem never refuses the chunk:
 - &#x60;created&#x60;: a supplier, complete (&#x60;id&#x60;; none on a dry run).
-- &#x60;incomplete&#x60;: a supplier missing a licence its kind needs (a manufacturer its drug and manufacturing licence,
-  a trader its drug licence); &#x60;missing_fields&#x60; names each, blocking only &#x60;receiving_goods&#x60;. An import never
-  answers the hand-made supplier&#x27;s &#x60;licence_required&#x60;.
+- &#x60;incomplete&#x60;: a supplier missing its state (neither a valid GSTIN nor a &#x60;state&#x60;: &#x60;state&#x60; blocks &#x60;purchasing&#x60;, so
+  no bill, debit note or job-work challan is made until &#x60;PATCH /purchase/suppliers/{supplierId}&#x60; sets
+  &#x60;state_code&#x60;; goods may still come in) or a licence its kind needs (a manufacturer its drug and manufacturing
+  licence, a trader its drug licence; each blocks &#x60;receiving_goods&#x60;); &#x60;missing_fields&#x60; names each. An import
+  never answers the hand-made supplier&#x27;s &#x60;licence_required&#x60;.
 - &#x60;already_there&#x60;: its source key was imported before; skipped, &#x60;id&#x60; names that supplier.
 - &#x60;to_fix&#x60;: &#x60;reasons&#x60; say why, and its &#x60;notes&#x60; too; a commit holds the row in the Import inbox. &#x60;required&#x60; /
   &#x60;too_long&#x60; on &#x60;source_key&#x60; or &#x60;name&#x60;; &#x60;invalid_characters&#x60; on &#x60;source_key&#x60; or &#x60;name&#x60; (U+0000; the inbox holds
   the row without it, a member that lost one noted unless a reason or note names it); &#x60;duplicate_in_workbook&#x60; (the
   key on an earlier row of the import; &#x60;ref&#x60; names it); &#x60;clashes_with&#x60; on &#x60;gstin&#x60; for an active row (a live
   supplier of the company holds it: &#x60;record_id&#x60;; or an earlier active row of the chunk: &#x60;ref&#x60;; an inactive row
-  never clashes, as only live suppliers hold a GSTIN); &#x60;required&#x60; on &#x60;state&#x60; (no valid GSTIN and no readable
-  State).
+  never clashes, as only live suppliers hold a GSTIN); &#x60;invalid&#x60; on &#x60;state&#x60; (a &#x60;state&#x60; that names no state, and
+  no valid GSTIN to settle it: a wrong value, not a missing one).
 
 Values: &#x60;kind&#x60; Manufacturer, Supplier, Packing or Other in any case (empty: Supplier; anything else: Supplier
 and a note); &#x60;status&#x60; Active or Inactive (empty: Active; Inactive lands the supplier inactive; anything else:

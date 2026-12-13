@@ -25,7 +25,14 @@ const LIST: Readonly<Record<RecordKind, (field: string) => ResolvedPathname>> = 
 			active: 'active'
 		}),
 	// the customers (converted leads): the Leads app's first view
-	customer: (field) => withQuery(resolve('/(app)/leads'), { missing: field })
+	customer: (field) => withQuery(resolve('/(app)/leads'), { missing: field }),
+	// an opening bill still owed: the receivables (Payments) and the payables (Purchase) lists
+	opening_receivable: (field) =>
+		withQuery(resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' }), {
+			missing: field
+		}),
+	opening_payable: (field) =>
+		withQuery(resolve('/(app)/purchase/payables/[[id=uuid]]', {}), { missing: field })
 };
 
 export const listHref = (kind: RecordKind, field: string): ResolvedPathname => LIST[kind](field);

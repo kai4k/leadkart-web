@@ -442,6 +442,13 @@ export function addBatchBody(v: AddBatchForm): AddBatchBody {
 	};
 }
 
+/**
+ * A batch by name: its number; one an import landed without a number by the workbook row it came from (its source key),
+ * as Go names it (lane LN, BFF 5ac) until the number is filled in.
+ */
+export const batchName = (b: { batch_number: string | null; source_key?: string | null }): string =>
+	b.batch_number ?? b.source_key ?? 'without a number';
+
 /** Which of a batch's fields its fill form asks for: the ones it has no value for. */
 export function batchAsks(b: Batch) {
 	return {

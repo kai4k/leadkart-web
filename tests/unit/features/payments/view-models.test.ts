@@ -14,6 +14,7 @@ import {
 	dueDistance,
 	dueRow,
 	openingFacts,
+	openingStatusView,
 	dueStatusView,
 	inChequesNote,
 	isChequeView,
@@ -263,6 +264,26 @@ describe('an opening receivable (owed before LeadKart, imported)', () => {
 		expect(facts.find((f) => f.label === 'Bill amount')).toBeDefined();
 		expect(value(facts, 'Bill amount')).toBeNull();
 		expect(value(facts, 'Mobile')).toBeNull();
+	});
+
+	// lane OA (BFF 5aa): a receipt the old books never set against a bill is a credit on the account, never due
+	it('an on-account receipt is a credit: "On account", never due, never a bill', () => {
+		const r = fakeOpeningReceivable({
+			kind: 'on_account',
+			status: 'on_account',
+			number: '',
+			bill_amount_paise: null,
+			open_paise: -12_000,
+			outstanding_paise: 0
+		});
+		const facts = openingFacts(r);
+		expect(value(facts, 'What it is')).toBe('On-account receipt');
+		expect(value(facts, 'Opening')).toBe('Credit of ₹120.00');
+		expect(value(facts, 'Owed')).toBe('Nothing');
+		expect(facts.find((f) => f.label === 'Bill amount')).toBeUndefined();
+		expect(facts.find((f) => f.label === 'Terms')).toBeUndefined();
+		expect(openingStatusView(r.status)).toEqual({ label: 'On account', variant: 'neutral' });
+		expect(openingStatusView('overdue')).toEqual(dueStatusView('overdue'));
 	});
 
 	it('a negative opening is a credit the customer holds, never a debt', () => {

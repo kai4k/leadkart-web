@@ -21,6 +21,7 @@ import {
 	productFacts,
 	productMeta,
 	batchAsks,
+	batchName,
 	fillBatchBody
 } from '#lib/features/inventory/view-models.ts';
 import { EXPIRING_SOON_DAYS, STOCK_VIEWS } from '#lib/features/inventory/views.ts';
@@ -612,5 +613,15 @@ describe('a batch an import left incomplete: filled once (PATCH /inventory/batch
 	it('a printed month it cannot read is an error, never sent', () => {
 		const out = fillBatchFormSchema.safeParse({ expiry_month: '13/27' });
 		expect(out.success).toBe(false);
+	});
+});
+
+// lane LN (BFF 5ac): an import may land a batch without a number; Go names it by its source key until it has one
+describe('batchName', () => {
+	it('a batch is named by its number; a numberless one by the workbook row it came from', () => {
+		expect(batchName({ batch_number: 'PCM2211', source_key: 'B7' })).toBe('PCM2211');
+		expect(batchName({ batch_number: null, source_key: 'B7' })).toBe('B7');
+		expect(batchName({ batch_number: null, source_key: null })).toBe('without a number');
+		expect(batchName({ batch_number: null })).toBe('without a number');
 	});
 });

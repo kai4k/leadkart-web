@@ -4,17 +4,21 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
-import type { MissingField, MissingKind } from '#lib/api/errors.ts';
+import type { MissingField } from '#lib/api/errors.ts';
+import type { GapKind } from './missing-field-words.ts';
 import { canSee, NAV_ROUTES, visibleApps, type AppKey, type Caps } from '#lib/config/nav.ts';
 
 /** Where each kind of record is filled: its app (a batch from its medicine), or the company profile. */
 export type FillPlace = AppKey | 'company';
-export const KIND_PLACE: Readonly<Record<MissingKind, FillPlace>> = {
+export const KIND_PLACE: Readonly<Record<GapKind, FillPlace>> = {
 	product: 'stock',
 	batch: 'stock',
 	supplier: 'purchase',
 	customer: 'leads',
-	company: 'company'
+	company: 'company',
+	// an opening bill is filled where it is collected or paid (lane OA, BFF 5ab)
+	opening_receivable: 'payments',
+	opening_payable: 'purchase'
 };
 
 /** The caller may open that place: the app is theirs, or (the company profile) its settings route is. */

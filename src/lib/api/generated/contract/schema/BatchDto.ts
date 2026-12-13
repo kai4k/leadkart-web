@@ -12,7 +12,7 @@ export const BatchDto = /*#__PURE__*/ z
 		id: /*#__PURE__*/ z.string().uuid(),
 		product_id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
-		batch_number: /*#__PURE__*/ z.string().min(1).max(100),
+		batch_number: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		manufacture_date: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		expiry_month: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		expiry_date: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
@@ -24,6 +24,11 @@ export const BatchDto = /*#__PURE__*/ z
 		mrp_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
 		purchase_price_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
 		supplier_id: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		source_key: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		opening_stock_pending: /*#__PURE__*/ z.union([
+			/*#__PURE__*/ z.string(),
+			/*#__PURE__*/ z.null()
+		]),
 		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap),
 		incomplete: /*#__PURE__*/ z.boolean(),
 		quantity_on_hand: /*#__PURE__*/ z.number().int().gte(0),

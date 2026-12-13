@@ -4,9 +4,10 @@
  * missing field says (422 `missing_field`), over the field names of `missing-field-words.ts`. Go sends codes, never
  * sentences; these two files are where they become English.
  */
-import type { MissingAction, MissingField, MissingKind } from '#lib/api/errors.ts';
+import type { MissingAction, MissingField } from '#lib/api/errors.ts';
 import { CUSTOMER_WORDS } from './customer-words.ts';
-import { COMPANY_WORDS, type FieldWords } from './missing-field-words.ts';
+import { COMPANY_WORDS, type FieldWords, type GapKind } from './missing-field-words.ts';
+import { OPENING_WORDS } from './opening-words.ts';
 import { BATCH_WORDS, PRODUCT_WORDS } from './stock-words.ts';
 import { SUPPLIER_WORDS } from './supplier-words.ts';
 
@@ -15,11 +16,13 @@ const WORDS: Readonly<Partial<Record<string, Readonly<Record<string, FieldWords>
 	batch: BATCH_WORDS,
 	supplier: SUPPLIER_WORDS,
 	customer: CUSTOMER_WORDS,
-	company: COMPANY_WORDS
+	company: COMPANY_WORDS,
+	opening_receivable: OPENING_WORDS,
+	opening_payable: OPENING_WORDS
 };
 
 /** A field's words; one Go added after this build keeps its own ("fssai_licence" → "the fssai licence"). */
-export function fieldWords(kind: MissingKind, field: string): Required<FieldWords> {
+export function fieldWords(kind: GapKind, field: string): Required<FieldWords> {
 	const known = WORDS[kind]?.[field];
 	return known
 		? { name: known.name, article: known.article ?? 'a' }
@@ -69,7 +72,7 @@ function recordName(m: Pick<MissingField, 'kind' | 'record_name'>): string {
 	return name || `this ${m.kind}`;
 }
 
-const verbOf = (action: MissingAction, kind: MissingKind): string =>
+const verbOf = (action: MissingAction, kind: GapKind): string =>
 	actionWords(action)
 		.verb.replace('{o}', OBJECT[kind] ?? '')
 		.trim();
@@ -93,7 +96,7 @@ function andList(items: readonly string[]): string {
  */
 export function blocksText(
 	blocks: readonly MissingAction[],
-	kind: MissingKind,
+	kind: GapKind,
 	count: 'one' | 'many' = 'many'
 ): string {
 	if (blocks.length === 0) return 'blocks nothing';
@@ -121,7 +124,7 @@ export interface MissingItem {
 }
 
 /** One record's gaps, worded for `MissingFieldsTray`. */
-export function missingItems(kind: MissingKind, gaps: readonly MissingGap[]): MissingItem[] {
+export function missingItems(kind: GapKind, gaps: readonly MissingGap[]): MissingItem[] {
 	return gaps.map((g) => ({
 		key: g.field,
 		field: fieldWords(kind, g.field).name,
