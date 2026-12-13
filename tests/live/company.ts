@@ -175,18 +175,26 @@ export async function ensureSellingDetails(
 	if (!PINCODE_PATTERN.test(parts.pincode!))
 		refuse('holds a pincode Go would refuse', 'the pincode');
 
-	if (needsGstin)
-		await answered(
-			api,
-			'PATCH',
-			`/api/v1/tenants/${tenantId}/statutory`,
-			{
-				gst_number: `${stateCode}${pan || FALLBACK_PAN}${GSTIN_TAIL}`,
-				pan_number: pan,
-				drug_licence_number: text(tenant.drug_licence_number)
-			},
-			opts
-		);
+	if (needsGstin) {
+		try {
+			await answered(
+				api,
+				'PATCH',
+				`/api/v1/tenants/${tenantId}/statutory`,
+				{
+					gst_number: `${stateCode}${pan || FALLBACK_PAN}${GSTIN_TAIL}`,
+					pan_number: pan,
+					drug_licence_number: text(tenant.drug_licence_number)
+				},
+				opts
+			);
+		} catch (error) {
+			throw new Error(
+				`ensureSellingDetails: company ${tenantId}: Nothing was written. Set the GSTIN in Settings (company profile, statutory) and run again.`,
+				{ cause: error }
+			);
+		}
+	}
 	if (holdsState) return;
 	try {
 		await answered(

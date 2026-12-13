@@ -209,7 +209,9 @@ describe('ensureSellingDetails', () => {
 			method === 'PATCH' && path.endsWith('/statutory')
 				? Promise.resolve({ status: 422, body: { error: 'validation_failed' } })
 				: go.api(method, path, body);
-		await expect(ensureSellingDetails(refuse, 't1', noSleep)).rejects.toThrow(/statutory/);
+		await expect(ensureSellingDetails(refuse, 't1', noSleep)).rejects.toThrow(
+			/Nothing was written.*Settings/s
+		);
 		expect(go.calls.map((c) => c.call)).toEqual(['GET /api/v1/tenants/t1']);
 		expect(go.tenant.gst_number).toBeUndefined();
 	});

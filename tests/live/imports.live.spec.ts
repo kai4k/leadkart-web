@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { BrowserContext, Page } from '@playwright/test';
+import type { BrowserContext, Page, Request } from '@playwright/test';
 import {
 	BulkImportAnswer,
 	BulkImportBatchRow,
@@ -707,17 +707,21 @@ test('live: the Team import page stops on a refused chunk, and Re-check and cont
 	]
 		.map((row) => row.join(','))
 		.join('\n');
+	const file = `${liveName('team-ui')}.csv`;
 	const importIds = new Set<string>();
-	page.on('request', (r) => {
-		if (r.method() === 'POST' && new URL(r.url()).pathname === USERS_BULK)
-			importIds.add((r.postDataJSON() as { import_id: string }).import_id);
-	});
+	// only the page's calls for this file (the other import below is made by the API, and no other file is on this page)
+	const collect = (r: Request) => {
+		if (r.method() !== 'POST' || new URL(r.url()).pathname !== USERS_BULK) return;
+		const body = r.postDataJSON() as { import_id: string; file_name: string };
+		if (body.file_name === file) importIds.add(body.import_id);
+	};
+	page.on('request', collect);
 
 	await page.goto('/settings/users/import');
 	await hydrated(page);
 	await expect(page.getByRole('heading', { level: 1, name: 'Import team' })).toBeVisible();
 	await page.locator('input[type="file"]').setInputFiles({
-		name: 'live-team-ui.csv',
+		name: file,
 		mimeType: 'text/csv',
 		buffer: Buffer.from(csv, 'utf8')
 	});
@@ -767,6 +771,7 @@ test('live: the Team import page stops on a refused chunk, and Re-check and cont
 	expect(importIds.size, 'the continue kept the import id').toBe(1);
 	await logLine(api, 'users', importId, { status: 'done', created_count: 1, failed_count: 1 });
 	expect(await importedMembers(api, importId)).toHaveLength(1);
+	page.off('request', collect);
 	expectClean(d);
 });
 
