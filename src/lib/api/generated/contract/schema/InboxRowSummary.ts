@@ -25,6 +25,10 @@ export const InboxRowSummary = /*#__PURE__*/ z
 		record_id: /*#__PURE__*/ z.string().uuid().optional(),
 		resolved_state: /*#__PURE__*/ z.enum(['created', 'incomplete', 'already_there']).optional(),
 		dismiss_reason: /*#__PURE__*/ z.string().optional(),
+		edited_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		edited_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		edited_by_support: /*#__PURE__*/ z.boolean(),
+		edited_by_operator_person_id: /*#__PURE__*/ z.string().uuid().optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		version: /*#__PURE__*/ z.number().int().gte(0)

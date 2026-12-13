@@ -15750,7 +15750,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/platform/audit/access',
 		alias: 'getApiv1platformauditaccess',
 		description: `ADR 0076 P4/P5. One row per request a platform operator ran in a company that is not theirs
-through the &#x60;X-Tenant-Id&#x60; operator scope, written after the response: who (&#x60;operator_person_id&#x60;),
+through the &#x60;X-Tenant-Id&#x60; operator scope, written before the response is flushed (bounded, ADR 0087): who (&#x60;operator_person_id&#x60;),
 which company, &#x60;kind&#x60; (&#x60;read&#x60; for GET/HEAD, &#x60;write&#x60; otherwise), the matched route pattern (never the
 raw path), the ids in the path, the answer, and the &#x60;reason&#x60; the operator gave at entry
 (&#x60;X-Tenant-Scope-Reason&#x60;). Newest first, keyset-paginated. A company&#x27;s own activity feed

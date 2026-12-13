@@ -7923,7 +7923,7 @@ export interface paths {
 		/**
 		 * The platform-access trail (what LeadKart staff did inside companies)
 		 * @description ADR 0076 P4/P5. One row per request a platform operator ran in a company that is not theirs
-		 *     through the `X-Tenant-Id` operator scope, written after the response: who (`operator_person_id`),
+		 *     through the `X-Tenant-Id` operator scope, written before the response is flushed (bounded, ADR 0087): who (`operator_person_id`),
 		 *     which company, `kind` (`read` for GET/HEAD, `write` otherwise), the matched route pattern (never the
 		 *     raw path), the ids in the path, the answer, and the `reason` the operator gave at entry
 		 *     (`X-Tenant-Scope-Reason`). Newest first, keyset-paginated. A company's own activity feed
@@ -37889,7 +37889,7 @@ export interface components {
 		 * @enum {string}
 		 */
 		InboxRowStatus: 'open' | 'resolved' | 'dismissed';
-		/** @description One row of the Import inbox (ADR 0081), as the list answers it. */
+		/** @description One row of the Import inbox (ADR 0081), as the list answers it. A row once edited names its last editor with `edited_at` (ADR 0087): a member by `edited_by_membership_id`; LeadKart staff by `edited_by_support: true` and no member, and by `edited_by_operator_person_id` to a platform operator only, never to the company (ADR 0076). A row never edited has no `edited_at` and `edited_by_support: false`. */
 		InboxRowSummary: {
 			/** Format: uuid */
 			id: string;
@@ -37925,6 +37925,23 @@ export interface components {
 			resolved_state?: 'created' | 'incomplete' | 'already_there';
 			/** @description A dismissed row's reason. */
 			dismiss_reason?: string;
+			/**
+			 * Format: date-time
+			 * @description When the row was last edited; absent on a row never edited.
+			 */
+			edited_at?: string;
+			/**
+			 * Format: uuid
+			 * @description The member who last edited the row; absent when LeadKart staff did, or when never edited.
+			 */
+			edited_by_membership_id?: string;
+			/** @description True when LeadKart staff last edited the row inside an impersonation session. */
+			edited_by_support: boolean;
+			/**
+			 * Format: uuid
+			 * @description The staff person who last edited the row; answered to a platform operator only.
+			 */
+			edited_by_operator_person_id?: string;
 			/** Format: date-time */
 			created_at: string;
 			/** Format: date-time */
