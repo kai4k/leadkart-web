@@ -13,6 +13,7 @@ import { formatBps, formatCount, formatDate, formatMoney } from '#lib/utils/form
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
+import { attributedTo } from '#lib/utils/attribution.ts';
 import type {
 	AddBatchBody,
 	AddBatchForm,
@@ -362,7 +363,10 @@ export function movementLine(
 		change,
 		after: formatCount(m.quantity_on_hand_after),
 		// an opening stock LeadKart staff imported names no member (Go: `operator_person_id`, never shown to the company)
-		by: m.actor_membership_id ? nameOf(m.actor_membership_id) : 'LeadKart support',
+		by: attributedTo(
+			{ bySupport: !m.actor_membership_id, membershipId: m.actor_membership_id },
+			nameOf
+		),
 		reason: m.reason,
 		at: m.occurred_at,
 		reference: m.source_reference

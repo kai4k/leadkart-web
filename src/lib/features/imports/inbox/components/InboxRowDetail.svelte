@@ -13,6 +13,7 @@
 	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
 	import { Alert, Button, DescriptionList, StatusPill } from '#lib/components/ui/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
+	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { formatDateTime } from '#lib/utils/format.ts';
 	import { createInboxRowActions, ROW_REFUSED } from '../inbox.svelte';
 	import { INBOX_PATHS, RECORD_PATHS } from '../paths';
@@ -23,6 +24,7 @@
 		RESOLVED_COPY,
 		ROW_STATES,
 		childLabel,
+		editedLine,
 		kindKey,
 		reasonText,
 		recordName,
@@ -38,6 +40,12 @@
 	const actions = createInboxRowActions();
 	const editing = createDialogState();
 	const dismissing = createDialogState();
+
+	const names = memberNamesQuery(() => {
+		const editor = query.data?.edited_by_membership_id;
+		return editor ? [editor] : [];
+	});
+	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
 
 	const STATE_OPTIONS = Object.entries(ROW_STATES).map(([value, s]) => ({ value, ...s }));
 
@@ -71,7 +79,13 @@
 			{#snippet title()}<span data-testid="import-row-title">{recordName(row)}</span>{/snippet}
 			{#snippet meta()}<p>
 					{kindKey(row.kind, row.source_key)} · {formatDateTime(row.updated_at)}
-				</p>{/snippet}
+				</p>
+				{@const edited = editedLine(row, nameOf)}
+				{#if edited}
+					<p data-testid="import-row-edited">
+						{edited.text} · <time datetime={edited.datetime}>{edited.when}</time>
+					</p>
+				{/if}{/snippet}
 			{#snippet badge()}<StatusPill value={rowState(row)} options={STATE_OPTIONS} />{/snippet}
 
 			{#if actions.failure}

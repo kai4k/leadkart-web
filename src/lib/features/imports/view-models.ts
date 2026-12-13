@@ -4,6 +4,7 @@
  */
 import { formatCount, formatDateTime } from '#lib/utils/format.ts';
 import { toCsv } from '#lib/utils/csv.ts';
+import { attributedTo } from '#lib/utils/attribution.ts';
 import type {
 	DraftRow,
 	ImportKind,
@@ -440,7 +441,10 @@ export function pastImportRow(
 		when: formatDateTime(entry.started_at),
 		datetime: entry.started_at,
 		file: entry.file_name,
-		by: entry.by_support ? 'LeadKart support' : names(entry.actor_membership_id ?? ''),
+		by: attributedTo(
+			{ bySupport: entry.by_support, membershipId: entry.actor_membership_id },
+			names
+		),
 		created: entry.created_count,
 		failed: entry.failed_count,
 		state: entry.status

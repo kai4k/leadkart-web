@@ -6,7 +6,8 @@
  */
 import type { StatusRow } from '#lib/components/data/status-row.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import { formatDate } from '#lib/utils/format.ts';
+import { formatDate, relativeTime } from '#lib/utils/format.ts';
+import { attributedTo } from '#lib/utils/attribution.ts';
 import { fromDateOnly } from '#lib/utils/date-only.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 import { keyText, kindNoun, landingReasonText, sheetNames } from '../reasons';
@@ -246,4 +247,32 @@ export function sheetReasons(
 ): InboxReason[] {
 	const edited = new Set(rowFields(row).map((f) => f.member));
 	return row.reasons.filter((r) => !r.field || !edited.has(r.field));
+}
+
+/** The meta line of an edited row: who last edited it and when. Absent for a row never edited. */
+export interface EditedLine {
+	text: string;
+	datetime: string;
+	when: string;
+}
+
+/**
+ * "Edited by Asha Rao" and when. LeadKart staff read "LeadKart support"; the operator's person id is never shown to a
+ * company, even when Go answers it (a platform operator only).
+ */
+export function editedLine(
+	row: Pick<InboxRowDto, 'edited_at' | 'edited_by_membership_id' | 'edited_by_support'>,
+	nameOf: (membershipId: string) => string,
+	now: Date = new Date()
+): EditedLine | undefined {
+	if (!row.edited_at) return undefined;
+	const who = attributedTo(
+		{ bySupport: row.edited_by_support, membershipId: row.edited_by_membership_id },
+		nameOf
+	);
+	return {
+		text: `Edited by ${who}`,
+		datetime: row.edited_at,
+		when: relativeTime(row.edited_at, now)
+	};
 }
