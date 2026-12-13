@@ -137,7 +137,11 @@ describe('rows: one shape for every list', () => {
 	});
 
 	it('a receipt row names the supplier reference or its absence', () => {
-		const withRef = row(PurchaseGoodsReceiptPage, { supplier_ref: 'DC-1', billing: 'part_billed' });
+		const withRef = row(PurchaseGoodsReceiptPage, {
+			status: 'received',
+			supplier_ref: 'DC-1',
+			billing: 'part_billed'
+		});
 		expect(receiptRow(withRef).sub).toBe('Their ref DC-1');
 		expect(receiptRow(withRef).badge.label).toBe('Part billed');
 		const without = row(PurchaseGoodsReceiptPage, { supplier_ref: '' });
@@ -178,10 +182,15 @@ describe('rows: one shape for every list', () => {
 	});
 
 	it('a return row is credited once the supplier gave a credit reference', () => {
-		const credited = row(PurchaseDebitNotePage, { reason: 'damaged', supplier_credit_ref: 'CN-3' });
+		const credited = row(PurchaseDebitNotePage, {
+			status: 'issued',
+			reason: 'damaged',
+			supplier_credit_ref: 'CN-3'
+		});
 		expect(debitNoteRow(credited).badge.label).toBe('Credited');
 		expect(debitNoteRow(credited).sub).toBe('Damaged');
 		const waiting = row(PurchaseDebitNotePage, {
+			status: 'issued',
 			reason: 'expired',
 			supplier_credit_ref: undefined
 		});

@@ -263,7 +263,6 @@ describe('the copy of the new codes', () => {
 	it('has a line for every code a purchase write can answer', () => {
 		for (const code of [
 			'own_bill',
-			'batch_conflict',
 			'invalid_batch',
 			'batch_not_from_supplier',
 			'bill_line_required',

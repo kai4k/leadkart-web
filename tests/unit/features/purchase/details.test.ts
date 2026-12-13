@@ -342,6 +342,87 @@ describe('goods receipt', () => {
 	});
 });
 
+describe('goods receipt: the saga (X4E-5)', () => {
+	const pending = (over: Record<string, unknown> = {}) =>
+		fakeGoodsReceipt({
+			status: 'pending',
+			billing: 'unbilled',
+			lines: [],
+			bills: [],
+			purchase_order_id: undefined,
+			...over
+		});
+
+	it('shows Pending while Inventory has not answered, no bill step, and Try again to nobody yet', () => {
+		world.data.receipt = pending();
+		hold(P.purchaseBillsManage, P.purchaseReceiptsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('Pending');
+		expect(root.querySelector('[data-testid="receipt-progress"]')).not.toBeNull();
+		expect(button(root, 'Enter the bill')).toBeUndefined();
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a stalled receipt offers Try again to whoever may receive, and sends it', async () => {
+		world.data.receipt = pending({ stalled: true });
+		hold(P.purchaseReceiptsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.querySelector('[data-testid="receipt-progress"]')?.textContent).toMatch(
+			/Try again/
+		);
+		button(root, 'Try again')!.click();
+		await until(() => expect(sentTo('retryReceipt')).toEqual([{ id: ID }]));
+	});
+
+	it('a reader who may not receive is not told to press Try again', () => {
+		world.data.receipt = pending({ stalled: true });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		const tray = root.querySelector('[data-testid="receipt-progress"]')!;
+		expect(tray.textContent).toMatch(/Still working/);
+		expect(tray.textContent).not.toMatch(/Try again/);
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a failed receipt names its line, the field and the reason, and offers nothing', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'failed',
+			billing: 'unbilled',
+			lines: [],
+			bills: [],
+			failure: {
+				code: 'invalid_batch',
+				line_no: 3,
+				field: 'manufacturer_name',
+				field_code: 'required',
+				failed_at: '2026-12-13T09:30:00Z'
+			}
+		});
+		hold(P.purchaseBillsManage, P.purchaseReceiptsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('Failed');
+		const tray = root.querySelector('[data-testid="receipt-failure"]')!;
+		expect(tray.textContent).toContain('Line 3');
+		expect(tray.textContent).toContain('Maker is required');
+		expect(button(root, 'Enter the bill')).toBeUndefined();
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a received receipt shows Received beside what is left to bill', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'received',
+			billing: 'unbilled',
+			lines: [],
+			bills: []
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('Received');
+		expect(root.textContent).toContain('To bill');
+		expect(button(root, 'Enter the bill')).toBeDefined();
+	});
+});
+
 describe('supplier payment', () => {
 	it('says part on account or settled, and lists the bills it settled', () => {
 		world.data.payment = fakePurchasePayment({
@@ -399,6 +480,50 @@ describe('return to supplier', () => {
 		expect(root.textContent).toContain('CN-1');
 		expect(button(root, "Record supplier's credit note")).toBeUndefined();
 		expect(root.querySelector('a[href*="/purchase/bills/"]')).not.toBeNull();
+	});
+});
+
+describe('return to supplier: the saga (X4E-5)', () => {
+	const note = (over: Record<string, unknown> = {}) =>
+		fakeDebitNote({ supplier_credit_ref: '', lines: [], bill_id: undefined, ...over });
+
+	it('shows Pending, and offers no credit note until Inventory has sent the goods back', () => {
+		world.data.debitNote = note({ status: 'pending' });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Pending');
+		expect(root.querySelector('[data-testid="debit-note-progress"]')).not.toBeNull();
+		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+	});
+
+	it('a stalled return offers Try again to whoever manages bills, and sends it', async () => {
+		world.data.debitNote = note({ status: 'pending', stalled: true });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		button(root, 'Try again')!.click();
+		await until(() => expect(sentTo('retryDebitNote')).toEqual([{ id: ID }]));
+	});
+
+	it('a failed return says why and offers nothing, not even a credit note', () => {
+		world.data.debitNote = note({
+			status: 'failed',
+			failure: { code: 'not_quarantined', failed_at: '2026-12-13T09:30:00Z' }
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Failed');
+		expect(root.querySelector('[data-testid="debit-note-failure"]')).not.toBeNull();
+		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('an issued return shows Issued beside whether the supplier has credited it', () => {
+		world.data.debitNote = note({ status: 'issued' });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Issued');
+		expect(root.textContent).toContain('Awaiting credit');
+		expect(button(root, "Record supplier's credit note")).toBeDefined();
 	});
 });
 

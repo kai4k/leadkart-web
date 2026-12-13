@@ -503,10 +503,51 @@ export const fakePurchaseSupplier = factory(PurchaseSupplier, {
 });
 export const fakePurchaseMaterial = factory(PurchaseMaterial, { include: ['hsn'] });
 export const fakePurchaseOrder = factory(PurchaseOrder, { include: ['expected_on'] });
-export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt);
+/**
+ * Go's purchase saga on a receipt or a debit note (X4E-5): a document is settled (`received` / `issued`) unless the
+ * test says otherwise. A pending one has waited a minute or two, or five minutes and more when it is `stalled` (Go says
+ * so from five minutes on, so a stalled one was recorded ten minutes ago), and carries no failure; a failed one carries
+ * why, a little after it was recorded; no other document carries `failure`.
+ */
+function purchaseSaga(settled: string, failure: Refine<Rec>): Refine<Rec> {
+	return (v, c) => {
+		if (!c.isGiven('status')) v.status = settled;
+		if (v.status === 'pending') {
+			const stalled = c.isGiven('stalled') && v.stalled === true;
+			set(v, c, 'created_at', new Date(FAKE_NOW - (stalled ? 10 * 60_000 : 90_000)).toISOString());
+			set(v, c, 'stalled', FAKE_NOW - Date.parse(v.created_at) >= 5 * 60_000);
+		} else set(v, c, 'stalled', false);
+		if (v.status === 'failed') failure(v, c);
+		else drop(v, c, 'failure');
+	};
+}
+const failedAt = (v: Rec) => new Date(Date.parse(v.created_at) + 30_000).toISOString();
+const receiptFailure: Refine<Rec> = (v, c) =>
+	set(v, c, 'failure', {
+		code: c.f.helpers.arrayElement([
+			'product_not_found',
+			'product_inactive',
+			'batch_mismatch',
+			'batch_expired',
+			'invalid_batch'
+		]),
+		line_no: c.f.number.int({ min: 1, max: 5 }),
+		failed_at: failedAt(v)
+	});
+const debitNoteFailure: Refine<Rec> = (v, c) =>
+	set(v, c, 'failure', {
+		code: c.f.helpers.arrayElement(['batch_not_found', 'not_quarantined']),
+		failed_at: failedAt(v)
+	});
+
+export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt, {
+	refine: purchaseSaga('received', receiptFailure)
+});
 export const fakePurchaseBill = factory(PurchaseBill, { refine: billMoney });
 export const fakePurchasePayment = factory(PurchasePayment);
-export const fakeDebitNote = factory(PurchaseDebitNote);
+export const fakeDebitNote = factory(PurchaseDebitNote, {
+	refine: purchaseSaga('issued', debitNoteFailure)
+});
 export const fakeChallan = factory(PurchaseChallan, { include: ['purpose'] });
 export const fakePayable = factory(PurchasePayableRow);
 

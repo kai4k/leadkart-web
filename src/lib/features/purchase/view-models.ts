@@ -39,6 +39,7 @@ import {
 	type BillRow,
 	type Challan,
 	type ChallanRow,
+	type DebitNote,
 	type DebitNoteRow,
 	type GoodsReceipt,
 	type Material,
@@ -433,6 +434,90 @@ export function owingTone(b: { outstanding_paise: number }, daysPastDue?: number
 	return { label: 'To pay', variant: 'info' };
 }
 
+// ── The purchase saga (X4E-5) ───────────────────────────────────────
+// A goods receipt and a debit note are saved Pending and settle when Inventory answers; a failed one is final.
+
+const PENDING: Tone = { label: 'Pending', variant: 'info' };
+const FAILED: Tone = { label: 'Failed', variant: 'danger' };
+/** A goods receipt's saga state: Pending until Inventory takes the stock in, then Received or Failed. */
+export const receiptStatus = (status: string): Tone =>
+	status === 'pending'
+		? PENDING
+		: status === 'received'
+			? { label: 'Received', variant: 'success' }
+			: status === 'failed'
+				? FAILED
+				: { label: status, variant: 'neutral' };
+/** A debit note's saga state: Pending until Inventory sends the goods back, then Issued or Failed. */
+export const debitNoteStatus = (status: string): Tone =>
+	status === 'pending'
+		? PENDING
+		: status === 'issued'
+			? { label: 'Issued', variant: 'success' }
+			: status === 'failed'
+				? FAILED
+				: { label: status, variant: 'neutral' };
+
+/**
+ * A pending document Go says has waited five minutes or more (`stalled`, derived on read) is sent to Inventory again by
+ * Try again; Inventory answers a request it already decided from its ledger, so the stock moves once.
+ */
+export const canRetrySettling = (doc: { status: string; stalled: boolean }): boolean =>
+	doc.status === 'pending' && doc.stalled;
+
+/** The printed fields Inventory names when it refuses a batch (`field`), as the goods-in form words them. */
+const BATCH_FIELD_LABEL: Readonly<Record<string, string>> = {
+	batch_number: 'Batch number',
+	mfg_date: 'Manufacture date',
+	expiry_date: 'Expiry',
+	mrp_paise: 'MRP',
+	manufacturer_name: 'Maker',
+	manufacturing_licence_number: 'Maker’s licence'
+};
+const FIELD_PROBLEM: Readonly<Record<string, string>> = {
+	required: 'is required',
+	too_long: 'is too long',
+	invalid_characters: 'has characters that are not allowed'
+};
+
+export type ReceiptFailureCode = NonNullable<GoodsReceipt['failure']>['code'];
+export type DebitNoteFailureCode = NonNullable<DebitNote['failure']>['code'];
+
+/**
+ * Why Inventory refused a goods receipt (`failure`, present only on a failed receipt): the code (the screen words it
+ * from the code table), the line, the printed field a maker or date refusal names and what is wrong with it, and when.
+ * Null for any other receipt.
+ */
+export function receiptFailure(receipt: Pick<GoodsReceipt, 'failure'>): {
+	code: ReceiptFailureCode;
+	line?: number;
+	field?: string;
+	problem?: string;
+	at: string;
+} | null {
+	const f = receipt.failure;
+	if (!f) return null;
+	return {
+		code: f.code,
+		line: f.line_no,
+		field:
+			f.field === undefined
+				? undefined
+				: (BATCH_FIELD_LABEL[f.field] ?? f.field.replaceAll('_', ' ')),
+		problem:
+			f.field === undefined ? undefined : (FIELD_PROBLEM[f.field_code ?? ''] ?? 'is not valid'),
+		at: f.failed_at
+	};
+}
+
+/** Why Inventory did not send a return's goods back (`failure`, only on a failed note), and when. Null otherwise. */
+export function debitNoteFailure(
+	note: Pick<DebitNote, 'failure'>
+): { code: DebitNoteFailureCode; at: string } | null {
+	const f = note.failure;
+	return f ? { code: f.code, at: f.failed_at } : null;
+}
+
 export const challanTone = (state: string): Tone =>
 	state === 'closed'
 		? { label: 'Closed', variant: 'success' }
@@ -501,7 +586,8 @@ export const receiptRow = (r: ReceiptRow): PurchaseRowVm => ({
 	title: join(r.number, r.supplier_name),
 	sub: r.supplier_ref ? `Their ref ${r.supplier_ref}` : 'No supplier reference',
 	meta: formatDate(r.received_on),
-	badge: billingTone(r.billing)
+	// Pending and Failed say more than what is left to bill; a received receipt says that
+	badge: r.status === 'received' ? billingTone(r.billing) : receiptStatus(r.status)
 });
 
 export const billRow = (b: BillRow): PurchaseRowVm => ({
@@ -540,9 +626,12 @@ export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({
 	sub: RETURN_REASON_LABEL[n.reason] ?? n.reason,
 	meta: formatDate(n.created_at),
 	amount: formatMoney(n.amount_paise),
-	badge: n.supplier_credit_ref
-		? { label: 'Credited', variant: 'success' }
-		: { label: 'Awaiting credit', variant: 'warning' }
+	badge:
+		n.status !== 'issued'
+			? debitNoteStatus(n.status)
+			: n.supplier_credit_ref
+				? { label: 'Credited', variant: 'success' }
+				: { label: 'Awaiting credit', variant: 'warning' }
 });
 
 export const supplierRow = (s: SupplierRow): PurchaseRowVm => ({

@@ -17,6 +17,8 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		'SettingsFrame',
 		'SectionFrame',
 		'ChangedElsewhere',
+		// a record that settles by event: a dispatch, a goods receipt, a return (X4E §10)
+		'SettlingTray',
 		// account recovery's review: one request row for every approval kind, one display for a one-time secret
 		'StatusListRow',
 		'OneTimeSecret',

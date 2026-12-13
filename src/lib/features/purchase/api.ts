@@ -169,9 +169,15 @@ export const listReceipts = (p: Params = {}, s?: AbortSignal): Promise<Page<Rece
 	listPage('/v1/purchase/goods-receipts', receiptPageSchema, p, s);
 export const getReceipt = (id: string, signal?: AbortSignal): Promise<GoodsReceipt> =>
 	api.get(`/v1/purchase/goods-receipts/${seg(id)}`, receiptSchema, { signal });
-/** Books the stock into the godown in the same transaction (the inventory inward path, ADR 0072). */
+/**
+ * Saves the receipt Pending and asks Inventory to take the stock in (X4E-5): the answer's `status` says whether it is
+ * `pending` or already `received` (nothing for Inventory to take). Nothing is saved when Inventory refuses a line at once.
+ */
 export const postReceipt = (body: ReceiptBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/goods-receipts', body, createdSchema);
+/** Sends a stalled receipt to Inventory again, as it was and under the same id (409 `not_pending` once answered). */
+export const retryReceipt = (id: string): Promise<GoodsReceipt | null> =>
+	api.postResource(`/v1/purchase/goods-receipts/${seg(id)}/retry`, {}, receiptSchema);
 
 // ── Bills ───────────────────────────────────────────────────────────
 
@@ -206,9 +212,15 @@ export const listDebitNotes = (p: Params = {}, s?: AbortSignal): Promise<Page<De
 	listPage('/v1/purchase/debit-notes', debitNotePageSchema, p, s);
 export const getDebitNote = (id: string, signal?: AbortSignal): Promise<DebitNote> =>
 	api.get(`/v1/purchase/debit-notes/${seg(id)}`, debitNoteSchema, { signal });
-/** Takes the stock out of the godown and lowers the supplier's payable in one transaction. */
+/**
+ * Saves the return Pending, lowers the supplier's payable at once and asks Inventory to send the goods back (X4E-5); a
+ * short or rate-difference note is `issued` at once.
+ */
 export const issueDebitNote = (body: DebitNoteBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/debit-notes', body, createdSchema);
+/** Sends a stalled return to Inventory again, as it was and under the same id (409 `not_pending` once answered). */
+export const retryDebitNote = (id: string): Promise<DebitNote | null> =>
+	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/retry`, {}, debitNoteSchema);
 export const recordCreditNote = (id: string, body: CreditNoteBody): Promise<DebitNote | null> =>
 	api.postResource(`/v1/purchase/debit-notes/${seg(id)}/credit-notes`, body, debitNoteSchema);
 

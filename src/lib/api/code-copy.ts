@@ -158,6 +158,13 @@ const CODES = [
 	'order_dispatch_in_progress',
 	// a retry of a purchase document Inventory has already answered (X4E-5)
 	'not_pending',
+	// a bill on a receipt not yet received, a credit note on a failed return, and the codes of a refused receipt line or
+	// returned batch (Inventory's reasons, X4E-5)
+	'receipt_not_received',
+	'debit_note_failed',
+	'batch_mismatch',
+	'batch_not_found',
+	'not_quarantined',
 	// Quotation prices come from the product master; discount and write-off approvals (orders/ports/errcodes.go)
 	'product_not_found',
 	'product_unpriced',
@@ -195,7 +202,6 @@ const CODES = [
 	'own_bill',
 	'invoice_total_mismatch',
 	'duplicate_receipt',
-	'batch_conflict',
 	'invalid_batch',
 	'batch_not_from_supplier',
 	'bill_line_required',

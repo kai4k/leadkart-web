@@ -135,6 +135,8 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'cancelOrder',
 				'shortCloseOrder',
 				'postReceipt',
+				'retryReceipt',
+				'retryDebitNote',
 				'postBill',
 				'acceptVariance',
 				'recordPayment',

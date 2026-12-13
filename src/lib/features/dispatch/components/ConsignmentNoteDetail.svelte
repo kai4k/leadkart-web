@@ -10,7 +10,6 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
-		Alert,
 		Badge,
 		Button,
 		ConfirmDialog,
@@ -24,9 +23,9 @@
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
-	import { describeError } from '#lib/api/errors.ts';
 	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import { Check, Truck } from '#lib/icons/index.ts';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { _ } from 'svelte-i18n';
 	import {
@@ -161,34 +160,18 @@
 				</p>{/snippet}
 			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
 
-			{#if dispatched.error && !docketDialog.open}
-				<Alert variant="tray" tone="danger" data-testid="dispatch-error">
-					{describeError(dispatched.error, {
-						fallback: 'The dispatch could not be sent. Try again.'
-					})}
-				</Alert>
-			{/if}
-			{#if failure}
-				<Alert variant="tray" tone="danger" data-testid="dispatch-failure">
-					{codeCopy(failure.code) ?? 'The dispatch could not be completed.'} ({formatDateTime(
-						failure.at
-					)})
-				</Alert>
-			{:else if note.status === 'dispatching'}
-				<Alert
-					variant="tray"
-					tone={note.stalled ? 'warning' : 'info'}
-					data-testid="dispatch-progress"
-				>
-					{#if !note.stalled}
-						The stock leaves once the dispatch is confirmed.
-					{:else if mayManage && retry}
-						Still working. Press Try again to send the dispatch again.
-					{:else}
-						Still working. This is taking longer than usual.
-					{/if}
-				</Alert>
-			{/if}
+			<SettlingTray
+				testId="dispatch"
+				failure={failure
+					? `${codeCopy(failure.code) ?? 'The dispatch could not be completed.'} (${formatDateTime(failure.at)})`
+					: null}
+				moving={note.status === 'dispatching'}
+				stalled={note.stalled}
+				canRetry={mayManage && retry}
+				waiting="The stock leaves once the dispatch is confirmed."
+				error={docketDialog.open ? null : dispatched.error}
+				errorFallback="The dispatch could not be sent. Try again."
+			/>
 
 			<DescriptionList items={facts(note)} />
 

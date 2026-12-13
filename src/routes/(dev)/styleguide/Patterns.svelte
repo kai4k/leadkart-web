@@ -36,6 +36,7 @@
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
@@ -714,6 +715,24 @@
 	)}
 	<div class="max-w-xl">
 		<ChangedElsewhere noun="role" onReload={() => {}} />
+	</div>
+
+	{@render row(
+		'SettlingTray',
+		'What a record that settles by event says while it waits and when it fails (a dispatch, a goods receipt, a return): info while it moves, a warning with Try again once Go says it stalled, a danger tray with the reason when it failed; nothing once settled.'
+	)}
+	<div class="stack max-w-xl">
+		<SettlingTray
+			testId="sg-moving"
+			moving
+			waiting="The stock comes in once Inventory confirms it."
+		/>
+		<SettlingTray testId="sg-stalled" moving stalled canRetry waiting="" />
+		<SettlingTray
+			testId="sg-failed"
+			failure="Line 2: A batch has expired: its stock can't be received, shipped or packed."
+			waiting=""
+		/>
 	</div>
 
 	{@render row(

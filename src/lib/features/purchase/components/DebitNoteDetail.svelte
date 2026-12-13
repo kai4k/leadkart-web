@@ -2,6 +2,8 @@
 	/**
 	 * One return to a supplier (a debit note): what went back and why, the value, and the supplier's own credit note once
 	 * they send it. Until the supplier credits it, the return is awaiting credit; the payable already fell when it was issued.
+	 * A return is a saga (X4E-5): it reads Pending until Inventory sends the goods back, then Issued or Failed (final: its
+	 * reason is shown and the bill is restored); a stalled one offers Try again.
 	 */
 	import { resolve } from '$app/paths';
 	import { onField } from '#lib/api/on-field.ts';
@@ -14,14 +16,21 @@
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { FormDialog, TextField } from '#lib/components/form/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { formatDate, formatMoney } from '#lib/utils/format.ts';
-	import { debitNoteQuery, recordCreditNoteMutation } from '../queries';
+	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
+	import { debitNoteQuery, recordCreditNoteMutation, retryDebitNoteMutation } from '../queries';
 	import { creditNoteFormSchema, type DebitNote } from '../schemas';
-	import { RETURN_REASON_LABEL } from '../view-models';
+	import {
+		canRetrySettling,
+		debitNoteFailure,
+		debitNoteStatus,
+		RETURN_REASON_LABEL
+	} from '../view-models';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
@@ -31,6 +40,24 @@
 	const dialog = createDialogState();
 	useResetOnChange(() => dialog.open, credit);
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
+	const again = retryDebitNoteMutation();
+
+	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
+	async function tryAgain() {
+		try {
+			await again.mutateAsync({ id });
+		} catch {
+			/* said in the tray */
+		}
+	}
+
+	/** Why Inventory did not send the goods back, in a sentence, and when. */
+	function failureText(n: DebitNote): string | null {
+		const f = debitNoteFailure(n);
+		return f
+			? `${codeCopy(f.code) ?? 'Inventory could not send these goods back.'} (${formatDateTime(f.at)})`
+			: null;
+	}
 
 	const facts = (n: DebitNote): DescriptionItem[] => [
 		{ label: 'Supplier', value: n.supplier_name },
@@ -56,17 +83,31 @@
 
 <QueryState {query} noun="return" notFound="This return doesn't exist or you don't have access.">
 	{#snippet children(n)}
-		<DetailPane
-			testId="debit-note-detail"
-			footer={mayManage && !n.supplier_credit_ref ? noteFooter : undefined}
-		>
+		{@const status = debitNoteStatus(n.status)}
+		{@const credit = mayManage && n.status === 'issued' && !n.supplier_credit_ref}
+		{@const retry = mayManage && canRetrySettling(n)}
+		<DetailPane testId="debit-note-detail" footer={credit || retry ? noteFooter : undefined}>
 			{#snippet title()}{n.number} · {n.supplier_name}{/snippet}
 			{#snippet meta()}<p>Return to supplier · {formatDate(n.created_at)}</p>{/snippet}
 			{#snippet badge()}
-				<Badge variant={n.supplier_credit_ref ? 'success' : 'warning'}>
-					{n.supplier_credit_ref ? 'Credited' : 'Awaiting credit'}
-				</Badge>
+				<Badge variant={status.variant}>{status.label}</Badge>
+				{#if n.status === 'issued'}
+					<Badge variant={n.supplier_credit_ref ? 'success' : 'warning'}>
+						{n.supplier_credit_ref ? 'Credited' : 'Awaiting credit'}
+					</Badge>
+				{/if}
 			{/snippet}
+
+			<SettlingTray
+				testId="debit-note"
+				failure={failureText(n)}
+				moving={n.status === 'pending'}
+				stalled={n.stalled}
+				canRetry={retry}
+				waiting="The goods go back once Inventory confirms it."
+				error={again.error}
+				errorFallback="The return could not be sent again. Try again."
+			/>
 
 			<DescriptionList items={facts(n)} />
 			<LinesTable
@@ -83,7 +124,11 @@
 		</DetailPane>
 
 		{#snippet noteFooter()}
-			<Button onclick={() => dialog.show()}>Record supplier's credit note</Button>
+			{#if retry}
+				<Button loading={again.isPending} onclick={tryAgain}>Try again</Button>
+			{:else}
+				<Button onclick={() => dialog.show()}>Record supplier's credit note</Button>
+			{/if}
 		{/snippet}
 	{/snippet}
 </QueryState>

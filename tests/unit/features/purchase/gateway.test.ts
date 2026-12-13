@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
+import { ConflictError } from '#lib/api/errors.ts';
 import * as gw from '#lib/features/purchase/api.ts';
 import {
 	PurchaseAgeing,
@@ -282,6 +283,22 @@ describe('writes', () => {
 			{ credit_ref: 'CN-1' }
 		],
 		[
+			'retryReceipt',
+			() => gw.retryReceipt(ID),
+			'POST',
+			`goods-receipts/${ID}/retry`,
+			PurchaseGoodsReceipt,
+			{}
+		],
+		[
+			'retryDebitNote',
+			() => gw.retryDebitNote(ID),
+			'POST',
+			`debit-notes/${ID}/retry`,
+			PurchaseDebitNote,
+			{}
+		],
+		[
 			'receiveChallan',
 			() => gw.receiveChallan(ID, { fg_qty: 3 } as never),
 			'POST',
@@ -310,6 +327,26 @@ describe('writes', () => {
 	it('a create that Go answers 204 is null too', async () => {
 		stub(() => new Response(null, { status: 204 }));
 		expect(await gw.createOrder({ supplier_id: ID, lines: [] })).toBeNull();
+	});
+
+	it.each([
+		['retryReceipt', () => gw.retryReceipt(ID)],
+		['retryDebitNote', () => gw.retryDebitNote(ID)]
+	])(
+		'%s on a document Inventory already answered is a typed conflict, not_pending',
+		async (_n, run) => {
+			stub(() =>
+				json({ type: 'about:blank', title: 'Conflict', status: 409, error: 'not_pending' }, 409)
+			);
+			const err = await run().catch((e: unknown) => e);
+			expect(err).toBeInstanceOf(ConflictError);
+			expect((err as ConflictError).code).toBe('not_pending');
+		}
+	);
+
+	it('a create answers its status, so the toast can say it is taking stock in', async () => {
+		stub(() => json({ id: ID, number: 'GRN-1', status: 'pending' }, 201));
+		expect(await gw.postReceipt({} as never)).toMatchObject({ status: 'pending' });
 	});
 
 	it('a refusal from Go reaches the caller as an error, not as data', async () => {

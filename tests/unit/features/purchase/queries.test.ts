@@ -23,7 +23,11 @@ vi.mock('@tanstack/svelte-query', () => ({
 		return { data: undefined, isPending: true, hasNextPage: false };
 	},
 	createMutation: () => ({}),
-	useQueryClient: () => ({})
+	// a settling detail asks the cache what it held before a read
+	useQueryClient: () => ({
+		getQueryData: () => undefined,
+		getQueryCache: () => ({ find: () => undefined })
+	})
 }));
 const gw = vi.hoisted(() => ({
 	listOrders: vi.fn(),

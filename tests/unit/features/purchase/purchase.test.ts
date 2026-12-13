@@ -6,6 +6,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError, ValidationError } from '#lib/api/errors.ts';
 import { onField } from '#lib/api/on-field.ts';
+import { codeCopy } from '#lib/api/code-copy.ts';
+import { FAKE_NOW } from '../../../support/fake/index.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
 import {
 	acceptVariance,
@@ -29,10 +31,17 @@ import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import {
 	allocateOldestFirst,
 	billLinesFromReceipt,
+	canRetrySettling,
+	debitNoteFailure,
+	debitNoteRow,
+	debitNoteStatus,
 	dueNote,
 	orderSteps,
 	owingTone,
+	receiptFailure,
 	receiptLinesFromOrder,
+	receiptRow,
+	receiptStatus,
 	sectionMeta,
 	SECTIONS,
 	supplierFormInitial,
@@ -46,6 +55,7 @@ import {
 } from '#lib/features/purchase/view-models.ts';
 import { NAV_ROUTES } from '#lib/config/nav.ts';
 import {
+	fakeDebitNote,
 	fakeGoodsReceipt,
 	fakePurchaseBill,
 	fakePurchaseOrder
@@ -666,5 +676,127 @@ describe('a bill from the contract', () => {
 		});
 		expect(b.total_paise).toBe(11_200);
 		expect(b.outstanding_paise).toBe(9_200);
+	});
+});
+
+describe('the purchase saga (X4E-5): a receipt and a return settle by event', () => {
+	const AT = '2026-12-13T09:30:00Z';
+
+	it('a fake document is settled unless the test says otherwise, and carries what Go sends with its status', () => {
+		expect(fakeGoodsReceipt().status).toBe('received');
+		expect(fakeDebitNote().status).toBe('issued');
+		const failedReceipt = fakeGoodsReceipt({ status: 'failed' });
+		expect(failedReceipt.failure?.code).toBeTruthy();
+		expect(failedReceipt.failure?.line_no).toBeGreaterThan(0);
+		expect(fakeGoodsReceipt({ status: 'received' }).failure).toBeUndefined();
+		expect(fakeDebitNote({ status: 'failed' }).failure?.code).toBeTruthy();
+		expect(fakeDebitNote({ status: 'pending' }).failure).toBeUndefined();
+	});
+
+	it('a fake pending document is as old as Go says it is stalled: a minute or two, or five minutes and more', () => {
+		const age = (d: { created_at: string }) => FAKE_NOW - Date.parse(d.created_at);
+		for (const make of [fakeGoodsReceipt, fakeDebitNote] as const) {
+			const fresh = make({ status: 'pending' });
+			expect(age(fresh)).toBeLessThan(5 * 60_000);
+			expect(fresh.stalled).toBe(false);
+			const stalled = make({ status: 'pending', stalled: true });
+			expect(age(stalled)).toBeGreaterThanOrEqual(5 * 60_000);
+			const old = make({
+				status: 'pending',
+				created_at: new Date(FAKE_NOW - 20 * 60_000).toISOString()
+			});
+			expect(old.stalled).toBe(true);
+			expect(make({ status: 'failed' }).stalled).toBe(false);
+		}
+	});
+
+	it('names each status: a receipt Pending, Received or Failed, a return Pending, Issued or Failed', () => {
+		expect(receiptStatus('pending')).toEqual({ label: 'Pending', variant: 'info' });
+		expect(receiptStatus('received')).toEqual({ label: 'Received', variant: 'success' });
+		expect(receiptStatus('failed')).toEqual({ label: 'Failed', variant: 'danger' });
+		expect(debitNoteStatus('pending')).toEqual({ label: 'Pending', variant: 'info' });
+		expect(debitNoteStatus('issued')).toEqual({ label: 'Issued', variant: 'success' });
+		expect(debitNoteStatus('failed')).toEqual({ label: 'Failed', variant: 'danger' });
+	});
+
+	it('a row says Pending and Failed in place of the billing or credit state, and keeps that state once settled', () => {
+		expect(receiptRow(fakeGoodsReceipt({ status: 'pending' })).badge.label).toBe('Pending');
+		expect(receiptRow(fakeGoodsReceipt({ status: 'failed' })).badge.label).toBe('Failed');
+		expect(
+			receiptRow(fakeGoodsReceipt({ status: 'received', billing: 'part_billed' })).badge.label
+		).toBe('Part billed');
+		expect(debitNoteRow(fakeDebitNote({ status: 'pending' })).badge.label).toBe('Pending');
+		expect(debitNoteRow(fakeDebitNote({ status: 'failed' })).badge.label).toBe('Failed');
+		expect(
+			debitNoteRow(fakeDebitNote({ status: 'issued', supplier_credit_ref: '' })).badge.label
+		).toBe('Awaiting credit');
+	});
+
+	it.each([
+		['product_not_found', undefined, undefined],
+		['product_inactive', undefined, undefined],
+		['batch_mismatch', undefined, undefined],
+		['batch_expired', undefined, undefined],
+		['invalid_batch', 'manufacturer_name', 'required']
+	] as const)(
+		'a receipt refused with %s names its line, the printed field and why, and when',
+		(code, field, fieldCode) => {
+			const out = receiptFailure(
+				fakeGoodsReceipt({
+					status: 'failed',
+					failure: { code, line_no: 2, field, field_code: fieldCode, failed_at: AT }
+				})
+			);
+			expect(out).toMatchObject({ code, line: 2, at: AT });
+			expect(out?.field).toBe(field === undefined ? undefined : 'Maker');
+			expect(out?.problem).toBe(field === undefined ? undefined : 'is required');
+			expect(codeCopy(code), code).toBeTruthy();
+		}
+	);
+
+	it('words a field problem, and falls back to the field as printed for one it has no name for', () => {
+		const make = (field: string, field_code: string) =>
+			receiptFailure(
+				fakeGoodsReceipt({
+					status: 'failed',
+					failure: { code: 'invalid_batch', line_no: 1, field, field_code, failed_at: AT }
+				})
+			);
+		expect(make('batch_number', 'too_long')).toMatchObject({
+			field: 'Batch number',
+			problem: 'is too long'
+		});
+		expect(make('manufacturing_licence_number', 'invalid_characters')).toMatchObject({
+			field: 'Maker’s licence',
+			problem: 'has characters that are not allowed'
+		});
+		expect(make('shelf_code', 'odd')).toMatchObject({
+			field: 'shelf code',
+			problem: 'is not valid'
+		});
+	});
+
+	it('has no failure to show on a receipt or a return that did not fail', () => {
+		expect(receiptFailure(fakeGoodsReceipt({ status: 'pending' }))).toBeNull();
+		expect(receiptFailure(fakeGoodsReceipt({ status: 'received' }))).toBeNull();
+		expect(debitNoteFailure(fakeDebitNote({ status: 'issued' }))).toBeNull();
+	});
+
+	it.each(['batch_not_found', 'not_quarantined'] as const)(
+		'a return refused with %s says why, and when',
+		(code) => {
+			const out = debitNoteFailure(
+				fakeDebitNote({ status: 'failed', failure: { code, failed_at: AT } })
+			);
+			expect(out).toEqual({ code, at: AT });
+			expect(codeCopy(code), code).toBeTruthy();
+		}
+	);
+
+	it('offers Try again only on a pending document Go says is stalled, and only a billable receipt is billed', () => {
+		expect(canRetrySettling({ status: 'pending', stalled: true })).toBe(true);
+		expect(canRetrySettling({ status: 'pending', stalled: false })).toBe(false);
+		expect(canRetrySettling({ status: 'failed', stalled: false })).toBe(false);
+		expect(canRetrySettling({ status: 'received', stalled: true })).toBe(false);
 	});
 });

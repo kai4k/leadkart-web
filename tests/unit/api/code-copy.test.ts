@@ -65,7 +65,13 @@ describe('the code table', () => {
 			// X4E-4 and X4E-5: a dispatch in flight, a settled document
 			'dispatch_in_progress',
 			'order_dispatch_in_progress',
-			'not_pending'
+			'not_pending',
+			// X4E-5: a receipt or return Inventory refused, a bill on a receipt not yet received
+			'receipt_not_received',
+			'debit_note_failed',
+			'batch_mismatch',
+			'batch_not_found',
+			'not_quarantined'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}
@@ -84,6 +90,10 @@ describe('the code table', () => {
 		);
 		// the press names another docket, or a person's edge is used on a note being dispatched: no advice that fits one only
 		expect(codeCopy('dispatch_in_progress')).not.toMatch(/press|again/i);
+		// a concurrent new batch is decided by Inventory's ledger: the loser is simply received
+		expect(goCodeKey('batch_conflict')).toBeUndefined();
+		// a refused receipt line is not a quote
+		expect(codeCopy('product_not_found')).not.toMatch(/quote/i);
 		// ADR 0079: a person may be Active in several companies, so these two refusals are gone
 		expect(goCodeKey('email_has_active_membership')).toBeUndefined();
 		expect(goCodeKey('person_active_elsewhere')).toBeUndefined();
