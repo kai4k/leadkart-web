@@ -58,6 +58,24 @@ async function step(o: Opts, status: string) {
 const poll = (o: Opts) => o.refetchInterval(h.qc.getQueryCache().find({ queryKey: key }) as never);
 
 describe('createSettlingQuery', () => {
+	it('passes staleTime through, and with poll off never asks again', () => {
+		createSettlingQuery<Doc>({
+			getId: () => 'x1',
+			queryKey: (id) => ['thing', 'detail', id],
+			read,
+			statusOf: (d) => d.status,
+			isMoving: () => true,
+			onSettle,
+			staleTime: 0,
+			poll: false
+		});
+		const o = last() as unknown as Record<string, unknown>;
+		expect(o.staleTime).toBe(0);
+		expect(o.refetchInterval).toBeUndefined();
+		make(() => 'x1');
+		expect((last() as unknown as Record<string, unknown>).staleTime).toBeUndefined();
+	});
+
 	it('reads the document by its id through the gateway, and nothing without an id', async () => {
 		make(() => 'x1');
 		const o = last();

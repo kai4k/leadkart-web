@@ -240,6 +240,7 @@ describe('memberDetailWhileOpen', () => {
 			() => row
 		);
 		expect(last()).toMatchObject({ enabled: true, staleTime: 0 });
+		expect(last().refetchInterval).toBeUndefined(); // the open sheet reads fresh, it does not poll
 		expect(last().queryKey).toEqual(usersKeys.detail('m1'));
 		expect(w.member).toBe(row);
 		open = false;
