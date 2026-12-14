@@ -100,7 +100,7 @@ An application's net effect is `+amount`, a reversal's `-amount`. Same party on 
 
 Moving an order back or cancelling it is the order's own step, started by the receipt's event and shown Pending until stock confirms the release (ADR 0086 saga). A refund of an advance is a numbered refund of the receipt's money on account (`on_account_paise` falls by it), event `orders.advance_refunded.v1`; it is capped at the money still on account.
 
-**Refunds** (my call): a refund on an order is capped at that invoice's credit not yet applied (its negative outstanding), checked under the receivable row lock together with applications, so one credit is never both refunded and applied. Refunding an unapplied receipt (an advance returned) is the follow-up named in the non-goals.
+**Refunds** (my call): a refund on an order is capped at that invoice's credit not yet applied (its negative outstanding; an order never invoiced: its money paid), checked under the customer's money lock together with applications, so one credit is never both refunded and applied. An advance (a receipt's money on account) is refunded as a numbered refund (`RFD-0001`), undone only by a reversing refund. Cancelling an order refuses while cheques allocated to it are still in hand or deposited: the person hands them back or re-allocates them first, so no money arrives on a cancelled order unasked.
 
 **Suppliers:** `supplier_payments.allocations` (jsonb) is replaced by applications with `source_kind = payment` (the payment's bills at entry and every later apply). `on_account_paise` stays stored on the payment. A debit note with no bill gains a stored `unapplied_paise` the same way. Pre-launch: the jsonb column is dropped, dev data re-imported; no backfill.
 
