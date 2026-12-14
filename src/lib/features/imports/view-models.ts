@@ -58,7 +58,12 @@ const NOTE_COPY: Record<string, (label: string, original?: string, field?: strin
 	owner_conflict: () => 'Owner email and Owner mobile name different people; the email was used.',
 	// one phone is one customer (lane DR, BFF 5z): the row lands without it, incomplete
 	phone_shared_blanked: () =>
-		'This phone is already on another customer, so it was left empty here.'
+		'This phone is already on another customer, so it was left empty here.',
+	// an on-account entry has no due date and no bill amount (lane OA, BFF 5aa): a value is left out, the row lands
+	not_applicable: (label) => `${label} left out: an on-account entry has none.`,
+	// a fractional opening stock (lane LN, BFF 5ac): the batch lands incomplete with no stock, never rounded
+	not_whole: (_, original) =>
+		`The file said ${original ?? 'a fraction'}, which is not a whole count: the batch takes no stock until it is counted in.`
 };
 const LEFT_OUT_COPY = 'Left out of this import.';
 const NOT_IMPORTED_COPY = 'Not imported.';

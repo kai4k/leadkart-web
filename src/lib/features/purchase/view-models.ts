@@ -615,7 +615,10 @@ export const MOVEMENT_LABEL: Readonly<Record<string, string>> = {
 export const LEDGER_LABEL: Readonly<Record<string, string>> = {
 	bill: 'Bill',
 	payment: 'Payment',
-	debit_note: 'Return'
+	debit_note: 'Return',
+	// the old books (lane OA): an open bill, and a payment never set against a bill (a debit: money on account)
+	opening_bill: 'Opening bill',
+	opening_on_account: 'On-account payment'
 };
 
 /** A warning Go sends with a create (the document is saved either way). */

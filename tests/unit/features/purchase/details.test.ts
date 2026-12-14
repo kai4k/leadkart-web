@@ -794,6 +794,34 @@ describe('supplier', () => {
 		expect(root.textContent).toContain('-');
 		expect(root.textContent).toContain('Payment SP-1');
 	});
+
+	// lane OA (BFF 5aa): the old books' entries on the statement, an on-account payment as one
+	it('the ledger names an opening bill and an on-account payment of the old books', () => {
+		world.data.supplier = fakePurchaseSupplier({});
+		hold(P.purchaseBillsRead);
+		world.data.ledger = [
+			{
+				kind: 'opening_bill',
+				document_id: 'd3',
+				number: 'OB-1',
+				date: '2026-03-31',
+				debit_paise: 0,
+				credit_paise: 5000
+			},
+			{
+				kind: 'opening_on_account',
+				document_id: 'd4',
+				number: '',
+				date: '2026-03-31',
+				debit_paise: 2000,
+				credit_paise: 0
+			}
+		];
+		const root = mountIn(SupplierDetail, { id: ID });
+		expect(root.textContent).toContain('Opening bill OB-1');
+		expect(root.textContent).toContain('On-account payment');
+		expect(root.textContent).not.toContain('opening_on_account');
+	});
 });
 
 describe('packing material', () => {

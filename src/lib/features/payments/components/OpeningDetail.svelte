@@ -39,7 +39,8 @@
 >
 	{#snippet children(r)}
 		{@const status = openingStatusView(r.status)}
-		{@const owed = r.outstanding_paise > 0}
+		<!-- an on-account receipt is a credit (lane OA): never owed, never due, never paid (Go 409 on_account_not_payable) -->
+		{@const owed = r.kind !== 'on_account' && r.outstanding_paise > 0}
 		{@const numberless = r.missing_fields.some((g) => g.field === 'bill_number')}
 		<DetailPane testId="opening-detail" footer={canRecord && owed ? openingFooter : undefined}>
 			{#snippet title()}{r.customer_name || 'Customer'}{/snippet}

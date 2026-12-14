@@ -140,6 +140,8 @@ const CODES = [
 	'email_change_request_not_pending',
 	'email_change_request_not_found',
 	'invalid_email_change_request_id',
+	// an on-account entry of the old books is a credit: no payment or allocation is ever set against it (lane OA, 409)
+	'on_account_not_payable',
 	// Inventory (inventory/ports/dto.go: ErrCodeInsufficientStock, ErrCodeBatchExpired, ErrCodeProductHasStock)
 	'already_exists',
 	'product_sku_taken_by_inactive',

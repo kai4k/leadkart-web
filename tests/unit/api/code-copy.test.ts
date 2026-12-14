@@ -37,6 +37,8 @@ describe('the code table', () => {
 			'role_hierarchy_cycle',
 			'role_hierarchy_self_reference',
 			'role_hierarchy_edge_already_exists',
+			// lane OA: an on-account entry takes no payment
+			'on_account_not_payable',
 			'concurrency_conflict',
 			'scope_changed',
 			'scope_invalid',

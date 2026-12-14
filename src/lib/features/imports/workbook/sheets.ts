@@ -62,6 +62,8 @@ export interface KindRoute {
 	only?: readonly string[];
 	except?: readonly string[];
 	accepts?: (row: SheetRow) => boolean;
+	/** The kind's own words of a choice column the sheet shares (each side's on-account entry): the rest are Go's `invalid`. */
+	choices?: Readonly<Record<string, readonly string[]>>;
 }
 
 /**
@@ -541,14 +543,16 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 				path: '/v1/orders/opening-receivables/bulk',
 				noun: 'open bill',
 				except: ['party_kind'],
-				accepts: (row) => partyKind(row) === 'customer'
+				accepts: (row) => partyKind(row) === 'customer',
+				choices: { entry: ['Bill', 'Opening difference', 'On-account receipt'] }
 			},
 			{
 				kind: 'opening_payables',
 				path: '/v1/purchase/opening-payables/bulk',
 				noun: 'open bill',
 				except: ['party_kind'],
-				accepts: (row) => partyKind(row) === 'supplier'
+				accepts: (row) => partyKind(row) === 'supplier',
+				choices: { entry: ['Bill', 'Opening difference', 'On-account payment'] }
 			}
 		],
 		// a blank or unknown party kind is held by neither: still to fix, as Go would judge it
@@ -572,7 +576,13 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 				required: true,
 				aliases: ['Party code', 'Customer code', 'Supplier code']
 			},
-			{ header: 'Entry', member: 'entry', type: 'choice', choices: ['Bill', 'Opening difference'] },
+			// a receipt or payment the old books never set against a bill (lane OA): a credit, each side its own
+			{
+				header: 'Entry',
+				member: 'entry',
+				type: 'choice',
+				choices: ['Bill', 'Opening difference', 'On-account receipt', 'On-account payment']
+			},
 			{
 				header: 'Bill number',
 				member: 'bill_number',
@@ -623,6 +633,23 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 					entry: 'Opening difference',
 					bill_date: '2025-03-31',
 					open_amount: '1250.00'
+				},
+				{
+					source_key: 'OB003',
+					party_kind: 'Customer',
+					party_key: 'C001',
+					entry: 'On-account receipt',
+					bill_number: 'RCPT/0417',
+					bill_date: '2025-03-20',
+					open_amount: '-2000.00'
+				},
+				{
+					source_key: 'OB004',
+					party_kind: 'Supplier',
+					party_key: 'S001',
+					entry: 'On-account payment',
+					bill_date: '2025-03-25',
+					open_amount: '-1500.00'
 				}
 			]
 		}
@@ -682,7 +709,12 @@ export function kindNames(kind: WorkbookKindKey): Pick<WorkbookSheet, 'columns' 
 /** The columns of a kind's row: its sheet's, less the members the kind does not carry. */
 export function kindColumns(kind: WorkbookKindKey): SheetColumn[] {
 	const route = kindRoute(kind);
-	return WORKBOOK_SHEETS[SHEET_OF_KIND[kind]].columns.filter((c) => routeCarries(route, c.member));
+	return WORKBOOK_SHEETS[SHEET_OF_KIND[kind]].columns
+		.filter((c) => routeCarries(route, c.member))
+		.map((c) => {
+			const own = route.choices?.[c.member];
+			return own ? { ...c, choices: own } : c;
+		});
 }
 
 /** A sheet's header row as a template writes it: its columns' headers, in order (never the information columns). */

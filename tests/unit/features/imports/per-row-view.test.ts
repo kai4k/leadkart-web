@@ -187,6 +187,41 @@ describe('Review of a per-row kind', () => {
 		});
 	});
 
+	// lane OA (BFF 5aa) and LN (5ac): a value that does not apply to an on-account entry, a fraction of opening stock
+	it.each([
+		[
+			'open_bills',
+			{ field: 'due_date', code: 'not_applicable', original: '2026-05-01' },
+			'due_date',
+			'Due date left out: an on-account entry has none.'
+		],
+		[
+			'batches',
+			{ field: 'opening_stock', code: 'not_whole', original: '2.5' },
+			'opening_stock',
+			'The file said 2.5, which is not a whole count: the batch takes no stock until it is counted in.'
+		]
+	] as const)('%s: the note %o is said on its cell', (key, note, cell, line) => {
+		const [row] = reviewRows(
+			{
+				kind: workbookImportKind(key),
+				table: undefined,
+				rows: [
+					{
+						index: 0,
+						source: [],
+						values: { source_key: 'K1' },
+						row: {},
+						excluded: false,
+						verdict: { state: 'ready', warnings: [], notes: [note] }
+					}
+				]
+			},
+			false
+		);
+		expect(row!.fieldNotes).toEqual({ [cell]: line });
+	});
+
 	it('"Ready" keeps every row Go takes; "Needs a fix" the rows to fix', () => {
 		const rows = reviewRows(
 			draftOf([

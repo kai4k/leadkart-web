@@ -210,6 +210,22 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		});
 	});
 
+	// lane OA (BFF 5aa): a receipt the old books never set against a bill is a credit, never a bill, never due
+	it('an on-account receipt reads as one, is never due and takes no payment', () => {
+		state.opening = owed({
+			kind: 'on_account',
+			status: 'on_account',
+			open_paise: 20_000,
+			outstanding_paise: 20_000,
+			bill_amount_paise: null
+		});
+		render(OpeningDetail);
+		expect(text()).toContain('On-account receipt');
+		expect(text()).toContain('On account');
+		expect(button('Record payment')).toBeUndefined();
+		expect(text()).not.toContain('days late');
+	});
+
 	it('says one outside the caller scope is not available', () => {
 		state.opening = undefined;
 		state.readError = new NotFoundError('opening receivable');

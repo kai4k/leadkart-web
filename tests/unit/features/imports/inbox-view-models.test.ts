@@ -251,9 +251,16 @@ describe('the typed editors', () => {
 			'Other'
 		]);
 		expect(fieldChoices(field('products', 'own_brand'))).toEqual(['Yes', 'No']);
+		// lane OA: each side takes its own on-account entry; the other side's is Go's `invalid`
 		expect(fieldChoices(field('opening_receivables', 'entry'))).toEqual([
 			'Bill',
-			'Opening difference'
+			'Opening difference',
+			'On-account receipt'
+		]);
+		expect(fieldChoices(field('opening_payables', 'entry'))).toEqual([
+			'Bill',
+			'Opening difference',
+			'On-account payment'
 		]);
 		expect(fieldChoices(field('products', 'name'))).toEqual([]);
 	});
