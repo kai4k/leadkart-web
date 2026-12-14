@@ -628,9 +628,9 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 
 			const csv = [
-				'First name,Last name,Email,Role,Reports to (email)',
-				`Meera,Sharma,meera@acme.test,${ROLE.name},`,
-				`Arjun,Patel,arjun@acme.test,${ROLE.name},meera@acme.test`
+				'First name,Last name,Email,Role,Reports to (email),Mobile',
+				`Meera,Sharma,meera@acme.test,${ROLE.name},,`,
+				`Arjun,Patel,arjun@acme.test,${ROLE.name},meera@acme.test,98765 00001`
 			].join('\n');
 			await page
 				.locator('input[type="file"]')
