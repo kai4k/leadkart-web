@@ -32,6 +32,8 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_phone: 'form.errors.phoneInvalid',
 	// a member's mobile another current member of the company holds (409 `errors{mobile: [mobile_taken]}`, lane OW)
 	mobile_taken: 'form.errors.mobileTaken',
+	// an address a member of this company or a person current elsewhere holds (409 `errors{email: [email_taken]}`)
+	email_taken: 'form.errors.emailTaken',
 	// a fill-only field another write filled first (422 `field_already_set`), an opening bill's number the party's
 	// bill of that date has (409 `bill_number_taken`) or an entry that is no bill (`not_a_bill`; lane OA), a batch
 	// number another batch of the medicine has (409 `errors{batch_number: [already_exists]}`, lane LN)

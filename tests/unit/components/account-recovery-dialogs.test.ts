@@ -388,16 +388,22 @@ describe('ChangeEmailDialog', () => {
 		expect(mutation.mutateAsync).not.toHaveBeenCalled();
 	});
 
-	// owner (b), 2026-12-10: an address current in another company is refused; a move that met another write is retryable
+	// owner (b), 2026-12-10: an address current in another company is refused; a move that met another write is retryable.
+	// Go names the field of email_taken (`errors.email`), so the line sits on the field (lane W9 review I-1)
 	it.each([
-		['email_taken', 'That email address is already in use, in this company or another.'],
-		['write_conflict', 'Someone else changed this at the same moment. Try again.']
-	])("409 %s is said in the dialog, never Go's text", async (code, line) => {
+		[
+			'email_taken',
+			{ email: ['email_taken'] },
+			'That email address is already in use, in this company or another.'
+		],
+		['write_conflict', undefined, 'Someone else changed this at the same moment. Try again.']
+	])("409 %s is said in the dialog, never Go's text", async (code, errors, line) => {
 		const mutation = {
 			mutateAsync: vi.fn().mockRejectedValue(
 				ApiError.fromResponse(new Response(null, { status: 409 }), {
 					error: code,
-					message: 'GO TEXT'
+					message: 'GO TEXT',
+					...(errors && { errors })
 				})
 			),
 			reset: vi.fn()

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { get } from 'svelte/store';
 import { _ } from 'svelte-i18n';
 import en from '#lib/i18n/locales/en.json';
@@ -88,5 +89,35 @@ describe('M-7: a one-character company name is valid (Go accepts it); only none 
 				.error?.issues.find((i) => i.path.includes('legal_name'))?.message;
 		expect(first('a')).toBeUndefined();
 		expect(text(first('')!)).toBe(en.form.required);
+	});
+});
+
+/**
+ * Every code Go puts on a field of a 409 (`errors{email: [email_taken]}`) reads its own copy: the form puts a 409's
+ * `fields` on the field, so a code this table lacks would show "Check this value." (lane W9 review I-1). The codes
+ * come from the pinned contract's 409 descriptions in the three shapes Go writes them.
+ */
+describe('every field code of a 409 in the contract has its copy', () => {
+	const contract = readFileSync('src/lib/api/generated/openapi.yaml', 'utf8');
+	const conflicts = [...contract.matchAll(/'409':/g)].map((m) => {
+		const rest = contract.slice(m.index + 6);
+		const end = rest.search(/\n\s*'\d{3}':|\n {2}\/|\n {4}(?:get|post|put|patch|delete):/);
+		return end < 0 ? rest : rest.slice(0, end);
+	});
+	const SHAPES = [
+		/errors[{.]\s*\w+:\s*\[\\?"?(\w+)/g, // errors{mobile: [\"mobile_taken\"]}, errors.bill_number: [bill_number_taken]
+		/`(\w+_\w+)` \(with `errors[.{]/g // `email_taken` (with `errors.email`)
+	];
+	const codes = [
+		...new Set(conflicts.flatMap((b) => SHAPES.flatMap((r) => [...b.matchAll(r)].map((m) => m[1]))))
+	].sort();
+
+	it('finds the codes Go writes today', () => {
+		expect(codes).toEqual(
+			expect.arrayContaining(['already_exists', 'bill_number_taken', 'email_taken', 'mobile_taken'])
+		);
+	});
+	it.each(codes)('%s', (code) => {
+		expect(text(code)).not.toBe(GENERIC);
 	});
 });
