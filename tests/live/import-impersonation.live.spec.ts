@@ -1,21 +1,19 @@
 import type { Page } from '@playwright/test';
-import {
-	BulkImportSupplierRow,
-	ListImportsResponse
-} from '../../src/lib/api/generated/openapi-zod.ts';
+import { BulkImportSupplierRow } from '../../src/lib/api/generated/openapi-zod.ts';
 import { fake } from '../support/fake/playwright.ts';
 import {
 	cleanup,
 	expect,
 	expectClean,
+	liveApi,
 	liveName,
 	ownClient,
 	sessionState,
 	signedInAsOwnPerson,
 	test
 } from './helpers.ts';
-import { COMPANY, hydrated } from './flows.ts';
-import { importWorkbook, rowOf, workbookFile } from './import-flows.ts';
+import { COMPANY, hydrated, scopeFingerprint } from './flows.ts';
+import { importWorkbook, logLine, rowOf, workbookFile } from './import-flows.ts';
 import { inOwnContext } from './session.ts';
 
 /**
@@ -97,20 +95,21 @@ test('support imports a workbook from Settings → Import a workbook, and the lo
 				]
 			})
 		);
-		expect(rowOf(commits.get('suppliers')!).state).toBe('created');
+		const landed = commits.get('suppliers')!;
+		expect(rowOf(landed).state).toBe('created');
 
-		// the kind's import page reads the log; the line is support's, never a member's (ImportLogEntry.by_support)
-		const [log] = await Promise.all([
-			page.waitForResponse(
-				(r) => new URL(r.url()).pathname === '/api/v1/imports' && r.request().method() === 'GET'
-			),
-			page.goto('/purchase/import/suppliers')
-		]);
-		const line = ListImportsResponse.parse(await log.json()).imports.find(
-			(e) => e.file_name === file
-		);
-		expect(line).toMatchObject({ by_support: true, operator_person_id: expect.any(String) });
-		expect(line?.actor_membership_id).toBeUndefined();
+		// the line is support's, never a member's (ImportLogEntry.by_support); Go writes it from the chunk's event, so
+		// it is read once it is there, then the kind's import page shows it
+		const api = liveApi(page, await scopeFingerprint(page, '/purchase/import/suppliers'));
+		const line = await logLine(api, 'suppliers', landed.import_id, {
+			file_name: file,
+			by_support: true
+		});
+		// the session reads as the company: Go names the staff person to a platform operator only, never inside an
+		// impersonation session (leadkart-go imports/ports/http.go callerIsStaff; ADR 0076)
+		expect(line.operator_person_id).toBeUndefined();
+		expect(line.actor_membership_id).toBeUndefined();
+		await page.reload();
 		const row = page
 			.getByRole('table', { name: 'Past imports' })
 			.getByRole('row')

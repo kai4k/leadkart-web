@@ -10,7 +10,7 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
-import { asRecord, type Api } from './api.ts';
+import { asRecord, scopeContextIn, type Api } from './api.ts';
 import { COMPANY } from './company.ts';
 import { ownClient, sharedPrefix, signIn, sessionState, test } from './helpers.ts';
 import { inOwnContext } from './session.ts';
@@ -215,7 +215,26 @@ async function searchMembers(page: Page, search: string, status: MemberChip): Pr
 		status === 'active' ? '/operator/scope/members' : `/operator/scope/members?status=${status}`
 	);
 	await hydrated(page);
-	await page.getByRole('searchbox', { name: 'Search team members' }).fill(search);
+	// the search is debounced: the list (and the Activate sheet, which takes the page's filters) is narrowed once the
+	// read with the search has answered; an unfiltered list can already show a matching row before then. The app sends
+	// the trimmed text, and only from 2 characters (searchReady)
+	const q = search.trim();
+	if (q.length < 2)
+		throw new Error(`searchMembers: "${search}" is too short for the Members search`);
+	await Promise.all([
+		page
+			.waitForResponse(
+				(r) => {
+					const url = new URL(r.url());
+					return url.pathname === '/api/v1/users' && url.searchParams.get('q') === q;
+				},
+				{ timeout: 15_000 }
+			)
+			.catch(() => {
+				throw new Error(`the Members list never read its search q=${q}`);
+			}),
+		page.getByRole('searchbox', { name: 'Search team members' }).fill(search)
+	]);
 	const list = page.getByTestId('team-list');
 	const rows = list.getByRole('button').filter({ hasText: search });
 	await expect(
@@ -376,21 +395,15 @@ export async function reactivateMember(page: Page, email: string): Promise<strin
 
 /**
  * The tenant-context fingerprint the company's pages send with every call of their own (`x-lk-scope-context`), read
- * off the Members list's own request (`listPage`: the company's, or a member's own Team page): the BFF refuses an API
- * call without it. For a step that has no screen.
+ * from `listPage`'s own data (the company's Members list, or a member's own Team page) as the server rendered it: the
+ * BFF refuses an API call without it. For a step that has no screen.
  */
 export async function scopeFingerprint(
 	page: Page,
-	listPage = '/operator/scope/members',
-	apiPath = '/api/v1/users'
+	listPage = '/operator/scope/members'
 ): Promise<string> {
-	const [request] = await Promise.all([
-		page.waitForRequest(
-			(r) => new URL(r.url()).pathname === apiPath && !!r.headers()['x-lk-scope-context']
-		),
-		page.goto(listPage)
-	]);
-	return request.headers()['x-lk-scope-context']!;
+	await page.goto(listPage);
+	return scopeContextIn(await page.content());
 }
 
 /**

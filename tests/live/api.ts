@@ -59,6 +59,27 @@ export function retryAfterOf(
 export const asRecord = (v: unknown): Record<string, unknown> =>
 	typeof v === 'object' && v !== null ? (v as Record<string, unknown>) : {};
 
+const SCOPE_CONTEXT_IN_DATA = /["']?\bscopeContext["']?\s*:\s*"([^"\\]+)"/g;
+
+/**
+ * The tenant-context fingerprint (`x-lk-scope-context`) a page holds: the (app) layout's `scopeContext`, read from the
+ * data SvelteKit inlines in the server's HTML. The API client sends that value on every call; a page's first screen is
+ * read on the server (first-screen.ts), so no browser request carries it to be read off. Exactly one value, or a throw;
+ * `invalid` (the BFF's fail-closed fingerprint: a scope cookie it cannot read, or no person) throws too, here rather
+ * than as a refused call later.
+ */
+export function scopeContextIn(html: string): string {
+	const found = new Set([...html.matchAll(SCOPE_CONTEXT_IN_DATA)].map((m) => m[1]!));
+	if (found.size !== 1)
+		throw new Error(
+			`the page holds ${found.size === 0 ? 'no' : `${found.size} different`} scopeContext in its data`
+		);
+	const [value] = [...found] as [string];
+	if (value === 'invalid')
+		throw new Error('the page holds the invalid scopeContext: the BFF could not read its scope');
+	return value;
+}
+
 /**
  * The call's 2xx answer. A 429 is waited out (Go's `Retry-After`, 1 s without one, never more than 10 s) and tried
  * again; a 409 is tried again with the body `again` builds from it, when given. Anything else throws, naming the call
@@ -93,18 +114,30 @@ export async function answered(
 	);
 }
 
+/** The operator's reason for entering the run's companies, sent by the setup's and the teardown's Go clients. */
+export const LIVE_SCOPE_REASON =
+	'LeadKart live suite: provisioning and retiring the run companies and people';
+
 /**
  * Go's own API at `baseUrl` (LIVE_GO_API_URL), as the person whose access token is `token` (none: anonymous, the
- * sign-in). JSON in and out; a 4xx or 5xx is an answer, not a throw.
+ * sign-in). JSON in and out; a 4xx or 5xx is an answer, not a throw. `scopeReason` is the operator's reason for
+ * entering a company (ADR 0076 P3), sent on every call as the BFF sends it: Go requires it when an operator's call
+ * names a company other than their own (`/v1/tenants/{id}/...` or `X-Tenant-Id`) and ignores it otherwise.
  */
-export function goApi(baseUrl: string, token?: string, send: typeof fetch = fetch): Api {
+export function goApi(
+	baseUrl: string,
+	token?: string,
+	send: typeof fetch = fetch,
+	scopeReason?: string
+): Api {
 	return async (method, path, body) => {
 		const response = await send(`${baseUrl}${path}`, {
 			method,
 			headers: {
 				accept: 'application/json',
 				...(body === undefined ? {} : { 'content-type': 'application/json' }),
-				...(token === undefined ? {} : { authorization: `Bearer ${token}` })
+				...(token === undefined ? {} : { authorization: `Bearer ${token}` }),
+				...(scopeReason === undefined ? {} : { 'x-tenant-scope-reason': scopeReason })
 			},
 			...(body === undefined ? {} : { body: JSON.stringify(body) }),
 			signal: AbortSignal.timeout(15_000)

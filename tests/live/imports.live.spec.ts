@@ -700,10 +700,11 @@ test('live: the Team import page stops on a refused chunk, and Re-check and cont
 	const api = apiOf(caller!);
 	const role = await salesManager(api);
 	const emails = { kept: liveEmail('team-ui-a'), taken: liveEmail('team-ui-b') };
+	// the template's headers (Mobile included), so the page opens on Values
 	const csv = [
-		['First name', 'Last name', 'Email', 'Role', 'Reports to (email)'],
-		['Live', 'Kept', emails.kept, 'Sales Manager', ''],
-		['Live', 'Taken', emails.taken, 'Sales Manager', '']
+		['First name', 'Last name', 'Email', 'Role', 'Reports to (email)', 'Mobile'],
+		['Live', 'Kept', emails.kept, 'Sales Manager', '', ''],
+		['Live', 'Taken', emails.taken, 'Sales Manager', '', '']
 	]
 		.map((row) => row.join(','))
 		.join('\n');
@@ -772,7 +773,10 @@ test('live: the Team import page stops on a refused chunk, and Re-check and cont
 	await logLine(api, 'users', importId, { status: 'done', created_count: 1, failed_count: 1 });
 	expect(await importedMembers(api, importId)).toHaveLength(1);
 	page.off('request', collect);
-	expectClean(d);
+	// exactly one refusal, and only this one: the refused chunk is Go's 422 for the row another import took first
+	const refused = `POST ${USERS_BULK} -> 422`;
+	expect(d.api4xx).toEqual([refused]);
+	expectClean(d, { allow4xx: [refused] });
 });
 
 test("the import log names each import and its importer, and a kind's import page lists it under Past imports", async () => {

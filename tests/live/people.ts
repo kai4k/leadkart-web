@@ -21,7 +21,15 @@ export interface StaffRole {
 	/** Fixed across runs (see `ensureStaffRole`, enrolment.ts). */
 	name: string;
 	permissions: readonly string[];
+	/**
+	 * The role's level when it must not be the staff level (`STAFF_LEVEL`, enrolment.ts): Go lets only the Owner and
+	 * Administrator tier (level 10 and above it) hold an admin-tier permission (`authority.AdminTierOnlyPermissions`).
+	 */
+	level?: number;
 }
+
+/** Go's Administrator level (`role.HierarchyLevelAdmin`): the lowest that may hold an admin-tier permission. */
+const ADMIN_LEVEL = 10;
 
 /**
  * The roles, by what they let a file do. The platform names are Go's (`internal/identity/domain/permission`); an
@@ -57,10 +65,14 @@ export const STAFF_ROLES = {
 		name: 'live-staff-company-settings',
 		permissions: ['identity.tenants.view', 'identity.tenants.update']
 	},
-	/** Read the person's own company's GST rates and switch one off and on again (Go: `company_settings.tax.manage`). */
+	/**
+	 * Read the person's own company's GST rates and switch one off and on again (Go: `company_settings.tax.manage`, an
+	 * admin-tier permission: the role sits at the Administrator level).
+	 */
 	'gst-rates': {
 		name: 'live-staff-gst-rates',
-		permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.tax.manage']
+		permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.tax.manage'],
+		level: ADMIN_LEVEL
 	},
 	/**
 	 * Find a company and impersonate it (Go: `platform.impersonation.manage` opens, lists and ends a session; the

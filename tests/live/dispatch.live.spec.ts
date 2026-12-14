@@ -47,7 +47,7 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 	try {
 		api = liveApi(page, await scopeFingerprint(page, '/settings/users'));
 		const opts = retryOptions();
-		const call = (method: 'GET' | 'POST', path: string, body?: unknown) =>
+		const call = (method: 'GET' | 'POST' | 'PATCH', path: string, body?: unknown) =>
 			answered(api!, method, path, body, opts);
 		const read = async (path: string) => asRecord((await call('GET', path)).body);
 
@@ -68,8 +68,8 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 		if (!rate) throw new Error('the live company has no active GST rate');
 		productId = created(
 			await call('POST', '/api/v1/inventory/products', {
-				sku: liveName('sku'),
-				name: liveName('product'),
+				sku: liveName('dispatch-sku'),
+				name: liveName('dispatch-product'),
 				dosage_form: 'Tablet',
 				pack_size: '10 x 10',
 				hsn_code: '30049099',
@@ -80,7 +80,7 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 		);
 		const nextYear = new Date().getUTCFullYear() + 2;
 		await call('POST', `/api/v1/inventory/products/${productId}/batches`, {
-			batch_number: liveName('batch'),
+			batch_number: liveName('dispatch-batch'),
 			manufacture_date: `${nextYear - 3}-01-01T00:00:00Z`,
 			expiry_month: `${nextYear}-12`,
 			manufacturer_name: 'Live Pharma Works',
@@ -101,6 +101,8 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 			}),
 			'id'
 		);
+		// a customer's address is on its consignment note: Go refuses the dispatch without it (422 missing_field, address)
+		await call('PATCH', `/api/v1/crm/leads/${leadId}`, { address_line1: '12 Live Market Road' });
 		const quotationId = created(
 			await call('POST', '/api/v1/orders/quotations', {
 				customer_lead_id: leadId,
@@ -122,7 +124,21 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 		});
 		await call('POST', `${orderPath}/invoice`, {});
 
-		const noteId = String((await read(orderPath)).consignment_note_id);
+		// dispatch opens the order's consignment note from the invoice's event: read the order until it names it
+		let noteId = '';
+		await expect
+			.poll(
+				async () => {
+					const id = (await read(orderPath)).consignment_note_id;
+					noteId = typeof id === 'string' ? id : '';
+					return noteId;
+				},
+				{
+					message: "the order's consignment note, opened from the invoice's event",
+					timeout: 20_000
+				}
+			)
+			.not.toBe('');
 		const notePath = `/api/v1/dispatch/consignment-notes/${noteId}`;
 
 		// the press only asks: Go answers the note as it reads, `dispatching`

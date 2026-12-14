@@ -141,6 +141,8 @@ const names = {
 	d: liveName('inbox-d'),
 	product: liveName('inbox-product')
 };
+/** A supplier row's cells that hold it: a State naming no state, and no GSTIN to settle one (a wrong value). */
+const heldState = { state: 'Atlantis', gstin: '' };
 /** The suppliers import's id and the products and batches one's (each held rows). */
 const imports: string[] = [];
 
@@ -154,16 +156,16 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 	const page = await adminPage();
 	const d = watchPage(page);
 	const api = apiOf(caller!);
-	// no state is the one field a supplier may not lack (import_suppliers.go:379-380 is the field map; the rule is the
-	// row rules'); the second row repeats the first's key (triage.go:65-66, rule 2: duplicate_in_workbook); the third
-	// has no key (rule 1)
+	// a State cell that names no state, with no GSTIN to settle one, is a wrong value: held (an empty cell is a gap the
+	// supplier lands with, owner 2026-12-14; leadkart-go import_suppliers.go, the CodeInvalid state reason); the second
+	// row repeats the first's key (triage.go, rule 2: duplicate_in_workbook); the third has no key (rule 1)
 	const suppliers = await landSheet(caller!, 'suppliers', {
 		file: `${liveName('inbox-suppliers')}.xlsx`,
 		rows: [
-			fake(BulkImportSupplierRow, { source_key: keyA, name: names.a }),
+			fake(BulkImportSupplierRow, { source_key: keyA, name: names.a, ...heldState }),
 			fake(BulkImportSupplierRow, { source_key: keyA, name: names.twin }),
 			fake(BulkImportSupplierRow, { source_key: '', name: names.keyless }),
-			fake(BulkImportSupplierRow, { source_key: liveName('inbox-d'), name: names.d })
+			fake(BulkImportSupplierRow, { source_key: liveName('inbox-d'), name: names.d, ...heldState })
 		]
 	});
 	expect(suppliers.results.map((r) => r.state)).toEqual(['to_fix', 'to_fix', 'to_fix', 'to_fix']);
@@ -205,7 +207,7 @@ test('a bulk import holds the rows to fix; the inbox lists them and reads each',
 		status: 'open'
 	});
 	expect(held.get(names.a)!.reasons).toContainEqual(
-		expect.objectContaining({ code: 'required', field: 'state' })
+		expect.objectContaining({ code: 'invalid', field: 'state' })
 	);
 	await expect
 		.poll(async () => (await heldRows(api, batches.import_id)).size, { timeout: 20_000 })
@@ -342,11 +344,15 @@ test('an edit that repeats another open row names that row', async () => {
 	const key = liveName('inbox-twin-key');
 	const first = await landSheet(caller!, 'suppliers', {
 		file: `${liveName('inbox-twin-1')}.xlsx`,
-		rows: [fake(BulkImportSupplierRow, { source_key: key, name: liveName('inbox-twin-a') })]
+		rows: [
+			fake(BulkImportSupplierRow, { source_key: key, name: liveName('inbox-twin-a'), ...heldState })
+		]
 	});
 	const second = await landSheet(caller!, 'suppliers', {
 		file: `${liveName('inbox-twin-2')}.xlsx`,
-		rows: [fake(BulkImportSupplierRow, { source_key: key, name: liveName('inbox-twin-b') })]
+		rows: [
+			fake(BulkImportSupplierRow, { source_key: key, name: liveName('inbox-twin-b'), ...heldState })
+		]
 	});
 	imports.push(first.import_id, second.import_id);
 	// the second import's row is held too, unless the key is "already there": a held row claims nothing (triage.go:61-72)
