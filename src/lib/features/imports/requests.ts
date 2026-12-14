@@ -4,7 +4,14 @@
  * verdicts its answer gives. Shared by the checker and the runner. Pure.
  */
 import { chunkRows, MAX_CHUNK_BYTES } from './chunks.ts';
-import { claimedBy, claimsOf, MAX_ASSUME_TAKEN, sendAgain, type RowTakes } from './taken.ts';
+import {
+	claimedBy,
+	claimsOf,
+	longestKey,
+	MAX_ASSUME_TAKEN,
+	sendAgain,
+	type RowTakes
+} from './taken.ts';
 import type {
 	BulkImportBody,
 	DraftRow,
@@ -135,7 +142,9 @@ export function dryRunAgain<Row>(
 		const claimer = first.get(value);
 		return claimer && claimer.index < (chunk[at]?.index ?? -1) ? claimer.key : undefined;
 	};
-	return sendAgain(takes, claim, size, MAX_CHUNK_BYTES);
+	// a value goes back with its claimer's key: costed with the longest one (review M-2)
+	const keyBound = longestKey([...first.values()].map((c) => c.key));
+	return sendAgain(takes, claim, size, keyBound, MAX_CHUNK_BYTES);
 }
 
 /**

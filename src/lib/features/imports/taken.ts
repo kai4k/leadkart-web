@@ -61,23 +61,41 @@ export function claimedBy(
 	return Object.keys(taken).length > 0 ? taken : undefined;
 }
 
-/** Every value the first `n` rows take, with its row: the most a request of them can send back. */
-const everyValue = (takes: readonly (RowTakes | undefined)[], n: number): Record<string, string> =>
+/** The longest of `keys` as JSON writes it (`""` for none): the most a carried value's key can cost. */
+export function longestKey(keys: Iterable<string>): string {
+	let longest = '';
+	for (const key of keys)
+		if (JSON.stringify(key).length > JSON.stringify(longest).length) longest = key;
+	return longest;
+}
+
+/**
+ * Every value the first `n` rows take, each with `keyBound`: the most a request of them can send back. A value goes
+ * back with the key of the row that claimed it, never the row's own, so it is costed with the longest key a claim
+ * may name (the CLI's `takenCost`).
+ */
+const everyValue = (
+	takes: readonly (RowTakes | undefined)[],
+	n: number,
+	keyBound: string
+): Record<string, string> =>
 	Object.fromEntries(
-		takes.slice(0, n).flatMap((row) => (row ? row.values.map((v) => [v, row.key] as const) : []))
+		takes.slice(0, n).flatMap((row) => (row ? row.values.map((v) => [v, keyBound] as const) : []))
 	);
 
 /**
  * A dry-run chunk to send again (the CLI's `again`), from its first answer's `takes` (by place in the chunk): when a row
  * takes a value an earlier chunk took (`claim`: the row that took it first, for the row at that place), the chunk goes
  * again carrying them. It is cut, as the CLI cuts it, so that every value its rows could send back fits beside them: at
- * most `MAX_ASSUME_TAKEN`, and `size` (the body of the first `rows` rows carrying `taken`) within `maxBytes`. Answers how
+ * most `MAX_ASSUME_TAKEN`, and `size` (the body of the first `rows` rows carrying `taken`) within `maxBytes`, each value
+ * costed with `keyBound`, the longest key `claim` may answer (`longestKey` of the claimers). Answers how
  * many rows go again (the rest start the next chunk) and what they carry; none when the chunk stands as answered.
  */
 export function sendAgain(
 	takes: readonly (RowTakes | undefined)[],
 	claim: (value: string, at: number) => string | undefined,
 	size: (rows: number, taken: Record<string, string>) => number,
+	keyBound: string,
 	maxBytes: number = MAX_CHUNK_BYTES
 ): { rows: number; taken: Record<string, string> | undefined } | undefined {
 	// a chunk whose rows take nothing stands (a strict kind's always does)
@@ -93,7 +111,7 @@ export function sendAgain(
 		return Object.keys(taken).length > 0 ? taken : undefined;
 	};
 	const fits = (n: number) => {
-		const every = everyValue(takes, n);
+		const every = everyValue(takes, n, keyBound);
 		return Object.keys(every).length <= MAX_ASSUME_TAKEN && size(n, every) <= maxBytes;
 	};
 	let rows = takes.length;

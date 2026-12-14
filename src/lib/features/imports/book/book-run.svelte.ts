@@ -32,7 +32,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { useSessionGuard } from '#lib/api/query-client.ts';
 import { pollHeldRows } from '../inbox/queries.ts';
 import { answeredBy, listsOf } from '../runner.svelte.ts';
-import { claimedBy, sendAgain, type RowTakes } from '../taken.ts';
+import { claimedBy, longestKey, sendAgain, type RowTakes } from '../taken.ts';
 import type { BulkImportBody } from '../types.ts';
 import type { LandedRow } from '../workbook/api.ts';
 import type { WorkbookRow } from '../workbook/kind.ts';
@@ -483,7 +483,9 @@ export function createBookRun(
 				(rows, every) =>
 					utf8.encode(
 						JSON.stringify({ ...request.body, rows: part.rows.slice(0, rows), assume_taken: every })
-					).length
+					).length,
+				// a value goes back with the key of the earlier row that took it: costed with the longest (review M-2)
+				longestKey(Object.values(own ?? {}))
 			);
 			if (again) {
 				if (again.rows < part.rows.length) part = run.cut(n, again.rows);
