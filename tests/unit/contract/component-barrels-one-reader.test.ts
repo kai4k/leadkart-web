@@ -90,22 +90,24 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		readers: ['src/lib/features/home/**', 'src/lib/features/completeness/**', DEV]
 	},
 	// what an import left out of a record (workbook importer): the record panes of Stock, Leads, Purchase and the
-	// company settings (Leads, Purchase and the settings fetch it lazily)
+	// company settings (Leads, Purchase and the settings fetch it lazily), and an opening bill without its number (Payments)
 	'feedback:MissingFieldsTray': {
 		file: 'feedback/MissingFieldsTray.svelte',
 		readers: [
 			'src/lib/features/inventory/**',
 			'src/lib/features/leads/**',
+			'src/lib/features/payments/**',
 			'src/lib/features/purchase/**',
 			'src/routes/(app)/settings/tenant/**',
 			DEV
 		]
 	},
 	// what an action Go refused for a missing field says: quoting and invoicing (Orders), dispatching (Dispatch), buying
-	// (Purchase)
+	// (Purchase), taking stock out of a batch without its number (Stock)
 	'feedback:MissingFieldNote': {
 		file: 'feedback/MissingFieldNote.svelte',
 		readers: [
+			'src/lib/features/inventory/**',
 			'src/lib/features/orders/**',
 			'src/lib/features/dispatch/**',
 			'src/lib/features/purchase/**',

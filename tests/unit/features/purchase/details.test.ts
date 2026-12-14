@@ -325,7 +325,6 @@ describe('what the company owed a supplier before LeadKart (an opening payable)'
 	it('an on-account payment reads as one, a credit with nothing due', () => {
 		world.data.openingPayable = opening({
 			kind: 'on_account',
-			bill_amount_paise: null,
 			open_paise: -5_000,
 			outstanding_paise: -5_000
 		});

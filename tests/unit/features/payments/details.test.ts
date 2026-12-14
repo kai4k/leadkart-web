@@ -215,9 +215,7 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		state.opening = owed({
 			kind: 'on_account',
 			status: 'on_account',
-			open_paise: 20_000,
-			outstanding_paise: 20_000,
-			bill_amount_paise: null
+			outstanding_paise: 20_000
 		});
 		render(OpeningDetail);
 		expect(text()).toContain('On-account receipt');
