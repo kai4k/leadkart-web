@@ -189,12 +189,12 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
 	a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /**
- * The id of the active platform role `role` names, with exactly its permissions at its level (`STAFF_LEVEL` unless it names one). Roles are never
- * deleted and a role anyone holds (active or not) is never deactivated, so the suite keeps ONE role per profile across
- * runs instead of leaving a role per run behind: created when missing, its level and its permission set put back when
- * they differ (after the leftover sweep, so nobody of a finished run holds it actively while it changes; a run still
- * going holds the same definition). A role of that name flagged super-admin is refused: adopting it would make every
- * staff person a super user, and the suite never changes that flag.
+ * The id of the active platform role `role` names, with exactly its permissions at its level (`STAFF_LEVEL` unless it
+ * names one). Roles are never deleted and a role anyone holds (active or not) is never deactivated, so the suite keeps
+ * ONE role per profile across runs instead of leaving a role per run behind: created when missing, its level and its
+ * permission set put back when they differ (after the leftover sweep, so nobody of a finished run holds it actively while
+ * it changes; a run still going holds the same definition). A role of that name flagged super-admin is refused: adopting
+ * it would make every staff person a super user, and the suite never changes that flag.
  */
 export async function ensureStaffRole(
 	api: Api,

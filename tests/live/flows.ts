@@ -216,13 +216,25 @@ async function searchMembers(page: Page, search: string, status: MemberChip): Pr
 	);
 	await hydrated(page);
 	// the search is debounced: the list (and the Activate sheet, which takes the page's filters) is narrowed once the
-	// read with the search has answered; an unfiltered list can already show a matching row before then
-	const narrowed = page.waitForResponse((r) => {
-		const url = new URL(r.url());
-		return url.pathname === '/api/v1/users' && url.searchParams.get('q') === search;
-	});
-	await page.getByRole('searchbox', { name: 'Search team members' }).fill(search);
-	await narrowed;
+	// read with the search has answered; an unfiltered list can already show a matching row before then. The app sends
+	// the trimmed text, and only from 2 characters (searchReady)
+	const q = search.trim();
+	if (q.length < 2)
+		throw new Error(`searchMembers: "${search}" is too short for the Members search`);
+	await Promise.all([
+		page
+			.waitForResponse(
+				(r) => {
+					const url = new URL(r.url());
+					return url.pathname === '/api/v1/users' && url.searchParams.get('q') === q;
+				},
+				{ timeout: 15_000 }
+			)
+			.catch(() => {
+				throw new Error(`the Members list never read its search q=${q}`);
+			}),
+		page.getByRole('searchbox', { name: 'Search team members' }).fill(search)
+	]);
 	const list = page.getByTestId('team-list');
 	const rows = list.getByRole('button').filter({ hasText: search });
 	await expect(

@@ -773,8 +773,10 @@ test('live: the Team import page stops on a refused chunk, and Re-check and cont
 	await logLine(api, 'users', importId, { status: 'done', created_count: 1, failed_count: 1 });
 	expect(await importedMembers(api, importId)).toHaveLength(1);
 	page.off('request', collect);
-	// the refused chunk is Go's 422 for the row another import took first: the stop this test makes
-	expectClean(d, { allow4xx: [`POST ${USERS_BULK} -> 422`] });
+	// exactly one refusal, and only this one: the refused chunk is Go's 422 for the row another import took first
+	const refused = `POST ${USERS_BULK} -> 422`;
+	expect(d.api4xx).toEqual([refused]);
+	expectClean(d, { allow4xx: [refused] });
 });
 
 test("the import log names each import and its importer, and a kind's import page lists it under Past imports", async () => {

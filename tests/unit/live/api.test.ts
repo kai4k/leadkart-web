@@ -14,6 +14,16 @@ describe('scopeContextIn', () => {
 		expect(scopeContextIn(page('{"scopeContext":"none"}'))).toBe('none');
 	});
 
+	it("a fetched answer's JSON-escaped copy inside the HTML is not the layout's value", () => {
+		const fetched =
+			'<script type="application/json" data-sveltekit-fetched>{"body":"{\\"scopeContext\\":\\"x\\"}"}</script>';
+		expect(scopeContextIn(page('{scopeContext:"f9a1"}') + fetched)).toBe('f9a1');
+	});
+
+	it("the BFF's fail-closed `invalid` is a throw, not a value to send", () => {
+		expect(() => scopeContextIn(page('{scopeContext:"invalid"}'))).toThrow(/invalid scopeContext/);
+	});
+
 	it('none, or two that differ, is a throw naming what the page lacked', () => {
 		expect(() => scopeContextIn(page('{user:{id:"u1"}}'))).toThrow(/scopeContext/);
 		expect(() => scopeContextIn(page('{scopeContext:"a"}') + page('{scopeContext:"b"}'))).toThrow(
