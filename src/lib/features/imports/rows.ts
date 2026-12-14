@@ -90,3 +90,35 @@ export function recheckIndices<Row>(
 	for (const row of rows) if (row.verdict.state === 'unchecked') indices.add(row.index);
 	return [...indices].sort((a, b) => a - b);
 }
+
+/**
+ * The later ready rows a recheck of `rechecked` left stale (review M-6): each takes a value a rechecked row before it
+ * now takes (its new answer), so Go would answer it as a repeat of that row and Review would still say ready. Known
+ * once `rechecked` were answered; a row rechecked itself, or left out, is not one.
+ */
+export function laterTakers<Row>(
+	rows: readonly DraftRow<Row>[],
+	rechecked: readonly number[]
+): number[] {
+	// each value a rechecked row now takes, with the first such row
+	const first = new Map<string, number>();
+	for (const index of rechecked) {
+		const verdict = rows[index]?.verdict;
+		if (verdict?.state !== 'ready') continue;
+		for (const value of verdict.takes?.values ?? [])
+			if ((first.get(value) ?? Infinity) > index) first.set(value, index);
+	}
+	if (first.size === 0) return [];
+	const sent = new Set(rechecked);
+	return rows
+		.filter(
+			(row) =>
+				!sent.has(row.index) &&
+				!row.excluded &&
+				row.verdict.state === 'ready' &&
+				(row.verdict.takes?.values ?? []).some(
+					(value) => (first.get(value) ?? Infinity) < row.index
+				)
+		)
+		.map((row) => row.index);
+}

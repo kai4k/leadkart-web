@@ -123,6 +123,33 @@ describe('a per-row kind', () => {
 			});
 		});
 
+		// review M-6: an edit that makes a row take what a later ready row takes leaves that row stale unless it is
+		// checked again, and the commit would then hold it while Review said ready
+		it('a recheck that makes a row take what a later ready row takes rechecks that row too', async () => {
+			const { draft, checker, send } = await checked([
+				['k1', 'Asha #gst1'],
+				['k2', 'Ravi'],
+				['k3', 'Meera #gst2'],
+				['k4', 'Neha #gst3']
+			]);
+			expect(draft.counts).toMatchObject({ ready: 4, fix: 0 });
+			send.mockClear();
+
+			draft.edit(1, 'name', 'Ravi #gst2');
+			checker.recheck(1);
+
+			await vi.waitFor(() => expect(draft.rows[2]!.verdict.state).toBe('fix'));
+			expect(draft.rows[2]!.verdict).toMatchObject({ errors: { gstin: ['clashes_with'] } });
+			expect(draft.rows[1]!.verdict).toMatchObject({
+				state: 'ready',
+				takes: { key: 'k2', values: [takenValue('suppliers', 'gst2')] }
+			});
+			// a later row that takes nothing the edited row takes is not sent again
+			const sent = send.mock.calls.flatMap(([body]) => body.rows.map((r) => r.source_key));
+			expect(sent).not.toContain('k4');
+			expect(draft.rows[3]!.verdict.state).toBe('ready');
+		});
+
 		it('a chunk is cut so every value its rows could send back fits (at most 500); the rest start the next chunk', async () => {
 			const rows = Array.from({ length: 500 }, (_, i) => [`k${i}`, `P #a${i} #b${i}`] as const);
 			const { draft, runner, send } = await checked(rows);

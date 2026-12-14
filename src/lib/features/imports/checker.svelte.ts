@@ -13,7 +13,7 @@
  */
 import type { ImportDraft } from './draft.svelte.ts';
 import { assumedKeys, dryRunAgain, planRequests, requestBody, verdictsOf } from './requests.ts';
-import { isLanded, landedIndices, recheckIndices } from './rows.ts';
+import { isLanded, landedIndices, laterTakers, recheckIndices } from './rows.ts';
 import type { DraftRow } from './types.ts';
 
 export interface Checker {
@@ -139,7 +139,11 @@ export function createChecker<Row>(
 		enqueue(async () => {
 			waiting = undefined;
 			const indices = recheckIndices(draft.kind, draft.rows, asked);
+			const importId = draft.importId;
 			await dryRun(indices.map((i) => draft.rows[i]).filter(sendable));
+			// a later ready row that takes what a rechecked row now takes is a repeat of it: checked again (review M-6)
+			const stale = draft.importId === importId ? laterTakers(draft.rows, indices) : [];
+			if (stale.length > 0) await dryRun(stale.map((i) => draft.rows[i]).filter(sendable));
 		}).catch(() => {
 			// kept in `failure`; the rows stay unchecked and the next edit or check sends them again
 		});
