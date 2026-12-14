@@ -162,6 +162,11 @@ describe('rows: one shape for every list', () => {
 		expect(billRow(settled).badge.label).toBe('Paid');
 	});
 
+	it('a payables row of the old books is marked an opening, so it opens its own record', () => {
+		expect(payableRow(row(PurchasePayablePage, { kind: 'opening_bill' })).opening).toBe(true);
+		expect(payableRow(row(PurchasePayablePage, { kind: 'bill' })).opening).toBeUndefined();
+	});
+
 	it('a payable row counts the days late', () => {
 		const late = row(PurchasePayablePage, { outstanding_paise: 900, days_past_due: 3 });
 		expect(payableRow(late).badge).toEqual({ label: '3 days late', variant: 'danger' });
@@ -279,6 +284,17 @@ describe('filters', () => {
 		).toMatchObject({
 			missing: 'drug_licence',
 			active: 'active'
+		});
+		// lane OA: "Complete your data" opens the opening bills without their number
+		expect(filtersToQuery('payables', { missing: 'bill_number' })).toMatchObject({
+			missing: 'bill_number'
+		});
+		// lane LN: a supplier without a state
+		expect(filterFields('suppliers', []).find((f) => f.key === 'missing')).toMatchObject({
+			options: expect.arrayContaining([{ value: 'state', label: 'No state' }])
+		});
+		expect(filterFields('payables', []).find((f) => f.key === 'missing')).toMatchObject({
+			options: [{ value: 'bill_number', label: 'No bill number' }]
 		});
 		expect(filtersToQuery('job-work', { open: 'true', job_worker_id: '', other: 'x' })).toEqual({
 			open: 'true',

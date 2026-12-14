@@ -41,8 +41,16 @@ export const companyHref = (field: string): ResolvedPathname =>
 	COMPANY_SECTION[field]?.() ?? resolve('/(app)/settings/tenant/profile');
 
 /**
+ * Stock's medicines that miss a field (Go `GET /inventory/products?missing=`): a medicine's own field, or
+ * `batch.<field>` for the medicines with a batch that misses it (a batch is filled from its medicine's batches).
+ */
+export const medicinesMissingHref = (missing: string): ResolvedPathname =>
+	`${resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: 'medicines' })}?${new URLSearchParams({ missing })}` as ResolvedPathname;
+
+/**
  * The record a `missing_field` refusal names, where it is filled: a medicine, a customer (its lead), a supplier, the
- * company profile's section. A batch has no page of its own (it is filled from its medicine's batches): none.
+ * company profile's section. A batch has no page of its own (it is filled from its medicine's batches, and the refusal
+ * names no medicine): the medicines with a batch that misses the field.
  */
 export function recordHref(m: MissingField): ResolvedPathname | undefined {
 	switch (m.kind) {
@@ -54,6 +62,8 @@ export function recordHref(m: MissingField): ResolvedPathname | undefined {
 			return resolve('/(app)/purchase/suppliers/[[id=uuid]]', { id: m.record_id });
 		case 'company':
 			return companyHref(m.field);
+		case 'batch':
+			return medicinesMissingHref(`batch.${m.field}`);
 		default:
 			return undefined;
 	}

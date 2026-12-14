@@ -16,6 +16,7 @@ import ChallanDetail from './ChallanDetail.svelte';
 import DebitNoteDetail from './DebitNoteDetail.svelte';
 import JobWorkOverview from './JobWorkOverview.svelte';
 import MaterialDetail from './MaterialDetail.svelte';
+import OpeningPayableDetail from './OpeningPayableDetail.svelte';
 import OrderDetail from './OrderDetail.svelte';
 import PayablesOverview from './PayablesOverview.svelte';
 import PaymentDetail from './PaymentDetail.svelte';
@@ -34,6 +35,8 @@ type CreateSheetProps = {
 
 export interface SectionView {
 	Detail: Component<{ id: string }>;
+	/** a row of the old books (an opening, lane OA): its own resource and route, never the section's document */
+	OpeningDetail?: Component<{ id: string }>;
 	/** shown in the record pane while no record is open */
 	Overview?: Component;
 	create?: {
@@ -78,6 +81,7 @@ export const SECTION_VIEWS: Readonly<Record<PurchaseSection, SectionView>> = {
 	},
 	payables: {
 		Detail: BillDetail,
+		OpeningDetail: OpeningPayableDetail,
 		Overview: PayablesOverview,
 		create: {
 			label: 'Pay supplier',

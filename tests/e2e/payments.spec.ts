@@ -312,6 +312,39 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		);
 		expect(orderWrites).toHaveLength(0);
 	});
+
+	// lane OA (BFF 5ab): a bill the Open bills import landed without its number takes one, once
+	test('a bill without its number takes one from whoever imports Open bills; the answer is shown', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/opening-receivables/${OPENING}`,
+				status: 200,
+				body: { ...opening, missing_fields: [{ field: 'bill_number', blocks: [] }] }
+			},
+			{
+				method: 'PATCH',
+				path: `/api/v1/orders/opening-receivables/${OPENING}`,
+				status: 200,
+				body: { ...opening, number: 'INV-77', missing_fields: [] }
+			}
+		]);
+		await open(page, `/payments/due/opening/${OPENING}`, [...WRITE, 'orders.customers.import']);
+		const pane = page.getByTestId('opening-detail');
+		await expect(pane.getByTestId('missing-fields')).toContainText('bill number');
+		await pane.getByRole('button', { name: 'Add bill number' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Add bill number' });
+		await dialog.getByLabel('Bill number').fill('INV-77');
+		await dialog.getByRole('button', { name: 'Add bill number' }).click();
+		await expect(pane).toContainText('INV-77');
+		await expect(pane.getByTestId('missing-fields')).toHaveCount(0);
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'PATCH' && c.path === `/api/v1/orders/opening-receivables/${OPENING}`
+		);
+		expect(JSON.parse(sent!.body)).toEqual({ bill_number: 'INV-77' });
+	});
 });
 
 test.describe('Payments: cheques', () => {

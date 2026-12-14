@@ -52,3 +52,32 @@ describe('MissingFieldNote error', () => {
 		expect(render(null)).toBeNull();
 	});
 });
+
+// lane LN (BFF 5ac): a batch has no page of its own; a batch without a number leads to the medicines that hold one
+describe('MissingFieldNote batch', () => {
+	it('names the batch and leads a stock reader to the medicines with a batch missing the field', async () => {
+		const { caps } = await import('../../support/go-personas.ts');
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(MissingFieldNote, {
+			target,
+			props: {
+				error: ApiError.fromResponse(new Response(null, { status: 422 }), {
+					error: 'missing_field',
+					missing: {
+						kind: 'batch',
+						record_id: '00000000-0000-4000-8000-000000000002',
+						record_name: 'B7',
+						field: 'batch_number',
+						action: 'invoicing'
+					}
+				}),
+				caps: caps(['inventory.catalog.read']),
+				inTenantContext: false
+			}
+		});
+		flushSync();
+		const link = target.querySelector<HTMLAnchorElement>('[data-testid="missing-field"] a');
+		expect(link?.textContent).toBe('Open the medicines');
+		expect(link?.getAttribute('href')).toBe('/inventory/medicines?missing=batch.batch_number');
+	});
+});

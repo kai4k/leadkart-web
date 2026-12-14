@@ -60,7 +60,8 @@ const gw = vi.hoisted(() => ({
 	returnCheque: vi.fn(),
 	setChequeAllocations: vi.fn(),
 	fileChequeComplaint: vi.fn(),
-	sendChequeNotice: vi.fn()
+	sendChequeNotice: vi.fn(),
+	fillOpeningReceivableBillNumber: vi.fn()
 }));
 vi.mock('#lib/features/payments/api.ts', () => gw);
 vi.mock('#lib/features/payments/api', () => gw);
@@ -222,6 +223,20 @@ function run(make: () => unknown, vars: unknown) {
 		go: () => observer.mutate(vars as never)
 	};
 }
+
+// lane OA (BFF 5ab): the answer is the opening; what lists its number and "Complete your data" re-read
+describe("an opening bill's number", () => {
+	it('writes the opening into its own entry and re-reads the Due lists and the completeness count', async () => {
+		const opening = { id: ID, number: 'INV-77' };
+		gw.fillOpeningReceivableBillNumber.mockResolvedValue(opening);
+		const m = run(q.fillOpeningBillNumberMutation, { id: ID, req: { bill_number: 'INV-77' } });
+		await m.go();
+		expect(gw.fillOpeningReceivableBillNumber).toHaveBeenCalledWith(ID, { bill_number: 'INV-77' });
+		expect(h.qc.getQueryData(['payments', 'opening', ID])).toEqual(opening);
+		expect(m.invalidated).toEqual(expect.arrayContaining([LISTS.receivables, ['completeness']]));
+		expect(toast.success).toHaveBeenCalledWith('Bill number added', undefined);
+	});
+});
 
 describe('a cheque step writes the cheque into its own entry and refreshes the lists', () => {
 	it.each([

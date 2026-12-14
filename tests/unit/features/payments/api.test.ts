@@ -86,6 +86,22 @@ describe('receivables', () => {
 		expect(urlOf(f)).toBe(`/api/v1/orders/opening-receivables/${ID}`);
 	});
 
+	// lane OA (BFF 5ab): an opening bill an import landed without a number takes one, once
+	it("adds an opening bill's number (PATCH, fill-only); answers the opening, or null on a 204", async () => {
+		const f = answer(fakeOpeningReceivable({ id: ID, number: 'INV-77' }));
+		await expect(
+			gw.fillOpeningReceivableBillNumber(ID, { bill_number: 'INV-77' })
+		).resolves.toMatchObject({ id: ID, number: 'INV-77' });
+		expect(urlOf(f)).toBe(`/api/v1/orders/opening-receivables/${ID}`);
+		expect(initOf(f).method).toBe('PATCH');
+		expect(bodyOf(f)).toEqual({ bill_number: 'INV-77' });
+
+		answer(null, 204);
+		await expect(
+			gw.fillOpeningReceivableBillNumber(ID, { bill_number: 'INV-77' })
+		).resolves.toBeNull();
+	});
+
 	it('a due-date change posts the new day and the reason; 204 is null, never a SchemaError', async () => {
 		const f = answer(fakeReceivable({ invoice_id: ID }));
 		await expect(

@@ -4,7 +4,7 @@
  * is sent; the sheets, their fields and the shared pieces they use (line editor, typeahead, payment fields) are real.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
 
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
 	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
@@ -927,6 +927,26 @@ describe('job-work challan form', () => {
 				'More material is being sent than you hold in stock.'
 			)
 		);
+	});
+});
+
+// lane LN (BFF 5ac): Go refuses a challan to a worker without a state (422 missing_field), naming the supplier
+describe('job-work challan refused for a missing field', () => {
+	it('names the worker and what to fill', () => {
+		world.errors.sendChallan = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'missing_field',
+			missing: {
+				kind: 'supplier',
+				record_id: SUP,
+				record_name: 'Alpha Labs',
+				field: 'state',
+				action: 'purchasing'
+			}
+		});
+		open(ChallanFormSheet);
+		const note = document.querySelector('[data-testid="missing-field"]');
+		expect(note?.textContent).toContain('Alpha Labs');
+		expect(note?.textContent).toContain('state');
 	});
 });
 

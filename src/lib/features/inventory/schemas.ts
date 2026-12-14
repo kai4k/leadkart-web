@@ -187,6 +187,8 @@ export type AddBatchBody = z.input<typeof AddBatchRequest>;
  * missing, a blank one is not sent, and a value Go already holds is never changed.
  */
 export const fillBatchFormSchema = z.object({
+	// a batch an import landed without a number (lane LN): its number, as printed
+	batch_number: optionalText(100).default(''),
 	expiry_month: z
 		.string()
 		.trim()

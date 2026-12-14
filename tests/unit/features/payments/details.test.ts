@@ -171,6 +171,45 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		expect(button('Record payment')).toBeUndefined();
 	});
 
+	// lane OA (BFF 5ab): a bill landed without its number takes one, once, from whoever imports Open bills
+	describe('a bill without its number', () => {
+		const numberless = () =>
+			owed({ number: 'OB-7', missing_fields: [{ field: 'bill_number', blocks: [] }] });
+
+		it('names the gap and offers "Add bill number" to an importer, which sends the number for this bill', async () => {
+			held.set = new Set([P.ordersCustomersImport]);
+			state.opening = numberless();
+			render(OpeningDetail);
+			expect(document.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+				'bill number'
+			);
+			click('Add bill number');
+			const input = document.querySelector<HTMLInputElement>('input[name="bill_number"]');
+			if (!input) throw new Error('no bill number field');
+			input.value = 'INV-77';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			document.querySelector<HTMLFormElement>('#bill-number-form')?.requestSubmit();
+			await vi.waitFor(() =>
+				expect(muts.fillOpeningBillNumber.mutateAsync).toHaveBeenCalledWith({
+					id: ID,
+					req: { bill_number: 'INV-77' }
+				})
+			);
+		});
+
+		it('offers no number to a caller who does not import Open bills, nor on a bill that has one', () => {
+			state.opening = numberless();
+			render(OpeningDetail);
+			expect(button('Add bill number')).toBeUndefined();
+			cleanupOpening();
+			held.set = new Set([P.ordersCustomersImport]);
+			state.opening = owed({ missing_fields: [] });
+			render(OpeningDetail);
+			expect(button('Add bill number')).toBeUndefined();
+		});
+	});
+
 	it('says one outside the caller scope is not available', () => {
 		state.opening = undefined;
 		state.readError = new NotFoundError('opening receivable');

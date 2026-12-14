@@ -25,6 +25,7 @@ import {
 	materialPageSchema,
 	materialSchema,
 	movementPageSchema,
+	openingPayableSchema,
 	orderPageSchema,
 	orderSchema,
 	payablePageSchema,
@@ -58,6 +59,8 @@ import {
 	type LedgerEntry,
 	type Material,
 	type MaterialBody,
+	type FillOpeningBillNumberBody,
+	type OpeningPayable,
 	type MaterialMovement,
 	type MaterialOption,
 	type MaterialRow,
@@ -205,6 +208,15 @@ export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<Paya
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>
 	api.get('/v1/purchase/payables/ageing-buckets', ageingSchema, { signal });
+/** A payables row of the old books (`kind: opening_bill`) is its own resource, never a bill. */
+export const getOpeningPayable = (id: string, signal?: AbortSignal): Promise<OpeningPayable> =>
+	api.get(`/v1/purchase/opening-payables/${seg(id)}`, openingPayableSchema, { signal });
+/** Adds the number of an opening bill an import landed without one (fill-only); answers the opening, or 204. */
+export const fillOpeningPayableBillNumber = (
+	id: string,
+	body: FillOpeningBillNumberBody
+): Promise<OpeningPayable | null> =>
+	api.patchResource(`/v1/purchase/opening-payables/${seg(id)}`, body, openingPayableSchema);
 
 // ── Returns to supplier ─────────────────────────────────────────────
 

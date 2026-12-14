@@ -113,6 +113,7 @@ describe('the lists', () => {
 		expect(receivableListParams({ status: 'overdue' }, undefined, 'sha')).toEqual({
 			status: 'overdue',
 			bucket: undefined,
+			missing: undefined,
 			customer_lead_id: undefined,
 			customer: 'sha'
 		});
@@ -120,6 +121,14 @@ describe('the lists', () => {
 			status: undefined,
 			customer: undefined
 		});
+	});
+
+	// lane OA (BFF 5ab): "Complete your data" opens the opening bills without a number (Go 400s any other value)
+	it('the due list takes the gap Go filters by, and nothing else', () => {
+		expect(receivableListParams({ missing: 'bill_number' }, undefined, '').missing).toBe(
+			'bill_number'
+		);
+		expect(receivableListParams({ missing: 'phone' }, undefined, '').missing).toBeUndefined();
 	});
 
 	it('the due list takes one of Go ageing buckets and nothing else', () => {

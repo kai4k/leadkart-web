@@ -16,7 +16,7 @@
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
-	import { batchName, batchStatus, movementOptions } from '../view-models';
+	import { batchFillable, batchName, batchStatus, movementOptions } from '../view-models';
 	import FillBatchSheet from './FillBatchSheet.svelte';
 	import LedgerTable from './LedgerTable.svelte';
 	import MoveStockDialog from './MoveStockDialog.svelte';
@@ -64,7 +64,7 @@
 						}
 					]
 				: []),
-			...(canManage && batch.missing_fields.length > 0
+			...(canManage && batchFillable(batch)
 				? [
 						{
 							id: 'fill',

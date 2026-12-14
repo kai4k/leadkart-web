@@ -62,7 +62,8 @@ const names = [
 	'createDepositSlip',
 	'setSlipCheques',
 	'depositSlip',
-	'clearSlip'
+	'clearSlip',
+	'fillOpeningBillNumber'
 ] as const;
 export const muts = {} as Record<(typeof names)[number], Mutation>;
 export const resetMutations = () => {
@@ -159,5 +160,6 @@ export const queriesDouble = {
 	createDepositSlipMutation: () => muts.createDepositSlip,
 	setSlipChequesMutation: () => muts.setSlipCheques,
 	depositSlipMutation: () => muts.depositSlip,
-	clearSlipMutation: () => muts.clearSlip
+	clearSlipMutation: () => muts.clearSlip,
+	fillOpeningBillNumberMutation: () => muts.fillOpeningBillNumber
 };

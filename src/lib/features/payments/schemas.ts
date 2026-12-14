@@ -8,6 +8,7 @@
  * (paise).
  */
 import { z } from 'zod';
+import type { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import {
 	type BounceChequeRequest,
 	type ChangeDueDateRequest,
@@ -15,6 +16,7 @@ import {
 	type CreateDepositSlipRequest,
 	CreatedIdResponse,
 	type DepositSlipDayRequest,
+	type FillOpeningBillNumberRequest,
 	DepositSlipDto as GoDepositSlip,
 	ListChequesResponse as GoListChequesResponse,
 	ListDepositSlipsResponse as GoListDepositSlipsResponse,
@@ -82,6 +84,8 @@ export type SlipDayBody = z.input<typeof DepositSlipDayRequest>;
 export type SetSlipChequesBody = z.input<typeof SetDepositSlipChequesRequest>;
 export type ChangeDueDateBody = z.input<typeof ChangeDueDateRequest>;
 export type LogReminderBody = z.input<typeof LogReminderRequest>;
+/** An opening bill's number, added once to a bill an import landed without one (lane OA). */
+export type FillOpeningBillNumberBody = z.input<typeof FillOpeningBillNumberRequest>;
 export type RecordChequeBody = z.input<typeof RecordChequeRequest>;
 export type RecordChequeSeriesBody = z.input<typeof RecordChequeSeriesRequest>;
 export const recordChequeSeriesResponseSchema = RecordChequeSeriesResponse;
@@ -124,6 +128,8 @@ export interface ListReceivablesParams {
 	customer_lead_id?: string;
 	/** The customer's name STARTS WITH this (3 to 100 characters). */
 	customer?: string;
+	/** Only the opening bills that miss this field (lane OA: an imported bill without its number). */
+	missing?: keyof typeof OPENING_WORDS;
 }
 
 /** The cheque lists are Go's `view`; the path's hyphenated name maps to it. */

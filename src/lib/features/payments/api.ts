@@ -26,6 +26,7 @@ import {
 	type ChequeDto,
 	type CreateDepositSlipBody,
 	type DepositSlipDto,
+	type FillOpeningBillNumberBody,
 	type ListChequesParams,
 	type ListReceivablesParams,
 	type LogReminderBody,
@@ -66,6 +67,16 @@ export const getOpeningReceivable = (
 	signal?: AbortSignal
 ): Promise<OpeningReceivable> =>
 	api.get(`/v1/orders/opening-receivables/${seg(id)}`, openingReceivableSchema, { signal });
+
+/**
+ * Adds the number of an opening bill an import landed without one (lane OA): fill-only, gated on importing Open bills.
+ * Answers the opening as its GET, or null on a 204 (the caller may write it, not read it).
+ */
+export const fillOpeningReceivableBillNumber = (
+	id: string,
+	req: FillOpeningBillNumberBody
+): Promise<OpeningReceivable | null> =>
+	api.patchResource(`/v1/orders/opening-receivables/${seg(id)}`, req, openingReceivableSchema);
 
 /** Moves the CURRENT due date (the printed one never changes); answers the receivable, or null on a 204. */
 export const changeDueDate = (

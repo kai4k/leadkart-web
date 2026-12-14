@@ -11,7 +11,7 @@
 	 * 500 INJ to invoice it", and the way to the record where it is filled, for a caller who may open it (`caps`, the
 	 * caller's capabilities, against the app or the company settings route). The company profile is the caller's own
 	 * company's page (an operator inside a company, or a member without the profile, is told who can fill it). A batch
-	 * has no page of its own: the sentence names it. It is the refusal's one message (`role="alert"`): a form that shows
+	 * has no page of its own: the sentence names it and the link opens the medicines with such a batch. It is the refusal's one message (`role="alert"`): a form that shows
 	 * it passes `says={saidByNote}`, so no generic banner or field line repeats it. Imported by its file: the apps whose
 	 * writes Go may refuse so. A write passes its error as it is (`error`): the note says a `MissingFieldError` and is
 	 * nothing for any other error, so no caller tests the subclass itself; a gap known otherwise passes `missing`. The
@@ -32,13 +32,12 @@
 
 	const LABEL: Readonly<Record<MissingField['kind'], string>> = {
 		product: 'Open the medicine',
-		batch: '',
+		batch: 'Open the medicines',
 		customer: 'Open the lead',
 		supplier: 'Open the supplier',
 		company: 'Open the company profile'
 	};
 
-	// a batch has no page of its own (no href): the sentence names it
 	const href = $derived(missing && recordHref(missing));
 	const opens = $derived(
 		Boolean(href) &&

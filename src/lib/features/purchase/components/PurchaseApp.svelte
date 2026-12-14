@@ -41,7 +41,11 @@
 	import { SECTION_VIEWS } from './sections';
 	import { PURCHASE_NAV_LABEL, purchaseViews } from '../views';
 
-	let { section, id }: { section: PurchaseSection; id?: string } = $props();
+	let {
+		section,
+		id,
+		opening = false
+	}: { section: PurchaseSection; id?: string; opening?: boolean } = $props();
 
 	const meta = $derived(sectionMeta(section));
 	const view = $derived(SECTION_VIEWS[section]);
@@ -82,11 +86,18 @@
 		...searchToQuery(section, search.value)
 	}));
 
+	// the rows of the old books (Go keys a payables row by its document): each opens its own record
+	const openings = $derived(new Set(rows.items.filter((r) => r.opening).map((r) => r.id)));
+
 	const PATHS: Record<PurchaseSection, (recordId?: string) => string> = {
 		orders: (r) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: r }),
 		receipts: (r) => resolve('/(app)/purchase/receipts/[[id=uuid]]', { id: r }),
 		bills: (r) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: r }),
-		payables: (r) => resolve('/(app)/purchase/payables/[[id=uuid]]', { id: r }),
+		// a row of the old books opens its own record (`/purchase/payables/opening/{id}`, lane OA)
+		payables: (r) =>
+			r && (openings.has(r) || (opening && r === id))
+				? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id: r })
+				: resolve('/(app)/purchase/payables/[[id=uuid]]', { id: r }),
 		payments: (r) => resolve('/(app)/purchase/payments/[[id=uuid]]', { id: r }),
 		returns: (r) => resolve('/(app)/purchase/returns/[[id=uuid]]', { id: r }),
 		suppliers: (r) => resolve('/(app)/purchase/suppliers/[[id=uuid]]', { id: r }),
@@ -213,8 +224,12 @@
 
 			{#snippet detail()}
 				{#if id}
-					{#key `${section}:${id}`}
-						<view.Detail {id} />
+					{#key `${section}:${id}:${opening}`}
+						{#if opening && view.OpeningDetail}
+							<view.OpeningDetail {id} />
+						{:else}
+							<view.Detail {id} />
+						{/if}
 					{/key}
 				{:else if view.Overview}
 					<view.Overview />

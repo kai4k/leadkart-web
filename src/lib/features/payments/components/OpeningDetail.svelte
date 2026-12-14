@@ -11,19 +11,25 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
+	import BillNumberDialog from '#lib/components/form/BillNumberDialog.svelte';
+	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { PaymentDialog } from '#lib/features/orders/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
-	import { openingReceivableQuery } from '../queries';
+	import { fillOpeningBillNumberMutation, openingReceivableQuery } from '../queries';
 	import { dueDistance, openingFacts, openingStatusView } from '../view-models';
 
 	let { id }: { id: string } = $props();
 
 	const detail = openingReceivableQuery(() => id);
 	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
+	// a bill an import landed without its number takes one, once, from whoever imports Open bills (lane OA)
+	const canFill = $derived(session.canAny(P.ordersCustomersImport));
+	const fill = fillOpeningBillNumberMutation();
 	let paying = $state(false);
+	let numbering = $state(false);
 </script>
 
 <QueryState
@@ -34,12 +40,19 @@
 	{#snippet children(r)}
 		{@const status = openingStatusView(r.status)}
 		{@const owed = r.outstanding_paise > 0}
+		{@const numberless = r.missing_fields.some((g) => g.field === 'bill_number')}
 		<DetailPane testId="opening-detail" footer={canRecord && owed ? openingFooter : undefined}>
 			{#snippet title()}{r.customer_name || 'Customer'}{/snippet}
 			{#snippet meta()}<p>
 					{r.number} · from the old books, billed {formatDate(r.bill_date)}
 				</p>{/snippet}
 			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+
+			<MissingFieldsTray
+				kind="opening_receivable"
+				gaps={r.missing_fields}
+				children={canFill && numberless ? addNumber : undefined}
+			/>
 
 			<DescriptionList
 				items={[
@@ -77,9 +90,22 @@
 			/>
 		</DetailPane>
 
+		{#snippet addNumber()}
+			<Button variant="secondary" size="sm" onclick={() => (numbering = true)}>
+				Add bill number
+			</Button>
+		{/snippet}
+
 		{#snippet openingFooter()}
 			<Button onclick={() => (paying = true)}>Record payment</Button>
 		{/snippet}
+
+		<BillNumberDialog
+			open={numbering}
+			onOpenChange={(o) => (numbering = o)}
+			party={r.customer_name || 'The customer'}
+			onSubmit={(bill_number) => fill.mutateAsync({ id: r.id, req: { bill_number } })}
+		/>
 
 		<PaymentDialog
 			opening={r.id}

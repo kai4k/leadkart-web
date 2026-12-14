@@ -4,9 +4,12 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import type { FieldWords } from '#lib/components/feedback/missing-field-words.ts';
+import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import { SUPPLIER_WORDS } from '#lib/components/feedback/supplier-words.ts';
 import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
 import type {
 	TableCell,
@@ -64,6 +67,7 @@ import {
 	type debitNoteFormSchema,
 	type orderFormSchema,
 	type receiptFormSchema,
+	type OpeningPayable,
 	type ReorderSuggestion
 } from './schemas';
 import type { z } from 'zod';
@@ -273,6 +277,13 @@ const ACTIVE_OPTIONS = [
 	{ value: 'inactive', label: 'Inactive' }
 ] as const;
 const supplierFilter: FilterDef = { key: 'supplier_id', label: 'Supplier', kind: 'supplier' };
+/** Go's `missing` filter of a list: the rows that miss one of these fields ("Complete your data" opens it). */
+const missingFilter = (words: Readonly<Record<string, FieldWords>>): FilterDef => ({
+	key: 'missing',
+	label: 'Missing',
+	kind: 'options',
+	options: Object.entries(words).map(([value, w]) => ({ value, label: `No ${w.name}` }))
+});
 
 export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDef[]>> = {
 	orders: [
@@ -305,23 +316,17 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 				{ value: 'over_60', label: 'Over 60 days late' }
 			]
 		},
-		supplierFilter
+		supplierFilter,
+		// the opening bills an import landed without their number (lane OA)
+		missingFilter(OPENING_WORDS)
 	],
 	payments: [supplierFilter],
 	returns: [supplierFilter],
 	suppliers: [
 		{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS },
 		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS },
-		// the licence gaps Go's `missing` filter takes: a supplier missing the licence its kind needs
-		{
-			key: 'missing',
-			label: 'Missing',
-			kind: 'options',
-			options: Object.entries(SUPPLIER_WORDS).map(([value, w]) => ({
-				value,
-				label: `No ${w.name}`
-			}))
-		}
+		// the gaps Go's `missing` filter takes: a supplier missing its state or the licence its kind needs
+		missingFilter(SUPPLIER_WORDS)
 	],
 	materials: [{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS }],
 	reorder: [],
@@ -432,6 +437,61 @@ export function owingTone(b: { outstanding_paise: number }, daysPastDue?: number
 			variant: 'danger'
 		};
 	return { label: 'To pay', variant: 'info' };
+}
+
+// ── What the company owed a supplier before LeadKart (lane OA) ──────
+
+const OPENING_PAYABLE_KIND: Readonly<Record<OpeningPayable['kind'], string>> = {
+	bill: 'Open bill from the old books',
+	difference: 'Ledger difference from the old books',
+	// a payment the old books never set against a bill: money the supplier holds, a credit, never due
+	on_account: 'On-account payment'
+};
+
+/** An on-account payment is a credit (never a bill, never due); the rest are owed like a bill. */
+export const openingPayableTone = (p: Pick<OpeningPayable, 'kind' | 'outstanding_paise'>): Tone =>
+	p.kind === 'on_account' ? { label: 'On account', variant: 'neutral' } : owingTone(p);
+
+/**
+ * The facts of an opening payable. A field the import left out (the bill amount) stays with no value, drawn as
+ * missing; a negative opening is a credit the company holds with the supplier. An on-account payment has no bill
+ * amount, no terms and no due date: they are not shown.
+ */
+export function openingPayableFacts(
+	p: OpeningPayable,
+	today: Date = new Date()
+): DescriptionItem[] {
+	const bill = p.kind !== 'on_account';
+	return [
+		{ label: 'What it is', value: OPENING_PAYABLE_KIND[p.kind] },
+		...(bill
+			? [
+					{
+						label: 'Due on',
+						value: `${formatDate(p.due_on)} · ${dueNote(p.due_on, p.outstanding_paise, today)}`
+					}
+				]
+			: []),
+		{
+			label: 'Still owing',
+			value: p.outstanding_paise > 0 ? formatMoney(p.outstanding_paise) : 'Nothing'
+		},
+		{
+			label: 'Opening',
+			value:
+				p.open_paise < 0 ? `Credit of ${formatMoney(-p.open_paise)}` : formatMoney(p.open_paise)
+		},
+		...(bill
+			? [
+					{
+						label: 'Bill amount',
+						value: p.bill_amount_paise === null ? null : formatMoney(p.bill_amount_paise)
+					},
+					{ label: 'Terms', value: `${p.terms_days} days` }
+				]
+			: []),
+		{ label: 'Paid', value: p.paid_paise ? formatMoney(p.paid_paise) : null }
+	];
 }
 
 // ── The purchase saga (X4E-5) ───────────────────────────────────────
@@ -571,6 +631,8 @@ export const WARNING_COPY: Readonly<Record<string, string>> = {
 /** One row of any Purchase list: a title, a line under it, a date, an amount and a state badge. */
 export interface PurchaseRowVm {
 	id: string;
+	/** a row of the old books (a payables opening, lane OA): it opens its own record, never the section's document */
+	opening?: true;
 	title: string;
 	sub: string;
 	meta: string;
@@ -611,6 +673,7 @@ export const billRow = (b: BillRow): PurchaseRowVm => ({
 
 export const payableRow = (b: PayableRow): PurchaseRowVm => ({
 	id: b.id,
+	...(b.kind === 'opening_bill' && { opening: true as const }),
 	title: join(b.number, b.supplier_name),
 	sub: join(`Invoice ${b.invoice_no}`, `due ${formatDate(b.due_on)}`),
 	meta: formatDate(b.bill_date),

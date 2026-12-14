@@ -53,6 +53,7 @@ import {
 	QuotationDto,
 	ReceivableDto,
 	OpeningReceivableDto,
+	OpeningPayableDto,
 	ReminderDto,
 	RoleDto,
 	SearchPersonHit,
@@ -413,6 +414,8 @@ export const fakeReceivable = factory(ReceivableDto, {
 });
 /** What a customer owed at the cut-over, imported from the old books (one bill, or the ledger difference). */
 export const fakeOpeningReceivable = factory(OpeningReceivableDto);
+/** What the company owed a supplier at the cut-over, imported from the old books (a bill, the difference, on account). */
+export const fakeOpeningPayable = factory(OpeningPayableDto);
 /** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
 export const fakeCheque = factory(ChequeDto);
 /** The Section 138 clock of a bounced cheque. */

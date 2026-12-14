@@ -16,6 +16,7 @@ import type {
 	ChequeDto,
 	CreateDepositSlipBody,
 	DepositSlipDto,
+	FillOpeningBillNumberBody,
 	ListChequesParams,
 	ListReceivablesParams,
 	LogReminderBody,
@@ -248,6 +249,20 @@ export const changeDueDateMutation = () =>
 		fn: (v: { id: string; req: ChangeDueDateBody }) => api.changeDueDate(v.id, v.req),
 		invalidate: (v) => [paymentsKeys.receivable(v.id), paymentsKeys.receivableLists()],
 		successToast: 'Due date moved',
+		inlineErrors: true
+	});
+
+/**
+ * An opening bill's number, added once: the answer is the opening (its entry is written); the lists that show its
+ * number and "Complete your data", which counts it, are re-read.
+ */
+export const fillOpeningBillNumberMutation = () =>
+	createResourceMutation({
+		fn: (v: { id: string; req: FillOpeningBillNumberBody }) =>
+			api.fillOpeningReceivableBillNumber(v.id, v.req),
+		writes: (v, opening) => [[paymentsKeys.opening(v.id), opening]],
+		invalidate: () => [paymentsKeys.receivableLists(), queryRoots.completeness],
+		successToast: 'Bill number added',
 		inlineErrors: true
 	});
 

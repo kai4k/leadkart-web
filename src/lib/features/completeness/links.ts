@@ -5,19 +5,17 @@
  */
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
+import { medicinesMissingHref } from '#lib/components/feedback/missing-field-links.ts';
 import { inboxOfKind } from '#lib/features/imports/index.ts';
 import type { RecordKind, ToFixKind } from './schemas.ts';
 
 const withQuery = (path: string, query: Record<string, string>): ResolvedPathname =>
 	`${path}?${new URLSearchParams(query)}` as ResolvedPathname;
 
-const medicines = () =>
-	resolve('/(app)/inventory/[view=stockview]/[[id=uuid]]', { view: 'medicines' });
-
 const LIST: Readonly<Record<RecordKind, (field: string) => ResolvedPathname>> = {
-	product: (field) => withQuery(medicines(), { missing: field }),
+	product: (field) => medicinesMissingHref(field),
 	// the products with a batch that misses the field
-	batch: (field) => withQuery(medicines(), { missing: `batch.${field}` }),
+	batch: (field) => medicinesMissingHref(`batch.${field}`),
 	// Go counts the active suppliers; the list's own default is every supplier
 	supplier: (field) =>
 		withQuery(resolve('/(app)/purchase/suppliers/[[id=uuid]]', {}), {

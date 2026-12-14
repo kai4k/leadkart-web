@@ -8,6 +8,7 @@ import type { z } from 'zod';
 import { ConflictError } from '#lib/api/errors.ts';
 import * as gw from '#lib/features/purchase/api.ts';
 import {
+	OpeningPayableDto,
 	PurchaseAgeing,
 	PurchaseBalances,
 	PurchaseBill,
@@ -115,7 +116,9 @@ describe('reads of one record', () => {
 		['bill', gw.getBill, 'bills', PurchaseBill],
 		['payment', gw.getPayment, 'payments', PurchasePayment],
 		['debit note', gw.getDebitNote, 'debit-notes', PurchaseDebitNote],
-		['challan', gw.getChallan, 'job-work-challans', PurchaseChallan]
+		['challan', gw.getChallan, 'job-work-challans', PurchaseChallan],
+		// what the company owed a supplier at the cut-over (lane OA): its own resource, never a bill
+		['opening payable', gw.getOpeningPayable, 'opening-payables', OpeningPayableDto]
 	];
 	it.each(details)('%s: GET its path and parses it', async (_n, get, noun, schema) => {
 		const last = stub(() => json(fake(schema)));
@@ -305,6 +308,15 @@ describe('writes', () => {
 			`job-work-challans/${ID}/receipts`,
 			PurchaseChallan,
 			{ fg_qty: 3 }
+		],
+		// an opening bill an import landed without its number takes one, once (lane OA, BFF 5ab)
+		[
+			'fillOpeningPayableBillNumber',
+			() => gw.fillOpeningPayableBillNumber(ID, { bill_number: 'INV-77' }),
+			'PATCH',
+			`opening-payables/${ID}`,
+			OpeningPayableDto,
+			{ bill_number: 'INV-77' }
 		]
 	];
 	it.each(steps)(

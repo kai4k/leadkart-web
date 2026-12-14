@@ -449,9 +449,17 @@ export function addBatchBody(v: AddBatchForm): AddBatchBody {
 export const batchName = (b: { batch_number: string | null; source_key?: string | null }): string =>
 	b.batch_number ?? b.source_key ?? 'without a number';
 
+/**
+ * Whether the fill form has anything to ask: an opening stock that was no whole count is not filled there, it is counted
+ * in with a stock change (`opening_stock`, lane LN), so a batch whose only gap it is offers the change instead.
+ */
+export const batchFillable = (b: Pick<Batch, 'missing_fields'>): boolean =>
+	b.missing_fields.some((gap) => gap.field !== 'opening_stock');
+
 /** Which of a batch's fields its fill form asks for: the ones it has no value for. */
 export function batchAsks(b: Batch) {
 	return {
+		batch_number: b.batch_number === null,
 		expiry: b.expiry_month === null,
 		manufacture_date: b.manufacture_date === null,
 		manufacturer_name: !b.manufacturer_name,
@@ -465,6 +473,7 @@ export function batchAsks(b: Batch) {
 export function fillBatchBody(v: FillBatchForm): FillBatchBody {
 	const expiry = v.expiry_month ? parseExpiryMonth(v.expiry_month) : undefined;
 	return {
+		...(v.batch_number && { batch_number: v.batch_number }),
 		...(expiry && { expiry }),
 		...(v.manufacture_date && { manufacture_date: businessInstant(v.manufacture_date, '00:00') }),
 		...(v.manufacturer_name && { manufacturer_name: v.manufacturer_name }),

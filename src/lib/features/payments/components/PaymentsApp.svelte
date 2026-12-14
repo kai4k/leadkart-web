@@ -78,7 +78,11 @@
 	const title = $derived(PAYMENT_VIEWS.find((v) => v.view === view)?.label ?? 'Payments');
 
 	const filters = createUrlFilters<DueUrlFilters>(
-		{ status: { type: 'string', label: 'Status' }, bucket: { type: 'string', label: 'Days late' } },
+		{
+			status: { type: 'string', label: 'Status' },
+			bucket: { type: 'string', label: 'Days late' },
+			missing: { type: 'string', label: 'Missing' }
+		},
 		{ accept: filterAccept(DUE_FILTER_FIELDS) }
 	);
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));

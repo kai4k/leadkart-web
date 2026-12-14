@@ -6,6 +6,7 @@
 	 */
 	import { DatePicker, FormSheet, NumberInput, TextField } from '#lib/components/form/index.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
+	import OpeningStockPending from './OpeningStockPending.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { fillBatchMutation } from '../queries';
 	import { fillBatchFormSchema, type Batch } from '../schemas';
@@ -32,6 +33,7 @@
 	submitLabel="Save"
 	schema={fillBatchFormSchema}
 	initial={() => ({
+		batch_number: '',
 		expiry_month: '',
 		manufacture_date: '',
 		manufacturer_name: '',
@@ -48,6 +50,17 @@
 >
 	{#snippet fields(form)}
 		<MissingFieldsTray kind="batch" gaps={batch.missing_fields} />
+		<OpeningStockPending value={batch.opening_stock_pending} />
+		{#if ask.batch_number}
+			<TextField
+				label="Batch number (as printed)"
+				name="batch_number"
+				bind:value={form.values.batch_number}
+				error={form.errors.batch_number}
+				hint="Until it has one, the batch is never sold or invoiced."
+				maxlength={100}
+			/>
+		{/if}
 		{#if ask.expiry}
 			<TextField
 				label="Expiry (as printed)"

@@ -6,6 +6,7 @@
  * "due soon" is amber.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
@@ -51,8 +52,10 @@ const customerSearch = (raw: string): string | undefined =>
 
 const AGEING_BUCKETS = ['not_due', '1-30', '31-60', '61-90', '90+'] as const;
 
+const OPENING_GAPS = Object.keys(OPENING_WORDS) as Array<keyof typeof OPENING_WORDS>;
+
 export const receivableListParams = (
-	filters: { status?: string; bucket?: string },
+	filters: { status?: string; bucket?: string; missing?: string },
 	customerLeadId: string | undefined,
 	search: string
 ): ListReceivablesParams => ({
@@ -60,6 +63,7 @@ export const receivableListParams = (
 		(s) => s === filters.status
 	),
 	bucket: AGEING_BUCKETS.find((b) => b === filters.bucket),
+	missing: OPENING_GAPS.find((g) => g === filters.missing),
 	customer_lead_id: customerLeadId,
 	customer: customerSearch(search)
 });

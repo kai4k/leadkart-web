@@ -11,7 +11,10 @@
 		TextareaField,
 		TextField
 	} from '#lib/components/form/index.ts';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
+	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import OpeningStockPending from './OpeningStockPending.svelte';
 	import { logMovementMutation } from '../queries';
 	import { logMovementFormSchema, type Batch } from '../schemas';
 	import { batchName, logMovementBody, movementOptions } from '../view-models';
@@ -49,12 +52,20 @@
 			body: logMovementBody(values)
 		});
 	}}
+	says={saidByNote}
 	formId="move-stock-form"
 	validateOn="blur"
 	errorLines={{ 404: 'This batch is no longer available to you.' }}
 >
 	{#snippet fields(form)}
 		{@const chosen = options.find((o) => o.value === form.values.type)}
+		<OpeningStockPending value={batch.opening_stock_pending} />
+		<!-- stock out of a batch without its number is refused (422 missing_field): the note names what to fill -->
+		<MissingFieldNote
+			error={log.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<Select
 			label="What happened"
 			name="type"

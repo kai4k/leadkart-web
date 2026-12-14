@@ -42,7 +42,12 @@ describe('Go field codes', () => {
 		['invalid_slug', en.form.errors.slugLength],
 		['too_small', en.form.tooSmall],
 		['too_large', en.form.tooLarge],
-		['invalid_characters', 'Remove line breaks, tabs and invisible characters.']
+		['invalid_characters', 'Remove line breaks, tabs and invisible characters.'],
+		// a fill-only field another write filled first, and the numbers a party or a medicine already uses (lanes OA, LN)
+		['field_already_set', 'This is already filled in. Reload to see it.'],
+		['bill_number_taken', 'Their bill of the same date already has this number.'],
+		['not_a_bill', 'Only a bill takes a number.'],
+		['already_exists', 'Another batch of this medicine already has this number.']
 	])('%s', (code, sentence) => {
 		expect(text(code)).toBe(sentence);
 	});

@@ -19,6 +19,7 @@ import type {
 	ChallanReceiptBody,
 	Created,
 	CreditNoteBody,
+	FillOpeningBillNumberBody,
 	Itc04Table,
 	LedgerEntry,
 	MaterialBody,
@@ -44,7 +45,15 @@ import {
 
 /** The documents of the app, each with its own detail cache. */
 export type DocKind =
-	'supplier' | 'material' | 'order' | 'receipt' | 'bill' | 'payment' | 'debitNote' | 'challan';
+	| 'supplier'
+	| 'material'
+	| 'order'
+	| 'receipt'
+	| 'bill'
+	| 'payment'
+	| 'debitNote'
+	| 'challan'
+	| 'openingPayable';
 
 export const purchaseKeys = {
 	all: queryRoots.purchase,
@@ -72,7 +81,8 @@ const CARRIED_BY: Readonly<Record<DocKind, readonly DocKind[]>> = {
 	bill: ['receipt', 'supplier'],
 	payment: ['bill', 'supplier'],
 	debitNote: ['bill', 'supplier'],
-	challan: ['material']
+	challan: ['material'],
+	openingPayable: []
 };
 
 /**
@@ -109,7 +119,9 @@ const LISTS_MOVED: Readonly<Record<DocKind, readonly string[]>> = {
 		'of-supplier-payables',
 		'materials'
 	],
-	challan: ['challans', 'materials']
+	challan: ['challans', 'materials'],
+	// an opening bill's number shows on the payables and the supplier's statement
+	openingPayable: ['payables', 'of-supplier-payables']
 };
 
 /** The option lists (the pickers) a write of this kind changes. */
@@ -121,7 +133,8 @@ const OPTIONS_MOVED: Readonly<Record<DocKind, ReadonlyArray<'suppliers' | 'mater
 	bill: [],
 	payment: [],
 	debitNote: [],
-	challan: ['materials']
+	challan: ['materials'],
+	openingPayable: []
 };
 
 /**
@@ -246,6 +259,8 @@ export const billQuery = detail('bill', api.getBill);
 export const paymentQuery = detail('payment', api.getPayment);
 export const debitNoteQuery = settling('debitNote', api.getDebitNote);
 export const challanQuery = detail('challan', api.getChallan);
+/** A payables row of the old books (`kind: opening_bill`): its own resource, never a bill. */
+export const openingPayableQuery = detail('openingPayable', api.getOpeningPayable);
 
 /** The most pages a form follows for one supplier (50 a page by default): a supplier with more is a warning sign, not a form. */
 const SUPPLIER_PAGES_MAX = 20;
@@ -516,6 +531,16 @@ export const recordCreditNoteMutation = () =>
 		({ id, body }: { id: string; body: CreditNoteBody }) => api.recordCreditNote(id, body),
 		'Credit note recorded'
 	);
+/** An opening bill's number, added once; "Complete your data", which counts it, is re-read too. */
+export const fillOpeningPayableBillNumberMutation = () =>
+	createResourceMutation({
+		fn: ({ id, body }: { id: string; body: FillOpeningBillNumberBody }) =>
+			api.fillOpeningPayableBillNumber(id, body),
+		writes: (v, doc) => [[purchaseKeys.detail('openingPayable', v.id), doc]],
+		invalidate: () => [...touches('openingPayable'), queryRoots.completeness],
+		successToast: 'Bill number added',
+		inlineErrors: true
+	});
 export const sendChallanMutation = () => creating('challan', api.sendChallan, named('Challan'));
 export const receiveChallanMutation = () =>
 	changing(

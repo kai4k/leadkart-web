@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 import {
+	type FillOpeningBillNumberRequest,
+	OpeningPayableDto,
 	PurchaseAgeing,
 	PurchaseBalances,
 	PurchaseBill,
@@ -87,6 +89,15 @@ export const paymentPageSchema = PurchasePaymentPage;
 export type PaymentRow = z.output<typeof PurchasePaymentPage>['items'][number];
 export const payablePageSchema = PurchasePayablePage;
 export type PayableRow = z.output<typeof PurchasePayablePage>['items'][number];
+/**
+ * What the company owed a supplier at the cut-over, imported from the old books (lane OA): one bill, the ledger
+ * difference, or an on-account payment (money the supplier holds, a credit). Its own resource, never a bill; a bill
+ * landed without its number names `bill_number` in `missing_fields`.
+ */
+export const openingPayableSchema = OpeningPayableDto;
+export type OpeningPayable = z.output<typeof OpeningPayableDto>;
+/** An opening bill's number, added once (fill-only). */
+export type FillOpeningBillNumberBody = z.input<typeof FillOpeningBillNumberRequest>;
 export const ageingSchema = PurchaseAgeing;
 export type Ageing = z.output<typeof PurchaseAgeing>;
 

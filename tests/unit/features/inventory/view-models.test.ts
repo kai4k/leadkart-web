@@ -21,6 +21,7 @@ import {
 	productFacts,
 	productMeta,
 	batchAsks,
+	batchFillable,
 	batchName,
 	fillBatchBody
 } from '#lib/features/inventory/view-models.ts';
@@ -584,6 +585,9 @@ describe('a medicine an import left incomplete (workbook importer)', () => {
 		// a value Go would refuse (400 invalid_missing_filter) is read as absent
 		expect(productFilterAccept.missing('batch.colour')).toBe(false);
 		expect(productFilterAccept.missing('pack_size')).toBe(true);
+		// lane LN: a batch without its number, or with an opening stock still to count in
+		expect(productFilterAccept.missing('batch.batch_number')).toBe(true);
+		expect(productFilterAccept.missing('batch.opening_stock')).toBe(true);
 	});
 });
 
@@ -623,5 +627,20 @@ describe('batchName', () => {
 		expect(batchName({ batch_number: null, source_key: 'B7' })).toBe('B7');
 		expect(batchName({ batch_number: null, source_key: null })).toBe('without a number');
 		expect(batchName({ batch_number: null })).toBe('without a number');
+	});
+});
+
+describe('batchFillable', () => {
+	it('a batch whose only gap is its opening stock is counted in with a stock change, never filled', () => {
+		expect(batchFillable({ missing_fields: [{ field: 'opening_stock', blocks: [] }] })).toBe(false);
+		expect(
+			batchFillable({
+				missing_fields: [
+					{ field: 'opening_stock', blocks: [] },
+					{ field: 'batch_number', blocks: ['selling'] }
+				]
+			})
+		).toBe(true);
+		expect(batchFillable({ missing_fields: [] })).toBe(false);
 	});
 });

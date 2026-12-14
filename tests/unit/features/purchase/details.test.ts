@@ -37,6 +37,7 @@ import DebitNoteDetail from '#lib/features/purchase/components/DebitNoteDetail.s
 import JobWorkOverview from '#lib/features/purchase/components/JobWorkOverview.svelte';
 import MaterialDetail from '#lib/features/purchase/components/MaterialDetail.svelte';
 import OrderDetail from '#lib/features/purchase/components/OrderDetail.svelte';
+import OpeningPayableDetail from '#lib/features/purchase/components/OpeningPayableDetail.svelte';
 import PayablesOverview from '#lib/features/purchase/components/PayablesOverview.svelte';
 import OrderPrint from '#lib/features/purchase/components/OrderPrint.svelte';
 import PaymentDetail from '#lib/features/purchase/components/PaymentDetail.svelte';
@@ -49,6 +50,7 @@ import {
 	fakeChallan,
 	fakeDebitNote,
 	fakeGoodsReceipt,
+	fakeOpeningPayable,
 	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
@@ -291,6 +293,75 @@ describe('supplier bill', () => {
 		const links = [...root.querySelectorAll<HTMLAnchorElement>('a[href*="/purchase/receipts/"]')];
 		expect(links.map((a) => a.getAttribute('href')?.split('/').pop())).toEqual([A, B]);
 		expect(root.querySelector('[data-testid="bill-lines-table"]')?.textContent).toContain('Tablet');
+	});
+});
+
+// lane OA (BFF 5aa, 5ab): a payables row of the old books opens its own record, never a bill
+describe('what the company owed a supplier before LeadKart (an opening payable)', () => {
+	const opening = (over: Record<string, unknown> = {}) =>
+		fakeOpeningPayable({
+			id: ID,
+			supplier_name: 'Alpha Labs',
+			kind: 'bill',
+			number: 'OB-3',
+			bill_date: '2026-09-01',
+			due_on: '2026-10-01',
+			bill_amount_paise: 90_000,
+			open_paise: 90_000,
+			paid_paise: 20_000,
+			outstanding_paise: 70_000,
+			missing_fields: [],
+			...over
+		} as never);
+
+	it('shows the bill from the old books and what is still owed', () => {
+		world.data.openingPayable = opening();
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.textContent).toContain('Alpha Labs');
+		expect(root.textContent).toContain('OB-3');
+		expect(root.textContent).toContain('₹700.00');
+	});
+
+	it('an on-account payment reads as one, a credit with nothing due', () => {
+		world.data.openingPayable = opening({
+			kind: 'on_account',
+			bill_amount_paise: null,
+			open_paise: -5_000,
+			outstanding_paise: -5_000
+		});
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.textContent).toContain('On-account payment');
+		expect(root.textContent).toContain('On account');
+		expect(root.textContent).not.toContain('Due');
+	});
+
+	it('a bill without its number names the gap and takes one, once, from whoever imports Open bills', () => {
+		world.data.openingPayable = opening({
+			missing_fields: [{ field: 'bill_number', blocks: [] }]
+		});
+		hold(P.purchaseSuppliersImport);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+			'bill number'
+		);
+		button(root, 'Add bill number')!.click();
+		flushSync();
+		fill(document, 'bill_number', 'INV-77');
+		document.querySelector<HTMLFormElement>('#bill-number-form')?.requestSubmit();
+		return until(() =>
+			expect(sentTo('fillOpeningPayableBillNumber')).toEqual([
+				{ id: ID, body: { bill_number: 'INV-77' } }
+			])
+		);
+	});
+
+	it('offers no number to a caller who does not import Open bills', () => {
+		world.data.openingPayable = opening({
+			missing_fields: [{ field: 'bill_number', blocks: [] }]
+		});
+		hold(P.purchasePaymentsRead);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(button(root, 'Add bill number')).toBeUndefined();
 	});
 });
 

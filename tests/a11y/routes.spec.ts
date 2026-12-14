@@ -43,6 +43,7 @@ import {
 	fakeInvoice,
 	fakeLead,
 	fakeOpeningReceivable,
+	fakeOpeningPayable,
 	fakeOrder,
 	fakeOrderLine,
 	fakePerson,
@@ -1840,6 +1841,43 @@ function defineRoutes() {
 			]);
 			await page.goto(`/purchase/bills/${BILL.id}`);
 			await expect(page.getByTestId('purchase-bill-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// lane OA: a payables row of the old books, a bill landed without its number, open beside the list
+		test('purchase payables — an opening bill open beside the list (/purchase/payables/opening/{id})', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				...BUYER,
+				permissions: [...BUYER.permissions!, 'purchase.suppliers.import']
+			});
+			const OPENING = fakeOpeningPayable(
+				{
+					id: RECORD(62),
+					kind: 'bill',
+					outstanding_paise: 50_000,
+					missing_fields: [{ field: 'bill_number', blocks: [] }]
+				},
+				{ seed: 'a11y-purchase-opening' }
+			);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/purchase/payables',
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/purchase/opening-payables/${OPENING.id}`,
+					status: 200,
+					body: OPENING
+				}
+			]);
+			await page.goto(`/purchase/payables/opening/${OPENING.id}`);
+			await expect(page.getByTestId('opening-payable-detail')).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

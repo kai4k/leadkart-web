@@ -98,4 +98,47 @@ describe('the batch fill sheet', () => {
 		// the maker's name was left blank: it stays missing, never sent as empty
 		expect(sent[0]).toEqual({ productId: 'p-1', batchId: b.id, body: { mrp_paise: 4250 } });
 	});
+
+	// lane LN (BFF 5ac): a batch landed without a number is named by its source key until the number is filled in
+	it('a batch without a number asks for it, named by its row until then; the number is sent', async () => {
+		const b = batchSchema.parse(
+			batch({
+				batch_number: null,
+				source_key: 'B7',
+				missing_fields: [{ field: 'batch_number', blocks: ['selling', 'invoicing'] }]
+			})
+		);
+		component = mount(FillBatchSheet, {
+			target,
+			props: { open: true, onOpenChange: () => {}, productId: 'p-1', batch: b }
+		});
+		flushSync();
+		expect(document.body.textContent).toContain('Fill in batch B7');
+		const number = input('batch_number') as HTMLInputElement;
+		expect(number).not.toBeNull();
+		number.value = ' PCM2299 ';
+		number.dispatchEvent(new Event('input', { bubbles: true }));
+		number.dispatchEvent(new FocusEvent('blur'));
+		flushSync();
+		document.querySelector<HTMLFormElement>('#batch-fill-form')!.requestSubmit();
+		await until(() => expect(sent).toHaveLength(1));
+		expect(sent[0]).toEqual({ productId: 'p-1', batchId: b.id, body: { batch_number: 'PCM2299' } });
+	});
+
+	it('an opening stock that was no whole count is counted in with a stock change, quoting the file', () => {
+		const b = batchSchema.parse(
+			batch({
+				opening_stock_pending: '2.5',
+				missing_fields: [{ field: 'opening_stock', blocks: [] }]
+			})
+		);
+		component = mount(FillBatchSheet, {
+			target,
+			props: { open: true, onOpenChange: () => {}, productId: 'p-1', batch: b }
+		});
+		flushSync();
+		expect(document.querySelector('[data-testid="opening-stock-pending"]')?.textContent).toContain(
+			'The file said 2.5'
+		);
+	});
 });
