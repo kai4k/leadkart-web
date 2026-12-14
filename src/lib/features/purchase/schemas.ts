@@ -214,15 +214,17 @@ const pan = z
 	.toUpperCase()
 	.refine((v) => !v || v.length === 10, 'purchase.errors.pan');
 
-export const supplierFormSchema = z.object({
+const stateCode = z
+	.string()
+	.trim()
+	.regex(/^\d{2}$/, 'purchase.errors.stateCode');
+
+const supplierFormSchema = z.object({
 	name: requiredText(200),
 	kind: z.enum(['manufacturer', 'supplier', 'packing', 'other']),
 	gstin,
 	pan,
-	state_code: z
-		.string()
-		.trim()
-		.regex(/^\d{2}$/, 'purchase.errors.stateCode'),
+	state_code: stateCode,
 	address: z.string().trim().max(500),
 	phone: z.string().trim().max(30),
 	email: z.string().trim().max(200),
@@ -233,6 +235,16 @@ export const supplierFormSchema = z.object({
 	mfg_licence: z.string().trim().max(100)
 });
 export type SupplierForm = z.output<typeof supplierFormSchema>;
+
+/**
+ * The supplier form for a new supplier or a change to one. A supplier an import left without a state (`state_code` '',
+ * BFF 5ac) keeps it open while other details are saved: Go's PATCH never forces it. A state chosen is still checked;
+ * a new supplier, and one that has a state, need one.
+ */
+export const supplierFormSchemaFor = (supplier: { state_code: string } | undefined) =>
+	supplier?.state_code === ''
+		? supplierFormSchema.extend({ state_code: z.union([z.literal(''), stateCode]) })
+		: supplierFormSchema;
 
 export const materialFormSchema = z.object({
 	name: requiredText(200),

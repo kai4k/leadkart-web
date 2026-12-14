@@ -25,7 +25,7 @@ import {
 	debitNoteFormSchema,
 	paymentFormSchema,
 	receiptFormSchema,
-	supplierFormSchema
+	supplierFormSchemaFor
 } from '#lib/features/purchase/schemas.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import {
@@ -578,9 +578,14 @@ const returnNote = (
 describe('form schemas', () => {
 	it('a supplier needs a name and a two-digit state code; a GSTIN is 15 characters when given', () => {
 		const ok = supplierFormInitial();
-		const bad = supplierFormSchema.safeParse({ ...ok, name: '', state_code: '7', gstin: '27AAA' });
+		const bad = supplierFormSchemaFor(undefined).safeParse({
+			...ok,
+			name: '',
+			state_code: '7',
+			gstin: '27AAA'
+		});
 		expect(bad.success).toBe(false);
-		const good = supplierFormSchema.safeParse({
+		const good = supplierFormSchemaFor(undefined).safeParse({
 			...ok,
 			name: 'Sun Pharma',
 			state_code: '27',

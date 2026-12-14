@@ -918,7 +918,9 @@ export const paymentFormInitial = (supplierId = ''): PaymentForm => ({
 
 const blank = (v: string | undefined): string | undefined => (v && v.trim() !== '' ? v : undefined);
 
-export const toSupplierBody = (f: SupplierForm): SupplierBody => ({ ...f });
+/** The supplier's body; a state still open (an imported supplier's gap) is left out, so the PATCH leaves it as it is. */
+export const toSupplierBody = ({ state_code, ...rest }: SupplierForm): SupplierBody =>
+	state_code ? { ...rest, state_code } : rest;
 
 export const toMaterialBody = (f: MaterialForm): MaterialBody => ({
 	name: f.name,
