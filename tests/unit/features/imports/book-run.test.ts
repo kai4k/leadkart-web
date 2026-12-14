@@ -280,6 +280,26 @@ describe('createBookRun', () => {
 		expect(run.sheets[0]!.counts.created).toBe(500);
 	});
 
+	// review N-1 (the M-2 bound): a value goes back with the key of the earlier row that took it, so the chunk sent again
+	// is cut by that key's length, never by its own rows' short keys
+	it('a chunk sent again is cut by the longest key an earlier chunk took a value with', async () => {
+		const long = `S1${'x'.repeat(12_000)}`;
+		const rows = keys(600, 'S').map((row, i) => (i === 0 ? { ...row, source_key: long } : row));
+		const takes: Record<string, string[]> = { [long]: ['G-1'] };
+		for (let i = 501; i <= 600; i++) takes[`S${i}`] = [`V${i}`];
+		takes.S550 = ['V550', 'G-1'];
+		const { land, calls } = goLanding({ takes });
+		const run = createBookRun([sheetOf('suppliers', rows)], 'company.xlsx', land);
+		await run.start();
+		const dry = calls.filter((c) => c.body.dry_run);
+		// the second chunk's 101 values, each costed with the 12 kB key, are past the body limit: it goes again cut
+		const again = dry.find((c) => c.body.assume_taken);
+		expect(again?.body.assume_taken).toEqual({ 'G-1': long });
+		expect(again!.body.rows.length).toBeLessThan(100);
+		// the rest start the next chunk: every row is dry-run once its chunk stands
+		expect(run.sheets[0]!.counts).toMatchObject({ created: 599, toFix: 1 });
+	});
+
 	it('a sheet that fails stops the sheets that depend on it, and says why; the others go on', async () => {
 		const { land, calls } = goLanding({
 			fail: (c) => (c.key === 'suppliers' ? new ConflictError() : undefined)

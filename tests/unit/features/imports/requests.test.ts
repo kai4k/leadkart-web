@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	assumedKeys,
+	dryRunAgain,
 	planRequests,
 	requestBody,
 	verdictsOf
@@ -167,5 +168,33 @@ describe('requests of a per-row kind', () => {
 			});
 			expect(new TextEncoder().encode(JSON.stringify(body)).length).toBeLessThan(960_000);
 		}
+	});
+});
+
+// review N-1 (the M-2 bound): a value goes back with the key of the ready row that claimed it, so what a chunk could
+// carry back is costed with the longest such key, never the chunk's own short keys
+describe('dryRunAgain', () => {
+	it('cuts the chunk by the longest key a claim may name', () => {
+		const long = 'K'.repeat(600_000);
+		const rows = keyed(
+			[
+				[long, 'A'],
+				['b', 'B'],
+				['c', 'C']
+			],
+			(i) =>
+				i === 0
+					? { state: 'ready', warnings: [], takes: { key: long, values: ['V0'] } }
+					: { state: 'unchecked' }
+		);
+		const chunk = rows.slice(1);
+		const results = [
+			{ index: 0, state: 'created' as const, takes: { key: 'b', values: ['V0'] } },
+			{ index: 1, state: 'created' as const, takes: { key: 'c', values: ['V1'] } }
+		];
+		const size = (n: number, taken: Record<string, string>) =>
+			n * 10 + JSON.stringify(taken).length;
+		// two values with the claimer's 600 kB key are past the body limit: one row goes again, the other starts the next
+		expect(dryRunAgain(rows, chunk, results, size)).toEqual({ rows: 1, taken: { V0: long } });
 	});
 });
