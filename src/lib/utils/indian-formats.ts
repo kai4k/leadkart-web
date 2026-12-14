@@ -48,8 +48,9 @@ export const tidyPincode = (text: string): string => text.replace(/\s+/g, '');
 export const tidyText = (text: string): string => text.trim();
 
 /**
- * A phone number for E.164. Spaces, hyphens, dots and brackets are dropped; a 10-digit Indian number, `0` + 10 digits
- * and `91` + 10 digits become `+91...`; anything starting with `+` is kept. What cannot be tidied into something Go
+ * A phone number for E.164. Spaces, hyphens, dots and brackets are dropped; a 10-digit Indian number, `0` + 10 digits,
+ * `91` + 10 digits and `0091` + 10 digits (the international prefix, as Go's `ParseIndianMobile` reads it)
+ * become `+91...`; anything starting with `+` is kept. What cannot be tidied into something Go
  * accepts is returned exactly as typed (and checked, and shown as an error): it is never turned into another number.
  */
 export function tidyPhone(text: string): string {
@@ -62,6 +63,7 @@ export function tidyPhone(text: string): string {
 	if (/^[0-9]{10}$/.test(compact)) national = compact;
 	else if (/^0[0-9]{10}$/.test(compact)) national = compact.slice(1);
 	else if (/^91[0-9]{10}$/.test(compact)) national = compact.slice(2);
+	else if (/^0091[0-9]{10}$/.test(compact)) national = compact.slice(4);
 	if (national === null) return typed;
 	const candidate = `+91${national}`;
 	return E164_PATTERN.test(candidate) ? candidate : typed;

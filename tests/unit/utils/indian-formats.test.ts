@@ -243,3 +243,37 @@ describe("INDIAN_MOBILE (Go's ParseIndianMobile, as stored)", () => {
 		expect(INDIAN_MOBILE.test('+9198765432100')).toBe(false);
 	});
 });
+
+// review M-5: Go's own vectors (internal/common/phone TestParseIndianMobile): a mobile written as people write it is
+// tidied to the +91 form Go stores, and what Go refuses never reads as a mobile (an import's mobile key, a member form)
+describe("tidyPhone then INDIAN_MOBILE reads a mobile as Go's ParseIndianMobile does", () => {
+	it.each([
+		['9829012345', '+919829012345'],
+		['98290 12345', '+919829012345'],
+		['+91 98290-12345', '+919829012345'],
+		['+919829012345', '+919829012345'],
+		['919829012345', '+919829012345'],
+		['09829012345', '+919829012345'],
+		['0091 98290 12345', '+919829012345'],
+		['00919829012345', '+919829012345'],
+		['(98290) 12345', '+919829012345'],
+		[' 6000000000 ', '+916000000000'],
+		['98290.12345', '+919829012345'],
+		['+91-98290-12345 ', '+919829012345'],
+		['+91 (98290) 12345', '+919829012345']
+	])('%j -> %j', (raw, mobile) => {
+		expect(tidyPhone(raw)).toBe(mobile);
+		expect(INDIAN_MOBILE.test(tidyPhone(raw))).toBe(true);
+	});
+	it.each([
+		'',
+		'  ',
+		'12345',
+		'5829012345',
+		'0141 2345678',
+		'98290123456',
+		'9829O12345',
+		'+1 415 555 1234',
+		'98290 12345 / 98290 54321'
+	])('%j is no mobile', (raw) => expect(INDIAN_MOBILE.test(tidyPhone(raw))).toBe(false));
+});
