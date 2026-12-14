@@ -91,20 +91,6 @@ const approval = (t: Target, n: NotificationDto): string => {
 };
 
 /**
- * A supplier opening bill's due alert (Go a42e9998) opens the bill: its target (`purchase_payables`) names no record,
- * so Go's `deep_link` (`/purchase/payables/opening/{id}`, this app's route) is read for the id only, that exact
- * shape, the path rebuilt from it. Anything else opens the payables list.
- * TODO(go-contract): the opening payable's id on the target itself; then `deep_link` is no longer read.
- */
-const OPENING_PAYABLE_LINK = /^\/purchase\/payables\/opening\/([0-9a-f-]{36})$/;
-const openingPayable = (n: NotificationDto): string => {
-	const [, id] = OPENING_PAYABLE_LINK.exec(n.deep_link ?? '') ?? [];
-	return id && isUuid(id)
-		? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id })
-		: resolve('/(app)/purchase/payables/[[id=uuid]]', {});
-};
-
-/**
  * Where each kind of target opens, the one table. A batch is listed by the expiring view (a batch already expired on
  * hand is not: the expiring view holds sellable batches only, so that notice opens the whole catalogue, where its
  * stock shows); a product opens in the low-stock view. Tasks have no page in this build.
@@ -147,8 +133,14 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		product: (t) => stockView('low', recordId(t)),
 		purchase_order: (t) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: recordId(t) }),
 		purchase_bill: (t) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: recordId(t) }),
-		// an opening payable falling due: its own record beside the payables list (the id from the deep link)
-		purchase_payables: (_t, n) => openingPayable(n),
+		// an opening payable falling due (what the company owed a supplier at the cut-over): its own record beside the
+		// payables list
+		opening_payable: (t) => {
+			const id = recordId(t);
+			return id
+				? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id })
+				: resolve('/(app)/purchase/payables/[[id=uuid]]', {});
+		},
 		team: () => resolve('/(app)/settings/users'),
 		// a member who signed in to another company (owner decision 4): the Team list; the member opens as page state
 		team_member: () => resolve('/(app)/settings/users'),

@@ -43317,8 +43317,8 @@ export interface components {
 			 *     the one member id sent, which the web opens as page state in Team and never writes into a URL.
 			 *     `opening_receivable` (the due-soon and overdue alerts of an opening receivable, what a customer owed at
 			 *     the cut-over; categories `invoice_due_soon` / `invoice_overdue`, preflight M4) carries its id: open it
-			 *     with GET /orders/opening-receivables/{openingReceivableId}. `purchase_payables` (the due alert of an
-			 *     opening payable, category `purchase_bill_due`) is the payables page, no id.
+			 *     with GET /orders/opening-receivables/{openingReceivableId}. `opening_payable` (the due alert of an
+			 *     opening payable, category `purchase_bill_due`, preflight M4) carries its id: open it with GET /purchase/opening-payables/{openingPayableId}.
 			 *     Absent for a notice with no page (a manual one, or a source this list does not know yet).
 			 */
 			target?: {
@@ -43346,7 +43346,7 @@ export interface components {
 					| 'staff_email_change_request'
 					| 'team_member'
 					| 'opening_receivable'
-					| 'purchase_payables';
+					| 'opening_payable';
 				/** Format: uuid */
 				id?: string;
 			};

@@ -78,17 +78,19 @@ describe('the category table', () => {
 		// what a customer owed at the cut-over opens its own record (an opening receivable, not an invoice)
 		expect(open('invoice_overdue', 'opening_receivable', ID)).toBe(`/payments/due/opening/${ID}`);
 		expect(open('invoice_overdue', 'opening_receivable')).toBe('/payments/due');
-		// a supplier opening bill's due alert (Go a42e9998): the target has no id, the deep link opens the bill; any
-		// other link opens the payables list, never a path built from it
-		const payable = (deep_link?: string) =>
-			open('purchase_bill_due', 'purchase_payables', undefined, { deep_link });
-		expect(payable(`/purchase/payables/opening/${ID}`)).toBe(`/purchase/payables/opening/${ID}`);
-		expect(payable()).toBe('/purchase/payables');
-		expect(payable('/purchase/payables')).toBe('/purchase/payables');
-		expect(payable('/purchase/payables/opening/../../x')).toBe('/purchase/payables');
-		expect(payable(`https://evil.example/purchase/payables/opening/${ID}`)).toBe(
-			'/purchase/payables'
+		// what the company owed a supplier at the cut-over opens its own record beside the payables (Go 0decdc14); a
+		// target without one (or an id that is not a UUID) opens the payables list, never a path built from it
+		expect(open('purchase_bill_due', 'opening_payable', ID)).toBe(
+			`/purchase/payables/opening/${ID}`
 		);
+		expect(open('purchase_bill_due', 'opening_payable')).toBe('/purchase/payables');
+		expect(open('purchase_bill_due', 'opening_payable', '../../x')).toBe('/purchase/payables');
+		// the deep link is never followed: the target alone decides
+		expect(
+			open('purchase_bill_due', 'opening_payable', undefined, {
+				deep_link: `/purchase/payables/opening/${ID}`
+			})
+		).toBe('/purchase/payables');
 		// a target notice opens this month's targets
 		expect(open('target_set', 'targets')).toBe('/reports/targets/month');
 	});
