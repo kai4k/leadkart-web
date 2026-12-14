@@ -90,8 +90,8 @@ test('a receipt and a return settle on Go: Pending, then Received and Issued', a
 		if (!rate) throw new Error('the live company has no active GST rate');
 		productId = created(
 			await call('POST', '/api/v1/inventory/products', {
-				sku: liveName('sku'),
-				name: liveName('product'),
+				sku: liveName('purchase-sku'),
+				name: liveName('purchase-product'),
 				dosage_form: 'Tablet',
 				pack_size: '10 x 10',
 				hsn_code: '30049099',
@@ -125,7 +125,7 @@ test('a receipt and a return settle on Go: Pending, then Received and Issued', a
 							kind: 'product',
 							item_id: productId,
 							po_line_no: 1,
-							batch_number: liveName('batch'),
+							batch_number: liveName('purchase-batch'),
 							mfg_date: `${year - 3}-01-01`,
 							expiry_date: `${year}-12-31`,
 							mrp_paise: 15_000,
