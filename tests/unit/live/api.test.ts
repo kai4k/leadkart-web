@@ -1,5 +1,26 @@
 import { describe, expect, it, vi } from 'vitest';
-import { goApi, retryAfterOf } from '../../live/api.ts';
+import { goApi, retryAfterOf, scopeContextIn } from '../../live/api.ts';
+
+/**
+ * The context fingerprint a page holds, read from the layout data SvelteKit inlines in the server's HTML: the page's
+ * first screen is read on the server (first-screen.ts), so no browser request carries it to be read off.
+ */
+describe('scopeContextIn', () => {
+	const page = (data: string) =>
+		`<html><body><script>kit.start(app, element, { node_ids: [0, 2], data: [{type:"data",data:${data},uses:{}},null] });</script></body></html>`;
+
+	it("the (app) layout's scopeContext", () => {
+		expect(scopeContextIn(page('{user:{id:"u1"},scopeContext:"f9a1-b2"}'))).toBe('f9a1-b2');
+		expect(scopeContextIn(page('{"scopeContext":"none"}'))).toBe('none');
+	});
+
+	it('none, or two that differ, is a throw naming what the page lacked', () => {
+		expect(() => scopeContextIn(page('{user:{id:"u1"}}'))).toThrow(/scopeContext/);
+		expect(() => scopeContextIn(page('{scopeContext:"a"}') + page('{scopeContext:"b"}'))).toThrow(
+			/scopeContext/
+		);
+	});
+});
 
 /** The suite's one Retry-After reader: delta-seconds or an HTTP-date, capped; anything else is no wait. */
 describe('retryAfterOf', () => {
@@ -44,6 +65,22 @@ describe('goApi', () => {
 			authorization: 'Bearer tok',
 			'content-type': 'application/json'
 		});
+	});
+
+	it('an operator client sends its reason for entering a company on every call (ADR 0076 P3)', async () => {
+		const send = answer(200, '{}');
+		const api = goApi('http://go', 'tok', send as unknown as typeof fetch, 'Live suite setup');
+		await api('GET', '/api/v1/tenants/t1');
+		await api('PUT', '/api/v1/tenants/t1/statutory', {});
+		for (const call of send.mock.calls as unknown as [string, RequestInit][])
+			expect(call[1].headers).toMatchObject({ 'x-tenant-scope-reason': 'Live suite setup' });
+	});
+
+	it('no reason given: no reason header', async () => {
+		const send = answer(200, '{}');
+		await goApi('http://go', 'tok', send as unknown as typeof fetch)('GET', '/api/v1/x');
+		const init = (send.mock.calls[0] as unknown as [string, RequestInit])[1];
+		expect(init.headers).not.toHaveProperty('x-tenant-scope-reason');
 	});
 
 	it('anonymous (the sign-in): no authorization header; no body, no content type', async () => {

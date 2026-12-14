@@ -189,7 +189,7 @@ const sameSet = (a: readonly string[], b: readonly string[]) =>
 	a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
 /**
- * The id of the active platform role `role` names, with exactly its permissions at `STAFF_LEVEL`. Roles are never
+ * The id of the active platform role `role` names, with exactly its permissions at its level (`STAFF_LEVEL` unless it names one). Roles are never
  * deleted and a role anyone holds (active or not) is never deactivated, so the suite keeps ONE role per profile across
  * runs instead of leaving a role per run behind: created when missing, its level and its permission set put back when
  * they differ (after the leftover sweep, so nobody of a finished run holds it actively while it changes; a run still
@@ -212,15 +212,16 @@ export async function ensureStaffRole(
 		);
 	let id = typeof found?.id === 'string' ? found.id : undefined;
 	const held = Array.isArray(found?.permissions) ? (found.permissions as string[]) : [];
-	if (id !== undefined && found?.hierarchy_level !== STAFF_LEVEL) {
-		await answered(api, 'PATCH', `/api/v1/roles/${id}`, { hierarchy_level: STAFF_LEVEL }, opts);
+	const level = role.level ?? STAFF_LEVEL;
+	if (id !== undefined && found?.hierarchy_level !== level) {
+		await answered(api, 'PATCH', `/api/v1/roles/${id}`, { hierarchy_level: level }, opts);
 	}
 	if (id === undefined) {
 		const created = await answered(
 			api,
 			'POST',
 			'/api/v1/roles',
-			{ name: role.name, hierarchy_level: STAFF_LEVEL },
+			{ name: role.name, hierarchy_level: level },
 			opts
 		);
 		id = asRecord(created.body).id as string | undefined;

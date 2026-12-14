@@ -1,4 +1,4 @@
-import { goApi } from './api.ts';
+import { goApi, LIVE_SCOPE_REASON } from './api.ts';
 import { COMPANY, SECOND_COMPANY, ensureCompany, ensureSellingDetails } from './company.ts';
 import { runId } from './diagnostics.ts';
 import { enrolRoster, signInToGo, signOutOfGo, type Connect } from './enrolment.ts';
@@ -42,7 +42,7 @@ export default async function globalSetup(): Promise<void> {
 	const run = runId(); // fixes the run id in the environment the workers inherit
 	const { email, password } = liveCredentials(); // fails now, not in the first spec, when they are missing
 
-	const connect: Connect = (token) => goApi(apiUrl, token);
+	const connect: Connect = (token) => goApi(apiUrl, token, fetch, LIVE_SCOPE_REASON);
 	const admin = await signInToGo(connect, email, password);
 	if (admin.mustChangePassword)
 		throw new Error(

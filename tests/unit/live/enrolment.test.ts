@@ -233,8 +233,10 @@ describe('the global setup enrols one staff person per spec file', () => {
 			expect(m.roles).toHaveLength(1);
 			expect(role.name).toBe(STAFF_ROLES[profile].name);
 			expect([...role.permissions].sort()).toEqual([...STAFF_ROLES[profile].permissions].sort());
-			// Go's levels run 1 (most authority) to 99: the suite's people rank nobody in the platform company
-			expect(role.hierarchy_level).toBe(LEAST);
+			// Go's levels run 1 (most authority) to 99: the suite's people rank nobody in the platform company, except
+			// where an admin-tier permission needs the Administrator level (10)
+			const level: number | undefined = (STAFF_ROLES[profile] as StaffRole).level;
+			expect(role.hierarchy_level).toBe(level ?? LEAST);
 		}
 		// no session the setup opened for a person is left: changing the password ended it
 		const staffSessions = [...go.sessions.values()].filter((s) => s.email !== ADMIN.email);
@@ -403,6 +405,25 @@ describe('the roles are kept across runs, one per profile', () => {
 			{ method: 'PATCH', path: `/api/v1/roles/${role.id}`, body: { hierarchy_level: LEAST } }
 		]);
 		expect(role.hierarchy_level).toBe(LEAST);
+	});
+
+	// Go lets only the Owner and Administrator tier hold an admin-tier permission (company_settings.tax.manage):
+	// at the staff level the permission set is refused 403 admin_tier_required
+	it('a role holding an admin-tier permission is made at the Administrator level, and put back there', async () => {
+		const go = fakeGo();
+		await ensureStaffRole(go.admin(), STAFF_ROLES['gst-rates'], noSleep);
+		expect(go.writes[0]).toEqual({
+			method: 'POST',
+			path: '/api/v1/roles',
+			body: { name: STAFF_ROLES['gst-rates'].name, hierarchy_level: 10 }
+		});
+
+		const again = fakeGo();
+		const role = kept(again, STAFF_ROLES['gst-rates']);
+		await ensureStaffRole(again.admin(), STAFF_ROLES['gst-rates'], noSleep);
+		expect(again.writes).toEqual([
+			{ method: 'PATCH', path: `/api/v1/roles/${role.id}`, body: { hierarchy_level: 10 } }
+		]);
 	});
 
 	it('a role of that name flagged super-admin is refused, never adopted or changed', async () => {

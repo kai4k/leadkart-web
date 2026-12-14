@@ -1,5 +1,5 @@
 import type { FullConfig } from '@playwright/test';
-import { goApi } from './api.ts';
+import { goApi, LIVE_SCOPE_REASON } from './api.ts';
 import { cleanup } from './diagnostics.ts';
 import { retireRoster } from './enrolment.ts';
 import { liveCredentials, readRoster } from './people.ts';
@@ -20,6 +20,10 @@ export default async function globalTeardown(config: FullConfig): Promise<void> 
 	}
 	const apiUrl = process.env.LIVE_GO_API_URL ?? 'http://localhost:8080';
 	await cleanup("the run's LeadKart staff people (the next run's setup switches them off)", () =>
-		retireRoster((token) => goApi(apiUrl, token), liveCredentials(), readRoster())
+		retireRoster(
+			(token) => goApi(apiUrl, token, fetch, LIVE_SCOPE_REASON),
+			liveCredentials(),
+			readRoster()
+		)
 	);
 }

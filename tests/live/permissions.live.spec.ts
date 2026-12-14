@@ -117,7 +117,7 @@ test('an import is refused below the Administrator tier: 403 forbidden on the cu
 	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	// the member's own calls carry the page's context fingerprint (their Leads list is the first API call)
-	const api = liveApi(page, await scopeFingerprint(page, '/leads', '/api/v1/crm/leads'), {
+	const api = liveApi(page, await scopeFingerprint(page, '/leads'), {
 		'x-command-id': crypto.randomUUID()
 	});
 	const rows = [
