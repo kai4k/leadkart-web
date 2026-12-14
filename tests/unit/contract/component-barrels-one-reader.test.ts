@@ -90,7 +90,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		readers: ['src/lib/features/home/**', 'src/lib/features/completeness/**', DEV]
 	},
 	// what an import left out of a record (workbook importer): the record panes of Stock, Leads, Purchase and the
-	// company settings (Leads, Purchase and the settings fetch it lazily), and an opening bill without its number (Payments)
+	// company settings (Leads, Purchase and the settings fetch it lazily), and an opening bill without its number (Payments, through OpeningBillGaps)
 	'feedback:MissingFieldsTray': {
 		file: 'feedback/MissingFieldsTray.svelte',
 		readers: [

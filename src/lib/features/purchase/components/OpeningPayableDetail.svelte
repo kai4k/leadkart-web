@@ -6,12 +6,11 @@
 	 * its number names the gap, and whoever imports Open bills adds the number once (lane OA).
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
-	import BillNumberDialog from '#lib/components/form/BillNumberDialog.svelte';
-	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
+	import OpeningBillGaps from '#lib/components/feedback/OpeningBillGaps.svelte';
+	import { openingLine } from '#lib/components/feedback/opening-words.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
+	import { Badge, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { formatDate } from '#lib/utils/format.ts';
 	import { fillOpeningPayableBillNumberMutation, openingPayableQuery } from '../queries';
 	import { openingPayableFacts, openingPayableTone } from '../view-models';
 
@@ -20,7 +19,6 @@
 	const query = openingPayableQuery(() => id);
 	const fill = fillOpeningPayableBillNumberMutation();
 	const canFill = $derived(session.canAny(P.purchaseSuppliersImport));
-	let numbering = $state(false);
 </script>
 
 <QueryState
@@ -30,33 +28,23 @@
 >
 	{#snippet children(p)}
 		{@const tone = openingPayableTone(p)}
-		{@const numberless = p.missing_fields.some((g) => g.field === 'bill_number')}
 		<DetailPane testId="opening-payable-detail">
 			{#snippet title()}{p.supplier_name || 'Supplier'}{/snippet}
-			{#snippet meta()}<p>
-					{p.number} · from the old books, billed {formatDate(p.bill_date)}
-				</p>{/snippet}
+			{#snippet meta()}<p>{openingLine(p, 'paid')}</p>{/snippet}
 			{#snippet badge()}<Badge variant={tone.variant}>{tone.label}</Badge>{/snippet}
 
-			<MissingFieldsTray
+			<OpeningBillGaps
 				kind="opening_payable"
 				gaps={p.missing_fields}
-				children={canFill && numberless ? addNumber : undefined}
+				party={p.supplier_name || 'The supplier'}
+				fill={canFill
+					? {
+							send: (bill_number) => fill.mutateAsync({ id: p.id, body: { bill_number } }),
+							reset: () => fill.reset()
+						}
+					: undefined}
 			/>
 			<DescriptionList items={openingPayableFacts(p)} />
 		</DetailPane>
-
-		{#snippet addNumber()}
-			<Button variant="secondary" size="sm" onclick={() => (numbering = true)}>
-				Add bill number
-			</Button>
-		{/snippet}
-
-		<BillNumberDialog
-			open={numbering}
-			onOpenChange={(o) => (numbering = o)}
-			party={p.supplier_name || 'The supplier'}
-			onSubmit={(bill_number) => fill.mutateAsync({ id: p.id, body: { bill_number } })}
-		/>
 	{/snippet}
 </QueryState>

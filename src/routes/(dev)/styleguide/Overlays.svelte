@@ -10,7 +10,7 @@
 	import { z } from 'zod';
 	import { DatePicker, FormDialog, FormSheet, TextField } from '#lib/components/form/index.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
-	import BillNumberDialog from '#lib/components/form/BillNumberDialog.svelte';
+	import OpeningBillGaps from '#lib/components/feedback/OpeningBillGaps.svelte';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
 	let sheetOpen = $state(false);
@@ -18,7 +18,6 @@
 	let formSheetOpen = $state(false);
 	let formDialogOpen = $state(false);
 	let reasonOpen = $state(false);
-	let billNumberOpen = $state(false);
 	const demoSchema = z.object({ name: z.string().min(1, 'form.required') });
 	const rows = [
 		{ id: 'r1', name: 'Alpha Pharma', state: 'normal' },
@@ -139,17 +138,14 @@
 	/>
 
 	{@render row(
-		'Bill number',
-		'BillNumberDialog: the number of a bill from the old books, added once (a customer or a supplier).'
+		'Opening bill gaps',
+		'OpeningBillGaps: what an import left out of an opening bill, and its fill: BillNumberDialog adds the number of a bill from the old books, once (a customer or a supplier).'
 	)}
-	<div class="cluster">
-		<Button variant="secondary" onclick={() => (billNumberOpen = true)}>Add bill number</Button>
-	</div>
-	<BillNumberDialog
-		open={billNumberOpen}
-		onOpenChange={(o) => (billNumberOpen = o)}
+	<OpeningBillGaps
+		kind="opening_payable"
+		gaps={[{ field: 'bill_number', blocks: [] }]}
 		party="Alpha Pharma"
-		onSubmit={async () => {}}
+		fill={{ send: async () => {}, reset: () => {} }}
 	/>
 
 	{@render row('Toasts', 'One of each type; the default one is the pane material.')}
