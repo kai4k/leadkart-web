@@ -78,7 +78,7 @@ export interface Unrouted {
 export interface WorkbookSheet {
 	/** The sheet's name in a v1 workbook. */
 	sheet: string;
-	/** The column that names a row's record (Go's `NameColumn`). */
+	/** The column besides Source key that every row needs (Go's `NameColumn`); `''` for none (Open bills). */
 	nameColumn: string;
 	/** "Import {title}"; `noun` names one row's record. */
 	title: string;
@@ -533,7 +533,9 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 	},
 	open_bills: {
 		sheet: 'Open bills',
-		nameColumn: 'Bill number',
+		// none: a bill number is optional (a difference has none, an on-account entry's may not, a bill without one
+		// lands incomplete; Go's layout, lane OA)
+		nameColumn: '',
 		title: 'open bills',
 		noun: 'open bill',
 		// a customer's bill is a receivable (Orders), a supplier's a payable (Purchase); the row drops its party kind
@@ -658,7 +660,7 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 
 /**
  * The headers a sheet is not read without (Go's `Required`, `workbook-v1.md`): Source key, and the name column when
- * every row needs one (an opening bill's number is a Bill's only, so that sheet is read without it).
+ * every row needs one (Open bills has none: a bill number is optional).
  */
 export function sheetRequiredHeaders(sheet: WorkbookSheet): string[] {
 	const name = sheet.columns.find((c) => c.header === sheet.nameColumn);

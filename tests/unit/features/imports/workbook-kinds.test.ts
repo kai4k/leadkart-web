@@ -35,12 +35,12 @@ import {
 } from '#lib/features/imports/workbook/sheets.ts';
 
 const KINDS = Object.keys(WORKBOOK_SHEETS) as WorkbookSheetKey[];
-/** Go's CLI still names the Customers and Open bills sheets by their old kinds (the CLI lane renames them). */
+/** Go's CLI keys each sheet (`layout.go` `sheet(name, key, ...)`); the web's key of the Open bills sheet differs. */
 const GO_SHEET: Readonly<Record<string, WorkbookSheetKey>> = {
 	suppliers: 'suppliers',
 	products: 'products',
 	batches: 'batches',
-	customer_accounts: 'customers',
+	customers: 'customers',
 	opening_bills: 'open_bills'
 };
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
@@ -64,14 +64,20 @@ function goLayout(): GoSheet[] | null {
 		shell: false
 	});
 	if (r.status !== 0) throw new Error(`cannot read ${LAYOUT} at ${SOURCE.commit}: ${r.stderr}`);
+	// a member is a string, or a string constant of the file (`partyKindMember`)
+	const constants = Object.fromEntries(
+		[...r.stdout.matchAll(/^const (\w+) = "([^"]*)"/gm)].map((m) => [m[1]!, m[2]!])
+	);
+	const memberOf = (literal: string | undefined, name: string | undefined) =>
+		literal ?? constants[name ?? ''] ?? `<unknown constant ${name}>`;
 	const body = r.stdout.slice(r.stdout.indexOf('func V1()'));
 	const column =
-		/(text|money|whole|date|choice)\("([^"]+)", "([^"]+)"((?:, "[^"]+")*)\)|Column\{Name: "([^"]+)", Member: "([^"]+)", Type: (\w+)\}/g;
+		/(text|money|whole|date|choice)\("([^"]+)", (?:"([^"]+)"|(\w+))((?:, "[^"]+")*)\)|Column\{Name: "([^"]+)", Member: "([^"]+)", Type: (\w+)\}/g;
 	return body
 		.split(/\bsheet\(/)
 		.slice(1)
 		.map((block) => {
-			const [, sheet, kind, nameColumn] = /^"([^"]+)", "([^"]+)", "([^"]+)"/.exec(block)!;
+			const [, sheet, kind, nameColumn] = /^"([^"]+)", "([^"]+)", "([^"]*)"/.exec(block)!;
 			const required = [
 				'Source key',
 				...[...block.matchAll(/required\((?:text|money|whole|date|choice)\("([^"]+)"/g)].map(
@@ -85,11 +91,11 @@ function goLayout(): GoSheet[] | null {
 				if (m[1])
 					columns.push({
 						header: m[2]!,
-						member: m[3]!,
+						member: memberOf(m[3], m[4]),
 						type: m[1],
-						choices: [...(m[4] ?? '').matchAll(/"([^"]+)"/g)].map((c) => c[1]!)
+						choices: [...(m[5] ?? '').matchAll(/"([^"]+)"/g)].map((c) => c[1]!)
 					});
-				else columns.push({ header: m[5]!, member: m[6]!, type: m[7]!.toLowerCase(), choices: [] });
+				else columns.push({ header: m[6]!, member: m[7]!, type: m[8]!.toLowerCase(), choices: [] });
 			}
 			return { sheet, kind, nameColumn: nameColumn!, required, columns };
 		});
