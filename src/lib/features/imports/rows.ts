@@ -91,34 +91,54 @@ export function recheckIndices<Row>(
 	return [...indices].sort((a, b) => a - b);
 }
 
+/** Whether a row to fix repeats a unique value an earlier row took (Go's `clashes_with`, on any field). */
+const clashes = (errors: Record<string, string[]>): boolean =>
+	Object.values(errors).some((codes) => codes.includes('clashes_with'));
+
 /**
- * The later ready rows a recheck of `rechecked` left stale (review M-6): each takes a value a rechecked row before it
- * now takes (its new answer), so Go would answer it as a repeat of that row and Review would still say ready. Known
- * once `rechecked` were answered; a row rechecked itself, or left out, is not one.
+ * The later rows a recheck of `rechecked` left stale, known once `rechecked` were answered; a row rechecked itself,
+ * or left out, is not one:
+ *   - a ready row that takes a value a rechecked row before it now takes: Go would answer it a repeat (review M-6);
+ *   - a row to fix for `clashes_with` after a rechecked row that gave up a value it took (`before`, the values each
+ *     rechecked row took at its last answer): the clash may be gone (review O-1). One whose first answer named its
+ *     values is stale when they meet the freed ones; one Go answered a clash at once names none, so it is stale
+ *     whenever a row before it freed a value.
  */
-export function laterTakers<Row>(
+export function laterStale<Row>(
 	rows: readonly DraftRow<Row>[],
-	rechecked: readonly number[]
+	rechecked: readonly number[],
+	before: (index: number) => readonly string[]
 ): number[] {
-	// each value a rechecked row now takes, with the first such row
-	const first = new Map<string, number>();
+	// each value a rechecked row now takes, and each one it gave up, with the first such row
+	const taken = new Map<string, number>();
+	const freed = new Map<string, number>();
+	let firstFreeing = Infinity;
+	const keepFirst = (map: Map<string, number>, value: string, index: number) => {
+		if ((map.get(value) ?? Infinity) > index) map.set(value, index);
+	};
 	for (const index of rechecked) {
 		const verdict = rows[index]?.verdict;
-		if (verdict?.state !== 'ready') continue;
-		for (const value of verdict.takes?.values ?? [])
-			if ((first.get(value) ?? Infinity) > index) first.set(value, index);
+		const now = verdict?.state === 'ready' ? (verdict.takes?.values ?? []) : [];
+		for (const value of now) keepFirst(taken, value, index);
+		for (const value of before(index))
+			if (!now.includes(value)) {
+				keepFirst(freed, value, index);
+				firstFreeing = Math.min(firstFreeing, index);
+			}
 	}
-	if (first.size === 0) return [];
+	if (taken.size === 0 && freed.size === 0) return [];
 	const sent = new Set(rechecked);
+	const meets = (map: ReadonlyMap<string, number>, values: readonly string[], index: number) =>
+		values.some((value) => (map.get(value) ?? Infinity) < index);
 	return rows
-		.filter(
-			(row) =>
-				!sent.has(row.index) &&
-				!row.excluded &&
-				row.verdict.state === 'ready' &&
-				(row.verdict.takes?.values ?? []).some(
-					(value) => (first.get(value) ?? Infinity) < row.index
-				)
-		)
+		.filter((row) => {
+			if (sent.has(row.index) || row.excluded) return false;
+			const { verdict } = row;
+			if (verdict.state === 'ready') return meets(taken, verdict.takes?.values ?? [], row.index);
+			if (verdict.state !== 'fix' || !clashes(verdict.errors)) return false;
+			return verdict.takes
+				? meets(freed, verdict.takes.values, row.index)
+				: firstFreeing < row.index;
+		})
 		.map((row) => row.index);
 }

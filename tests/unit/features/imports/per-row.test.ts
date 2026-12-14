@@ -150,6 +150,42 @@ describe('a per-row kind', () => {
 			expect(draft.rows[3]!.verdict.state).toBe('ready');
 		});
 
+		// review O-1: an edit that frees a value leaves the later rows that clashed with it stale unless they are checked
+		// again; an edit that frees nothing sends no clashing row
+		it('an edit that frees a value rechecks the later rows that clashed with it', async () => {
+			const { draft, checker, send } = await checked([
+				['k1', 'Asha #gst1'],
+				['k2', 'Ravi'],
+				['k3', 'Meera #gst1'],
+				['k4', 'Neha #gst5'],
+				['k5', 'Arjun #gst5']
+			]);
+			expect(draft.rows[2]!.verdict).toMatchObject({
+				state: 'fix',
+				errors: { gstin: ['clashes_with'] }
+			});
+			const sentKeys = () =>
+				send.mock.calls.flatMap(([body]) => body.rows.map((r) => r.source_key));
+
+			// freeing nothing: no clashing row goes again
+			send.mockClear();
+			draft.edit(1, 'name', 'Ravi K');
+			checker.recheck(1);
+			await vi.waitFor(() => expect(draft.rows[1]!.verdict.state).toBe('ready'));
+			expect(sentKeys()).toEqual(['k2']);
+
+			// row 1 gives up gst1: row 3, which clashed with it, is checked again and is ready
+			send.mockClear();
+			draft.edit(0, 'name', 'Asha #gst9');
+			checker.recheck(0);
+			await vi.waitFor(() => expect(draft.rows[2]!.verdict.state).toBe('ready'));
+			expect(sentKeys()).toContain('k3');
+			expect(draft.rows[0]!.verdict).toMatchObject({
+				state: 'ready',
+				takes: { values: [takenValue('suppliers', 'gst9')] }
+			});
+		});
+
 		it('a chunk is cut so every value its rows could send back fits (at most 500); the rest start the next chunk', async () => {
 			const rows = Array.from({ length: 500 }, (_, i) => [`k${i}`, `P #a${i} #b${i}`] as const);
 			const { draft, runner, send } = await checked(rows);

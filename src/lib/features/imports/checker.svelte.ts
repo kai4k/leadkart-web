@@ -13,7 +13,7 @@
  */
 import type { ImportDraft } from './draft.svelte.ts';
 import { assumedKeys, dryRunAgain, planRequests, requestBody, verdictsOf } from './requests.ts';
-import { isLanded, landedIndices, laterTakers, recheckIndices } from './rows.ts';
+import { isLanded, landedIndices, laterStale, recheckIndices } from './rows.ts';
 import type { DraftRow } from './types.ts';
 
 export interface Checker {
@@ -48,6 +48,9 @@ export function createChecker<Row>(
 	let queue: Promise<unknown> = Promise.resolve();
 	// the rows a queued recheck asks for: added to until that call starts
 	let waiting: number[] | undefined;
+	// the values each row took at its last dry-run answer (ready): what an edit of it gives up (review O-1)
+	let held: Record<number, readonly string[]> = {};
+	let heldFor: string | undefined;
 
 	const sendable = (row: DraftRow<Row> | undefined): row is DraftRow<Row> =>
 		row !== undefined && !row.excluded && !isLanded(row.verdict) && !draft.flagged.has(row.index);
@@ -85,6 +88,9 @@ export function createChecker<Row>(
 			fileName: draft.fileName,
 			rows: draft.rows
 		};
+		// another file, or a reset: what the old rows held is not this import's
+		if (heldFor !== source.importId) held = {};
+		heldFor = source.importId;
 		const chunks = planRequests(source, rows);
 		const earlier = landedIndices(draft.rows);
 		const utf8 = new TextEncoder();
@@ -125,6 +131,8 @@ export function createChecker<Row>(
 				earlier.add(row.index);
 			}
 			draft.setVerdicts(verdicts);
+			for (const [index, verdict] of verdicts)
+				held[index] = verdict.state === 'ready' ? (verdict.takes?.values ?? []) : [];
 			answered?.(chunk.length);
 		}
 	}
@@ -140,9 +148,14 @@ export function createChecker<Row>(
 			waiting = undefined;
 			const indices = recheckIndices(draft.kind, draft.rows, asked);
 			const importId = draft.importId;
+			const before: Record<number, readonly string[]> = Object.fromEntries(
+				indices.map((i) => [i, held[i] ?? []])
+			);
 			await dryRun(indices.map((i) => draft.rows[i]).filter(sendable));
-			// a later ready row that takes what a rechecked row now takes is a repeat of it: checked again (review M-6)
-			const stale = draft.importId === importId ? laterTakers(draft.rows, indices) : [];
+			// a later ready row that takes what a rechecked row now takes is a repeat of it (review M-6), and a later
+			// clash with a value a rechecked row gave up may be gone (review O-1): both are checked again
+			const stale =
+				draft.importId === importId ? laterStale(draft.rows, indices, (i) => before[i] ?? []) : [];
 			if (stale.length > 0) await dryRun(stale.map((i) => draft.rows[i]).filter(sendable));
 		}).catch(() => {
 			// kept in `failure`; the rows stay unchecked and the next edit or check sends them again
