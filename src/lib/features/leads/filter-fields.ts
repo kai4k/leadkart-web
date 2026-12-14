@@ -1,6 +1,7 @@
 /** The filter bar of the leads list: static config, so the page stays declarative. The options are the enums Go accepts. */
 import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
+import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import type { UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { leadStageSchema } from './schemas';
 import {
@@ -48,7 +49,7 @@ export const LEAD_FILTER_FIELDS: FilterBarField[] = [
 		key: 'missing',
 		label: 'Missing',
 		type: 'select',
-		options: Object.entries(CUSTOMER_WORDS).map(([value, w]) => ({ value, label: `No ${w.name}` }))
+		options: missingOptions(CUSTOMER_WORDS)
 	}
 ];
 

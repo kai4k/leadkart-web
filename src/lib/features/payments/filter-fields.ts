@@ -1,5 +1,6 @@
 /** The filter bar of the Due list: static config over the statuses Go accepts. */
 import type { FilterBarField } from '#lib/components/data/index.ts';
+import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 
 /** What the URL holds for the Due list. */
@@ -34,9 +35,6 @@ export const DUE_FILTER_FIELDS: FilterBarField[] = [
 		key: 'missing',
 		label: 'Missing',
 		type: 'select',
-		options: Object.entries(OPENING_WORDS).map(([value, w]) => ({
-			value,
-			label: `No ${w.name}`
-		}))
+		options: missingOptions(OPENING_WORDS)
 	}
 ];

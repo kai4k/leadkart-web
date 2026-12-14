@@ -5,6 +5,7 @@
  * web only decides what to OFFER and what to call things.
  */
 import type { FieldWords } from '#lib/components/feedback/missing-field-words.ts';
+import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import { SUPPLIER_WORDS } from '#lib/components/feedback/supplier-words.ts';
 import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
@@ -282,7 +283,7 @@ const missingFilter = (words: Readonly<Record<string, FieldWords>>): FilterDef =
 	key: 'missing',
 	label: 'Missing',
 	kind: 'options',
-	options: Object.entries(words).map(([value, w]) => ({ value, label: `No ${w.name}` }))
+	options: missingOptions(words)
 });
 
 export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDef[]>> = {

@@ -6,6 +6,7 @@
  * The web decides only what to OFFER (a status, the movements a batch may take); Go decides every write and answers
  * 409 (`insufficient_stock`, `batch_expired`) when the screen was stale.
  */
+import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { businessDay, businessInstant } from '#lib/utils/business-time.ts';
@@ -80,14 +81,8 @@ export const PRODUCT_MISSING_FILTERS: ReadonlyArray<{
 	value: ProductMissingFilter;
 	label: string;
 }> = [
-	...Object.entries(PRODUCT_WORDS).map(([field, w]) => ({
-		value: field as ProductMissingFilter,
-		label: `No ${w.name}`
-	})),
-	...Object.entries(BATCH_WORDS).map(([field, w]) => ({
-		value: `batch.${field}` as ProductMissingFilter,
-		label: `A batch with no ${w.name}`
-	}))
+	...missingOptions(PRODUCT_WORDS),
+	...missingOptions(BATCH_WORDS, 'batch.', 'A batch with no')
 ];
 /** A gap the products list filters on (Go refuses any other). */
 export const isProductMissingFilter = (value: string): value is ProductMissingFilter =>
