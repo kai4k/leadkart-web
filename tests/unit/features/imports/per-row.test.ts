@@ -186,6 +186,30 @@ describe('a per-row kind', () => {
 			});
 		});
 
+		// review R2-1: leaving a row out frees what it took, and putting it back claims it again, as an edit does
+		it('leaving a claimer out rechecks the later rows that clashed with it; putting it back rechecks its repeats', async () => {
+			const { draft, checker } = await checked([
+				['k1', 'Asha #gst1'],
+				['k2', 'Ravi'],
+				['k3', 'Meera #gst1']
+			]);
+			expect(draft.rows[2]!.verdict).toMatchObject({
+				state: 'fix',
+				errors: { gstin: ['clashes_with'] }
+			});
+
+			checker.exclude(0, true);
+			await vi.waitFor(() => expect(draft.rows[2]!.verdict.state).toBe('ready'));
+			expect(draft.rows[2]!.verdict).toMatchObject({
+				takes: { values: [takenValue('suppliers', 'gst1')] }
+			});
+
+			checker.exclude(0, false);
+			await vi.waitFor(() => expect(draft.rows[2]!.verdict.state).toBe('fix'));
+			expect(draft.rows[2]!.verdict).toMatchObject({ errors: { gstin: ['clashes_with'] } });
+			expect(draft.rows[0]!.verdict.state).toBe('ready');
+		});
+
 		it('a chunk is cut so every value its rows could send back fits (at most 500); the rest start the next chunk', async () => {
 			const rows = Array.from({ length: 500 }, (_, i) => [`k${i}`, `P #a${i} #b${i}`] as const);
 			const { draft, runner, send } = await checked(rows);

@@ -137,6 +137,25 @@ export function createChecker<Row>(
 		}
 	}
 
+	/**
+	 * Dry-runs again the later rows a change of `rows` left stale (`laterStale`): `before` is what each of them took
+	 * before the change.
+	 */
+	async function restale(rows: readonly number[], before: (index: number) => readonly string[]) {
+		const stale = laterStale(draft.rows, rows, before);
+		if (stale.length > 0) await dryRun(stale.map((i) => draft.rows[i]).filter(sendable));
+	}
+
+	/** `restale` on its own, queued behind any running call: a change that sends no row (a row left out or put back). */
+	function settle(rows: readonly number[], before: (index: number) => readonly string[]): void {
+		const importId = draft.importId;
+		enqueue(async () => {
+			if (draft.importId === importId) await restale(rows, before);
+		}).catch(() => {
+			// kept in `failure`; the rows keep their verdicts until the next check
+		});
+	}
+
 	function recheck(index: number): void {
 		if (waiting) {
 			waiting.push(index);
@@ -154,9 +173,7 @@ export function createChecker<Row>(
 			await dryRun(indices.map((i) => draft.rows[i]).filter(sendable));
 			// a later ready row that takes what a rechecked row now takes is a repeat of it (review M-6), and a later
 			// clash with a value a rechecked row gave up may be gone (review O-1): both are checked again
-			const stale =
-				draft.importId === importId ? laterStale(draft.rows, indices, (i) => before[i] ?? []) : [];
-			if (stale.length > 0) await dryRun(stale.map((i) => draft.rows[i]).filter(sendable));
+			if (draft.importId === importId) await restale(indices, (i) => before[i] ?? []);
 		}).catch(() => {
 			// kept in `failure`; the rows stay unchecked and the next edit or check sends them again
 		});
@@ -185,10 +202,13 @@ export function createChecker<Row>(
 		recheck,
 
 		exclude(index, on) {
+			// leaving a row out frees what it took; putting it back claims it again (review R2-1)
+			const had = on ? (held[index] ?? []) : [];
 			draft.exclude(index, on);
 			if (draft.rows.some((row) => row.verdict.state === 'unchecked' && sendable(row))) {
 				recheck(index);
 			}
+			settle([index], () => had);
 		}
 	};
 }

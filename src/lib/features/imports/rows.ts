@@ -117,7 +117,9 @@ export function laterStale<Row>(
 		if ((map.get(value) ?? Infinity) > index) map.set(value, index);
 	};
 	for (const index of rechecked) {
-		const verdict = rows[index]?.verdict;
+		const rechecked = rows[index];
+		// a row left out takes nothing: what it held is freed (review R2-1)
+		const verdict = rechecked?.excluded ? undefined : rechecked?.verdict;
 		const now = verdict?.state === 'ready' ? (verdict.takes?.values ?? []) : [];
 		for (const value of now) keepFirst(taken, value, index);
 		for (const value of before(index))

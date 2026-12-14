@@ -45,4 +45,9 @@ describe('laterStale', () => {
 		expect(laterStale(rows, [0], () => ['v0'])).toEqual([1]);
 		expect(laterStale(rows, [0], () => [])).toEqual([]);
 	});
+
+	it('a row left out takes nothing: what it held is freed', () => {
+		const rows = [row(0, ready('k0', 'v0'), true), row(1, clash('k1', 'v0'))];
+		expect(laterStale(rows, [0], () => ['v0'])).toEqual([1]);
+	});
 });
