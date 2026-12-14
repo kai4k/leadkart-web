@@ -48,7 +48,10 @@ describe('Go field codes', () => {
 		['field_already_set', 'This is already filled in. Reload to see it.'],
 		['bill_number_taken', 'Their bill of the same date already has this number.'],
 		['not_a_bill', 'Only a bill takes a number.'],
-		['already_exists', 'Another batch of this medicine already has this number.']
+		// neutral: the batch fill sheet says it in batch words (review M-1)
+		['already_exists', 'Another record already has this value.'],
+		// the batch gateway's own code for it on a batch number
+		['batch_number_taken', 'Another batch of this medicine already has this number.']
 	])('%s', (code, sentence) => {
 		expect(text(code)).toBe(sentence);
 	});

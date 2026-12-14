@@ -283,6 +283,32 @@ export function codeOnField(err: unknown, code: string, field: string): unknown 
 	return named;
 }
 
+/**
+ * A conflict Go names with a code shared by many records (`already_exists` on `batch_number`), refined for one request:
+ * the same conflict with `field` carrying `code`, a code `fieldErrorCopy` words for that record. Any other error, or
+ * the field with another code, is returned as is. The gateway that owns the request's field names calls it.
+ */
+export function conflictCodeOnField(
+	err: unknown,
+	field: string,
+	from: string,
+	code: string
+): unknown {
+	if (!(err instanceof ConflictError) || err.fields[field] !== from) return err;
+	const named = new ConflictError(
+		err.message,
+		err.traceId,
+		err.detail,
+		{ count: err.holders, names: err.holderNames },
+		err.existingLeadId,
+		err.creditHold,
+		err.twinRowId,
+		{ ...err.fields, [field]: code }
+	);
+	named.code = err.code;
+	return named;
+}
+
 /** The kinds of record a gap belongs to (Go `completeness.Kind`). */
 export type MissingKind = 'product' | 'batch' | 'supplier' | 'customer' | 'company';
 /** The actions a missing field blocks (Go `completeness.Action`, the contract's `MissingFieldGap.blocks`). */

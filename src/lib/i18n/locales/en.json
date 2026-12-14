@@ -704,6 +704,7 @@
 			"fieldAlreadySet": "This is already filled in. Reload to see it.",
 			"billNumberTaken": "Their bill of the same date already has this number.",
 			"notABill": "Only a bill takes a number.",
+			"alreadyExists": "Another record already has this value.",
 			"batchNumberTaken": "Another batch of this medicine already has this number.",
 			"pinInvalid": "Enter a 6-digit PIN code that does not start with 0.",
 			"gstinInvalid": "Enter a valid 15-character GSTIN.",

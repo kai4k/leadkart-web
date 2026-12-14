@@ -20,6 +20,7 @@ import {
 	reactivateProduct,
 	updateProduct
 } from '#lib/features/inventory/api.ts';
+import { ConflictError } from '#lib/api/errors.ts';
 import { batch, GST_12, movement, product, U } from './factories';
 
 import { fake } from '../../../support/fake/vitest.ts';
@@ -177,6 +178,19 @@ describe('batches and stock movements', () => {
 		expect(out?.expiry_month).toBe('2027-09');
 		answer(null, 204);
 		expect(await fillBatch(U(50), { mrp_paise: 5200 })).toBeNull();
+	});
+
+	// review M-1: Go's neutral `already_exists` on the batch number becomes the batch's own code, so the fill sheet's
+	// field says it in batch words and every other `already_exists` reads the neutral line
+	it('a number another batch of the medicine has is refused on batch_number as batch_number_taken', async () => {
+		answer(
+			{ error: 'already_exists', message: 'GO TEXT', errors: { batch_number: ['already_exists'] } },
+			409
+		);
+		const err = await fillBatch(U(50), { batch_number: 'PCM2299' }).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ConflictError);
+		expect((err as ConflictError).fields).toEqual({ batch_number: 'batch_number_taken' });
+		expect((err as ConflictError).code).toBe('already_exists');
 	});
 
 	it('write-off and quarantine are movement types on the batch, not routes of their own', async () => {

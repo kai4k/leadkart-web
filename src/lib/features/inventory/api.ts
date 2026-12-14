@@ -7,6 +7,7 @@
  * stock moves ONLY through `POST /batches/{id}/movements` (write-off and quarantine are movement types).
  */
 import { api } from '#lib/api/client.ts';
+import { conflictCodeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -142,8 +143,13 @@ export function addBatch(
 // ── Stock movements ─────────────────────────────────────────────────
 
 /** Fill what an import left missing (fill-only: 422 `field_already_set` for one Go holds). 200 the batch, 204 `null`. */
-export function fillBatch(batchId: string, body: FillBatchBody): Promise<Batch | null> {
-	return api.patchResource(`/v1/inventory/batches/${seg(batchId)}`, body, batchSchema);
+export async function fillBatch(batchId: string, body: FillBatchBody): Promise<Batch | null> {
+	try {
+		return await api.patchResource(`/v1/inventory/batches/${seg(batchId)}`, body, batchSchema);
+	} catch (err) {
+		// 409 `errors{batch_number: [already_exists]}`: another batch of the medicine has the number
+		throw conflictCodeOnField(err, 'batch_number', 'already_exists', 'batch_number_taken');
+	}
 }
 
 /** Log one movement on a batch; Go answers the new balances (201), not the batch. */
