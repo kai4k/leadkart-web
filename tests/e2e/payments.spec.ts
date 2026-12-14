@@ -318,6 +318,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		page
 	}) => {
 		await registerMocks([
+			{ method: 'GET', path: '/api/v1/orders/receivables', status: 200, body: listOf() },
 			{
 				method: 'GET',
 				path: `/api/v1/orders/opening-receivables/${OPENING}`,
