@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const SetCustomerAccountRequest = /*#__PURE__*/ z
 	.object({
-		terms_days: z.number().int().gte(0).lte(365).nullish(),
-		limit_paise: z.number().int().gte(0).nullish(),
-		hold: z.enum(['auto', 'on', 'off']),
-		hold_reason: z.string().max(300).optional(),
-		reason: z.string().min(1).max(300),
-		expected_version: z.number().int()
+		terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365).nullish(),
+		limit_paise: /*#__PURE__*/ z.number().int().gte(0).nullish(),
+		hold: /*#__PURE__*/ z.enum(['auto', 'on', 'off']),
+		hold_reason: /*#__PURE__*/ z.string().max(300).optional(),
+		reason: /*#__PURE__*/ z.string().min(1).max(300),
+		expected_version: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

@@ -5,9 +5,9 @@
 	import { TenantActionPanel, SuspendDialog } from '#lib/features/operator/tenants/app.ts';
 	import type { TenantDto } from '#lib/features/operator/tenants/index.ts';
 	import ScopeSection from '../ScopeSection.svelte';
-	import type { LayoutData } from '../$types';
+	import type { PageData } from './$types';
 
-	let { data }: { data: LayoutData } = $props();
+	let { data }: { data: PageData } = $props();
 
 	const suspendDialog = createDialogState<TenantDto>();
 

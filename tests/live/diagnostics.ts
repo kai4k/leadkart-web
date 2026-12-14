@@ -91,9 +91,9 @@ let addressCount = 0;
 
 /**
  * A client address of its own, for one test's browser (sent as `X-Forwarded-For`; the live web server reads it, see
- * playwright.live.config.ts). Go rate-limits every API call per client address, 10 a second with a burst of 60: with
- * the whole suite on one address (the BFF's own) the suite empties that one bucket itself, and shares it with anyone
- * else using the same Go. Real people each have an address; so does each test. Private range, never routed.
+ * playwright.live.config.ts). Go rate-limits every anonymous call per client address (10 a second, burst 60) and caps
+ * the signed-in calls of one address at ten members' worth: with the whole suite on one address (the BFF's own) the
+ * suite would empty that one bucket itself, and share it with anyone else using the same Go. Real people each have an address; so does each test. Private range, never routed.
  */
 export function clientAddress(): string {
 	addressCount++;
@@ -105,3 +105,26 @@ export const liveName = (what: string): string => `${runId()}-${what}`;
 
 /** An email for a suite-created user. Unique per run and per `what`; the domain Go's dev data uses. */
 export const liveEmail = (what: string): string => `${liveName(what)}@leadkart.local`;
+
+/**
+ * An Indian mobile number for a suite-created record (`+919` and nine digits), taken from the run and `what` (FNV-1a of
+ * the record name): the same for a rerun of one run, another for another run, so a lead never meets an earlier run's.
+ */
+export function livePhone(what: string): string {
+	let hash = 0x811c9dc5;
+	for (const ch of liveName(what)) {
+		hash ^= ch.charCodeAt(0);
+		hash = Math.imul(hash, 0x01000193) >>> 0;
+	}
+	return `+919${String(hash % 1e9).padStart(9, '0')}`;
+}
+
+/** The longest start every string shares: one search that narrows a list to a run's members. Never an empty list. */
+export function sharedPrefix(values: readonly string[]): string {
+	if (values.length === 0) throw new Error('sharedPrefix needs at least one string');
+	return values.reduce((a, b) => {
+		let i = 0;
+		while (i < a.length && i < b.length && a[i] === b[i]) i++;
+		return a.slice(0, i);
+	});
+}

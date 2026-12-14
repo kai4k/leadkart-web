@@ -5,6 +5,8 @@
  */
 import { z } from 'zod';
 import {
+	type FillOpeningBillNumberRequest,
+	OpeningPayableDto,
 	PurchaseAgeing,
 	PurchaseBalances,
 	PurchaseBill,
@@ -87,6 +89,15 @@ export const paymentPageSchema = PurchasePaymentPage;
 export type PaymentRow = z.output<typeof PurchasePaymentPage>['items'][number];
 export const payablePageSchema = PurchasePayablePage;
 export type PayableRow = z.output<typeof PurchasePayablePage>['items'][number];
+/**
+ * What the company owed a supplier at the cut-over, imported from the old books (lane OA): one bill, the ledger
+ * difference, or an on-account payment (money the supplier holds, a credit). Its own resource, never a bill; a bill
+ * landed without its number names `bill_number` in `missing_fields`.
+ */
+export const openingPayableSchema = OpeningPayableDto;
+export type OpeningPayable = z.output<typeof OpeningPayableDto>;
+/** An opening bill's number, added once (fill-only). */
+export type FillOpeningBillNumberBody = z.input<typeof FillOpeningBillNumberRequest>;
 export const ageingSchema = PurchaseAgeing;
 export type Ageing = z.output<typeof PurchaseAgeing>;
 
@@ -155,6 +166,8 @@ export type ChallanReceiptBody = z.input<typeof PurchaseChallanReceiptRequest>;
 
 export const SUPPLIER_KINDS = [
 	{ value: 'manufacturer', label: 'Manufacturer' },
+	// a trader or distributor the company buys finished goods from (Go 5q): needs its drug licence
+	{ value: 'supplier', label: 'Trader or distributor' },
 	{ value: 'packing', label: 'Packing material supplier' },
 	{ value: 'other', label: 'Other supplier' }
 ] as const;
@@ -201,15 +214,17 @@ const pan = z
 	.toUpperCase()
 	.refine((v) => !v || v.length === 10, 'purchase.errors.pan');
 
-export const supplierFormSchema = z.object({
+const stateCode = z
+	.string()
+	.trim()
+	.regex(/^\d{2}$/, 'purchase.errors.stateCode');
+
+const supplierFormSchema = z.object({
 	name: requiredText(200),
-	kind: z.enum(['manufacturer', 'packing', 'other']),
+	kind: z.enum(['manufacturer', 'supplier', 'packing', 'other']),
 	gstin,
 	pan,
-	state_code: z
-		.string()
-		.trim()
-		.regex(/^\d{2}$/, 'purchase.errors.stateCode'),
+	state_code: stateCode,
 	address: z.string().trim().max(500),
 	phone: z.string().trim().max(30),
 	email: z.string().trim().max(200),
@@ -220,6 +235,16 @@ export const supplierFormSchema = z.object({
 	mfg_licence: z.string().trim().max(100)
 });
 export type SupplierForm = z.output<typeof supplierFormSchema>;
+
+/**
+ * The supplier form for a new supplier or a change to one. A supplier an import left without a state (`state_code` '',
+ * BFF 5ac) keeps it open while other details are saved: Go's PATCH never forces it. A state chosen is still checked;
+ * a new supplier, and one that has a state, need one.
+ */
+export const supplierFormSchemaFor = (supplier: { state_code: string } | undefined) =>
+	supplier?.state_code === ''
+		? supplierFormSchema.extend({ state_code: z.union([z.literal(''), stateCode]) })
+		: supplierFormSchema;
 
 export const materialFormSchema = z.object({
 	name: requiredText(200),
@@ -270,7 +295,13 @@ const receiptLineFormSchema = z.object({
 	rate_rupees: rupees,
 	received_qty: z.number().int().min(0).max(10_000_000),
 	free_qty: z.number().int().min(0).max(10_000_000),
-	rejected_qty: z.number().int().min(0).max(10_000_000)
+	rejected_qty: z.number().int().min(0).max(10_000_000),
+	/**
+	 * Who made a medicine bought from a trader or distributor, and their licence: Go needs both for a new batch (it
+	 * takes the medicine's own maker when the name is left blank). Blank is not sent.
+	 */
+	manufacturer_name: z.string().trim().max(200).optional(),
+	manufacturing_licence_number: z.string().trim().max(100).optional()
 });
 export type ReceiptLineForm = z.output<typeof receiptLineFormSchema>;
 

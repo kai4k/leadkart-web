@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const RolePermissionRequest = /*#__PURE__*/ z
-	.object({ permission: z.string() })
+	.object({ permission: /*#__PURE__*/ z.string() })
 	.passthrough();

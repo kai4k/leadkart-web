@@ -17,6 +17,8 @@ export type ActivityDto = {
 	event_type: string;
 	/** The person who ran it; `null` for the system. */
 	actor_id: string | null;
+	/** True when LeadKart support acted for the company: no name is shown, Go answers none (ADR 0076). */
+	by_support: boolean;
 	/** Who ran it, by name (a member who left keeps theirs); `null` when Go names nobody (support, the system). */
 	actor_name: string | null;
 	occurred_at: string;

@@ -7,6 +7,7 @@
  * LOCAL dates so they never shift a day; timestamps are RFC 3339 instants shown in local time.
  * A missing or invalid value is an em dash, never "undefined", "NaN" or "Invalid Date".
  */
+import { BUSINESS_ZONE } from './business-zone.ts';
 import { paiseToRupees } from './money.ts';
 
 /**
@@ -166,14 +167,15 @@ const longDateFmt = new Intl.DateTimeFormat(LOCALE, {
 	weekday: 'long',
 	day: 'numeric',
 	month: 'long',
-	year: 'numeric'
+	year: 'numeric',
+	timeZone: BUSINESS_ZONE
 });
 const monthShortFmt = new Intl.DateTimeFormat(LOCALE, { month: 'short' });
 const monthLongFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long' });
 const dayMonthFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' });
 const weekdayShortFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short' });
 
-/** "Tuesday, 24 November 2026". */
+/** "Tuesday, 24 November 2026": the business day (India's, `business-time.ts`) of an instant, whatever this zone. */
 export const formatLongDate = (date: Date): string => longDateFmt.format(date);
 /** "Nov". */
 export const formatMonthShort = (date: Date): string => monthShortFmt.format(date);
@@ -208,6 +210,11 @@ const clockFmt = new Intl.DateTimeFormat(LOCALE, {
 export function formatClock(value: string | null | undefined): string {
 	const date = parseApiDate(value);
 	return date ? clockFmt.format(date) : EMPTY;
+}
+
+/** A whole count, grouped as the business writes it: "2,400", "1,20,000". */
+export function formatCount(n: number): string {
+	return grouped.format(n);
 }
 
 /** A count with its noun, singular or plural: "1 lead", "3 leads" (English only for now; a locale makes it ICU). */

@@ -8,18 +8,18 @@ import { z } from 'zod';
 
 export const PurchaseBillLine = /*#__PURE__*/ z
 	.object({
-		grn_id: z.string().uuid(),
-		grn_line_no: z.number().int(),
-		kind: z.string(),
-		item_id: z.string().uuid(),
-		description: z.string(),
-		hsn: z.string().optional(),
-		gst_rate_bps: z.number().int(),
-		qty: z.number().int(),
-		rate_paise: z.number().int(),
-		taxable_paise: z.number().int(),
-		cgst_paise: z.number().int(),
-		sgst_paise: z.number().int(),
-		igst_paise: z.number().int()
+		grn_id: /*#__PURE__*/ z.string().uuid(),
+		grn_line_no: /*#__PURE__*/ z.number().int(),
+		kind: /*#__PURE__*/ z.string(),
+		item_id: /*#__PURE__*/ z.string().uuid(),
+		description: /*#__PURE__*/ z.string(),
+		hsn: /*#__PURE__*/ z.string().optional(),
+		gst_rate_bps: /*#__PURE__*/ z.number().int(),
+		qty: /*#__PURE__*/ z.number().int(),
+		rate_paise: /*#__PURE__*/ z.number().int(),
+		taxable_paise: /*#__PURE__*/ z.number().int(),
+		cgst_paise: /*#__PURE__*/ z.number().int(),
+		sgst_paise: /*#__PURE__*/ z.number().int(),
+		igst_paise: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

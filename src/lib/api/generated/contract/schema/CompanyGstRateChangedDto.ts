@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { CompanyGstRateDto } from './CompanyGstRateDto';
 
 export const CompanyGstRateChangedDto = /*#__PURE__*/ CompanyGstRateDto.and(
-	z.object({ policy_version: z.number().int() }).passthrough()
+	/*#__PURE__*/ z.object({ policy_version: /*#__PURE__*/ z.number().int() }).passthrough()
 );

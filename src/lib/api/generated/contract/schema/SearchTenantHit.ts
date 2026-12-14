@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const SearchTenantHit = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		slug: z.string(),
-		legal_name: z.string(),
-		display_name: z.string(),
-		status: z.string(),
-		created_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		slug: /*#__PURE__*/ z.string(),
+		legal_name: /*#__PURE__*/ z.string(),
+		display_name: /*#__PURE__*/ z.string(),
+		status: /*#__PURE__*/ z.string(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

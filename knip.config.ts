@@ -64,7 +64,9 @@ const config: KnipConfig = {
 		'postcss',
 		// OpenAPI generators — spawned via npx from scripts/openapi-codegen.mjs
 		'openapi-typescript',
-		'openapi-zod-client'
+		'openapi-zod-client',
+		// Lighthouse CI — its CLI is spawned by path from tests/lhci/lighthouse.spec.ts (`require.resolve`)
+		'@lhci/cli'
 	]
 };
 

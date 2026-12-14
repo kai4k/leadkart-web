@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const ChangePasswordRequest = /*#__PURE__*/ z
-	.object({ current_password: z.string(), new_password: z.string().min(8) })
+	.object({
+		current_password: /*#__PURE__*/ z.string(),
+		new_password: /*#__PURE__*/ z.string().min(8)
+	})
 	.passthrough();

@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const ChequeLegalDto = /*#__PURE__*/ z
 	.object({
-		stage: z.enum([
+		stage: /*#__PURE__*/ z.enum([
 			'not_eligible',
 			'notice_pending',
 			'awaiting_service',
@@ -18,12 +18,12 @@ export const ChequeLegalDto = /*#__PURE__*/ z
 			'settled',
 			'lapsed'
 		]),
-		notice_due_by: z.union([z.string(), z.null()]),
-		payment_due_by: z.union([z.string(), z.null()]),
-		complaint_from: z.union([z.string(), z.null()]),
-		complaint_by: z.union([z.string(), z.null()]),
-		next_deadline: z.union([z.string(), z.null()]),
-		next_deadline_of: z.enum(['', 'notice', 'payment', 'complaint']),
-		days_left: z.union([z.number(), z.null()])
+		notice_due_by: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		payment_due_by: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		complaint_from: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		complaint_by: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		next_deadline: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		next_deadline_of: /*#__PURE__*/ z.enum(['', 'notice', 'payment', 'complaint']),
+		days_left: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()])
 	})
 	.passthrough();

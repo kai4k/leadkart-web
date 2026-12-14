@@ -1,8 +1,8 @@
 /**
  * Pure transforms for dispatch screens: no async, no DOM. The transition table mirrors Go's domain
  * (`consignmentnote/status.go`): the web only decides what to OFFER; Go answers 409 `invalid_status_transition`
- * for anything else, and the dispatch refusals (`order_not_invoiced`, `order_stock_*`) come with their own copy from
- * the code table.
+ * for anything else. The five dispatch refusals (`order_not_invoiced`, `order_stock_*`) arrive on a `dispatch_failed`
+ * note and come with their own copy from the code table.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
@@ -10,7 +10,8 @@ import type { ConsignmentNote, ConsignmentStatus } from './schemas';
 // ── The app's views (its section nav) ───────────────────────────────
 
 /** A view of the Dispatch app, by the name in its path (`/dispatch/in-transit`). */
-export type DispatchView = 'all' | 'pending' | 'dispatched' | 'in-transit' | 'delivered' | 'failed';
+export type DispatchView =
+	'all' | 'pending' | 'dispatch-failed' | 'dispatched' | 'in-transit' | 'delivered' | 'failed';
 
 /** The section nav, in the order a note walks its statuses; each view is Go's `?status=` (All sends none). */
 export const DISPATCH_VIEWS: ReadonlyArray<{
@@ -20,6 +21,7 @@ export const DISPATCH_VIEWS: ReadonlyArray<{
 }> = [
 	{ id: 'all', label: 'All notes' },
 	{ id: 'pending', label: 'Pending', status: 'pending' },
+	{ id: 'dispatch-failed', label: 'Dispatch failed', status: 'dispatch_failed' },
 	{ id: 'dispatched', label: 'Dispatched', status: 'dispatched' },
 	{ id: 'in-transit', label: 'In transit', status: 'in_transit' },
 	{ id: 'delivered', label: 'Delivered', status: 'delivered' },
@@ -38,6 +40,10 @@ export const DISPATCH_EMPTY: Readonly<
 		description: 'A note appears here when an order is packed and waits to be dispatched.'
 	},
 	pending: { title: 'Nothing waiting to go', description: 'Every packed order has left.' },
+	'dispatch-failed': {
+		title: 'No failed dispatches',
+		description: 'A note whose dispatch was refused is kept here until it is sent again.'
+	},
 	dispatched: {
 		title: 'Nothing just dispatched',
 		description: 'A note is here between leaving and being on the road.'
@@ -52,6 +58,8 @@ export const DISPATCH_EMPTY: Readonly<
 
 const STATUS: Readonly<Record<ConsignmentStatus, { label: string; variant: BadgeVariant }>> = {
 	pending: { label: 'Pending', variant: 'warning' },
+	dispatching: { label: 'Dispatching', variant: 'info' },
+	dispatch_failed: { label: 'Dispatch failed', variant: 'danger' },
 	dispatched: { label: 'Dispatched', variant: 'info' },
 	in_transit: { label: 'In transit', variant: 'info' },
 	delivered: { label: 'Delivered', variant: 'success' },
@@ -67,9 +75,14 @@ export function consignmentStatus(status: ConsignmentStatus): {
 
 export type TransitionKind = 'dispatch' | 'in_transit' | 'delivered' | 'failed';
 
-/** What a note in `status` may do next (Go: pending -> dispatched|failed, dispatched -> in_transit|delivered|failed, in_transit -> delivered|failed). */
+/**
+ * What a note in `status` may do next (Go): pending and dispatch_failed -> dispatch (the saga settles it) or failed;
+ * dispatching -> nothing by hand; dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
+ */
 const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
 	pending: ['dispatch', 'failed'],
+	dispatching: [],
+	dispatch_failed: ['dispatch', 'failed'],
 	dispatched: ['in_transit', 'delivered', 'failed'],
 	in_transit: ['delivered', 'failed'],
 	delivered: [],
@@ -106,6 +119,28 @@ export function noteActions(status: ConsignmentStatus): NoteActions {
 		fail: nextTransitions(status).includes('failed')
 	};
 }
+
+/** The five reasons Go's saga refuses a dispatch: the screen words each from the code table. */
+export type DispatchFailureCode = NonNullable<ConsignmentNote['dispatch_failure']>['code'];
+
+/**
+ * Why Go's saga refused a dispatch, and when (`dispatch_failure`, present only on a `dispatch_failed` note).
+ * Null for any other note.
+ */
+export function dispatchFailure(
+	note: Pick<ConsignmentNote, 'dispatch_failure'>
+): { code: DispatchFailureCode; at: string } | null {
+	const failure = note.dispatch_failure;
+	return failure ? { code: failure.code, at: failure.failed_at } : null;
+}
+
+/**
+ * A dispatch Go has not answered for five minutes (`stalled`) is sent again by the same press, with the docket the note
+ * already holds: Try again, no dialog.
+ */
+export const canRetryDispatch = (
+	note: Pick<ConsignmentNote, 'status' | 'stalled' | 'docket_number'>
+): boolean => note.status === 'dispatching' && note.stalled === true && Boolean(note.docket_number);
 
 export interface NoteRowVm {
 	id: string;

@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const CreateReminderResponse = /*#__PURE__*/ z
-	.object({ reminder_id: z.string().uuid() })
+	.object({ reminder_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

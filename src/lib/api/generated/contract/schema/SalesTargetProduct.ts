@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const SalesTargetProduct = /*#__PURE__*/ z
 	.object({
-		product_id: z.string().uuid(),
-		name: z.string().optional(),
-		target_qty: z.number().int(),
-		sold_qty: z.number().int()
+		product_id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string().optional(),
+		target_qty: /*#__PURE__*/ z.number().int(),
+		sold_qty: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

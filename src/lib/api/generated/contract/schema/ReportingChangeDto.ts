@@ -8,13 +8,13 @@ import { z } from 'zod';
 
 export const ReportingChangeDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		previous_manager_id: z.string().uuid().optional(),
-		manager_id: z.string().uuid().optional(),
-		changed_by: z.string().uuid().optional(),
-		by_support: z.boolean(),
-		reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		changed_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		previous_manager_id: /*#__PURE__*/ z.string().uuid().optional(),
+		manager_id: /*#__PURE__*/ z.string().uuid().optional(),
+		changed_by: /*#__PURE__*/ z.string().uuid().optional(),
+		by_support: /*#__PURE__*/ z.boolean(),
+		reason: /*#__PURE__*/ z.string().optional(),
+		batch_id: /*#__PURE__*/ z.string().uuid().optional(),
+		changed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

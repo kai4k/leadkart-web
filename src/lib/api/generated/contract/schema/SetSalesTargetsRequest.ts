@@ -8,5 +8,8 @@ import { z } from 'zod';
 import { SetSalesTargetPlan } from './SetSalesTargetPlan';
 
 export const SetSalesTargetsRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().max(500).optional(), plans: z.array(SetSalesTargetPlan).max(500) })
+	.object({
+		reason: /*#__PURE__*/ z.string().max(500).optional(),
+		plans: /*#__PURE__*/ z.array(SetSalesTargetPlan).max(500)
+	})
 	.passthrough();

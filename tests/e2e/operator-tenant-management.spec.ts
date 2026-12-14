@@ -8,6 +8,7 @@ import { giveScopeReason, openCompany, pickCompany } from './helpers/enter-scope
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { appOrigin } from './helpers/worker-ports';
+import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 
 /**
  * Operator-side tenant management e2e.
@@ -333,29 +334,31 @@ test.describe('Operator scope flow', () => {
 		expect(calls.some((c) => c['x-tenant-id'] === ACME.id)).toBe(true);
 	});
 
-	test('in a company at 1280 x 720, "Add member" takes its click (nothing of the page lies over it, HP-15)', async ({
-		page
-	}) => {
-		// the live suite's viewport (Desktop Chrome): the scope's header and section nav above the Team app
-		await page.setViewportSize({ width: 1280, height: 720 });
-		await setupOperator(page);
-		await registerMocks([
-			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
-			{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
-		]);
-		await page.goto('/operator/tenants');
-		await openCompany(page, 'Acme Pharma');
-		await giveScopeReason(page);
-		await page.waitForURL(/\/operator\/scope\/profile$/);
-		await page.goto('/operator/scope/members');
-		await page.waitForSelector('html[data-hydrated="true"]');
-		// the sheet's host gets the room left under the scope's header: the frame is not collapsed to its border
-		const frame = await page.locator('[data-slot="app-frame"]').boundingBox();
-		expect(frame!.height).toBeGreaterThan(100);
-		// a real click: Playwright refuses it when another element would receive it
-		await page.getByRole('button', { name: 'Add member' }).click({ timeout: 5_000 });
-		await expect(page.getByRole('dialog')).toBeVisible();
-	});
+	// the live suite's viewport (the floor) and a short screen below it: the scope's header and section nav above the
+	// Team app, the fit chain at the floor and the natural-height sheet below it
+	for (const screen of [FIT_SCREENS[0], SHORT_SCREENS[0]])
+		test(`in a company at ${screen.name}, "Add member" takes its click (nothing of the page lies over it, HP-15)`, async ({
+			page
+		}) => {
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await setupOperator(page);
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } },
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [] } }
+			]);
+			await page.goto('/operator/tenants');
+			await openCompany(page, 'Acme Pharma');
+			await giveScopeReason(page);
+			await page.waitForURL(/\/operator\/scope\/profile$/);
+			await page.goto('/operator/scope/members');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			// the sheet's host gets the room left under the scope's header: the frame is not collapsed to its border
+			const frame = await page.locator('[data-slot="app-frame"]').boundingBox();
+			expect(frame!.height).toBeGreaterThan(100);
+			// a real click: Playwright refuses it when another element would receive it
+			await page.getByRole('button', { name: 'Add member' }).click({ timeout: 5_000 });
+			await expect(page.getByRole('dialog')).toBeVisible();
+		});
 
 	test('a browser-supplied X-Tenant-Id is ignored: Go sees the cookie tenant', async ({ page }) => {
 		await setupOperator(page);
@@ -397,12 +400,10 @@ test.describe('Operator scope flow', () => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/users', status: 200, body: { users: [], has_more: false } }
 		]);
-		// The list's own first query runs just after hydration: let it finish BEFORE the cookie is
-		// tampered with, or that query is the one that meets the bad cookie and the app leaves the
-		// context itself (clearing it), which is a different test.
-		const listed = page.waitForResponse((r) => r.url().includes('/api/v1/platform/tenants'));
+		// The list's first page is read by the page's load, on the server (src/lib/api/first-screen.ts), and goto
+		// returns once the page has hydrated: no list query of the page is in flight when the cookie is tampered with
+		// (one that met the bad cookie would make the app leave the context itself, which is a different test).
 		await page.goto('/operator/tenants');
-		await listed;
 		await context.addCookies([{ name: 'lk_op_tenant', value: 'e30.tampered', url: appOrigin() }]);
 		for (let i = 0; i < 2; i++) {
 			const out = await page.evaluate(async () => {
@@ -434,12 +435,10 @@ test.describe('Operator scope flow', () => {
 		await context.addCookies([
 			{ name: 'lk_op_tenant', value: mintScopeCookie(scope, 600), url: appOrigin() }
 		]);
-		// The page must show the context the cookie names (its fingerprint is in the page data).
-		// Let the reloaded page's own first list query finish too: it fires just after hydration and
-		// would otherwise reach Go between the call-count snapshot below and its check.
-		const listed = page.waitForResponse((r) => r.url().includes('/api/v1/platform/tenants'));
+		// The page must show the context the cookie names (its fingerprint is in the page data). The reloaded page
+		// reads its list on the server (src/lib/api/first-screen.ts); let it hydrate before probing.
 		await page.reload();
-		await listed;
+		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
 		// A client navigation just after the list response re-fires the page's own calls; let it finish, or an expiring
 		// cookie meets it and the page navigates away under the probe (Firefox: "NetworkError when attempting to fetch").
 		await page.waitForLoadState('networkidle');

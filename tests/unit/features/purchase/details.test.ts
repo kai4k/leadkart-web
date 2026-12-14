@@ -37,6 +37,7 @@ import DebitNoteDetail from '#lib/features/purchase/components/DebitNoteDetail.s
 import JobWorkOverview from '#lib/features/purchase/components/JobWorkOverview.svelte';
 import MaterialDetail from '#lib/features/purchase/components/MaterialDetail.svelte';
 import OrderDetail from '#lib/features/purchase/components/OrderDetail.svelte';
+import OpeningPayableDetail from '#lib/features/purchase/components/OpeningPayableDetail.svelte';
 import PayablesOverview from '#lib/features/purchase/components/PayablesOverview.svelte';
 import OrderPrint from '#lib/features/purchase/components/OrderPrint.svelte';
 import PaymentDetail from '#lib/features/purchase/components/PaymentDetail.svelte';
@@ -49,6 +50,7 @@ import {
 	fakeChallan,
 	fakeDebitNote,
 	fakeGoodsReceipt,
+	fakeOpeningPayable,
 	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
@@ -62,6 +64,7 @@ import {
 	PurchaseChallanLine,
 	PurchaseChallanReceipt,
 	PurchaseItc04,
+	PurchaseDebitNoteLine,
 	PurchaseLinkedDoc,
 	PurchaseOrderLine,
 	PurchaseReceiptLine
@@ -293,6 +296,74 @@ describe('supplier bill', () => {
 	});
 });
 
+// lane OA (BFF 5aa, 5ab): a payables row of the old books opens its own record, never a bill
+describe('what the company owed a supplier before LeadKart (an opening payable)', () => {
+	const opening = (over: Record<string, unknown> = {}) =>
+		fakeOpeningPayable({
+			id: ID,
+			supplier_name: 'Alpha Labs',
+			kind: 'bill',
+			number: 'OB-3',
+			bill_date: '2026-09-01',
+			due_on: '2026-10-01',
+			bill_amount_paise: 90_000,
+			open_paise: 90_000,
+			paid_paise: 20_000,
+			outstanding_paise: 70_000,
+			missing_fields: [],
+			...over
+		} as never);
+
+	it('shows the bill from the old books and what is still owed', () => {
+		world.data.openingPayable = opening();
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.textContent).toContain('Alpha Labs');
+		expect(root.textContent).toContain('OB-3');
+		expect(root.textContent).toContain('₹700.00');
+	});
+
+	it('an on-account payment reads as one, a credit with nothing due', () => {
+		world.data.openingPayable = opening({
+			kind: 'on_account',
+			open_paise: -5_000,
+			outstanding_paise: -5_000
+		});
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.textContent).toContain('On-account payment');
+		expect(root.textContent).toContain('On account');
+		expect(root.textContent).not.toContain('Due');
+	});
+
+	it('a bill without its number names the gap and takes one, once, from whoever imports Open bills', () => {
+		world.data.openingPayable = opening({
+			missing_fields: [{ field: 'bill_number', blocks: [] }]
+		});
+		hold(P.purchaseSuppliersImport);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(root.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+			'bill number'
+		);
+		button(root, 'Add bill number')!.click();
+		flushSync();
+		fill(document, 'bill_number', 'INV-77');
+		document.querySelector<HTMLFormElement>('#bill-number-form')?.requestSubmit();
+		return until(() =>
+			expect(sentTo('fillOpeningPayableBillNumber')).toEqual([
+				{ id: ID, body: { bill_number: 'INV-77' } }
+			])
+		);
+	});
+
+	it('offers no number to a caller who does not import Open bills', () => {
+		world.data.openingPayable = opening({
+			missing_fields: [{ field: 'bill_number', blocks: [] }]
+		});
+		hold(P.purchasePaymentsRead);
+		const root = mountIn(OpeningPayableDetail, { id: ID });
+		expect(button(root, 'Add bill number')).toBeUndefined();
+	});
+});
+
 describe('goods receipt', () => {
 	it('offers the bill step only for someone who may bill, and only while something is unbilled', () => {
 		world.data.receipt = fakeGoodsReceipt({
@@ -339,6 +410,108 @@ describe('goods receipt', () => {
 			root.querySelector('a[href*="/purchase/bills/00000000-0000-4000-8000-0000000000bb"]')
 				?.textContent
 		).toContain('PB-1');
+	});
+});
+
+describe('goods receipt: the saga (X4E-5)', () => {
+	const pending = (over: Record<string, unknown> = {}) =>
+		fakeGoodsReceipt({
+			status: 'pending',
+			billing: 'unbilled',
+			lines: [],
+			bills: [],
+			purchase_order_id: undefined,
+			...over
+		});
+
+	it('shows Pending while Inventory has not answered, no bill step, and Try again to nobody yet', () => {
+		world.data.receipt = pending();
+		hold(P.purchaseBillsManage, P.purchaseReceiptsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.querySelector('[data-testid="receipt-status"]')?.textContent?.trim()).toBe(
+			'Pending'
+		);
+		expect(root.querySelector('[data-testid="receipt-progress"]')).not.toBeNull();
+		expect(button(root, 'Enter the bill')).toBeUndefined();
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a stalled receipt offers Try again to whoever may receive, and sends it', async () => {
+		world.data.receipt = pending({ stalled: true });
+		hold(P.purchaseReceiptsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.querySelector('[data-testid="receipt-progress"]')?.textContent).toMatch(
+			/Try again/
+		);
+		button(root, 'Try again')!.click();
+		await until(() => expect(sentTo('retryReceipt')).toEqual([{ id: ID }]));
+	});
+
+	it('a reader who may not receive is not told to press Try again', () => {
+		world.data.receipt = pending({ stalled: true });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		const tray = root.querySelector('[data-testid="receipt-progress"]')!;
+		expect(tray.textContent).toMatch(/Still working/);
+		expect(tray.textContent).not.toMatch(/Try again/);
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a failed receipt names its line, the field and the reason, and offers nothing', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'failed',
+			billing: 'unbilled',
+			lines: [],
+			bills: [],
+			failure: {
+				code: 'invalid_batch',
+				line_no: 3,
+				field: 'manufacturer_name',
+				field_code: 'required',
+				failed_at: '2026-12-13T09:30:00Z'
+			}
+		});
+		hold(P.purchaseBillsManage, P.purchaseReceiptsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		expect(root.textContent).toContain('Failed');
+		const tray = root.querySelector('[data-testid="receipt-failure"]')!;
+		expect(tray.textContent).toContain('Line 3');
+		expect(tray.textContent).toContain('Maker is required');
+		// the field is what is wrong: the code's own advice about dates would contradict it
+		expect(tray.textContent).not.toMatch(/manufacture date/i);
+		expect(button(root, 'Enter the bill')).toBeUndefined();
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('names the line’s item when the receipt holds it, and the code’s words when no field is named', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'failed',
+			billing: 'unbilled',
+			bills: [],
+			lines: [fake(PurchaseReceiptLine, { line_no: 2, description: 'Paracip 500' })],
+			failure: { code: 'batch_expired', line_no: 2, failed_at: '2026-12-13T09:30:00Z' }
+		});
+		const root = mountIn(ReceiptDetail, { id: ID });
+		const tray = root.querySelector('[data-testid="receipt-failure"]')!;
+		expect(tray.textContent).toContain('Line 2 (Paracip 500)');
+		expect(tray.textContent).toMatch(/batch has expired/i);
+	});
+
+	it('a received receipt shows Received beside what is left to bill', () => {
+		world.data.receipt = fakeGoodsReceipt({
+			status: 'received',
+			billing: 'unbilled',
+			lines: [],
+			bills: []
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(ReceiptDetail, { id: ID });
+		// the status pill itself: the pane also says "Received on" and "Goods received" while it is pending
+		expect(root.querySelector('[data-testid="receipt-status"]')?.textContent?.trim()).toBe(
+			'Received'
+		);
+		expect(root.textContent).toContain('To bill');
+		expect(button(root, 'Enter the bill')).toBeDefined();
 	});
 });
 
@@ -399,6 +572,85 @@ describe('return to supplier', () => {
 		expect(root.textContent).toContain('CN-1');
 		expect(button(root, "Record supplier's credit note")).toBeUndefined();
 		expect(root.querySelector('a[href*="/purchase/bills/"]')).not.toBeNull();
+	});
+});
+
+describe('return to supplier: the saga (X4E-5)', () => {
+	const note = (over: Record<string, unknown> = {}) =>
+		fakeDebitNote({ supplier_credit_ref: '', lines: [], bill_id: undefined, ...over });
+
+	it('shows Pending, and offers no credit note until Inventory has sent the goods back', () => {
+		world.data.debitNote = note({ status: 'pending' });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Pending');
+		expect(root.querySelector('[data-testid="debit-note-progress"]')).not.toBeNull();
+		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+	});
+
+	it('a stalled return offers Try again to whoever manages bills, and sends it', async () => {
+		world.data.debitNote = note({ status: 'pending', stalled: true });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		button(root, 'Try again')!.click();
+		await until(() => expect(sentTo('retryDebitNote')).toEqual([{ id: ID }]));
+	});
+
+	it('a failed return says why and offers nothing, not even a credit note', () => {
+		world.data.debitNote = note({
+			status: 'failed',
+			failure: { code: 'not_quarantined', failed_at: '2026-12-13T09:30:00Z' }
+		});
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.textContent).toContain('Failed');
+		expect(root.querySelector('[data-testid="debit-note-failure"]')).not.toBeNull();
+		expect(root.querySelector('[data-testid="debit-note-status"]')?.textContent?.trim()).toBe(
+			'Failed'
+		);
+		expect(button(root, "Record supplier's credit note")).toBeUndefined();
+		expect(button(root, 'Try again')).toBeUndefined();
+	});
+
+	it('a failed return names the line whose batch Inventory refused', () => {
+		const BATCH = '00000000-0000-4000-8000-0000000000b9';
+		world.data.debitNote = note({
+			status: 'failed',
+			lines: [
+				fake(PurchaseDebitNoteLine, { line_no: 1, description: 'Paracip 500', batch_id: BATCH })
+			],
+			failure: { code: 'batch_not_found', batch_id: BATCH, failed_at: '2026-12-13T09:30:00Z' }
+		});
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.querySelector('[data-testid="debit-note-failure"]')?.textContent).toContain(
+			'Paracip 500'
+		);
+	});
+
+	it('a failed return that names no batch names no line either', () => {
+		world.data.debitNote = note({
+			status: 'failed',
+			// a line without a batch (a short note) must not match a failure without one
+			lines: [
+				fake(PurchaseDebitNoteLine, { line_no: 1, description: 'Paracip 500', batch_id: undefined })
+			],
+			failure: { code: 'batch_not_found', failed_at: '2026-12-13T09:30:00Z' }
+		});
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		const tray = root.querySelector('[data-testid="debit-note-failure"]')!;
+		expect(tray.textContent).not.toContain('Paracip 500');
+		expect(tray.textContent).toMatch(/not in stock any more/);
+	});
+
+	it('an issued return shows Issued beside whether the supplier has credited it', () => {
+		world.data.debitNote = note({ status: 'issued' });
+		hold(P.purchaseBillsManage);
+		const root = mountIn(DebitNoteDetail, { id: ID });
+		expect(root.querySelector('[data-testid="debit-note-status"]')?.textContent?.trim()).toBe(
+			'Issued'
+		);
+		expect(root.textContent).toContain('Awaiting credit');
+		expect(button(root, "Record supplier's credit note")).toBeDefined();
 	});
 });
 
@@ -476,9 +728,24 @@ describe('supplier', () => {
 		expect(root.querySelector('[data-testid="supplier-outstanding"]')?.textContent).toContain(
 			'1,234.00'
 		);
-		expect(root.textContent).toContain('Packing supplier');
+		expect(root.textContent).toContain('Packing material supplier');
 		expect(root.textContent).toContain('small · UDYAM-1');
 		expect(button(root, 'Change')).toBeUndefined();
+	});
+
+	it('a supplier an import left without its licence shows the gap and what it blocks', async () => {
+		world.data.supplier = fakePurchaseSupplier({
+			kind: 'supplier',
+			drug_licence: undefined,
+			missing_fields: [{ field: 'drug_licence', blocks: ['receiving_goods'] }]
+		});
+		hold();
+		const root = mountIn(SupplierDetail, { id: ID });
+		await vi.waitFor(() =>
+			expect(root.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+				'drug licence'
+			)
+		);
 	});
 
 	it('a manager switches it off; an inactive supplier cannot be paid', () => {
@@ -525,6 +792,34 @@ describe('supplier', () => {
 		expect(root.textContent).toContain('Bill PB-1');
 		expect(root.textContent).toContain('-');
 		expect(root.textContent).toContain('Payment SP-1');
+	});
+
+	// lane OA (BFF 5aa): the old books' entries on the statement, an on-account payment as one
+	it('the ledger names an opening bill and an on-account payment of the old books', () => {
+		world.data.supplier = fakePurchaseSupplier({});
+		hold(P.purchaseBillsRead);
+		world.data.ledger = [
+			{
+				kind: 'opening_bill',
+				document_id: 'd3',
+				number: 'OB-1',
+				date: '2026-03-31',
+				debit_paise: 0,
+				credit_paise: 5000
+			},
+			{
+				kind: 'opening_on_account',
+				document_id: 'd4',
+				number: '',
+				date: '2026-03-31',
+				debit_paise: 2000,
+				credit_paise: 0
+			}
+		];
+		const root = mountIn(SupplierDetail, { id: ID });
+		expect(root.textContent).toContain('Opening bill OB-1');
+		expect(root.textContent).toContain('On-account payment');
+		expect(root.textContent).not.toContain('opening_on_account');
 	});
 });
 

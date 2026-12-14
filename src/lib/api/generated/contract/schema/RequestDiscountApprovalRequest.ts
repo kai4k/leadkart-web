@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const RequestDiscountApprovalRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(10).max(1000) })
+	.object({ reason: /*#__PURE__*/ z.string().min(10).max(1000) })
 	.passthrough();

@@ -24,6 +24,7 @@ function render(props: Record<string, unknown>) {
 	flushSync();
 }
 afterEach(() => {
+	vi.restoreAllMocks();
 	if (component) unmount(component);
 	component = undefined;
 	target?.remove();
@@ -231,9 +232,67 @@ describe('DataTable focus follows the row, by id', () => {
 		await tick();
 		await new Promise((r) => setTimeout(r, 0));
 		flushSync();
+		await frame();
 		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-4');
 	});
+
+	// heavy run 2026-12-12 (data-table.spec "rows reordered under the focused row ... do not scroll", WebKit, 2-3% under
+	// load): WebKit scrolls a row focused in the same rendering update its node was moved in into view, preventScroll or
+	// not; a row focused a frame later stays where it is
+	it('a row moved from under focus is focused again in the next frame, not in the task that moved it', async () => {
+		const props = reactiveProps<Record<string, unknown>>(
+			base({ data: items(6), nav: createKeyboardListNav<Item>() })
+		);
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(DataTable as never, { target, props });
+		flushSync();
+		rows()[1]!.focus();
+		flushSync();
+		const focus = vi.spyOn(HTMLElement.prototype, 'focus');
+		props.data = items(6).reverse();
+		flushSync();
+		// the browser drops focus from the moved row (jsdom keeps it: dropped here, as Chromium reports it)
+		(document.activeElement as HTMLElement).blur();
+		await tick();
+		await new Promise((r) => setTimeout(r, 0));
+		expect(focus).not.toHaveBeenCalled();
+		await frame();
+		expect(focus.mock.contexts.map((el) => (el as HTMLElement).dataset.rowId)).toEqual(['i-2']);
+		expect(focus.mock.calls).toEqual([[{ preventScroll: true }]]);
+		expect(document.activeElement?.getAttribute('data-row-id')).toBe('i-2');
+	});
+
+	// review of the heavy-run fixes, M-1: focus the person put on a control of the same row between the reorder and the
+	// frame (a Tab from <body> lands on the row's checkbox) is theirs; only focus on nothing is restored
+	it('focus put on a control of the same row in between stays there', async () => {
+		const state = createBulkSelection<{ id: string }>();
+		const props = reactiveProps<Record<string, unknown>>(
+			base({
+				data: items(6),
+				nav: createKeyboardListNav<Item>(),
+				selection: { mode: 'multi', state, rowLabel: (r: Item) => `Select ${r.name}` }
+			})
+		);
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(DataTable as never, { target, props });
+		flushSync();
+		rows()[1]!.focus();
+		flushSync();
+		props.data = items(6).reverse();
+		flushSync();
+		(document.activeElement as HTMLElement).blur();
+		await tick();
+		await new Promise((r) => setTimeout(r, 0));
+		const box = target.querySelector<HTMLElement>(
+			'tr[data-row-id="i-2"] input[type="checkbox"], tr[data-row-id="i-2"] [role="checkbox"]'
+		)!;
+		box.focus();
+		await frame();
+		expect(document.activeElement).toBe(box);
+	});
 });
+
+const frame = () => new Promise((r) => requestAnimationFrame(r));
 
 describe('DataTable sorting', () => {
 	const run = (data: Item[], column: Partial<DataTableColumn<Item>>) => {
@@ -526,7 +585,9 @@ describe('DataTable columns and markup', () => {
 	it('the header edge is drawn on the cells, so it stays when the header sticks', () => {
 		render(base({ data: items(2) }));
 		for (const th of target.querySelectorAll('thead th')) {
-			expect(th.className).toContain('shadow-[inset_0_-1px_0_0_var(--border)]');
+			expect(th.className).toContain(
+				'shadow-[inset_0_calc(-1*var(--border-thin))_0_0_var(--border)]'
+			);
 		}
 	});
 

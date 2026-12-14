@@ -7,10 +7,12 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		TextareaField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
+	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';
@@ -66,6 +68,7 @@
 			if (made) onCreated?.(made.id);
 		}
 	}}
+	says={saidByNote}
 	formId="purchase-order-form"
 	validateOn="blur"
 	errorLines={{
@@ -74,6 +77,12 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
+		<MissingFieldNote
+			error={create.error ?? edit.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => (form.values.supplier_id = id)}

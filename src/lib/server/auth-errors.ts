@@ -52,7 +52,10 @@ const SIGN_IN_REFUSAL_KEYS: ReadonlyMap<string, string> = new Map([
 	['account_suspended', 'auth.errors.accountSuspended'],
 	// ADR 0078: the right password, but a temporary one an admin set that outlived its 24 hours. A line on the
 	// form (ask the admin to reset it again), not a suspended screen (SigninForm shows only the three above as one).
-	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
+	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired'],
+	// review M7 (BFF_API_CHANGES 5p): the right password, but the person's every current membership is switched off.
+	// Their company did it, so the line sends them to its admin (a person who only left companies stays a 401).
+	['membership_switched_off', 'auth.errors.membershipSwitchedOff']
 ]);
 
 /** The sentence of one of Go's after-the-password 403 codes, or undefined for any other code. */

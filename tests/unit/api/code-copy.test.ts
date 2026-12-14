@@ -37,6 +37,8 @@ describe('the code table', () => {
 			'role_hierarchy_cycle',
 			'role_hierarchy_self_reference',
 			'role_hierarchy_edge_already_exists',
+			// lane OA: an on-account entry takes no payment
+			'on_account_not_payable',
 			'concurrency_conflict',
 			'scope_changed',
 			'scope_invalid',
@@ -61,7 +63,17 @@ describe('the code table', () => {
 			'invalid_cursor',
 			'invalid_filter',
 			'credit_note_limit_reached',
-			'reminder_not_found'
+			'reminder_not_found',
+			// X4E-4 and X4E-5: a dispatch in flight, a settled document
+			'dispatch_in_progress',
+			'order_dispatch_in_progress',
+			'not_pending',
+			// X4E-5: a receipt or return Inventory refused, a bill on a receipt not yet received
+			'receipt_not_received',
+			'debit_note_failed',
+			'batch_mismatch',
+			'batch_not_found',
+			'not_quarantined'
 		]) {
 			expect(goCodeKey(code), code).toBe(`errors.code.${code}`);
 		}
@@ -78,6 +90,12 @@ describe('the code table', () => {
 		expect(codeCopy('tenant_scope_reason_required')).toBe(
 			'Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.'
 		);
+		// the press names another docket, or a person's edge is used on a note being dispatched: no advice that fits one only
+		expect(codeCopy('dispatch_in_progress')).not.toMatch(/press|again/i);
+		// a concurrent new batch is decided by Inventory's ledger: the loser is simply received
+		expect(goCodeKey('batch_conflict')).toBeUndefined();
+		// a refused receipt line is not a quote
+		expect(codeCopy('product_not_found')).not.toMatch(/quote/i);
 		// ADR 0079: a person may be Active in several companies, so these two refusals are gone
 		expect(goCodeKey('email_has_active_membership')).toBeUndefined();
 		expect(goCodeKey('person_active_elsewhere')).toBeUndefined();
@@ -104,9 +122,8 @@ describe('the code table', () => {
 		expect(codeCopy('staff_authority_required')).toBe(
 			'Only LeadKart staff can do this for this person. Ask LeadKart support.'
 		);
-		expect(codeCopy('not_allowed_cross_company')).toBe(
-			'This person also works with another company. Contact LeadKart support to change this.'
-		);
+		// a login is (company, email) (ADR 0079 amendment, 2026-12-09): no refusal for being in another company is left
+		expect(codeCopy('not_allowed_cross_company')).toBeUndefined();
 		expect(codeCopy('admin_tier_required')).toBe(
 			'Only the Company Owner and Administrators can do this.'
 		);
@@ -115,7 +132,16 @@ describe('the code table', () => {
 		);
 		expect(codeCopy('member_roles_inconsistent')).toMatch(/try again in a moment/i);
 		expect(codeCopy('person_memberships_changing')).toMatch(/try again in a moment/i);
+		// a sign-in email move that met another write at the same moment (Go 40P01 → 409): retryable
+		expect(codeCopy('write_conflict')).toMatch(/try again/i);
 		expect(codeCopy('person_not_found')).toBeDefined();
+	});
+
+	it('owner decision 3 (2026-12-08): a LeadKart staff address is never added by a company', () => {
+		const line = codeCopy('staff_email');
+		expect(line).toMatch(/LeadKart staff/);
+		// the form says to use another address; it never says who the address belongs to beyond "LeadKart staff"
+		expect(line).toMatch(/different email/i);
 	});
 
 	it('a code Go no longer sends has no copy (ADR 0069: no not_approver, no role_deleted)', () => {

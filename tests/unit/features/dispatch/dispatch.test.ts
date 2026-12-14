@@ -13,8 +13,10 @@ import {
 } from '#lib/features/dispatch/api.ts';
 import { markDispatchedSchema, markFailedSchema } from '#lib/features/dispatch/schemas.ts';
 import {
+	canRetryDispatch,
 	consignmentStatus,
 	DISPATCH_EMPTY,
+	dispatchFailure,
 	DISPATCH_VIEWS,
 	dispatchViewStatus,
 	formatWeight,
@@ -25,6 +27,8 @@ import {
 	stampLines,
 	transitionLabel
 } from '#lib/features/dispatch/view-models.ts';
+import { codeCopy } from '#lib/api/code-copy.ts';
+import { FAKE_NOW } from '../../../support/fake/index.ts';
 import { fakeConsignmentNote } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -111,6 +115,8 @@ describe('request schemas', () => {
 describe('view-model', () => {
 	it("offers only the steps Go's domain allows", () => {
 		expect(nextTransitions('pending')).toEqual(['dispatch', 'failed']);
+		expect(nextTransitions('dispatching')).toEqual([]);
+		expect(nextTransitions('dispatch_failed')).toEqual(['dispatch', 'failed']);
 		expect(nextTransitions('dispatched')).toEqual(['in_transit', 'delivered', 'failed']);
 		expect(nextTransitions('in_transit')).toEqual(['delivered', 'failed']);
 		expect(nextTransitions('delivered')).toEqual([]);
@@ -121,6 +127,11 @@ describe('view-model', () => {
 		expect(transitionLabel('in_transit')).toBe('Mark in transit');
 		expect(consignmentStatus('failed')).toEqual({ label: 'Failed', variant: 'danger' });
 		expect(consignmentStatus('delivered').variant).toBe('success');
+		expect(consignmentStatus('dispatching')).toEqual({ label: 'Dispatching', variant: 'info' });
+		expect(consignmentStatus('dispatch_failed')).toEqual({
+			label: 'Dispatch failed',
+			variant: 'danger'
+		});
 		expect(formatWeight(750)).toBe('750 g');
 		expect(formatWeight(12500)).toBe('12.5 kg');
 		expect(formatWeight(2000)).toBe('2 kg');
@@ -130,6 +141,7 @@ describe('view-model', () => {
 		expect(DISPATCH_VIEWS.map((v) => v.id)).toEqual([
 			'all',
 			'pending',
+			'dispatch-failed',
 			'dispatched',
 			'in-transit',
 			'delivered',
@@ -137,11 +149,14 @@ describe('view-model', () => {
 		]);
 		expect(dispatchViewStatus('all')).toBeUndefined();
 		expect(dispatchViewStatus('in-transit')).toBe('in_transit');
+		expect(dispatchViewStatus('dispatch-failed')).toBe('dispatch_failed');
 		for (const v of DISPATCH_VIEWS) expect(DISPATCH_EMPTY[v.id].title).toBeTruthy();
 	});
 
 	it('the footer: ONE main step, failing at its start, the others beside the main one', () => {
 		expect(noteActions('pending')).toEqual({ main: 'dispatch', others: [], fail: true });
+		expect(noteActions('dispatching')).toEqual({ main: undefined, others: [], fail: false });
+		expect(noteActions('dispatch_failed')).toEqual({ main: 'dispatch', others: [], fail: true });
 		expect(noteActions('dispatched')).toEqual({
 			main: 'delivered',
 			others: ['in_transit'],
@@ -182,5 +197,69 @@ describe('view-model', () => {
 		} as never);
 		expect(lines.map((l) => l.key)).toEqual(['created', 'dispatched', 'in_transit', 'delivered']);
 		expect(stampLines(note() as never).map((l) => l.key)).toEqual(['created']);
+	});
+});
+
+describe('the dispatch saga (X4E-4)', () => {
+	it('the fake note of each saga status carries what Go sends with it', () => {
+		expect(fakeConsignmentNote({ status: 'dispatching' }).dispatch_requested_at).toBeTruthy();
+		const failed = fakeConsignmentNote({ status: 'dispatch_failed' });
+		expect(failed.dispatch_failure?.code).toBeTruthy();
+		expect(failed.dispatched_at).toBeUndefined();
+		expect(fakeConsignmentNote({ status: 'dispatched' }).dispatch_failure).toBeUndefined();
+	});
+
+	it('a fake dispatching note is as old as Go says it is stalled: asked a minute or two ago, or five minutes and more', () => {
+		const age = (n: { dispatch_requested_at?: string }) =>
+			FAKE_NOW - Date.parse(n.dispatch_requested_at!);
+		const fresh = fakeConsignmentNote({ status: 'dispatching' });
+		expect(age(fresh)).toBeLessThan(5 * 60_000);
+		expect(fresh.stalled).toBeUndefined();
+		const stalled = fakeConsignmentNote({ status: 'dispatching', stalled: true });
+		expect(age(stalled)).toBeGreaterThanOrEqual(5 * 60_000);
+		const old = fakeConsignmentNote({
+			status: 'dispatching',
+			dispatch_requested_at: new Date(FAKE_NOW - 20 * 60_000).toISOString()
+		});
+		expect(old.stalled).toBe(true);
+	});
+
+	const AT = '2026-12-13T09:30:00Z';
+
+	it.each([
+		['order_not_invoiced', /no invoice yet/],
+		['order_not_dispatchable', /can't be dispatched in its current state/],
+		['order_stock_not_held', /No stock is held/],
+		['order_stock_mismatch', /doesn't match the quantities/],
+		['order_stock_expired', /past its expiry date/]
+	])('a failed dispatch says %s in words, and when', (code, words) => {
+		const out = dispatchFailure(
+			note({ status: 'dispatch_failed', dispatch_failure: { code, failed_at: AT } }) as never
+		);
+		expect(out?.code).toBe(code);
+		expect(codeCopy(out?.code)).toMatch(words);
+		expect(out?.at).toBe(AT);
+	});
+
+	it('has no failure to show on a note that did not fail its dispatch', () => {
+		expect(dispatchFailure(note() as never)).toBeNull();
+		expect(dispatchFailure(note({ status: 'dispatching' }) as never)).toBeNull();
+	});
+
+	it('a row of a note being dispatched reads Dispatching', () => {
+		expect(noteRow(note({ status: 'dispatching', docket_number: 'DKT-1' }) as never)).toMatchObject(
+			{
+				statusLabel: 'Dispatching',
+				statusVariant: 'info'
+			}
+		);
+	});
+
+	it('offers Try again only on a stalled dispatch that holds its docket', () => {
+		const stalled = { status: 'dispatching', stalled: true, docket_number: 'DKT-1' };
+		expect(canRetryDispatch(note(stalled) as never)).toBe(true);
+		expect(canRetryDispatch(note({ ...stalled, stalled: false }) as never)).toBe(false);
+		expect(canRetryDispatch(note({ ...stalled, status: 'dispatch_failed' }) as never)).toBe(false);
+		expect(canRetryDispatch(note({ ...stalled, docket_number: undefined }) as never)).toBe(false);
 	});
 });

@@ -1,5 +1,5 @@
 /**
- * A private copy of the BUILT server (`build/index.js`) for a spec that needs an environment the
+ * A private copy of the BUILT server (`server.ts` over `build/`) for a spec that needs an environment the
  * worker's own e2e server (helpers/servers.ts, NODE_ENV=test) does not have: another NODE_ENV, another
  * PUBLIC_SITE_URL. Each copy listens on a free port, its output is kept for the failure message,
  * and `stopBuiltServer` waits for it to exit and proves the port is free again. Started and stopped

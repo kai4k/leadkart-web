@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const MintCreditNoteResponse = /*#__PURE__*/ z
-	.object({ credit_note_id: z.string().uuid(), number_display: z.string() })
+	.object({
+		credit_note_id: /*#__PURE__*/ z.string().uuid(),
+		number_display: /*#__PURE__*/ z.string()
+	})
 	.passthrough();

@@ -24,6 +24,16 @@ describe('createUserRequestSchema', () => {
 		expect(createUserRequestSchema.parse(ok)).toEqual(ok);
 		expect(() => createUserRequestSchema.parse({ ...ok, sneaky: 'no' })).toThrow();
 	});
+	it('a mobile is optional: blank, or an Indian mobile as Go stores it', () => {
+		const ok = { email: 'a@b.com', password: 'CorrectHorse-1', first_name: 'A', last_name: 'B' };
+		expect(createUserRequestSchema.parse({ ...ok, mobile: '' }).mobile).toBe('');
+		expect(createUserRequestSchema.parse({ ...ok, mobile: '+919876500001' }).mobile).toBe(
+			'+919876500001'
+		);
+		const bad = createUserRequestSchema.safeParse({ ...ok, mobile: '+911234500001' });
+		expect(bad.success).toBe(false);
+		expect(bad.error?.issues[0]?.message).toBe('form.errors.mobileInvalid');
+	});
 	it('rejects invalid email', () => {
 		expect(() =>
 			createUserRequestSchema.parse({ email: 'no', password: 'x', first_name: 'A', last_name: 'B' })
@@ -32,15 +42,14 @@ describe('createUserRequestSchema', () => {
 });
 
 describe('createUserResponseSchema (the generated CreateUserResponse, or `{ id }` for a creator who cannot read)', () => {
-	const member = {
-		...fakeMember({ membership_id: U(2), email: 'a@b.com', status: 'active', role_ids: [] }),
-		person_existed: false
-	};
-	it('the member as GET returns it, plus person_existed', () => {
-		expect(createUserResponseSchema.parse(member)).toMatchObject({
-			membership_id: U(2),
-			person_existed: false
-		});
+	const member = fakeMember({
+		membership_id: U(2),
+		email: 'a@b.com',
+		status: 'active',
+		role_ids: []
+	});
+	it('the member as GET returns it', () => {
+		expect(createUserResponseSchema.parse(member)).toMatchObject({ membership_id: U(2) });
 	});
 	it('{ id }: the membership id alone', () => {
 		expect(createUserResponseSchema.parse({ id: U(2) })).toEqual({ id: U(2) });
@@ -48,9 +57,7 @@ describe('createUserResponseSchema (the generated CreateUserResponse, or `{ id }
 	it('refuses a body with neither shape', () => {
 		expect(() => createUserResponseSchema.parse({})).toThrow();
 		expect(() => createUserResponseSchema.parse({ id: 'not-a-uuid' })).toThrow();
-		expect(() =>
-			createUserResponseSchema.parse({ membership_id: U(2), person_existed: false })
-		).toThrow();
+		expect(() => createUserResponseSchema.parse({ membership_id: U(2) })).toThrow();
 	});
 });
 

@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const PatchCompanyGstRateRequest = /*#__PURE__*/ z
 	.object({
-		label: z.string().max(40).optional(),
-		confirmed_by: z.string().max(120).optional(),
-		confirmed_on: z.string().optional(),
-		active: z.boolean().optional(),
-		reason: z.string().max(500)
+		label: /*#__PURE__*/ z.string().max(40).optional(),
+		confirmed_by: /*#__PURE__*/ z.string().max(120).optional(),
+		confirmed_on: /*#__PURE__*/ z.string().optional(),
+		active: /*#__PURE__*/ z.boolean().optional(),
+		reason: /*#__PURE__*/ z.string().max(500)
 	})
 	.passthrough();

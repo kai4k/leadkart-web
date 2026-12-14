@@ -23,7 +23,8 @@ export function changeEmailMutation<Account>(target: RecoveryTarget<Account>) {
  */
 export function resetPasswordMutation<Account>(target: Pick<RecoveryTarget<Account>, 'reset'>) {
 	return createResourceMutation({
-		fn: target.reset,
+		fn: ({ id, membershipIds }: { id: string; membershipIds?: readonly string[] }) =>
+			target.reset(id, membershipIds),
 		invalidate: () => [],
 		successToast: '',
 		inlineErrors: true,

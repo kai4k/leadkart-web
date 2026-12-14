@@ -79,9 +79,9 @@
 		)}
 	>
 		{#if state === 'complete'}
-			<Check size={16} aria-hidden="true" />
+			<Check class="size-(--icon-sm)" aria-hidden="true" />
 		{:else if state === 'error'}
-			<AlertTriangle size={16} aria-hidden="true" />
+			<AlertTriangle class="size-(--icon-sm)" aria-hidden="true" />
 		{:else}
 			{index}
 		{/if}

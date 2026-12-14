@@ -39,8 +39,7 @@ const people = (n: number, from = 0) =>
 	Array.from({ length: n }, (_, i) =>
 		fake(ActivatedUserDto, {
 			membership_id: `00000000-0000-4000-8000-${String(from + i).padStart(12, '0')}`,
-			temporary_password: `Tmp-${from + i}`,
-			person_existed: false
+			temporary_password: `Tmp-Pass-${String(from + i).padStart(7, '0')}`
 		})
 	);
 const answer = (over: Partial<Answer>): Answer =>
@@ -97,7 +96,7 @@ describe('createActivation', () => {
 		await a.all();
 		expect(m.mutateAsync).toHaveBeenCalledTimes(3);
 		expect(a.activated).toHaveLength(100);
-		expect(a.activated[99].temporary_password).toBe('Tmp-99');
+		expect(a.activated[99].temporary_password).toBe('Tmp-Pass-0000099');
 		expect(a.error).toBe(failure);
 		expect(a.running).toBe(false);
 	});
@@ -122,13 +121,53 @@ describe('createActivation', () => {
 		expect(a.skipped.map((s) => [s.membership_id, s.code])).toEqual([[uuid(1), 'forbidden']]);
 	});
 
-	it('stops when a call activates nobody', async () => {
+	it('stops when a call activates nobody, and says how many remain (review M6)', async () => {
 		const m = fakeMutation(answer({ activated: [], remaining: 5 }));
 		const a = createActivation(m);
 		await a.all();
 		expect(m.mutateAsync).toHaveBeenCalledTimes(1);
 		expect(a.activated).toEqual([]);
+		expect(a.remaining).toBe(5);
 		expect(a.done).toBe(true);
+	});
+
+	it('remembers what the last call left over, and nothing once it is cleared', async () => {
+		const m = fakeMutation(
+			answer({ activated: people(2), remaining: 3 }),
+			answer({ activated: [], remaining: 3 })
+		);
+		const a = createActivation(m);
+		await a.all();
+		expect(a.remaining).toBe(3);
+		a.clear();
+		expect(a.remaining).toBe(0);
+	});
+
+	// review I2: leaving the page loses the passwords; the run is unsaved while it runs and while its result holds a
+	// password nobody has closed
+	it('is unsaved while running and while its result holds a password', async () => {
+		let release!: (a: Answer) => void;
+		const mutateAsync = vi.fn(() => new Promise<Answer>((r) => (release = r)));
+		const a = createActivation({ mutateAsync, reset: vi.fn() });
+		expect(a.unsaved).toBe(false);
+		const run = a.selected([uuid(1)]);
+		expect(a.unsaved).toBe(true);
+		release(answer({ activated: people(1) }));
+		await run;
+		expect(a.unsaved).toBe(true);
+		a.clear();
+		expect(a.unsaved).toBe(false);
+	});
+
+	it('is saved when the result activated nobody (every one skipped): no password to lose', async () => {
+		const a = createActivation(
+			fakeMutation(
+				answer({ activated: [], skipped: [fake(SkippedUserDto, { membership_id: uuid(7) })] })
+			)
+		);
+		await a.selected([uuid(7)]);
+		expect(a.done).toBe(true);
+		expect(a.unsaved).toBe(false);
 	});
 
 	it('sends selected ids in chunks of 50', async () => {
@@ -174,7 +213,7 @@ describe('createActivation', () => {
 		await first;
 		await a.all();
 		expect(m.mutateAsync).toHaveBeenCalledOnce();
-		expect(a.activated[0].temporary_password).toBe('Tmp-0');
+		expect(a.activated[0].temporary_password).toBe('Tmp-Pass-0000000');
 		a.clear();
 		await a.selected([uuid(1)]);
 		expect(m.mutateAsync).toHaveBeenCalledTimes(2);
@@ -219,7 +258,7 @@ describe('the query client holds no password', () => {
 		const secret = 'Tmp-Never-Cached-777';
 		gw.activateMembers.mockResolvedValue(
 			answer({
-				activated: [fake(ActivatedUserDto, { temporary_password: secret, person_existed: false })]
+				activated: [fake(ActivatedUserDto, { temporary_password: secret })]
 			})
 		);
 		const a = createActivation(activateMembersMutation());

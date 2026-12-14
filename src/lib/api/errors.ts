@@ -1,4 +1,5 @@
 import { isUuid } from '#lib/utils/uuid.ts';
+import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
 import type { components } from './generated/index.ts';
 import { formatMoney } from '#lib/utils/format.ts';
 import { codeCopy } from './code-copy.ts';
@@ -35,6 +36,10 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	/** 422 `invoice_total_mismatch`: the lines and their GST, and how far from the printed total is allowed. */
 	computed_total_paise?: number;
 	tolerance_paise?: number;
+	/** 422 `import_chunk_refused` (Go's `ImportChunkRefusedProblem`): the verdict of every row; parsed before use. */
+	results?: unknown;
+	/** 422 `missing_field` (Go's completeness problem): the record and the field the action needs; parsed before use. */
+	missing?: unknown;
 };
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
@@ -51,6 +56,10 @@ export const SESSION_RENEWAL_FAILED_MESSAGE = 'Session could not be renewed — 
 export const SCOPE_INVALID_CODE = 'scope_invalid';
 export const SCHEMA_MISMATCH_CODE = 'schema_mismatch';
 export const CSRF_MISMATCH_CODE = 'csrf_mismatch';
+/** 422 from Go's bulk import: a commit chunk with at least one failing row; nothing was written. */
+export const IMPORT_CHUNK_REFUSED_CODE = 'import_chunk_refused';
+/** 422 from any action that needs a field an imported record misses (it replaces the per-field codes). */
+export const MISSING_FIELD_CODE = 'missing_field';
 /**
  * Go (authn/tenant_scope.go) answers these when the BFF-injected X-Tenant-Id is unusable: the
  * scope is dead, so the session guard exits it. The other tenant-scope codes are ordinary
@@ -153,7 +162,7 @@ export class ApiError extends Error {
 		this.code = code;
 	}
 
-	static fromResponse(response: Response, rawBody: ApiErrorBody | null): ApiError {
+	static fromResponse(response: ResponseHead, rawBody: ApiErrorBody | null): ApiError {
 		const body = typeof rawBody === 'object' && rawBody !== null ? rawBody : null;
 		const code = firstText(body?.error);
 		const text = firstText(body?.message, body?.detail);
@@ -168,11 +177,19 @@ export class ApiError extends Error {
 			err.retryAfterSeconds = retryAfter;
 			return err;
 		}
+		if (response.status === 422 && code === IMPORT_CHUNK_REFUSED_CODE) {
+			return importRefusalOf(response, body, traceId);
+		}
 		switch (response.status) {
 			case 400:
-			case 422:
-				err = new ValidationError(flattenFieldErrors(body?.errors), response.status, text, traceId);
+			case 422: {
+				const missing = code === MISSING_FIELD_CODE ? missingOf(body) : undefined;
+				const fields = flattenFieldErrors(body?.errors);
+				err = missing
+					? new MissingFieldError(missing, fields, text, traceId)
+					: new ValidationError(fields, response.status, text, traceId);
 				break;
+			}
 			case 401:
 				err = new AuthError(401, traceId, text);
 				break;
@@ -192,7 +209,9 @@ export class ApiError extends Error {
 						text,
 						holdersOf(body),
 						existingLeadOf(body),
-						code === 'credit_hold' ? creditHoldOf(body) : undefined
+						code === 'credit_hold' ? creditHoldOf(body) : undefined,
+						twinRowOf(body),
+						flattenFieldErrors(body?.errors)
 					);
 				}
 				break;
@@ -263,6 +282,125 @@ export function codeOnField(err: unknown, code: string, field: string): unknown 
 	named.retryAfterSeconds = err.retryAfterSeconds;
 	return named;
 }
+
+/**
+ * A conflict Go names with a code shared by many records (`already_exists` on `batch_number`), refined for one request:
+ * the same conflict with `field` carrying `code`, a code `fieldErrorCopy` words for that record. Any other error, or
+ * the field with another code, is returned as is. The gateway that owns the request's field names calls it.
+ */
+export function conflictCodeOnField(
+	err: unknown,
+	field: string,
+	from: string,
+	code: string
+): unknown {
+	if (!(err instanceof ConflictError) || err.fields[field] !== from) return err;
+	const named = new ConflictError(
+		err.message,
+		err.traceId,
+		err.detail,
+		{ count: err.holders, names: err.holderNames },
+		err.existingLeadId,
+		err.creditHold,
+		err.twinRowId,
+		{ ...err.fields, [field]: code }
+	);
+	named.code = err.code;
+	return named;
+}
+
+/** The kinds of record a gap belongs to (Go `completeness.Kind`). */
+export type MissingKind = 'product' | 'batch' | 'supplier' | 'customer' | 'company';
+/** The actions a missing field blocks (Go `completeness.Action`, the contract's `MissingFieldGap.blocks`). */
+export type MissingAction = components['schemas']['MissingFieldGap']['blocks'][number];
+/** What a `missing_field` refusal names: the record, the field it misses and the action that needs it. */
+export interface MissingField {
+	readonly kind: MissingKind;
+	readonly record_id: string;
+	readonly record_name: string;
+	readonly field: string;
+	readonly action: MissingAction;
+}
+
+const text = (v: unknown): v is string => typeof v === 'string' && v.trim() !== '';
+
+/**
+ * The `missing` member of a `missing_field` body, typed; one without a kind, an action, a field or a record is dropped.
+ * A kind or an action Go adds later is kept: the words have a fallback for it (`missing-field-copy.ts`).
+ */
+function missingOf(body: ApiErrorBody | null): MissingField | undefined {
+	const m = body?.missing as Partial<Record<keyof MissingField, unknown>> | null | undefined;
+	return m && [m.kind, m.action, m.field, m.record_id].every(text)
+		? ({ ...m, record_name: text(m.record_name) ? m.record_name : '' } as MissingField)
+		: undefined;
+}
+
+/**
+ * 422 `missing_field`: an action stopped because a record it needs misses a field (an imported product without an
+ * HSN, a customer without a state or a phone, a batch without an expiry, the company without a GSTIN). `missing` names
+ * the record and the field; the feature that shows it words the sentence and links the record
+ * (`MissingFieldNote`, over `missing-field-copy.ts`). A validation error too: `fields` keeps the request member Go names
+ * (`items[1].product_id`), so a form says it on the line. `message` is fixed copy.
+ */
+export class MissingFieldError extends ValidationError {
+	declare readonly status: 422;
+	readonly missing: MissingField;
+	constructor(
+		missing: MissingField,
+		fields: Record<string, string>,
+		detail?: string,
+		traceId?: string
+	) {
+		super(fields, 422, detail, traceId);
+		this.name = 'MissingFieldError';
+		this.code = MISSING_FIELD_CODE;
+		this.missing = missing;
+	}
+}
+
+type ImportChunkRefusedProblem = components['schemas']['ImportChunkRefusedProblem'];
+/** The `results` member of Go's `ImportChunkRefusedProblem` (ErrorResponse + `results: BulkImportRowResult[]`). */
+const importRefusedResults = BulkImportRowResult.array();
+
+/**
+ * 422 `import_chunk_refused`: a bulk import commit chunk with at least one failing row, so nothing of it was
+ * written. `results` is the verdict of every row of the chunk, in row order, exactly as Go sent it (checked
+ * against the contract); the wizard shows the failing rows from it. `message` is fixed copy.
+ */
+export class ImportRefusedError extends ApiError {
+	declare readonly status: 422;
+	readonly results: ImportChunkRefusedProblem['results'];
+	/** Go's own text, for logs and support; never shown. */
+	readonly detail: string | undefined;
+
+	constructor(results: ImportChunkRefusedProblem['results'], traceId?: string, detail?: string) {
+		super(422, traceId, IMPORT_CHUNK_REFUSED_CODE);
+		this.name = 'ImportRefusedError';
+		this.results = results;
+		this.detail = detail;
+		this.message = 'Some rows cannot be imported, so nothing from this part of the file was saved.';
+	}
+}
+
+/** The refusal with its rows; a body whose `results` does not match the contract is a SchemaError (no rows to show). */
+function importRefusalOf(
+	response: ResponseHead,
+	body: ApiErrorBody | null,
+	traceId: string | undefined
+): ApiError {
+	const parsed = importRefusedResults.safeParse(body?.results);
+	if (!parsed.success) {
+		const issues = parsed.error.issues.map((i) => ({
+			path: ['results', ...i.path].join('.'),
+			message: i.message
+		}));
+		return new SchemaError(response.url || 'unknown resource', issues);
+	}
+	return new ImportRefusedError(parsed.data, traceId, firstText(body?.message, body?.detail));
+}
+
+/** What an error is made from: the answer's status, URL and headers (its body is read by the caller). */
+export type ResponseHead = Pick<Response, 'status' | 'url' | 'headers'>;
 
 export interface SchemaIssue {
 	path: string;
@@ -403,6 +541,10 @@ export class ConflictError extends ApiError {
 	readonly existingLeadId: string | undefined;
 	/** 409 `credit_hold`: why the confirm stopped and the position judged; undefined for any other conflict. */
 	readonly creditHold: CreditHold | undefined;
+	/** 409 `inbox_row_duplicate`: the open Import inbox row the edit would repeat (to open it); else undefined. */
+	readonly twinRowId: string | undefined;
+	/** The field a conflict is on, as Go names it (`errors{mobile: [mobile_taken]}`): its first code per field. */
+	readonly fields: Record<string, string>;
 
 	constructor(
 		copy?: string,
@@ -410,7 +552,9 @@ export class ConflictError extends ApiError {
 		detail?: string,
 		holders?: { count?: number; names?: readonly string[] },
 		existingLeadId?: string,
-		creditHold?: CreditHold
+		creditHold?: CreditHold,
+		twinRowId?: string,
+		fields: Record<string, string> = {}
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -419,8 +563,27 @@ export class ConflictError extends ApiError {
 		this.holderNames = holders?.names ?? [];
 		this.existingLeadId = existingLeadId;
 		this.creditHold = creditHold;
+		this.twinRowId = twinRowId;
+		this.fields = fields;
 		this.message = copy ?? CONFLICT_COPY;
 	}
+}
+
+/**
+ * Whether a refusal names fields, each with its first code: a validation error (400 / 422), or a conflict Go puts on
+ * a field (409 `mobile_taken` on `mobile`). One that names none, or no refusal of the API, is said by the banner.
+ */
+export function refusesFields(err: unknown): err is ValidationError | ConflictError {
+	return (
+		(err instanceof ValidationError || err instanceof ConflictError) &&
+		Object.keys(err.fields).length > 0
+	);
+}
+
+/** The inbox row an `inbox_row_duplicate` body names, when it is a real id; anything else is dropped. */
+function twinRowOf(body: ApiErrorBody | null): string | undefined {
+	const id = body?.twin_row_id;
+	return typeof id === 'string' && isUuid(id) ? id : undefined;
 }
 
 /** The lead a `duplicate_phone` body names, when it is a real id; anything else is dropped. */

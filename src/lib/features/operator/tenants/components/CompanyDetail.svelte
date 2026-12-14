@@ -17,7 +17,6 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { isPlatformTenant, tenantStatus } from '#lib/features/tenant/index.ts';
 	import type { EnterScope } from '#lib/features/operator/scope/index.ts';
-	import { impersonation } from '../../impersonation/stores/impersonation.svelte.ts';
 	import type { TenantDto } from '../types';
 	import { canActivate, canSuspend } from '../view-models';
 	import { formatDate } from '#lib/utils/format.ts';
@@ -69,11 +68,7 @@
 					</Button>
 				{/if}
 				{#if canImpersonate}
-					<Button
-						variant="ghost"
-						disabled={impersonation.active !== null || impersonation.status === 'mutating'}
-						onclick={onImpersonate}
-					>
+					<Button variant="ghost" onclick={onImpersonate}>
 						<Icon icon={Eye} size="sm" /> Impersonate
 					</Button>
 				{/if}

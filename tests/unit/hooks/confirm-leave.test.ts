@@ -42,6 +42,24 @@ describe('confirmLeave', () => {
 		expect(ask).toHaveBeenCalledTimes(2);
 	});
 
+	it('asks in the words of the guard that has unsaved input (the generic line when it has none of its own)', () => {
+		const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+		let passwords = false;
+		mountGuard(() => true);
+		const second = guardInRoot(() => passwords, 'The passwords cannot be shown again.');
+		try {
+			confirmLeave();
+			expect(ask).toHaveBeenLastCalledWith('You have unsaved changes. Leave without saving?');
+			passwords = true;
+			confirmLeave();
+			expect(ask).toHaveBeenLastCalledWith('The passwords cannot be shown again.');
+			confirmLeave('The caller says.');
+			expect(ask).toHaveBeenLastCalledWith('The caller says.');
+		} finally {
+			second();
+		}
+	});
+
 	it('never asks while a security reload is pending or after sign-out', () => {
 		const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
 		mountGuard(() => true);

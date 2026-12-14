@@ -44,18 +44,28 @@ export interface paths {
 				};
 				400: components['responses']['BadRequest'];
 				/**
-				 * @description `invalid_credentials`: a wrong password, an unknown or malformed email, a person
-				 *     with no usable membership, all in the same shape. The body carries
-				 *     `attempts_left`: how many more wrong passwords this address may try before the
-				 *     account pauses (`423`), counted from the attempt just refused (`9` after the
-				 *     first of ten). It is present for EVERY address, with the same countdown (a
+				 * @description `invalid_credentials`: a password that matches the login of none of the person's
+				 *     current memberships, an unknown or malformed email, a person with no usable
+				 *     membership, all in the same shape. The lockout is per login (ADR 0079 amendment fix
+				 *     rounds 1 to 3): an attempt counts only when no current login accepts the password, and
+				 *     then once against each current login it was tried on; a sign-in or an admin reset in one
+				 *     company never clears another's. An acceptance takes back what the attempt counted on
+				 *     the other logins only when the accepting login's password was set before the lockout
+				 *     window began (15 minutes): a password written inside it (a change, a reset, an issued
+				 *     or typed password) leaves the attempt counted on the others. A right password that is
+				 *     then refused (an expired temporary password, a suspended or pending company) counts
+				 *     as a failure everywhere. The body carries
+				 *     `attempts_left`: how many more wrong passwords may be tried before the sign-in pauses
+				 *     (`423`), the fewest left among the logins tried, counted from the attempt just refused
+				 *     (`9` after the first of ten). It is present for EVERY address, with the same countdown (a
 				 *     real account keeps its own counter, an address with no account a counter keyed
 				 *     by a hash of the email, and a malformed email always answers `9`), so it says
 				 *     nothing about whether an account exists. The attempt that crosses the threshold
 				 *     is the `423`, never a `401` with `0`. A person with no usable membership who
 				 *     sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 				 *     counts, the countdown goes on, and on the tenth try it is the `423`. Only a
-				 *     sign-in that opens a session clears the count.
+				 *     login's own successful sign-in, or that company's admin reset of it, clears its count.
+				 *     Every answer of this route costs the same work: at least three password verifies.
 				 */
 				401: {
 					headers: {
@@ -93,15 +103,25 @@ export interface paths {
 				 *     codes above. The web says "This temporary password has expired. Ask your admin to
 				 *     reset it again."
 				 *
-				 *     `company_choice_required` (ADR 0079): the password was CORRECT and the person is
-				 *     Active in more than one company whose members may sign in now. No session was
+				 *     `company_choice_required` (ADR 0079): the password was CORRECT for the person's login
+				 *     in more than one company where they are Active and whose members may sign in now (a
+				 *     login is (company, email) since ADR 0079's amendment of 2026-12-09: the password is
+				 *     checked against the login of each of the person's memberships). No session was
 				 *     opened; the attempt count is cleared. The body (`CompanyChoiceRequiredProblem`, the
 				 *     shape of Auth0's `mfa_required`) carries `company_choice_token` (valid 5 minutes, for
 				 *     this person only), its `expires_at`, and `companies` in name order (case-insensitive).
 				 *     Send the token and the chosen `membership_id` to `POST /api/v1/auth/login/company`;
 				 *     `POST /api/v1/auth/login/companies` lists what the token still offers. Answered only
 				 *     after the password was verified, like the codes above: a wrong password never
-				 *     reveals a company. A person Active in one such company signs straight in (`200`).
+				 *     reveals a company, and `companies` lists only those whose password this sign-in
+				 *     proved. A password that proves one such company signs straight in (`200`).
+				 *
+				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT for no
+				 *     Active membership's login but for at least one switched-off (Inactive) one's: that
+				 *     company switched their sign-in off. Answered only after the password was verified,
+				 *     like the codes above; the attempt is not counted and clears the count (a lockout still
+				 *     answers `423`). The web says their sign-in is switched off and to ask their company's
+				 *     admin. A person who only left companies stays `401 invalid_credentials`.
 				 *     The three extensions are on `ErrorResponse` (every error answer references it);
 				 *     `CompanyChoiceRequiredProblem` is the same body with them required.
 				 */
@@ -121,7 +141,8 @@ export interface paths {
 				 *     An email with no usable account (unknown, deactivated, GLOBALLY
 				 *     SUSPENDED) locks on the same schedule and answers identically, so 423 does not
 				 *     reveal that an account exists (ADR 0068 D12). While locked, even the correct
-				 *     password answers 423.
+				 *     password answers 423. Per login (ADR 0079 amendment fix round 1): `423` only when
+				 *     every login the password was tried on is locked; Retry-After is the earliest unlock.
 				 */
 				423: {
 					headers: {
@@ -178,7 +199,8 @@ export interface paths {
 		/**
 		 * List the companies a company-choice token still offers
 		 * @description ADR 0079. The companies the `company_choice_token` of a `403 company_choice_required`
-		 *     login still offers: those it offered in which the person is still Active and whose
+		 *     login still offers: those it offered (the companies whose password the sign-in proved) in
+		 *     which the person is still Active, whose login is unchanged since, and whose
 		 *     company's members may sign in now (a company suspended since drops out), in name order
 		 *     (case-insensitive), and the token's `expires_at`. Reading does not spend the token.
 		 *
@@ -343,7 +365,10 @@ export interface paths {
 		/**
 		 * Switch the signed-in session to another company of the caller
 		 * @description ADR 0079. A person Active in several companies moves the signed-in session to another of
-		 *     them (the choices are `companies` in `GET /api/v1/auth/me/capabilities`). Opens a session
+		 *     them whose password the sign-in proved (ADR 0079 amendment, 2026-12-09: the session keeps
+		 *     the memberships its sign-in proved, and their login stamps then; the choices are
+		 *     `companies` in `GET /api/v1/auth/me/capabilities`). Any other company needs a fresh sign-in
+		 *     with its own password. Opens a session
 		 *     in the company of `membership_id` exactly as a sign-in there would, one device at a time:
 		 *     every other session of the person ends (reason `company_switched`), and
 		 *     answers the same `200 LoginResponse`. It also uses up any
@@ -361,7 +386,7 @@ export interface paths {
 		 *     The new session keeps the device label of the session switched from (a switch is the same
 		 *     device); a refresh token of a session a switch ended answers `401 refresh_rejected` with
 		 *     `reason: session_replaced`. A switch to the company the session is already in is refused
-		 *     before anything is spent (`422 already_current`).
+		 *     before anything is spent (`422 validation_failed` with `errors.membership_id: ["already_current"]`).
 		 *
 		 *     Limited per PERSON with the company-choice budget
 		 *     (`LEADKART_RATE_LIMIT__COMPANY_CHOICE__*`), on top of the global limiter (keyed by
@@ -419,8 +444,9 @@ export interface paths {
 				};
 				/**
 				 * @description `validation_failed` with `errors.membership_id: ["not_yours"]`: the membership is
-				 *     not an Active membership of the caller (another person's, one they left or were
-				 *     switched off from, or none); `["already_current"]`: the session is already in that
+				 *     not an Active membership of the caller whose password the session's sign-in proved
+				 *     (another person's, one they left or were switched off from, one whose login changed
+				 *     since, one the sign-in did not prove, or none); `["already_current"]`: the session is already in that
 				 *     company (nothing spent or opened).
 				 */
 				422: {
@@ -990,9 +1016,6 @@ export interface paths {
 		 *     Enumeration-safe per ADR 0044 — callers who lack access to the matched
 		 *     tenant see an empty list, indistinguishable from "no such slug."
 		 *
-		 *     Supersedes `GET /api/v1/tenants/by-slug/{slug}` (deprecated; grandfathered
-		 *     for v0.2 frontend-contract compatibility per ADR 0049).
-		 *
 		 *     v0.2 supports `slug` only; future filters (`status`, `created_after`)
 		 *     land per Stripe listing-endpoint canon.
 		 *
@@ -1044,7 +1067,8 @@ export interface paths {
 		 *     set consults, ADR 0068 D13 addendum: `Welcome@123`, `Pharma@123`, `P@ssw0rd1!`, a run
 		 *     such as `Abcdefg1!`) is `422 password_breached`. Nothing is created on either.
 		 *
-		 *     When `admin_email` belongs to an existing person active in no company, that person
+		 *     When `admin_email` belongs to an existing person current in no other company (Active or
+		 *     switched off; owner decision 2 of 2026-12-08), that person
 		 *     becomes the owner and `admin_password` REPLACES their credential (ADR 0078, re-review
 		 *     OOS-1), as `POST /api/v1/users` does for a returning person: must change it at the next
 		 *     sign-in, it expires after `identity.temporary_password_ttl`, any pending temporary password
@@ -1052,6 +1076,11 @@ export interface paths {
 		 *     (`identity.person_initial_password_issued.v1`, naming the operator who registered it; no
 		 *     password). A brand-new owner's `admin_password` must be changed at the first sign-in and
 		 *     expires after the same lifetime (re-review 2 RR2-M6).
+		 *
+		 *     The company's commerce settings start at version 1 shortly after (the
+		 *     `identity.tenant_registered.v1` subscriber seeds them): the defaults, and the GST 2.0
+		 *     slabs 0, 5, 18 and 40% as active rates of its GST rate list (`GET /company/gst-rates`;
+		 *     owner decision 2026-12-11). 12% and 28% are not slabs and are never seeded.
 		 *
 		 *     Text a person types that other people read is refused when it holds control characters (including CR, LF and TAB), Unicode direction overrides, or invisible or line-breaking characters (zero-width space, soft hyphen, word joiner and invisible operators, Hangul fillers, line and paragraph separators, annotation, object-replacement and tag characters, BOM; a zero-width joiner or non-joiner is accepted only INSIDE a word, between two letters or marks): 422 `tenant_invalid (company names) / person_invalid (admin names)` with `errors{<field>: ["invalid_characters"]}` (or `["required"]` / `["too_long"]` for a blank or over-long name) for `legal_name`, `display_name`, `admin_first_name`, `admin_last_name`, and nothing is written.
 		 */
@@ -1096,7 +1125,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
-				/** @description `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); nothing was created */
+				/** @description `person_memberships_changing` — the owner's memberships changed while the company was registered (retry); `staff_email` — `admin_email` belongs to LeadKart staff (a current member of the platform tenant), which a company never attaches (owner decision 3 of 2026-12-08); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -1163,7 +1192,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1293,7 +1322,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1439,7 +1468,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1581,7 +1610,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1719,7 +1748,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1855,7 +1884,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -1991,7 +2020,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2129,7 +2158,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2215,73 +2244,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/tenants/by-slug/{slug}': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		/**
-		 * [DEPRECATED] Get tenant by slug — use GET /api/v1/tenants?slug=
-		 * @deprecated
-		 * @description **DEPRECATED per ADR 0052.** Use `GET /api/v1/tenants?slug=acme`
-		 *     instead — the canonical Stripe / Auth0 listing-with-filter shape.
-		 *     This path-segment lookup is grandfathered for v0.2 frontend-contract
-		 *     compatibility per ADR 0049; removed in v0.4+ once frontend migrates.
-		 *
-		 *     Returns 404 for both "slug doesn't exist" AND "caller lacks
-		 *     access to this tenant" (response bodies byte-identical). Per
-		 *     ADR 0044 enumeration safety; same canon as GitHub
-		 *     `/orgs/{slug}`, Stripe customer lookup, Auth0 user lookup.
-		 *
-		 *     Requires `identity.tenants.view` (held by a tenant admin through `tenant.admin`, in the
-		 *     caller's own tenant) or `platform.tenants.view`; a caller holding neither is refused with
-		 *     403 `forbidden` before any lookup.
-		 *
-		 *     A platform operator reading a company other than their own enters it, exactly like the
-		 *     `X-Tenant-Id` and `/tenants/{tenantId}/...` doors (ADR 0076 P3, P4; review G4 final M-9): the
-		 *     request needs `X-Tenant-Scope-Reason` (400 `tenant_scope_reason_required` without it) and leaves
-		 *     one `platform.scope.read` row in the access trail. The company's own people, and an operator
-		 *     reading their own company, need no reason.
-		 */
-		get: {
-			parameters: {
-				query?: never;
-				header?: {
-					/** @description Why an operator enters another company (1 to 500 characters). Required only for a platform operator reading a company other than their own. */
-					'X-Tenant-Scope-Reason'?: string;
-				};
-				path: {
-					slug: string;
-				};
-				cookie?: never;
-			};
-			requestBody?: never;
-			responses: {
-				/** @description Tenant */
-				200: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['TenantDto'];
-					};
-				};
-				400: components['responses']['BadRequest'];
-				403: components['responses']['Forbidden'];
-				404: components['responses']['NotFound'];
-				429: components['responses']['TooManyRequests'];
-			};
-		};
-		put?: never;
-		post?: never;
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/api/v1/tenants/{tenantId}/audit/events': {
 		parameters: {
 			query?: never;
@@ -2323,7 +2285,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2437,6 +2399,8 @@ export interface paths {
 					manager?: 'none' | 'left';
 					/** @description Only the holders of this role (a role id). */
 					role?: string;
+					/** @description Only the members one bulk import created (the `import_id` its chunks carried); a value that is not a UUID is 400 `invalid_filter`. Inactive members are listed with `status=inactive` (an import creates them switched off). */
+					import_id?: string;
 					/** @description C3-2, the directory search: members whose first and last name, email, designation or department CONTAINS this text, ignoring case (a `%` or `_` typed is a character, not a wildcard). 2 to 100 characters after trim (400 `search_query_too_short` / `search_query_too_long`). Combines with `status`, `reports_to`, `manager`, `role` and the keyset: `has_more` and `next_cursor` describe the narrowed list, `status_counts` stay the whole company's. The search is a filter over the company's own members (Postgres cannot serve a LIKE or trigram operator from an index behind row-level security: those operators are not leakproof), so its cost is bounded by the company's member count, with the person read by primary key. */
 					q?: string;
 				};
@@ -2455,7 +2419,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2549,21 +2513,18 @@ export interface paths {
 		 *     `X-Tenant-Id`): `422 password_policy_violation` with `errors.password`. Nothing is
 		 *     created on a violation.
 		 *
-		 *     **A returning person (ADR 0078, re-review RR-C1):** when the email belongs to an existing
-		 *     person active in no company, the new membership attaches that person and the password in
-		 *     this request REPLACES their credential, in the same transaction: they must change it at the
-		 *     next sign-in (`must_change_password`), it expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default; then `403 temporary_password_expired`), any pending temporary password
-		 *     is void, the security stamp rotates and every refresh session of the person ends. Audited
-		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). No password
-		 *     set under another company's authority signs in here. Replacing a returning person's
-		 *     credential is refused to an impersonation session (`403 impersonation_not_allowed`;
-		 *     re-review 2 RR2-M1); adding a brand-new person is not.
-		 *
-		 *     **A person active in another company (ADR 0079)** joins with the login they have: the
-		 *     password in this request is not set, nothing of their credential or sessions changes, and
-		 *     the answer carries `person_existed: true`. They switch between their companies with
-		 *     `POST /api/v1/auth/company-switches`.
+		 *     **An email known elsewhere (ADR 0079 amendment, 2026-12-09: a login is (company, email)):**
+		 *     when the email belongs to an existing person, the new membership attaches that person and
+		 *     gets a login of its own holding the password in this request, whoever the person is: they
+		 *     must change it at the next sign-in (`must_change_password`), it expires after
+		 *     `identity.temporary_password_ttl` (24 hours by default; then `403 temporary_password_expired`),
+		 *     and the person's sessions in THIS company end. Audited
+		 *     (`identity.person_initial_password_issued.v1`; the event carries no password). The person's
+		 *     login in any other company is untouched, and no password set under another company's
+		 *     authority signs in here. They switch between companies their sign-in proved with
+		 *     `POST /api/v1/auth/company-switches`. Adding them is never refused for being current
+		 *     elsewhere (owner decision 1): marking them as left is the other company's job. An address of LeadKart staff (a current
+		 *     member of the platform tenant) is never added by a company: `409 staff_email`.
 		 *
 		 *     Every initial password, a brand-new person's too, must be changed at the first sign-in and
 		 *     expires after `identity.temporary_password_ttl` (24 hours by default; then
@@ -2612,7 +2573,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2696,7 +2657,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); nothing was created */
+				/** @description `user_already_member` — the person is an inactive member of this company: reactivate them; `person_memberships_changing` — the person's memberships changed while being added (retry); `staff_email` — the address belongs to LeadKart staff, which a company never adds (owner decision 3 of 2026-12-08; LeadKart's own tenant adds its staff as ever); `mobile_taken` — another current member of the company holds `mobile` (with `errors{mobile: ["mobile_taken"]}`); nothing was created */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -2760,7 +2721,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -2888,7 +2849,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3004,7 +2965,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3124,7 +3085,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3254,7 +3215,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3375,7 +3336,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3508,7 +3469,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3659,7 +3620,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3803,7 +3764,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -3902,15 +3863,14 @@ export interface paths {
 		 *     temporary password ONCE, exactly like `POST /users/{userId}/password-resets`
 		 *     (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
 		 *     ignored on this route): the person must change it at the next sign-in, it expires after
-		 *     `identity.temporary_password_ttl` (24 hours by default), the security stamp rotates and every
-		 *     refresh session of the person ends in the same transaction. No password the person held
-		 *     before (their own, or one any company issued) signs in again. Audited without the password
+		 *     `identity.temporary_password_ttl` (24 hours by default), the login's security stamp rotates
+		 *     and the person's refresh sessions in this company end in the same transaction. No password
+		 *     this company's login held before signs in again. Audited without the password
 		 *     (`identity.person_initial_password_issued.v1`, naming the company, the membership and the
 		 *     person who issued it).
 		 *
-		 *     A person active in another company (ADR 0079) keeps their login: the member is active again
-		 *     with `person_existed: true` and no `temporary_password`; nothing of their credential or
-		 *     sessions changes.
+		 *     Every reactivated member gets one (ADR 0079 amendment, 2026-12-09: a login is (company,
+		 *     email)); the person's login and sessions in any other company are untouched.
 		 *
 		 *     Decided like the reset, before the member is read, an attempt spent or a password hashed,
 		 *     and again inside the transaction that holds the tenant's authority lock: from inside the
@@ -3922,7 +3882,7 @@ export interface paths {
 		 *     `platform.users.manage` (an owner also needs `platform.tenants.ownership`,
 		 *     `ownership_authority_required`), and only a super user for a member of the platform
 		 *     tenant. An impersonation session is refused (`impersonation_not_allowed`). Limited on the
-		 *     reset's budget per ACTING person (1 every 5 minutes, burst 5, by default): `429` with
+		 *     reset's budget per ACTING person (2 a minute, burst 20, by default): `429` with
 		 *     `Retry-After`.
 		 */
 		post: {
@@ -3958,7 +3918,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4013,7 +3973,7 @@ export interface paths {
 			};
 			requestBody?: never;
 			responses: {
-				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`), unless `person_existed` */
+				/** @description The member is active again; the temporary password, shown once (`Cache-Control: no-store`) */
 				201: {
 					headers: {
 						/** @description Always `no-store`. */
@@ -4039,7 +3999,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `user_already_active` — the member is active; nothing was issued; `user_not_left` — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed */
+				/** @description `user_already_active` — the member is active; nothing was issued; `user_not_left` — this member is switched off, not left (activate them); decided before an attempt is spent or a password hashed, nothing was issued; `person_memberships_changing` or `member_roles_inconsistent` (retry); nothing was changed; `mobile_taken` (with `errors{mobile: ["mobile_taken"]}`) — another current member took the leaver's mobile meanwhile: clear or change it first */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -4086,17 +4046,17 @@ export interface paths {
 		 *     `all_inactive` the members the caller may not activate are counted in `not_allowed` instead, never in
 		 *     `remaining`, so a client looping until `remaining` is 0 always ends.
 		 *
-		 *     The credential (ADR 0078, 0079): a person active in no other company gets a fresh random temporary password,
-		 *     whatever they held before (their own password, an expired temporary one, or none): it is answered ONCE in
-		 *     `temporary_password` (`Cache-Control: no-store`, never stored in clear, logged or replayed; `X-Command-Id` is
-		 *     ignored on this route), must be changed at the next sign-in, expires after `identity.temporary_password_ttl`
-		 *     (24 hours by default), and the person's refresh sessions end. A person active in another company keeps their
-		 *     login: `person_existed: true`, no `temporary_password`, nothing of their credential or sessions changes. Each
+		 *     The credential (ADR 0078, 0079 and its amendment of 2026-12-09: a login is (company, email)): every activated
+		 *     member's login in this company gets a fresh random temporary password, whatever it held before (a password, an
+		 *     expired temporary one, or none): it is answered ONCE in `temporary_password` (`Cache-Control: no-store`, never
+		 *     stored in clear, logged or replayed; `X-Command-Id` is ignored on this route), must be changed at the next
+		 *     sign-in, expires after `identity.temporary_password_ttl` (24 hours by default), and the person's refresh
+		 *     sessions in this company end. The person's login and sessions in any other company are untouched. Each
 		 *     activated member carries `name` and `email`, so the answer alone names everyone it activated.
 		 *
 		 *     All or nothing: any failure other than a skip rolls the whole call back and answers no password. Limited per
-		 *     ACTING person (`rate_limit.user_activation`, one attempt a call however many members it activates; 1 a minute,
-		 *     burst 20, by default): `429` with `Retry-After`. Hashing waits on the Argon2 gate: `503 service_busy`.
+		 *     ACTING person (`rate_limit.user_activation`, one attempt a call however many members it activates; 5 a minute,
+		 *     burst 40, by default): `429` with `Retry-After`. Hashing waits on the Argon2 gate: `503 service_busy`.
 		 */
 		post: {
 			parameters: {
@@ -4131,7 +4091,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4240,6 +4200,212 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/users/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import team members in chunks (dry run, then an all-or-nothing commit)
+		 * @description Bulk import plan 2026-12-07. The browser parses the file and sends it in chunks of 1 to 500 rows, each under
+		 *     the 1 MiB body limit, first as a dry run (`dry_run: true`: the verdict of every row, nothing written, always
+		 *     200) and then for real. The body is exactly one JSON chunk: an unknown member anywhere, rows included, is
+		 *     400 `import_request_invalid`, as is a missing `import_id` (a UUID the browser mints once per import and sends on
+		 *     every chunk), a blank or over-255-character `file_name`, or zero or more than 500 `rows` (the failing request
+		 *     fields are named in `errors`). A body over 1 MiB is 413 `import_chunk_too_large`.
+		 *
+		 *     Each row is judged by the rules of one added member (`POST /users`): `first_name` and `last_name` (valid
+		 *     names), `email` (an address, once in the import), `role_ids` (at least one, roles of the company the caller may
+		 *     assign) and an optional manager, `manager_email` (a row of this chunk or a member of the company who is Active or
+		 *     switched off, never one who left; a cycle, the member themself or a tree deeper than 64 levels is refused).
+		 *     `manager_in_import: true` says the manager is a row of the same import in another chunk: a dry run accepts the
+		 *     address on its word, a commit ignores the flag (that chunk committed first, so the manager is a member by
+		 *     then, or the row fails). Managers are created before their reports inside a chunk.
+		 *
+		 *     Imported members are created switched off (`status: inactive`), their person without a credential: activation
+		 *     (`POST /users/activations`) issues the temporary password. An email already a member of THIS company, in any
+		 *     status, is `already_member`; the email of a person in another company is no clash: the person joins (existing
+		 *     names kept) with a membership whose login activation creates, and their login in the other company is
+		 *     untouched (ADR 0079 amendment, 2026-12-09). Neither run says whether an address is a person elsewhere (it would
+		 *     let a file probe which addresses are people); a dry run judges every person the company does not hold as a
+		 *     fresh one.
+		 *
+		 *     A commit is all or nothing: every row passes and the chunk is written (its persons, members, reporting-line
+		 *     history and one `identity.members_imported.v1` event), or nothing is written and the answer is 422
+		 *     `import_chunk_refused` carrying the per-row `results`. A commit the company changed under (the same email added
+		 *     by hand between the dry run and the commit) is 409 `import_conflict`, nothing written; check the file again.
+		 *
+		 *     `X-Command-Id` is required on a commit: without it the answer is 400 `import_command_id_required`
+		 *     (`errors: {"X-Command-Id": ["required"]}`), nothing judged or written; a dry run may omit it. It makes a chunk
+		 *     retried after a lost answer replay the stored 200 (`X-Idempotent-Replay: true`), nothing created twice, and a
+		 *     refused chunk retried under it count once in the import log. A body over 1 MiB is 413 `import_chunk_too_large`
+		 *     with or without the header. Every chunk, dry run or commit, spends one token of the COMPANY's bulk import budget
+		 *     (`rate_limit.bulk_import`, every bulk route together; 30 a minute, burst 60, by default): 429
+		 *     `import_rate_limited` with `Retry-After`.
+		 *
+		 *     Row fields and codes (`results[].errors` maps a row field to its codes): any field `required`, `too_long`,
+		 *     `invalid` (a name or address that is not valid; `manager_email` too); `email`: `duplicate_in_import`,
+		 *     `already_member`, `staff_email` (an address of LeadKart staff, never imported by a company; owner decision 3
+		 *     of 2026-12-08, dry run included); `role_ids`: `required`, `unknown_role`, `role_not_assignable`; `manager_email`:
+		 *     `manager_not_found`, `manager_left`, `manager_is_self`, `manager_cycle`, `manager_not_eligible`,
+		 *     `manager_row_invalid` (the manager's own row fails). `mobile`: `duplicate_in_import`, `mobile_taken` (a current member of the company holds it, whoever set it; a member who left frees theirs). `warnings`: `mobile_invalid` (the row's mobile is no Indian mobile number: the member lands without one; lane OW round 1).
+		 *
+		 *     Admin tier only (Company Owner, Administrator, Office Administrator, through `tenant.admin`):
+		 *     `identity.users.import` cannot be held, requested or conferred below it (`admin_tier_required`, 403). LeadKart
+		 *     staff import into a company from inside its operator scope with `platform.users.create` or
+		 *     `platform.users.manage` (`X-Tenant-Id` and `X-Tenant-Scope-Reason`; `400 tenant_scope_reason_required` without
+		 *     the reason); the new members then record no creator, and the operator is named in the history.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
+					 *     without it, 400 `import_command_id_required`. A dry run may omit it. Reuse the id only to retry the same
+					 *     attempt; mint a new one for the next chunk.
+					 */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportUsersRequest'];
+				};
+			};
+			responses: {
+				/** @description The verdict of every row, in row order; on a commit each created row carries its membership `id` */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkImportAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name` or `rows`), `import_command_id_required` (a commit without `X-Command-Id`; `errors` names the header) or `tenant_scope_reason_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `identity.users.import`) or `admin_tier_required` (below the Administrator tier), `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB (with or without `X-Command-Id`); send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_refused`: a commit with at least one failing row; nothing was written. The body is an ErrorResponse that also carries the verdict of every row (`results`, see `ImportChunkRefusedProblem`; every 4xx names ErrorResponse by `$ref`, so the extra member is documented there). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/users/{userId}/roles': {
 		parameters: {
 			query?: never;
@@ -4286,7 +4452,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4424,7 +4590,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4567,7 +4733,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4700,7 +4866,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4780,7 +4946,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `manager_not_eligible` — the manager is not an active member of this tenant more senior than the member, or the link would close a reporting cycle; `reason_too_long` / `reason_invalid_characters`; otherwise validation (`user_invalid`) */
+				/** @description `manager_not_eligible` — the manager is not a member of this tenant still with the company (active or switched off) more senior than the member, or the link would close a reporting cycle; `reason_too_long` / `reason_invalid_characters`; otherwise validation (`user_invalid`) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -4815,7 +4981,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -4916,14 +5082,14 @@ export interface paths {
 		 *     least the company's minimum length, one of each character class) ONCE, with
 		 *     `Cache-Control: no-store`; it is never stored in clear, logged or replayed (`X-Command-Id`
 		 *     is ignored on this route). The person must change it at the next sign-in
-		 *     (`must_change_password`), the security stamp rotates and every refresh session of the
-		 *     person ends in the same transaction, and a login lockout of the person is cleared. Audited
-		 *     (`identity.person_password_reset_by_admin.v1`; the event carries no password). The temporary
-		 *     password expires after `identity.temporary_password_ttl` (24 hours by default): after that
-		 *     the sign-in answers `403 temporary_password_expired` and an admin resets again. Deactivating
-		 *     the member voids a pending temporary password; adding the person to another company (or
-		 *     registering a company they own) replaces the whole credential with that company's initial
-		 *     password, so no password an earlier admin issued or chose signs in there.
+		 *     (`must_change_password`), the login's security stamp rotates and the person's refresh
+		 *     sessions in this company end in the same transaction, and a login lockout of the email is
+		 *     cleared. Audited (`identity.person_password_reset_by_admin.v1`; the event carries no
+		 *     password). The temporary password expires after `identity.temporary_password_ttl` (24 hours
+		 *     by default): after that the sign-in answers `403 temporary_password_expired` and an admin
+		 *     resets again. Deactivating the member voids a pending temporary password. Only this
+		 *     company's login of the person changes (ADR 0079 amendment, 2026-12-09: a login is
+		 *     (company, email)); their login and sessions in another company are untouched.
 		 *
 		 *     Decided by the credential policy before the target is looked at, an attempt spent or a
 		 *     password hashed, and again inside the transaction that holds the company's authority lock:
@@ -4931,13 +5097,13 @@ export interface paths {
 		 *     `identity.users.update`, is a member of the same company, is not the target
 		 *     (`self_modification_forbidden`), and strictly outranks the target (`insufficient_rank`). A
 		 *     company owner's or a super-admin member's sign-in is LeadKart staff's
-		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`),
-		 *     and so is that of a person ACTIVE in another company too (`not_allowed_cross_company`).
-		 *     An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
+		 *     (`staff_authority_required`; staff use `POST /platform/persons/{personId}/password-resets`).
+		 *     A person who is also in another company is no reason to refuse: only this company's login
+		 *     changes. An impersonation session is refused (`impersonation_not_allowed`), and so is a foreign
 		 *     `X-Tenant-Id` (`tenant_scope_not_supported`). The target must be an active member
 		 *     (`user_inactive`).
 		 *
-		 *     Limited per ACTING person (1 every 5 minutes, burst 5, by default): `429` with `Retry-After`.
+		 *     Limited per ACTING person (2 a minute, burst 20, by default): `429` with `Retry-After`.
 		 */
 		post: {
 			parameters: {
@@ -4972,7 +5138,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5043,7 +5209,6 @@ export interface paths {
 				 * @description `forbidden` (no `identity.users.update`, or not a valid acting member), `admin_tier_required`
 				 *     (below the Administrator tier), `insufficient_rank`, `self_modification_forbidden`,
 				 *     `staff_authority_required` (an owner's or a super-admin member's sign-in),
-				 *     `not_allowed_cross_company` (the person is active in another company too),
 				 *     `impersonation_not_allowed`, or `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -5084,18 +5249,24 @@ export interface paths {
 		get?: never;
 		/**
 		 * Change a member's sign-in email
-		 * @description ADR 0078. An admin changes a member's sign-in email directly (no confirmation email is sent).
-		 *     The address is a person's global sign-in: it must be free (409 `email_taken`, field `email`)
-		 *     and differ from the current one (422 `email_same`). The security stamp rotates, every refresh
-		 *     session of the person ends, the person's pending email-change request (if any) is cancelled
-		 *     (`email_changed`), and the member is told in their inbox (notification category
-		 *     `email_change`). Audited (`identity.person_email_changed.v1`).
+		 * @description ADR 0078 and ADR 0079's amendment (2026-12-09: a login is (company, email)). An admin changes
+		 *     a member's sign-in email in THIS company directly (no confirmation email is sent): the
+		 *     membership, with its login, moves to the person who has the new address, created with the
+		 *     member's name when there is none; the person's memberships in other companies keep the old
+		 *     address. The address's person must be current in no company (409 `email_taken`, field
+		 *     `email`; owner 2026-12-10: a move never joins a person someone signs in as, so when two
+		 *     companies approve one new address the second is refused) and must differ from the current
+		 *     one (422 `email_same`); a person current nowhere is joined. The login's security stamp
+		 *     rotates, the old person's session and refresh sessions in this company end, their pending email-change
+		 *     request here (if any) is cancelled (`email_changed`), and the member is told in their inbox
+		 *     (notification category `email_change`). Audited (`identity.person_email_changed.v1`, with
+		 *     `moved_to_person_id`).
 		 *
 		 *     Decided like the password reset (Administrator tier, same company, `identity.users.update`,
 		 *     strictly outranks, never self, never an impersonation session or a foreign `X-Tenant-Id`; an
-		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`;
-		 *     a person active in another company too: `not_allowed_cross_company`). Limited per ACTING
-		 *     person (`rate_limit.email_change`, 1 a minute, burst 5, by default): `429` with `Retry-After`.
+		 *     owner's or a super-admin member's sign-in is LeadKart staff's: `staff_authority_required`).
+		 *     Limited per ACTING
+		 *     person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429` with `Retry-After`.
 		 */
 		put: {
 			parameters: {
@@ -5130,7 +5301,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5210,7 +5381,7 @@ export interface paths {
 				};
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -5222,7 +5393,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `email_taken` (with `errors.email`), `user_inactive`, `person_memberships_changing` or `member_roles_inconsistent`; nothing was changed */
+				/** @description `email_taken` (with `errors.email`), `user_inactive`, `person_memberships_changing`, `member_roles_inconsistent` or `write_conflict` (a concurrent change deadlocked with this one; retry); nothing was changed */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -5267,7 +5438,7 @@ export interface paths {
 		 *     lock. `{userId}` may be active or inactive.
 		 *
 		 *     `manager_id` is the member the reports move under; omitted, it is the leaver's effective manager (the nearest
-		 *     ACTIVE member above them, else the company's Company Owner). The new manager must be an active member other than
+		 *     ACTIVE member above them, else the company's Company Owner). The new manager must be a member still with the company (active or switched off, never one who has left) other than
 		 *     `{userId}` (else the whole call is `422 manager_not_eligible` and nothing moves). Each direct report is then decided
 		 *     exactly as a single `PUT /users/{userId}/manager` would be: the caller must outrank the report, the new manager must be
 		 *     strictly more senior than the report, no cycle, no tree deeper than 64 levels, and no authority over the departed
@@ -5310,7 +5481,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5398,7 +5569,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `reason_required` (422 like every bulk transfer, ADR 0076 W2); `manager_not_eligible` — the new manager is unknown, inactive, or the leaver; or nobody active is above the leaver and the company has no active Company Owner; `reason_too_long` (over 500 characters) / `reason_invalid_characters`. Each moved report appends a reporting-line history row with the `reason` and one shared `batch_id`. */
+				/** @description `reason_required` (422 like every bulk transfer, ADR 0076 W2); `manager_not_eligible` — the new manager is unknown, has left, or is the leaver; or nobody active is above the leaver and the company has no active Company Owner; `reason_too_long` (over 500 characters) / `reason_invalid_characters`. Each moved report appends a reporting-line history row with the `reason` and one shared `batch_id`. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -5451,7 +5622,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5566,7 +5737,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5694,7 +5865,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5837,7 +6008,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -5986,7 +6157,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6117,7 +6288,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6273,7 +6444,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6431,7 +6602,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6573,7 +6744,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -6714,7 +6885,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -7213,11 +7384,17 @@ export interface paths {
 		/**
 		 * Reset a person's forgotten password (LeadKart staff)
 		 * @description ADR 0078. As `POST /users/{userId}/password-resets`, by LeadKart staff for any person: a
-		 *     company owner, a super-admin member, a person in more than one company. The temporary
-		 *     password is at least the longest minimum length among the person's active companies. Shown
-		 *     once (`Cache-Control: no-store`, `X-Command-Id` ignored); `must_change_password` is set, the
-		 *     stamp rotates, every session of the person ends and a login lockout is cleared; the
-		 *     temporary password expires like the company route's (`identity.temporary_password_ttl`).
+		 *     company owner, a super-admin member, a person in more than one company. A login is
+		 *     (company, email) (ADR 0079 amendment, 2026-12-09): the optional body's `membership_ids`
+		 *     names the person's current memberships whose login gets the temporary password (the
+		 *     reset page lists the person's companies, all ticked by default); none, or no body, is
+		 *     every current one; an id that is not a current membership of the person is
+		 *     `404 user_not_found` and nothing changes. The temporary password is at least the longest
+		 *     minimum length among those companies. Shown once (`Cache-Control: no-store`,
+		 *     `X-Command-Id` ignored); `must_change_password` is set on each named login, their stamps
+		 *     rotate, the person's sessions in those companies end and a login lockout of the email is
+		 *     cleared; the other logins are untouched; the temporary password expires like the company
+		 *     route's (`identity.temporary_password_ttl`).
 		 *
 		 *     Requires `platform.users.manage` held by a platform-tenant operator, decided before the
 		 *     person is looked up, an attempt spent or a password hashed. Never the caller's own
@@ -7250,7 +7427,11 @@ export interface paths {
 				};
 				cookie?: never;
 			};
-			requestBody?: never;
+			requestBody?: {
+				content: {
+					'application/json': components['schemas']['PlatformResetPasswordRequest'];
+				};
+			};
 			responses: {
 				/** @description The temporary password, shown once (`Cache-Control: no-store`) */
 				201: {
@@ -7273,7 +7454,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `person_not_found` */
+				/** @description `person_not_found`, or `user_not_found` (a `membership_ids` entry that is not a current membership of the person) */
 				404: {
 					headers: {
 						[name: string]: unknown;
@@ -7575,7 +7756,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `email_change_request_not_pending`, or `email_taken` */
+				/** @description `email_change_request_not_pending`, `email_taken`, or `write_conflict` (retry) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -7742,7 +7923,7 @@ export interface paths {
 		/**
 		 * The platform-access trail (what LeadKart staff did inside companies)
 		 * @description ADR 0076 P4/P5. One row per request a platform operator ran in a company that is not theirs
-		 *     through the `X-Tenant-Id` operator scope, written after the response: who (`operator_person_id`),
+		 *     through the `X-Tenant-Id` operator scope, written before the response is flushed (bounded, ADR 0087): who (`operator_person_id`),
 		 *     which company, `kind` (`read` for GET/HEAD, `write` otherwise), the matched route pattern (never the
 		 *     raw path), the ids in the path, the answer, and the `reason` the operator gave at entry
 		 *     (`X-Tenant-Scope-Reason`). Newest first, keyset-paginated. A company's own activity feed
@@ -8126,7 +8307,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8244,7 +8425,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8373,7 +8554,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8523,7 +8704,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8679,7 +8860,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8829,7 +9010,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -8953,7 +9134,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9031,10 +9212,11 @@ export interface paths {
 		 *     `impersonation_not_allowed`) and never under a foreign `X-Tenant-Id`. The deciders are told
 		 *     in their inbox (category `approval_requested`).
 		 *
-		 *     Limited per ACTING person (`rate_limit.email_change`, 1 a minute, burst 5, by default): `429`
+		 *     Limited per ACTING person (`rate_limit.email_change`, 2 a minute, burst 20, by default): `429`
 		 *     with `Retry-After`. The whole request is validated (reason, same address) before the address
 		 *     is looked up, so an invalid request never answers `email_taken`. The new address must be
-		 *     free (409 `email_taken`) and differ from the current one (422 `email_same`). One pending request per person: a pending one of the caller in this company is
+		 *     free (409 `email_taken`: a member of this company, or a person current, Active or switched off,
+		 *     in any company; ADR 0079 amendment fix round 2) and differ from the current one (422 `email_same`). One pending request per person: a pending one of the caller in this company is
 		 *     superseded (cancelled with `cancel_cause: superseded`); one in another company answers 409
 		 *     `email_change_pending`. `reason` is 1 to 500 characters (422 `email_change_request_invalid`
 		 *     with `errors.reason`; control and invisible characters are refused with
@@ -9073,7 +9255,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9215,7 +9397,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9310,17 +9492,20 @@ export interface paths {
 		 *     `identity.users.update`, strictly outranks the requester, is not the requester
 		 *     (`self_modification_forbidden`), and is not an impersonation session.
 		 *
-		 *     Approving changes the person's sign-in email in the same transaction (the address is checked
-		 *     free again: 409 `email_taken`, and the request stays pending), rotates the security stamp,
-		 *     ends every refresh session of the person, and tells the requester in their inbox
-		 *     (notification category `email_change`).
+		 *     Approving changes the requester's sign-in email in THIS company in the same transaction (ADR
+		 *     0079 amendment, 2026-12-09: the membership, with its login, moves to the person who has the
+		 *     new address, created when there is none; the address is checked again: 409 `email_taken`
+		 *     when that person is current in any company (the second of two companies approving one
+		 *     address), and the request stays pending), rotates the
+		 *     login's stamp, ends the requester's refresh sessions in this company, and tells the
+		 *     requester in their inbox (notification category `email_change`). Their memberships in
+		 *     other companies keep the old address.
 		 *
 		 *     Check order (as the permission requests): unknown request (404) → the caller's own (403
 		 *     `self_modification_forbidden`) → a caller who may not decide it, including a request staff
 		 *     decide (`approver: platform`): 404 `email_change_request_not_found`, whatever its state →
 		 *     state (409 `email_change_request_not_pending`) → under the lock: requester still active and
-		 *     in no other active company (409 `user_inactive`, 403 `not_allowed_cross_company`) and the
-		 *     authority again (403).
+		 *     (409 `user_inactive`) and the authority again (403).
 		 */
 		post: {
 			parameters: {
@@ -9355,7 +9540,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9424,7 +9609,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -9436,7 +9621,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `email_change_request_not_pending`, `email_taken`, `user_inactive`, `person_memberships_changing` or `member_roles_inconsistent`; nothing was changed */
+				/** @description `email_change_request_not_pending`, `email_taken`, `user_inactive`, `person_memberships_changing`, `member_roles_inconsistent` or `write_conflict` (retry); nothing was changed */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -9501,7 +9686,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -9574,7 +9759,7 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				/**
 				 * @description `forbidden`, `admin_tier_required`, `insufficient_rank`, `self_modification_forbidden`,
-				 *     `staff_authority_required`, `not_allowed_cross_company`, `impersonation_not_allowed`, or
+				 *     `staff_authority_required`, `impersonation_not_allowed`, or
 				 *     `tenant_scope_not_supported`.
 				 */
 				403: {
@@ -9660,7 +9845,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10289,7 +10474,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10409,6 +10594,20 @@ export interface paths {
 					quarantined?: 'true' | 'false';
 					/** @description Only products with a SELLABLE batch holding stock whose LAST SELLABLE DAY (not the printed expiry) is on or before the business day plus this many days; the bound is inclusive. 400 `invalid_query`, `errors.expiring_within_days`: `invalid_type` (not an integer), `too_small` (below 0), `too_large` (above 36500). */
 					expiring_within_days?: number;
+					/** @description Only the products with that gap (workbook importer): a product field the product misses, or `batch.<field>`: the product has a batch that misses it. `drug_schedule` answers no product unless the company requires a schedule. Any other value: 400 `invalid_missing_filter`. */
+					missing?:
+						| 'dosage_form'
+						| 'pack_size'
+						| 'hsn_code'
+						| 'gst_rate'
+						| 'drug_schedule'
+						| 'batch.batch_number'
+						| 'batch.expiry_date'
+						| 'batch.mrp'
+						| 'batch.purchase_price'
+						| 'batch.manufacturer_name'
+						| 'batch.manufacturing_licence_number'
+						| 'batch.opening_stock';
 				};
 				header?: {
 					/**
@@ -10425,7 +10624,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10487,7 +10686,7 @@ export interface paths {
 						'application/json': components['schemas']['ListProductsResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_page_size` — `page_size` is not a positive integer */
+				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_missing_filter` — a `missing` value that names no gap; `invalid_page_size` — `page_size` is not a positive integer */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -10546,7 +10745,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10635,6 +10834,694 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/inventory/products/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import products in chunks, row by row (workbook importer)
+		 * @description Workbook importer plan 2026-12-09 (ADR 0081). The importer sends the Products sheet in chunks of 1 to 500 rows
+		 *     (`BulkLandingProductsRequest`), first as a dry run (`dry_run: true`: every row's state, nothing written), then for
+		 *     real. A chunk lands ROW BY ROW: every row answers one state, in row order:
+		 *     - `created`: the product was made (its `id` on a commit);
+		 *     - `incomplete`: made too, with `missing_fields` (each gap names the actions it blocks; only that action stops);
+		 *     - `already_there`: an earlier import landed the same `source_key` (its `id` is the record);
+		 *     - `to_fix`: nothing was made; `reasons` say why, and a commit holds the row in the import's inbox.
+		 *     A dropped or changed value is a `notes` entry (`field`, `code`, `original`); the row still lands.
+		 *
+		 *     Rules. `source_key` and `name` are required (`required`; a key over 200 characters is `too_long`); a key
+		 *     twice in the import is `duplicate_in_workbook`. The SKU is the `sku` cell, else the source key, upper-cased;
+		 *     over 64 characters is `to_fix` `too_long` on `sku`; a SKU another product of the company holds (active or not:
+		 *     SKUs never free up), or an earlier row of the chunk takes, is `clashes_with` on `sku` (`record_id` the holder;
+		 *     `ref` the earlier row). `gst_percent` matches the company's ACTIVE rate of the same percent; a retired or
+		 *     unknown percent leaves the rate empty with the note `gst_rate_not_active`, text that is not a number the note
+		 *     `invalid` (the product is incomplete, `gst_rate`). `drug_schedule` matches a class of the company's list by
+		 *     name: `not_in_list`, `inactive` or `schedule_off` otherwise (a gap only when the company requires a schedule).
+		 *     `own_brand` reads yes / no, `status` Active / Inactive (Inactive is created inactive), `default_sale_rate`
+		 *     rupees to two places; anything else is the note `invalid`. `manufacturer_key` (a landed supplier) or a name
+		 *     exactly one supplier carries puts the supplier's name in `manufacturer`; otherwise the text stays. Nothing
+		 *     blocks on the manufacturer. `hsn_code`, `dosage_form`, `pack_size`, `category`, `composition` that are not
+		 *     valid are dropped with a note.
+		 *
+		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required`). Every chunk spends one token of the
+		 *     company's bulk import budget (429 `import_rate_limited` with `Retry-After`). A commit the company changed under
+		 *     (a SKU or key taken meanwhile) is 409 `import_conflict`, nothing written. A body over 1 MiB is 413
+		 *     `import_chunk_too_large`. `assume_keys` (dry runs only) names keys earlier chunks of this run are taken to land;
+		 *     `assume_taken` (`BulkAssumeTaken`) the SKUs earlier chunks of this import took, each named by its row.
+		 *     A commit emits one `inventory.products_imported.v1` (the import log). Members holding `inventory.catalog.import`,
+		 *     or LeadKart staff inside the company's operator scope (the product then names the operator, not a member).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `import_command_id_required`. A dry run may omit it. */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkLandingProductsRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's state, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `unauthenticated` */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `inventory.catalog.import`) */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import batches with their opening stock in chunks, row by row (workbook importer)
+		 * @description The Batches sheet, landed row by row as `POST /inventory/products/bulk` (the same states, notes, budget, command
+		 *     id and errors; one `inventory.batches_imported.v1` per commit). `source_key` and `product_key` are required;
+		 *     `batch_number` is at most 100 characters. A row without a `batch_number` lands `incomplete` with the gap
+		 *     `batch_number` (blocks selling and invoicing), keyed by its `source_key` (two such rows of one product both
+		 *     land); its stock counts, but it is never reserved, sold, invoiced or shipped until `PATCH
+		 *     /inventory/batches/{batchId}` sets the number. It takes no `takes` value. The product comes from `product_key`, a products row an earlier
+		 *     import landed; on a dry run also a key of `assume_keys.products`. A product not landed yet is `to_fix`
+		 *     `waiting_for` (`ref` `{kind: products, source_key}`; the held row lands once its product does). A product key
+		 *     is never a supplier. The same (present) batch number under that product with another key, or on an earlier row
+		 *     of the chunk, is `clashes_with` on `batch_number`.
+		 *
+		 *     `expiry` is `YYYY-MM` (the month's last day); `manufacture_date` `YYYY-MM-DD`, not after the company's business
+		 *     day (`in_future` otherwise); `mrp` and `purchase_price` rupees to two places. A value that does not read is
+		 *     dropped with the note `invalid`, the batch incomplete when the field is a gap (`expiry_date` blocks selling,
+		 *     `mrp` quoting and invoicing). `opening_stock` is a whole number of units: a fraction lands the batch `incomplete` with no stock
+		 *     (never rounded): the gap `opening_stock` (blocks nothing; `opening_stock_pending` keeps the value) and the note
+		 *     `not_whole` quoting it; any stock movement on the batch counts it in and ends the gap. Text is `to_fix` `invalid`; a negative count is taken as none (`negative_stock_zeroed`); a batch past its printed
+		 *     expiry on the business day takes none (`expired_no_stock`). A positive stock is posted as ONE `inbound`
+		 *     movement, reason `Opening stock`, with the batch. A re-run answers the batch `already_there` and posts nothing.
+		 *     `manufacturer_key` (a landed supplier) or a name exactly one supplier carries links the batch's supplier; an
+		 *     empty `manufacturer_name` or `manufacturing_licence_number` then takes the supplier's; otherwise the text
+		 *     stays. A batch without a licence is incomplete, never refused.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `import_command_id_required`. A dry run may omit it. */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkLandingBatchesRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's state, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `unauthenticated` */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `inventory.catalog.import`) */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/products/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Retry one held product row of the Import inbox
+		 * @description Lands the held row again through the products import, in this module's own transaction, as part of the import
+		 *     that held it (design 2026-12-12 section 4.2.3). `version` is the row's version the caller read. The rows waiting
+		 *     on what lands (batches waiting on a product key) are released by the Imports module after the chunk commits.
+		 *     `X-Command-Id` is required. 200 answers the row's outcome (`result`, as a bulk chunk's row).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The retry's idempotency key (UUID); without it, 400 `import_command_id_required`. */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RetryHeldRowRequest'];
+				};
+			};
+			responses: {
+				/** @description How the held row landed */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RetryHeldRowAnswer'];
+					};
+				};
+				/** @description `invalid_body` (not one JSON object of the request's members; `row_id` or `version` missing) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `unauthenticated` */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `inventory.catalog.import`) */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict`, `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: `errors` names the member of the held payload */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/inventory/batches/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Retry one held batch row of the Import inbox
+		 * @description As `POST /inventory/products/bulk/retry`, for a held batch row: it lands with its opening stock when its product
+		 *     key is landed.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The retry's idempotency key (UUID); without it, 400 `import_command_id_required`. */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RetryHeldRowRequest'];
+				};
+			};
+			responses: {
+				/** @description How the held row landed */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RetryHeldRowAnswer'];
+					};
+				};
+				/** @description `invalid_body` or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `unauthenticated` */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `forbidden` (no `inventory.catalog.import`) */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict`, `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/inventory/products/{productId}': {
 		parameters: {
 			query?: never;
@@ -10665,7 +11552,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10786,7 +11673,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -10914,7 +11801,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11038,7 +11925,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11150,7 +12037,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11274,7 +12161,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11399,7 +12286,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11519,7 +12406,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11651,7 +12538,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11759,7 +12646,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11834,7 +12721,139 @@ export interface paths {
 		delete?: never;
 		options?: never;
 		head?: never;
-		patch?: never;
+		/**
+		 * Fill the missing fields of a Batch
+		 * @description Requires `inventory.stock.manage`. Fills the printed fields a workbook import left missing
+		 *     (`FillBatchRequest`), the batch number included: fill-only, a value is never changed or cleared.
+		 *     Once the batch has its number and an expiry it may be reserved and sold (and, with an MRP, FEFO
+		 *     offers it).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					batchId: components['parameters']['BatchId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['FillBatchRequest'];
+				};
+			};
+			responses: {
+				/** @description The batch, as `GET /inventory/batches/{batchId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BatchDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['TenantScopeInvalid'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `concurrency_conflict`: the batch changed at the same moment; retry. `already_exists` (`errors{batch_number: [already_exists]}`): another batch of the product has that batch number. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `field_already_set` (`errors{<member>: [field_already_set]}`) or `validation_failed` (rules on `FillBatchRequest`). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
 		trace?: never;
 	};
 	'/api/v1/inventory/batches/{batchId}/movements': {
@@ -11882,7 +12901,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -11959,6 +12978,9 @@ export interface paths {
 		 *     the batch's quantity_on_hand atomically (single tx). Idempotency
 		 *     via `X-Command-Id` per ADR 0031.
 		 *
+		 *     Any movement on a batch an import landed with a fractional opening stock counts its stock in: the gap
+		 *     `opening_stock` and `opening_stock_pending` clear.
+		 *
 		 *     Quantity is the POSITIVE magnitude — direction is implicit in
 		 *     Type (Outbound subtracts). Adjustment writes the positive
 		 *     magnitude in slice 1; future `direction` field for up/down.
@@ -12010,7 +13032,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12090,7 +13112,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_movement_type` — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (`reservation` and `release` are not public); otherwise validation (`validation_failed`) */
+				/** @description `invalid_movement_type` — type is not one of inbound, outbound, adjustment, quarantine, release_quarantine, write_off, return_to_maker (`reservation` and `release` are not public); `missing_field` — an `outbound` from a batch without its batch number or an expiry (an imported batch; the number is named first): the body names the batch and the field (`missing{kind, record_id, record_name, field, action}`), fill it first; otherwise validation (`validation_failed`) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -12165,9 +13187,15 @@ export interface paths {
 					handover?: string;
 					/**
 					 * @description Where the lead came from (LB-2): `purchased` leads were minted from a marketplace
-					 *     purchase, `manual` ones were entered by hand. Any other value is 400 `invalid_source`.
+					 *     purchase, `imported` ones by a workbook import, `manual` ones were entered by hand.
+					 *     Any other value is 400 `invalid_source`.
 					 */
-					source?: 'purchased' | 'manual';
+					source?: 'purchased' | 'manual' | 'imported';
+					/**
+					 * @description Keeps the customers (leads at stage `converted`) missing this field (a gap
+					 *     `missing_fields` names). Any other value is 400 `invalid_missing_filter`.
+					 */
+					missing?: 'phone' | 'pincode' | 'address' | 'state_code' | 'owner';
 					city?: string;
 					pincode?: string;
 					business_type?: 'PCD' | 'ThirdParty';
@@ -12192,7 +13220,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12307,7 +13335,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12435,7 +13463,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12555,7 +13583,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12709,7 +13737,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12832,7 +13860,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -12975,7 +14003,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13123,7 +14151,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13280,7 +14308,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13419,7 +14447,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13536,7 +14564,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13656,7 +14684,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13772,7 +14800,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13849,6 +14877,8 @@ export interface paths {
 		 * Log a call against a lead
 		 * @description Creates a CallLog row + emits `crm.call_logged.v1`. Refused on
 		 *     terminal leads (converted / lost).
+		 *     A lead without a phone (an imported customer) answers 422 `missing_field`, before the terminal-stage 409, naming
+		 *     the lead (`missing{kind: customer, record_id, record_name, field: phone, action: calling}`).
 		 *     Single-lead access follows the list rule: a caller without `crm.leads.read_all`
 		 *     (and without operator reach) reaches only a lead assigned to their own
 		 *     membership; any other lead answers 404 `lead_not_found`, exactly like a lead that
@@ -13887,7 +14917,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -13968,7 +14998,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `notes_too_long` — over 4000 bytes; `notes_invalid_characters` — the notes hold the NUL character (U+0000) */
+				/** @description `notes_too_long` — over 4000 bytes; `notes_invalid_characters` — the notes hold the NUL character (U+0000); `missing_field` — the lead has no phone: the body names it (`missing{kind, record_id, record_name, field, action}`), fill the phone first */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -14037,7 +15067,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14187,7 +15217,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14299,7 +15329,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14415,7 +15445,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14527,7 +15557,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14667,7 +15697,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14803,7 +15833,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -14913,7 +15943,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15036,7 +16066,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15173,7 +16203,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15310,7 +16340,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15468,7 +16498,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15599,7 +16629,14 @@ export interface paths {
 				query?: {
 					order_id?: string;
 					/** @description List only (with `order_id`: 400 `invalid_filter`). Any other value is 400 `invalid_status_filter`. */
-					status?: 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'failed';
+					status?:
+						| 'pending'
+						| 'dispatching'
+						| 'dispatch_failed'
+						| 'dispatched'
+						| 'in_transit'
+						| 'delivered'
+						| 'failed';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
@@ -15619,7 +16656,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15737,7 +16774,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15862,7 +16899,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -15951,7 +16988,7 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** Mark dispatched (pending → dispatched, captures docket number) */
+		/** Dispatch the note (pending or dispatch_failed → dispatching; the saga then settles it dispatched or dispatch_failed) */
 		post: {
 			parameters: {
 				query?: never;
@@ -15985,7 +17022,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16044,7 +17081,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description The updated consignment note, as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it */
+				/** @description The consignment note as `GET /dispatch/consignment-notes/{consignmentNoteId}` returns it: `dispatching`. Dispatch is a saga (design X4E, ADR 0086): this call only asks. Orders locks the order and Inventory ships the hold, each in its own transaction, and the answer settles the note `dispatched`, or `dispatch_failed` with `dispatch_failure.code`. Read the note (or wait for `dispatch.consignment_note_dispatched.v1`) for the outcome. The same docket again while `dispatching` is a 200 that changes nothing, and once `stalled` it sends the same attempt again; after `dispatch_failed` a press starts a new attempt (the docket may change). */
 				200: {
 					headers: {
 						[name: string]: unknown;
@@ -16058,7 +17095,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_status_transition` — the note is not `pending`. A `pending` note is dispatched in ONE transaction over the order, the stock and the note (ADR 0072), or nothing changes: `order_not_invoiced` — the order has no tax invoice (it was never invoiced, or the invoice was refused on expired stock); `order_not_dispatchable` — the order has an invoice but is not `invoiced` (cancelled, or already past dispatch; an invoice is never removed); `order_stock_not_held` — the order holds no stock to ship (goods never leave without a deduction); `order_stock_mismatch` — for some product the stock held for the order is not EQUAL to the quantity the order confirmed, less or more (goods leave only for what was ordered), or the order has no confirmed items (nothing to ship); `order_stock_expired` — a batch the order holds is past its printed expiry month on the company's business day (the goods are still in the warehouse until this call). The note stays `pending` and no stock, order or event changes on each. A note already dispatched with the same docket is a 204 that changes nothing (no second deduction); a note already past `pending` is not judged again. A step that cannot answer is a 500, never a dispatch. The order is `invoiced` while its note is `pending` and `dispatched` after this call; stock falls here, not at the pack. */
+				/** @description `dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered` or `failed`. The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`). */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16067,7 +17104,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `docket_number_too_long` — over 100 characters; otherwise `invalid_body`; `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000) */
+				/** @description `docket_number_too_long` — over 100 characters; otherwise `invalid_body`, which is also the answer for another docket on a note already `dispatched` (the docket is fixed once the goods left); `docket_number_invalid_characters` — the docket number holds the NUL character (U+0000); `missing_field` — the customer has no address (`missing{kind: customer, field: address}`) or, with one, no pincode (`customer` `pincode`): the body names the customer (`missing{kind, record_id, record_name, field, action: dispatch}`), fill it first; the note stays as it was and nothing changes */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -16129,7 +17166,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16198,7 +17235,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid status transition */
+				/** @description `dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16261,7 +17298,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16330,7 +17367,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid status transition */
+				/** @description `dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16393,7 +17430,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16466,7 +17503,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid status transition */
+				/** @description `dispatch_in_progress` — the note is `dispatching` (the dispatch saga is running; wait for its outcome). `invalid_status_transition` — any other invalid status transition. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -16545,7 +17582,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16636,13 +17673,18 @@ export interface paths {
 		 *     anything after the JSON object, is 400 `invalid_body`, and nothing is written. The company's discount rules
 		 *     bind everyone: with `pricing.discount_enabled` off any discount is 422 `discount_disabled`; a
 		 *     line above `pricing.discount_max_bps` is 422 `discount_over_company_cap`. Unknown, inactive
-		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced`.
-		 *     GSTR-1 needs an HSN on every taxable sale: a product without an HSN code is 422
-		 *     `product_hsn_missing` with `errors: {"items[i].product_id": ["product_hsn_missing"]}` naming
-		 *     the line (0-based), and nothing is written. The place of supply is never inferred (GOR-I1,
-		 *     GOR-I2): a customer lead with no state recorded is 422 `customer_state_missing` with
-		 *     `errors: {"customer_lead_id": ["customer_state_missing"]}`, and a company without a GSTIN is 422
-		 *     `company_gstin_missing` (it may not charge GST); nothing is written.
+		 *     and unpriced products are 422 `product_not_found`, `product_inactive`, `product_unpriced` (a complete
+		 *     product with neither a sale rate nor sellable stock; a missing field is answered first).
+		 *     A field a quote needs that a record misses (workbook importer: an imported record may be
+		 *     incomplete) is 422 `missing_field` with `missing: {kind, record_id, record_name, field, action:
+		 *     quoting}` naming the record, and nothing is written: a product without an HSN code (`product`
+		 *     `hsn_code`) or a GST rate (`product` `gst_rate`), or whose sellable batches all lack an MRP (`batch`
+		 *     `mrp`, naming the oldest such batch: the MRP is filled on the batch), with `errors:
+		 *     {"items[i].product_id": ["missing_field"]}` naming the line (0-based); a company without a GSTIN
+		 *     (`company` `gstin`: it may not charge GST, and its state is the GSTIN's); a customer lead with no
+		 *     state recorded (`customer` `state_code`, `errors: {"customer_lead_id": ["missing_field"]}`): the
+		 *     place of supply is never inferred (GOR-I1, GOR-I2). A product with no sellable stock quotes from
+		 *     its sale rate.
 		 */
 		post: {
 			parameters: {
@@ -16677,7 +17719,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16748,7 +17790,7 @@ export interface paths {
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
 				409: components['responses']['TenantNotActive'];
-				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); otherwise validation (`validation_failed`). Nothing is written. */
+				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `missing_field` (see the description); otherwise validation (`validation_failed`). Nothing is written. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -16793,7 +17835,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -16888,9 +17930,9 @@ export interface paths {
 		 *     canonical form); a malformed one is 400 `invalid_body`. Lines are priced from the product
 		 *     master exactly as on create (a client price is 400 `invalid_body`). A revision supersedes
 		 *     the quotation's pending and approved discount requests in the same transaction: an approval
-		 *     is tied to one revision. Each revision reads the two states again: 422 `customer_state_missing`
-		 *     (on `customer_lead_id`, the quotation's customer) when the lead's state is no longer recorded,
-		 *     422 `company_gstin_missing` when the company has no GSTIN; nothing is written.
+		 *     is tied to one revision. Each revision reads the products and the two parties again: 422
+		 *     `missing_field` as on create (the customer's on `customer_lead_id`, the quotation's customer);
+		 *     nothing is written.
 		 */
 		post: {
 			parameters: {
@@ -16925,7 +17967,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17007,7 +18049,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `customer_state_missing`, `company_gstin_missing` (see the description); the pricing refusals of create; otherwise validation (`validation_failed`). Nothing is written. */
+				/** @description `note_invalid_characters`, `sku_invalid_characters`, `description_invalid_characters` — the note, or an item's SKU or description, holds the NUL character (U+0000; it used to be a 500); `missing_field` (see the description); the pricing refusals of create; otherwise validation (`validation_failed`). Nothing is written. */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -17081,7 +18123,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17212,7 +18254,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17342,7 +18384,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -17865,7 +18907,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18018,7 +19060,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18110,6 +19152,163 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/data-completeness': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * What the company's data is missing, and what that blocks (workbook importer)
+		 * @description One read for the "Complete your data" card and page. Gate `home.data_completeness.view`, which
+		 *     `tenant.admin` implies (the Company Owner, the Administrator, the Office Administrator); any other
+		 *     member is `403 forbidden`. The counts are company-wide (every record of the company, not the
+		 *     caller's own or team's), so the permission is held only by full-scope roles; a team- or own-scope
+		 *     role (a Sales Manager, an Office Executive) is refused. LeadKart staff read a company's inside its
+		 *     scope (`X-Tenant-Id`, reads honoured) through `platform.tenants.view` or `platform.tenants.manage`.
+		 *
+		 *     `kinds`: per kind of record, how many the counts read (`total`) and how many of them miss at
+		 *     least one field (`incomplete`), in this order:
+		 *     - `product`: active products (`drug_schedule` counts only while the company requires a schedule).
+		 *     - `batch`: the batches of active products; `total` and `incomplete` count BATCHES.
+		 *     - `supplier`: active suppliers.
+		 *     - `customer`: leads at stage converted only (a lead's own `missing_fields` names every
+		 *       action-blocking field at any stage, but the counts, like `GET /crm/leads?missing=`, read the
+		 *       customers).
+		 *     - `opening_receivable`: what customers still owe from the old books (the opening rows
+		 *       `GET /orders/receivables` lists, after the cover of their opening credits); field `bill_number`
+		 *       (a bill imported without one; blocks nothing). Lane OA round 1.
+		 *     - `opening_payable`: what the company still owes its suppliers from the old books (the opening rows
+		 *       `GET /purchase/payables` lists); field `bill_number`, as above.
+		 *
+		 *     `fields`: every field some record misses, across kinds, each with its `kind`, `records` (how many
+		 *     miss it) and `blocks` (the actions it blocks, from the gap table every record's
+		 *     `missing_fields` uses; empty: the gap is only shown). A field no record misses is left out.
+		 *     `records` is exactly the rows the matching list filter opens:
+		 *     - `product` field X: `GET /inventory/products?missing=X` (default status active).
+		 *     - `batch` field X: the PRODUCTS with a batch missing X, `GET /inventory/products?missing=batch.X`
+		 *       (default status active), not the batches.
+		 *     - `supplier` field X: `GET /purchase/suppliers?missing=X&active=active` (the list's default is
+		 *       every supplier; the count is active ones only).
+		 *     - `customer` field X: `GET /crm/leads?missing=X` (converted leads).
+		 *     - `opening_receivable` field `bill_number`: `GET /orders/receivables?missing=bill_number`.
+		 *     - `opening_payable` field `bill_number`: `GET /purchase/payables?missing=bill_number`.
+		 *
+		 *     Imported gaps count like any other: a batch imported without its number is `batch` field
+		 *     `batch_number` (it blocks selling and invoicing), one whose opening stock was a fraction is `batch` field
+		 *     `opening_stock` (only shown: any stock movement counts it in), and a supplier imported without its state is
+		 *     `supplier` field `state` (it blocks purchasing).
+		 *
+		 *     Go owns the order of `fields`, and a client keeps it: fields that block an action first, then the
+		 *     most `records` first, then the kind's order above, then the gap table's field order.
+		 *
+		 *     `to_fix`: the rows an import could not place that wait OPEN in the import inbox, per import kind
+		 *     (`ImportRowKind`), most first; a kind with none is absent.
+		 *
+		 *     `company.missing`: the company profile's own gaps (its `missing_fields`), blocking first:
+		 *     `gstin` blocks quoting, invoicing and purchasing; `state` (the admin address's state) blocks
+		 *     invoicing; `pan`, `drug_licence`, `phone`, `address` are only shown.
+		 *
+		 *     Each module's counts are one bounded read in one tenant transaction (the product counts and the
+		 *     company's schedule policy they depend on in the same one); the modules are read concurrently, so
+		 *     the parts can differ by the milliseconds the request took.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The company's data completeness */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['DataCompleteness'];
+					};
+				};
+				400: components['responses']['TenantScopeInvalid'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/receivables': {
 		parameters: {
 			query?: never;
@@ -18119,15 +19318,20 @@ export interface paths {
 		};
 		/**
 		 * What customers owe, oldest due date first (cursor-paginated)
-		 * @description Open receivables (outstanding above zero), one row per invoice, with the due date and the
+		 * @description Open receivables (outstanding above zero), one row per invoice or opening receivable (what a
+		 *     customer owed at the cut-over to LeadKart, `document_kind: opening`), with the due date and the
 		 *     due status derived on the company's business date (`expiry.business_day_utc_offset_minutes`):
 		 *     `not_due`, `due_soon` (within `credit.due_soon_days`), `due_today`, `overdue`. Only `overdue`
 		 *     is red. `bucket` is the ageing bucket in days PAST due: `not_due`, `1-30`, `31-60`, `61-90`,
-		 *     `90+`. Ordered by `(due_on, invoice_id)`; keyset. Follows the caller's orders lead scope
+		 *     `90+`. Ordered by `(due_on, document_id)`; keyset. Follows the caller's orders lead scope
 		 *     (ADR 0075); the `customer_lead_id` filter cannot reach past it. Filters (all optional):
 		 *     `status` (400 `invalid_status_filter`), `bucket` (400 `invalid_bucket_filter`),
 		 *     `customer_lead_id` (400 `invalid_customer_lead_id`), `customer` (starts-with, same rules as the
-		 *     order list). Gate `orders.payments.read`.
+		 *     order list). An opening credit (an advance received) is never listed: it covers its customer's open
+		 *     opening receivables oldest first (`credit_applied_paise`), and a row it clears is not listed.
+		 *     `missing=bill_number` narrows to the opening bills imported without a number (Complete your data;
+		 *     the `opening_receivable` count of `GET /data-completeness` is exactly these rows); any other value
+		 *     is 400 `invalid_missing_filter`. Gate `orders.payments.read`.
 		 */
 		get: {
 			parameters: {
@@ -18136,6 +19340,8 @@ export interface paths {
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					status?: 'not_due' | 'due_soon' | 'due_today' | 'overdue';
+					/** @description Only the opening bills without a number. */
+					missing?: 'bill_number';
 					bucket?: 'not_due' | '1-30' | '31-60' | '61-90' | '90+';
 					customer_lead_id?: string;
 					customer?: string;
@@ -18155,7 +19361,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18263,7 +19469,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18343,6 +19549,461 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/opening-receivables/{openingReceivableId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One opening receivable with its payments
+		 * @description What a customer owed at the cut-over to LeadKart, imported from the old books (workbook
+		 *     importer): one open bill (`kind: bill`) or the ledger difference (`kind: difference`). With what
+		 *     was received against it, the part the customer's opening credits cover (`credit_applied_paise`,
+		 *     oldest first, read-side), what is still owed, the due status on the business date and its
+		 *     payments. A negative `open_paise` is an opening credit (an advance received): never aged, no
+		 *     `bucket`. Unknown, or its customer outside the caller's lead scope: 404
+		 *     `opening_receivable_not_found`. Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The opening receivable */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningReceivableDto'];
+					};
+				};
+				/** @description `invalid_opening_receivable_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `opening_receivable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		/**
+		 * Fill the number of an opening bill imported without one
+		 * @description Complete your data (lane OA round 1): sets `bill_number` on a bill (`kind: bill`) the workbook
+		 *     import landed without a number (its `missing_fields` names `bill_number`). Fill-only: a bill that has
+		 *     a number (the old books' history, or one filled before) answers 422 `field_already_set`
+		 *     (`errors.bill_number: [field_already_set]`) and nothing changes; the same number again changes
+		 *     nothing. A number the customer's bill of the same `bill_date` already has is 409 `bill_number_taken`
+		 *     (`errors.bill_number: [bill_number_taken]`), nothing written. A difference or an on-account receipt is
+		 *     422 `validation_failed` (`errors.bill_number: [not_a_bill]`); an empty or absent number is
+		 *     `[required]`, one over 100 characters `[invalid]`. The write is audited. Answers the opening
+		 *     receivable as `GET` does (ADR 0074) to a caller who may read it (`orders.payments.read`), else 204.
+		 *     Unknown: 404 `opening_receivable_not_found`. Gate `orders.customers.import` (who imports the Open
+		 *     bills of customers).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['FillOpeningBillNumberRequest'];
+				};
+			};
+			responses: {
+				/** @description The opening receivable, as `GET /orders/opening-receivables/{openingReceivableId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningReceivableDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_opening_receivable_id`, or a body that is not JSON */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_receivable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `bill_number_taken` (`errors.bill_number: [bill_number_taken]`): the customer's bill of that date has this number. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `field_already_set` (`errors.bill_number: [field_already_set]`) or `validation_failed` (`errors.bill_number`: `required`, `invalid`, `not_a_bill`). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		trace?: never;
+	};
+	'/api/v1/orders/opening-receivables/{openingReceivableId}/payments': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Record a receipt against an opening receivable
+		 * @description Kinds `full` (a receipt) and `refund` only, never by cheque (ruling 17: an opening receivable
+		 *     takes payments, not cheque allocations). The receivable's outstanding moves in the same
+		 *     transaction. Unknown, or its customer outside the caller's lead scope: 404
+		 *     `opening_receivable_not_found`, nothing written. An on-account receipt is a credit on the customer's
+		 *     account, never paid: 409 `on_account_not_payable`, nothing written (applying it to a bill is a later
+		 *     feature). Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingReceivableId: components['parameters']['OpeningReceivableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RecordPaymentRequest'];
+				};
+			};
+			responses: {
+				/** @description Recorded (the new payment id) */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RecordPaymentResponse'];
+					};
+				};
+				/** @description `invalid_opening_receivable_id`, or a malformed body */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_receivable_not_found`; nothing is written */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `payment_duplicate_reference`; `on_account_not_payable` (an on-account receipt takes no payment) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` (a token or cheque payment, or another validation); `external_reference_too_long`, `notes_too_long` and the invalid-character codes as for an order's payment */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/invoices/{invoiceId}/due-date-changes': {
 		parameters: {
 			query?: never;
@@ -18395,7 +20056,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18528,7 +20189,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18646,7 +20307,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18756,7 +20417,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -18875,7 +20536,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19000,7 +20661,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19142,7 +20803,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19283,7 +20944,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19406,7 +21067,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19517,7 +21178,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19630,7 +21291,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19724,6 +21385,675 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/customer-accounts/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land customers' credit accounts, row by row (workbook importer)
+		 * @description Workbook importer (ADR 0081), the Customers sheet's second landing: its first landing is the `customers` kind
+		 *     (CRM, `POST /crm/customers/bulk`), this one is each customer's credit account. The browser sends the sheet in
+		 *     chunks of 1 to 500 rows, each under the 1 MiB body limit, first as a dry run (`dry_run: true`: every row's
+		 *     state, nothing written; a first dry run may leave `import_id` out and Go mints it) and then for real. Every row
+		 *     lands on its own, in one of three states: `created`, `already_there` (its `source_key` was landed before: the
+		 *     account carries the key itself; skipped, `id` names the customer) or `to_fix` (`reasons`; a commit holds it in
+		 *     the Import inbox). A row that cannot land never stops the others. An account has no gaps, so no row is
+		 *     `incomplete`.
+		 *
+		 *     A row is `{source_key, credit_limit, terms_days}`; any other member is refused (400, `errors` names `rows`).
+		 *     Its parent is the `customers` row of the same `source_key`: a customer not landed yet leaves the row `to_fix`
+		 *     `waiting_for` it (`ref` kind `customers`), and the Import inbox retries the row when it lands. A landed row is
+		 *     the customer's Orders account (`GET /orders/customer-accounts/{leadId}`, version 1, history reason `Imported`)
+		 *     carrying the row's `source_key`; a row giving neither value still lands, as an account on the company
+		 *     defaults. `credit_limit` is rupees, at most 2 decimals, not negative; `terms_days` is whole days, 0 to 365; a
+		 *     value Go cannot keep is left empty with a `notes` entry.
+		 *
+		 *     `to_fix` reasons: `required` / `too_long` (`source_key`), `duplicate_in_workbook` (the key is on an earlier row
+		 *     of the import), `waiting_for` (`ref` the customer not landed yet).
+		 *
+		 *     A commit needs `X-Command-Id` (400 `import_command_id_required` without it, nothing read); a chunk retried
+		 *     under it replays the stored 200. An account written by someone else during the commit is 409 `import_conflict`
+		 *     when it persists; a fresh dry run names the row. Every chunk spends one token of the company's bulk import
+		 *     budget (429 `import_rate_limited` with `Retry-After`). A body over 1 MiB is 413 `import_chunk_too_large`.
+		 *     Members holding `orders.customers.import` import; LeadKart staff import inside an impersonation session (the
+		 *     operator is recorded as the author).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
+					 *     without it, 400 `import_command_id_required`. A dry run may omit it.
+					 */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportCustomerAccountsRequest'];
+				};
+			};
+			responses: {
+				/** @description The import and every row's outcome, in row order; a commit's created rows carry the customer's lead `id` */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/customer-accounts/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land an Import inbox row of the customer_accounts kind again
+		 * @description Retry of one held row of the `customer_accounts` kind (conformance design §4.2.3): the caller sends the inbox row
+		 *     and the version it read (`BulkRetryRequest`); Orders reads the held row, lands its payload through the same
+		 *     command as `POST /api/v1/orders/customer-accounts/bulk` under the import that held the row, and answers the row's outcome as a
+		 *     chunk does (`BulkRetryAnswer`). A customer not landed yet leaves the row to fix, waiting for it. The inbox row itself changes when the import log consumes the chunk's
+		 *     event, typically within 2 s: a read right after may still show it `open`. Rows of other kinds waiting on
+		 *     what this retry lands are released for their owners to retry, for the kinds the caller may import.
+		 *
+		 *     `X-Command-Id` is required (400 `import_command_id_required`); a retry repeated under it replays the stored
+		 *     200. 404 `inbox_row_not_found` (no such row, or another kind's); 409 `inbox_row_closed` (resolved or
+		 *     dismissed), `version_conflict` (edited since read) or `import_conflict` (the company changed under the
+		 *     retry); 422 `inbox_payload_invalid` (the held payload is not the kind's row; `errors` names the member).
+		 *     Members holding `orders.customers.import` retry; LeadKart staff inside an impersonation session.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The retry's idempotency key (UUID; see the XCommandId component). */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier retry with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not `{row_id, version}`, or is over 1 KiB: never a 413; `errors` names `row_id` or `version` as `required` or `invalid`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: the held payload is not the kind's row */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/opening-receivables/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Post customers' open bills as opening receivables, row by row (workbook importer)
+		 * @description Workbook importer (ADR 0081), the Open bills sheet's customer rows, chunked and answered as the Customers
+		 *     sheet is (dry run, then commit; `created`, `incomplete`, `already_there` or `to_fix`: a bill without its
+		 *     `bill_number` is `incomplete`, see below). `party_key` names the customer by the `source_key` its `customer_accounts` row landed under; a row
+		 *     naming one not landed yet is `to_fix` `waiting_for` it, and the Import inbox retries the row when it lands.
+		 *     A row is `OpeningReceivableImportRow`; a supplier's rows are Purchase's `opening_payables` kind, and a
+		 *     `party_kind` member is refused (400, `errors` names `rows`). A landed row is an Orders opening receivable
+		 *     (`GET /orders/opening-receivables/{id}`) carrying the row's `source_key`: a rerun of the workbook answers
+		 *     `already_there` and posts nothing twice. Each is also posted once per natural key: a bill or an on-account
+		 *     receipt with a number, once per (customer, `bill_number`, `bill_date`), an opening difference once per
+		 *     customer (a bill or an on-account receipt without a number has none: only its `source_key` protects it); a row naming
+		 *     one already posted under another `source_key` is `to_fix` `clashes_with`.
+		 *
+		 *     `entry` is `Bill` (the default), `Opening difference` (the customer's ledger total less its open bills and
+		 *     on-account receipts; no bill number) or `On-account receipt` (money the customer paid that the old books never
+		 *     set against a bill: a credit on its account, kind `on_account`, never due, aged or paid; `bill_number` is the
+		 *     voucher's, optional; `open_amount` below zero; a `due_date` or `bill_amount` is left out with a `notes` entry
+		 *     `not_applicable`, and the row still lands). `On-account payment` is a supplier's: `invalid` here.
+		 *     `bill_number` is optional: a bill without one (MARG keeps some, invoice type I) lands `incomplete`, its
+		 *     `missing_fields` `[{field: bill_number, blocks: []}]`, and no number is made up. `bill_date` (YYYY-MM-DD) and a non-zero `open_amount`
+		 *     (rupees, at most 2 decimals; negative is an advance received) are required. `due_date` is kept when given
+		 *     (never before the bill date); else it is the bill date plus the customer account's terms, else the company
+		 *     default (`credit.default_terms_days`). `bill_amount` is information only: a value that is not money is left
+		 *     out with a `notes` entry.
+		 *
+		 *     `to_fix` reasons: `required` (`source_key`, `party_key`, `bill_date`, `open_amount`),
+		 *     `invalid` (`entry`, `bill_date`, one after the company's business day included, `due_date`, `open_amount`, zero
+		 *     included, and zero or above on an on-account receipt), `too_long` (`source_key`, `party_key`, `bill_number` over
+		 *     100 characters), `invalid_characters` (U+0000 in any cell), `duplicate_in_workbook`, `clashes_with` (`field`
+		 *     `bill_number` for a bill or an on-account receipt, `entry` for an
+		 *     opening difference; `record_id` the opening already posted with that natural key; a repeat of an earlier row
+		 *     of the chunk names it in `ref` and, on a commit, its new opening in `record_id`), `waiting_for` (`field`
+		 *     `party_key`, `ref` the customer account not landed yet).
+		 *
+		 *     A commit needs `X-Command-Id` (400 `import_command_id_required`); a chunk retried under it replays the stored
+		 *     200. A key, or an opening of the same natural key, another commit posted meanwhile is 409 `import_conflict`.
+		 *     Every chunk spends one token of the company's bulk import budget (429 `import_rate_limited`). A body over
+		 *     1 MiB is 413 `import_chunk_too_large`.
+		 *     Members holding `orders.customers.import` import; LeadKart staff import inside an impersonation session (the
+		 *     operator is recorded as the author).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/**
+					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
+					 *     without it, 400 `import_command_id_required`. A dry run may omit it.
+					 */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportOpeningReceivablesRequest'];
+				};
+			};
+			responses: {
+				/** @description The import and every row's outcome, in row order; a commit's created rows carry the new opening receivable's `id` */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `import_conflict`: the company changed under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/opening-receivables/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land an Import inbox row of the opening_receivables kind again
+		 * @description Retry of one held row of the `opening_receivables` kind (conformance design §4.2.3): the caller sends the inbox row
+		 *     and the version it read (`BulkRetryRequest`); Orders reads the held row, lands its payload through the same
+		 *     command as `POST /api/v1/orders/opening-receivables/bulk` under the import that held the row, and answers the row's outcome as a
+		 *     chunk does (`BulkRetryAnswer`). A customer account not landed yet leaves the row to fix, waiting for it. The inbox row itself changes when the import log consumes the chunk's
+		 *     event, typically within 2 s: a read right after may still show it `open`. Rows of other kinds waiting on
+		 *     what this retry lands are released for their owners to retry, for the kinds the caller may import.
+		 *
+		 *     `X-Command-Id` is required (400 `import_command_id_required`); a retry repeated under it replays the stored
+		 *     200. 404 `inbox_row_not_found` (no such row, or another kind's); 409 `inbox_row_closed` (resolved or
+		 *     dismissed), `version_conflict` (edited since read) or `import_conflict` (the company changed under the
+		 *     retry); 422 `inbox_payload_invalid` (the held payload is not the kind's row; `errors` names the member).
+		 *     Members holding `orders.customers.import` retry; LeadKart staff inside an impersonation session.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header: {
+					/** @description The retry's idempotency key (UUID; see the XCommandId component). */
+					'X-Command-Id': string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier retry with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (the body is not `{row_id, version}`, or is over 1 KiB: never a 413; `errors` names `row_id` or `version` as `required` or `invalid`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: the held payload is not the kind's row */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/cheques': {
 		parameters: {
 			query?: never;
@@ -19777,7 +22107,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -19889,7 +22219,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20025,7 +22355,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20139,7 +22469,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20272,7 +22602,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20409,7 +22739,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20542,7 +22872,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20681,7 +23011,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20813,7 +23143,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -20946,7 +23276,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21079,7 +23409,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21216,7 +23546,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21350,7 +23680,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21473,6 +23803,7 @@ export interface paths {
 						| 'confirmed'
 						| 'packed'
 						| 'invoiced'
+						| 'dispatching'
 						| 'dispatched'
 						| 'delivered'
 						| 'complete'
@@ -21498,7 +23829,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21601,7 +23932,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21724,7 +24055,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -21886,7 +24217,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22022,7 +24353,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22154,7 +24485,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22261,7 +24592,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22339,6 +24670,15 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
+				/** @description `missing_field` — a record the invoice needs has a gap, checked in this order: the company has no GSTIN (`missing{kind: company, field: gstin}`) or no state (`company` `state`); the customer has no state (`customer` `state_code`); a batch the order holds has no batch number (`batch` `batch_number`) or, with one, no MRP (`batch` `mrp`): the invoice prints both. The body names the record (`missing{kind, record_id, record_name, field, action: invoicing}`); fill it first. The order stays `packed` and no invoice number is taken. */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -22392,7 +24732,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22465,7 +24805,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Order already terminal */
+				/** @description `order_dispatch_in_progress` — a dispatch attempt holds the order (state `dispatching`): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to `invoiced` when Inventory refused). Otherwise the order is already terminal (`invalid_state_transition`). */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -22536,7 +24876,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22656,7 +24996,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22773,7 +25113,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -22913,7 +25253,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23042,7 +25382,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23204,7 +25544,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23326,7 +25666,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23518,7 +25858,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23677,7 +26017,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23791,7 +26131,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -23909,7 +26249,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24061,7 +26401,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24221,7 +26561,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24312,6 +26652,339 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/crm/customers/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import customers in chunks, row by row (the Customers sheet of the import workbook, as CRM leads)
+		 * @description Workbook importer (ADR 0081; `docs/import/workbook-v1.md`, sheet Customers). CRM owns the `customers` kind: each
+		 *     customer lands as a converted lead of source `imported`, carrying the import and the row's `source_key`. The chunk
+		 *     contract is the Suppliers one (`POST /purchase/suppliers/bulk`): 1 to 500 rows under the 1 MiB body limit, a dry
+		 *     run first, `import_id` on every later chunk (a commit without one is 400, `errors: {import_id: [required]}`),
+		 *     200 `{import_id, results}` for a dry run and a commit alike, a row problem never refuses the chunk.
+		 *
+		 *     Every row ends in one state:
+		 *     - `created`: a customer lead, complete (`id`; none on a dry run).
+		 *     - `incomplete`: a customer lead missing a field the sheet may leave out (`phone`, `pincode`, `address`,
+		 *       `state_code`, `owner`: nobody in the company holds its `owner_mobile` or `owner_email`, or the row names none); `missing_fields` names each. A customer whose owner a current member holds lands assigned to them (`assignee_membership_id`). A phone another customer keeps is left out too (one phone is one
+		 *       customer, but an import never holds a row for its phone): the first to claim it keeps it, a lead of the
+		 *       company or else the first row of the import (an earlier chunk's through `assume_taken`); a later row lands
+		 *       without it, noted `phone_shared_blanked` on `phone` with `ref` (that row) or else `record_id` (that lead).
+		 *     - `already_there`: its source key was imported before; skipped, `id` names that lead.
+		 *     - `to_fix`: `reasons` say why; a commit holds the row in the Import inbox. `required` / `too_long` on
+		 *       `source_key` or `name`; `duplicate_in_workbook` (the key on an earlier row; `ref` names it).
+		 *
+		 *     A commit is one transaction: its leads, the source keys they claim, its to-fix rows held in the inbox and one
+		 *     `crm.customers_imported.v1` event (the import log, `GET /imports?kind=customers`). A key or phone another import
+		 *     took meanwhile is 409 `import_conflict`, nothing written. `X-Command-Id` is required on a commit (400
+		 *     `import_command_id_required` without it) and replays the stored 200 to a retry. Every chunk spends one token of
+		 *     the company's bulk import budget (429 `import_rate_limited`).
+		 *
+		 *     Gate `crm.customers.import` (admin tier). LeadKart staff import through an impersonation session; under
+		 *     `X-Tenant-Id` the route is read only, as every CRM write.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit; a dry run may omit it. */
+					'X-Command-Id'?: string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportCustomersRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's outcome, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_conflict`: a key or phone was taken under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/customers/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land one held customer row of the Import inbox again
+		 * @description The retry of a customers row the Import inbox holds (conformance design §4.2.3): CRM reads the held row at the
+		 *     `version` the caller read and lands its payload under the row's import, as a one-row chunk (the same rules as
+		 *     `POST /crm/customers/bulk`). It spends none of the company's bulk budget. The answer is the row's outcome; the
+		 *     inbox row itself changes asynchronously, typically within 2 s.
+		 *
+		 *     `X-Command-Id` is required (400 `import_command_id_required` without it) and replays the stored 200 to a repeat.
+		 *     404 `inbox_row_not_found` (no such row, or one of another kind); 409 `inbox_row_closed`, `version_conflict` or
+		 *     `import_conflict`; 422 `inbox_payload_invalid` (always with `errors`); a body over 1 KiB is 400 `import_request_invalid`.
+		 *
+		 *     Gate `crm.customers.import` (admin tier). Impersonation sessions retry as they import.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: the held payload is not a row of this kind; `errors` always names the member (`unknown_field`, `invalid`, or `payload: invalid`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/crm/reminders': {
 		parameters: {
 			query?: never;
@@ -24363,7 +27036,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24491,7 +27164,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24627,7 +27300,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -24767,7 +27440,9 @@ export interface paths {
 						| 'cheque_bounced'
 						| 'purchase_order_overdue'
 						| 'purchase_bill_due'
-						| 'email_change';
+						| 'email_change'
+						| 'members_added'
+						| 'member_signed_in_elsewhere';
 				};
 				header?: never;
 				path?: never;
@@ -25067,7 +27742,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25196,7 +27871,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25314,7 +27989,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25400,9 +28075,13 @@ export interface paths {
 		 * List the company GST rates
 		 * @description Requires `company_settings.read` OR `inventory.catalog.read` OR
 		 *     `inventory.catalog.manage` (the picker a product form reads). The company's
-		 *     own list, in rate order; empty until the company adds a rate. `active=true`
-		 *     drops deactivated rates. `policy_version` is the policy version the list was
-		 *     read at.
+		 *     own list, in rate order. A new company starts with the GST 2.0 slabs 0, 5,
+		 *     18 and 40% as active rates (labels `GST 0%` to `GST 40%`, `confirmed_by`
+		 *     `GST 2.0 statutory slab (seeded by LeadKart)`, `confirmed_on` 2025-09-22),
+		 *     seeded with the policy's first version once the company is registered
+		 *     (until then the list is empty, at `policy_version` 0). `active=true` drops
+		 *     deactivated rates. `policy_version` is the policy version the list was read
+		 *     at.
 		 */
 		get: {
 			parameters: {
@@ -25424,7 +28103,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25537,7 +28216,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25671,7 +28350,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25784,7 +28463,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -25891,7 +28570,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26017,7 +28696,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26149,7 +28828,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26273,7 +28952,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26391,7 +29070,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26500,7 +29179,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26630,7 +29309,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26758,7 +29437,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -26888,7 +29567,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27003,7 +29682,9 @@ export interface paths {
 					 */
 					q?: components['parameters']['PurchaseSearch'];
 					active?: 'active' | 'inactive';
-					kind?: 'manufacturer' | 'packing' | 'other';
+					kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
+					/** @description Keeps the suppliers missing their state (an imported supplier with neither a GSTIN nor a State) or this licence their kind needs (a gap `missing_fields` names). Any other value is 400 `invalid_missing_filter`. */
+					missing?: 'state' | 'drug_licence' | 'mfg_licence';
 					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
@@ -27023,7 +29704,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27095,9 +29776,9 @@ export interface paths {
 		put?: never;
 		/**
 		 * Add a supplier
-		 * @description A contract manufacturer, a packing-material maker or anyone else the company buys from.
-		 *     A `manufacturer` needs its drug licence and manufacturing licence (`licence_required`); they
-		 *     are stamped on every batch it supplies. The GSTIN fixes the state and the PAN; without one a
+		 * @description A contract manufacturer, a trading supplier, a packing-material maker or anyone else the company
+		 *     buys from. A `manufacturer` needs its drug licence and manufacturing licence, a `supplier` (trader,
+		 *     wholesaler) its drug licence (422 `validation_failed`, `errors{drug_licence | mfg_licence: [licence_required]}` per missing licence). The GSTIN fixes the state and the PAN; without one a
 		 *     `state_code` is required. One live GSTIN per company (409 `gstin_taken`). Gate
 		 *     `purchase.suppliers.manage`.
 		 */
@@ -27134,7 +29815,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27212,8 +29893,992 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_supplier`, `licence_required`, or a `<field>_too_long` */
+				/** @description `invalid_supplier`, `validation_failed` (`errors{drug_licence | mfg_licence: [licence_required]}`, each licence the kind needs and the request lacks), or a `<field>_too_long` */
 				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/suppliers/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import suppliers in chunks, row by row (the Suppliers sheet of the import workbook)
+		 * @description Workbook importer (ADR 0081; `docs/import/workbook-v1.md`, sheet Suppliers). The importer sends the sheet in
+		 *     chunks of 1 to 500 rows, each under the 1 MiB body limit, first as a dry run (`dry_run: true`: every row's
+		 *     state, nothing written) and then for real. The body is exactly one chunk: an unknown member anywhere, rows
+		 *     included, is 400 `import_request_invalid`, as is a blank or over-255-character `file_name` or zero or more than
+		 *     500 `rows`. A dry run may leave `import_id` out: Go mints it and answers it; every later chunk of the sheet,
+		 *     the commit included, sends it (a commit without one is 400, `errors: {import_id: [required]}`). `assume_keys`
+		 *     (dry runs only, at most 1,500 keys in all) are the keys the run takes as landed by earlier chunks of the
+		 *     sheet: a repeat of one is `duplicate_in_workbook`. `assume_taken` (`BulkAssumeTaken`) are the GSTINs earlier chunks
+		 *     of this import took, each named by its row: an active row taking one again is `clashes_with` naming that row.
+		 *
+		 *     Every row ends in one state, the answer is 200 `{import_id, results}` for a dry run and a commit alike, and a
+		 *     row problem never refuses the chunk:
+		 *     - `created`: a supplier, complete (`id`; none on a dry run).
+		 *     - `incomplete`: a supplier missing its state (neither a valid GSTIN nor a `state`: `state` blocks `purchasing`, so
+		 *       no bill, debit note or job-work challan is made until `PATCH /purchase/suppliers/{supplierId}` sets
+		 *       `state_code`; goods may still come in) or a licence its kind needs (a manufacturer its drug and manufacturing
+		 *       licence, a trader its drug licence; each blocks `receiving_goods`); `missing_fields` names each. An import
+		 *       never answers the hand-made supplier's `licence_required`.
+		 *     - `already_there`: its source key was imported before; skipped, `id` names that supplier.
+		 *     - `to_fix`: `reasons` say why, and its `notes` too; a commit holds the row in the Import inbox. `required` /
+		 *       `too_long` on `source_key` or `name`; `invalid_characters` on `source_key` or `name` (U+0000; the inbox holds
+		 *       the row without it, a member that lost one noted unless a reason or note names it); `duplicate_in_workbook` (the
+		 *       key on an earlier row of the import; `ref` names it); `clashes_with` on `gstin` for an active row (a live
+		 *       supplier of the company holds it: `record_id`; or an earlier active row of the chunk: `ref`; an inactive row
+		 *       never clashes, as only live suppliers hold a GSTIN); `invalid` on `state` (a `state` that names no state, and
+		 *       no valid GSTIN to settle it: a wrong value, not a missing one).
+		 *
+		 *     Values: `kind` Manufacturer, Supplier, Packing or Other in any case (empty: Supplier; anything else: Supplier
+		 *     and a note); `status` Active or Inactive (empty: Active; Inactive lands the supplier inactive; anything else:
+		 *     Active and a note); the address is `address_1` to `address_3`, `city` and `pincode` joined by ", "; the state
+		 *     is the GSTIN's (a `state` it contradicts is noted), else `state` (a state name or a GST state code);
+		 *     `payment_terms_days` a whole number of 0 to 365. A value the supplier cannot keep (an invalid GSTIN, PAN, drug
+		 *     licence or state, a state or PAN the GSTIN contradicts, a text over its bound, payment terms that are not a whole number of 0 to 365, an unknown kind or
+		 *     status) is left empty and named in the row's `notes` (`invalid`, `too_long`, `invalid_characters`, with the
+		 *     `original` cell as the file had it, none for `invalid_characters`), on every row, a to-fix row's included.
+		 *
+		 *     A commit is one transaction: its created and incomplete suppliers, the source keys they claim, its to-fix rows
+		 *     held in the inbox and one `purchase.suppliers_imported.v1` event (the import log, `GET /imports?kind=suppliers`).
+		 *     A key or GSTIN another import took meanwhile is 409 `import_conflict`, nothing written; dry run the chunk again.
+		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required` without it) and replays the stored 200
+		 *     to a retry. Every chunk spends one token of the company's bulk import budget (429 `import_rate_limited`).
+		 *
+		 *     Gate `purchase.suppliers.import` (admin tier). LeadKart staff import through an impersonation session; under
+		 *     `X-Tenant-Id` the route is read only, as every Purchase write.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit; a dry run may omit it. */
+					'X-Command-Id'?: string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportSuppliersRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's outcome, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_conflict`: a key or GSTIN was taken under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/suppliers/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land one held supplier row of the Import inbox again
+		 * @description The retry of a suppliers row the Import inbox holds (conformance design §4.2.3): Purchase reads the held row at
+		 *     the `version` the caller read and lands its payload under the row's import, as a one-row chunk (the same rules
+		 *     as `POST /purchase/suppliers/bulk`; the row may land, wait or stay to fix). It spends none of the company's bulk
+		 *     budget. When it lands, rows of the kinds the caller may import that wait on its key are released in turn. The
+		 *     answer is the row's outcome; the inbox row itself changes asynchronously, typically within 2 s.
+		 *
+		 *     `X-Command-Id` is required (400 `import_command_id_required` without it) and replays the stored 200 to a repeat.
+		 *     404 `inbox_row_not_found` (no such row, or one of another kind); 409 `inbox_row_closed`, `version_conflict` (the
+		 *     row was edited or dismissed since the caller read it) or `import_conflict`; 422 `inbox_payload_invalid` (always with `errors`); a body over 1 KiB is 400 `import_request_invalid`.
+		 *
+		 *     Gate `purchase.suppliers.import` (admin tier). Impersonation sessions retry as they import.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: the held payload is not a row of this kind; `errors` always names the member (`unknown_field`, `invalid`, or `payload: invalid`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/opening-payables/{openingPayableId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One opening payable
+		 * @description What the company owed a supplier at the cut-over to LeadKart, imported from its old books (workbook
+		 *     importer): an open bill (`kind: bill`), the ledger difference (`kind: difference`) or an on-account
+		 *     payment (`kind: on_account`), with what was paid against it and what is still owed. Its
+		 *     `missing_fields` names `bill_number` for a bill imported without one (lane OA round 1). Unknown: 404
+		 *     `opening_payable_not_found`. Gate `purchase.payments.read`, as the payables list.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingPayableId: components['parameters']['OpeningPayableId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The opening payable */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningPayableDto'];
+					};
+				};
+				/** @description `invalid_id` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `opening_payable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		/**
+		 * Fill the number of an opening bill imported without one
+		 * @description Complete your data (lane OA round 1): sets `bill_number` on a bill (`kind: bill`) the workbook
+		 *     import landed without a number. Fill-only: a bill that has a number answers 422 `field_already_set`
+		 *     (`errors.bill_number: [field_already_set]`) and nothing changes; the same number again changes
+		 *     nothing. A number the supplier's bill of the same `bill_date` already has is 409 `bill_number_taken`
+		 *     (`errors.bill_number: [bill_number_taken]`), nothing written. A difference or an on-account payment is
+		 *     422 `validation_failed` (`errors.bill_number: [not_a_bill]`); an empty or absent number is
+		 *     `[required]`, one over 100 characters `[invalid]`. The write is audited and moves `version`.
+		 *     Answers the opening payable as `GET` does (ADR 0074) to a caller who may read it
+		 *     (`purchase.payments.read`), else 204. Unknown: 404 `opening_payable_not_found`. Gate
+		 *     `purchase.suppliers.import` (who imports the Open bills of suppliers).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					openingPayableId: components['parameters']['OpeningPayableId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['FillOpeningBillNumberRequest'];
+				};
+			};
+			responses: {
+				/** @description The opening payable, as `GET /purchase/opening-payables/{openingPayableId}` returns it (ADR 0074) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['OpeningPayableDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_id`, or a body that is not JSON */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `opening_payable_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `bill_number_taken` (`errors.bill_number: [bill_number_taken]`): the supplier's bill of that date has this number. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `field_already_set` (`errors.bill_number: [field_already_set]`) or `validation_failed` (`errors.bill_number`: `required`, `invalid`, `not_a_bill`). */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		trace?: never;
+	};
+	'/api/v1/purchase/opening-payables/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land one held opening-payable row of the Import inbox again
+		 * @description The retry of an opening_payables row the Import inbox holds (conformance design §4.2.3), as
+		 *     `POST /purchase/suppliers/bulk/retry` does for a supplier: the row may land (its supplier has landed since),
+		 *     keep waiting for it, or stay to fix. `X-Command-Id` is required. 404 `inbox_row_not_found`; 409
+		 *     `inbox_row_closed`, `version_conflict` or `import_conflict`; 422 `inbox_payload_invalid` (always with `errors`); a body over 1 KiB is 400 `import_request_invalid`.
+		 *
+		 *     Gate `purchase.suppliers.import` (admin tier).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: the held payload is not a row of this kind; `errors` always names the member (`unknown_field`, `invalid`, or `payload: invalid`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/opening-payables/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import a supplier's open bills in chunks, row by row (the supplier rows of the Open bills sheet)
+		 * @description Workbook importer (ADR 0081; `docs/import/workbook-v1.md`, sheet Open bills, the rows owed to a supplier).
+		 *     What the company owed a supplier on the day it moved to LeadKart. The chunk contract is the Suppliers one
+		 *     (`POST /purchase/suppliers/bulk`): 1 to 500 rows, a dry run first, `import_id` on every later chunk,
+		 *     200 `{import_id, results}` for a dry run and a commit alike, a row problem never refuses the chunk.
+		 *
+		 *     Every row ends in one state:
+		 *     - `created`: an opening payable (`id`; none on a dry run). A bill is owed (a positive `open_amount`); a
+		 *       negative one is an advance the company paid, which stands on the supplier's account. An `On-account
+		 *       payment` (money the company paid that the old books never set against a bill) is kind `on_account`: a
+		 *       credit on the supplier's account, never due, aged or paid; its `open_amount` is below zero, its
+		 *       `bill_number` (the voucher's) optional, and a `due_date` or `bill_amount` is left out with a `notes` entry
+		 *       `not_applicable` (the row still lands).
+		 *     - `incomplete`: a bill without its `bill_number` (MARG keeps some, invoice type I), posted as `created` is,
+		 *       with `missing_fields` `[{field: bill_number, blocks: []}]`; no number is made up.
+		 *     - `already_there`: its source key was imported before; skipped, `id` names that opening payable.
+		 *     - `to_fix`: `reasons` say why, and its `notes` too; a commit holds the row in the Import inbox.
+		 *       `required` / `too_long` / `invalid_characters` on `source_key`; `duplicate_in_workbook` (the key on an
+		 *       earlier row of the import; `ref` names it); `required` on `party_key`, `bill_date`
+		 *       or `open_amount`; `invalid` on `entry` (none of Bill, Opening difference and On-account payment: an
+		 *       `On-account receipt` is a customer's), `bill_date` (not a
+		 *       YYYY-MM-DD date, or after the company's business day), `due_date` (not a date, or before the bill date) or
+		 *       `open_amount` (not money, or zero; zero or above on an on-account payment); `waiting_for` on `party_key` (`ref` names the supplier row the bill
+		 *       waits for: no supplier carries that source key yet, or its row is still to fix; the retry lands it once
+		 *       the supplier is there); `clashes_with` on `bill_number` (a bill or an on-account payment) or `entry` (a difference), the entry
+		 *       already posted for that natural key (`record_id`), or an earlier row of the chunk (`ref`, and the
+		 *       `record_id` it posted). A numbered bill's natural key is its supplier, number and bill date, and so is a numbered
+		 *       on-account payment's (a bill or an on-account payment without a number has none: only its source key protects it); a supplier has one
+		 *       difference.
+		 *
+		 *     Values: `entry` Bill, Opening difference or On-account payment in any case (empty: Bill); `due_date` empty is the bill date plus
+		 *     the supplier's payment terms (45 days at most for a micro or small supplier); `bill_amount`, information
+		 *     only, is dropped with a note when it is not money.
+		 *
+		 *     A commit is one transaction: its opening payables (each carries the import and its source key, the claim that
+		 *     it landed), its to-fix rows held in the inbox and one `purchase.opening_payables_imported.v1` event (the
+		 *     import log, `GET /imports?kind=opening_payables`), then one `purchase.opening_payables_posted.v1`.
+		 *     A key or natural key another import took meanwhile is 409 `import_conflict`, nothing written.
+		 *     `X-Command-Id` is required on a commit and replays the stored 200 to a retry. Every chunk spends one token of
+		 *     the company's bulk import budget (429 `import_rate_limited`).
+		 *
+		 *     Gate `purchase.suppliers.import` (admin tier). LeadKart staff import through an impersonation session; under
+		 *     `X-Tenant-Id` the route is read only, as every Purchase write.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit; a dry run may omit it. */
+					'X-Command-Id'?: string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportOpeningPayablesRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's outcome, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_conflict`: a key or natural key was taken under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -27260,7 +30925,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27365,7 +31030,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27479,7 +31144,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27567,7 +31232,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_supplier`, `licence_required` */
+				/** @description `invalid_supplier`, `validation_failed` (`errors{drug_licence | mfg_licence: [licence_required]}`: a licence the kind needs, missing and not a gap today) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -27628,7 +31293,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27768,7 +31433,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -27895,7 +31560,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28009,7 +31674,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28116,7 +31781,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28242,7 +31907,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28347,7 +32012,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28461,7 +32126,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28610,7 +32275,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28750,7 +32415,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -28890,7 +32555,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29030,7 +32695,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29163,7 +32828,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29272,7 +32937,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29342,7 +33007,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_purchase_order`, `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29390,7 +33055,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29504,7 +33169,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29592,7 +33257,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_purchase_order`, `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29653,7 +33318,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29737,7 +33402,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `supplier_inactive` */
+				/** @description `supplier_inactive`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (the supplier's kind changed since the draft to one that supplies no medicine) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -29802,7 +33467,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -29955,7 +33620,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30107,7 +33772,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30179,13 +33844,25 @@ export interface paths {
 		put?: never;
 		/**
 		 * Post a goods receipt (GRN)
-		 * @description ONE tenant transaction: the order's received quantities move (the over-receipt guard), each
-		 *     medicine line goes into Inventory (the batch `(product, batch_number)` is found or created;
-		 *     accepted plus free units come in as one inbound movement carrying the GRN number, costed at the
-		 *     landed rate `rate x qty / (qty + free)`), packing material goes into the material ledger. Rejected
-		 *     units never enter stock. Without `purchase_order_id` the caller also needs
+		 * @description A saga (design X4E §3). Inventory first judges the medicine lines (a bad MRP, expiry or maker, an
+		 *     unknown or inactive product, a batch that exists with other facts is refused at once, `201` never
+		 *     sent). Then ONE tenant transaction saves the receipt `pending` and moves the order's received
+		 *     quantities (the over-receipt guard); a line that takes units asks Inventory by event, which takes
+		 *     the stock in (the batch `(product, batch_number)` is found or created; accepted plus free units come
+		 *     in as one inbound movement carrying the GRN number, costed at the landed rate
+		 *     `rate x qty / (qty + free)`) and answers: the receipt becomes `received` (its packing material goes
+		 *     into the material ledger and it can be billed) or `failed` with its `failure` (the order's
+		 *     quantities are released; the receipt keeps its number and is never deleted). A receipt whose lines
+		 *     take no units (packing material only, or every unit rejected) is `received` at once and creates no
+		 *     batch. A `pending` receipt is not billable (409 `receipt_not_received`). Rejected units never
+		 *     enter stock. Without `purchase_order_id` the caller also needs
 		 *     `purchase.receipts.direct` (403 `direct_receipt_not_allowed`). Both the purchase team and the
 		 *     godown hold `purchase.receipts.manage`. Non-fatal `warnings`: `past_sellable_cutoff`.
+		 *     A new batch carries the maker printed on it: a `manufacturer`'s receipt stamps the manufacturer
+		 *     itself (its name and manufacturing licence); any other supplier's line names it in
+		 *     `manufacturer_name` (default: the product's manufacturer) and `manufacturing_licence_number`. An
+		 *     existing batch keeps its maker. A `packing` or `other` supplier delivers no medicine. A refused
+		 *     maker names the first line found (in stock lock order), one per answer: fix it and post again.
 		 */
 		post: {
 			parameters: {
@@ -30220,7 +33897,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30277,7 +33954,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Receipt posted */
+				/** @description Receipt saved (`status` pending, or received when no line takes units) */
 				201: {
 					headers: {
 						[name: string]: unknown;
@@ -30290,7 +33967,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `batch_conflict` (another receipt created the same new batch at the same moment: post again), `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt) */
+				/** @description `po_not_receivable`, `over_receipt` (accepted units above the order plus the company's `purchase.over_receipt_bps` allowance, default 0, or free units above the scheme), `batch_mismatch` (the batch exists with another expiry or MRP), `batch_expired`, `insufficient_material_stock`, `duplicate_receipt` (this challan's line is already booked; `existing_number` names the receipt) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -30299,7 +33976,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `licence_required`, `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `validation_failed` with `errors` keyed by the line (0-based): `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line from a `packing` or `other` supplier), `errors['lines[i].manufacturer_name']` or `errors['lines[i].manufacturing_licence_number'] = [required | too_long | invalid_characters]` (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `missing_field` (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, `missing{kind: supplier, record_id, record_name, field, action: receiving_goods}`; a product line without a GST rate: `missing{kind: product, field: gst_rate, action: purchasing}`), `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -30347,7 +34024,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30427,6 +34104,149 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/goods-receipts/{receiptId}/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Try a pending goods receipt again
+		 * @description Sends the receipt's request to Inventory again, as it was and under the same id, and restarts its
+		 *     five-minute clock (Inventory answers a request it already decided from its ledger, so the stock moves
+		 *     once). For a receipt that is `pending` and `stalled`; a receipt that is no longer pending answers 409
+		 *     `not_pending`. Gate `purchase.receipts.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					receiptId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The receipt as GET returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseGoodsReceipt'];
+					};
+				};
+				/** @description Sent; the caller may not read receipts */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `not_pending` (Inventory already answered) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/bills': {
 		parameters: {
 			query?: never;
@@ -30471,7 +34291,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30583,7 +34403,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30653,7 +34473,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `duplicate_bill`, `over_billed` */
+				/** @description `duplicate_bill`, `over_billed`, `receipt_not_received` (a receipt still waiting for Inventory, or failed, is not billable) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -30662,7 +34482,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `company_gstin_missing` (record the company GSTIN; the code the sales side answers too) */
+				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, the bill takes its tax heads from it, set it first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -30710,7 +34530,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30838,7 +34658,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -30966,7 +34786,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31040,7 +34860,11 @@ export interface paths {
 		 * Record a supplier payment
 		 * @description Allocated bill by bill; what is not allocated stays on account (an advance). Each allocation is
 		 *     checked against the bill's outstanding amount under the bill's lock (409 `exceeds_outstanding`),
-		 *     and a bill held for a rate variance takes none (409 `bill_needs_review`). Cash above 10,000 rupees
+		 *     and a bill held for a rate variance takes none (409 `bill_needs_review`). An allocation may name an
+		 *     opening payable (`opening_payable_id`: what was owed at the cut-over to LeadKart) instead of a bill:
+		 *     it is settled the same way under its lock (404 `opening_payable_not_found`; an advance paid takes
+		 *     nothing, 409 `exceeds_outstanding`; an on-account payment of the old books takes nothing, 409
+		 *     `on_account_not_payable`). Cash above 10,000 rupees
 		 *     to one supplier in a day answers a `cash_over_limit` warning, never a refusal (Income Tax Act
 		 *     s.40A(3)). A supplier switched off can still be paid. Gate `purchase.payments.record`.
 		 */
@@ -31077,7 +34901,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31147,7 +34971,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `exceeds_outstanding`, `bill_needs_review` */
+				/** @description `exceeds_outstanding`, `bill_needs_review`, `on_account_not_payable` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -31204,7 +35028,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31298,7 +35122,9 @@ export interface paths {
 		 * @description Sets money the payment holds on account against bills of its supplier (Tally's Agst Ref from On
 		 *     Account). One transaction: the payment is locked first (the sum is at most `on_account_paise`,
 		 *     else 409 `exceeds_on_account`), then each bill in id order (at most what it owes, else 409
-		 *     `exceeds_outstanding`; a held bill takes none, 409 `bill_needs_review`). Gate
+		 *     `exceeds_outstanding`; a held bill takes none, 409 `bill_needs_review`); an allocation may name an
+		 *     opening payable (`opening_payable_id`) instead, settled after the bills, in id order. An on-account payment
+		 *     of the old books takes none (409 `on_account_not_payable`). Gate
 		 *     `purchase.payments.record`; answers the payment to a holder of `purchase.payments.read` (ADR 0074).
 		 */
 		post: {
@@ -31334,7 +35160,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31415,7 +35241,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `exceeds_on_account`, `exceeds_outstanding`, `bill_needs_review` */
+				/** @description `exceeds_on_account`, `exceeds_outstanding`, `bill_needs_review`, `on_account_not_payable` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -31477,7 +35303,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31586,13 +35412,18 @@ export interface paths {
 		};
 		/**
 		 * What the company owes, by due date
-		 * @description The open bills, earliest due first (keyset on `(due_on, id)`). `bucket` narrows to an ageing
+		 * @description The open bills and the open opening payables (what was owed at the cut-over to LeadKart, `kind:
+		 *     opening_bill`), earliest due first (keyset on `(due_on, id)`). `bucket` narrows to an ageing
 		 *     bucket by days past due at `as_of` (default today in IST): `not_due`, `1_15`, `16_30`, `31_60`,
-		 *     `over_60`. Red means overdue only. Gate `purchase.payments.read`.
+		 *     `over_60`. Red means overdue only. `missing=bill_number` narrows to the opening bills imported without
+		 *     a number (Complete your data; the `opening_payable` count of `GET /data-completeness` is exactly these
+		 *     rows); any other value is 400 `invalid_missing_filter`. Gate `purchase.payments.read`.
 		 */
 		get: {
 			parameters: {
 				query?: {
+					/** @description Only the opening bills without a number. */
+					missing?: 'bill_number';
 					bucket?: 'not_due' | '1_15' | '16_30' | '31_60' | 'over_60';
 					supplier_id?: string;
 					as_of?: string;
@@ -31615,7 +35446,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31723,7 +35554,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31844,7 +35675,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -31916,10 +35747,14 @@ export interface paths {
 		put?: never;
 		/**
 		 * Issue a debit note
-		 * @description Reasons: `expired` and `damaged` send quarantined units back to the maker through Inventory's
-		 *     `return_to_maker` (every line names `product_id` and `batch_id`; 409 `not_quarantined` when fewer
-		 *     units are set apart); `short` and `rate_difference` have no stock lines. With `bill_id` the value
-		 *     comes off the bill's outstanding amount (409 `exceeds_outstanding`). Gate `purchase.bills.manage`.
+		 * @description Reasons: `expired` and `damaged` send quarantined units back to the maker (every line names `batch_id`;
+		 *     `product_id` is optional and checked): a saga (design X4E §4). The note is saved `pending` after a
+		 *     quarantine pre-check (409 `not_quarantined` when fewer units are set apart, 404 `batch_not_found`)
+		 *     and, with `bill_id`, its value comes off the bill's outstanding amount at once (409
+		 *     `exceeds_outstanding`). Inventory then sends the units back by event: the note becomes `issued`, or
+		 *     `failed` with its `failure` (the bill's outstanding amount is restored; the note keeps its number and
+		 *     is never deleted). `short` and `rate_difference` have no stock lines and are `issued` at once. Gate
+		 *     `purchase.bills.manage`.
 		 */
 		post: {
 			parameters: {
@@ -31954,7 +35789,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32011,7 +35846,7 @@ export interface paths {
 				};
 			};
 			responses: {
-				/** @description Debit note issued */
+				/** @description Debit note saved (`status` pending for a goods return, issued otherwise) */
 				201: {
 					headers: {
 						[name: string]: unknown;
@@ -32033,7 +35868,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `company_gstin_missing` */
+				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, set it first, before any batch is checked) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -32081,7 +35916,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32207,7 +36042,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32286,8 +36121,159 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
+				/** @description `debit_note_failed` (Inventory refused to send the goods back: a failed note is final) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				/** @description `invalid_debit_note` */
 				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/debit-notes/{noteId}/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Try a pending debit note again
+		 * @description Sends the note's request to Inventory again, as it was and under the same id, and restarts its
+		 *     five-minute clock (the units go back once). For a note that is `pending` and `stalled`; a note that is
+		 *     no longer pending answers 409 `not_pending`. Gate `purchase.bills.manage`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					noteId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The debit note as GET returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseDebitNote'];
+					};
+				};
+				/** @description Sent; the caller may not read debit notes */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `not_pending` (Inventory already answered) */
+				409: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -32350,7 +36336,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32459,7 +36445,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32538,7 +36524,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_job_work`, `supplier_inactive`, `material_inactive` */
+				/** @description `invalid_job_work`, `supplier_inactive`, `material_inactive`, `missing_field` (a job worker an import brought without its state: `missing{kind: supplier, record_id, record_name, field: state, action: purchasing}`; ITC-04 reports it, so set the state first) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -32588,7 +36574,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32706,7 +36692,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32772,6 +36758,15 @@ export interface paths {
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['Forbidden'];
+				/** @description `period_too_large`; `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: the tax heads need the company's GST state, read from its GSTIN; record it first) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -32813,7 +36808,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -32942,7 +36937,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33083,7 +37078,7 @@ export interface paths {
 					 *     impersonation tokens) and on routes where it cannot apply: all
 					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 					 *
 					 *     Writes are read-only under a foreign header by default: a non-read
@@ -33160,6 +37155,870 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/imports': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List the company's past imports of one kind
+		 * @description The import log (bulk import plan 2026-12-07, ADR 0080): one line per import of the company, newest first,
+		 *     keyset-paginated (`cursor`, `page_size`) on the start time. A line is written only by the chunk events of the
+		 *     module that owns the kind: a committed chunk adds the records it created (`created_count`), a refused chunk adds
+		 *     the rows that failed (`failed_count`) and stops the import, the last committed chunk finishes it; a commit after
+		 *     a refusal ("Re-check and continue") runs it again. Each chunk counts once, a refused chunk retried under the
+		 *     same `X-Command-Id` included. A workbook kind (ADR 0081) lands row by row: its committed chunk adds the rows it
+		 *     created (`created_count`) and the rows it held to fix (`failed_count`) without stopping the import; a retry from
+		 *     the Import inbox moves the rows it landed from `failed_count` (floored at 0) and never changes `status`. A `running` import no chunk has reached for 30 minutes reads `stopped` (the tab
+		 *     that drove it is gone). Lines are never deleted.
+		 *
+		 *     `kind` is required (400 `invalid_filter` without it or for a value outside `ImportKind`); reading a kind
+		 *     needs that kind's import permission (`users`: `identity.users.import`; `suppliers`, `opening_payables`:
+		 *     `purchase.suppliers.import`; `products`, `batches`: `inventory.catalog.import`; `customers`:
+		 *     `crm.customers.import`; `customer_accounts`, `opening_receivables`: `orders.customers.import`), else 403
+		 *     `forbidden`. The route admits a caller holding the import permission of any kind. LeadKart staff read a
+		 *     company's `users` log inside its operator scope (`X-Tenant-Id`) through the platform equivalents
+		 *     (`platform.users.create`, `platform.users.manage`); the workbook kinds have none: staff import and read them
+		 *     inside an impersonation session (ADR 0081).
+		 *
+		 *     An import LeadKart staff ran reads `by_support: true` with no `actor_membership_id`; `operator_person_id` (the
+		 *     staff person) is answered to a platform operator only, never to the company (ADR 0076).
+		 */
+		get: {
+			parameters: {
+				query: {
+					kind: components['schemas']['ImportKind'];
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of the company's imports of the kind, newest first */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListImportsResponse'];
+					};
+				};
+				/** @description `invalid_filter` (`kind` missing or not an import kind), `import_kind_unavailable` (a kind with no read permission; every kind has one today), `invalid_cursor`, `invalid_page_size` (not a positive integer) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `forbidden`: the caller may not read imports of that kind */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/{importId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read one import of the company
+		 * @description One line of the import log (see `GET /imports`). Another company's import, and an import of a kind the caller
+		 *     may not read, are both 404 `import_not_found`: neither is the caller's to see.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					importId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The import */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ImportLogEntry'];
+					};
+				};
+				/** @description `invalid_import_id`: `importId` is not a UUID */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/inbox': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List the company's Import inbox rows
+		 * @description The Import inbox (ADR 0081): the rows a workbook import held to fix (`to_fix`), newest first, keyset-paginated
+		 *     (`cursor`, `page_size`) on the time each was held. `kind` (repeatable) keeps the rows of those workbook kinds; each
+		 *     needs that kind's import permission (`suppliers`, `opening_payables`: `purchase.suppliers.import`; `products`,
+		 *     `batches`: `inventory.catalog.import`; `customers`: `crm.customers.import`; `customer_accounts`,
+		 *     `opening_receivables`: `orders.customers.import`), else 403
+		 *     `forbidden`. Without `kind` the list holds every kind the caller may import. `import_id` keeps one import's
+		 *     rows; `status` keeps `open` (the default), `resolved` or `dismissed` rows. The route admits a caller holding the
+		 *     import permission of any kind (the import log's gate, `GET /imports`), so a caller who may import only `users`
+		 *     reads an empty page; LeadKart staff read the inbox inside an impersonation session.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					kind?: components['schemas']['ImportRowKind'][];
+					import_id?: string;
+					status?: components['schemas']['InboxRowStatus'];
+					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of the inbox, newest first */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListInboxResponse'];
+					};
+				};
+				/** @description `invalid_filter` (a `kind` that is not a workbook kind, a `status` outside `InboxRowStatus`, an `import_id` that is not a UUID), `invalid_cursor`, `invalid_page_size` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `forbidden`: the caller may not import a `kind` asked for */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/imports/inbox/{rowId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Read one Import inbox row with the rows waiting for it
+		 * @description One inbox row (see `GET /imports/inbox`) and `waiting_children`: every row of the company, any status, whose
+		 *     `waiting_for` names this row's kind and source key, of a kind the caller may import (a child of another kind is
+		 *     left out), the oldest 100 at most, with `waiting_children_total` counting them all. Another company's row,
+		 *     and a row of a kind the caller may not import, are both 404 `inbox_row_not_found`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+					rowId: components['parameters']['InboxRowId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The row */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['InboxRow'];
+					};
+				};
+				/** @description `invalid_row_id`: `rowId` is not a UUID */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		/**
+		 * Edit an open Import inbox row
+		 * @description Replaces the open row's `payload` and nothing else: the row stays open at the next `version` and nothing lands.
+		 *     The row's owning module retries it (its own route reads the edited row through the imports query port). Imports
+		 *     checks the shape, never the kind's fields: `payload` is one JSON object whose members are all strings (a
+		 *     number, `null`, a nested object or an array member is 422 `inbox_payload_invalid` naming it), no text holds a
+		 *     NUL character (`invalid_characters`). The `source_key` of a keyed row is not editable (422
+		 *     `inbox_payload_invalid`, `errors.source_key: ["not_editable"]`); a row held without a key must name one that
+		 *     passes the key rules (`required`, `too_long`, `invalid_characters`).
+		 *
+		 *     409 `version_conflict` when `version` is not the row's; 409 `inbox_row_closed` when the row is resolved or
+		 *     dismissed; 409 `inbox_row_duplicate` when the edit makes it the same as another open row of the inbox
+		 *     (`twin_row_id` names that row). 200 is the row as `GET /imports/inbox/{rowId}` answers it (ADR 0074).
+		 */
+		patch: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+					rowId: components['parameters']['InboxRowId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['InboxRowEditRequest'];
+				};
+			};
+			responses: {
+				/** @description The row after the edit */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['InboxRow'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_row_id`; `invalid_body` (not one JSON object of the request's members, or `version` or `payload` missing: `errors.version: ["required"]`) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict`, `inbox_row_closed`, `inbox_row_duplicate` (`twin_row_id`: the open row the edit would repeat) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid`: `errors` names the member (`source_key: ["not_editable"]`, a key's `required` / `too_long` / `invalid_characters`, a member's `invalid` / `invalid_characters`, or `payload: ["invalid"]`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		trace?: never;
+	};
+	'/api/v1/imports/inbox/{rowId}/dismiss': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Dismiss an open Import inbox row
+		 * @description Closes the row for good with a reason (1 to 300 characters, kept on the row; never deleted). Every open row
+		 *     waiting for it, of any kind, stays open with the reason `parent_dismissed` (in chunks of at most 500 rows). 409
+		 *     `version_conflict` when `version` is not the row's; 409 `inbox_row_closed` when it is resolved or dismissed
+		 *     already. 200 is the row as `GET /imports/inbox/{rowId}` answers it (ADR 0074).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+					rowId: components['parameters']['InboxRowId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['DismissInboxRowRequest'];
+				};
+			};
+			responses: {
+				/** @description The dismissed row */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['InboxRow'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_row_id`; `invalid_body` (not one JSON object of the request's members, or `version` missing) */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `version_conflict`, `inbox_row_closed` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_dismiss_invalid`: `errors.reason` is `required`, `too_long` or `invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -33197,6 +38056,11 @@ export interface components {
 			 * @description Only on 409 `duplicate_phone`, and only to a caller who may read that lead: the lead that already holds the phone.
 			 */
 			existing_lead_id?: string;
+			/**
+			 * Format: uuid
+			 * @description Only on 409 `inbox_row_duplicate` of an Import inbox edit: the open row of the same kind the edit would repeat (dismiss that one, or retry it from its module). Absent when the twin closed before it could be named.
+			 */
+			twin_row_id?: string;
 			/** @description Only on 409 `role_in_use`: how many members, active or inactive, still hold the role. */
 			holders?: number;
 			/** @description Only on 409 `role_in_use`: display names of up to 5 of the holders. */
@@ -33291,7 +38155,7 @@ export interface components {
 				round_off: 'none' | 'nearest_rupee';
 			};
 			tax: {
-				/** @description The company own list. Empty by default; changes through /company/gst-rates, never through the settings PATCH. */
+				/** @description The company own list. A new company starts with the GST 2.0 slabs (0, 5, 18, 40%) as active rates, seeded in version 1; changes through /company/gst-rates, never through the settings PATCH. */
 				gst_rates: components['schemas']['CompanyGstRateDto'][];
 				/** @enum {string} */
 				credit_note_split: 'pro_rata' | 'manual_by_rate';
@@ -33445,6 +38309,169 @@ export interface components {
 			changed_by_support?: boolean;
 			/** Format: date-time */
 			changed_at: string;
+		};
+		/**
+		 * @description What an import creates: the closed list of bulk import kinds (`bulkimport.Kinds()`). One (sheet, kind) is one import: a Customers sheet makes a `customers` and a `customer_accounts` import, an Open bills sheet up to an `opening_receivables` and an `opening_payables` one.
+		 * @enum {string}
+		 */
+		ImportKind:
+			| 'suppliers'
+			| 'products'
+			| 'batches'
+			| 'users'
+			| 'customers'
+			| 'customer_accounts'
+			| 'opening_receivables'
+			| 'opening_payables';
+		/**
+		 * @description The import kinds that land row by row (`bulkimport` `Kind.LandsPerRow`): every `ImportKind` but `users`. A row of one of them that cannot land waits in the Import inbox; the inbox rows, their children, the inbox `kind` filter and data completeness `to_fix` name these.
+		 * @enum {string}
+		 */
+		ImportRowKind:
+			| 'suppliers'
+			| 'products'
+			| 'batches'
+			| 'customers'
+			| 'customer_accounts'
+			| 'opening_receivables'
+			| 'opening_payables';
+		/**
+		 * @description `running` until the last chunk commits (`done`); `stopped` after a refused chunk, or when no chunk reached a running import for 30 minutes.
+		 * @enum {string}
+		 */
+		ImportStatus: 'running' | 'done' | 'stopped';
+		ImportLogEntry: {
+			/**
+			 * Format: uuid
+			 * @description The import id the browser minted (the `import_id` of every chunk; `GET /users?import_id=` lists what it created).
+			 */
+			id: string;
+			kind: components['schemas']['ImportKind'];
+			file_name: string;
+			/**
+			 * Format: uuid
+			 * @description The member of the company who ran it; absent when LeadKart staff did.
+			 */
+			actor_membership_id?: string;
+			/** @description True when LeadKart staff ran it inside the operator scope. */
+			by_support: boolean;
+			/**
+			 * Format: uuid
+			 * @description The LeadKart staff person who ran it; answered to a platform operator only, never to the company (ADR 0076).
+			 */
+			operator_person_id?: string;
+			/**
+			 * Format: date-time
+			 * @description The earliest chunk recorded.
+			 */
+			started_at: string;
+			/**
+			 * Format: date-time
+			 * @description The newest chunk recorded.
+			 */
+			updated_at: string;
+			/** @description Records the committed chunks created. */
+			created_count: number;
+			/** @description Rows the refused chunks failed (each refused chunk once); for a workbook kind (ADR 0081), the rows held in the Import inbox to fix, less those a retry landed. */
+			failed_count: number;
+			status: components['schemas']['ImportStatus'];
+		};
+		ListImportsResponse: {
+			imports: components['schemas']['ImportLogEntry'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		/**
+		 * @description `open`: to fix; `resolved`: it became a record (a retry, or a later import of its key); `dismissed`: closed for good with a reason.
+		 * @enum {string}
+		 */
+		InboxRowStatus: 'open' | 'resolved' | 'dismissed';
+		/** @description One row of the Import inbox (ADR 0081), as the list answers it. A row once edited names its last editor with `edited_at` (ADR 0087): a member by `edited_by_membership_id`; LeadKart staff by `edited_by_support: true` and no member, and by `edited_by_operator_person_id` to a platform operator only, never to the company (ADR 0076). A row never edited has no `edited_at` and `edited_by_support: false`. */
+		InboxRowSummary: {
+			/** Format: uuid */
+			id: string;
+			/**
+			 * Format: uuid
+			 * @description The import that held the row (its log line, `GET /imports/{importId}`).
+			 */
+			import_id: string;
+			kind: components['schemas']['ImportRowKind'];
+			/** @description The row's key in its source; empty for a row held without one. */
+			source_key: string;
+			status: components['schemas']['InboxRowStatus'];
+			/** @description The row as it was held or last edited: the kind's row as its bulk endpoint takes it. */
+			payload: {
+				[key: string]: unknown;
+			};
+			/** @description Why the row is to fix (as last checked). */
+			reasons: components['schemas']['BulkLandingReason'][];
+			/** @description The parent row the row waits for (a reason `waiting_for`). */
+			waiting_for?: {
+				kind: string;
+				source_key: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description A resolved row's record.
+			 */
+			record_id?: string;
+			/**
+			 * @description How a resolved row landed.
+			 * @enum {string}
+			 */
+			resolved_state?: 'created' | 'incomplete' | 'already_there';
+			/** @description A dismissed row's reason. */
+			dismiss_reason?: string;
+			/**
+			 * Format: date-time
+			 * @description When the row was last edited; absent on a row never edited.
+			 */
+			edited_at?: string;
+			/**
+			 * Format: uuid
+			 * @description The member who last edited the row; absent when LeadKart staff did, or when never edited.
+			 */
+			edited_by_membership_id?: string;
+			/** @description True when LeadKart staff last edited the row inside an impersonation session. */
+			edited_by_support: boolean;
+			/**
+			 * Format: uuid
+			 * @description The staff person who last edited the row; answered to a platform operator only.
+			 */
+			edited_by_operator_person_id?: string;
+			/** Format: date-time */
+			created_at: string;
+			/** Format: date-time */
+			updated_at: string;
+			/**
+			 * Format: int64
+			 * @description Named by an edit or a dismissal (409 `version_conflict` when stale).
+			 */
+			version: number;
+		};
+		/** @description One row of the Import inbox, as its read, its edit and its dismissal answer it. */
+		InboxRow: components['schemas']['InboxRowSummary'] & {
+			/** @description The rows, any status, waiting for this one, of a kind the caller may import, oldest first: at most the oldest 100. */
+			waiting_children: components['schemas']['InboxChild'][];
+			/** @description How many rows, any status, of a kind the caller may import, wait for this one; above 100, `waiting_children` lists the oldest 100 (the rest are in `GET /imports/inbox`, by kind; there is no parent filter). */
+			waiting_children_total: number;
+		};
+		InboxChild: {
+			/** Format: uuid */
+			id: string;
+			kind: components['schemas']['ImportRowKind'];
+			source_key: string;
+			status: components['schemas']['InboxRowStatus'];
+		};
+		ListInboxResponse: {
+			items: components['schemas']['InboxRowSummary'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		DismissInboxRowRequest: {
+			/** Format: int64 */
+			version: number;
+			reason: string;
 		};
 		ListCompanySettingsHistoryResponse: {
 			items: components['schemas']['CompanySettingsHistoryEntry'][];
@@ -33622,25 +38649,35 @@ export interface components {
 			/** Format: password */
 			new_password: string;
 		};
+		/** @description The optional body of a staff reset (ADR 0079 amendment, 2026-12-09). No body, or no ids, resets every current membership's login. */
+		PlatformResetPasswordRequest: {
+			/** @description The person's current memberships whose login gets the temporary password; an id that is not one is `404 user_not_found`. */
+			membership_ids?: string[];
+		};
 		/**
 		 * @description An admin's password reset. `temporary_password` is shown ONCE (never stored in clear,
 		 *     logged or replayed); the person must change it at the next sign-in.
 		 */
 		TemporaryPasswordResponse: {
-			/** Format: password */
+			/**
+			 * Format: password
+			 * @description Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078)
+			 */
 			temporary_password: string;
 			/** @description Always true. */
 			must_change_password: boolean;
 		};
 		/**
-		 * @description A reactivation (ADR 0078, 0079). `temporary_password` is shown ONCE (never stored in clear,
-		 *     logged or replayed) and must be changed at the next sign-in; it is absent when
-		 *     `person_existed`: the person is active in another company and keeps their login.
+		 * @description A reactivation (ADR 0078, 0079 and its amendment of 2026-12-09). `temporary_password`, the
+		 *     member's login in this company, is shown ONCE (never stored in clear, logged or replayed)
+		 *     and must be changed at the next sign-in.
 		 */
 		ReactivateUserResponse: {
-			/** Format: password */
-			temporary_password?: string;
-			person_existed: boolean;
+			/**
+			 * Format: password
+			 * @description Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078)
+			 */
+			temporary_password: string;
 		};
 		ChangeUserEmailRequest: {
 			/** Format: email */
@@ -33768,10 +38805,11 @@ export interface components {
 			tier: 'owner' | 'admin' | 'manager' | 'team_lead' | 'user';
 			password_policy: components['schemas']['PasswordRulesDto'];
 			/**
-			 * @description ADR 0079. Every company the person may sign in to now (an Active membership in a company whose
-			 *     members may sign in), the current one included, in name order (case-insensitive): the choices
+			 * @description ADR 0079. Every company the session may switch to now: an Active membership whose password the
+			 *     session's sign-in proved and whose login is unchanged since (ADR 0079 amendment, 2026-12-09), in
+			 *     a company whose members may sign in, the current one included, in name order (case-insensitive): the choices
 			 *     of `POST /api/v1/auth/company-switches` (the current one, whose `membership_id` is the
-			 *     capabilities' own, is refused there as `already_current`). Read fresh, never cached.
+			 *     capabilities' own, is refused there: `422 validation_failed`, `errors.membership_id: ["already_current"]`). Read fresh, never cached.
 			 *     Always `[]` for an impersonation session, and `[]` when the list cannot be read (the
 			 *     failure is logged).
 			 */
@@ -33852,6 +38890,7 @@ export interface components {
 			/** @description Trimmed first, then measured (1 to 100 bytes of UTF-8, not characters) and stored trimmed. */
 			admin_last_name: string;
 		};
+		/** @description The owner signs in to the new company with `admin_password`, to be changed at the first sign-in, whoever the person is (ADR 0079 amendment, 2026-12-09); their login in any other company is untouched. */
 		RegisterTenantResponse: {
 			/** Format: uuid */
 			tenant_id: string;
@@ -33859,8 +38898,6 @@ export interface components {
 			person_id: string;
 			/** Format: uuid */
 			membership_id: string;
-			/** @description The owner is a person active in another company, who owns the new company with the login they have; `admin_password` was not set (ADR 0079). */
-			person_existed: boolean;
 		};
 		TenantDto: {
 			/** Format: uuid */
@@ -33891,6 +38928,10 @@ export interface components {
 			time_zone?: string;
 			date_format?: string;
 			currency?: string;
+			/** @description The company's own gaps (gstin, state, pan, drug_licence, phone, address), each with the actions it blocks (no `gstin` blocks quoting, invoicing and purchasing; no `state` blocks invoicing; the rest are shown); always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 		};
 		AdminAddressDto: {
 			street?: string;
@@ -34023,6 +39064,8 @@ export interface components {
 			/** Format: uuid */
 			reports_to?: string;
 			role_ids: string[];
+			/** @description Lane OW: the member's mobile in E.164 (an Indian mobile number). Present for the member themselves and for a caller who holds `identity.users.update` (on `GET /users`, `GET /users/{userId}` and every user write's answer); absent for anyone else, on the member picker and on `GET /platform/persons/{personId}/memberships`, and when the member has none. */
+			mobile?: string;
 			/** @description RW3-1: the company's display name. Present on `GET /platform/persons/{personId}/memberships` only; omitted when the company is unknown. */
 			tenant_display_name?: string;
 			/** @description RW3-1: the company's slug (the operator-scope entry posts it). Same route and rule as `tenant_display_name`. */
@@ -34092,17 +39135,17 @@ export interface components {
 			manager_id?: string;
 			/** @description Optional why, kept on that history row. Over 500 characters is 422 `manager_reason_too_long`; U+0000 is 422 `manager_reason_invalid_characters`. */
 			manager_reason?: string;
+			/** @description Optional (lane OW). The member's mobile, an Indian mobile number as typed (spaces, hyphens, a +91 or 0 prefix read off), stored in E.164. Not one is 422 `validation_failed` with `errors{mobile: ["invalid_phone"]}`; a number another current member of the company holds is 409 `mobile_taken` with `errors{mobile: ["mobile_taken"]}` (a member who left frees theirs). Nothing is created on either. */
+			mobile?: string;
 		};
 		/**
 		 * @description The new user exactly as `GET /users/{userId}` returns it to this caller (a mutation answers the
-		 *     resource, ADR 0074), plus `person_existed`. A creator who may not read users (`identity.users.view`)
-		 *     gets `201` with only `{ "id": "<membership id>" }`.
+		 *     resource, ADR 0074). A creator who may not read users (`identity.users.view`) gets `201` with
+		 *     only `{ "id": "<membership id>" }`. The member signs in to the company with the request's
+		 *     password, whoever the person is (ADR 0079 amendment, 2026-12-09).
 		 */
-		CreateUserResponse: components['schemas']['UserDto'] & {
-			/** @description The person is active in another company and keeps their login; the request's password was not set (ADR 0079) */
-			person_existed: boolean;
-		};
-		/** @description Full replace. Every field is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
+		CreateUserResponse: components['schemas']['UserDto'];
+		/** @description Full replace. Every field but `mobile` is required (an empty string clears it); a body that omits one is 400 `invalid_body` and nothing is changed. */
 		UpdateUserProfileRequest: {
 			/** @description Trimmed, then at most 120 bytes of UTF-8 (not characters); longer is 422 `user_invalid` with `errors{designation: ["too_long"]}`. A stored value over the cap, re-sent unchanged, is accepted. */
 			designation: string;
@@ -34110,10 +39153,363 @@ export interface components {
 			department: string;
 			/** @description Trimmed, then at most 280 bytes of UTF-8; longer is 422 `user_invalid` with `errors{status_message: ["too_long"]}`. */
 			status_message: string;
+			/** @description Optional (lane OW). Absent or null leaves the stored mobile; an empty string clears it; otherwise an Indian mobile number as typed, stored in E.164 (not one is 422 `validation_failed` with `errors{mobile: ["invalid_phone"]}`). The member sets their own; another member's is changed only at the Administrator tier (403 `admin_tier_required` below it), re-sending the stored one is no change. A number another current member of the company holds is 409 `mobile_taken` with `errors{mobile: ["mobile_taken"]}`. Who sets it is stored with it (lane OW round 1): a number set by the Administrator tier or above, a super user or LeadKart staff in the company (their own included) is admin-set, and so is re-saving a member's own number; a member below the tier sets only their own, which is kept but not admin-set. Only an admin-set number names an owner: the update is published on `identity.membership_profile_updated.v1` (`mobile_changed`, `mobile_set_by_admin`; never the number) and assigns the company's imported customers waiting for that owner mobile. */
+			mobile?: string | null;
 		};
 		SwitchOffUserRequest: {
 			/** @description Trimmed, then at most 500 characters (not bytes); longer is 422 `reason_too_long` */
 			reason: string;
+		};
+		BulkImportUsersRequest: {
+			/** @description Verdicts only: nothing is written and the answer is always 200. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Minted by the browser once per import, the same on every chunk.
+			 */
+			import_id: string;
+			/** @description The file the rows came from (trimmed; no control or invisible characters). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			rows: components['schemas']['BulkImportUserRow'][];
+		};
+		BulkImportUserRow: {
+			first_name: string;
+			last_name: string;
+			/** @description A sign-in address; once in the import, not already a member of the company. */
+			email: string;
+			/** @description At least one role of the company the caller may assign. */
+			role_ids: string[];
+			/** @description The manager's address: a row of this chunk, or a member of the company; empty for none. */
+			manager_email?: string;
+			/** @description The manager is a row of the same import in another chunk. */
+			manager_in_import?: boolean;
+			/** @description Optional (lane OW). The member's mobile, an Indian mobile number as typed; once in the import, held by no current member of the company. Admin-set (the import is an admin's). One that is no Indian mobile is left out with the row warning `mobile_invalid`. */
+			mobile?: string;
+		};
+		BulkImportAnswer: {
+			results: components['schemas']['BulkImportRowResult'][];
+		};
+		BulkImportRowResult: {
+			/** @description The row's place in the chunk's `rows`, from 0. */
+			index: number;
+			ok: boolean;
+			/**
+			 * Format: uuid
+			 * @description The created record's id (a committed chunk only).
+			 */
+			id?: string;
+			/** @description Row field to its codes, in the order they were found. */
+			errors?: {
+				[key: string]: string[];
+			};
+			/** @description Codes that do not stop the row: `mobile_invalid` (team import: the mobile is no Indian mobile number, so the member lands without one; lane OW round 1). `person_existed` is gone since ADR 0079's amendment of 2026-12-09. */
+			warnings?: string[];
+		};
+		/** @description The 422 of a refused commit; an ErrorResponse that also carries the verdict of every row. */
+		ImportChunkRefusedProblem: components['schemas']['ErrorResponse'] & {
+			results: components['schemas']['BulkImportRowResult'][];
+		};
+		BulkImportCustomerAccountsRequest: {
+			/** @description Every row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys this run takes as landed (the `customers` keys of earlier sheets, and earlier chunks of this one; a repeat is `duplicate_in_workbook`). At most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			/** @description Accepted and ignored: a customer account takes no unique value (a repeat is a repeated `source_key`, which `assume_keys` covers). */
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['CustomerAccountImportRow'][];
+		};
+		BulkImportOpeningReceivablesRequest: {
+			/** @description Every row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys this run takes as landed (the `customer_accounts` keys the rows' `party_key` names, and earlier chunks of the sheet). At most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['OpeningReceivableImportRow'][];
+		};
+		/**
+		 * @description One customer as the Customers sheet has it, for the `customers` kind (CRM, `POST /crm/customers/bulk`, permission
+		 *     `crm.customers.import`): the lead profile, every value a string, parsed by Go. The same sheet row also lands as a
+		 *     `customer_accounts` row (`CustomerAccountImportRow`) under the same `source_key` (conformance design §4.3).
+		 */
+		CustomerImportRow: {
+			/** @description The exporter's stable key of the customer (at most 200 characters); required. */
+			source_key?: string;
+			/** @description The customer's name (at most 200 characters); required. */
+			name?: string;
+			contact_person?: string;
+			address_line1?: string;
+			address_line2?: string;
+			city?: string;
+			district?: string;
+			/** @description Six digits, not starting with 0. */
+			pincode?: string;
+			/** @description A state name, former name, alpha or GST code; the GSTIN's state wins, and a cell naming another state is noted. */
+			state?: string;
+			gstin?: string;
+			pan?: string;
+			drug_licence_numbers?: string;
+			/** @description An Indian mobile, as people write it. */
+			phone?: string;
+			email?: string;
+			/** @description PCD or Third party. */
+			business_type?: string;
+			/** @description Allopathic or Ayurvedic. */
+			medicine_system?: string;
+			/** @description The team member who owns the customer, by the mobile on their membership (an Indian mobile, as people write it). Only a mobile an admin set (or endorsed) names its member; one a member set themself names nobody. A current (not left) member of the company holding it becomes the assignee; nobody yet: the customer lands unowned with a `no_member` note and is assigned when a member with that mobile joins or is given it by an admin. A value that is no mobile is an `invalid` note (quoted masked), never a hold. */
+			owner_mobile?: string;
+			/** @description The team member who owns the customer, by sign-in email (case ignored); matched like `owner_mobile`, and when both name different members the email wins (`owner_conflict` note on `owner_mobile`). A customer waiting on an address is assigned when a member signing in with it joins, or an admin, an approver or LeadKart staff changes a member's sign-in email to it. */
+			owner_email?: string;
+		};
+		BulkImportCustomersRequest: {
+			/** @description Each row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys the run takes as landed; at most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['CustomerImportRow'][];
+		};
+		/**
+		 * @description One customer's credit terms as the Customers sheet has them, for the `customer_accounts` kind (Orders,
+		 *     `POST /orders/customer-accounts/bulk`, permission `orders.customers.import`). The parent is the `customers` row of
+		 *     the same `source_key`: a customer not landed yet leaves the row `to_fix` `waiting_for` it (conformance design §4.3).
+		 */
+		CustomerAccountImportRow: {
+			/** @description The customer's key (at most 200 characters); required. */
+			source_key?: string;
+			/** @description Rupees, at most 2 decimals, not negative. */
+			credit_limit?: string;
+			/** @description Whole days, 0 to 365. */
+			terms_days?: string;
+		};
+		/**
+		 * @description One customer's open bill or opening difference as the Open bills sheet has it (a row whose Party kind is
+		 *     `Customer`), for the `opening_receivables` kind (Orders, `POST /orders/opening-receivables/bulk`, permission
+		 *     `orders.customers.import`); every value a string, parsed by Go. The parent is the `customer_accounts` row
+		 *     `party_key` names.
+		 */
+		OpeningReceivableImportRow: {
+			/** @description The exporter's stable key of the entry (at most 200 characters); required. */
+			source_key?: string;
+			/** @description The `source_key` of the customer (Customers sheet); required. */
+			party_key?: string;
+			/** @description `Bill` (default when empty), `Opening difference` or `On-account receipt` (a credit: `open_amount` below zero, no due date or bill amount, `bill_number` optional). `On-account payment` is a supplier's: `invalid` here. */
+			entry?: string;
+			/** @description The old system's bill or voucher number (at most 100 characters); optional: a bill without one lands incomplete. */
+			bill_number?: string;
+			/** @description YYYY-MM-DD; required. */
+			bill_date?: string;
+			/** @description YYYY-MM-DD, not before the bill date; when empty it is worked out from the terms. */
+			due_date?: string;
+			/** @description The bill's full amount in rupees (information only). */
+			bill_amount?: string;
+			/** @description What was still open at the cut-over, in rupees, at most 2 decimals, not zero; negative is an advance received. Required. */
+			open_amount?: string;
+		};
+		/**
+		 * @description One supplier's open bill or opening difference as the Open bills sheet has it (a row whose Party kind is
+		 *     `Supplier`), for the `opening_payables` kind (Purchase, `POST /purchase/opening-payables/bulk`, permission
+		 *     `purchase.suppliers.import`); every value a string, parsed by Go. The parent is the `suppliers` row `party_key`
+		 *     names.
+		 */
+		OpeningPayableImportRow: {
+			/** @description The exporter's stable key of the entry (at most 200 characters); required. */
+			source_key?: string;
+			/** @description The `source_key` of the supplier (Suppliers sheet); required. */
+			party_key?: string;
+			/** @description `Bill` (default when empty), `Opening difference` or `On-account payment` (a credit: `open_amount` below zero, no due date or bill amount, `bill_number` optional). `On-account receipt` is a customer's: `invalid` here. */
+			entry?: string;
+			/** @description The supplier's bill or voucher number (at most 100 characters); optional: a bill without one lands incomplete. */
+			bill_number?: string;
+			/** @description YYYY-MM-DD; required. */
+			bill_date?: string;
+			/** @description YYYY-MM-DD, not before the bill date; when empty it is the bill date plus the supplier's payment terms. */
+			due_date?: string;
+			/** @description The bill's full amount in rupees (information only). */
+			bill_amount?: string;
+			/** @description What was still open at the cut-over, in rupees, at most 2 decimals, not zero; negative is an advance paid. Required. */
+			open_amount?: string;
+		};
+		/**
+		 * @description The body of a kind's `POST …/bulk/retry` (conformance design §4.2.3): the Import inbox row to land again, at the
+		 *     version the caller read (a body over 1 KiB, or any member but these two, is 400 `import_request_invalid`). The owning
+		 *     module reads the held row and lands its payload under the row's import; `X-Command-Id` is required. 404 `inbox_row_not_found` (no such row, or another kind's); 409 `inbox_row_closed`,
+		 *     `version_conflict` or `import_conflict`; 422 `inbox_payload_invalid`.
+		 */
+		BulkRetryRequest: {
+			/** Format: uuid */
+			row_id: string;
+			/** Format: int64 */
+			version: number;
+		};
+		/**
+		 * @description The answer of a kind's retry: the row's outcome as a chunk answers it. The inbox row itself changes
+		 *     asynchronously, typically within 2 s; a read right after the retry may still show it `open`.
+		 */
+		BulkRetryAnswer: {
+			/**
+			 * Format: uuid
+			 * @description The import that held the row.
+			 */
+			import_id: string;
+			/** Format: uuid */
+			row_id: string;
+			result: components['schemas']['BulkLandedRow'];
+		};
+		/**
+		 * @description The body of `PATCH /imports/inbox/{rowId}`: the edited row, at the version the caller read. The payload is the
+		 *     kind's row, an object of strings; a keyed row keeps its `source_key` (422 `inbox_payload_invalid` otherwise). An
+		 *     edit that repeats an open row of the same kind and key is 409 `inbox_row_duplicate` with `twin_row_id`.
+		 */
+		InboxRowEditRequest: {
+			/** Format: int64 */
+			version: number;
+			/** @description The kind's row as its bulk endpoint takes it. */
+			payload: {
+				[key: string]: string;
+			};
+		};
+		BulkLandingAnswer: {
+			/** Format: uuid */
+			import_id: string;
+			results: components['schemas']['BulkLandedRow'][];
+		};
+		RetryHeldRowRequest: {
+			/**
+			 * Format: uuid
+			 * @description The held row (an Import inbox row).
+			 */
+			row_id: string;
+			/**
+			 * Format: int64
+			 * @description The row's version the caller read.
+			 */
+			version: number;
+		};
+		RetryHeldRowAnswer: {
+			/**
+			 * Format: uuid
+			 * @description The import that held the row.
+			 */
+			import_id: string;
+			/** Format: uuid */
+			row_id: string;
+			result: components['schemas']['BulkLandedRow'];
+		};
+		BulkLandedRow: {
+			/** @description The row's place in the chunk's `rows`, from 0. */
+			index: number;
+			source_key: string;
+			/** @enum {string} */
+			state: 'created' | 'incomplete' | 'already_there' | 'to_fix';
+			/**
+			 * Format: uuid
+			 * @description The record created (a commit), or the one already there.
+			 */
+			id?: string;
+			/**
+			 * Format: uuid
+			 * @description Customers only: the member the row's `owner_mobile` or `owner_email` named, who owns the customer (a dry run names them too).
+			 */
+			assignee_membership_id?: string;
+			/** @description An incomplete row's gaps. */
+			missing_fields?: components['schemas']['MissingFieldGap'][];
+			/** @description Why a row is to fix. */
+			reasons?: components['schemas']['BulkLandingReason'][];
+			/** @description Values Go left empty. */
+			notes?: components['schemas']['ImportNote'][];
+			/** @description A created or incomplete row's unique values (a customer's phone, a supplier's GSTIN, a product's SKU, a batch number under its product, an opening bill's or difference's natural key), each an opaque string: a later chunk of the same import sends each back in `assume_taken` with this row's `source_key`, unless an earlier row took it. Never read it. */
+			takes?: string[];
+		};
+		/** @description Dry runs and commits: the unique values earlier chunks of this import took (their answers' `takes`) that this chunk's rows take too, each mapped to the `source_key` of the row that took it first. A row of this chunk taking one is `to_fix` `clashes_with` naming that row in `ref`, as a repeat inside the chunk is (customers: a shared phone instead lands `incomplete` without it, noted `phone_shared_blanked` with `ref`): on a dry run always (nothing landed); on a commit only when the record that holds the value is the one THIS import landed under that `source_key` (the record decides), else the row names the record alone (`record_id`). At most 500 (`bulkimport.MaxAssumeTaken`, one per row of a full chunk); more is `400 import_request_invalid` `errors: {assume_taken: [too_many]}`, a value over 8 KiB (`bulkimport.MaxTakenValueBytes`) `[too_long]`, an empty value or a key no row can carry `[invalid]`. Optional: a client that sends none sees a repeat across chunks only on the commit, naming the record alone. */
+		BulkAssumeTaken: {
+			[key: string]: string;
+		};
+		BulkLandingReason: {
+			/** @description `required`, `too_long`, `invalid`, `invalid_characters`, `duplicate_in_workbook`, `clashes_with`, `waiting_for`, `parent_dismissed`. (`not_whole` is a note since 2026-12-14: a fractional opening stock lands with none.) */
+			code: string;
+			/** @description The row member at fault. */
+			field?: string;
+			/** @description The row the reason links to. */
+			ref?: {
+				kind: string;
+				source_key: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description The record the row clashes with.
+			 */
+			record_id?: string;
+		};
+		/** @description A value an import left empty, and why. `phone_shared_blanked` (customers): another customer kept the phone (one phone is one customer); the row landed without it, and `ref` or `record_id` names who kept it. `not_applicable` (opening_receivables, opening_payables): an on-account entry has no due date or bill amount; the value was left out and the row landed. `not_whole` (batches): the opening stock had a fraction; the batch landed with none, never rounded, `original` quoting it, and incomplete with the gap `opening_stock` until a stock movement counts it in. */
+		ImportNote: {
+			field: string;
+			/**
+			 * @description `no_member`: no current member holds the customer's `owner_mobile` or `owner_email` yet (`original` masked: `****NNNN`, `r***@domain`); the customer waits unowned and is assigned when one does. `owner_conflict`: `owner_mobile` names another member than `owner_email`, which won.
+			 * @enum {string}
+			 */
+			code:
+				| 'invalid'
+				| 'too_long'
+				| 'invalid_characters'
+				| 'gst_rate_not_active'
+				| 'not_in_list'
+				| 'inactive'
+				| 'schedule_off'
+				| 'in_future'
+				| 'negative_stock_zeroed'
+				| 'expired_no_stock'
+				| 'phone_shared_blanked'
+				| 'not_whole'
+				| 'not_applicable'
+				| 'no_member'
+				| 'owner_conflict';
+			/** @description The value as the file had it (absent for a value with invalid characters). */
+			original?: string;
+			/** @description `phone_shared_blanked`: the workbook row that kept the value (an earlier row of this import). Absent when a record kept it (`record_id`). */
+			ref?: {
+				kind: string;
+				source_key: string;
+			};
+			/**
+			 * Format: uuid
+			 * @description `phone_shared_blanked`: the record that kept the value, when no row of this import did (`ref`).
+			 */
+			record_id?: string;
 		};
 		/** @description Exactly one of `membership_ids` or `all_inactive`. */
 		ActivateUsersRequest: {
@@ -34139,14 +39535,19 @@ export interface components {
 			name: string;
 			/** Format: email */
 			email: string;
-			/** @description Shown once; absent when `person_existed`. Must be changed at the next sign-in */
-			temporary_password?: string;
-			/** @description The person is active in another company and keeps their login */
-			person_existed: boolean;
+			/** @description The member's login in this company (ADR 0079 amendment, 2026-12-09). Shown once; must be changed at the next sign-in. Random; its first character is a letter or a digit (a spreadsheet reads a leading = + - @ as a formula, ADR 0078) */
+			temporary_password: string;
 		};
 		SkippedUserDto: {
 			/** Format: uuid */
 			membership_id: string;
+			/** @description The person's first and last name; absent only for `not_found` (review M5) */
+			name?: string;
+			/**
+			 * Format: email
+			 * @description The person's sign-in email; absent only for `not_found`
+			 */
+			email?: string;
 			/** @enum {string} */
 			code: 'not_inactive' | 'left' | 'not_found' | 'insufficient_rank' | 'forbidden' | 'changed';
 		};
@@ -34710,23 +40111,24 @@ export interface components {
 			 */
 			call_id: string;
 		};
+		/** @description A customer (a lead at stage `converted`) a workbook import created (`source` `imported`) may be INCOMPLETE: `phone_e164` is then null, and `missing_fields` names each gap with the actions it blocks (no `phone` blocks calling, `POST /crm/leads/{leadId}/calls` answers 422 `missing_field`; no `pincode` or `address` blocks dispatch; no `state_code` blocks quoting and invoicing). A lead at ANY stage names the gaps its actions enforce, since calling, quoting, invoicing and dispatch refuse on them at any stage (an order's customer need not be converted); `GET /crm/leads?missing=` and the counts keep the customers (stage `converted`) only. The PATCH fills a gap; a lead that has a phone keeps one. */
 		CrmLeadDto: {
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
 			tenant_id: string;
 			/**
-			 * @description `purchased` when the lead was minted from a marketplace purchase (source_purchase_id is set), else `manual` (LB-2)
+			 * @description `purchased` when the lead was minted from a marketplace purchase (source_purchase_id is set), `imported` when a workbook import created it (import_id is set), else `manual` (LB-2)
 			 * @enum {string}
 			 */
-			source: 'purchased' | 'manual';
+			source: 'purchased' | 'manual' | 'imported';
 			/** @enum {string} */
 			stage: 'new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost';
 			/** @enum {string} */
 			temperature: 'hot' | 'warm' | 'cold' | 'dead';
 			contact_name: string;
-			/** @description BRD §5 — +91 followed by 10 digits */
-			phone_e164: string;
+			/** @description BRD §5 — +91 followed by 10 digits. Null only for an imported customer without a phone. */
+			phone_e164: string | null;
 			city?: string;
 			district?: string;
 			state_code?: components['schemas']['GstStateCode'];
@@ -34746,7 +40148,14 @@ export interface components {
 			gst_verified: boolean;
 			product_ranges?: string[];
 			dosage_forms?: string[];
-			/** @description Non-filterable supplementary fields per BRD §6.3 (street, gst_number, pan_number, email, notes). Never used in WHERE clauses. */
+			/** @description The customer GSTIN; absent when none. */
+			gstin?: string;
+			address_line1?: string;
+			address_line2?: string;
+			/** @description The drug licence numbers as one text (as the workbook had them). */
+			drug_licence_numbers?: string;
+			contact_person?: string;
+			/** @description Non-filterable supplementary fields per BRD §6.3 (pan_number, email, notes; a purchase snapshot street and GST number land in `address_line1` and `gstin`). Never used in WHERE clauses. */
 			extra_profile?: {
 				[key: string]: unknown;
 			};
@@ -34761,6 +40170,11 @@ export interface components {
 			source_purchase_id?: string;
 			/** Format: uuid */
 			source_platform_lead_id?: string;
+			/**
+			 * Format: uuid
+			 * @description The workbook import that created the lead (`source` `imported`).
+			 */
+			import_id?: string;
 			/** Format: date-time */
 			converted_at?: string;
 			/** Format: uuid */
@@ -34781,6 +40195,10 @@ export interface components {
 			profile_updated_at?: string;
 			/** Format: uuid */
 			profile_updated_by_membership_id?: string;
+			/** @description The lead's gaps (phone, pincode, address, state_code), each with the actions it blocks, named at any stage (the actions refuse on them at any stage), and for a customer (stage converted) without an assignee `owner`, which blocks nothing; always present, empty for a complete lead. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 		};
 		/**
 		 * @description GOR-I1: an Indian state or union territory as its GST state code (the two digits that open a
@@ -34864,6 +40282,12 @@ export interface components {
 			business_type?: '' | 'PCD' | 'ThirdParty';
 			/** @enum {string} */
 			medicine_system?: '' | 'Allopathic' | 'Ayurvedic';
+			/** @description 15 characters (a valid GSTIN, stored upper case; else 422 `gstin_invalid`); "" clears it. */
+			gstin?: string;
+			address_line1?: string;
+			address_line2?: string;
+			drug_licence_numbers?: string;
+			contact_person?: string;
 		};
 		ListLeadsResponse: {
 			items: components['schemas']['CrmLeadDto'][];
@@ -35242,6 +40666,173 @@ export interface components {
 			/** Format: int64 */
 			balance: number;
 		};
+		BulkImportSuppliersRequest: {
+			/** @description Each row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys the run takes as landed; at most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['BulkImportSupplierRow'][];
+		};
+		/** @description One row of the Suppliers sheet (workbook v1); every cell as text, Go parses each value. */
+		BulkImportSupplierRow: {
+			/** @description Opaque, at most 200 characters, stable across exports. */
+			source_key: string;
+			/** @description At most 200 characters. */
+			name: string;
+			/** @description Manufacturer, Supplier, Packing or Other (any case); empty is Supplier. */
+			kind?: string;
+			address_1?: string;
+			address_2?: string;
+			address_3?: string;
+			city?: string;
+			pincode?: string;
+			/** @description A state name or a GST state code; the GSTIN's state wins (a state it contradicts is noted). */
+			state?: string;
+			gstin?: string;
+			pan?: string;
+			drug_licence?: string;
+			mfg_licence?: string;
+			phone?: string;
+			email?: string;
+			/** @description A whole number of days, 0 to 365. */
+			payment_terms_days?: string;
+			/** @description Active or Inactive (any case); empty is Active. */
+			status?: string;
+		};
+		BulkImportOpeningPayablesRequest: {
+			/** @description Each row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the sheet's first dry run (sent without one) and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys the run takes as landed (the suppliers' keys of earlier sheets); at most 1,500 keys in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['BulkImportOpeningPayableRow'][];
+		};
+		/** @description One supplier row of the Open bills sheet (workbook v1); every cell as text, Go parses each value. */
+		BulkImportOpeningPayableRow: {
+			/** @description Opaque, at most 200 characters, stable across exports. */
+			source_key: string;
+			/** @description The source key of the supplier the bill is owed to (a Suppliers sheet row). */
+			party_key: string;
+			/** @description Bill, Opening difference or On-account payment (any case); empty is Bill. On-account receipt is a customer's: invalid here. */
+			entry?: string;
+			/** @description The supplier's bill or voucher number, at most 100 characters; optional (a bill without one lands incomplete), none on a difference. */
+			bill_number?: string;
+			/** @description YYYY-MM-DD, not after the company's business day. */
+			bill_date?: string;
+			/** @description YYYY-MM-DD, not before the bill date; empty is the bill date plus the supplier's payment terms. */
+			due_date?: string;
+			/** @description The bill's full amount in rupees, information only. */
+			bill_amount?: string;
+			/** @description What was still open at the cut-over, in rupees (at most 2 decimals); negative is an advance the company paid; never zero. */
+			open_amount?: string;
+		};
+		/** @description One missing field of an incomplete record (workbook importer) and the actions it blocks. An action that needs the field answers 422 `missing_field` naming the record and the field. */
+		MissingFieldGap: {
+			/** @description The field code (product: dosage_form, pack_size, hsn_code, gst_rate, drug_schedule; batch: expiry_date, mrp, purchase_price, manufacturer_name, manufacturing_licence_number; supplier: drug_licence, mfg_licence; customer: phone, pincode, address, state_code, owner; opening_receivable, opening_payable: bill_number; company: gstin, state, pan, drug_licence, phone, address). */
+			field: string;
+			/** @description Empty: the gap is only shown. */
+			blocks: (
+				| 'quoting'
+				| 'invoicing'
+				| 'selling'
+				| 'calling'
+				| 'dispatch'
+				| 'purchasing'
+				| 'receiving_goods'
+			)[];
+		};
+		BulkLandingProductsRequest: {
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Minted by the importer once per import, the same on every chunk; a dry run may omit it.
+			 */
+			import_id?: string;
+			file_name: string;
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys earlier chunks of this run are taken to land (at most 1500 in all). */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['BulkImportProductRow'][];
+		};
+		/** @description One row of the Products sheet (workbook v1); every value is the cell's text. */
+		BulkImportProductRow: {
+			/** @description The exporter's stable key of the product (at most 200 characters); required. A longer key is `to_fix` `too_long` on the row, not a refused chunk. */
+			source_key?: string;
+			name?: string;
+			sku?: string;
+			pack_size?: string;
+			dosage_form?: string;
+			hsn_code?: string;
+			gst_percent?: string;
+			own_brand?: string;
+			status?: string;
+			category?: string;
+			composition?: string;
+			drug_schedule?: string;
+			default_sale_rate?: string;
+			manufacturer?: string;
+			manufacturer_key?: string;
+		};
+		BulkLandingBatchesRequest: {
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Minted by the importer once per import, the same on every chunk; a dry run may omit it.
+			 */
+			import_id?: string;
+			file_name: string;
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys earlier chunks of this run are taken to land (products, batches; at most 1500 in all). */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['BulkImportBatchRow'][];
+		};
+		/** @description One row of the Batches sheet (workbook v1); every value is the cell's text. */
+		BulkImportBatchRow: {
+			/** @description The exporter's stable key of the batch (at most 200 characters); required. A longer key is `to_fix` `too_long` on the row, not a refused chunk. */
+			source_key?: string;
+			product_key?: string;
+			batch_number?: string;
+			/** @description `YYYY-MM`. */
+			expiry?: string;
+			/** @description `YYYY-MM-DD`. */
+			manufacture_date?: string;
+			mrp?: string;
+			purchase_price?: string;
+			opening_stock?: string;
+			manufacturer_name?: string;
+			manufacturer_key?: string;
+			manufacturing_licence_number?: string;
+		};
+		/** @description A product a workbook import created may be INCOMPLETE: `dosage_form`, `pack_size`, `hsn_code`, `gst_rate_bps` and `gst_rate_id` are then null, and `missing_fields` names each gap with the actions it blocks (a missing `hsn_code` or `gst_rate` blocks quoting and invoicing; `gst_rate` also purchasing). `drug_schedule` is a gap only where the company requires a schedule. `PATCH /inventory/products/{productId}` fills `dosage_form`, `pack_size` and `hsn_code` once. */
 		ProductDto: {
 			/** Format: uuid */
 			id: string;
@@ -35249,15 +40840,20 @@ export interface components {
 			tenant_id: string;
 			sku: string;
 			name: string;
-			dosage_form: string;
-			pack_size: string;
-			/** @description Indian HSN code; 4..10 digits */
-			hsn_code: string;
-			/**
-			 * @description GST rate in basis points, a GST 2.0 slab (0, 5, 18 or 40%): the product master refuses any other.
-			 * @enum {integer}
-			 */
-			gst_rate_bps: 0 | 500 | 1800 | 4000;
+			/** @description Null when an import left it missing. */
+			dosage_form: string | null;
+			/** @description Null when an import left it missing. */
+			pack_size: string | null;
+			/** @description Indian HSN code; 4..10 digits. Null when an import left it missing. */
+			hsn_code: string | null;
+			/** @description GST rate in basis points, a GST 2.0 slab (0, 5, 18 or 40%): the product master refuses any other. Null when an import left the rate missing (never read as 0%). */
+			gst_rate_bps: (0 | 500 | 1800 | 4000) | null;
+			/** @description Whether the company sells the product under its own brand; null when not known. */
+			own_brand: boolean | null;
+			/** @description The product gaps, each with the actions it blocks; always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 			manufacturer?: string;
 			is_active: boolean;
 			/** Format: date-time */
@@ -35297,9 +40893,9 @@ export interface components {
 			stock_quarantined: number;
 			/**
 			 * Format: uuid
-			 * @description The entry of the company GST list the product uses. Absent for a product that predates the list.
+			 * @description The entry of the company GST list the product uses. Null when the product has no rate (an import left it missing).
 			 */
-			gst_rate_id?: string;
+			gst_rate_id: string | null;
 			/** @description The current label of that entry; absent when the entry is gone. */
 			gst_rate_label?: string;
 			/**
@@ -35398,6 +40994,12 @@ export interface components {
 			reorder_level?: number;
 			/** @description 0 switches the expiry alert off. 422 `validation_failed`, `errors.expiry_alert_threshold_days`: `too_small`, `too_large`. */
 			expiry_alert_threshold_days?: number;
+			/** @description Fill-only: fills a dosage form an import left missing. A product that has another one answers 422 `field_already_set` (`errors.dosage_form: [field_already_set]`); the same value again changes nothing. */
+			dosage_form?: string;
+			/** @description Fill-only, as `dosage_form`. */
+			pack_size?: string;
+			/** @description Fill-only, as `dosage_form`. */
+			hsn_code?: string;
 		};
 		ProductCategoryDto: {
 			category: string;
@@ -35411,6 +41013,7 @@ export interface components {
 			next_cursor?: string;
 			status_counts?: components['schemas']['StatusCounts'];
 		};
+		/** @description A batch a workbook import created may be INCOMPLETE: the printed fields it had none of are null and `missing_fields` names them. A batch without its batch number or an expiry takes stock in but is never reserved, sold, invoiced or shipped (`sellable` false, its free units unsellable); one without an MRP is never reserved (the invoice prints it). `PATCH /inventory/batches/{batchId}` fills them once. One whose opening stock was a fraction landed with no stock, never rounded: `opening_stock` is its gap (only shown) and `opening_stock_pending` the value as imported, until any stock movement on it counts the stock in. */
 		BatchDto: {
 			/** Format: uuid */
 			id: string;
@@ -35418,25 +41021,42 @@ export interface components {
 			product_id: string;
 			/** Format: uuid */
 			tenant_id: string;
-			batch_number: string;
-			/** Format: date-time */
-			manufacture_date: string;
-			/** @description The month printed on the label, `2027-03`. */
-			expiry_month: string;
+			/** @description Null only on an imported batch that had none (`missing_fields` names `batch_number`); set it once with `PATCH /inventory/batches/{batchId}`. */
+			batch_number: string | null;
 			/**
 			 * Format: date-time
-			 * @description The LAST DAY of the printed month (midnight UTC): a batch is valid through it (Drugs Rules, Rule 96). The database refuses any other date.
+			 * @description Null when the batch has none (optional on every batch).
 			 */
-			expiry_date: string;
-			manufacturer_name: string;
-			manufacturing_licence_number: string;
+			manufacture_date: string | null;
+			/** @description The month printed on the label, `2027-03`. Null when an import left it missing. */
+			expiry_month: string | null;
+			/**
+			 * Format: date-time
+			 * @description The LAST DAY of the printed month (midnight UTC): a batch is valid through it (Drugs Rules, Rule 96). The database refuses any other date. Null when an import left it missing.
+			 */
+			expiry_date: string | null;
+			manufacturer_name: string | null;
+			manufacturing_licence_number: string | null;
 			/**
 			 * Format: int64
-			 * @description Maximum Retail Price in paise (1 INR = 100 paise; Stripe canon)
+			 * @description Maximum Retail Price in paise (1 INR = 100 paise; Stripe canon). Null when an import left it missing (0 is a real MRP).
 			 */
-			mrp_paise: number;
+			mrp_paise: number | null;
 			/** Format: int64 */
-			purchase_price_paise: number;
+			purchase_price_paise: number | null;
+			/**
+			 * Format: uuid
+			 * @description The purchase supplier an import resolved the manufacturer to; null when none.
+			 */
+			supplier_id: string | null;
+			/** @description The workbook row an import landed the batch from; null for a batch made by hand. Show it as the batch name while `batch_number` is null. */
+			source_key: string | null;
+			/** @description The opening stock an import could not take in (a fraction, never rounded), as the file had it, while `missing_fields` names `opening_stock`; any stock movement on the batch counts the stock in and clears it. Null otherwise. */
+			opening_stock_pending: string | null;
+			/** @description The batch gaps, each with the actions it blocks; always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 			/** Format: int64 */
 			quantity_on_hand: number;
 			/**
@@ -35459,13 +41079,13 @@ export interface components {
 			 * @description The free units once the batch is past the company cut-off (not quarantined yet); 0 while it is sellable.
 			 */
 			quantity_unsellable: number;
-			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. */
+			/** @description The company expiry rule applied to this batch today: today (the business day) is not after `last_sellable_day`. False for a batch without its batch number. */
 			sellable: boolean;
 			/**
 			 * Format: date
-			 * @description The last day this batch may be sold: the last day of (printed month minus `expiry.stop_months_before` months).
+			 * @description The last day this batch may be sold: the last day of (printed month minus `expiry.stop_months_before` months). Null without an expiry.
 			 */
-			last_sellable_day: string;
+			last_sellable_day: string | null;
 			/** @description The printed month is over. The legal limit, whatever the setting: such stock can only be quarantined, returned to the maker or written off. */
 			past_printed_expiry: boolean;
 			/**
@@ -35496,6 +41116,24 @@ export interface components {
 			 * @description Optional. Opening stock in units, received with the batch: written as one `inbound` movement in the same transaction as the batch. Absent or 0: an empty batch (the earlier behaviour). 422 `validation_failed`, `errors.initial_quantity: [too_small]` when negative; 409 `batch_expired` when above 0 and the batch is already expired.
 			 */
 			initial_quantity?: number;
+		};
+		/** @description Fills the printed fields an import left missing. Fill-only: a member the batch already has with another value answers 422 `field_already_set`, `errors{<member>: [field_already_set]}`, and nothing is changed; the same value again changes nothing. Omitted members are left alone; a value is never cleared. Other refusals: `errors.expiry: [invalid_format]` (not a `YYYY-MM` month), 422 `validation_failed` (an empty text, a negative amount, an expiry not after the manufacture date). */
+		FillBatchRequest: {
+			/** @description Unique per product: a number another batch of the product has answers 409 `already_exists`, `errors{batch_number: [already_exists]}`, and nothing is changed. */
+			batch_number?: string;
+			/** @description The month printed on the label, `2027-03`; the batch is valid through its last day. */
+			expiry?: string;
+			/**
+			 * Format: date-time
+			 * @description Not after the company business day (422 `validation_failed`, `errors.manufacture_date: [in_future]`, as create).
+			 */
+			manufacture_date?: string;
+			/** Format: int64 */
+			mrp_paise?: number;
+			/** Format: int64 */
+			purchase_price_paise?: number;
+			manufacturer_name?: string;
+			manufacturing_licence_number?: string;
 		};
 		AddBatchResponse: {
 			/** Format: uuid */
@@ -35539,9 +41177,17 @@ export interface components {
 			/** Format: int64 */
 			quantity_on_hand_after: number;
 			reason: string;
-			/** Format: uuid */
-			actor_membership_id: string;
-			/** @description Optional opaque external reference (future OrderID, PurchaseOrderID). */
+			/**
+			 * Format: uuid
+			 * @description The member who posted it. Absent when LeadKart staff did (an opening stock imported inside the operator scope): then `operator_person_id`.
+			 */
+			actor_membership_id?: string;
+			/**
+			 * Format: uuid
+			 * @description The LeadKart staff person who posted it (an imported opening stock); absent when a member did. Exactly one of the two is present.
+			 */
+			operator_person_id?: string;
+			/** @description Optional opaque reference to where the movement came from. An opening stock a workbook import posted carries `import:<import_id>` (the import log line, `GET /api/v1/imports/{importId}`). */
 			source_reference?: string;
 			/** Format: date-time */
 			occurred_at: string;
@@ -35553,6 +41199,7 @@ export interface components {
 		};
 		/** @description A ledger row of a whole product (C-5): the movement plus the number of the batch it moved, so a line names its batch without a lookup per line. */
 		ProductMovementDto: components['schemas']['MovementDto'] & {
+			/** @description The batch number; the import source key of a batch an import landed without one. */
 			batch_number: string;
 		};
 		ListProductMovementsResponse: {
@@ -35700,7 +41347,14 @@ export interface components {
 			/** @description RW2-2: the order's customer (the lead's contact name); empty when the lead is gone, as on OrderDto */
 			customer_name: string;
 			/** @enum {string} */
-			status: 'pending' | 'dispatched' | 'in_transit' | 'delivered' | 'failed';
+			status:
+				| 'pending'
+				| 'dispatching'
+				| 'dispatch_failed'
+				| 'dispatched'
+				| 'in_transit'
+				| 'delivered'
+				| 'failed';
 			carrier_name: string;
 			docket_number?: string;
 			/** Format: int32 */
@@ -35718,6 +41372,28 @@ export interface components {
 			/** Format: date-time */
 			failed_at?: string;
 			failure_reason?: string;
+			/**
+			 * Format: date-time
+			 * @description When the last dispatch attempt was asked (the saga, design X4E, ADR 0086); absent on a note never asked
+			 */
+			dispatch_requested_at?: string;
+			/** @description True while `dispatching` and no answer came within 5 minutes of `dispatch_requested_at`: the same press of Dispatch (same docket) sends the attempt again. Derived on read; absent when false */
+			stalled?: boolean;
+			/** @description Present only while the note is `dispatch_failed`: why the last attempt was refused; cleared by the next attempt */
+			dispatch_failure?: {
+				/**
+				 * @description Orders refuses the first two, Inventory the other three; a closed list
+				 * @enum {string}
+				 */
+				code:
+					| 'order_not_invoiced'
+					| 'order_not_dispatchable'
+					| 'order_stock_not_held'
+					| 'order_stock_mismatch'
+					| 'order_stock_expired';
+				/** Format: date-time */
+				failed_at: string;
+			};
 			/** Format: date-time */
 			created_at: string;
 			/** Format: uuid */
@@ -35768,7 +41444,7 @@ export interface components {
 			 */
 			gst_rate_bps: 0 | 500 | 1800 | 4000;
 			/**
-			 * @description PUR-I26: the product's HSN code from the product master, stamped when the line is priced. Every priced line carries one (a product without an HSN is 422 `product_hsn_missing`).
+			 * @description PUR-I26: the product's HSN code from the product master, stamped when the line is priced. Every priced line carries one (a product without an HSN is 422 `missing_field`).
 			 * @example 30049099
 			 */
 			hsn?: string;
@@ -35984,8 +41660,8 @@ export interface components {
 			 *     approved revision's and the invoice its order's, so the three print the same figures. `place_of_supply`
 			 *     is the state recorded on the customer lead (`CrmLeadDto.state_code`); `company_state_code` is the
 			 *     first two digits of the company's GSTIN. Both are always set: a lead with no state is never quoted
-			 *     (422 `customer_state_missing`), nor is anything quoted by a company without a GSTIN (422
-			 *     `company_gstin_missing`); neither side is ever inferred (GOR-I1, GOR-I2). IGST when they differ,
+			 *     (422 `missing_field`, `customer` `state_code`), nor is anything quoted by a company without a GSTIN (422
+			 *     `missing_field`, `company` `gstin`); neither side is ever inferred (GOR-I1, GOR-I2). IGST when they differ,
 			 *     else CGST + SGST. Each head is worked out per line on its own and rounded half up to the paisa (the
 			 *     purchase bill's rule). `round_off_paise` (-50..50) takes the total to the rupee when the company's
 			 *     `invoice.round_off` is `nearest_rupee` (else 0).
@@ -36028,6 +41704,46 @@ export interface components {
 			discount?: components['schemas']['QuotationDiscount'];
 			/** @description The credit terms the quotation asks for; absent = the customer's standard terms. */
 			credit_terms_days?: number;
+		};
+		/** @description What the company's data misses and what that blocks (GET /data-completeness). */
+		DataCompleteness: {
+			/** @description product, batch, supplier, customer, in that order. */
+			kinds: {
+				/** @enum {string} */
+				kind:
+					'product' | 'batch' | 'supplier' | 'customer' | 'opening_receivable' | 'opening_payable';
+				/**
+				 * Format: int64
+				 * @description Records of the kind the counts read (batch: batches).
+				 */
+				total: number;
+				/**
+				 * Format: int64
+				 * @description Records that miss at least one field (batch: batches).
+				 */
+				incomplete: number;
+			}[];
+			/** @description Every field some record misses (never one with 0), across kinds, in the order Go owns: blocking first, then the most records, then the kinds order, then the gap table's field order. */
+			fields: (components['schemas']['MissingFieldGap'] & {
+				/** @enum {string} */
+				kind:
+					'product' | 'batch' | 'supplier' | 'customer' | 'opening_receivable' | 'opening_payable';
+				/**
+				 * Format: int64
+				 * @description The rows the kind's list ?missing= filter opens (batch: the products with a batch missing the field).
+				 */
+				records: number;
+			})[];
+			/** @description Open import inbox rows per import kind, most first; a kind with none is absent. */
+			to_fix: {
+				kind: components['schemas']['ImportRowKind'];
+				/** Format: int64 */
+				rows: number;
+			}[];
+			company: {
+				/** @description The company profile's gaps, blocking first. */
+				missing: components['schemas']['MissingFieldGap'][];
+			};
 		};
 		/** @description The Home summary (web contract A-1). A widget the caller may not see is absent from `widgets`. */
 		HomeSummary: {
@@ -36417,9 +42133,19 @@ export interface components {
 			subject: components['schemas']['HomeSubject'];
 			/** Format: int64 */
 			amount_paise: number | null;
+			/**
+			 * @description `opening` when id is an opening receivable (the overdue row; preflight M4): open it with GET /orders/opening-receivables/{openingReceivableId}. Absent: an invoice, or a row of another kind.
+			 * @enum {string}
+			 */
+			document_kind?: 'opening';
 		};
 		HomePeekRow: {
 			id: string;
+			/**
+			 * @description `opening` when id is an opening receivable (the payments card; preflight M4): open it with GET /orders/opening-receivables/{openingReceivableId}. Absent: an invoice, or a row of another card.
+			 * @enum {string}
+			 */
+			document_kind?: 'opening';
 			name: string;
 			ref?: string;
 			place?: string;
@@ -36455,6 +42181,7 @@ export interface components {
 				| 'confirmed'
 				| 'packed'
 				| 'invoiced'
+				| 'dispatching'
 				| 'dispatched'
 				| 'delivered'
 				| 'complete'
@@ -36739,11 +42466,14 @@ export interface components {
 			credit_note_id: string;
 			number_display: string;
 		};
+		/** @description `order_id` or `opening_receivable_id` names what the receipt pays; exactly one is present. */
 		PaymentDto: {
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
-			order_id: string;
+			order_id?: string;
+			/** Format: uuid */
+			opening_receivable_id?: string;
 			/**
 			 * @description `cheque_return` is a cleared cheque that came back late; it counts negative and is written by the cheque bounce, never recorded by hand.
 			 * @enum {string}
@@ -36760,15 +42490,26 @@ export interface components {
 		ListPaymentsResponse: {
 			payments: components['schemas']['PaymentDto'][];
 		};
+		/** @description One invoice's receivable (`document_kind: invoice`, `invoice_id` and `order_id` set) or one opening receivable's (`document_kind: opening`, `opening_receivable_id` set; `invoice_number` is the old books' bill number, empty for a ledger difference). */
 		ReceivableDto: {
+			/** @enum {string} */
+			document_kind: 'invoice' | 'opening';
+			/**
+			 * Format: uuid
+			 * @description The invoice's or the opening receivable's id; the list's keyset.
+			 */
+			document_id: string;
 			/** Format: uuid */
-			invoice_id: string;
+			invoice_id: string | null;
 			/** Format: uuid */
-			order_id: string;
+			order_id: string | null;
+			/** Format: uuid */
+			opening_receivable_id: string | null;
 			/** Format: uuid */
 			customer_lead_id: string;
 			customer_name: string;
-			customer_phone_e164: string;
+			/** @description Absent for a customer imported without a phone (workbook importer). */
+			customer_phone_e164?: string;
 			invoice_number: string;
 			/** Format: date-time */
 			issued_at: string;
@@ -36808,11 +42549,135 @@ export interface components {
 			outstanding_paise: number;
 			/**
 			 * Format: int64
+			 * @description The part of an opening receivable its customer's opening credits cover, oldest first, read-side; already taken off `outstanding_paise` in the list. 0 for an invoice.
+			 */
+			credit_applied_paise: number;
+			/**
+			 * Format: int64
 			 * @description Allocated by cheques still in hand or deposited; NOT subtracted from outstanding.
 			 */
 			in_cheques_paise: number;
 			/** Format: date-time */
 			last_reminded_at: string | null;
+		};
+		OpeningReceivableDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			customer_lead_id: string;
+			customer_name: string;
+			/** @description Absent for a customer imported without a phone (workbook importer). */
+			customer_phone_e164?: string;
+			/**
+			 * @description `on_account` is an on-account receipt of the old books (label it On-account receipt): a credit on the customer's account, never due, aged or paid.
+			 * @enum {string}
+			 */
+			kind: 'bill' | 'difference' | 'on_account';
+			/** @description The old books' bill or voucher number; empty for a difference, maybe for a bill (then incomplete) or an on-account receipt. */
+			number: string;
+			/** Format: date */
+			bill_date: string;
+			/** Format: date */
+			due_on: string;
+			terms_days: number;
+			/**
+			 * Format: int64
+			 * @description The bill's full amount when the old books had it (information only).
+			 */
+			bill_amount_paise: number | null;
+			/**
+			 * Format: int64
+			 * @description Open at the cut-over; negative is an opening credit (an advance received).
+			 */
+			open_paise: number;
+			/**
+			 * Format: int64
+			 * @description Payments received less refunds.
+			 */
+			received_paise: number;
+			/**
+			 * Format: int64
+			 * @description The part the customer's opening credits cover, oldest first, read-side.
+			 */
+			credit_applied_paise: number;
+			/**
+			 * Format: int64
+			 * @description open − received − credit_applied; negative for an unused credit.
+			 */
+			outstanding_paise: number;
+			/**
+			 * @description `on_account` for an on-account receipt (label it On account): a credit, never due.
+			 * @enum {string}
+			 */
+			status: 'paid' | 'not_due' | 'due_soon' | 'due_today' | 'overdue' | 'on_account';
+			days_past_due: number;
+			/**
+			 * @description Absent for a credit: it is never aged.
+			 * @enum {string}
+			 */
+			bucket?: 'not_due' | '1-30' | '31-60' | '61-90' | '90+';
+			/** Format: uuid */
+			import_id: string;
+			/** Format: date-time */
+			created_at: string;
+			payments: components['schemas']['PaymentDto'][];
+			/** @description What the import left missing: `bill_number` for a bill imported without one (it blocks nothing; fill it with PATCH). Empty otherwise. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+		};
+		/** @description What the company owed a supplier at the cut-over to LeadKart, imported from its old books (lane OA round 1). */
+		OpeningPayableDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			supplier_id: string;
+			supplier_name: string;
+			/**
+			 * @description `on_account` is an on-account payment of the old books (label it On-account payment): a credit on the supplier's account, never due, aged or paid.
+			 * @enum {string}
+			 */
+			kind: 'bill' | 'difference' | 'on_account';
+			/** @description The old books' bill or voucher number; empty for a difference, maybe for a bill (then incomplete) or an on-account payment. */
+			number: string;
+			/** Format: date */
+			bill_date: string;
+			/** Format: date */
+			due_on: string;
+			terms_days: number;
+			/**
+			 * Format: int64
+			 * @description The bill's full amount when the old books had it (information only).
+			 */
+			bill_amount_paise: number | null;
+			/**
+			 * Format: int64
+			 * @description Open at the cut-over; negative is an advance or an on-account payment (a credit).
+			 */
+			open_paise: number;
+			/**
+			 * Format: int64
+			 * @description Supplier payments allocated to it.
+			 */
+			paid_paise: number;
+			/**
+			 * Format: int64
+			 * @description open − paid; negative for a credit.
+			 */
+			outstanding_paise: number;
+			/** Format: uuid */
+			import_id: string;
+			/** Format: int64 */
+			version: number;
+			/** Format: date-time */
+			created_at: string;
+			/** Format: date-time */
+			updated_at: string;
+			/** @description What the import left missing: `bill_number` for a bill imported without one (it blocks nothing; fill it with PATCH). Empty otherwise. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+		};
+		/** @description The number of an opening bill imported without one (fill-only). */
+		FillOpeningBillNumberRequest: {
+			/** @description Trimmed; the old books' bill number. */
+			bill_number: string;
 		};
 		PaymentReminderDto: {
 			/** Format: uuid */
@@ -37365,7 +43230,7 @@ export interface components {
 			 *     on the lines. Each head is the sum of the lines' heads (each line rounded half up to
 			 *     the paisa), so the rows add up to `subtotal_paise`, `cgst_paise`, `sgst_paise`,
 			 *     `igst_paise` and `tax_paise`. Every row has an HSN: a product without one is never
-			 *     priced onto a line (422 `product_hsn_missing`), and the invoice refuses a line without one.
+			 *     priced onto a line (422 `missing_field`), and the invoice refuses a line without one.
 			 */
 			tax_lines: components['schemas']['InvoiceTaxLineDto'][];
 			/** Format: date-time */
@@ -37426,7 +43291,9 @@ export interface components {
 				| 'cheque_bounced'
 				| 'purchase_order_overdue'
 				| 'purchase_bill_due'
-				| 'email_change';
+				| 'email_change'
+				| 'members_added'
+				| 'member_signed_in_elsewhere';
 			title: string;
 			body?: string;
 			/** @enum {string} */
@@ -37439,11 +43306,19 @@ export interface components {
 			/**
 			 * @description INB-C2: the record or page the notification is about, so the web maps `kind` to its own route and never
 			 *     parses `source_entity_id` (several carry a date or a tier for the dedup window). `id` is the record's id
-			 *     (a UUID) and is present only for a record whose id may stand in a URL; the page-only kinds (`leads`,
+			 *     (a UUID) and is present for a record whose id may stand in a URL (and for `team_member`, below); the page-only kinds (`leads`,
 			 *     `tasks`, `targets`, `team`, `permission_requests`, `account`: the member's own sign-in email and
 			 *     email-change requests, ADR 0078) and anything that would name a person or a member carry
 			 *     none. `email_change_request` (a request waiting for a company approver) and
 			 *     `staff_email_change_request` (one waiting for LeadKart staff) carry the request's id.
+			 *     `team_member` (a member of this company who signed in on another device, ending their
+			 *     earlier session, category `member_signed_in_elsewhere`, ADR 0079 amendment fix round 1)
+			 *     carries the member's membership id:
+			 *     the one member id sent, which the web opens as page state in Team and never writes into a URL.
+			 *     `opening_receivable` (the due-soon and overdue alerts of an opening receivable, what a customer owed at
+			 *     the cut-over; categories `invoice_due_soon` / `invoice_overdue`, preflight M4) carries its id: open it
+			 *     with GET /orders/opening-receivables/{openingReceivableId}. `opening_payable` (the due alert of an
+			 *     opening payable, category `purchase_bill_due`, preflight M4) carries its id: open it with GET /purchase/opening-payables/{openingPayableId}.
 			 *     Absent for a notice with no page (a manual one, or a source this list does not know yet).
 			 */
 			target?: {
@@ -37468,7 +43343,10 @@ export interface components {
 					| 'permission_requests'
 					| 'account'
 					| 'email_change_request'
-					| 'staff_email_change_request';
+					| 'staff_email_change_request'
+					| 'team_member'
+					| 'opening_receivable'
+					| 'opening_payable';
 				/** Format: uuid */
 				id?: string;
 			};
@@ -37498,6 +43376,38 @@ export interface components {
 			/** @description The document number: PO-0001, GRN-0001, PB-0001, PAY-0001, DN-0001, JW-0001 */
 			number?: string;
 			warnings?: ('past_sellable_cutoff' | 'cash_over_limit')[];
+			/**
+			 * @description A goods receipt or a debit note that returns goods is saved `pending` until Inventory answers; a receipt whose lines take no units (packing material only, or every unit rejected) and a short or rate_difference note are `received` / `issued` at once. Absent for the other documents.
+			 * @enum {string}
+			 */
+			status?: 'pending' | 'received' | 'issued';
+		};
+		/** @description Why Inventory refused a goods receipt; nothing of it came in, its order is released. */
+		PurchaseReceiptFailure: {
+			/** @enum {string} */
+			code:
+				| 'product_not_found'
+				| 'product_inactive'
+				| 'batch_mismatch'
+				| 'batch_expired'
+				| 'invalid_batch';
+			/** @description The line Inventory refused */
+			line_no?: number;
+			/** @description The printed field a maker or date refusal names, e.g. manufacturer_name */
+			field?: string;
+			/** @description The refusal of that field: required, too_long, invalid_characters */
+			field_code?: string;
+			/** Format: date-time */
+			failed_at: string;
+		};
+		/** @description Why Inventory did not send a note's goods back; the bill's outstanding amount is restored. */
+		PurchaseDebitNoteFailure: {
+			/** @enum {string} */
+			code: 'batch_not_found' | 'not_quarantined';
+			/** Format: uuid */
+			batch_id?: string;
+			/** Format: date-time */
+			failed_at: string;
 		};
 		PurchaseLinkedDoc: {
 			/** @enum {string} */
@@ -37506,12 +43416,20 @@ export interface components {
 			id: string;
 			number: string;
 			label?: string;
+			/**
+			 * @description A goods receipt's saga state; absent on a bill.
+			 * @enum {string}
+			 */
+			status?: 'pending' | 'received' | 'failed';
 		};
-		/** @description All fields are optional on PATCH; on POST `name`, `kind` and (without a GSTIN) `state_code` are required, and a `manufacturer` needs both licences. */
+		/** @description All fields are optional on PATCH; on POST `name`, `kind` and (without a GSTIN) `state_code` are required; a `manufacturer` needs both licences and a `supplier` its `drug_licence`. */
 		PurchaseSupplierRequest: {
 			name?: string;
-			/** @enum {string} */
-			kind?: 'manufacturer' | 'packing' | 'other';
+			/**
+			 * @description `supplier`: a trader or distributor the company buys finished goods from.
+			 * @enum {string}
+			 */
+			kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
 			gstin?: string;
 			pan?: string;
 			state_code?: string;
@@ -37525,14 +43443,16 @@ export interface components {
 			drug_licence?: string;
 			mfg_licence?: string;
 		};
+		/** @description A supplier a workbook import created may be INCOMPLETE: its state is empty (`state_code` `''`: neither a GSTIN nor a State came; the gap `state` blocks `purchasing`, so a bill, a debit note or a job-work challan answers 422 `missing_field`) or a licence its kind needs is empty (a `manufacturer` needs `drug_licence` and `mfg_licence`, a `supplier` `drug_licence`; each blocks `receiving_goods`: a goods receipt of a medicine from it answers 422 `missing_field`), and `missing_fields` names each gap. The PATCH fills a missing state or licence and cannot clear a held one; a supplier whose new kind needs a licence brings it. */
 		PurchaseSupplier: {
 			/** Format: uuid */
 			id: string;
 			name: string;
 			/** @enum {string} */
-			kind: 'manufacturer' | 'packing' | 'other';
+			kind: 'manufacturer' | 'packing' | 'supplier' | 'other';
 			gstin?: string;
 			pan?: string;
+			/** @description The GST state code; empty only on an imported supplier that had neither a GSTIN nor a State (`missing_fields` names `state`). */
 			state_code: string;
 			address?: string;
 			phone?: string;
@@ -37543,15 +43463,19 @@ export interface components {
 			msme_category?: '' | 'micro' | 'small' | 'medium';
 			drug_licence?: string;
 			mfg_licence?: string;
+			/** @description The supplier gaps, in order: `state` (blocks `purchasing`), then a licence its kind needs (`drug_licence` for a manufacturer or a supplier, `mfg_licence` for a manufacturer; each blocks `receiving_goods`); always present, empty when complete. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			/** @description `missing_fields` is not empty. */
+			incomplete: boolean;
 			is_active: boolean;
 			/**
 			 * Format: int64
-			 * @description What the company owes it on its open bills. Present only for a holder of purchase.bills.read or purchase.payments.read
+			 * @description What the company owes it on its open bills and opening payables. Present only for a holder of purchase.bills.read or purchase.payments.read
 			 */
 			outstanding_paise?: number;
 			/**
 			 * Format: int64
-			 * @description Advances paid on account. Present only for a holder of purchase.bills.read or purchase.payments.read
+			 * @description Advances paid on account, the opening advances (an advance paid before the cut-over) and the debit notes that lowered no bill. Present only for a holder of purchase.bills.read or purchase.payments.read
 			 */
 			on_account_paise?: number;
 			/** Format: int64 */
@@ -37571,6 +43495,9 @@ export interface components {
 			phone?: string;
 			payment_terms_days?: number;
 			msme_category?: string;
+			/** @description As on `PurchaseSupplier`. */
+			missing_fields: components['schemas']['MissingFieldGap'][];
+			incomplete: boolean;
 			is_active: boolean;
 			/** Format: date-time */
 			created_at: string;
@@ -37592,8 +43519,11 @@ export interface components {
 		};
 		PurchaseLedgerPage: {
 			items: {
-				/** @enum {string} */
-				kind: 'bill' | 'payment' | 'debit_note';
+				/**
+				 * @description `opening_bill` is an opening payable: owed at the cut-over (credit) or an advance paid (debit); its `number` is the old books' number, empty for a bill imported without one. `opening_on_account` is an on-account payment of the old books (label it On-account payment): money paid the supplier that was never set against a bill (debit); its `number` is the voucher's, maybe empty.
+				 * @enum {string}
+				 */
+				kind: 'bill' | 'payment' | 'debit_note' | 'opening_bill' | 'opening_on_account';
 				/** Format: uuid */
 				document_id: string;
 				number: string;
@@ -37830,6 +43760,10 @@ export interface components {
 			 * @description Goes back with the truck; never enters stock
 			 */
 			rejected_qty?: number;
+			/** @description The maker printed on a NEW batch of a medicine from a supplier that is not its manufacturer (a manufacturer's receipt stamps itself). Default: the product's manufacturer. Ignored for an existing batch. */
+			manufacturer_name?: string;
+			/** @description The maker's manufacturing licence printed on a NEW batch of a medicine from a supplier that is not its manufacturer; no default (422 `validation_failed` on the line without it). Ignored for an existing batch. */
+			manufacturing_licence_number?: string;
 		};
 		PurchaseGoodsReceiptRequest: {
 			/** Format: uuid */
@@ -37904,6 +43838,14 @@ export interface components {
 			version: number;
 			/** Format: date-time */
 			created_at: string;
+			/**
+			 * @description pending = Inventory has not answered; only a received receipt can be billed. A failed receipt is final and keeps its number.
+			 * @enum {string}
+			 */
+			status: 'pending' | 'received' | 'failed';
+			/** @description A pending receipt that has waited five minutes or more (derived on read): offer Try again */
+			stalled: boolean;
+			failure?: components['schemas']['PurchaseReceiptFailure'];
 		};
 		PurchaseGoodsReceiptPage: {
 			items: {
@@ -37922,6 +43864,10 @@ export interface components {
 				billing: 'unbilled' | 'part_billed' | 'billed' | 'nothing_to_bill';
 				/** Format: date-time */
 				created_at: string;
+				/** @enum {string} */
+				status: 'pending' | 'received' | 'failed';
+				stalled: boolean;
+				failure?: components['schemas']['PurchaseReceiptFailure'];
 			}[];
 			has_more: boolean;
 			next_cursor?: string;
@@ -38070,7 +44016,10 @@ export interface components {
 			has_more: boolean;
 			next_cursor?: string;
 		};
+		/** @description An open bill (`kind: bill`) or an open opening payable (`kind: opening_bill`, what was owed at the cut-over: `number` empty, the old books' number in `invoice_no`, empty for a bill imported without one, `review` ok). An advance paid is never listed. */
 		PurchasePayableRow: {
+			/** @enum {string} */
+			kind: 'bill' | 'opening_bill';
 			/** Format: uuid */
 			id: string;
 			number: string;
@@ -38111,9 +44060,12 @@ export interface components {
 			/** @description What falls due from today to the next 7 days (overdue excluded) */
 			due_soon: components['schemas']['PurchaseBucket'];
 		};
+		/** @description Set against a bill (`bill_id`) or an opening payable (`opening_payable_id`, what was owed at the cut-over); exactly one. */
 		PurchaseAllocation: {
 			/** Format: uuid */
-			bill_id: string;
+			bill_id?: string;
+			/** Format: uuid */
+			opening_payable_id?: string;
 			/** Format: int64 */
 			amount_paise: number;
 		};
@@ -38263,6 +44215,14 @@ export interface components {
 			version?: number;
 			/** Format: date-time */
 			created_at: string;
+			/**
+			 * @description A goods return waits for Inventory (pending): it already lowers its bill; a failed note restores the bill and is final. short and rate_difference notes are issued at once.
+			 * @enum {string}
+			 */
+			status: 'pending' | 'issued' | 'failed';
+			/** @description A pending note that has waited five minutes or more (derived on read): offer Try again */
+			stalled: boolean;
+			failure?: components['schemas']['PurchaseDebitNoteFailure'];
 		};
 		PurchaseDebitNotePage: {
 			items: {
@@ -38280,6 +44240,10 @@ export interface components {
 				amount_paise: number;
 				/** Format: date-time */
 				created_at: string;
+				/** @enum {string} */
+				status: 'pending' | 'issued' | 'failed';
+				stalled: boolean;
+				failure?: components['schemas']['PurchaseDebitNoteFailure'];
 			}[];
 			has_more: boolean;
 			next_cursor?: string;
@@ -38750,17 +44714,20 @@ export interface components {
 		};
 		/**
 		 * @description Rate limit exceeded; `Retry-After` carries the whole seconds to wait (rounded up).
-		 *     EVERY operation can answer this: a global per-client limiter (10 requests/s, burst 60)
-		 *     runs in front of the whole API, and its key map is capped (a new client is refused while
-		 *     the cap is full). The bucket is the client address (the end client the BFF forwards in
-		 *     `X-Forwarded-For`, never the BFF; IPv6 clients share a bucket per /64). Tenant
+		 *     EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+		 *     key map is capped (a new client is refused while the cap is full). A signed-in request is
+		 *     counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+		 *     so normal use never meets it), and one client address holding many member tokens meets a
+		 *     ceiling of ten members' worth. An anonymous request is counted per client address (10
+		 *     requests/s, burst 60): the end client the BFF forwards in `X-Forwarded-For`, never the BFF;
+		 *     IPv6 clients share a bucket per /64. Tenant
 		 *     registration also carries its own tighter per-client limit. The anonymous credential
 		 *     operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
 		 *     refresh per SESSION, and the company choice (`/auth/login/companies`, `/auth/login/company`,
 		 *     ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
 		 *     them (see those operations). change-password is limited per PERSON too (5 per minute,
 		 *     burst 5, whichever address the requests come from), and an admin's password reset per
-		 *     ACTING person (ADR 0078; 1 every 5 minutes, burst 5, by default).
+		 *     ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		 */
 		TooManyRequests: {
 			headers: {
@@ -38851,6 +44818,8 @@ export interface components {
 		/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
 		Cursor: string;
 		PageSize: number;
+		/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */
+		InboxRowId: string;
 		/**
 		 * @description PUR-I24: the list's search box, trimmed. A document number of the list's kind (the printed form, without its dash or
 		 *     leading zeros, any case, or the bare number) keeps that one document; any other text keeps the documents of the
@@ -38877,7 +44846,7 @@ export interface components {
 		 *     impersonation tokens) and on routes where it cannot apply: all
 		 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
 		 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-		 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`, the by-slug lookup
+		 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
 		 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
 		 *
 		 *     Writes are read-only under a foreign header by default: a non-read
@@ -38943,6 +44912,8 @@ export interface components {
 		QuotationId: string;
 		OrderId: string;
 		InvoiceId: string;
+		OpeningReceivableId: string;
+		OpeningPayableId: string;
 		ChequeId: string;
 		BankAccountId: string;
 		DepositSlipId: string;

@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const ChequeAllocationDto = /*#__PURE__*/ z
 	.object({
-		order_id: z.string().uuid(),
-		amount_paise: z.number().int().gte(1),
-		order_number: z.string().optional(),
-		invoice_number: z.string().optional()
+		order_id: /*#__PURE__*/ z.string().uuid(),
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
+		order_number: /*#__PURE__*/ z.string().optional(),
+		invoice_number: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

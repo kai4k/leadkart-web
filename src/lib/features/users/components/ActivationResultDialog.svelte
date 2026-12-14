@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
-	 * What an activation did (ADR 0079), shown once: each member brought back with their temporary password (a copy
-	 * button beside it) or the note that they keep the sign-in they have, a download of the same list, and each
+	 * What an activation did (ADR 0079), shown once: each member brought back with this company's temporary password (a
+	 * copy button beside it; a login is (company, email), so everyone gets one), a download of the same list, and each
 	 * member Go left as they were, with why. A call that failed is said above the rows the earlier calls activated.
 	 *
 	 * The passwords are the activation's own (`createActivation`), never the query cache, a URL, storage or a toast.
@@ -25,13 +25,12 @@
 		activationRows,
 		activationSummary,
 		activationTitle,
-		KEEPS_SIGN_IN,
 		type ActivatedRow
 	} from '../view-models-activation';
 
 	type Props = {
 		activation: Activation;
-		/** A skipped member's name as the caller already holds it; else the membership id is shown. */
+		/** A skipped member's name as the caller already holds it, where Go sent none; else "A member". */
 		nameOf?: (membershipId: string) => string | undefined;
 		/**
 		 * Where focus goes when the result closes: its opener is gone by then (the sheet closed first, or the
@@ -42,9 +41,17 @@
 	let { activation, nameOf = () => undefined, onCloseAutoFocus }: Props = $props();
 
 	const rows = $derived(activationRows(activation.activated));
-	const issued = $derived(rows.some((r) => r.temporaryPassword));
+	const issued = $derived(rows.length > 0);
 	const summary = $derived(
-		activationSummary(rows.length, activation.skipped, activation.notAllowed, nameOf)
+		activationSummary(
+			{
+				activated: rows.length,
+				skipped: activation.skipped,
+				notAllowed: activation.notAllowed,
+				remaining: activation.remaining
+			},
+			nameOf
+		)
 	);
 
 	const columns: DataTableColumn<ActivatedRow>[] = [
@@ -64,16 +71,12 @@
 </script>
 
 {#snippet passwordCell(row: ActivatedRow)}
-	{#if row.temporaryPassword}
-		<span class="cluster gap-1">
-			<code class="font-mono break-all select-all" data-testid="temporary-password">
-				{row.temporaryPassword}
-			</code>
-			<CopyButton value={row.temporaryPassword} label={`Copy ${row.name}'s temporary password`} />
-		</span>
-	{:else}
-		<span class="text-muted-foreground">{KEEPS_SIGN_IN}</span>
-	{/if}
+	<span class="cluster gap-1">
+		<code class="font-mono break-all select-all" data-testid="temporary-password">
+			{row.temporaryPassword}
+		</code>
+		<CopyButton value={row.temporaryPassword} label={`Copy ${row.name}'s temporary password`} />
+	</span>
 {/snippet}
 
 <Dialog.Root

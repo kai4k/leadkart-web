@@ -3,11 +3,11 @@
 	import { _ } from 'svelte-i18n';
 	import { session } from '#lib/features/auth/index.ts';
 	import {
-		ActionForm,
 		HiddenField,
 		type ActionFormResult,
 		type ActionFormSlot
 	} from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
 	import {
 		EXPECTED_VERSION_FIELD,
 		LOADED_VALUES_FIELD,

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	fake,
@@ -22,7 +22,7 @@ import { PostWriteOffResponse } from '../../src/lib/api/generated/openapi-zod';
  *   Queue:     the box asks Go for to_decide and the kind; Approve is the one primary; Reject takes a reason
  *   Quotation: 8% against a 5% limit says so and asks with a reason; a pending request is read-only
  *   Order:     the write-off pre-fills what is owed and posts it (or sends it for approval)
- *   Fit:       no scroll of the screen from 1280 x 585 up
+ *   Fit:       no scroll of the screen from 1280 x 768 up; below, every control reachable
  */
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
@@ -306,8 +306,8 @@ test.describe('Approvals: writing off a balance', () => {
 });
 
 test.describe('Approvals: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await registerMocks([
 				{
 					method: 'GET',
@@ -324,7 +324,7 @@ test.describe('Approvals: fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/approvals/queue/discounts/${U(1)}`, ['orders.discounts.approve']);
-			await expectScreenFits(page, page.getByTestId('approval-detail'));
+			await screen.expectScreen(page, page.getByTestId('approval-detail'));
 		});
 	}
 });

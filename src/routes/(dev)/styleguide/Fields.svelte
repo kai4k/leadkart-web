@@ -9,23 +9,24 @@
 		Combobox,
 		DatePicker,
 		DateRangePicker,
-		LineAdder,
-		LineItemsEditor,
 		NumberInput,
-		PasswordField,
-		PaymentFields,
 		RadioGroup,
 		RadioItem,
 		Select,
-		Switch,
 		TagInput,
 		TextareaField,
 		TextField,
-		TypeaheadField,
 		type DateRange,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineAdder from '#lib/components/form/LineAdder.svelte';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
+	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
+	import Switch from '#lib/components/form/Switch.svelte';
+	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
+	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import FileDropZone from '#lib/components/form/FileDropZone.svelte';
 	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
 	import * as Field from '#lib/components/ui/field/index.ts';
@@ -43,6 +44,17 @@
 		{ value: 'contacted', label: 'Contacted' },
 		{ value: 'won', label: 'Won' }
 	];
+	const companyOptions = [
+		{ id: 'acme', label: 'Acme Pharma', meta: 'Owner' },
+		{ id: 'beta', label: 'Beta Labs', meta: 'Sales executive' },
+		{ id: 'cura', label: 'Cura Remedies', aside: '₹ 12,500' }
+	];
+	let picked = $state<Record<State, string[]>>({
+		normal: ['acme', 'beta'],
+		invalid: [],
+		disabled: ['acme']
+	});
+
 	const comboOptions = [
 		{ value: 'asha', label: 'Asha Verma', description: 'Sales manager' },
 		{ value: 'ravi', label: 'Ravi Nair', description: 'Sales executive' },
@@ -269,6 +281,23 @@
 					{/if}
 				</Field.Content>
 			</Field.Field>
+		{/each}
+	</div>
+
+	{@render row(
+		'CheckboxGroup',
+		'Pick any number: a legend, a hint, one checkbox per option with an optional secondary line and trailing figure.'
+	)}
+	<div class="grid gap-6 md:grid-cols-3">
+		{#each states as s (s)}
+			<CheckboxGroup
+				label="Companies"
+				hint="The change applies to the ticked companies only."
+				options={companyOptions}
+				error={err(s, 'Tick at least one company.')}
+				disabled={s === 'disabled'}
+				bind:value={picked[s]}
+			/>
 		{/each}
 	</div>
 

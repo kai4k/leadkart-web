@@ -8,11 +8,14 @@ import { z } from 'zod';
 
 export const MintCreditNoteRequest = /*#__PURE__*/ z
 	.object({
-		reason: z.string().min(1),
-		lines: z
+		reason: /*#__PURE__*/ z.string().min(1),
+		lines: /*#__PURE__*/ z
 			.array(
-				z
-					.object({ line: z.number().int().gte(0), taxable_value_paise: z.number().int().gte(1) })
+				/*#__PURE__*/ z
+					.object({
+						line: /*#__PURE__*/ z.number().int().gte(0),
+						taxable_value_paise: /*#__PURE__*/ z.number().int().gte(1)
+					})
 					.passthrough()
 			)
 			.min(1)

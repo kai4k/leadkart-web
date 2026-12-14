@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const UpdateTenantDisplayPreferencesRequest = /*#__PURE__*/ z
 	.object({
-		locale: z.string(),
-		time_zone: z.string(),
-		date_format: z.string(),
-		currency: z.string(),
-		expected_version: z.number().int().gte(0).optional()
+		locale: /*#__PURE__*/ z.string(),
+		time_zone: /*#__PURE__*/ z.string(),
+		date_format: /*#__PURE__*/ z.string(),
+		currency: /*#__PURE__*/ z.string(),
+		expected_version: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

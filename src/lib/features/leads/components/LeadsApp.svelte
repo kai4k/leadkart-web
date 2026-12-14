@@ -6,12 +6,12 @@
 	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
 	 * state (the owner with a named chip).
 	 */
-	import type { Snippet } from 'svelte';
+	import type { Component, Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
-	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
+	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import { Combobox } from '#lib/components/form/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
 	import {
@@ -21,7 +21,7 @@
 		listQuery
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
-	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,
 		createMemberPicker,
@@ -30,17 +30,23 @@
 
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { LEAD_FILTER_FIELDS, type LeadUrlFilters } from '../filter-fields';
+	import {
+		LEAD_FILTER_FIELDS,
+		LEAD_URL_ACCEPT,
+		LEAD_URL_FILTERS,
+		type LeadUrlFilters
+	} from '../filter-fields';
+	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
 	import { leadBookHandover } from '../handover/config';
+	import type { HandoverLead } from '../handover/schemas';
+	import { leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,
 		bookIdOf,
 		leadListParams,
 		leadRow,
-		leadViews,
 		offersOwnerFilter,
-		validHandoverId,
 		type LeadView
 	} from '../view-models';
 	import LeadDetail from './LeadDetail.svelte';
@@ -57,28 +63,10 @@
 		credit?: Snippet<[string]>;
 	} = $props();
 
-	const filters = createUrlFilters<LeadUrlFilters>(
-		{
-			stage: { type: 'string', label: 'Stage' },
-			temperature: { type: 'string', label: 'Temperature' },
-			source: { type: 'string', label: 'Source' },
-			handover: { type: 'string', label: 'Handover' }
-		},
-		{
-			accept: {
-				...filterAccept(LEAD_FILTER_FIELDS),
-				handover: (value) => validHandoverId(value) !== undefined
-			}
-		}
-	);
+	const filters = createUrlFilters<LeadUrlFilters>(LEAD_URL_FILTERS, { accept: LEAD_URL_ACCEPT });
 
 	const me = $derived(session.principal?.membershipId ?? '');
-	const offered = $derived(
-		leadViews({
-			readUnassigned: session.canAny(P.crmLeadsReadUnassigned),
-			readTeamOrAll: session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll)
-		})
-	);
+	const offered = $derived(leadViewsFor(session.canAny));
 	const views = $derived(
 		offered.map((v) => ({
 			href: resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view: v.id }),
@@ -128,6 +116,17 @@
 	);
 	const canAssignBook = $derived(Boolean(bookId) && session.canAny(...ACTION.leadAssign));
 	let assigningBook = $state(false);
+	// the book's handover dialog, fetched when first opened: typed by what it is handed here, so the generic dialog
+	// takes the leads' result and rows (a dynamic import does not carry a component's type parameters)
+	const loadBookHandover = (): Promise<{
+		default: Component<{
+			open: boolean;
+			onOpenChange: (open: boolean) => void;
+			config: typeof leadBookHandover;
+			selection: HandoverSelection;
+			rows: ReadonlyArray<HandoverLead>;
+		}>;
+	}> => import('#lib/components/data/HandoverDialog.svelte');
 
 	// the name typed in the search box: page state, never the URL (a contact's name stays out of the address bar)
 	const search = createListSearch();
@@ -267,13 +266,21 @@
 	{/if}
 </div>
 
+<!-- the book's handover dialog is fetched once the page is idle on a book (so the first open does not wait): its code
+     stays out of the list's first load -->
 {#if bookId}
-	<HandoverDialog
-		bind:open={assigningBook}
-		onOpenChange={(o) => (assigningBook = o)}
-		config={leadBookHandover}
-		selection={{ kind: 'batch', batchId: bookId, holders: bookHolders(leads.items) }}
-		rows={leads.items}
+	<LazyComponent
+		load={loadBookHandover}
+		when={assigningBook}
+		preload
+		onerror={() => (assigningBook = false)}
+		props={{
+			open: assigningBook,
+			onOpenChange: (o: boolean) => (assigningBook = o),
+			config: leadBookHandover,
+			selection: { kind: 'batch', batchId: bookId, holders: bookHolders(leads.items) },
+			rows: leads.items
+		}}
 	/>
 {/if}
 
@@ -281,6 +288,6 @@
 	bind:open={adding}
 	onOpenChange={(o) => (adding = o)}
 	onCreated={(newId) =>
-		// not-a-guard: opens the lead that was just added
-		selection.open(newId)}
+		// not-a-guard: opens the lead that was just added (its sheet's form still counts as dirty: nothing to ask)
+		selection.open(newId, { ask: false })}
 />

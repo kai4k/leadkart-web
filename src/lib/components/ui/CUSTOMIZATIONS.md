@@ -64,6 +64,10 @@ p-0`, `sm:max-w-lg`) instead of the nova `grid p-4 sm:max-w-sm`, so Header/Body/
 - `sonner/sonner.svelte`: takes `theme` from the root layout (no mode-watcher), `position
 bottom-right`, `richColors`, `closeButton`, token classes only; icons via `#lib/icons`. The old
   `Toaster.svelte` is gone; `index.ts` still exports `Toaster` and `toast`.
+- `sonner/ToasterLoader.svelte` (2026-12-10, first-load task): `index.ts` exports it as `Toaster`; it loads
+  `sonner.svelte` once the page has mounted (`components/layout/LazyComponent.svelte`), so svelte-sonner's toaster
+  is not in any page's first load. `toast` is still svelte-sonner's own, static. Its own polite live region is in the
+  server's HTML and reads out the toasts posted before the toaster arrived (fix round 1, M12).
 - Normaliser rewrites worth knowing: `bg-black/10` overlays are `bg-black/50` (the one allowed scrim);
   `ring-foreground/10` is `ring-border`; the dropdown's destructive hover is `bg-destructive-soft`.
 - Duplicate imports from one module are merged (eslint `no-duplicate-imports`).
@@ -136,6 +140,10 @@ group), `skeleton` (shapes), `progress` (the spec's Meter is `variant="meter"`, 
   tint); the shadcn `default` and `outline` are renamed `primary` and `secondary`; the active pagination page is `tonal`; `loading` (spinner,
   `aria-busy`, disabled) and `focusableWhileLoading`; `href` renders an `<a>` (a disabled one has no
   href). The `aria-invalid:` ring alphas are dropped. `fullWidth` is gone: `class="w-full"`.
+  The clay variants lift on hover with `lift-bridge` (utilities.css): the lifted button keeps the strip it rose
+  from, so a pointer resting at its lower edge does not make it shake. The button is `relative`, so the bridge never depends on the lift's transform being applied. An
+  `interactive` `card` does not clip its overflow, for the same bridge (`.interactive`); no product page uses the variant
+  yet, and one with full-bleed children would lose its rounded-corner clipping, so it needs its own inner clip.
 - `badge/badge.svelte`: shadcn variants + soft status variants `neutral|info|success|warning|danger|brand`
   on the soft tokens (`bg-success-soft text-success`, ...). `appearance` is gone. `size` is
   `default | sm`: `sm` is the compact badge of dense lists, status columns and card corners. `count` (neutral)
@@ -248,6 +256,9 @@ components, features, layouts and routes compose these files. The form Combobox 
   warning inside a form: it is not a change the user must be told about, and it no longer takes
   focus from the error), and a `destructive` Alert carries `data-form-error` so `focusFirstInvalid`
   focuses the form's error banner first, then any other `role="alert"`.
+- `alert/alert.svelte` (import final review): `compact` puts a one-sentence alert on one line (the tray's tone word,
+  then the sentence; it wraps when narrow) with a `px-3 py-2` inset, so a working screen at the fit floor keeps its
+  table's rows (the import Review's GST warning).
 
 ## radio-group tile (Task 15)
 
@@ -314,3 +325,15 @@ Non-CLI composites (the shadcn-svelte registry has no `date-field` entry in the 
 
 - `date-field/{date-field-label,date-field-input,date-field-segment}.svelte`: the label, the segment group and the segment. The group (`role="group"`) holds three `role="spinbutton"` segments in the locale's order (`utils/typed-date.ts`: pure rules for typing, stepping, padding and resolving; no DOM). `value` is a real date inside the year bounds or nothing; `resolved` (`empty` | `partial` | `valid` | `invalid` + reason) is bindable for the picker. The group takes `describedBy`, `invalid`, `labelledBy` / `ariaLabel`. A start and an end are two groups (the range picker uses the same component twice). Virtual keyboards deliver digits through `beforeinput`. Segments are 24 x 24 at least (WCAG 2.5.8); the literal separator is zero-width and its glyph overflows into the empty sides of the neighbours, so the date reads as compactly as a typed one.
 - `form/DatePicker.svelte` and `form/DateRangePicker.svelte` compose these with `ui/calendar` / `ui/range-calendar` in a `ui/popover` (a pane) and own the messages (does not exist, year range, complete date). `utils/date-only.ts` is the date-only wire format (`toDateOnly`, `fromDateOnly`, never `Date`).
+
+## No hardcoded px (owner rule, 2026-12-10)
+
+Sizes come from tokens or relative units; `scripts/arch/check-no-px.mjs` and Stylelint's `unit-disallowed-list` refuse a
+px literal anywhere but the token sources. The normaliser's step 10 (`pxToRem`) rewrites the CLI's px so a
+regeneration lands clean: a px length inside an arbitrary value becomes rem (16 px = 1 rem), a 1 px hairline
+`var(--border-thin)` (negative: `calc(-1*var(--border-thin))`), and the 3 px arbitrary ring the scale's 3 (`focus-visible:ring-3`). Applied to
+`dropdown-menu/dropdown-menu-sub-content` (`min-w-[6rem]`), `scroll-area/scroll-area`, `select/select-trigger`,
+`table/table-row` (the selected row's start bar `inset_0.1875rem`), `tabs/tabs-list`, `tabs/tabs-trigger`,
+`toggle/toggle`, `toggle-group/toggle-group` and `tooltip/tooltip-content`. LeadKart's own: `spinner/Spinner.svelte` takes
+`size="md" | "lg"` (`--icon-sm` or 1.125rem) instead of a px number; `stepper/StepperStep` and `timeline/TimelineItem`
+size their icons with `size-(--icon-sm)` instead of a px `size` prop.

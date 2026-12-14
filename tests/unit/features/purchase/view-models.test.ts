@@ -137,7 +137,11 @@ describe('rows: one shape for every list', () => {
 	});
 
 	it('a receipt row names the supplier reference or its absence', () => {
-		const withRef = row(PurchaseGoodsReceiptPage, { supplier_ref: 'DC-1', billing: 'part_billed' });
+		const withRef = row(PurchaseGoodsReceiptPage, {
+			status: 'received',
+			supplier_ref: 'DC-1',
+			billing: 'part_billed'
+		});
 		expect(receiptRow(withRef).sub).toBe('Their ref DC-1');
 		expect(receiptRow(withRef).badge.label).toBe('Part billed');
 		const without = row(PurchaseGoodsReceiptPage, { supplier_ref: '' });
@@ -156,6 +160,11 @@ describe('rows: one shape for every list', () => {
 		expect(billRow(held).badge.label).toBe('Rate differs');
 		const settled = row(PurchaseBillPage, { review: 'ok', outstanding_paise: 0 });
 		expect(billRow(settled).badge.label).toBe('Paid');
+	});
+
+	it('a payables row of the old books is marked an opening, so it opens its own record', () => {
+		expect(payableRow(row(PurchasePayablePage, { kind: 'opening_bill' })).opening).toBe(true);
+		expect(payableRow(row(PurchasePayablePage, { kind: 'bill' })).opening).toBeUndefined();
 	});
 
 	it('a payable row counts the days late', () => {
@@ -178,10 +187,15 @@ describe('rows: one shape for every list', () => {
 	});
 
 	it('a return row is credited once the supplier gave a credit reference', () => {
-		const credited = row(PurchaseDebitNotePage, { reason: 'damaged', supplier_credit_ref: 'CN-3' });
+		const credited = row(PurchaseDebitNotePage, {
+			status: 'issued',
+			reason: 'damaged',
+			supplier_credit_ref: 'CN-3'
+		});
 		expect(debitNoteRow(credited).badge.label).toBe('Credited');
 		expect(debitNoteRow(credited).sub).toBe('Damaged');
 		const waiting = row(PurchaseDebitNotePage, {
+			status: 'issued',
 			reason: 'expired',
 			supplier_credit_ref: undefined
 		});
@@ -199,7 +213,9 @@ describe('rows: one shape for every list', () => {
 		});
 		const vm = supplierRow(s);
 		expect(vm.title).toBe('Alpha Labs');
-		expect(vm.sub).toBe('Packing supplier · 27AAAAA0000A1Z5 · 9876543210');
+		// one word for a kind everywhere: the form's, the list's, the detail's
+		expect(vm.sub).toBe('Packing material supplier · 27AAAAA0000A1Z5 · 9876543210');
+		expect(supplierRow({ ...s, kind: 'other' }).sub).toMatch(/^Other supplier · /);
 		expect(vm.meta).toBe('45 days');
 		expect(supplierRow({ ...s, payment_terms_days: 0 }).meta).toBe('');
 		expect(supplierRow({ ...s, is_active: false }).badge.label).toBe('Inactive');
@@ -262,6 +278,24 @@ describe('filters', () => {
 		expect(supplierFilterKeys('materials')).toEqual([]);
 	});
 	it('the query keeps only the section keys, and an empty value is not sent', () => {
+		// "Complete your data" opens the active suppliers missing a licence their kind needs
+		expect(
+			filtersToQuery('suppliers', { missing: 'drug_licence', active: 'active' })
+		).toMatchObject({
+			missing: 'drug_licence',
+			active: 'active'
+		});
+		// lane OA: "Complete your data" opens the opening bills without their number
+		expect(filtersToQuery('payables', { missing: 'bill_number' })).toMatchObject({
+			missing: 'bill_number'
+		});
+		// lane LN: a supplier without a state
+		expect(filterFields('suppliers', []).find((f) => f.key === 'missing')).toMatchObject({
+			options: expect.arrayContaining([{ value: 'state', label: 'No state' }])
+		});
+		expect(filterFields('payables', []).find((f) => f.key === 'missing')).toMatchObject({
+			options: [{ value: 'bill_number', label: 'No bill number' }]
+		});
 		expect(filtersToQuery('job-work', { open: 'true', job_worker_id: '', other: 'x' })).toEqual({
 			open: 'true',
 			job_worker_id: undefined

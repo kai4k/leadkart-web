@@ -25,10 +25,15 @@ export function homeVariantOf(caps: Caps): HomeVariant {
  * The cards the web reads itself rather than from Go's summary: the rep's reminders are the leads gateway's
  * `GET /crm/reminders?responsible=me` (theirs, plus a leaver's they now answer for as the manager), which the summary's
  * follow-ups (the assignee's own, due today) do not hold; the Purchase card is `GET /purchase/summary` (what waits to
- * be received, billed and paid).
+ * be received, billed and paid); "Complete your data" is `GET /data-completeness` (what the company's records miss after an
+ * import, and what that blocks).
  */
-export type WebCardKey = 'my_reminders' | 'purchase';
-export const WEB_CARDS: ReadonlySet<WebCardKey> = new Set<WebCardKey>(['my_reminders', 'purchase']);
+export type WebCardKey = 'my_reminders' | 'purchase' | 'data_completeness';
+export const WEB_CARDS: ReadonlySet<WebCardKey> = new Set<WebCardKey>([
+	'my_reminders',
+	'purchase',
+	'data_completeness'
+]);
 
 /** Go opens `GET /purchase/summary` to any purchase read. */
 const PURCHASE_READS = [
@@ -43,12 +48,14 @@ const PURCHASE_READS = [
 /**
  * The web cards this caller's own read answers for: Go gates its widgets in the summary, and a web card's read is
  * gated by the route it calls, so the card is drawn only where that read is open (never an error card for a read the
- * caller may not make). The rep's reminders stand on the rep Home, the Home of a lead reader.
+ * caller may not make). The rep's reminders stand on the rep Home, the Home of a lead reader. "Complete your data" is
+ * Go's `home.data_completeness.view`, which only full-scope roles hold (tenant.admin implies it).
  */
 export function webCardsFor(caps: Caps): ReadonlySet<WebCardKey> {
 	return new Set<WebCardKey>([
 		'my_reminders',
-		...(canAny(caps, PURCHASE_READS) ? (['purchase'] as const) : [])
+		...(canAny(caps, PURCHASE_READS) ? (['purchase'] as const) : []),
+		...(canAny(caps, [P.homeDataCompletenessView]) ? (['data_completeness'] as const) : [])
 	]);
 }
 
@@ -92,7 +99,7 @@ const slot = (key: CardKey, app: AppKey): WidgetSlot => ({ key, app });
  * - owner: Today (the five most urgent kinds, the rest in a sheet; the approval queues among them) with the approvals
  *   card, and the money (payments due), sales against the month's target and the month's orders, beside the campus;
  *   under it the Purchase card and the team, then the best sellers and the activity (the payments received) after
- *   the first screen. Beside the world, Today 380 + approvals 218, payments 276 + target 156 + orders 155 (+ gaps of
+ *   the first screen ("Complete your data", what an import left out, under the Purchase card). Beside the world, Today 380 + approvals 218, payments 276 + target 156 + orders 155 (+ gaps of
  *   13); the two lanes under it hold what the first screen has no room for, so the owner's page scrolls at FHD.
  * - office (the dispatch desk, and the purchase and godown desks): Today and the Purchase card beside the control
  *   room, then the road; packing and stock alerts under it.
@@ -111,7 +118,11 @@ export const HOME_BOARDS: Record<HomeKind, HomeBoard> = {
 				slot('sales_target', 'reports'),
 				slot('orders_month', 'orders')
 			],
-			[slot('purchase', 'purchase'), slot('top_products', 'reports')],
+			[
+				slot('purchase', 'purchase'),
+				slot('data_completeness', 'home'),
+				slot('top_products', 'reports')
+			],
 			[slot('team_performance', 'team'), slot('recent_activity', 'payments')]
 		],
 		first: ['campus', 'today', 'payments_age']

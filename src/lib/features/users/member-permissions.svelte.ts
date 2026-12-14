@@ -13,6 +13,10 @@ export function createMemberPermissions() {
 		get create() {
 			return may(ACTION.userCreate);
 		},
+		/** Import team members from a file, and read the company's past imports (Go's `identity.users.import`). */
+		get import() {
+			return may(ACTION.userImport);
+		},
 		/** Profile edit, set / remove manager. */
 		get update() {
 			return may(ACTION.userUpdate);
@@ -63,6 +67,15 @@ export function createMemberPermissions() {
 				caps.impersonation === undefined &&
 				!isBelowAdminTier(caps.rank)
 			);
+		},
+		/**
+		 * Set another member's mobile (lane OW): `identity.users.update` at the Administrator tier or above, or LeadKart
+		 * staff in the company's scope with the platform equivalent; below the tier Go answers `admin_tier_required`.
+		 */
+		setMobileIn(scope: 'own' | 'operator'): boolean {
+			const caps = session.capabilities;
+			if (!may(ACTION.userUpdate) || caps === null) return false;
+			return scope === 'operator' || !isBelowAdminTier(caps.rank);
 		},
 		get deactivate() {
 			return may(ACTION.userDeactivate);

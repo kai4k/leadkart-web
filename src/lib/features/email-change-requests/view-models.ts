@@ -2,6 +2,7 @@
  * Pure view-model helpers for email-change requests: DTO in, render-ready shape out.
  */
 import type { StatusRow } from '#lib/components/data/status-row.ts';
+import { SUPPORT_NAME } from '#lib/utils/attribution.ts';
 import { formatDateTime } from '#lib/utils/format.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
 import type { EmailChangeApprover, EmailChangeRequest, EmailChangeState } from './schemas';
@@ -32,13 +33,13 @@ export function emailChangeStateOf(req: Pick<EmailChangeRequest, 'state' | 'canc
 /** Who decides it, as the requester reads it. */
 export const APPROVER_LABEL: Record<EmailChangeApprover, string> = {
 	company: 'Your company admin',
-	platform: 'LeadKart support'
+	platform: SUPPORT_NAME
 };
 
 /** Who decides it, in the middle of a sentence ("waiting for a decision from …"). */
 export const APPROVER_IN_SENTENCE: Record<EmailChangeApprover, string> = {
 	company: 'your company admin',
-	platform: 'LeadKart support'
+	platform: SUPPORT_NAME
 };
 
 /** The two boxes of the Approvals app, by the name in its path: the caller's own, and what waits on their decision. */
@@ -67,7 +68,7 @@ export function emailChangeRow(req: EmailChangeRequest, requester?: string): Sta
 
 /** What the detail says about a decided request, or nothing while it waits. */
 export function emailChangeDecisionLine(req: EmailChangeRequest): string | null {
-	const by = req.decided_by_staff ? 'LeadKart support' : 'a company admin';
+	const by = req.decided_by_staff ? SUPPORT_NAME : 'a company admin';
 	switch (req.state) {
 		case 'approved':
 			return `Approved by ${by}. ${req.new_email} is the sign-in email now.`;

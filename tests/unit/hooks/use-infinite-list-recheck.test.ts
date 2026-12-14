@@ -11,7 +11,10 @@ vi.mock('@tanstack/svelte-query', () => ({ createInfiniteQuery: () => h.query })
 
 import { createInfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+	vi.unstubAllGlobals();
+	document.documentElement.removeAttribute('style');
+});
 
 describe('createInfiniteList sentinel', () => {
 	it('does not auto-fetch after an empty page (the button stays for a manual retry)', () => {
@@ -19,7 +22,7 @@ describe('createInfiniteList sentinel', () => {
 		h.query = fake;
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		list.sentinelRef = document.createElement('div');
 		flushSync();
@@ -41,8 +44,7 @@ describe('createInfiniteList sentinel', () => {
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
 			createInfiniteList<number>({
-				queryKey: () => ['t'],
-				queryFn: vi.fn(),
+				read: () => ({ queryKey: ['t'], queryFn: vi.fn() }),
 				continuesAfter: () => false
 			})
 		);
@@ -58,7 +60,7 @@ describe('createInfiniteList sentinel', () => {
 		h.query = fake;
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		list.sentinelRef = document.createElement('div');
 		flushSync();
@@ -72,7 +74,7 @@ describe('createInfiniteList sentinel', () => {
 		h.query = fake;
 		const io = installFakeIntersectionObserver();
 		const { value: list, dispose } = inRoot(() =>
-			createInfiniteList<number>({ queryKey: () => ['t'], queryFn: vi.fn() })
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
 		);
 		list.sentinelRef = document.createElement('div');
 		flushSync();
@@ -91,4 +93,24 @@ describe('createInfiniteList sentinel', () => {
 		expect(fake.fetchNextPage).toHaveBeenCalledTimes(2);
 		dispose();
 	});
+
+	it.each([
+		['16px', '200px'],
+		['20px', '250px']
+	])(
+		'prefetches --infinite-list-prefetch ahead, in px from the root font size (%s root: %s)',
+		(fontSize, margin) => {
+			document.documentElement.style.fontSize = fontSize;
+			document.documentElement.style.setProperty('--infinite-list-prefetch', '12.5rem');
+			h.query = createFakeInfiniteQuery();
+			const io = installFakeIntersectionObserver();
+			const { value: list, dispose } = inRoot(() =>
+				createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
+			);
+			list.sentinelRef = document.createElement('div');
+			flushSync();
+			expect(io.live()[0]?.options?.rootMargin).toBe(margin);
+			dispose();
+		}
+	);
 });

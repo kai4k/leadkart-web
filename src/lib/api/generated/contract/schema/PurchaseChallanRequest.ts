@@ -9,9 +9,9 @@ import { PurchaseChallanLineRequest } from './PurchaseChallanLineRequest';
 
 export const PurchaseChallanRequest = /*#__PURE__*/ z
 	.object({
-		job_worker_id: z.string().uuid(),
-		challan_date: z.string(),
-		purpose: z.string().max(500).optional(),
-		lines: z.array(PurchaseChallanLineRequest).min(1).max(100)
+		job_worker_id: /*#__PURE__*/ z.string().uuid(),
+		challan_date: /*#__PURE__*/ z.string(),
+		purpose: /*#__PURE__*/ z.string().max(500).optional(),
+		lines: /*#__PURE__*/ z.array(PurchaseChallanLineRequest).min(1).max(100)
 	})
 	.passthrough();

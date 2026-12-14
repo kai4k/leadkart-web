@@ -25,19 +25,19 @@
 </script>
 
 <Story name="Default">
-	<div style="width: 280px;">
+	<div class="w-72">
 		<Select label="Tier" options={TIER_OPTIONS} placeholder="Choose tier…" />
 	</div>
 </Story>
 
 <Story name="With value">
-	<div style="width: 280px;">
+	<div class="w-72">
 		<Select label="Tier" options={TIER_OPTIONS} value="tenant-admin" />
 	</div>
 </Story>
 
 <Story name="With hint">
-	<div style="width: 280px;">
+	<div class="w-72">
 		<Select
 			label="State"
 			hint="Used for GST jurisdiction validation."
@@ -48,7 +48,7 @@
 </Story>
 
 <Story name="With error">
-	<div style="width: 280px;">
+	<div class="w-72">
 		<Select
 			label="Tier"
 			options={TIER_OPTIONS}
@@ -59,7 +59,7 @@
 </Story>
 
 <Story name="Disabled">
-	<div style="width: 280px;">
+	<div class="w-72">
 		<Select label="Tier" options={TIER_OPTIONS} value="tenant-admin" disabled />
 	</div>
 </Story>

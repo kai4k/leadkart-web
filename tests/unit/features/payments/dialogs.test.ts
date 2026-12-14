@@ -57,6 +57,7 @@ import ReminderDialog from '#lib/features/payments/components/ReminderDialog.sve
 import SlipClearDialog from '#lib/features/payments/components/SlipClearDialog.svelte';
 import { DepositSlipChequeDto } from '#lib/api/generated/openapi-zod.ts';
 import { fake, fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
+import { checkboxNamed } from '../../helpers/checkbox.ts';
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const ORDER = '00000000-0000-4000-8000-0000000000e1';
@@ -211,10 +212,7 @@ describe('clear a deposited slip', () => {
 
 	it('a ticked cheque is left in clearing, and ticking it off again puts it back', async () => {
 		open();
-		const box = (n: string) =>
-			el<HTMLButtonElement>(
-				`button[aria-label="Cheque ${n} of ${n === '000001' ? 'Sharma' : 'Gupta'} was not paid"]`
-			);
+		const box = (n: string) => checkboxNamed(`${n === '000001' ? 'Sharma' : 'Gupta'} · ${n}`);
 		box('000002').click();
 		box('000001').click();
 		flushSync();

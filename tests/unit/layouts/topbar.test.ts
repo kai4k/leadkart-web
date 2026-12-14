@@ -39,8 +39,8 @@ const unread = vi.hoisted(() => ({
 	refetch: vi.fn(),
 	getEnabled: undefined as undefined | (() => boolean)
 }));
-vi.mock('#lib/features/notifications/index.ts', async () => ({
-	Inbox: (await import('../stubs/Empty.svelte')).default,
+vi.mock('#lib/features/notifications/index.ts', () => ({
+	loadInbox: () => import('../stubs/Empty.svelte'),
 	unreadCountQuery: (getEnabled: () => boolean) => {
 		unread.getEnabled = getEnabled;
 		return {
@@ -266,7 +266,7 @@ describe('the breadcrumb', () => {
 		expect(team.getAttribute('class')).toContain('lucide-user-cog');
 	});
 
-	it('hides its text below 1000px of bar width but keeps it in the accessible name', async () => {
+	it('hides its text below the bar-lg step (62.5rem of bar width) but keeps it in the accessible name', async () => {
 		const shell = createShellContext();
 		shell.setCrumbs([{ label: 'Sales exec' }]);
 		await render({ path: '/settings/roles', shell });
@@ -274,7 +274,7 @@ describe('the breadcrumb', () => {
 		expect(texts).toHaveLength(3);
 		for (const t of texts) {
 			// visually hidden by the container query on the bar; never display:none / aria-hidden
-			expect(t.className).toContain('@max-[999px]/bar:sr-only');
+			expect(t.className).toContain('@max-bar-lg/bar:sr-only');
 			expect(t.getAttribute('aria-hidden')).toBeNull();
 		}
 		expect(target.querySelector('header')!.className).toContain('@container/bar');

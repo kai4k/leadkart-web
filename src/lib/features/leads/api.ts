@@ -5,7 +5,7 @@
  * at this boundary against Go's generated contract. A write answers the lead as `GET` would (200) or `204` when
  * the caller may write but not read it (ADR 0074), so the lead writes return `CrmLeadDto | null`.
  */
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
@@ -55,6 +55,7 @@ function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
 		medicine_system: params.medicine_system,
 		name: params.name,
 		handover: params.handover,
+		missing: params.missing,
 		...cursorQuery(params)
 	};
 }
@@ -62,10 +63,15 @@ function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
 /** One keyset page of leads in the caller's scope (ADR 0075/0076), newest first. */
 export async function listLeads(
 	params: ListLeadsParams & CursorParams = {},
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<CrmLeadDto>> {
 	return toPage(
-		await api.get('/v1/crm/leads', listLeadsResponseSchema, { query: leadsQuery(params), signal }),
+		await api.get('/v1/crm/leads', listLeadsResponseSchema, {
+			query: leadsQuery(params),
+			signal,
+			via
+		}),
 		'items'
 	);
 }

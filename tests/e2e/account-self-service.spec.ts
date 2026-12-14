@@ -47,7 +47,7 @@ test.describe('Account security — change password', () => {
 		});
 		await page.goto('/settings/account/security');
 		await expect(
-			page.getByText(/signed out on every device and sign in again with the new password/)
+			page.getByText(/signed out of this company and sign in again with the new password/)
 		).toBeVisible();
 		await page.getByLabel(/current password/i).fill('OldP@ssw0rd!');
 		await page
@@ -298,5 +298,55 @@ test.describe('Account profile preload', () => {
 				.or(page.getByLabel(/designation/i))
 				.first()
 		).toBeVisible({ timeout: 5000 });
+	});
+});
+
+// lane OW: the member's own mobile is kept, but only a number their admin sets assigns customers to them
+test.describe('Account profile: the member’s own mobile', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('shows the number, says who sets the one customers follow, and saves it tidied to +91', async ({
+		page
+	}) => {
+		const profile = fakeUserDto({
+			membership_id: TEST_MEMBERSHIP_ID,
+			designation: 'MR',
+			department: 'Sales',
+			mobile: '+919876500001'
+		});
+		await signInAsTier(page, { tier: 'tenant-user' });
+		await registerMock({
+			method: 'GET',
+			path: `/api/v1/users/${TEST_MEMBERSHIP_ID}`,
+			status: 200,
+			body: profile
+		});
+		await registerMock({
+			method: 'PATCH',
+			path: `/api/v1/users/${TEST_MEMBERSHIP_ID}/profile`,
+			status: 200,
+			body: { ...profile, mobile: '+919876500002' }
+		});
+		await page.goto('/settings/account/profile');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		const mobile = page.getByLabel('Mobile');
+		await expect(mobile).toHaveValue('+919876500001');
+		await expect(mobile).toHaveAttribute('type', 'tel');
+		await expect(
+			page.getByText('Your admin sets the number customers are assigned by.')
+		).toBeVisible();
+
+		await mobile.fill('98765 00002');
+		await mobile.blur();
+		await page.locator('#profile-form').getByRole('button', { name: 'Save changes' }).click();
+		await expect
+			.poll(async () =>
+				(await listMockCalls())
+					.filter((c) => c.method === 'PATCH')
+					.map((c) => JSON.parse(c.body).mobile)
+			)
+			.toEqual(['+919876500002']);
 	});
 });

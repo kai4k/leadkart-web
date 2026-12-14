@@ -8,9 +8,10 @@ import { z } from 'zod';
 
 export const PurchaseLinkedDoc = /*#__PURE__*/ z
 	.object({
-		kind: z.enum(['goods_receipt', 'bill']),
-		id: z.string().uuid(),
-		number: z.string(),
-		label: z.string().optional()
+		kind: /*#__PURE__*/ z.enum(['goods_receipt', 'bill']),
+		id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string(),
+		label: /*#__PURE__*/ z.string().optional(),
+		status: /*#__PURE__*/ z.enum(['pending', 'received', 'failed']).optional()
 	})
 	.passthrough();

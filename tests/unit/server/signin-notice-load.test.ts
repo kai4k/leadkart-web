@@ -18,20 +18,18 @@ function jar(values: Record<string, string> = {}) {
 }
 const run = (cookies: ReturnType<typeof jar>) =>
 	(load as (e: never) => unknown)({ cookies } as never) as { notice: string | null };
-/** The deletes of one cookie (the load also drops the company choice on every visit). */
-const deletesOf = (cookies: ReturnType<typeof jar>, name: string) =>
-	cookies.delete.mock.calls.filter(([n]) => n === name);
+/** What one visit deletes besides the notice: the parked company choice, always. */
+const CHOICE_DELETE = ['lk_company_choice', { path: '/choose-company' }];
+const NOTICE_DELETE = ['lk_signin_notice', { path: '/signin' }];
 
 describe('signin load: the notice', () => {
 	it.each(SIGNIN_NOTICES)('%s reaches the page once', (notice) => {
 		const cookies = jar({ lk_signin_notice: notice });
 		expect(run(cookies)).toEqual({ notice });
-		expect(deletesOf(cookies, 'lk_signin_notice')).toEqual([
-			['lk_signin_notice', { path: '/signin' }]
-		]);
-		// the reload: the cookie is gone, so is the sentence
+		expect(cookies.delete.mock.calls).toEqual([CHOICE_DELETE, NOTICE_DELETE]);
+		// the reload: the cookie is gone, so is the sentence; the second visit drops only the choice
 		expect(run(cookies)).toEqual({ notice: null });
-		expect(deletesOf(cookies, 'lk_signin_notice')).toHaveLength(1);
+		expect(cookies.delete.mock.calls).toEqual([CHOICE_DELETE, NOTICE_DELETE, CHOICE_DELETE]);
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 
@@ -40,26 +38,20 @@ describe('signin load: the notice', () => {
 		(value) => {
 			const cookies = jar({ lk_signin_notice: value });
 			expect(run(cookies)).toEqual({ notice: null });
-			expect(deletesOf(cookies, 'lk_signin_notice')).toEqual([
-				['lk_signin_notice', { path: '/signin' }]
-			]);
+			expect(cookies.delete.mock.calls).toEqual([CHOICE_DELETE, NOTICE_DELETE]);
 		}
 	);
 
 	it('no cookie: nothing shown, nothing written, and no other cookie is read into the page', () => {
 		const cookies = jar({ lk_access: 'tok', lk_refresh: 'r', lk_csrf: 'c' });
 		expect(run(cookies)).toEqual({ notice: null });
-		expect(deletesOf(cookies, 'lk_signin_notice')).toEqual([]);
-		expect(cookies.delete.mock.calls.map(([n]) => n)).not.toContain('lk_access');
-		expect(cookies.delete.mock.calls.map(([n]) => n)).not.toContain('lk_refresh');
+		expect(cookies.delete.mock.calls).toEqual([CHOICE_DELETE]);
 		expect(cookies.set).not.toHaveBeenCalled();
 	});
 
 	it('every visit drops a parked company choice (the browser sends it only to the picker, so always)', () => {
 		const cookies = jar();
 		run(cookies);
-		expect(deletesOf(cookies, 'lk_company_choice')).toEqual([
-			['lk_company_choice', { path: '/choose-company' }]
-		]);
+		expect(cookies.delete.mock.calls).toEqual([CHOICE_DELETE]);
 	});
 });

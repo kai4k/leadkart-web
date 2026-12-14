@@ -54,6 +54,7 @@ import {
 import { P } from '#lib/features/auth/permissions.ts';
 import ChequeDetail from '#lib/features/payments/components/ChequeDetail.svelte';
 import DueDetail from '#lib/features/payments/components/DueDetail.svelte';
+import OpeningDetail from '#lib/features/payments/components/OpeningDetail.svelte';
 import SlipDetail from '#lib/features/payments/components/SlipDetail.svelte';
 import { muts, resetMutations, resetState, state } from './queries-double.ts';
 import {
@@ -62,6 +63,8 @@ import {
 	fakeCheque,
 	fakeCustomerAccount,
 	fakeDepositSlip,
+	fakeOpeningReceivable,
+	fakePayment,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
 
@@ -103,6 +106,138 @@ const click = (label: string) => {
 };
 const probe = () =>
 	JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
+
+// ── An opening receivable ───────────────────────────────────────────
+
+describe('what a customer owed before LeadKart (an opening receivable, imported from the old books)', () => {
+	const owed = (over: Parameters<typeof fakeOpeningReceivable>[0] = {}) =>
+		fakeOpeningReceivable({
+			id: ID,
+			customer_lead_id: LEAD,
+			customer_name: 'Gupta Pharma',
+			customer_phone_e164: undefined,
+			kind: 'bill',
+			number: 'OB-7',
+			bill_date: '2026-09-01',
+			due_on: '2026-10-01',
+			status: 'overdue',
+			days_past_due: 40,
+			open_paise: 90_000,
+			received_paise: 20_000,
+			credit_applied_paise: 0,
+			outstanding_paise: 70_000,
+			payments: [],
+			...over
+		});
+	beforeEach(() => {
+		held.set = new Set([P.ordersPaymentsRecord]);
+		state.opening = owed();
+	});
+
+	it('opens its own record: the bill from the old books, what is owed and how late', () => {
+		render(OpeningDetail);
+		const t = text();
+		expect(t).toContain('Gupta Pharma');
+		expect(t).toContain('OB-7');
+		expect(t).toContain('₹700.00');
+		expect(t).toContain('Overdue');
+		// no phone on an imported customer: drawn as missing, never blank
+		expect(document.querySelector('[data-testid="opening-detail"]')).not.toBeNull();
+	});
+
+	it('"Record payment" opens the payment dialog for this opening, never for an order, with what is owed', () => {
+		render(OpeningDetail);
+		click('Record payment');
+		expect(probe()).toMatchObject({ opening: ID, suggested: 70_000, open: true });
+		expect(probe().orderId).toBeUndefined();
+	});
+
+	it('lists the payments received against it', () => {
+		state.opening = owed({
+			payments: [fakePayment({ amount_paise: 20_000, method: 'upi', kind: 'full' })]
+		});
+		render(OpeningDetail);
+		expect(text()).toContain('₹200.00');
+	});
+
+	it('a credit (an advance in the old books) or a paid one offers no payment; a reader sees no step', () => {
+		state.opening = owed({ open_paise: -5_000, outstanding_paise: -5_000, status: 'paid' });
+		render(OpeningDetail);
+		expect(button('Record payment')).toBeUndefined();
+		cleanupOpening();
+		held.set = new Set();
+		state.opening = owed();
+		render(OpeningDetail);
+		expect(button('Record payment')).toBeUndefined();
+	});
+
+	// lane OA (BFF 5ab): a bill landed without its number takes one, once, from whoever imports Open bills
+	describe('a bill without its number', () => {
+		const numberless = () =>
+			owed({ number: 'OB-7', missing_fields: [{ field: 'bill_number', blocks: [] }] });
+
+		it('names the gap and offers "Add bill number" to an importer, which sends the number for this bill', async () => {
+			held.set = new Set([P.ordersCustomersImport]);
+			state.opening = numberless();
+			render(OpeningDetail);
+			expect(document.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+				'bill number'
+			);
+			click('Add bill number');
+			const input = document.querySelector<HTMLInputElement>('input[name="bill_number"]');
+			if (!input) throw new Error('no bill number field');
+			input.value = 'INV-77';
+			input.dispatchEvent(new Event('input', { bubbles: true }));
+			flushSync();
+			document.querySelector<HTMLFormElement>('#bill-number-form')?.requestSubmit();
+			await vi.waitFor(() =>
+				expect(muts.fillOpeningBillNumber.mutateAsync).toHaveBeenCalledWith({
+					id: ID,
+					req: { bill_number: 'INV-77' }
+				})
+			);
+		});
+
+		it('offers no number to a caller who does not import Open bills, nor on a bill that has one', () => {
+			state.opening = numberless();
+			render(OpeningDetail);
+			expect(button('Add bill number')).toBeUndefined();
+			cleanupOpening();
+			held.set = new Set([P.ordersCustomersImport]);
+			state.opening = owed({ missing_fields: [] });
+			render(OpeningDetail);
+			expect(button('Add bill number')).toBeUndefined();
+		});
+	});
+
+	// lane OA (BFF 5aa): a receipt the old books never set against a bill is a credit, never a bill, never due
+	it('an on-account receipt reads as one, is never due and takes no payment', () => {
+		state.opening = owed({
+			kind: 'on_account',
+			status: 'on_account',
+			outstanding_paise: 20_000
+		});
+		render(OpeningDetail);
+		expect(text()).toContain('On-account receipt');
+		expect(text()).toContain('On account');
+		expect(button('Record payment')).toBeUndefined();
+		expect(text()).not.toContain('days late');
+	});
+
+	it('says one outside the caller scope is not available', () => {
+		state.opening = undefined;
+		state.readError = new NotFoundError('opening receivable');
+		render(OpeningDetail);
+		expect(text()).toContain('no longer available');
+	});
+});
+
+function cleanupOpening() {
+	if (component) unmount(component);
+	component = undefined;
+	document.body.innerHTML = '';
+	target = document.body.appendChild(document.createElement('div'));
+}
 
 // ── The receivable ──────────────────────────────────────────────────
 
@@ -293,17 +428,32 @@ describe('an invoice that is owed', () => {
 			expect(text()).toContain('On hold: Cheque bounced twice');
 		});
 
-		it('"Change credit" is for a caller who manages credit', () => {
+		it('"Change credit" is for a caller who manages credit', async () => {
 			held.account = fakeCustomerAccount({ state: 'ok', customer_name: 'Sharma Medicos' });
 			render(DueDetail);
 			click('Change credit');
-			expect(text()).toContain('Credit for Sharma Medicos');
+			// the sheet is fetched when first opened (LazyComponent)
+			await vi.waitFor(() => expect(text()).toContain('Credit for Sharma Medicos'));
 			unmount(component!);
 			document.body.innerHTML = '';
 			target = document.body.appendChild(document.createElement('div'));
 			held.set = new Set([P.ordersPaymentsRecord]);
 			render(DueDetail);
 			expect(button('Change credit')).toBeUndefined();
+		});
+
+		it("asks for the credit sheet's chunk once the page is idle, and shows nothing until it is opened", () => {
+			const idle = vi.fn();
+			vi.stubGlobal('requestIdleCallback', idle);
+			vi.stubGlobal('cancelIdleCallback', vi.fn());
+			held.account = fakeCustomerAccount({ state: 'ok', customer_name: 'Sharma Medicos' });
+			render(DueDetail);
+			expect(idle).toHaveBeenCalledTimes(1);
+			expect(text()).not.toContain('Credit for Sharma Medicos');
+			// unmount while the stubs hold: the pending idle preload is cancelled on teardown
+			unmount(component!);
+			component = undefined;
+			vi.unstubAllGlobals();
 		});
 
 		it('shows nothing until the account is read', () => {

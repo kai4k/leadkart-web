@@ -8,14 +8,14 @@ import { z } from 'zod';
 
 export const LeadAssignmentDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		lead_id: z.string().uuid(),
-		previous_assignee_membership_id: z.string().uuid().optional(),
-		assignee_membership_id: z.string().uuid(),
-		assigned_by_membership_id: z.string().uuid().optional(),
-		by_support: z.boolean().optional(),
-		reason: z.string().optional(),
-		batch_id: z.string().uuid().optional(),
-		assigned_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		lead_id: /*#__PURE__*/ z.string().uuid(),
+		previous_assignee_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		assignee_membership_id: /*#__PURE__*/ z.string().uuid(),
+		assigned_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		by_support: /*#__PURE__*/ z.boolean().optional(),
+		reason: /*#__PURE__*/ z.string().optional(),
+		batch_id: /*#__PURE__*/ z.string().uuid().optional(),
+		assigned_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

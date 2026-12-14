@@ -4,6 +4,9 @@ import { sveltekit } from '@sveltejs/kit/vite';
 import tailwindcss from '@tailwindcss/vite';
 import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
+import { preloadWhatIsMissing } from './scripts/bundle/preload-deps.mjs';
+
+const preload = preloadWhatIsMissing();
 
 /**
  * Vite dev-server config.
@@ -22,10 +25,14 @@ import { defineConfig } from 'vite';
  *
  * Chunking is left to Kit 3's `output.codeSplitting` (a custom `manualChunks`
  * is ignored by rolldown there). Bundle size is informational (desktop-first).
+ *
+ * A lazy import's preload list leaves out the chunks its importing chunk already loaded (its static import chain):
+ * Vite keeps them in the list, where they only cost their file names (scripts/bundle/preload-deps.mjs).
  */
 export default defineConfig({
 	plugins: [
 		tailwindcss(),
+		preload.plugin,
 		// SvelteKit config — adapter-node for BFF deployment.
 		//
 		// SvelteKit's Node server is the auth-context owner: httpOnly cookies
@@ -81,5 +88,6 @@ export default defineConfig({
 			}
 		]
 	},
+	build: { modulePreload: { resolveDependencies: preload.resolveDependencies } },
 	server: { port: 5173, strictPort: true }
 });

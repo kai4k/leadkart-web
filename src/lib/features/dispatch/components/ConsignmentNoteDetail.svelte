@@ -3,7 +3,8 @@
 	 * One consignment note, in the detail pane: where it is (its status and timeline), what it carries, and the order
 	 * it ships. The footer carries the note's ONE next step, with failing at its start. Which steps are OFFERED comes
 	 * from Go's transition table (view-model) and `dispatch.consignment_notes.manage`; Go decides each one (409 when the
-	 * note has already moved, with the order's own refusal for a dispatch).
+	 * note has already moved). A dispatch is a saga (X4E-4): the note reads Dispatching until Go settles it, a refused
+	 * dispatch shows its reason in a tray and may be sent again, and a stalled one offers Try again with its own docket.
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
@@ -21,8 +22,11 @@
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 	import { Check, Truck } from '#lib/icons/index.ts';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { _ } from 'svelte-i18n';
 	import {
 		consignmentNoteQuery,
@@ -33,7 +37,9 @@
 	} from '../queries';
 	import { markDispatchedSchema, type ConsignmentNote } from '../schemas';
 	import {
+		canRetryDispatch,
 		consignmentStatus,
+		dispatchFailure,
 		formatWeight,
 		noteActions,
 		noteTitle,
@@ -54,6 +60,17 @@
 
 	const docketDialog = createDialogState();
 	const failDialog = createDialogState();
+
+	// Try again: the same press, the docket the note holds (no dialog). The mutation answers its failure inline, so the
+	// tray below says it while no dialog is open.
+	async function tryAgain(note: ConsignmentNote) {
+		if (!note.docket_number) return;
+		try {
+			await dispatched.mutateAsync({ id, docket: note.docket_number });
+		} catch {
+			/* said in the tray */
+		}
+	}
 	const transitDialog = createDialogState();
 	const deliveredDialog = createDialogState();
 	// the component outlives each surface: detach an observer when its dialog opens or closes
@@ -131,15 +148,30 @@
 	{#snippet children(note)}
 		{@const status = consignmentStatus(note.status)}
 		{@const steps = noteActions(note.status)}
+		{@const failure = dispatchFailure(note)}
+		{@const retry = canRetryDispatch(note)}
 		<DetailPane
 			testId="consignment-note-detail"
-			footer={mayManage && (steps.main || steps.fail) ? noteFooter : undefined}
+			footer={mayManage && (steps.main || steps.fail || retry) ? noteFooter : undefined}
 		>
 			{#snippet title()}{noteTitle(note)}{/snippet}
 			{#snippet meta()}<p>
 					{$_('pages.consignmentNote.title')} · {formatDate(note.created_at)}
 				</p>{/snippet}
 			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+
+			<SettlingTray
+				testId="dispatch"
+				failure={failure
+					? `${codeCopy(failure.code) ?? 'The dispatch could not be completed.'} (${formatDateTime(failure.at)})`
+					: null}
+				moving={note.status === 'dispatching'}
+				stalled={note.stalled}
+				canRetry={mayManage && retry}
+				waiting="The stock leaves once the dispatch is confirmed."
+				error={docketDialog.open ? null : dispatched.error}
+				errorFallback="The dispatch could not be sent. Try again."
+			/>
 
 			<DescriptionList items={facts(note)} />
 
@@ -162,6 +194,9 @@
 		</DetailPane>
 
 		{#snippet noteFooter()}
+			{#if retry}
+				<Button loading={dispatched.isPending} onclick={() => tryAgain(note)}>Try again</Button>
+			{/if}
 			{#if steps.fail}
 				<Button variant="ghost" onclick={OPEN_DIALOG.failed}>{transitionLabel('failed')}</Button>
 			{/if}
@@ -183,13 +218,14 @@
 	bind:open={docketDialog.open}
 	onOpenChange={docketDialog.onOpenChange}
 	title="Mark dispatched"
-	description="Enter the carrier's docket number. The order's stock leaves the warehouse in the same step."
+	description="Enter the carrier's docket number. The order's stock leaves the warehouse once the dispatch is confirmed."
 	submitLabel="Mark dispatched"
 	schema={markDispatchedSchema}
-	initial={() => ({ docket_number: '' })}
+	initial={() => ({ docket_number: query.data?.docket_number ?? '' })}
 	onSubmit={async (values) => {
 		await dispatched.mutateAsync({ id, docket: values.docket_number });
 	}}
+	says={saidByNote}
 	formId="consignment-dispatch-form"
 	errorLines={{
 		403: "You don't have permission to dispatch this note.",
@@ -197,6 +233,12 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- Go dispatches nothing to a customer without an address or a PIN code: the refusal names the customer -->
+		<MissingFieldNote
+			error={dispatched.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<TextField
 			label="Docket number"
 			name="docket_number"

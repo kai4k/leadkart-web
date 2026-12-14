@@ -1,0 +1,35 @@
+/**
+ * The one browser header the proxy ever forwards: `X-Command-Id`, the per-chunk idempotency key of a bulk import. Go
+ * replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` and only when it
+ * is a UUID; every other route keeps dropping it (a replayed answer elsewhere could show a temporary password twice).
+ */
+import { describe, expect, it } from 'vitest';
+import { forwardedCommandId } from '#lib/server/command-id.ts';
+
+const UUID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+
+describe('forwardedCommandId', () => {
+	it.each([
+		['POST', 'v1/users/bulk', UUID, UUID],
+		['POST', 'v1/users/bulk', UUID.toUpperCase(), UUID.toUpperCase()],
+		['POST', 'v1/users/bulk', 'attacker', null],
+		['POST', 'v1/users/bulk', `${UUID},${UUID}`, null],
+		['POST', 'v1/users/bulk', '', null],
+		['POST', 'v1/users', UUID, null],
+		['POST', 'v1/inventory/products/bulk/retry', UUID, UUID],
+		['POST', 'v1/inventory/products/bulk/retry', 'attacker', null],
+		['POST', 'v1/users/bulk/x', UUID, null],
+		['POST', 'v1/users/xbulk/retry', UUID, null],
+		['PUT', 'v1/users/bulk/retry', UUID, null],
+		['POST', 'v1/users/bulky', UUID, null],
+		['PUT', 'v1/users/bulk', UUID, null],
+		['GET', 'v1/users/bulk', UUID, null],
+		['POST', 'v1/users/u1/reactivate', UUID, null]
+	])('%s %s with %j: %j', (method, path, value, expected) => {
+		expect(forwardedCommandId(method, path, new Headers({ 'x-command-id': value }))).toBe(expected);
+	});
+
+	it('no header is no id', () => {
+		expect(forwardedCommandId('POST', 'v1/users/bulk', new Headers())).toBeNull();
+	});
+});

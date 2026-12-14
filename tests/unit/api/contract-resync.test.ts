@@ -89,16 +89,18 @@ describe('row 54: the company name comes from the server', () => {
 		const parsed = createImpersonationSessionResponseSchema.parse({
 			session_id: '00000000-0000-4000-8000-000000000002',
 			tenant_display_name: 'Acme Pharma',
-			expires_at_utc: '2026-05-18T10:30:00Z'
+			expires_at_utc: '2026-05-18T10:30:00Z',
+			scope_context: 'context'
 		});
 		expect(parsed.tenant_display_name).toBe('Acme Pharma');
 	});
 });
 
 describe('the pin', () => {
-	it('SOURCE.json records leadkart-go feat/import 642459d (account states, ADR 0079, §5m)', () => {
+	// the commit is the pin: a branch moves and names nothing a commit does not, so none is recorded
+	it('SOURCE.json records leadkart-go 0decdc14 (main: lanes DR, OW, OA, LN, AL and AL2), its commit only', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
-		expect(pin.branch).toBe('feat/import');
-		expect(pin.commit.startsWith('642459d')).toBe(true);
+		expect(Object.keys(pin).sort()).toEqual(['commit', 'repo', 'spec']);
+		expect(pin.commit.startsWith('0decdc14')).toBe(true);
 	});
 });

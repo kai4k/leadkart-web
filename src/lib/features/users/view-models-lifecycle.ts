@@ -3,6 +3,7 @@
  */
 import type { UserDto, TransferReportsResult } from './types';
 import type { MemberName, ReportingChange } from './schemas';
+import { attributedTo } from '#lib/utils/attribution.ts';
 import { displayName } from '#lib/utils/person-name.ts';
 import { transferSummary, type TransferSummary } from '#lib/utils/transfer-summary.ts';
 
@@ -95,7 +96,9 @@ export function historyEntry(
 	return {
 		id: c.id,
 		summary,
-		by: c.by_support ? 'LeadKart support' : attributionName(names, c.changed_by),
+		by: attributedTo({ bySupport: c.by_support, membershipId: c.changed_by }, (id) =>
+			attributionName(names, id)
+		),
 		reason: c.reason || undefined,
 		batch: Boolean(c.batch_id),
 		changedAt: c.changed_at

@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const DenyEmailChangeRequestRequest = /*#__PURE__*/ z
-	.object({ decision_reason: z.string().min(1).max(500) })
+	.object({ decision_reason: /*#__PURE__*/ z.string().min(1).max(500) })
 	.passthrough();

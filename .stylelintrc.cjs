@@ -50,6 +50,17 @@ module.exports = {
 			}
 		},
 		{
+			// The token sources define the product's lengths, px included (a hairline width, a shadow's offsets, a blur
+			// radius), in their custom properties only: everything else reads them. A selector rule in these files is
+			// read like any other (review M-3). Not an allowlist of sites: the declarations whose job is to hold them.
+			files: [
+				'src/styles/tokens.css',
+				'src/styles/theme/materials.css',
+				'src/styles/theme/materials-fallbacks.css'
+			],
+			rules: { 'unit-disallowed-list': [['px'], { ignoreProperties: { px: ['/^--/'] } }] }
+		},
+		{
 			// The `dark` custom variant (Tailwind 4 `@custom-variant` with `@slot`) nests `&` by design.
 			files: ['src/app.css'],
 			rules: { 'nesting-selector-no-missing-scoping-root': null }
@@ -108,6 +119,8 @@ module.exports = {
 					'theme',
 					'utility',
 					'custom-variant',
+					// Tailwind 4: a variant applied inside a rule (`@variant short { … }`, theme/layouts.css)
+					'variant',
 					'source',
 					'layer',
 					'config',
@@ -120,6 +133,12 @@ module.exports = {
 
 		// ─── Architectural bans ─────────────────────────────────────
 		'declaration-no-important': true,
+
+		// ─── No hardcoded px (owner rule, 2026-12-10) ───────────────
+		// Sizes, gaps and type come from tokens or relative units (rem, %, fr, viewport units in a clamp()); a 1 px
+		// hairline is `var(--border-thin)`. Only the token sources (override above) write px. Markup is
+		// scripts/arch/check-no-px.mjs (Tailwind arbitrary values, inline style).
+		'unit-disallowed-list': ['px'],
 
 		// ─── RTL safety (arch test #245) ────────────────────────────
 		// Bans physical values that CAN'T be mirrored (text-align: left,

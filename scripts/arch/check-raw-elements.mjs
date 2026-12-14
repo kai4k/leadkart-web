@@ -71,8 +71,7 @@ export function findRawElements(rel, src) {
  */
 export const PENDING_AREAS = [
 	/^src\/lib\/features\/(?:leads|orders|inventory)\//,
-	/^src\/routes\/\(app\)\/(?:leads|orders|inventory)\//,
-	/^src\/lib\/components\/data\/BulkUploadDrawer\.svelte$/
+	/^src\/routes\/\(app\)\/(?:leads|orders|inventory)\//
 ];
 const LISTS = ['rawElements', 'drawer'];
 

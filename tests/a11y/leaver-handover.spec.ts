@@ -1,5 +1,5 @@
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect } from '../e2e/helpers/servers';
+import { test, expect } from '../e2e/helpers/test';
 import { signInAsTier } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks, registerMock } from '../e2e/helpers/mock';
 import { fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';

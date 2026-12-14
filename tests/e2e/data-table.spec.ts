@@ -267,6 +267,41 @@ const focusedRow = (page: Page) =>
 		() => document.activeElement?.closest<HTMLElement>('tr[data-row-id]')?.dataset.rowId ?? 'BODY'
 	);
 
+test('Shift+Tab to a row above the view stops its control below the sticky header, not under it (WCAG 2.4.11)', async ({
+	page
+}) => {
+	// a plain table (40 rows, under the window threshold) without nav: every row's controls are tab stops
+	await open(page, '?rows=40&nav=0');
+	const area = scroller(page);
+	expect(await area.evaluate((el) => el.scrollHeight > el.clientHeight)).toBe(true);
+	await page.locator('tbody tr[data-row-id="r-20"] [role="checkbox"]').focus();
+	// r-20 just under the header: r-19 is above the view, under the header or past it
+	await area.evaluate((el) => {
+		const row = el.querySelector<HTMLElement>('tbody tr[data-row-id="r-20"]')!;
+		const head = el.querySelector('thead')!.getBoundingClientRect().height;
+		el.scrollTop += row.getBoundingClientRect().top - el.getBoundingClientRect().top - head;
+	});
+	for (let i = 0; i < 4 && (await focusedRow(page)) === 'r-20'; i++)
+		await page.keyboard.press('Shift+Tab');
+	expect(await focusedRow(page)).toBe('r-19');
+
+	const seen = await page.evaluate(() => {
+		const el = document.activeElement as HTMLElement;
+		const box = el.getBoundingClientRect();
+		const hit = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2);
+		const head = document
+			.querySelector('[data-slot="data-table-scroll"] thead')!
+			.getBoundingClientRect();
+		return {
+			uncovered: hit !== null && (hit === el || el.contains(hit)),
+			top: box.top,
+			headBottom: head.bottom
+		};
+	});
+	expect(seen.uncovered).toBe(true);
+	expect(seen.top).toBeGreaterThanOrEqual(seen.headBottom - 0.5);
+});
+
 test('a focused row far from the viewport costs one more row, not every row in between', async ({
 	page
 }) => {

@@ -4,7 +4,8 @@
 	import { resolve } from '$app/paths';
 	import { announceSessionChange } from '#lib/features/auth/session-change.ts';
 	import { AuthCard, Button, EmptyState } from '#lib/components/ui/index.ts';
-	import { ActionForm, type ActionFormResult } from '#lib/components/form/index.ts';
+	import type { ActionFormResult } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
 	import { Building2 } from '#lib/icons/index.ts';
 	import { createActionWait, type WaitExtras } from '../action-wait.svelte.ts';
 	import type { CompanyOption } from '../schemas.ts';

@@ -4,7 +4,8 @@
  * Every read of one product lives under `keys.product(id)` (its detail, batches, FEFO order and ledger), so a write
  * that changes its stock invalidates that one prefix, and the lists that show its totals. A product write answers
  * the product (200) or nothing (204): `createResourceMutation` writes the answer into the detail (the response IS the
- * refetch) and re-reads it on a 204. Reference data (categories, GST rates, schedule classes) changes rarely.
+ * refetch) and re-reads it on a 204. Reference data (categories, schedule classes) changes rarely; the GST rates
+ * are Company settings' own (`activeGstRatesQuery`).
  */
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
@@ -16,6 +17,7 @@ import type {
 	AddBatchBody,
 	Batch,
 	CreateProductBody,
+	FillBatchBody,
 	ListProductsParams,
 	LogMovementBody,
 	Movement,
@@ -37,11 +39,10 @@ const keys = {
 	batchLedger: (batchId: string) => [...sharedKeys.batchLedgers(), batchId] as const,
 	search: (q: string) => [...root, 'product-search', q] as const,
 	categories: () => [...root, 'categories'] as const,
-	gstRates: () => [...root, 'gst-rates'] as const,
 	scheduleClasses: () => [...root, 'schedule-classes'] as const
 };
 
-/** Categories, GST rates and schedule classes: read by a form and a filter, changed in settings. */
+/** Categories and schedule classes: read by a form and a filter, changed in settings. */
 const REFERENCE_STALE_MS = 10 * 60 * 1000;
 
 // ── Reads ───────────────────────────────────────────────────────────
@@ -49,8 +50,10 @@ const REFERENCE_STALE_MS = 10 * 60 * 1000;
 /** Every page of the products a view and its filters name, loaded as the list scrolls. */
 export function productsList(getParams: () => ListProductsParams): InfiniteList<Product> {
 	return createInfiniteList<Product>({
-		queryKey: () => keys.list(getParams()),
-		queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
+		read: () => ({
+			queryKey: keys.list(getParams()),
+			queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
+		})
 	});
 }
 
@@ -84,9 +87,11 @@ export function batchesList(
 	enabled: () => boolean = () => true
 ): InfiniteList<Batch> {
 	return createInfiniteList<Batch>({
-		queryKey: () => keys.batches(getProductId(), getExpired()),
-		queryFn: ({ cursor, signal }) =>
-			api.listBatches(getProductId(), { include_expired: getExpired(), cursor }, signal),
+		read: () => ({
+			queryKey: keys.batches(getProductId(), getExpired()),
+			queryFn: ({ cursor, signal }) =>
+				api.listBatches(getProductId(), { include_expired: getExpired(), cursor }, signal)
+		}),
 		enabled: () => enabled() && Boolean(getProductId())
 	});
 }
@@ -106,8 +111,10 @@ export function productLedger(
 	enabled: () => boolean = () => true
 ): InfiniteList<ProductMovement> {
 	return createInfiniteList<ProductMovement>({
-		queryKey: () => keys.ledger(getProductId()),
-		queryFn: ({ cursor, signal }) => api.listProductMovements(getProductId(), { cursor }, signal),
+		read: () => ({
+			queryKey: keys.ledger(getProductId()),
+			queryFn: ({ cursor, signal }) => api.listProductMovements(getProductId(), { cursor }, signal)
+		}),
 		enabled: () => enabled() && Boolean(getProductId())
 	});
 }
@@ -118,8 +125,10 @@ export function batchLedger(
 	enabled: () => boolean
 ): InfiniteList<Movement> {
 	return createInfiniteList<Movement>({
-		queryKey: () => keys.batchLedger(getBatchId()),
-		queryFn: ({ cursor, signal }) => api.listBatchMovements(getBatchId(), { cursor }, signal),
+		read: () => ({
+			queryKey: keys.batchLedger(getBatchId()),
+			queryFn: ({ cursor, signal }) => api.listBatchMovements(getBatchId(), { cursor }, signal)
+		}),
 		enabled: () => enabled() && Boolean(getBatchId())
 	});
 }
@@ -139,8 +148,6 @@ const reference = <T>(
 
 export const categoriesQuery = (enabled: () => boolean = () => true) =>
 	reference(keys.categories(), api.listCategories, enabled);
-export const gstRatesQuery = (enabled: () => boolean = () => true) =>
-	reference(keys.gstRates(), api.listGstRates, enabled);
 export const scheduleClassesQuery = (enabled: () => boolean = () => true) =>
 	reference(keys.scheduleClasses(), api.listScheduleClasses, enabled);
 
@@ -155,7 +162,8 @@ function productWrite<V extends { id: string }>(
 	return createResourceMutation({
 		fn,
 		writes: (v: V, product) => [[keys.detail(v.id), product]],
-		invalidate: () => [keys.lists()],
+		// a filled gap leaves "Complete your data"
+		invalidate: () => [keys.lists(), queryRoots.completeness],
 		successToast,
 		inlineErrors
 	});
@@ -191,6 +199,20 @@ export function addBatchMutation() {
 		invalidate: (v) => [keys.product(v.productId), keys.lists()],
 		successToast: 'Batch added',
 		successToastVariant: (_v, r) => (r.warnings.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}
+
+/**
+ * Fill what an import left missing on a batch: its product's batches, FEFO order and detail (the medicine's gaps) are
+ * re-read, with the lists and "Complete your data". The batch answer is not written: it lives in pages of lists.
+ */
+export function fillBatchMutation() {
+	return createResourceMutation({
+		fn: (v: { productId: string; batchId: string; body: FillBatchBody }) =>
+			api.fillBatch(v.batchId, v.body),
+		invalidate: (v) => [keys.product(v.productId), keys.lists(), queryRoots.completeness],
+		successToast: 'Batch saved',
 		inlineErrors: true
 	});
 }

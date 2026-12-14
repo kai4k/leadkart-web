@@ -77,6 +77,29 @@ export function fakeAccessToken(overrides: Record<string, unknown> = {}): string
 }
 
 /**
+ * An impersonation session's scoped token (ADR 0045, leadkart-go `create_impersonation_session`): the operator's `sub`,
+ * the company's tenant, the session's synthetic membership (a UUID Go derives from the session), `tenant.admin` only, the impersonation audience and the RFC 8693 `act`
+ * claim naming the operator and the session (what the BFF binds it by, and what the mock's Go gates read).
+ */
+export function fakeImpersonationToken(
+	sessionId: string,
+	tenantId: string,
+	membershipId: string,
+	operatorId: string = TEST_PERSON_ID
+): string {
+	return fakeAccessToken({
+		sub: operatorId,
+		tenant_id: tenantId,
+		membership_id: membershipId,
+		is_platform: false,
+		is_super_user: false,
+		permission: ['tenant.admin'],
+		aud: ['leadkart-impersonation'],
+		act: { sub: operatorId, session_id: sessionId, reason: 'Investigating support ticket #LK-1234' }
+	});
+}
+
+/**
  * Mints a fake-but-decodable refresh token JWT. The `fam` claim is
  * used by SessionStore.activeFamilyId to identify the current device
  * row in SessionsList without an extra API round-trip.
@@ -254,17 +277,6 @@ export function fakeUserDto(overrides?: Partial<UserDto>): UserDto {
 		),
 		USER_OMITZERO
 	);
-}
-
-/**
- * `POST /v1/users` 201 for a caller who can read users (ADR 0074): the full member as GET returns it, plus
- * `person_existed`. (A caller who cannot read users gets `{ id }` instead; build that inline.)
- */
-export function fakeCreateUserResponse(
-	overrides?: Partial<UserDto>,
-	personExisted = false
-): UserDto & { person_existed: boolean } {
-	return { ...fakeUserDto(overrides), person_existed: personExisted };
 }
 
 /** Canonical SessionDto (GET /v1/auth/sessions), Go's generated type. */

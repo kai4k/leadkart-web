@@ -30,6 +30,19 @@ const CODE_KEYS: Record<string, string> = {
 	invalid_pan: 'form.errors.panInvalid',
 	invalid_drug_licence: 'form.errors.drugLicenceInvalid',
 	invalid_phone: 'form.errors.phoneInvalid',
+	// a member's mobile another current member of the company holds (409 `errors{mobile: [mobile_taken]}`, lane OW)
+	mobile_taken: 'form.errors.mobileTaken',
+	// an address a member of this company or a person current elsewhere holds (409 `errors{email: [email_taken]}`)
+	email_taken: 'form.errors.emailTaken',
+	// a fill-only field another write filled first (422 `field_already_set`), an opening bill's number the party's
+	// bill of that date has (409 `bill_number_taken`) or an entry that is no bill (`not_a_bill`; lane OA), a value
+	// another record holds (409 `already_exists`: neutral here; the batch fill sheet says it in batch words, lane LN)
+	field_already_set: 'form.errors.fieldAlreadySet',
+	bill_number_taken: 'form.errors.billNumberTaken',
+	not_a_bill: 'form.errors.notABill',
+	already_exists: 'form.errors.alreadyExists',
+	// caught on this side only: `already_exists` on a batch number, refined by the batch gateway (`conflictCodeOnField`)
+	batch_number_taken: 'form.errors.batchNumberTaken',
 	// the postal address names its part (`address.pincode`): required / too_long above, these two below
 	invalid_pincode: 'form.errors.pinInvalid',
 	invalid_city: 'form.errors.cityPincodeMismatch',
@@ -38,13 +51,17 @@ const CODE_KEYS: Record<string, string> = {
 	// the whole-address fallback under `address`
 	invalid_address: 'form.errors.addressInvalid',
 	// a date after the business day (`errors.received_on`, `bill_date`, `paid_on`, a challan's date), and a GST rate
-	// outside the slabs (`errors.rate_bps`), and a quotation line whose product has no HSN
+	// outside the slabs (`errors.rate_bps`)
 	date_in_future: 'form.errors.dateInFuture',
 	not_a_gst_slab: 'form.errors.notAGstSlab',
-	product_hsn_missing: 'form.errors.productHsnMissing',
-	// GST law (BFF 5k): a quotation's customer with no state; a credit note's line past what it still stands for, or not
-	// a line of the invoice
-	customer_state_missing: 'form.errors.customerStateMissing',
+	// a company GST rate: confirmed on a day still to come (`errors.confirmed_on`), and the same slab under a name the
+	// list already has, any case (`errors.label`)
+	in_future: 'form.errors.dateInFuture',
+	duplicate: 'form.errors.duplicate',
+	// a line or a customer whose record misses a field the action needs (a product without an HSN, a customer without a
+	// state): the form names the record and the field above the fields (`MissingFieldError.missing`)
+	missing_field: 'form.errors.missingField',
+	// a credit note's line past what it still stands for, or not a line of the invoice
 	credit_note_exceeds_invoice: 'form.errors.creditNoteExceedsLine',
 	credit_note_invalid: 'form.errors.creditNoteLineInvalid',
 	invalid_batch: 'form.errors.invalidBatch',

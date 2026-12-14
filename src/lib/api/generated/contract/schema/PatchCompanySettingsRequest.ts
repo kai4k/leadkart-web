@@ -8,8 +8,11 @@ import { z } from 'zod';
 
 export const PatchCompanySettingsRequest = /*#__PURE__*/ z
 	.object({
-		expected_version: z.number().int().gte(0),
-		reason: z.string().max(500).optional(),
-		changes: z.record(z.string(), z.object({}).partial().passthrough())
+		expected_version: /*#__PURE__*/ z.number().int().gte(0),
+		reason: /*#__PURE__*/ z.string().max(500).optional(),
+		changes: /*#__PURE__*/ z.record(
+			/*#__PURE__*/ z.string(),
+			/*#__PURE__*/ z.object({}).partial().passthrough()
+		)
 	})
 	.passthrough();

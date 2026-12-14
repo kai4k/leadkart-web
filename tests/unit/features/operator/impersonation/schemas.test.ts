@@ -167,9 +167,21 @@ describe('createImpersonationSessionResponseSchema', () => {
 		const result = createImpersonationSessionResponseSchema.safeParse({
 			session_id: '00000000-0000-4000-8000-000000000002',
 			tenant_display_name: 'Acme Pharma',
-			expires_at_utc: '2026-05-18T10:30:00Z'
+			expires_at_utc: '2026-05-18T10:30:00Z',
+			scope_context: 'fp-session'
 		});
 		expect(result.success).toBe(true);
+	});
+
+	// the BFF's own field: the fingerprint of the context it acts in now; without it the tab cannot follow its change
+	it('rejects a response without the new context fingerprint', () => {
+		expect(
+			createImpersonationSessionResponseSchema.safeParse({
+				session_id: '00000000-0000-4000-8000-000000000002',
+				tenant_display_name: 'Acme Pharma',
+				expires_at_utc: '2026-05-18T10:30:00Z'
+			}).success
+		).toBe(false);
 	});
 
 	it('rejects response missing session_id', () => {

@@ -9,19 +9,19 @@ import { CreditNoteLineDto } from './CreditNoteLineDto';
 
 export const CreditNoteDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		order_id: z.string().uuid(),
-		invoice_id: z.string().uuid(),
-		number_display: z.string(),
-		kind: z.enum(['credit_note', 'cancellation_note']),
-		reason: z.string(),
-		taxable_value_paise: z.number().int().gte(1),
-		cgst_paise: z.number().int().gte(0),
-		sgst_paise: z.number().int().gte(0),
-		igst_paise: z.number().int().gte(0),
-		round_off_paise: z.number().int().gte(-50).lte(50),
-		amount_paise: z.number().int(),
-		lines: z.array(CreditNoteLineDto).min(1),
-		issued_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		order_id: /*#__PURE__*/ z.string().uuid(),
+		invoice_id: /*#__PURE__*/ z.string().uuid(),
+		number_display: /*#__PURE__*/ z.string(),
+		kind: /*#__PURE__*/ z.enum(['credit_note', 'cancellation_note']),
+		reason: /*#__PURE__*/ z.string(),
+		taxable_value_paise: /*#__PURE__*/ z.number().int().gte(1),
+		cgst_paise: /*#__PURE__*/ z.number().int().gte(0),
+		sgst_paise: /*#__PURE__*/ z.number().int().gte(0),
+		igst_paise: /*#__PURE__*/ z.number().int().gte(0),
+		round_off_paise: /*#__PURE__*/ z.number().int().gte(-50).lte(50),
+		amount_paise: /*#__PURE__*/ z.number().int(),
+		lines: /*#__PURE__*/ z.array(CreditNoteLineDto).min(1),
+		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

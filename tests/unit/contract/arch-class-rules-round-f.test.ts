@@ -139,7 +139,7 @@ describe('m6: the file scope follows what a file renders', () => {
 		],
 		[
 			'a Drawer wrapper file',
-			`<script>import BulkUploadDrawer from '$lib/components/data/BulkUploadDrawer.svelte';</script>\n<div class="bg-accent text-destructive">x</div>`
+			`<script>import ImportDrawer from '$lib/components/data/ImportDrawer.svelte';</script>\n<div class="bg-accent text-destructive">x</div>`
 		]
 	];
 	it.each(cases)('is in scope: %s', (_name, src) => {

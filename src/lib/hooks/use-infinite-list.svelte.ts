@@ -21,15 +21,18 @@
  * disconnects the observer on component teardown.
  */
 import { createInfiniteQuery, type CreateInfiniteQueryResult } from '@tanstack/svelte-query';
+import type { SeedListRead } from '#lib/api/first-screen.ts';
 import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
 export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
 
 export interface InfiniteListOptions<T, M = unknown> {
-	/** Reactive query key — recomputed on every read for proper invalidation. */
-	queryKey: () => readonly unknown[];
-	/** Page fetcher. `cursor` is the pageParam threaded by TanStack; a first page may carry `meta`. */
-	queryFn: (ctx: { cursor: string | undefined; signal: AbortSignal }) => Promise<Page<T, M>>;
+	/**
+	 * The read, as one piece: the key and the page read (a feature's `xRead(params)`, the one its first screen seeds),
+	 * recomputed on every read so a change of params is a new key. `cursor` is the pageParam threaded by TanStack; a
+	 * first page may carry `meta`; `client` is the query's own client (a read shared through the cache).
+	 */
+	read: () => SeedListRead<T, M>;
 	/** Gate the query on a reactive predicate. Defaults to `() => true`. */
 	enabled?: () => boolean;
 	/**
@@ -39,9 +42,9 @@ export interface InfiniteListOptions<T, M = unknown> {
 	 */
 	continuesAfter?: (lastPage: Page<T, M>) => boolean;
 	/**
-	 * IntersectionObserver root margin — bump for earlier prefetch.
-	 * Defaults to `200px` so the next page is requested ~one viewport
-	 * before the user reaches the sentinel.
+	 * IntersectionObserver root margin — bump for earlier prefetch. Defaults to the `--infinite-list-prefetch` token
+	 * (tokens.css, in rem) as px from the root font size: a root margin takes only px or %, and no px is written here
+	 * (check-no-px), so the next page is requested that far before the user reaches the sentinel.
 	 */
 	rootMargin?: string;
 }
@@ -76,23 +79,36 @@ export interface InfiniteList<T, M = unknown> {
 	readonly truncated: boolean;
 }
 
+/**
+ * The `--infinite-list-prefetch` token (a rem length) in px, from the root font size: an IntersectionObserver reads
+ * px or %, never rem. Without the token (no stylesheet) the margin is 0.
+ */
+function prefetchMargin(): string {
+	const style = getComputedStyle(document.documentElement);
+	const rem = parseFloat(style.getPropertyValue('--infinite-list-prefetch'));
+	return Number.isFinite(rem) ? `${rem * parseFloat(style.fontSize)}px` : '0%';
+}
+
 export function createInfiniteList<T, M = unknown>(
 	options: InfiniteListOptions<T, M>
 ): InfiniteList<T, M> {
 	const enabled = options.enabled ?? (() => true);
-	const rootMargin = options.rootMargin ?? '200px';
+	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
-	const query = createInfiniteQuery(() => ({
-		queryKey: options.queryKey(),
-		queryFn: ({ pageParam, signal }) =>
-			options.queryFn({ cursor: pageParam as string | undefined, signal }),
-		initialPageParam: undefined as string | undefined,
-		// The shared cursor rule: a cursor already requested (an echo, A -> B -> A) ends the list
-		// instead of re-fetching the same page for as long as the sentinel stays in view.
-		getNextPageParam: nextPageParam,
-		enabled: enabled()
-	})) as InfiniteListQuery<T, M>;
+	const query = createInfiniteQuery(() => {
+		const read = options.read();
+		return {
+			queryKey: read.queryKey,
+			queryFn: ({ pageParam, signal, client }) =>
+				read.queryFn({ cursor: pageParam as string | undefined, signal, client }),
+			initialPageParam: undefined as string | undefined,
+			// The shared cursor rule: a cursor already requested (an echo, A -> B -> A) ends the list
+			// instead of re-fetching the same page for as long as the sentinel stays in view.
+			getNextPageParam: nextPageParam,
+			enabled: enabled()
+		};
+	}) as InfiniteListQuery<T, M>;
 
 	let sentinelRef = $state<HTMLElement | null>(null);
 	let rootRef = $state<HTMLElement | null>(null);
@@ -123,7 +139,7 @@ export function createInfiniteList<T, M = unknown>(
 					}
 				}
 			},
-			{ root, rootMargin }
+			{ root, rootMargin: rootMargin() }
 		);
 		observer.observe(el);
 		return () => observer.disconnect();

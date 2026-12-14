@@ -101,9 +101,8 @@ const CODES = [
 	'permission_request_pending_exists',
 	'permission_request_not_pending',
 	'permission_request_invalid',
-	// Account recovery without email (ADR 0078): an admin resets or edits a sign-in; a member asks for an email change
-	'not_allowed_cross_company',
-	// the sign-in of a company owner or a super-admin member is LeadKart staff work (the company routes refuse it)
+	// Account recovery without email (ADR 0078): an admin resets or edits a sign-in; a member asks for an email change.
+	// The sign-in of a company owner or a super-admin member is LeadKart staff work (the company routes refuse it)
 	'staff_authority_required',
 	// re-review 2: reactivation answers a temporary password (409 an active member), a returning member is reactivated
 	// (an admin-set password past its 24 hours, 403 temporary_password_expired, is in SHARED_KEYS below)
@@ -112,18 +111,37 @@ const CODES = [
 	'user_left',
 	'user_not_left',
 	'user_already_member',
+	// owner decision 3 (2026-12-08, BFF 5p): an address of LeadKart staff is never added, imported or registered by a company
+	'staff_email',
+	// The bulk team import (POST /users/bulk): the company's import budget (429), a chunk over 1 MiB (413), a commit
+	// without its X-Command-Id (400), the team changed between the check and the commit (409, nothing written)
+	'import_rate_limited',
+	'import_chunk_too_large',
+	'import_command_id_required',
+	'import_conflict',
+	// The Import inbox (BFF 5r Task 11): a row gone from the caller's inbox, one resolved or dismissed meanwhile, and an
+	// edit that makes it another open row (409 with `twin_row_id`)
+	'inbox_row_not_found',
+	'inbox_row_closed',
+	'inbox_row_duplicate',
 	// the platform person routes: no such person
 	'person_not_found',
 	// the company routes: no such member (or one of another company)
 	'user_not_found',
 	'user_inactive',
 	'email_taken',
+	// a member's mobile another current member of the company holds (lane OW)
+	'mobile_taken',
+	// a sign-in email move met another write on the same people at the same moment (Go 409, retryable): try again
+	'write_conflict',
 	'email_same',
 	'email_change_pending',
 	'email_change_request_invalid',
 	'email_change_request_not_pending',
 	'email_change_request_not_found',
 	'invalid_email_change_request_id',
+	// an on-account entry of the old books is a credit: no payment or allocation is ever set against it (lane OA, 409)
+	'on_account_not_payable',
 	// Inventory (inventory/ports/dto.go: ErrCodeInsufficientStock, ErrCodeBatchExpired, ErrCodeProductHasStock)
 	'already_exists',
 	'product_sku_taken_by_inactive',
@@ -139,6 +157,18 @@ const CODES = [
 	'order_stock_expired',
 	'order_stock_not_held',
 	'order_stock_mismatch',
+	// Dispatch is a saga (X4E-4): a note or an order mid-dispatch refuses another step
+	'dispatch_in_progress',
+	'order_dispatch_in_progress',
+	// a retry of a purchase document Inventory has already answered (X4E-5)
+	'not_pending',
+	// a bill on a receipt not yet received, a credit note on a failed return, and the codes of a refused receipt line or
+	// returned batch (Inventory's reasons, X4E-5)
+	'receipt_not_received',
+	'debit_note_failed',
+	'batch_mismatch',
+	'batch_not_found',
+	'not_quarantined',
 	// Quotation prices come from the product master; discount and write-off approvals (orders/ports/errcodes.go)
 	'product_not_found',
 	'product_unpriced',
@@ -176,7 +206,6 @@ const CODES = [
 	'own_bill',
 	'invoice_total_mismatch',
 	'duplicate_receipt',
-	'batch_conflict',
 	'invalid_batch',
 	'batch_not_from_supplier',
 	'bill_line_required',
@@ -188,14 +217,13 @@ const CODES = [
 	'search_query_too_short',
 	'search_query_too_long',
 	'search_too_broad',
-	// GST 2.0: a rate is one of the slabs; a sale line needs its product's HSN
+	// GST 2.0: a rate is one of the slabs
 	'not_a_gst_slab',
-	'product_hsn_missing',
-	// GST law (BFF 5k): the state of a lead from the one list; nothing is quoted without the state of the customer or
-	// the GSTIN of the company (one code for it on the sales and purchase sides); the lines of a credit note
+	// the workbook importer: an action stopped by a field an imported record misses (a product without an HSN or a GST
+	// rate, a customer without a state, a company without a GSTIN): one code for them all, the feature names the record
+	'missing_field',
+	// GST law (BFF 5k): the state of a lead from the one list; the lines of a credit note
 	'state_code_invalid',
-	'customer_state_missing',
-	'company_gstin_missing',
 	'credit_note_exceeds_invoice',
 	'credit_note_invalid'
 ] as const;

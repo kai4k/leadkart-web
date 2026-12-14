@@ -8,13 +8,16 @@ import { z } from 'zod';
 
 export const BulkAssignLeadsResponse = /*#__PURE__*/ z
 	.object({
-		batch_id: z.string().uuid(),
-		assigned: z.number().int(),
-		skipped: z.array(
-			z
-				.object({ lead_id: z.string().uuid(), code: z.enum(['lead_not_found', 'lead_moved']) })
+		batch_id: /*#__PURE__*/ z.string().uuid(),
+		assigned: /*#__PURE__*/ z.number().int(),
+		skipped: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
+				.object({
+					lead_id: /*#__PURE__*/ z.string().uuid(),
+					code: /*#__PURE__*/ z.enum(['lead_not_found', 'lead_moved'])
+				})
 				.passthrough()
 		),
-		remaining: z.number().int()
+		remaining: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

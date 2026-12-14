@@ -20,7 +20,7 @@
  *   //              error={form.errors.field1}
  *   // On submit:   form.submit(e, async (values) => mutation.mutate(values))
  */
-import { describeError, ValidationError, type DescribeErrorOptions } from '#lib/api/errors.ts';
+import { describeError, refusesFields, type DescribeErrorOptions } from '#lib/api/errors.ts';
 import { focusFirstInvalid } from '#lib/utils/focus-first-invalid.ts';
 import { clientProblems, recheck, serverProblems } from '#lib/hooks/unshown-banner.ts';
 import type { z } from 'zod';
@@ -56,6 +56,12 @@ export type FormOpts = {
 	open: () => boolean;
 	/** The caller's own banner line per status (403 / 404 / 409), read when a submit fails. */
 	errorLines?: () => DescribeErrorOptions['status'];
+	/**
+	 * A refusal the form says itself beside its fields: it sets no banner and no field error, and focus stays where it
+	 * is. So the form must render it itself (`says={saidByNote}` with a `MissingFieldNote` from the same mutation's
+	 * error, which is the alert); one that passes `says` without rendering the note fails silently.
+	 */
+	says?: (err: unknown) => boolean;
 };
 
 /** Passed to the submit callback: false once the form has moved on (closed, reopened, reset). */
@@ -174,10 +180,11 @@ export function useForm<TSchema extends AnyObjectSchema>(
 		try {
 			await submitFn(result.data as z.output<TSchema>, current);
 		} catch (err) {
-			if (!current()) return;
-			if (err instanceof ValidationError && err.hasFieldErrors) {
-				// the API names a refused field with a code (`too_long`, `invalid_characters`): the field shows its message;
-				// a field this form does not render has nowhere to show it, so the banner says something instead of nothing
+			if (!current() || opts.says?.(err)) return;
+			if (refusesFields(err)) {
+				// the API names a refused field with a code (`too_long`, `invalid_characters`, a conflict's `mobile_taken`):
+				// the field shows its message; a field this form does not render has nowhere to show it, so the banner says
+				// something instead of nothing
 				({ errors, banner: bannerError } = serverProblems(err.fields, err.code, formEl));
 				void focusFirstInvalid(formEl);
 			} else {

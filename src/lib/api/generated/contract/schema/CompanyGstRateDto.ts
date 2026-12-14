@@ -8,11 +8,16 @@ import { z } from 'zod';
 
 export const CompanyGstRateDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		rate_bps: z.union([z.literal(0), z.literal(500), z.literal(1800), z.literal(4000)]),
-		label: z.string().max(40),
-		confirmed_by: z.string().max(120),
-		confirmed_on: z.string(),
-		active: z.boolean()
+		id: /*#__PURE__*/ z.string().uuid(),
+		rate_bps: /*#__PURE__*/ z.union([
+			/*#__PURE__*/ z.literal(0),
+			/*#__PURE__*/ z.literal(500),
+			/*#__PURE__*/ z.literal(1800),
+			/*#__PURE__*/ z.literal(4000)
+		]),
+		label: /*#__PURE__*/ z.string().max(40),
+		confirmed_by: /*#__PURE__*/ z.string().max(120),
+		confirmed_on: /*#__PURE__*/ z.string(),
+		active: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

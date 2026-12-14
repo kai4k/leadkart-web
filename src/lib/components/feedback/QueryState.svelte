@@ -1,20 +1,37 @@
 <script lang="ts" module>
+	import { AuthError, isTransientError, NotFoundError } from '#lib/api/errors.ts';
+
 	/** The slice of a TanStack query result `QueryState` reads. The caller creates the query. */
 	export interface QueryLike<T> {
 		isPending: boolean;
 		isError: boolean;
 		error: unknown;
 		data: T | undefined;
+		/** A fetch is running (TanStack's `isFetching`): a retry after a failure shows its progress on Try again. */
+		isFetching?: boolean;
 		refetch?: () => unknown;
+	}
+
+	/**
+	 * Whether the query's data is on screen: it has arrived, and no failure stands over it that means it may be gone
+	 * (a refetch that failed may pass, network, timeout, 5xx, 429, and keeps it; a 403 or 404 does not). A caller that
+	 * holds an action on the data (Check rows on a list) reads this, so the gate and the screen agree.
+	 */
+	export function showsData(query: QueryLike<unknown>): boolean {
+		return (
+			!query.isPending &&
+			query.data !== undefined &&
+			(!query.isError || isTransientError(query.error))
+		);
 	}
 </script>
 
 <script lang="ts" generics="T">
 	import { _ } from 'svelte-i18n';
-	import type { Snippet } from 'svelte';
-	import { Alert, Button, EmptyState, Skeleton } from '#lib/components/ui/index.ts';
+	import { tick, type Snippet } from 'svelte';
+	import { Alert, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import LoadingState from './LoadingState.svelte';
 	import { Inbox } from '#lib/icons/index.ts';
-	import { AuthError, isTransientError, NotFoundError } from '#lib/api/errors.ts';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 
 	type Props = {
@@ -44,10 +61,41 @@
 				: $_('common.query.couldntLoad', { values: { noun } })
 	);
 	const message = $derived(getListErrorMessage(query.error, noun, notFound));
-	// A failed refetch keeps the data on screen only when the failure may pass (network, timeout, 5xx,
-	// 429). A 403 / 404 / other answer means the record may be gone or the access lost: not the old data.
-	const keepsData = $derived(!query.isError || isTransientError(query.error));
+	// A failed refetch keeps the data on screen only when the failure may pass (`showsData`): a 403 / 404 / other answer
+	// means the record may be gone or the access lost, not the old data.
+	const shown = $derived(showsData(query));
 	const canRetry = $derived(!missing && !forbidden && query.refetch !== undefined);
+
+	// A Try again that worked removes the alert, and the button focus was on with it: focus would fall to <body>. It
+	// moves to the content that took the alert's place instead (made programmatically focusable), unless the person has
+	// moved it elsewhere meanwhile. `marker` (hidden) is where this component's output starts.
+	let marker: HTMLElement | null = null;
+	const mark = (el: HTMLElement) => {
+		marker = el;
+		return () => {
+			marker = null;
+		};
+	};
+	let retried = false;
+	function retry(): void {
+		retried = true;
+		query.refetch?.();
+	}
+	$effect(() => {
+		// a retry that failed again is over: a later background success is not its answer
+		if (query.isError && !query.isFetching) retried = false;
+		if (query.isError || query.isFetching || query.isPending || !shown) return;
+		if (!retried) return;
+		retried = false;
+		void tick().then(() => {
+			const active = document.activeElement;
+			if (active && active !== document.body) return;
+			const content = marker?.nextElementSibling;
+			if (!(content instanceof HTMLElement)) return;
+			if (!content.hasAttribute('tabindex')) content.setAttribute('tabindex', '-1');
+			content.focus();
+		});
+	});
 </script>
 
 {#snippet failure(heading: string)}
@@ -56,7 +104,14 @@
 			<p>{message}</p>
 			{#if canRetry}
 				<div>
-					<Button variant="ghost" size="sm" onclick={() => query.refetch?.()}>
+					<!-- a retry keeps the error up until it answers: the button shows it is running, and keeps its focus -->
+					<Button
+						variant="ghost"
+						size="sm"
+						loading={query.isFetching ?? false}
+						focusableWhileLoading
+						onclick={retry}
+					>
 						{$_('common.query.tryAgain')}
 					</Button>
 				</div>
@@ -65,24 +120,13 @@
 	</Alert>
 {/snippet}
 
+<span hidden {@attach mark}></span>
 {#if query.isPending}
-	<!-- A div with aria-label and no role is ignored by screen readers: a status region with real text. -->
-	<!-- No aria-busy: on a live region it lets assistive technology hold back the very announcement this is for. -->
-	<div class="stack stack-relaxed" role="status">
-		<span class="sr-only">{$_('common.query.loadingNoun', { values: { noun } })}</span>
-		{#if skeleton}
-			{@render skeleton()}
-		{:else}
-			<Skeleton class="h-7 w-1/2" />
-			<Skeleton class="h-32 w-full rounded-md" />
-		{/if}
-	</div>
-{:else if query.data === undefined}
+	<LoadingState label={$_('common.query.loadingNoun', { values: { noun } })} children={skeleton} />
+{:else if !shown || query.data === undefined}
 	{#if query.isError}
 		{@render failure(title)}
 	{/if}
-{:else if !keepsData}
-	{@render failure(title)}
 {:else}
 	<!-- A failed refetch that may pass keeps the data on screen (still the last good answer) with a notice. -->
 	{#if query.isError}

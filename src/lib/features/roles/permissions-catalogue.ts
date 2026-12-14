@@ -112,6 +112,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 
 	{ name: 'identity.users.view', description: 'List + view team members', group: 'identity' },
 	{ name: 'identity.users.create', description: 'Invite new members', group: 'identity' },
+	{
+		name: 'identity.users.import',
+		description: 'Import team members from a file',
+		group: 'identity'
+	},
 	{ name: 'identity.users.update', description: 'Edit profile / set manager', group: 'identity' },
 	{
 		name: 'identity.users.deactivate',
@@ -147,6 +152,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	},
 
 	// --- CRM ---
+	{
+		name: 'crm.customers.import',
+		description: 'Import customers from a workbook',
+		group: 'crm'
+	},
 	{ name: 'crm.leads.read', description: 'View assigned leads', group: 'crm' },
 	{
 		name: 'crm.leads.read_team',
@@ -171,6 +181,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'inventory.catalog.manage',
 		description: 'Create, edit and delete products',
+		group: 'inventory'
+	},
+	{
+		name: 'inventory.catalog.import',
+		description: 'Import products and batches from a workbook',
 		group: 'inventory'
 	},
 	{
@@ -224,6 +239,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 	{
 		name: 'purchase.suppliers.manage',
 		description: 'Add and change suppliers and manufacturers',
+		group: 'purchase'
+	},
+	{
+		name: 'purchase.suppliers.import',
+		description: 'Import suppliers from a workbook',
 		group: 'purchase'
 	},
 	{
@@ -352,6 +372,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Deposit, clear and bounce cheques',
 		group: 'orders'
 	},
+	{
+		name: 'orders.customers.import',
+		description: 'Import customer accounts and opening bills from a workbook',
+		group: 'orders'
+	},
 
 	// --- Company settings (ADR 0070: the company commerce policy) ---
 	{
@@ -380,6 +405,13 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		name: 'notifications.inbox.manage',
 		description: 'Mark own notifications read or dismissed',
 		group: 'notifications'
+	},
+
+	// --- Home ---
+	{
+		name: 'home.data_completeness.view',
+		description: 'See what the company data is missing and what that blocks',
+		group: 'home'
 	}
 ];
 
@@ -411,13 +443,20 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 
 /**
  * Go's `authority.AdminTierOnlyPermissions` (admin_tier.go): held and conferred only at the Administrator tier or
- * above, so a role below it is not offered them. `identity.users.create` plus the two company-settings writes
- * (`company_settings.read` is not in the set). Held against Go in `permissions.test.ts`.
+ * above, so a role below it is not offered them. `identity.users.create` and `identity.users.import` (both add
+ * members) plus the two company-settings writes (`company_settings.read` is not in the set). Held against Go in
+ * `permissions.test.ts`.
  */
 export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
 	'identity.users.create',
+	'identity.users.import',
 	'company_settings.manage',
-	'company_settings.tax.manage'
+	'company_settings.tax.manage',
+	// the workbook importer (ADR 0081): an import moves a company's whole records in
+	'purchase.suppliers.import',
+	'inventory.catalog.import',
+	'crm.customers.import',
+	'orders.customers.import'
 ]);
 
 /**

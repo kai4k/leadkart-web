@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const CompanyApprovalTierLimits = /*#__PURE__*/ z
 	.object({
-		default: z.number().int().gte(0),
-		team_lead: z.number().int().gte(0),
-		manager: z.number().int().gte(0),
-		senior_manager: z.number().int().gte(0)
+		default: /*#__PURE__*/ z.number().int().gte(0),
+		team_lead: /*#__PURE__*/ z.number().int().gte(0),
+		manager: /*#__PURE__*/ z.number().int().gte(0),
+		senior_manager: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

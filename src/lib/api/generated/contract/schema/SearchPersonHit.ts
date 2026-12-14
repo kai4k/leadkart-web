@@ -8,10 +8,10 @@ import { z } from 'zod';
 
 export const SearchPersonHit = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		email: z.string(),
-		first_name: z.string(),
-		last_name: z.string(),
-		created_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		email: /*#__PURE__*/ z.string(),
+		first_name: /*#__PURE__*/ z.string(),
+		last_name: /*#__PURE__*/ z.string(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

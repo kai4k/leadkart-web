@@ -9,8 +9,8 @@ import { MovementDto } from './MovementDto';
 
 export const ListMovementsResponse = /*#__PURE__*/ z
 	.object({
-		items: z.array(MovementDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		items: /*#__PURE__*/ z.array(MovementDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

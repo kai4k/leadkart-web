@@ -141,11 +141,13 @@
 		<LazyComponent
 			load={() => import('./PaymentFormSheet.svelte')}
 			when={pay.open}
+			onerror={() => (pay.open = false)}
 			props={{ open: pay.open, onOpenChange: pay.onOpenChange, bill: b }}
 		/>
 		<LazyComponent
 			load={() => import('./DebitNoteFormSheet.svelte')}
 			when={giveBack.open}
+			onerror={() => (giveBack.open = false)}
 			props={{ open: giveBack.open, onOpenChange: giveBack.onOpenChange, bill: b }}
 		/>
 	{/snippet}

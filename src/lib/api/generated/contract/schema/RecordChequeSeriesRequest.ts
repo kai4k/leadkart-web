@@ -9,19 +9,19 @@ import { ChequeSeriesItem } from './ChequeSeriesItem';
 
 export const RecordChequeSeriesRequest = /*#__PURE__*/ z
 	.object({
-		customer_lead_id: z.string().uuid(),
-		drawee_bank: z.string().max(100),
-		drawee_ifsc: z
+		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
+		drawee_bank: /*#__PURE__*/ z.string().max(100),
+		drawee_ifsc: /*#__PURE__*/ z
 			.string()
 			.regex(/^([A-Z]{4}0[A-Z0-9]{6})?$/)
 			.optional(),
-		drawee_micr: z
+		drawee_micr: /*#__PURE__*/ z
 			.string()
 			.regex(/^([0-9]{9})?$/)
 			.optional(),
-		drawer_name: z.string().max(150),
-		received_on: z.string().optional(),
-		notes: z.string().max(500).optional(),
-		cheques: z.array(ChequeSeriesItem).min(1).max(24)
+		drawer_name: /*#__PURE__*/ z.string().max(150),
+		received_on: /*#__PURE__*/ z.string().optional(),
+		notes: /*#__PURE__*/ z.string().max(500).optional(),
+		cheques: /*#__PURE__*/ z.array(ChequeSeriesItem).min(1).max(24)
 	})
 	.passthrough();

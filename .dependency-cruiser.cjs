@@ -108,6 +108,29 @@ module.exports = {
 					'^src/lib/features/$1/|^src/lib/features/[^/]+/index\\.ts$|^src/lib/features/[^/]+/schemas\\.ts$|^src/lib/features/[^/]+/types\\.ts$'
 			}
 		},
+		// ─── component barrels (first-load task, owner 2026-12-10) ──────
+		{
+			name: 'no-cross-group-component-barrel',
+			severity: 'error',
+			comment:
+				"A components group never reads another group's barrel (lib/components/<group>/index.ts); it imports the file. A Svelte component module is never tree-shaken, so a barrel loads every component it carries wherever it is read: data and feedback read the form barrel, and every page loaded every field (the date calendar included) through them. The ui barrel is exempt: the root layout reads it on every page, so reading it loads nothing more. A primitive's own folder door (ui/button/index.ts) is not a group barrel.",
+			from: { path: '^src/lib/components/([^/]+)/' },
+			to: {
+				path: '^src/lib/components/[^/]+/index\\.ts$',
+				pathNot: '^src/lib/components/($1|ui)/index\\.ts$'
+			}
+		},
+		{
+			name: 'no-shell-component-barrel',
+			severity: 'error',
+			comment:
+				"The shell (lib/layouts) loads on every page, so it reads no components group barrel but ui's (see no-cross-group-component-barrel): it imports the file.",
+			from: { path: '^src/lib/layouts/' },
+			to: {
+				path: '^src/lib/components/[^/]+/index\\.ts$',
+				pathNot: '^src/lib/components/ui/index\\.ts$'
+			}
+		},
 		// ─── arch test #126-130 ────────────────────────────────
 		{
 			name: 'ui-primitives-pure',

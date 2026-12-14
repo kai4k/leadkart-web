@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { AuthCard } from '#lib/components/ui/index.ts';
-	import { ActionForm, PasswordField } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 	import { Lock } from '#lib/icons/index.ts';
 	import { passwordPolicyHint } from '#lib/utils/password-policy.ts';

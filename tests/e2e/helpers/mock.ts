@@ -26,11 +26,21 @@ export interface MockFixture {
 	 * (`{ manager: 'left' }`). A fixture with a `query` beats one without, whatever the order.
 	 */
 	query?: Record<string, string>;
+	/**
+	 * Answer only a call made with this kind of Bearer: `impersonation` (an impersonation session's scoped token, which
+	 * carries an `act` claim) or `own` (any other). A fixture with a `token` beats one without, whatever the order.
+	 */
+	token?: 'impersonation' | 'own';
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;
 	/** Serve this fixture for its first N hits only, then fall back to the previous one. */
 	times?: number;
+	/**
+	 * Top-level members of the answer taken from the request's JSON body (Go answering with what the caller named: a bulk
+	 * chunk's `import_id`). `body` still holds a contract-valid value for each, for the contract guard.
+	 */
+	echo?: string[];
 }
 
 export async function resetMock(): Promise<void> {
@@ -81,7 +91,7 @@ export async function listMockCalls(): Promise<
 		'x-tenant-scope-reason': string | null;
 		/** What the BFF sent as the caller's address: exactly one IP on every call. */
 		'x-forwarded-for': string | null;
-		/** Never sent by this app: the BFF forwards an allowlist of headers (`CALLER_HEADERS`). */
+		/** Only a bulk chunk or a held-row retry carries one: the BFF forwards an allowlist of headers. */
 		'x-command-id': string | null;
 		at: number;
 	}>

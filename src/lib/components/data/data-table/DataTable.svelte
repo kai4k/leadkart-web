@@ -183,11 +183,12 @@
 			query ??
 			(pagination.mode === 'cursor'
 				? pagination.list.query
-				: { isPending: false, isError: false, error: null, refetch: undefined });
+				: { isPending: false, isError: false, error: null, isFetching: false, refetch: undefined });
 		return {
 			isPending: q.isPending,
 			isError: q.isError,
 			error: q.error,
+			isFetching: q.isFetching,
 			refetch: q.refetch,
 			data: q.isPending || (q.isError && data.length === 0) ? undefined : data
 		};
@@ -354,7 +355,7 @@
 			bind:this={scroller}
 			{@attach win.attach}
 			{@attach watchWidth}
-			class="material-sheet rounded-sheet focus-visible:ring-ring max-h-(--data-table-max-height) overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 print:max-h-none print:overflow-visible [&_[data-slot=table-container]]:overflow-visible"
+			class="material-sheet rounded-sheet focus-visible:ring-ring max-h-(--data-table-max-height) scroll-pt-(--data-table-head) overflow-auto outline-none [overflow-anchor:none] focus-visible:ring-2 print:max-h-none print:overflow-visible [&_[data-slot=table-container]]:overflow-visible"
 		>
 			<!-- Locked widths come from the first window: a longer value further down is clipped, never drawn over the next column. -->
 			<Table.Root

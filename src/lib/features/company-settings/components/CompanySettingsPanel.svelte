@@ -11,7 +11,8 @@
 
 	const query = companySettingsQuery();
 	const save = saveCompanySettingsMutation();
-	const can = (permission: string) => !session.inTenantContext && session.can(permission);
+	// in a company's scope the session refuses every write (Go: tenant_scope_read_only)
+	const can = (permission: string) => session.can(permission);
 </script>
 
 <QueryState {query} noun="business rules">

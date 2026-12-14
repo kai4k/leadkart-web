@@ -8,14 +8,14 @@ import { z } from 'zod';
 
 export const PersonDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		email: z.string(),
-		first_name: z.string(),
-		last_name: z.string(),
-		is_active: z.boolean(),
-		is_globally_suspended: z.boolean(),
-		global_suspension_reason: z.string().optional(),
-		globally_suspended_at: z.string().datetime({ offset: true }).optional(),
-		created_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		email: /*#__PURE__*/ z.string(),
+		first_name: /*#__PURE__*/ z.string(),
+		last_name: /*#__PURE__*/ z.string(),
+		is_active: /*#__PURE__*/ z.boolean(),
+		is_globally_suspended: /*#__PURE__*/ z.boolean(),
+		global_suspension_reason: /*#__PURE__*/ z.string().optional(),
+		globally_suspended_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

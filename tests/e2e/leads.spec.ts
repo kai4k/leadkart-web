@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { expectOpenRecordStays, SCREEN_SAMPLES, SHORT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	fakeCustomerAccount,
@@ -23,7 +23,7 @@ import type { CrmLeadDto, ReminderDto } from '../../src/lib/api/generated/openap
  *   Writes:  add (and its 409 duplicate_phone), edit, reassign, temperature, convert; reminders set, marked sent,
  *            cancelled, and the closed ones from their own read; the Tasks tab; the owner filter kept out of the URL
  *   Scope:   a lead outside the caller's scope is the not-found state; a view the caller may not read is not offered
- *   Fit:     no scroll of the screen from 1280 x 585 up
+ *   Fit:     no scroll of the screen from 1280 x 768 up; below, every control reachable
  */
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000005${String(n).padStart(2, '0')}`;
@@ -673,22 +673,34 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 });
 
 test.describe('Leads: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
-			await registerMocks([
-				{
-					method: 'GET',
-					path: '/api/v1/crm/leads',
-					status: 200,
-					body: leads(30)
-				},
-				{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
-				{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
-				names
-			]);
-			await page.setViewportSize({ width: screen.width, height: screen.height });
-			await open(page, `/leads/all/${U(1)}`);
-			await expectScreenFits(page, page.getByTestId('lead-name'));
+	/** 30 leads with the first one open, on a screen of the given size */
+	async function openLead(page: Page, screen: { width: number; height: number }) {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: leads(30)
+			},
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
+			{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}/calls`, status: 200, body: empty },
+			names
+		]);
+		await page.setViewportSize({ width: screen.width, height: screen.height });
+		await open(page, `/leads/all/${U(1)}`);
+	}
+
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
+			await openLead(page, screen);
+			await screen.expectScreen(page, page.getByTestId('lead-name'));
 		});
 	}
+
+	test(`${SHORT_SCREENS[0].name}: the open lead stays in sight while the list scrolls to its end`, async ({
+		page
+	}) => {
+		await openLead(page, SHORT_SCREENS[0]);
+		await expectOpenRecordStays(page, page.getByTestId('lead-name'));
+	});
 });

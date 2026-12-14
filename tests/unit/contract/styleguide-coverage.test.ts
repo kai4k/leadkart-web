@@ -17,13 +17,26 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		'SettingsFrame',
 		'SectionFrame',
 		'ChangedElsewhere',
+		// a record that settles by event: a dispatch, a goods receipt, a return (X4E §10)
+		'SettlingTray',
 		// account recovery's review: one request row for every approval kind, one display for a one-time secret
 		'StatusListRow',
 		'OneTimeSecret',
 		// FWR-I4: the one "add a line of the other document"
 		'LineAdder',
 		// the dock's scroll cue, shared by the section nav and the tab bar (2026-12-04)
-		'ScrollCue'
+		'ScrollCue',
+		// the import wizard's in-place cell edit (Plan 2 Task 10)
+		'EditableCell',
+		// what a record misses and what that blocks (workbook importer Task 14): every record pane with gaps
+		'MissingFieldsTray',
+		'MissingFieldNote',
+		// an app's way into its import page: Team, Stock, Payments, Purchase (Task 18 review I2)
+		'ImportAction',
+		// a settings list of records switched off, never deleted: the bank accounts and the GST rates (GST review I-2)
+		'ActiveListSection',
+		// a page fetched as it opens, whose failure offers Try again (final review I-2)
+		'LazyPage'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});

@@ -4,7 +4,7 @@ import { expect, test } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { settleForScan } from './helpers/settle';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { stockBatch, stockId, stockProduct } from './helpers/stock-fixtures';
 import {
 	fakeChallan,
@@ -149,6 +149,16 @@ async function typeDate(scope: ReturnType<Page['locator']>, page: Page, digits: 
 	await page.keyboard.type(digits);
 }
 
+/** The batch, dates and MRP of the one medicine line of the goods-in sheet. */
+async function fillBatchLine(page: Page, sheet: ReturnType<Page['locator']>) {
+	const row = sheet.getByTestId('receipt-lines-row');
+	await row.getByLabel('Batch number').fill('B-77');
+	await typeDate(row, page, '01092026');
+	await row.getByLabel('Expiry (as printed)').fill('02/2028');
+	await row.getByLabel('MRP').fill('29.99');
+	await row.getByLabel('MRP').press('Tab');
+}
+
 const sentTo = async (path: string, method = 'POST') => {
 	const call = (await listMockCalls()).find(
 		(c) => c.method === method && c.path === path && c.body
@@ -190,15 +200,12 @@ test.describe('Purchase writes', () => {
 			(await listMockCalls()).some((c) => c.method === 'POST' && c.path === `${P}/goods-receipts`)
 		).toBe(false);
 
-		const row = sheet.getByTestId('receipt-lines-row');
-		await row.getByLabel('Batch number').fill('B-77');
-		await typeDate(row, page, '01092026');
-		await row.getByLabel('Expiry (as printed)').fill('02/2028');
-		await row.getByLabel('MRP').fill('29.99');
-		await row.getByLabel('MRP').press('Tab');
+		await fillBatchLine(page, sheet);
 		await sheet.getByRole('button', { name: 'Book goods in' }).click();
-		// booked from the order it is against: the sheet closes and the order stays open
+		// booked from the order it is against: the sheet closes and the new receipt opens, so Go's answer is watched
 		await expect(sheet).toBeHidden();
+		await expect(page).toHaveURL(new RegExp(`/purchase/receipts/${GRN_ID}$`));
+		await expect(page.getByTestId('receipt-status')).toHaveText('Received');
 
 		const body = await sentTo(`${P}/goods-receipts`);
 		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, purchase_order_id: ORDER_ID });
@@ -415,7 +422,7 @@ test.describe('Purchase writes', () => {
 		expect(body.lines).toEqual([{ bill_line_no: 1, qty: 1 }]);
 	});
 
-	test('a company without a GSTIN is told to record it, in the words the sales side uses (company_gstin_missing)', async ({
+	test('a company without a GSTIN is told to add it to the company profile, and nothing says it twice (missing_field)', async ({
 		page
 	}) => {
 		await returnMocks();
@@ -425,7 +432,17 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/debit-notes`,
 				status: 422,
-				body: { error: 'company_gstin_missing', message: 'raw' }
+				body: {
+					error: 'missing_field',
+					message: 'raw',
+					missing: {
+						kind: 'company',
+						record_id: '00000000-0000-4000-8000-000000000001',
+						record_name: 'Test Pharma',
+						field: 'gstin',
+						action: 'purchasing'
+					}
+				}
 			}
 		]);
 		await page.goto('/purchase/returns');
@@ -438,9 +455,15 @@ test.describe('Purchase writes', () => {
 		await sheet.getByRole('button', { name: 'Add', exact: true }).click();
 		await sheet.getByTestId('return-lines-row').getByLabel('Quantity short').fill('1');
 		await sheet.getByRole('button', { name: 'Return goods' }).click();
-		await expect(sheet.getByRole('alert').first()).toContainText(
-			"Your company has no GSTIN, so it can't charge or claim GST"
+		const note = sheet.getByTestId('missing-field');
+		await expect(note).toContainText('Add a GSTIN to the company profile to buy');
+		// a company admin may open the profile: the note links it
+		await expect(note.getByRole('link', { name: 'Open the company profile' })).toHaveAttribute(
+			'href',
+			'/settings/tenant/statutory'
 		);
+		// the note is the refusal's one message: no generic banner beside it
+		await expect(sheet.getByRole('alert')).toHaveCount(1);
 	});
 
 	test('a rate-difference note sends the difference per unit, and a note with no bill is not sent', async ({
@@ -488,15 +511,160 @@ test.describe('Purchase writes', () => {
 			.click();
 		const sheet = page.getByRole('dialog', { name: 'Book goods in' });
 		await sheet.getByLabel("Supplier's challan or invoice no.").fill('CH-118');
-		const row = sheet.getByTestId('receipt-lines-row');
-		await row.getByLabel('Batch number').fill('B-77');
-		await typeDate(row, page, '01092026');
-		await row.getByLabel('Expiry (as printed)').fill('02/2028');
-		await row.getByLabel('MRP').fill('29.99');
-		await row.getByLabel('MRP').press('Tab');
+		await fillBatchLine(page, sheet);
 		await sheet.getByRole('button', { name: 'Book goods in' }).click();
 		await expect(sheet.getByRole('alert')).toContainText('already booked as GRN-0007');
 		await expect(sheet).toBeVisible();
+	});
+
+	// Goods in and returns are sagas (X4E-5): Go answers Pending, and Inventory decides a moment later
+	const pendingReceipt = (over: Record<string, unknown> = {}) =>
+		fakeGoodsReceipt({
+			id: GRN_ID,
+			billing: 'unbilled',
+			bills: [],
+			lines: [],
+			purchase_order_id: undefined,
+			status: 'pending',
+			...over
+		});
+
+	test('a posted receipt shows Pending, then Received', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/orders`, status: 200, body: listOf(order()) },
+			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() },
+			supplierOptions,
+			{
+				method: 'POST',
+				path: `${P}/goods-receipts`,
+				status: 201,
+				body: { id: GRN_ID, number: 'GRN-0001', status: 'pending' }
+			},
+			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
+			// pending on the first read, then what Inventory decided
+			{
+				method: 'GET',
+				path: `${P}/goods-receipts/${GRN_ID}`,
+				status: 200,
+				body: pendingReceipt({ status: 'received' })
+			},
+			{
+				method: 'GET',
+				path: `${P}/goods-receipts/${GRN_ID}`,
+				status: 200,
+				body: pendingReceipt(),
+				times: 1
+			}
+		]);
+		await page.goto(`/purchase/orders/${ORDER_ID}`);
+		await footer(page, 'purchase-order-detail')
+			.getByRole('button', { name: 'Receive goods' })
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Book goods in' });
+		await sheet.getByLabel("Supplier's challan or invoice no.").fill('CH-118');
+		await fillBatchLine(page, sheet);
+		await sheet.getByRole('button', { name: 'Book goods in' }).click();
+		await expect(page.getByText('Goods in GRN-0001 recorded, taking stock in')).toBeVisible();
+		// booked from the order, the new receipt opens: nothing to navigate to by hand
+		await expect(page).toHaveURL(new RegExp(`/purchase/receipts/${GRN_ID}$`));
+		const status = page.getByTestId('receipt-status');
+		await expect(status).toHaveText('Pending');
+		await expect(page.getByTestId('receipt-progress')).toBeVisible();
+		// no bill until Inventory has said yes
+		await expect(page.getByRole('button', { name: 'Enter the bill' })).toHaveCount(0);
+		// the open receipt is read again until it settles
+		await expect(page.getByTestId('receipt-progress')).toHaveCount(0, { timeout: 15_000 });
+		await expect(status).toHaveText('Received');
+		await expect(page.getByRole('button', { name: 'Enter the bill' })).toBeVisible();
+	});
+
+	test('a failed receipt names the line and the reason', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/goods-receipts/${GRN_ID}`,
+				status: 200,
+				body: pendingReceipt({
+					status: 'failed',
+					failure: { code: 'batch_expired', line_no: 2, failed_at: '2026-12-13T09:30:00Z' }
+				})
+			}
+		]);
+		await page.goto(`/purchase/receipts/${GRN_ID}`);
+		await expect(page.getByTestId('receipt-status')).toHaveText('Failed');
+		const tray = page.getByTestId('receipt-failure');
+		await expect(tray).toContainText('Line 2');
+		await expect(tray).toContainText(/batch has expired/i);
+		// a failed receipt is final: nothing to press
+		await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Enter the bill' })).toHaveCount(0);
+	});
+
+	test('a goods return shows Pending, then Issued', async ({ page }) => {
+		await returnMocks();
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `${P}/debit-notes`,
+				status: 201,
+				body: { id: NOTE_ID, number: 'DN-0001', status: 'pending' }
+			},
+			{
+				method: 'GET',
+				path: `${P}/debit-notes/${NOTE_ID}`,
+				status: 200,
+				body: fakeDebitNote({ id: NOTE_ID, status: 'pending' }),
+				times: 1
+			}
+		]);
+		await page.goto('/purchase/returns');
+		await page.getByRole('button', { name: 'Return goods' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Return goods to supplier' });
+		await sheet.locator('select[name="supplier_id"]').selectOption({ label: 'Sun Pharma' });
+		await sheet.getByRole('combobox', { name: 'Medicine to return' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Para', { delay: 30 });
+		await page.getByRole('option', { name: /Paracip 500/ }).click();
+		await sheet.getByLabel('Batch of Paracip 500').selectOption({ index: 1 });
+		const row = sheet.getByTestId('return-lines-row');
+		await row.getByLabel('Quantity returned').fill('10');
+		await row.getByLabel('Quantity returned').press('Tab');
+		await sheet.getByRole('button', { name: 'Return goods' }).click();
+		await expect(page.getByText('Return DN-0001 recorded, taking stock out')).toBeVisible();
+		await expect(page).toHaveURL(new RegExp(`/purchase/returns/${NOTE_ID}$`));
+		const status = page.getByTestId('debit-note-status');
+		await expect(status).toHaveText('Pending');
+		await expect(page.getByTestId('debit-note-progress')).toBeVisible();
+		await expect(page.getByTestId('debit-note-progress')).toHaveCount(0, { timeout: 15_000 });
+		await expect(status).toHaveText('Issued');
+	});
+
+	test('a stalled receipt offers Try again', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/goods-receipts/${GRN_ID}`,
+				status: 200,
+				body: pendingReceipt({ stalled: true })
+			},
+			{
+				method: 'POST',
+				path: `${P}/goods-receipts/${GRN_ID}/retry`,
+				status: 200,
+				body: pendingReceipt({ stalled: false })
+			}
+		]);
+		await page.goto(`/purchase/receipts/${GRN_ID}`);
+		await expect(page.getByTestId('receipt-progress')).toContainText(/Still working/);
+		await footer(page, 'goods-receipt-detail').getByRole('button', { name: 'Try again' }).click();
+		await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+		await expect(page.getByTestId('receipt-progress')).not.toContainText(/Still working/);
+		expect(
+			(await listMockCalls()).some(
+				(c) => c.method === 'POST' && c.path === `${P}/goods-receipts/${GRN_ID}/retry`
+			)
+		).toBe(true);
 	});
 
 	test('material goes to a job worker who is a manufacturer', async ({ page }) => {
@@ -926,8 +1094,8 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
 	});
 
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: Payables and Job work do not scroll the screen`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}, Payables and Job work: ${screen.promise}`, async ({ page }) => {
 			const rows = Array.from({ length: 30 }, (_, i) =>
 				fakePayable({
 					id: U(0x400 + i),
@@ -975,9 +1143,9 @@ test.describe('Purchase summaries: fit and the sheets under axe', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await page.goto('/purchase/payables');
-			await expectScreenFits(page, page.getByTestId('payables-overview'));
+			await screen.expectScreen(page, page.getByTestId('payables-overview'));
 			await page.goto('/purchase/job-work');
-			await expectScreenFits(page, page.getByTestId('job-work-overview'));
+			await screen.expectScreen(page, page.getByTestId('job-work-overview'));
 		});
 	}
 

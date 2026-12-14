@@ -134,8 +134,7 @@ describe('check-raw-elements: the allowlist holds only rebuild-pending areas (Ta
 		'src/lib/features/inventory/components/C.svelte',
 		'src/routes/(app)/leads/+page.svelte',
 		'src/routes/(app)/orders/x/+page.svelte',
-		'src/routes/(app)/inventory/+page.svelte',
-		'src/lib/components/data/BulkUploadDrawer.svelte'
+		'src/routes/(app)/inventory/+page.svelte'
 	];
 	it('accepts every pending area in each list', () => {
 		expect(checkAllowlistAreas({ rawElements: ok, drawer: ok })).toEqual([]);
@@ -319,8 +318,7 @@ describe('the rebuild-pending allowlist', () => {
 		for (const [p, note] of Object.entries(list.notes)) {
 			const rebuild =
 				/features\/(leads|orders|inventory)\//.test(p) ||
-				/routes\/\(app\)\/(leads|orders|inventory)\//.test(p) ||
-				p === 'src/lib/components/data/BulkUploadDrawer.svelte';
+				/routes\/\(app\)\/(leads|orders|inventory)\//.test(p);
 			expect(rebuild || stable.test(note), p).toBe(true);
 		}
 	});
@@ -347,7 +345,7 @@ describe('the rebuild-pending allowlist only shrinks', () => {
 	 * together cannot pass any more, because the number below is in the test. When a task migrates a file,
 	 * lower these two (entries, then occurrences); never raise them.
 	 */
-	const PINNED = { entries: 1, total: 1 };
+	const PINNED = { entries: 0, total: 0 };
 
 	it('the ceiling is exact: lower it when a task migrates a file (ratchet down)', () => {
 		const entries = names.reduce((a, n) => a + list[n].length, 0);

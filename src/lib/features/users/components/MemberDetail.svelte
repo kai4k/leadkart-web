@@ -34,6 +34,7 @@
 	import { focusOnClose } from '#lib/components/ui/overlay-focus.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
+	import { phoneLabel } from '#lib/utils/indian-formats.ts';
 	import { initials } from '#lib/utils/person-name.ts';
 	import {
 		activateMembersMutation,
@@ -46,6 +47,8 @@
 		userDetailQuery
 	} from '../queries';
 	import type { Activation } from '../activation.svelte.ts';
+	import type * as Surfaces from '../activation-surfaces';
+	import { useActivationLeaveGuard } from '../activation-guard.svelte.ts';
 	import { handoverMoving, handoverNameIds, nameLookup } from '../view-models-handover';
 	import HandoverTray from './HandoverTray.svelte';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
@@ -67,9 +70,7 @@
 	import TransferReportsDialog from './TransferReportsDialog.svelte';
 
 	const loadSwitchOffDialog = () => import('./SwitchOffDialog.svelte');
-	// the activation and its one-time result come in one lazy chunk, fetched on the first Activate
-	const loadActivationResultDialog = () =>
-		import('../activation-surfaces').then((m) => ({ default: m.ActivationResultDialog }));
+	const loadMobileDialog = () => import('./MemberMobileDialog.svelte');
 
 	type Props = {
 		id: string;
@@ -99,14 +100,22 @@
 	// a switched-off member is brought back as an activation of one (ADR 0079): the result shows the password once
 	const activateMutation = activateMembersMutation();
 	let activation = $state.raw<Activation | null>(null);
+	// leaving mid-run, or with the password on screen not yet saved, asks first (review I2)
+	useActivationLeaveGuard(() => activation);
 	// the chunk's promise is kept before anything is awaited, so a second click while it loads waits on the same one
 	// activation (whose run refuses a second start) instead of making its own (review I-2)
 	let pending = $state.raw<Promise<Activation> | null>(null);
+	// the activation and its one-time result come in one lazy chunk, fetched on the first Activate: the result dialog is
+	// drawn from the very chunk that made the activation, so it cannot fail to arrive once the password exists
+	let surfaces = $state.raw<typeof Surfaces | null>(null);
 	// the pane's heading: where focus goes when the result closes (the member is active by then, Activate is gone)
 	let paneHeading = $state<HTMLElement | null>(null);
 	async function activate() {
 		pending ??= import('../activation-surfaces').then(
-			(m) => m.createActivation(activateMutation),
+			(m) => {
+				surfaces = m;
+				return m.createActivation(activateMutation);
+			},
 			(err: unknown) => {
 				// a chunk that failed to load is asked for again on the next click, never left busy
 				pending = null;
@@ -167,6 +176,10 @@
 	let managerOpen = $state(false);
 	let overridesOpen = $state(false);
 	let transferring = $state(false);
+	let editingMobile = $state(false);
+
+	// lane OW: a current member's mobile is set by the Administrator tier (the number customers are assigned by)
+	const canSetMobile = $derived(user?.status !== 'left' && may.setMobileIn(scope));
 
 	// the manager on record, named for the manager picker and the transfer's default (the pickers search the
 	// directory; nobody reads the whole company)
@@ -180,6 +193,16 @@
 	function facts(member: NonNullable<typeof user>): DescriptionItem[] {
 		return [
 			{ label: 'Email', value: member.email, span: 2 },
+			// Go answers the mobile to a caller who may update users: anyone else reads no line rather than a false "none"
+			...(member.mobile || canSetMobile
+				? [
+						{
+							label: 'Mobile',
+							value: phoneLabel(member.mobile),
+							render: canSetMobile ? mobile : undefined
+						}
+					]
+				: []),
 			{ label: 'Designation', value: member.designation },
 			{ label: 'Department', value: member.department },
 			{ label: 'Joined', value: member.joined_at ? formatDate(member.joined_at) : null },
@@ -244,6 +267,17 @@
 		'move-reports': { icon: Users, run: () => (transferring = true) }
 	};
 </script>
+
+<!-- the Mobile line with its change, for a caller who may set it (a snippet the facts list renders) -->
+{#snippet mobile()}
+	<span class="flex items-center gap-2">
+		<span data-testid="member-mobile">{phoneLabel(user?.mobile) || '—'}</span>
+		<Button variant="ghost" size="sm" onclick={() => (editingMobile = true)}>
+			<Icon icon={Edit} size="xs" />
+			{user?.mobile ? 'Change mobile' : 'Add mobile'}
+		</Button>
+	</span>
+{/snippet}
 
 <QueryState
 	query={detail}
@@ -448,6 +482,7 @@
 		<LazyComponent
 			load={loadResetPasswordDialog}
 			when={reactivating}
+			onerror={() => (reactivating = false)}
 			props={{
 				open: reactivating,
 				onOpenChange: (o: boolean) => (reactivating = o),
@@ -457,24 +492,31 @@
 				mutation: reactivate
 			}}
 		/>
-		{#if activation}
-			<LazyComponent
-				load={loadActivationResultDialog}
-				when={activation.done}
-				props={{
-					activation,
-					nameOf: () => displayName(member),
-					onCloseAutoFocus: focusOnClose(() => [paneHeading])
-				}}
+		{#if activation && surfaces}
+			<surfaces.ActivationResultDialog
+				{activation}
+				nameOf={() => displayName(member)}
+				onCloseAutoFocus={focusOnClose(() => [paneHeading])}
 			/>
 		{/if}
 		<LazyComponent
 			load={loadSwitchOffDialog}
 			when={switchingOff}
+			onerror={() => (switchingOff = false)}
 			props={{
 				open: switchingOff,
 				onOpenChange: (o: boolean) => (switchingOff = o),
 				user: member
+			}}
+		/>
+		<LazyComponent
+			load={loadMobileDialog}
+			when={editingMobile}
+			onerror={() => (editingMobile = false)}
+			props={{
+				open: editingMobile,
+				onOpenChange: (o: boolean) => (editingMobile = o),
+				member
 			}}
 		/>
 		<MarkAsLeftDialog

@@ -4,7 +4,7 @@
  * is sent; the sheets, their fields and the shared pieces they use (line editor, typeahead, payment fields) are real.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ConflictError, ValidationError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
 
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
 	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
@@ -112,6 +112,8 @@ import {
 	PurchaseOrderLine,
 	PurchaseReceiptLine
 } from '#lib/api/generated/index.ts';
+import { supplierFormSchemaFor } from '#lib/features/purchase/schemas.ts';
+import { supplierFormInitial } from '#lib/features/purchase/view-models.ts';
 import { comboboxTrigger, searchCombobox } from '../../helpers/combobox.ts';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 import {
@@ -249,6 +251,36 @@ describe('supplier form', () => {
 			])
 		);
 		expect(sentTo('createSupplier')).toEqual([]);
+	});
+
+	// review I-2 (BFF 5ac): an imported supplier without a state saves other details with the state still open; the
+	// field says what the gap holds back, and a state once chosen is sent
+	it('a supplier an import left without a state saves its other details, the state left open', async () => {
+		const s = fakePurchaseSupplier({
+			state_code: '',
+			missing_fields: [{ field: 'state', blocks: ['purchasing'] }]
+		});
+		open(SupplierFormSheet, { supplier: s });
+		const described = fieldByLabel(document, 'State').getAttribute('aria-describedby') ?? '';
+		const said = described.split(' ').map((id) => document.getElementById(id)?.textContent ?? '');
+		expect(said.join(' ')).toContain('Until it has one');
+		fill(document, 'drug_licence', 'DL-20B-1234');
+		await submit('supplier-form', () => expect(sentTo('updateSupplier')).toHaveLength(1));
+		const [{ body }] = sentTo('updateSupplier') as [{ body: Record<string, unknown> }];
+		expect(body.drug_licence).toBe('DL-20B-1234');
+		expect(body).not.toHaveProperty('state_code');
+	});
+
+	it('the state is open only while the gap is: a new supplier and one with a state still need one', () => {
+		const blank = supplierFormInitial();
+		const named = { ...blank, name: 'Alpha Labs' };
+		const gap = fakePurchaseSupplier({ state_code: '' });
+		const held = fakePurchaseSupplier({ state_code: '29' });
+		expect(supplierFormSchemaFor(gap).safeParse(named).success).toBe(true);
+		expect(supplierFormSchemaFor(gap).safeParse({ ...named, state_code: '9' }).success).toBe(false);
+		expect(supplierFormSchemaFor(gap).safeParse({ ...named, state_code: '27' }).success).toBe(true);
+		expect(supplierFormSchemaFor(held).safeParse(named).success).toBe(false);
+		expect(supplierFormSchemaFor(undefined).safeParse(named).success).toBe(false);
 	});
 
 	it('a field Go refuses is shown on that field and the sheet stays', async () => {
@@ -927,6 +959,26 @@ describe('job-work challan form', () => {
 				'More material is being sent than you hold in stock.'
 			)
 		);
+	});
+});
+
+// lane LN (BFF 5ac): Go refuses a challan to a worker without a state (422 missing_field), naming the supplier
+describe('job-work challan refused for a missing field', () => {
+	it('names the worker and what to fill', () => {
+		world.errors.sendChallan = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'missing_field',
+			missing: {
+				kind: 'supplier',
+				record_id: SUP,
+				record_name: 'Alpha Labs',
+				field: 'state',
+				action: 'purchasing'
+			}
+		});
+		open(ChallanFormSheet);
+		const note = document.querySelector('[data-testid="missing-field"]');
+		expect(note?.textContent).toContain('Alpha Labs');
+		expect(note?.textContent).toContain('state');
 	});
 });
 

@@ -12,8 +12,9 @@
 	 * (`rounded-full`) on every variant but `link` (plan G7, Q1). See ui/CUSTOMIZATIONS.md.
 	 */
 	// the clay body: the shadow is the token, not a re-drawn one (a `material-*` utility would also set a fill that fights the variant's)
+	// `lift-bridge` (utilities.css): the lifted button keeps the strip it rose from, so a pointer resting there does not shake it; `relative`: the bridge hangs off the button whether or not the lift is applied (a consumer's own position wins the merge)
 	const lift =
-		'rounded-full motion-safe:hover:-translate-y-(--lift) motion-safe:active:translate-y-0 motion-safe:active:scale-(--press-scale)';
+		'lift-bridge relative rounded-full motion-safe:hover:-translate-y-(--lift) motion-safe:active:translate-y-0 motion-safe:active:scale-(--press-scale)';
 	const clay = `${lift} border-(--solid-edge) shadow-(--shadow-clay-sm)`;
 	export const buttonVariants = cva(
 		[
@@ -102,7 +103,7 @@
 		{onclick}
 		{...restProps as HTMLAnchorAttributes}
 	>
-		{#if loading}<Spinner size={size === 'lg' ? 18 : 16} aria-hidden="true" />{/if}
+		{#if loading}<Spinner size={size === 'lg' ? 'lg' : 'md'} aria-hidden="true" />{/if}
 		{@render children?.()}
 	</a>
 {:else}
@@ -117,7 +118,7 @@
 		onclick={inertWhileLoading ? undefined : onclick}
 		{...restProps as HTMLButtonAttributes}
 	>
-		{#if loading}<Spinner size={size === 'lg' ? 18 : 16} aria-hidden="true" />{/if}
+		{#if loading}<Spinner size={size === 'lg' ? 'lg' : 'md'} aria-hidden="true" />{/if}
 		{@render children?.()}
 	</button>
 {/if}

@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const HomeChequeTotal = /*#__PURE__*/ z
-	.object({ count: z.number().int(), paise: z.number().int() })
+	.object({ count: /*#__PURE__*/ z.number().int(), paise: /*#__PURE__*/ z.number().int() })
 	.passthrough();

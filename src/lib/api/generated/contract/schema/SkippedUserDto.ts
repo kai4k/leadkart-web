@@ -8,7 +8,16 @@ import { z } from 'zod';
 
 export const SkippedUserDto = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		code: z.enum(['not_inactive', 'left', 'not_found', 'insufficient_rank', 'forbidden', 'changed'])
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		name: /*#__PURE__*/ z.string().optional(),
+		email: /*#__PURE__*/ z.string().email().optional(),
+		code: /*#__PURE__*/ z.enum([
+			'not_inactive',
+			'left',
+			'not_found',
+			'insufficient_rank',
+			'forbidden',
+			'changed'
+		])
 	})
 	.passthrough();

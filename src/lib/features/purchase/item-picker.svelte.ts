@@ -55,8 +55,9 @@ export function createItemPicker(getKind: () => 'product' | 'material') {
 					kind: 'product',
 					id: p.id,
 					label: p.name,
-					gstRateBps: p.gst_rate_bps,
-					hsn: p.hsn_code
+					// an imported medicine may miss them (Go 5q); Go then refuses what needs them, naming the gap
+					gstRateBps: p.gst_rate_bps ?? undefined,
+					hsn: p.hsn_code ?? undefined
 				}
 			);
 		},

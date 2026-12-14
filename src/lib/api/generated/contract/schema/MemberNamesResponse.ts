@@ -8,12 +8,12 @@ import { z } from 'zod';
 
 export const MemberNamesResponse = /*#__PURE__*/ z
 	.object({
-		names: z.array(
-			z
+		names: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					display_name: z.string(),
-					status: z.enum(['active', 'inactive', 'left'])
+					id: /*#__PURE__*/ z.string().uuid(),
+					display_name: /*#__PURE__*/ z.string(),
+					status: /*#__PURE__*/ z.enum(['active', 'inactive', 'left'])
 				})
 				.passthrough()
 		)

@@ -5,6 +5,7 @@
 	 * be filled in full is closed short, with a reason; one nothing has arrived against can be cancelled, with a reason.
 	 * There is no approval step: whoever may manage orders places them.
 	 */
+	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
@@ -39,6 +40,12 @@
 	const shortClose = shortCloseOrderMutation();
 	const edit = createDialogState();
 	const receive = createDialogState();
+
+	/** The receipt just booked opens, so Stock's answer (received, or refused and why) is watched where the person is. */
+	function openReceipt(receiptId: string) {
+		// not-a-guard: opens the record that was just made
+		void goto(resolve('/(app)/purchase/receipts/[[id=uuid]]', { id: receiptId }));
+	}
 	const cancelling = createDialogState();
 	const closing = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseOrdersManage));
@@ -142,12 +149,19 @@
 		<LazyComponent
 			load={() => import('./OrderFormSheet.svelte')}
 			when={edit.open}
+			onerror={() => (edit.open = false)}
 			props={{ open: edit.open, onOpenChange: edit.onOpenChange, order: o }}
 		/>
 		<LazyComponent
 			load={() => import('./ReceiptFormSheet.svelte')}
 			when={receive.open}
-			props={{ open: receive.open, onOpenChange: receive.onOpenChange, order: o }}
+			onerror={() => (receive.open = false)}
+			props={{
+				open: receive.open,
+				onOpenChange: receive.onOpenChange,
+				order: o,
+				onCreated: openReceipt
+			}}
 		/>
 	{/snippet}
 </QueryState>

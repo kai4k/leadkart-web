@@ -46,7 +46,9 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 			// not the published e2e secret: config refuses that one in production
 			SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
 			ORIGIN: 'https://app.example.com',
-			PUBLIC_SITE_URL: 'https://app.example.com'
+			PUBLIC_SITE_URL: 'https://app.example.com',
+			// production refuses to start without it (src/lib/server/config.ts)
+			BODY_SIZE_LIMIT: '1M'
 		}));
 		await waitUntilUp(run);
 
@@ -68,7 +70,9 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 			NODE_ENV: '',
 			SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
 			ORIGIN: 'https://app.example.com',
-			PUBLIC_SITE_URL: 'https://app.example.com'
+			PUBLIC_SITE_URL: 'https://app.example.com',
+			// production refuses to start without it (src/lib/server/config.ts)
+			BODY_SIZE_LIMIT: '1M'
 		}));
 		await waitUntilUp(run);
 		expect((await fetch(`http://localhost:${run.port}/styleguide`)).status).toBe(404);

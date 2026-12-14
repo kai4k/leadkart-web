@@ -13,6 +13,7 @@
 	import { Users } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import type { MemberHandover } from '../types';
+	import { MEMBER_PANE } from '../view-models-team';
 	import MemberDetail from './MemberDetail.svelte';
 	import OrgTreeNode from './OrgTreeNode.svelte';
 
@@ -23,7 +24,7 @@
 	}: { handover?: Snippet<[MemberHandover]>; holdings?: Snippet<[MemberHandover]> } = $props();
 
 	// the picked member: a history entry (Back closes it), the id never in the URL
-	const selection = createPaneSelection('member');
+	const selection = createPaneSelection(MEMBER_PANE);
 
 	const crumbs = $derived([
 		{ label: $_('pages.crumbs.settings') },

@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const ChequeReturnDto = /*#__PURE__*/ z
 	.object({
-		presentation: z.number().int().gte(1),
-		reason: z.enum([
+		presentation: /*#__PURE__*/ z.number().int().gte(1),
+		reason: /*#__PURE__*/ z.enum([
 			'insufficient_funds',
 			'exceeds_arrangement',
 			'payment_stopped',
@@ -17,14 +17,14 @@ export const ChequeReturnDto = /*#__PURE__*/ z
 			'signature_mismatch',
 			'technical'
 		]),
-		s138_eligible: z.boolean(),
-		memo_received_on: z.string(),
-		bank_charge_paise: z.number().int(),
-		customer_charge_paise: z.number().int(),
-		charged_order_id: z.union([z.string(), z.null()]),
-		notice_sent_on: z.union([z.string(), z.null()]),
-		notice_served_on: z.union([z.string(), z.null()]),
-		settled_on: z.union([z.string(), z.null()]),
-		complaint_filed_on: z.union([z.string(), z.null()])
+		s138_eligible: /*#__PURE__*/ z.boolean(),
+		memo_received_on: /*#__PURE__*/ z.string(),
+		bank_charge_paise: /*#__PURE__*/ z.number().int(),
+		customer_charge_paise: /*#__PURE__*/ z.number().int(),
+		charged_order_id: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		notice_sent_on: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		notice_served_on: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		settled_on: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
+		complaint_filed_on: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()])
 	})
 	.passthrough();

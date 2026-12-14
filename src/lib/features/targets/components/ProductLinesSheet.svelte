@@ -8,12 +8,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { z } from 'zod';
-	import {
-		Combobox,
-		FormSheet,
-		LineItemsEditor,
-		type LineColumn
-	} from '#lib/components/form/index.ts';
+	import { Combobox, FormSheet, type LineColumn } from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { createProductPicker } from '#lib/features/inventory/index.ts';
 	import type { LineEdit } from '../view-models';

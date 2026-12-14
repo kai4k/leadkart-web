@@ -156,6 +156,26 @@ describe('the name search (free text stays out of the URL)', () => {
 	});
 });
 
+describe('the book handover dialog', () => {
+	const BOOK = '00000000-0000-4000-8000-0000000000b1';
+
+	it('is asked for once the page is idle on a book, and not on a plain list', () => {
+		const idle = vi.fn();
+		vi.stubGlobal('requestIdleCallback', idle);
+		vi.stubGlobal('cancelIdleCallback', vi.fn());
+		render('all');
+		expect(idle).not.toHaveBeenCalled();
+		unmount(component!);
+		nav.page.url = new URL(`http://localhost/leads/all?handover=${BOOK}`);
+		render('all');
+		expect(idle).toHaveBeenCalledTimes(1);
+		// unmount while the stubs hold: the pending idle preload is cancelled on teardown
+		unmount(component!);
+		component = undefined;
+		vi.unstubAllGlobals();
+	});
+});
+
 describe('a view the person may not read', () => {
 	it('sends no list request (RW2-M23)', () => {
 		render('unassigned');

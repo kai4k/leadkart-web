@@ -197,6 +197,8 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/approvals/[id=uuid]',
 				'/payments',
 				'/payments/[view=paymentview]/[[id=uuid]]',
+				// what a customer owed before LeadKart, opened from the Due list (workbook importer)
+				'/payments/due/opening/[id=uuid]',
 				'/reports/targets',
 				'/reports/targets/[view=targetview]',
 				...ACCOUNT
@@ -246,11 +248,15 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
 				// Go's C5-2: platform.tenants.view carries company_settings.read (read, never write), so the business
-				// rules and the bank accounts open too
+				// rules, the bank accounts and the GST rates open too
 				'/settings/tenant/rules',
 				'/settings/tenant/bank-accounts',
+				'/settings/tenant/gst-rates',
 				'/settings/tenant/security',
 				'/settings/tenant/statutory',
+				// Go (workbook importer Task 12): platform.tenants.view carries home.data_completeness.view, so "Complete
+				// your data" opens for the operator's own company too (the staff Home draws no card for it)
+				'/home/complete-your-data',
 				'/operator/tenants',
 				'/approvals',
 				'/approvals/[box=requestbox]/[kind=approvalkind]/[[id=uuid]]',

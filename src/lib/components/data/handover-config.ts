@@ -3,7 +3,7 @@
  * how the answer reads. A feature supplies one of these; `HandoverDialog` is the only dialog. Components stay
  * feature-agnostic: the mutation and the picker arrive as factories, called while the dialog initialises.
  */
-import type { ComboboxOption } from '#lib/components/form/index.ts';
+import type { ComboboxOption } from '#lib/components/form/Combobox.svelte';
 import type { TransferSummary } from '#lib/utils/transfer-summary.ts';
 
 /**

@@ -10,8 +10,9 @@ import {
 	type Locator,
 	type Page
 } from '@playwright/test';
+import { asRecord, type Api } from './api.ts';
 import { COMPANY } from './company.ts';
-import { ownClient, signIn, sessionState, test } from './helpers.ts';
+import { ownClient, sharedPrefix, signIn, sessionState, test } from './helpers.ts';
 import { inOwnContext } from './session.ts';
 
 export { COMPANY };
@@ -68,14 +69,8 @@ export function signedOut(browser: Browser, baseURL: string): Promise<BrowserCon
  * X-Tenant-Scope-Reason, and lands on the scope's profile.
  */
 export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
-	await page.goto('/operator/tenants');
-	await hydrated(page);
 	// the company is picked in the list (page state), then "Open company" is the one entry
-	await page
-		.getByTestId('companies-list')
-		.getByRole('button')
-		.filter({ has: page.locator('[data-part="title"]').filter({ hasText: exactText(name) }) })
-		.click();
+	await pickCompany(page, name);
 	await page.getByRole('button', { name: 'Open company' }).click();
 	const reason = page.getByRole('dialog', { name: /^Enter / });
 	await reason.getByLabel(/^Reason/).selectOption({ label: 'Customer support request' });
@@ -83,6 +78,49 @@ export async function enterCompany(page: Page, name = COMPANY): Promise<void> {
 	await reason.getByRole('button', { name: 'Enter company' }).click();
 	await page.waitForURL(/\/operator\/scope\/profile$/);
 	await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
+}
+
+/** Companies, with `name` open beside the list (page state: no id in the address bar). */
+async function pickCompany(page: Page, name: string): Promise<void> {
+	await page.goto('/operator/tenants');
+	await hydrated(page);
+	await page
+		.getByTestId('companies-list')
+		.getByRole('button')
+		.filter({ has: page.locator('[data-part="title"]').filter({ hasText: exactText(name) }) })
+		.click();
+}
+
+/**
+ * Companies, pick `name`, Impersonate with a reason for 15 minutes: the BFF holds the session's
+ * scoped token and the operator lands on the company's Home, under the impersonation banner. Resolves with the create
+ * answer the page read (what the browser saw of it).
+ */
+export async function impersonate(page: Page, name = COMPANY): Promise<Record<string, unknown>> {
+	await pickCompany(page, name);
+	await page.getByRole('button', { name: 'Impersonate', exact: true }).click();
+	await page.getByRole('textbox', { name: /reason/i }).fill('live suite: impersonation check');
+	await page.getByLabel(/duration/i).fill('15');
+	const [created] = await Promise.all([
+		page.waitForResponse(
+			(r) =>
+				r.request().method() === 'POST' &&
+				new URL(r.url()).pathname === '/api/v1/platform/impersonation/sessions'
+		),
+		page.getByRole('button', { name: /start impersonation/i }).click()
+	]);
+	await page.waitForURL(/\/home$/);
+	await expect(page.getByRole('region', { name: 'Impersonation session' })).toBeVisible();
+	return asRecord(await created.json());
+}
+
+/** End the held session from its banner: back on Companies, as the operator. */
+export async function endImpersonation(page: Page): Promise<void> {
+	await page
+		.getByRole('region', { name: 'Impersonation session' })
+		.getByRole('button', { name: 'End impersonation' })
+		.click();
+	await page.waitForURL(/\/operator\/tenants$/);
 }
 
 export async function exitCompany(page: Page): Promise<void> {
@@ -144,7 +182,10 @@ export async function setRolePermissions(page: Page, permissions: string[]): Pro
 	await expect(page.getByText('Saved.')).toBeVisible();
 }
 
-/** Inside a company: Members, Add member, fill the form. Resolves when the new member's row is listed. */
+/**
+ * Inside a company: Members, Add member, fill the form. Resolves when the sheet says the member was added. The typed
+ * password is this company's login, whoever the person is elsewhere (a login is (company, email), ADR 0079 amendment).
+ */
 export async function addMember(
 	page: Page,
 	m: { email: string; first: string; last: string; password: string }
@@ -163,18 +204,42 @@ export async function addMember(
 	await expect(sheet).toBeHidden();
 }
 
+type MemberChip = 'active' | 'inactive' | 'left';
+
 /**
- * Open the person in the company's Members list: their row (listed by email, the line a member without a designation
- * shows) is clicked and the member opens beside the list as page state, not at a URL of their own.
+ * The company's Members list on the `status` chip, searched for `search` (an email, or the start the run's emails
+ * share). Resolves with the rows that carry it once the list has answered: the rows, or "No member matches".
  */
-export async function openMember(page: Page, email: string): Promise<Locator> {
-	await page.goto('/operator/scope/members');
+async function searchMembers(page: Page, search: string, status: MemberChip): Promise<Locator> {
+	await page.goto(
+		status === 'active' ? '/operator/scope/members' : `/operator/scope/members?status=${status}`
+	);
 	await hydrated(page);
-	const row = page.getByTestId('team-list').getByRole('button').filter({ hasText: email });
+	await page.getByRole('searchbox', { name: 'Search team members' }).fill(search);
+	const list = page.getByTestId('team-list');
+	const rows = list.getByRole('button').filter({ hasText: search });
+	await expect(
+		rows.first().or(list.getByRole('heading', { name: 'No member matches' }))
+	).toBeVisible();
+	return rows;
+}
+
+/**
+ * Open the person in the company's Members list: found by their email in the search box (the shared company lists
+ * more members than one page holds), their row clicked, and the member opens beside the list as page state, not at a
+ * URL of their own. `status` is the chip the list opens on (Active is the default, Inactive and Left are chips).
+ */
+export async function openMember(
+	page: Page,
+	email: string,
+	status: MemberChip = 'active'
+): Promise<Locator> {
+	const row = await searchMembers(page, email, status);
 	await expect(row).toBeVisible();
 	await row.click();
 	const detail = page.getByTestId('member-detail');
 	await expect(detail).toBeVisible();
+	await expect(detail).toContainText(email);
 	return detail;
 }
 
@@ -216,13 +281,184 @@ export async function deactivateRole(page: Page, name: string): Promise<void> {
  * Inside a company: switch the suite's member off (never deleted; ADR 0079), from the footer of their pane. Nothing is
  * handed over: they only cannot sign in. The reason is required and audited; the dialog closes only once Go answered.
  */
-export async function switchOffMember(page: Page, email: string): Promise<void> {
+export async function switchOffMember(
+	page: Page,
+	email: string,
+	reason = 'live suite cleanup'
+): Promise<void> {
 	const detail = await openMember(page, email);
 	await detail.getByRole('button', { name: 'Switch off', exact: true }).click();
 	const dialog = page.getByRole('alertdialog', { name: /^Switch off / });
-	await dialog.getByRole('textbox', { name: /^Reason/ }).fill('live suite cleanup');
+	await dialog.getByRole('textbox', { name: /^Reason/ }).fill(reason);
 	await dialog.getByRole('button', { name: 'Switch off', exact: true }).click();
 	await expect(dialog).toBeHidden();
+}
+
+/**
+ * Cleanup of a member that may not exist, or be switched off or left already (a test that did not get that far): switch
+ * them off when the Active chip lists them, and do nothing when it does not.
+ */
+export async function switchOffIfActive(page: Page, email: string): Promise<void> {
+	const row = await searchMembers(page, email, 'active');
+	if ((await row.count()) > 0) await switchOffMember(page, email);
+}
+
+/**
+ * Inside a company: mark an Active or Inactive member as left (ADR 0077, 0079), from the footer of their pane: the
+ * work goes where the dialog's defaults say (their team lead) and the reason is required and audited. Resolves once
+ * the dialog has closed, that is once Go answered.
+ */
+export async function markMemberLeft(
+	page: Page,
+	email: string,
+	reason: string,
+	status: 'active' | 'inactive' = 'active'
+): Promise<void> {
+	const detail = await openMember(page, email, status);
+	await detail.getByRole('button', { name: 'Mark as left', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: /^Mark .* as left$/ });
+	await dialog.getByRole('textbox', { name: /^Reason/ }).fill(reason);
+	await dialog.getByRole('button', { name: 'Mark as left', exact: true }).click();
+	await expect(dialog).toBeHidden();
+}
+
+/** The one-time password shown in `scope` (`temporary-password`: an activation's result row, the Reactivate dialog). */
+async function passwordOf(scope: Locator): Promise<string> {
+	const secret = scope.getByTestId('temporary-password');
+	await expect(secret).toBeVisible();
+	return (await secret.innerText()).trim();
+}
+
+/**
+ * Inside a company: Team, the Inactive chip, "Activate members", tick these members (found by email in the Team
+ * search the sheet inherits), "Activate selected", read each one's temporary password off the result (shown once),
+ * Done. The map is email to this company's temporary password: everyone gets one (a login is (company, email)).
+ */
+export async function activateInactive(page: Page, emails: string[]): Promise<Map<string, string>> {
+	// one search narrows the sheet's list to these members: their emails share the run's prefix
+	await searchMembers(page, sharedPrefix(emails), 'inactive');
+	await page.getByRole('button', { name: 'Activate members' }).click();
+	const sheet = page.getByRole('dialog', { name: 'Activate members' });
+	await expect(sheet).toBeVisible();
+	for (const email of emails) {
+		const row = sheet.getByRole('row').filter({ hasText: email });
+		await expect(row).toBeVisible();
+		await row.getByRole('checkbox').check();
+	}
+	await sheet.getByRole('button', { name: `Activate selected (${emails.length})` }).click();
+	const result = page.getByRole('dialog', {
+		name: new RegExp(`^${emails.length} members? activated$`)
+	});
+	await expect(result).toBeVisible();
+	const passwords = new Map<string, string>();
+	for (const email of emails) {
+		passwords.set(email, await passwordOf(result.getByRole('row').filter({ hasText: email })));
+	}
+	await result.getByRole('button', { name: 'Done' }).click();
+	await expect(result).toBeHidden();
+	return passwords;
+}
+
+/**
+ * Inside a company: bring a member who has left back (Reactivate, from their pane in the Left chip). Resolves with
+ * the one-time temporary password the dialog shows: this company's login (a login is (company, email)).
+ */
+export async function reactivateMember(page: Page, email: string): Promise<string> {
+	const detail = await openMember(page, email, 'left');
+	await detail.getByRole('button', { name: 'Reactivate', exact: true }).click();
+	const dialog = page.getByRole('dialog', { name: /^Reactivate / });
+	await dialog.getByRole('button', { name: 'Reactivate', exact: true }).click();
+	const password = await passwordOf(dialog);
+	await dialog.getByRole('button', { name: 'Done' }).click();
+	await expect(dialog).toBeHidden();
+	return password;
+}
+
+/**
+ * The tenant-context fingerprint the company's pages send with every call of their own (`x-lk-scope-context`), read
+ * off the Members list's own request (`listPage`: the company's, or a member's own Team page): the BFF refuses an API
+ * call without it. For a step that has no screen.
+ */
+export async function scopeFingerprint(
+	page: Page,
+	listPage = '/operator/scope/members',
+	apiPath = '/api/v1/users'
+): Promise<string> {
+	const [request] = await Promise.all([
+		page.waitForRequest(
+			(r) => new URL(r.url()).pathname === apiPath && !!r.headers()['x-lk-scope-context']
+		),
+		page.goto(listPage)
+	]);
+	return request.headers()['x-lk-scope-context']!;
+}
+
+/**
+ * The membership id of the one member whose email is `email` (any status), read as the company's pages read it. Exactly
+ * one hit, or the test stops here rather than send an undefined id on to a misleading 4xx (review T14 minor 4).
+ */
+export async function membershipIdOf(api: Api, email: string): Promise<string> {
+	const found = await api('GET', `/api/v1/users?status=all&q=${encodeURIComponent(email)}`);
+	expect(found.status).toBe(200);
+	const users = (asRecord(found.body).users as unknown[] | undefined) ?? [];
+	expect(users, `members found for ${email}`).toHaveLength(1);
+	return asRecord(users[0]).membership_id as string;
+}
+
+/** Pick the member whose email is `who.email` in a Combobox that searches the directory (opened, typed into, the hit clicked). */
+async function pickMember(
+	page: Page,
+	combobox: Locator,
+	who: { email: string; first: string; last: string }
+): Promise<void> {
+	await combobox.click();
+	// one input event, so one directory search: typed key by key the 38 searches of an email brush Go's rate limit
+	await page.getByRole('combobox', { name: /filter/i }).fill(who.email);
+	await page.getByRole('option', { name: new RegExp(`^${who.first} ${who.last}`) }).click();
+}
+
+/** Inside a company: open `email`'s pane, Assign manager (Change when they have one), pick `to` and save. Resolves when the sheet closed. */
+export async function assignManager(
+	page: Page,
+	email: string,
+	to: { email: string; first: string; last: string }
+): Promise<void> {
+	const pane = await openMember(page, email);
+	await pane.getByRole('button', { name: /^(Assign manager|Change)$/ }).click();
+	const sheet = page.getByRole('dialog', { name: /^Manager for / });
+	await pickMember(page, sheet.getByRole('combobox', { name: 'Reports to' }), to);
+	await sheet.getByRole('button', { name: 'Save' }).click();
+	await expect(sheet).toBeHidden();
+	await expect(pane.getByTestId('member-manager')).toContainText(`${to.first} ${to.last}`);
+}
+
+/** On the company picker (after a sign-in of a person in more than one company, or "Switch company"): open `name`. */
+export async function chooseCompany(page: Page, name: string): Promise<void> {
+	await page.waitForURL(/\/choose-company/);
+	await hydrated(page);
+	await page.getByRole('button', { name: exactText(name) }).click();
+	await page.waitForURL((url) => !url.pathname.startsWith('/choose-company'), { timeout: 20_000 });
+}
+
+/**
+ * A sign-in the form must refuse: resolves with the status the sign-in action answered, and the page still on
+ * /signin. For an Inactive or Left member, a wrong or ended password.
+ */
+export async function refusedSignIn(page: Page, email: string, password: string): Promise<number> {
+	await page.goto('/signin');
+	await hydrated(page);
+	await page.getByRole('textbox', { name: /email/i }).fill(email);
+	await page.getByRole('textbox', { name: /password/i }).fill(password);
+	const [response] = await Promise.all([
+		page.waitForResponse(
+			(r) => r.request().method() === 'POST' && new URL(r.url()).pathname === '/signin',
+			{ timeout: 20_000 }
+		),
+		page.getByRole('button', { name: /sign in/i }).click()
+	]);
+	expect(response.status()).toBeGreaterThanOrEqual(400);
+	await expect(page).toHaveURL(/\/signin/);
+	return response.status();
 }
 
 /**
@@ -237,6 +473,19 @@ export async function firstSignIn(
 	chosen: string
 ): Promise<void> {
 	await signIn(page, email, initial);
+	await changeInitialPassword(page, email, initial, chosen);
+}
+
+/**
+ * On the forced password change (a password an admin set): choose `chosen`, which ends the session ("Your password was
+ * changed"), then sign in with it. Resolves signed in again; a person in several companies is on the picker.
+ */
+export async function changeInitialPassword(
+	page: Page,
+	email: string,
+	initial: string,
+	chosen: string
+): Promise<void> {
 	await page.waitForURL(/\/must-change-password/);
 	await hydrated(page);
 	await page.getByLabel(/current password/i).fill(initial);

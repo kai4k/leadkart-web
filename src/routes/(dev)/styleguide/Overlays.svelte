@@ -10,6 +10,7 @@
 	import { z } from 'zod';
 	import { DatePicker, FormDialog, FormSheet, TextField } from '#lib/components/form/index.ts';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import OpeningBillGaps from '#lib/components/feedback/OpeningBillGaps.svelte';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 
 	let sheetOpen = $state(false);
@@ -134,6 +135,17 @@
 			notFound: 'The demo was deleted or moved.'
 		}}
 		onConfirm={async () => {}}
+	/>
+
+	{@render row(
+		'Opening bill gaps',
+		'OpeningBillGaps: what an import left out of an opening bill, and its fill: BillNumberDialog adds the number of a bill from the old books, once (a customer or a supplier).'
+	)}
+	<OpeningBillGaps
+		kind="opening_payable"
+		gaps={[{ field: 'bill_number', blocks: [] }]}
+		party="Alpha Pharma"
+		fill={{ send: async () => {}, reset: () => {} }}
 	/>
 
 	{@render row('Toasts', 'One of each type; the default one is the pane material.')}

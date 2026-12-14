@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import ActivityTimeline from '#lib/features/audit/components/ActivityTimeline.svelte';
 import type { ActivityDto, ActivityListResponse } from '#lib/features/audit/schemas.ts';
+import { activityOf } from '../../support/activity.ts';
 import { AuthError, NetworkError, NotFoundError } from '#lib/api/errors.ts';
 
 let target: HTMLElement;
@@ -13,18 +14,8 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-const event = (over: Partial<ActivityDto> = {}): ActivityDto => ({
-	id: 'e-1',
-	event_type: 'identity.user.role_assigned',
-	actor_id: 'p-1',
-	actor_name: null,
-	occurred_at: '2026-11-20T10:00:00Z',
-	succeeded: true,
-	failure_reason: null,
-	trace_id: null,
-	payload: {},
-	...over
-});
+const event = (over: Partial<ActivityDto> = {}): ActivityDto =>
+	activityOf({ id: 'e-1', event_type: 'identity.user.role_assigned', ...over });
 
 type Query = {
 	isPending: boolean;
@@ -163,6 +154,81 @@ describe('ActivityTimeline: the events', () => {
 		flushSync();
 		expect(target.querySelector('pre')!.textContent).toContain('"role": "admin"');
 		expect(button('Hide details')).toBeDefined();
+	});
+});
+
+describe('ActivityTimeline: request rows (ADR 0087)', () => {
+	const request = (over: Partial<ActivityDto> = {}) =>
+		event({
+			id: 'r-1',
+			event_type: 'api.write',
+			payload: { method: 'PATCH', route: 'PATCH /api/v1/imports/inbox/{rowId}', status: 200 },
+			...over
+		});
+
+	it('a request row reads in plain English beside an event row, with its own icon', () => {
+		render(loaded([request(), event()]));
+		expect(text()).toContain('Edited an import inbox row');
+		expect(text()).toContain('identity.user.role assigned');
+		expect(text()).not.toContain('api.write');
+		const icons = [...target.querySelectorAll('li svg')].map((s) => s.getAttribute('class'));
+		expect(new Set(icons).size).toBe(2);
+	});
+
+	const refused = (id: string, payload: Record<string, unknown>) =>
+		request({
+			id,
+			succeeded: false,
+			payload: { method: 'POST', route: 'POST /api/v1/crm/leads', ...payload }
+		});
+
+	it('a refused request wears the Failed badge and says why when the code is known', () => {
+		render(loaded([refused('r-1', { status: 409, code: 'duplicate_phone' })]));
+		expect(text().match(/Did not go through/g)).toHaveLength(1);
+		expect(text()).toContain('Another lead already has this mobile number.');
+		expect(text()).not.toContain('duplicate_phone');
+	});
+
+	it('an unknown code is never shown, and Go\u2019s text never is', () => {
+		render(loaded([refused('r-1', { status: 500, code: 'pq_table_leads' })]));
+		expect(text()).toContain('Did not go through');
+		expect(text()).not.toContain('pq_table_leads');
+	});
+
+	it('a refusal before routing says it was turned away, and a summary row counts the rest', () => {
+		render(loaded([refused('r-1', { stage: 'before_routing', suppressed: 7 })]));
+		expect(text()).toContain('Turned away before it was processed.');
+		expect(text()).toContain('7 more like it were refused in the same minute.');
+	});
+
+	it('a request row offers no raw payload (ids and tier flags stay out of the page)', () => {
+		render(
+			loaded([
+				request({ payload: { method: 'POST', route: 'POST /api/v1/crm/leads', is_platform: true } })
+			])
+		);
+		expect(button('Show details')).toBeUndefined();
+		expect(text()).not.toContain('is_platform');
+	});
+
+	it('a route Go no longer serves reads as its method\u2019s generic line, never the raw route', () => {
+		render(
+			loaded([
+				request({ payload: { method: 'PATCH', route: 'PATCH /api/v1/gone/{id}', status: 200 } })
+			])
+		);
+		expect(text()).toContain('Updated a record');
+		expect(text()).not.toContain('/gone');
+	});
+
+	it('one refusal like it is singular', () => {
+		render(loaded([refused('r-1', { stage: 'before_routing', suppressed: 1 })]));
+		expect(text()).toContain('1 more like it was refused in the same minute.');
+	});
+
+	it('a support row with no name says LeadKart support', () => {
+		render(loaded([request({ by_support: true })]));
+		expect(text()).toContain('LeadKart support');
 	});
 });
 

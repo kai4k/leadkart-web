@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const SetSalesTargetLine = /*#__PURE__*/ z
-	.object({ product_id: z.string().uuid(), quantity: z.number().int().gte(1) })
+	.object({
+		product_id: /*#__PURE__*/ z.string().uuid(),
+		quantity: /*#__PURE__*/ z.number().int().gte(1)
+	})
 	.passthrough();

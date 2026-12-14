@@ -10,7 +10,6 @@ import {
 	leadViews,
 	locationLabel,
 	offersOwnerFilter,
-	phoneLabel,
 	REMINDER_TIMES,
 	reminderDueAt,
 	reminderRow,
@@ -94,11 +93,6 @@ describe('display helpers', () => {
 		expect(leadStateText(lead({ state_code: undefined, state: undefined }))).toBe(STATE_NOT_SET);
 		expect(STATE_NOT_SET).toBe('State not set');
 	});
-
-	it('writes an Indian mobile in groups, and leaves anything else as given', () => {
-		expect(phoneLabel('+919876543210')).toBe('+91 98765 43210');
-		expect(phoneLabel('+14155550123')).toBe('+14155550123');
-	});
 });
 
 describe('a list row', () => {
@@ -166,6 +160,17 @@ describe('the list query', () => {
 		// Go answers unassigned=true&handover= with 400 invalid_filter; a hand-edited link is read as absent
 		expect(leadListParams('unassigned', { handover: id }, me)).toEqual({ unassigned: true });
 		expect(leadListParams('all', { handover: 'not-an-id' }, me)).toEqual({});
+	});
+
+	it('the customers an import left without a field (`?missing=`, "Complete your data"); an unknown gap is dropped', () => {
+		expect(leadListParams('all', { missing: 'phone' }, me)).toEqual({ missing: 'phone' });
+		// lane OW: an imported customer nobody owns yet
+		expect(leadListParams('all', { missing: 'owner' }, me)).toEqual({ missing: 'owner' });
+		expect(leadListParams('all', { missing: 'gstin' }, me)).toEqual({});
+	});
+
+	it('an imported lead is a source of its own', () => {
+		expect(leadListParams('all', { source: 'imported' }, me)).toEqual({ source: 'imported' });
 	});
 
 	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {

@@ -9,8 +9,8 @@ import { ReportingChangeDto } from './ReportingChangeDto';
 
 export const ListReportingHistoryResponse = /*#__PURE__*/ z
 	.object({
-		changes: z.array(ReportingChangeDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		changes: /*#__PURE__*/ z.array(ReportingChangeDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

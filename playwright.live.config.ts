@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { FLOOR_VIEWPORT } from './tests/e2e/helpers/screen-sizes.ts';
 
 /**
  * Live suite: the real SvelteKit build against a REAL, RUNNING leadkart-go. No mock, no route interception.
@@ -62,9 +63,16 @@ export default defineConfig({
 	// trace's screencast, and the next file then died in `browser.newContext`. Measured on the live hook pattern
 	// against the built app and mock Go: shell 2 of 28 runs crashed (4 of 7 with the screencast), full Chromium 0 of 56
 	// (28 of them with the screencast). `npx playwright install chromium` installs both.
-	projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'], channel: 'chromium' } }],
+	// At the screen-fit floor (1280 x 768, owner rule 2026-12-10) like the e2e suite, not the device's 1280 x 720 (the
+	// short, scrolling view): the live suite proves the layout the e2e suite proves.
+	projects: [
+		{
+			name: 'chromium',
+			use: { ...devices['Desktop Chrome'], channel: 'chromium', viewport: FLOOR_VIEWPORT }
+		}
+	],
 	webServer: {
-		command: 'node build/index.js',
+		command: 'node server.ts',
 		port: PORT,
 		// never reuse: a server left on this port may be an old build, or point at another Go or another secret
 		reuseExistingServer: false,
@@ -75,6 +83,7 @@ export default defineConfig({
 			GO_API_URL: process.env.LIVE_GO_API_URL ?? 'http://localhost:8080',
 			NODE_ENV: 'test',
 			SCOPE_COOKIE_SECRET: 'live-only-scope-cookie-secret-0123456789abcdef',
+			BODY_SIZE_LIMIT: '1M',
 			ORIGIN: BASE_URL,
 			PUBLIC_SITE_URL: BASE_URL,
 			PORT: String(PORT),

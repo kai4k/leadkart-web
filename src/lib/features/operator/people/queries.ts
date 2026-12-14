@@ -3,6 +3,7 @@
  */
 import { createQuery } from '@tanstack/svelte-query';
 import * as api from './api';
+import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -37,11 +38,13 @@ const peopleKeys = {
  */
 export function personsList(getQuery: () => string): InfiniteList<SearchPersonHit> {
 	return createInfiniteList<SearchPersonHit>({
-		queryKey: () => peopleKeys.search(getQuery()),
-		queryFn: async ({ signal }) => {
-			const found = await api.searchPersons(getQuery(), signal);
-			return { items: found.persons, has_more: false, partial: found.has_partial };
-		},
+		read: () => ({
+			queryKey: peopleKeys.search(getQuery()),
+			queryFn: async ({ signal }) => {
+				const found = await api.searchPersons(getQuery(), signal);
+				return { items: found.persons, has_more: false, partial: found.has_partial };
+			}
+		}),
 		// the one search rule (2 to 100 characters, as Go counts them)
 		enabled: () => searchReady(getQuery())
 	});
@@ -96,8 +99,9 @@ export function liftGlobalSuspensionMutation() {
  * hits show the address). The shared actions make the mutations from it.
  */
 export const personRecovery: RecoveryTarget<PersonDto> = {
+	reach: 'person',
 	change: (id, email) => api.changePersonEmail(id, email),
-	reset: (id) => api.resetPersonPassword(id),
+	reset: (id, membershipIds) => api.resetPersonPassword(id, membershipIds),
 	detail: peopleKeys.detail,
 	lists: () => [peopleKeys.searches()]
 };
@@ -113,12 +117,20 @@ export function staffEmailChangeList(
 	getApprover: () => EmailChangeApprover | undefined = () => undefined
 ): InfiniteList<EmailChangeRequest> {
 	return createInfiniteList<EmailChangeRequest>({
-		queryKey: () => peopleKeys.emailChanges(getApprover()),
-		queryFn: ({ cursor, signal }) =>
-			api.listStaffEmailChangeRequests({ cursor, approver: getApprover() }, signal),
+		read: () => staffEmailChangesRead(getApprover()),
 		enabled
 	});
 }
+
+/** One approver filter's queue read: its key and its page read (the list, and the first screen a load reads). */
+export const staffEmailChangesRead = (
+	approver: EmailChangeApprover | undefined,
+	via?: LoadTransport
+) => ({
+	queryKey: peopleKeys.emailChanges(approver),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listStaffEmailChangeRequests({ cursor, approver }, signal, via)
+});
 
 /**
  * One request by id, for a link to one the queue has not loaded (the queue is oldest first, a new request is on its

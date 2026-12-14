@@ -437,7 +437,6 @@ test.describe('Team: an admin recovers a member’s account', () => {
 		for (const [status, code, said] of [
 			[403, 'admin_tier_required', 'Only the Company Owner and Administrators'],
 			[403, 'staff_authority_required', 'Only LeadKart staff can do this for this person'],
-			[403, 'not_allowed_cross_company', 'also works with another company'],
 			[409, 'person_memberships_changing', 'Try again in a moment'],
 			[409, 'member_roles_inconsistent', 'Try again in a moment']
 		] as const) {
@@ -571,10 +570,7 @@ test.describe('Team: an admin brings a leaver back', () => {
 				method: 'POST',
 				path: REACTIVATE,
 				status: 201,
-				body: fake(ReactivateUserResponse, {
-					temporary_password: 'Calm-Otter-Quartz-7305',
-					person_existed: false
-				}),
+				body: fake(ReactivateUserResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
 				headers: { 'cache-control': 'no-store' }
 			},
 			// from now on Go reads the member as active
@@ -678,7 +674,7 @@ test.describe('People (LeadKart staff)', () => {
 		is_globally_suspended: false
 	});
 
-	async function openPerson(page: Page) {
+	async function openPerson(page: Page, memberships: unknown[] = []) {
 		await signInAsTier(page, {
 			tier: 'platform-super',
 			permissions: ['platform.users.view', 'platform.users.manage']
@@ -706,7 +702,7 @@ test.describe('People (LeadKart staff)', () => {
 				method: 'GET',
 				path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
 				status: 200,
-				body: { memberships: [] }
+				body: { memberships }
 			}
 		]);
 		await open(page, '/operator/persons');
@@ -716,7 +712,8 @@ test.describe('People (LeadKart staff)', () => {
 	}
 
 	test('Reset password uses the platform route and shows the password once', async ({ page }) => {
-		await openPerson(page);
+		// the reset is held while the person has no current company (T15 fix round 1): one is listed
+		await openPerson(page, [fakeUserDto({ person_id: PERSON.id, status: 'active' })]);
 		await registerMocks([
 			{
 				method: 'POST',
@@ -729,6 +726,54 @@ test.describe('People (LeadKart staff)', () => {
 		await page.getByRole('dialog').getByRole('button', { name: 'Reset password' }).click();
 		await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Otter-Basil-9027');
 		expect(page.url()).not.toContain(PERSON.id);
+	});
+
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): the reset lists the person's current companies, all
+	// ticked, and sets the temporary password on the ticked ones only; a company they left is not one
+	test('Reset password lists the person’s companies, all ticked, and resets the ticked ones', async ({
+		page
+	}) => {
+		const ACME = U(41);
+		const BETA = U(42);
+		await openPerson(page, [
+			fakeUserDto({
+				membership_id: ACME,
+				person_id: PERSON.id,
+				status: 'active',
+				tenant_display_name: 'Acme Pharma'
+			}),
+			fakeUserDto({
+				membership_id: BETA,
+				person_id: PERSON.id,
+				status: 'inactive',
+				tenant_display_name: 'Beta Labs'
+			}),
+			fakeUserDto({
+				membership_id: U(43),
+				person_id: PERSON.id,
+				status: 'left',
+				tenant_display_name: 'Gamma Remedies'
+			})
+		]);
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/platform/persons/${PERSON.id}/password-resets`,
+				status: 201,
+				body: fake(TemporaryPasswordResponse, { temporary_password: 'Calm-Otter-Basil-9027' })
+			}
+		]);
+		await page.getByRole('button', { name: 'Reset password' }).click();
+		const dialog = page.getByRole('dialog');
+		await expect(dialog.getByRole('checkbox', { name: 'Acme Pharma' })).toBeChecked();
+		await expect(dialog.getByRole('checkbox', { name: 'Beta Labs' })).toBeChecked();
+		await expect(dialog.getByRole('checkbox', { name: 'Gamma Remedies' })).toHaveCount(0);
+		await dialog.getByRole('checkbox', { name: 'Beta Labs' }).click();
+		await dialog.getByRole('button', { name: 'Reset password' }).click();
+		await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Otter-Basil-9027');
+		await expect
+			.poll(() => bodyOf('POST', `/api/v1/platform/persons/${PERSON.id}/password-resets`))
+			.toEqual({ membership_ids: [ACME] });
 	});
 
 	test('Change email uses the platform route', async ({ page }) => {

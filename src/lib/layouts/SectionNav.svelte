@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * SectionNav: the sub-views of a section (account settings, tenant settings, an app's views). Plain links
-	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActive`, so a child
+	 * in a named `<nav>`; the current page is `aria-current="page"` (the one matcher `isNavActiveAt`, so a child
 	 * path keeps its item). An item's `count` is a neutral number, never a colour. It never wraps, and a name is
 	 * never cut: the row scrolls inside its tray like the dock and the tab bar, with the same cue (a fade and an
 	 * arrow at each edge that has more, `createOverflowScroll`), and keeps the current item in view. The nav is a
@@ -26,7 +26,7 @@
 		segmentedItemOn
 	} from '#lib/components/ui/segmented/segmented.ts';
 	import { fieldControlClass } from '#lib/components/form/field-control.ts';
-	import { isNavActive } from '#lib/config/nav.ts';
+	import { isNavActiveAt } from '#lib/config/nav.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
 	import ScrollCue from './ScrollCue.svelte';
@@ -44,14 +44,14 @@
 	// five or more do not fit a narrow row: they collapse into the popover there
 	const MAX_SEGMENTED = 4;
 	const collapses = $derived(items.length > MAX_SEGMENTED);
-	const current = $derived(items.find((item) => isNavActive(page.url.pathname, item.href)));
+	const current = $derived(items.find((item) => isNavActiveAt(page.url, item.href)));
 	let open = $state(false);
 	const rowId = $props.id();
 	// the row scrolls inside its tray when its names do not fit: the current item stays in view
 	const scroll = createOverflowScroll({ current: () => current });
 
 	const link =
-		'inline-flex w-full items-center gap-1.5 px-3 py-1.5 text-sm font-medium justify-center @min-[1100px]/app-frame:justify-start @min-[1100px]/app-frame:rounded-control';
+		'inline-flex w-full items-center gap-1.5 px-3 py-1.5 text-sm font-medium justify-center @min-pane-3/app-frame:justify-start @min-pane-3/app-frame:rounded-control';
 	const linkState = (active: boolean) =>
 		cn(segmentedItem, link, active ? segmentedItemOn : 'hover:bg-muted');
 </script>
@@ -59,7 +59,7 @@
 <!-- eslint-disable svelte/no-navigation-without-resolve -- hrefs come from the nav config or the section layout, already resolved -->
 {#snippet entry(item: Item, wraps: boolean)}
 	{#if item.icon}<Icon icon={item.icon} size="xs" />{/if}
-	<span class={wraps ? 'min-w-0' : 'whitespace-nowrap @min-[1100px]/app-frame:whitespace-normal'}>
+	<span class={wraps ? 'min-w-0' : '@min-pane-3/app-frame:whitespace-normal whitespace-nowrap'}>
 		{item.label}
 	</span>
 	{#if item.count !== undefined}
@@ -78,7 +78,7 @@
 				aria-label={current ? `${label}: ${current.label}` : label}
 				class={cn(
 					fieldControlClass,
-					'justify-between gap-2 text-start font-medium @min-[640px]/section-nav:hidden @min-[1100px]/app-frame:hidden'
+					'@min-nav-row/section-nav:hidden @min-pane-3/app-frame:hidden justify-between gap-2 text-start font-medium'
 				)}
 			>
 				<span class="min-w-0">{current?.label ?? label}</span>
@@ -114,24 +114,24 @@
 		data-scroll-forward={scroll.forward || undefined}
 		class={cn(
 			segmentedTrack,
-			'@min-[1100px]/app-frame:rounded-control relative w-full',
-			collapses && 'hidden @min-[640px]/section-nav:flex @min-[1100px]/app-frame:flex'
+			'@min-pane-3/app-frame:rounded-control relative w-full',
+			collapses && '@min-nav-row/section-nav:flex @min-pane-3/app-frame:flex hidden'
 		)}
 	>
 		<ScrollCue {scroll} side="back" controls={rowId} label={$_('shell.sectionNav.scrollBack')} />
 		<div
 			id={rowId}
 			data-scroll-inside
-			class="min-w-0 flex-1 overflow-x-auto @min-[1100px]/app-frame:overflow-visible"
+			class="@min-pane-3/app-frame:overflow-visible min-w-0 flex-1 overflow-x-auto"
 			{@attach scroll.attach}
 		>
 			<ul
 				data-scroll-track
-				class="m-0 flex w-max min-w-full list-none flex-nowrap gap-1 p-0 @min-[1100px]/app-frame:w-full @min-[1100px]/app-frame:flex-col @min-[1100px]/app-frame:items-stretch"
+				class="@min-pane-3/app-frame:w-full @min-pane-3/app-frame:flex-col @min-pane-3/app-frame:items-stretch m-0 flex w-max min-w-full list-none flex-nowrap gap-1 p-0"
 			>
 				{#each items as item (item.href)}
 					{@const active = item === current}
-					<li class="shrink-0 grow @min-[1100px]/app-frame:grow-0">
+					<li class="@min-pane-3/app-frame:grow-0 shrink-0 grow">
 						<a
 							href={item.href}
 							aria-current={active ? 'page' : undefined}

@@ -11,7 +11,7 @@
 	import { createProductMutation } from '../queries';
 	import { createProductFormSchema, withScheduleMode } from '../schemas';
 	import { createProductBody } from '../view-models';
-	import { productFields } from './ProductFields.svelte';
+	import { identityFields, productFields } from './ProductFields.svelte';
 
 	type Props = {
 		open: boolean;
@@ -74,34 +74,7 @@
 			hint="Your own code for it. Printed on invoices and never reused."
 			required
 		/>
-		<TextField
-			label="Dosage form"
-			name="dosage_form"
-			bind:value={form.values.dosage_form}
-			error={form.errors.dosage_form}
-			maxlength={50}
-			placeholder="Tablet, Syrup, Capsule"
-			required
-		/>
-		<TextField
-			label="Pack size"
-			name="pack_size"
-			bind:value={form.values.pack_size}
-			error={form.errors.pack_size}
-			maxlength={100}
-			placeholder="10 x 10"
-			required
-		/>
-		<TextField
-			label="HSN code"
-			name="hsn_code"
-			bind:value={form.values.hsn_code}
-			error={form.errors.hsn_code}
-			maxlength={8}
-			inputmode="numeric"
-			hint="4, 6 or 8 digits."
-			required
-		/>
+		{@render identityFields(form, { dosage_form: true, pack_size: true, hsn_code: true }, true)}
 		{@render productFields(form, lists.refs)}
 	{/snippet}
 </FormSheet>

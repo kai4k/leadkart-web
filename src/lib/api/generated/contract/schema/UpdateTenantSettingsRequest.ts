@@ -10,6 +10,6 @@ import { PasswordPolicyDto } from './PasswordPolicyDto';
 export const UpdateTenantSettingsRequest = /*#__PURE__*/ z
 	.object({
 		password_policy: PasswordPolicyDto,
-		expected_version: z.number().int().gte(0).optional()
+		expected_version: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

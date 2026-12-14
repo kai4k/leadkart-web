@@ -1,10 +1,13 @@
 /**
  * PersonDetail: a membership names its company off the row (RW3-1); one Go did not name says "Unknown company" and
- * keeps the id in a chip, never as its title (RW3-M7).
+ * keeps the id in a chip, never as its title (RW3-M7). The password reset lists the companies it reaches, so it is held
+ * until they are known (review M-1).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
+// the memberships answer: `ok` (default), still `pending`, or `failed`
+const m = vi.hoisted(() => ({ state: 'ok' as 'ok' | 'pending' | 'failed' }));
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
 	personDetailQuery: () => ({
@@ -21,19 +24,24 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 		error: null
 	}),
 	personMembershipsQuery: () => ({
-		isPending: false,
-		data: {
-			memberships: [
-				{
-					membership_id: U(10),
-					tenant_id: U(500),
-					tenant_display_name: 'Sunrise Pharma',
-					tenant_slug: 'sunrise',
-					status: 'active'
-				},
-				{ membership_id: U(11), tenant_id: U(999), status: 'active' }
-			]
-		}
+		isPending: m.state === 'pending',
+		isError: m.state === 'failed',
+		isSuccess: m.state === 'ok',
+		data:
+			m.state !== 'ok'
+				? undefined
+				: {
+						memberships: [
+							{
+								membership_id: U(10),
+								tenant_id: U(500),
+								tenant_display_name: 'Sunrise Pharma',
+								tenant_slug: 'sunrise',
+								status: 'active'
+							},
+							{ membership_id: U(11), tenant_id: U(999), status: 'active' }
+						]
+					}
 	}),
 	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() }),
 	personRecovery: {
@@ -46,6 +54,11 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 vi.mock('#lib/features/account-recovery/queries.ts', () => ({
 	changeEmailMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() }),
 	resetPasswordMutation: () => ({ isPending: false, mutateAsync: vi.fn(), reset: vi.fn() })
+}));
+// LeadKart staff with platform.users.manage, looking at someone else: the credential actions are offered
+vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	session: { can: () => true, principal: { personId: 'someone-else' }, capabilities: {} }
 }));
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
 	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } })
@@ -77,13 +90,19 @@ import PersonDetail from '#lib/features/operator/people/components/PersonDetail.
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-beforeEach(() => {
-	target = document.body.appendChild(document.createElement('div'));
+function open() {
+	if (component) unmount(component);
 	component = mount(PersonDetail, { target, props: { personId: U(1) } });
 	flushSync();
+}
+beforeEach(() => {
+	m.state = 'ok';
+	target = document.body.appendChild(document.createElement('div'));
+	open();
 });
 afterEach(() => {
 	if (component) unmount(component);
+	component = undefined;
 	target.remove();
 	document.body.innerHTML = '';
 });
@@ -104,5 +123,29 @@ describe('PersonDetail memberships', () => {
 		);
 		expect(opens).toEqual(['Open tenant Sunrise Pharma']);
 		expect(document.body.textContent).not.toContain('Some companies could not be named');
+	});
+});
+
+describe('PersonDetail password reset (review M-1)', () => {
+	const reset = () =>
+		[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+			b.textContent?.includes('Reset password')
+		);
+
+	it('is offered once the companies it lists are known', () => {
+		expect(reset()?.disabled).toBe(false);
+	});
+
+	it('is held while the companies load: it never resets "every company" with none on screen', () => {
+		m.state = 'pending';
+		open();
+		expect(reset()?.disabled).toBe(true);
+	});
+
+	it('is held when the companies failed to load, and says so', () => {
+		m.state = 'failed';
+		open();
+		expect(reset()?.disabled).toBe(true);
+		expect(document.body.textContent).toContain('the password reset is held');
 	});
 });

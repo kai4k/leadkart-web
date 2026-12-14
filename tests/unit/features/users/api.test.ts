@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { SchemaError, ValidationError } from '#lib/api/errors.ts';
+import { ConflictError, SchemaError, ValidationError } from '#lib/api/errors.ts';
 import {
 	assignManager,
 	assignRole,
@@ -12,7 +12,8 @@ import {
 	removeManager,
 	replacePermissionOverrides,
 	revokeRole,
-	searchMembers
+	searchMembers,
+	updateMemberProfile
 } from '#lib/features/users/api.ts';
 import { ActivateUsersResponse } from '../../../../src/lib/api/generated/openapi-zod.ts';
 import { fake, fakeMember, fakeMemberHit } from '../../../support/fake/vitest.ts';
@@ -70,14 +71,8 @@ describe('createUser: Go answers the DTO, an id, or nothing (204), by what the c
 	});
 
 	it('201 with the member DTO: parsed', async () => {
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockResolvedValue(json({ ...user(3), person_existed: true }, 201))
-		);
-		await expect(createUser(req)).resolves.toMatchObject({
-			membership_id: uuid(3),
-			person_existed: true
-		});
+		vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(user(3), 201)));
+		await expect(createUser(req)).resolves.toMatchObject({ membership_id: uuid(3) });
 	});
 
 	it('204: null, not a SchemaError (the member was created)', async () => {
@@ -94,6 +89,30 @@ describe('createUser: Go answers the DTO, an id, or nothing (204), by what the c
 		expect(err).toBeInstanceOf(ValidationError);
 		expect((err as ValidationError).fields).toEqual({ password: 'password_breached' });
 		expect((err as ValidationError).code).toBe('password_breached');
+	});
+
+	it("a mobile is sent when given, a blank one left out; another member's is 409 mobile_taken on the field", async () => {
+		const fetch = vi.fn().mockImplementation(() => Promise.resolve(json({ id: uuid(2) }, 201)));
+		vi.stubGlobal('fetch', fetch);
+		await createUser({ ...req, mobile: '+919876500001' });
+		await createUser({ ...req, mobile: '' });
+		const bodies = fetch.mock.calls.map(([, init]) =>
+			JSON.parse((init as RequestInit).body as string)
+		);
+		expect(bodies[0].mobile).toBe('+919876500001');
+		expect(bodies[1]).not.toHaveProperty('mobile');
+
+		vi.stubGlobal(
+			'fetch',
+			vi
+				.fn()
+				.mockResolvedValue(
+					json({ error: 'mobile_taken', errors: { mobile: ['mobile_taken'] } }, 409)
+				)
+		);
+		const err = await createUser({ ...req, mobile: '+919876500001' }).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ConflictError);
+		expect((err as ConflictError).fields).toEqual({ mobile: 'mobile_taken' });
 	});
 
 	it('another field-less 422 stays field-less (the banner says it)', async () => {
@@ -239,7 +258,17 @@ describe('users gateway', () => {
 			() => replacePermissionOverrides('m1', { overrides_version: 'v1', granted: [], revoked: [] })
 		],
 		['assignManager', () => assignManager('m1', { manager_id: uuid(8) })],
-		['removeManager', () => removeManager('m1')]
+		['removeManager', () => removeManager('m1')],
+		[
+			'updateMemberProfile',
+			() =>
+				updateMemberProfile('m1', {
+					designation: '',
+					department: '',
+					status_message: '',
+					mobile: '+919876500001'
+				})
+		]
 	])('%s', (_name, call) => {
 		it('200: the member, parsed', async () => {
 			vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(user(5))));
@@ -253,6 +282,17 @@ describe('users gateway', () => {
 			vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json({ membership_id: 5 })));
 			await expect(call()).rejects.toBeInstanceOf(SchemaError);
 		});
+	});
+
+	// lane OW: an admin sets another member's mobile; the profile is a full replace, so the rest travels as read
+	it('updateMemberProfile PATCHes the member’s profile with the whole body', async () => {
+		const fetchMock = vi.fn().mockResolvedValue(json(user(5)));
+		vi.stubGlobal('fetch', fetchMock);
+		const body = { designation: 'MR', department: 'Sales', status_message: '', mobile: '' };
+		await updateMemberProfile(uuid(5), body);
+		expect(fetchMock.mock.calls[0]![0]).toBe(`/api/v1/users/${uuid(5)}/profile`);
+		expect(fetchMock.mock.calls[0]![1].method).toBe('PATCH');
+		expect(JSON.parse(fetchMock.mock.calls[0]![1].body)).toEqual(body);
 	});
 
 	it('a 403 from a mutation surfaces code and message, not a schema failure', async () => {

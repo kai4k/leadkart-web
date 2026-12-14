@@ -8,20 +8,20 @@ import { z } from 'zod';
 
 export const CustomerAccountDto = /*#__PURE__*/ z
 	.object({
-		customer_lead_id: z.string().uuid(),
-		customer_name: z.string(),
-		terms_days: z.number().int().gte(0).lte(365).nullable(),
-		effective_terms_days: z.number().int(),
-		limit_paise: z.number().int().gte(0).nullable(),
-		effective_limit_paise: z.number().int(),
-		default_terms_days: z.number().int(),
-		default_limit_paise: z.number().int(),
-		hold: z.enum(['auto', 'on', 'off']),
-		hold_reason: z.string(),
-		version: z.number().int(),
-		exposure_paise: z.number().int(),
-		overdue_paise: z.number().int(),
-		oldest_due_on: z.string().nullable(),
-		state: z.enum(['ok', 'over_limit', 'overdue', 'on_hold'])
+		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
+		customer_name: /*#__PURE__*/ z.string(),
+		terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365).nullable(),
+		effective_terms_days: /*#__PURE__*/ z.number().int(),
+		limit_paise: /*#__PURE__*/ z.number().int().gte(0).nullable(),
+		effective_limit_paise: /*#__PURE__*/ z.number().int(),
+		default_terms_days: /*#__PURE__*/ z.number().int(),
+		default_limit_paise: /*#__PURE__*/ z.number().int(),
+		hold: /*#__PURE__*/ z.enum(['auto', 'on', 'off']),
+		hold_reason: /*#__PURE__*/ z.string(),
+		version: /*#__PURE__*/ z.number().int(),
+		exposure_paise: /*#__PURE__*/ z.number().int(),
+		overdue_paise: /*#__PURE__*/ z.number().int(),
+		oldest_due_on: /*#__PURE__*/ z.string().nullable(),
+		state: /*#__PURE__*/ z.enum(['ok', 'over_limit', 'overdue', 'on_hold'])
 	})
 	.passthrough();

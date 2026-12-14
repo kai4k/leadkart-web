@@ -2,8 +2,9 @@
 	/**
 	 * The fields a medicine's form shares, create and edit. Exported as a snippet (it holds no state of its own), so each
 	 * sheet renders it inside its own form and the form owns the values. `fixed` is the edit mode: the SKU, dosage form,
-	 * pack size and HSN code are fixed once a medicine exists (Go's `UpdateProductRequest` has none of them), so they are
-	 * shown, not asked for.
+	 * pack size and HSN code are fixed once a medicine has them, so they are shown, not asked for; one an import left
+	 * missing is asked for once (Go's fill-only `UpdateProductRequest`). `identityFields` asks for them: every one on
+	 * create, the missing ones on edit.
 	 */
 	import {
 		NumberInput,
@@ -23,14 +24,58 @@
 	};
 	/** What the shared fields read and write: a form whose values include the update form's. */
 	export type ProductFormLike = { values: UpdateProductForm; errors: FieldErrors };
+	/** Which of the dosage form, pack size and HSN code the form asks for. */
+	export type IdentityAsk = { dosage_form: boolean; pack_size: boolean; hsn_code: boolean };
 
-	export { productFields };
+	export { identityFields, productFields };
 </script>
+
+{#snippet identityFields(form: ProductFormLike, ask: IdentityAsk, required: boolean)}
+	{#if ask.dosage_form}
+		<TextField
+			label="Dosage form"
+			name="dosage_form"
+			bind:value={form.values.dosage_form}
+			error={form.errors.dosage_form}
+			maxlength={50}
+			placeholder="Tablet, Syrup, Capsule"
+			{required}
+		/>
+	{/if}
+	{#if ask.pack_size}
+		<TextField
+			label="Pack size"
+			name="pack_size"
+			bind:value={form.values.pack_size}
+			error={form.errors.pack_size}
+			maxlength={100}
+			placeholder="10 x 10"
+			{required}
+		/>
+	{/if}
+	{#if ask.hsn_code}
+		<TextField
+			label="HSN code"
+			name="hsn_code"
+			bind:value={form.values.hsn_code}
+			error={form.errors.hsn_code}
+			maxlength={8}
+			inputmode="numeric"
+			hint="4, 6 or 8 digits."
+			{required}
+		/>
+	{/if}
+{/snippet}
 
 {#snippet productFields(
 	form: ProductFormLike,
 	refs: ProductFieldRefs,
-	fixed?: { sku: string; dosage_form: string; pack_size: string; hsn_code: string }
+	fixed?: {
+		sku: string;
+		dosage_form: string | null;
+		pack_size: string | null;
+		hsn_code: string | null;
+	}
 )}
 	<TextField
 		label="Medicine name"
@@ -44,11 +89,16 @@
 		<DescriptionList
 			items={[
 				{ label: 'SKU', value: fixed.sku, mono: true },
-				{ label: 'HSN code', value: fixed.hsn_code, mono: true },
-				{ label: 'Dosage form', value: fixed.dosage_form },
-				{ label: 'Pack size', value: fixed.pack_size }
+				...(fixed.hsn_code ? [{ label: 'HSN code', value: fixed.hsn_code, mono: true }] : []),
+				...(fixed.dosage_form ? [{ label: 'Dosage form', value: fixed.dosage_form }] : []),
+				...(fixed.pack_size ? [{ label: 'Pack size', value: fixed.pack_size }] : [])
 			]}
 		/>
+		{@render identityFields(
+			form,
+			{ dosage_form: !fixed.dosage_form, pack_size: !fixed.pack_size, hsn_code: !fixed.hsn_code },
+			false
+		)}
 	{/if}
 	<Select
 		label="GST rate"

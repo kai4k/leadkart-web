@@ -60,7 +60,8 @@ const gw = vi.hoisted(() => ({
 	returnCheque: vi.fn(),
 	setChequeAllocations: vi.fn(),
 	fileChequeComplaint: vi.fn(),
-	sendChequeNotice: vi.fn()
+	sendChequeNotice: vi.fn(),
+	fillOpeningReceivableBillNumber: vi.fn()
 }));
 vi.mock('#lib/features/payments/api.ts', () => gw);
 vi.mock('#lib/features/payments/api', () => gw);
@@ -80,6 +81,11 @@ beforeEach(() => {
 });
 
 const opts = () => h.query!() as Opts;
+/** What a list gives `createInfiniteList`: its read (key and page read) and when it may run. */
+type List = {
+	read: () => { queryKey: unknown[]; queryFn: (c: unknown) => Promise<unknown> };
+	enabled: () => boolean;
+};
 
 describe('the lists page through the gateway with their current filters', () => {
 	it('receivables: the key carries the filters, the cursor goes to Go, `enabled` holds the read back', async () => {
@@ -89,16 +95,16 @@ describe('the lists page through the gateway with their current filters', () => 
 			() => ({ status }),
 			() => on
 		);
-		const list = h.list as {
-			queryKey: () => unknown[];
-			queryFn: (c: unknown) => Promise<unknown>;
-			enabled: () => boolean;
-		};
-		expect(list.queryKey()).toEqual(['payments', 'receivable-list', { status: 'overdue' }]);
+		const list = h.list as List;
+		expect(list.read().queryKey).toEqual(['payments', 'receivable-list', { status: 'overdue' }]);
 		status = undefined;
-		expect(list.queryKey()).not.toEqual(['payments', 'receivable-list', { status: 'overdue' }]);
+		expect(list.read().queryKey).not.toEqual([
+			'payments',
+			'receivable-list',
+			{ status: 'overdue' }
+		]);
 		gw.listReceivables.mockResolvedValue({ items: [], has_more: false });
-		await list.queryFn({ cursor: 'c2', signal });
+		await list.read().queryFn({ cursor: 'c2', signal });
 		expect(gw.listReceivables).toHaveBeenCalledWith({ status: undefined, cursor: 'c2' }, signal);
 		on = false;
 		expect(list.enabled()).toBe(false);
@@ -106,20 +112,16 @@ describe('the lists page through the gateway with their current filters', () => 
 
 	it('cheques and deposit slips likewise', async () => {
 		q.chequesList(() => ({ view: 'bounced' }));
-		let list = h.list as {
-			queryKey: () => unknown[];
-			queryFn: (c: unknown) => Promise<unknown>;
-			enabled: () => boolean;
-		};
-		expect(list.queryKey()).toEqual(['payments', 'cheque-list', { view: 'bounced' }]);
+		let list = h.list as List;
+		expect(list.read().queryKey).toEqual(['payments', 'cheque-list', { view: 'bounced' }]);
 		expect(list.enabled()).toBe(true);
-		await list.queryFn({ cursor: 'c3', signal });
+		await list.read().queryFn({ cursor: 'c3', signal });
 		expect(gw.listCheques).toHaveBeenCalledWith({ view: 'bounced', cursor: 'c3' }, signal);
 
 		q.depositSlipsList();
-		list = h.list as typeof list;
-		expect(list.queryKey()).toEqual(['payments', 'slip-list']);
-		await list.queryFn({ cursor: 'c4', signal });
+		list = h.list as List;
+		expect(list.read().queryKey).toEqual(['payments', 'slip-list']);
+		await list.read().queryFn({ cursor: 'c4', signal });
 		expect(gw.listDepositSlips).toHaveBeenCalledWith({ cursor: 'c4' }, signal);
 	});
 });
@@ -221,6 +223,20 @@ function run(make: () => unknown, vars: unknown) {
 		go: () => observer.mutate(vars as never)
 	};
 }
+
+// lane OA (BFF 5ab): the answer is the opening; what lists its number and "Complete your data" re-read
+describe("an opening bill's number", () => {
+	it('writes the opening into its own entry and re-reads the Due lists and the completeness count', async () => {
+		const opening = { id: ID, number: 'INV-77' };
+		gw.fillOpeningReceivableBillNumber.mockResolvedValue(opening);
+		const m = run(q.fillOpeningBillNumberMutation, { id: ID, req: { bill_number: 'INV-77' } });
+		await m.go();
+		expect(gw.fillOpeningReceivableBillNumber).toHaveBeenCalledWith(ID, { bill_number: 'INV-77' });
+		expect(h.qc.getQueryData(['payments', 'opening', ID])).toEqual(opening);
+		expect(m.invalidated).toEqual(expect.arrayContaining([LISTS.receivables, ['completeness']]));
+		expect(toast.success).toHaveBeenCalledWith('Bill number added', undefined);
+	});
+});
 
 describe('a cheque step writes the cheque into its own entry and refreshes the lists', () => {
 	it.each([

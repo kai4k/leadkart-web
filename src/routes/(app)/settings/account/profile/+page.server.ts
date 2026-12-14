@@ -26,6 +26,7 @@ import { discardGoBody, goErrorStatus, goFetch, readGoJson } from '#lib/server/g
 import { throwGoRateLimited } from '#lib/server/go-rate-limit.ts';
 import { updateProfileRequestSchema } from '#lib/features/auth/schemas.ts';
 import { ownPrincipal } from '#lib/server/principal.ts';
+import { tidyPhone } from '#lib/utils/indian-formats.ts';
 import type { UserDto } from '#lib/features/auth/types.ts';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -48,11 +49,17 @@ export const load: PageServerLoad = async ({ cookies, parent }) => {
 	return { profile };
 };
 
-/** The typed profile fields: what a refused submit gives back to the form, and what is validated. */
+/**
+ * The typed profile fields: what a refused submit gives back to the form, and what is validated. The mobile (lane OW) is
+ * tidied as the field tidies it (a form posted without script too); blank clears it, and a form without the field keeps it.
+ */
 const profilePatch = (formData: FormData) => ({
 	designation: (formData.get('designation') ?? '').toString(),
 	department: (formData.get('department') ?? '').toString(),
-	status_message: (formData.get('status_message') ?? '').toString()
+	status_message: (formData.get('status_message') ?? '').toString(),
+	...(formData.has('mobile')
+		? { mobile: tidyPhone((formData.get('mobile') ?? '').toString()) }
+		: {})
 });
 
 export const actions: Actions = {

@@ -6,7 +6,7 @@
  * `form.errors` here. Anything else passes through unchanged.
  */
 import { lineKey } from '#lib/utils/line-errors.ts';
-import { ApiError, ValidationError } from './errors.ts';
+import { ApiError, MissingFieldError, ValidationError } from './errors.ts';
 
 /** The form line of each code that can be said on a field. */
 const FIELD_KEYS: Readonly<Record<string, string>> = {
@@ -32,7 +32,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
  * Go names a refused line of a list by its place in the request (`items[2].product_id`, a product without an HSN): each
  * refused line's code is kept under that line (`items.2`, `line-errors.ts`) and the first under the list (`items`), so
  * the line editor says it on the line. The form's lines must be sent in their order. Everything else (the other
- * fields, an error that is not a field refusal) is kept as it is.
+ * fields, an error that is not a field refusal) is kept as it is. A `missing_field` refusal stays a `MissingFieldError`
+ * with the record it names, so a form whose note says it (`says={saidByNote}`) still knows it and says it once.
  */
 export function onLines(err: unknown, list: string): unknown {
 	if (!(err instanceof ValidationError)) return err;
@@ -50,6 +51,8 @@ export function onLines(err: unknown, list: string): unknown {
 	}
 	if (first === undefined) return err;
 	fields[list] = first;
+	if (err instanceof MissingFieldError)
+		return new MissingFieldError(err.missing, fields, err.detail, err.traceId);
 	const wrapped = new ValidationError(fields, err.status, err.detail, err.traceId);
 	wrapped.code = err.code;
 	return wrapped;

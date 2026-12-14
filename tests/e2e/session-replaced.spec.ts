@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from './helpers/test';
-import { expectCookiesGone } from './helpers/cookies';
+import { expectCookiesGone, expireAccessCookie } from './helpers/cookies';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 
@@ -100,7 +100,7 @@ test.describe('signed in on another device', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await refreshReplaced();
-		await context.clearCookies({ name: 'lk_access' });
+		await expireAccessCookie(context, page);
 
 		await page.goto('/home');
 

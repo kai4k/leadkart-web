@@ -6,8 +6,11 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { MissingFieldGap } from './schema/MissingFieldGap';
 export { HomePeekRow } from './schema/HomePeekRow';
 export { HomeSubject } from './schema/HomeSubject';
 export { HomeRow } from './schema/HomeRow';
 export { HomeChequeTotal } from './schema/HomeChequeTotal';
 export { HomeSummary } from './schema/HomeSummary';
+export { ImportRowKind } from './schema/ImportRowKind';
+export { DataCompleteness } from './schema/DataCompleteness';

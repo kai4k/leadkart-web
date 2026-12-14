@@ -7,6 +7,8 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -36,7 +38,6 @@
 		isTerminal,
 		leadStateText,
 		locationLabel,
-		phoneLabel,
 		profileLabels,
 		stageStones,
 		STAGE_LABEL,
@@ -45,6 +46,7 @@
 		TEMPERATURE_LABEL,
 		TEMPERATURES
 	} from '../view-models';
+	import { phoneLabel } from '#lib/utils/indian-formats.ts';
 	import LeadActivity from './LeadActivity.svelte';
 	import LeadFormSheet from './LeadFormSheet.svelte';
 	import LogCallDialog from './LogCallDialog.svelte';
@@ -52,6 +54,7 @@
 	import ReminderDialog from './ReminderDialog.svelte';
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
+	const uid = $props.id();
 
 	const detail = leadDetailQuery(() => id);
 	const owner = memberNamesQuery(() =>
@@ -155,7 +158,7 @@
 			{#snippet title()}<span data-testid="lead-name">{lead.contact_name}</span>{/snippet}
 			{#snippet meta()}
 				<p>
-					{phoneLabel(lead.phone_e164)}{locationLabel(lead) ? ` · ${locationLabel(lead)}` : ''}
+					{[phoneLabel(lead.phone_e164), locationLabel(lead)].filter(Boolean).join(' · ')}
 				</p>
 			{/snippet}
 			{#snippet badge()}
@@ -220,6 +223,15 @@
 				{/if}
 			</div>
 
+			{#if lead.missing_fields.length > 0}
+				<!-- what an import left out, fetched only for a lead with a gap (Leads is a key route: the tray is off its
+					critical path). A prospect's gaps are a note: they need attention once it is a customer that is quoted and
+					billed -->
+				<LazyComponent
+					load={loadMissingFieldsTray}
+					props={{ kind: 'customer', gaps: lead.missing_fields, quiet: lead.stage !== 'converted' }}
+				/>
+			{/if}
 			<DescriptionList items={facts(lead)} />
 			{@render credit?.(lead.id)}
 			<LinkedRecords label="Related records" items={related(lead)} />
@@ -227,15 +239,24 @@
 			<LeadActivity
 				leadId={lead.id}
 				{canManage}
-				canLogCall={canManage && !isTerminal(lead.stage)}
+				canLogCall={canManage && !isTerminal(lead.stage) && Boolean(lead.phone_e164)}
 				onLogCall={() => (logCall = true)}
 				onSetReminder={() => (reminder = true)}
 			/>
 		</DetailPane>
 
 		{#snippet leadActions()}
+			{#if !lead.phone_e164}
+				<p id="{uid}-no-phone" class="caption text-muted-foreground">
+					Add a mobile to call or WhatsApp.
+				</p>
+			{/if}
 			<Button variant="ghost" onclick={() => (losing = true)}>Mark lost</Button>
-			<Button onclick={() => (logCall = true)}>
+			<Button
+				onclick={() => (logCall = true)}
+				disabled={!lead.phone_e164}
+				aria-describedby={lead.phone_e164 ? undefined : `${uid}-no-phone`}
+			>
 				<Icon icon={Phone} size="sm" /> Log call
 			</Button>
 		{/snippet}

@@ -5,8 +5,13 @@
 	 * company's member (`/v1/users/{id}/password-resets`) and for LeadKart staff's person (`/v1/platform/persons/{id}/...`):
 	 * the caller hands in the mutation that knows which.
 	 *
+	 * A login is (company, email) (ADR 0079 amendment, 2026-12-09). A company admin resets their own company's login.
+	 * LeadKart staff hand in the person's current `companies`: each is listed, every one ticked, and the temporary
+	 * password is set on the ticked ones only (at least one).
+	 *
 	 * Bringing a leaver back (`/v1/users/{id}/reactivate`, re-review 2) is the same act on the wire: a fresh temporary
-	 * password, shown once (none for a person Active in another company: `person_existed`, they keep their sign-in). It is `mode="reactivate"` of this dialog, never a second copy: only the words differ (`COPY`).
+	 * password for this company's login, shown once. It is `mode="reactivate"` of this dialog, never a second copy: only
+	 * the words differ (`COPY`).
 	 * If the member was already brought back meanwhile (409 `user_already_active`) nothing was issued: a neutral toast,
 	 * the dialog closes, and the caller's mutation has re-read the member.
 	 *
@@ -16,15 +21,19 @@
 	 */
 	import { z } from 'zod';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import CheckboxGroup from '#lib/components/form/CheckboxGroup.svelte';
 	import { FormDialog } from '#lib/components/form/index.ts';
 	import { OneTimeSecret } from '#lib/components/data/index.ts';
-	import { Alert, Button, toast } from '#lib/components/ui/index.ts';
+	import { Button, toast } from '#lib/components/ui/index.ts';
 	import { ConflictError } from '#lib/api/errors.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import type { ReactivateUserAnswer, TemporaryPassword } from '../schemas';
+	import type { ResetCompany } from '../types';
 
-	/** What either act answers: a reset's password, or a reactivation's (none when the person keeps their sign-in). */
+	/** What either act answers: this company's (or the ticked companies') temporary password. */
 	type Answer = TemporaryPassword | ReactivateUserAnswer;
+	/** Whose password, and for LeadKart staff the memberships whose login gets it (none: the caller's own company). */
+	type Target = { id: string; membershipIds?: readonly string[] };
 
 	type Mode = 'reset' | 'reactivate';
 	type Props = {
@@ -37,7 +46,9 @@
 		/** `reset` a forgotten password (default); `reactivate` a leaver, who comes back with a fresh one. */
 		mode?: Mode;
 		/** The caller's mutation (it knows the routes): `mutateAsync` answers the password, `reset` detaches. */
-		mutation: { mutateAsync: (id: string) => Promise<Answer>; reset: () => void };
+		mutation: { mutateAsync: (target: Target) => Promise<Answer>; reset: () => void };
+		/** LeadKart staff's reset: the person's current companies (a membership id each), listed and all ticked. */
+		companies?: readonly ResetCompany[];
 	};
 	let {
 		open = $bindable(false),
@@ -45,7 +56,8 @@
 		id,
 		name,
 		mode = 'reset',
-		mutation
+		mutation,
+		companies = []
 	}: Props = $props();
 
 	/** What differs between the two acts: only words, one place. */
@@ -57,7 +69,8 @@
 			submit: string;
 			variant: 'primary' | 'destructive';
 			formId: string;
-			explain: string;
+			/** What the act does to the sign-in, where: `this company`, or LeadKart staff's ticked companies. */
+			explain: (where: string) => string;
 			/** The conflict that means "already done": nothing was issued; said calmly, and the dialog closes. */
 			settled?: string;
 		}
@@ -68,18 +81,18 @@
 			submit: 'Reset password',
 			variant: 'destructive',
 			formId: 'reset-password-form',
-			explain:
-				'Their current password stops working and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it again.'
+			explain: (where) =>
+				`Their current password for ${where} stops working and they are signed out of ${where}; their other companies are not touched. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it again.`
 		},
 		reactivate: {
 			title: (who) => `Reactivate ${who}`,
 			description:
-				'They come back with a temporary password, shown once, unless they already sign in to another company. Tell it to them by phone.',
+				'They come back with a temporary password, shown once. Tell it to them by phone.',
 			submit: 'Reactivate',
 			variant: 'primary',
 			formId: 'reactivate-member-form',
-			explain:
-				'Every password they had before stays refused, and they are signed out on every device. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it. A person who already has a sign-in keeps it instead: no password is issued.',
+			explain: () =>
+				'Every password they had here before stays refused, and they are signed out of this company. At the next sign-in they must choose a new password. The temporary password works for 24 hours; after that you reset it.',
 			settled: 'user_already_active'
 		}
 	};
@@ -88,11 +101,21 @@
 	// The component outlives the surface: detach the observer when it opens or closes, so the answer is dropped too.
 	useResetOnChange(() => open, { reset: () => mutation.reset() });
 
-	const schema = z.object({});
+	// staff tick the companies whose login gets the password: at least one; a company admin has none to tick
+	const schema = $derived(
+		z.object({
+			membership_ids:
+				companies.length > 0
+					? z.array(z.string()).min(1, 'form.errors.pickCompany')
+					: z.array(z.string())
+		})
+	);
 
-	async function onSubmit(): Promise<Answer | void> {
+	async function onSubmit(values: { membership_ids: string[] }): Promise<Answer | void> {
 		try {
-			return await mutation.mutateAsync(id);
+			return await mutation.mutateAsync(
+				companies.length > 0 ? { id, membershipIds: values.membership_ids } : { id }
+			);
 		} catch (err) {
 			// the act was already done meanwhile: nothing was issued and the caller's mutation has read the member again;
 			// say it calmly and let go
@@ -116,35 +139,45 @@
 	submitLabel={copy.submit}
 	submitVariant={copy.variant}
 	{schema}
-	initial={() => ({})}
+	initial={() => ({ membership_ids: companies.map((c) => c.id) })}
 	{onSubmit}
+	validateOn="blur"
 	closeOnSuccess={false}
 	{done}
 	formId={copy.formId}
 	guardLeave={false}
 >
-	{#snippet fields()}
-		<p class="body-sm text-muted-foreground">{copy.explain}</p>
+	{#snippet fields(form)}
+		<p class="body-sm text-muted-foreground">
+			{copy.explain(companies.length > 0 ? 'the ticked companies' : 'this company')}
+		</p>
+		{#if companies.length > 0}
+			<CheckboxGroup
+				label="Companies"
+				hint="The temporary password signs in to the ticked companies only."
+				options={companies.map((c) => ({ id: c.id, label: c.name, meta: c.note }))}
+				value={form.values.membership_ids ?? []}
+				onValueChange={(ids) => {
+					form.values.membership_ids = ids;
+					form.clearIfValid('membership_ids');
+				}}
+				error={form.errors.membership_ids}
+				testId="reset-companies"
+			/>
+		{/if}
 	{/snippet}
 </FormDialog>
 
 {#snippet done(result: Answer)}
 	<div class="stack stack-relaxed">
-		{#if result.temporary_password && !('person_existed' in result && result.person_existed)}
-			<OneTimeSecret
-				value={result.temporary_password}
-				copyLabel="Copy temporary password"
-				testId="temporary-password"
-			>
-				Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it
-				works for 24 hours.
-			</OneTimeSecret>
-		{:else}
-			<!-- the person keeps the sign-in they have (another company, ADR 0079): nothing was issued -->
-			<Alert variant="success" data-testid="keeps-sign-in">
-				{name} is back. They sign in with their existing password.
-			</Alert>
-		{/if}
+		<OneTimeSecret
+			value={result.temporary_password}
+			copyLabel="Copy temporary password"
+			testId="temporary-password"
+		>
+			Shown only now. Give it to {name} by phone, then close this. It cannot be shown again, and it works
+			for 24 hours.
+		</OneTimeSecret>
 		<div class="cluster">
 			<Button onclick={() => onOpenChange(false)}>Done</Button>
 		</div>

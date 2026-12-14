@@ -6,7 +6,7 @@
 import type { LucideIcon } from '#lib/icons/index.ts';
 import { businessDay, BUSINESS_ZONE } from '#lib/utils/business-time.ts';
 import { BUSINESS_LOCALE } from '#lib/utils/format.ts';
-import { categoryEntry } from './categories.ts';
+import { categoryEntry, type NoticePane } from './categories.ts';
 import type { NotificationDto } from './schemas.ts';
 
 export interface InboxRow {
@@ -20,6 +20,8 @@ export interface InboxRow {
 	unread: boolean;
 	/** Where it opens; null when it opens nothing. */
 	href: string | null;
+	/** The record `href`'s app opens as page state (a member in Team), never in the URL; null when none. */
+	pane: NoticePane | null;
 }
 
 export interface InboxGroup {
@@ -48,41 +50,14 @@ function toRow(n: NotificationDto): InboxRow {
 		body: n.body?.trim() ? n.body : null,
 		time: timeFmt.format(new Date(n.created_at)),
 		unread: n.state === 'unread',
-		href: entry.href(n)
+		href: entry.href(n),
+		pane: entry.pane(n)
 	};
 }
 
-/** The loaded pages of the inbox, as the infinite query holds them. */
-export interface InboxPages {
-	pages: Array<{ items: NotificationDto[] }>;
-}
-
-function mapNotices<D extends InboxPages>(data: D, f: (n: NotificationDto) => NotificationDto): D {
-	return { ...data, pages: data.pages.map((p) => ({ ...p, items: p.items.map(f) })) };
-}
-
-/**
- * What Go's answer to a write means for the pages already loaded: 204 says the transition happened, so the
- * cache is projected instead of re-read. Reading is only ever unread -> read. Go's list leaves dismissed notices
- * out, so a dismissal takes the notice out of the pages, as the next read would.
- */
-export function withNoticeState<D extends InboxPages>(
-	data: D,
-	id: string,
-	state: 'read' | 'dismissed'
-): D {
-	if (state === 'dismissed')
-		return {
-			...data,
-			pages: data.pages.map((p) => ({ ...p, items: p.items.filter((n) => n.id !== id) }))
-		};
-	return mapNotices(data, (n) => (n.id === id && n.state === 'unread' ? { ...n, state } : n));
-}
-
-/** Mark all read: every unread notice of the loaded pages is read. */
-export function withAllRead<D extends InboxPages>(data: D): D {
-	return mapNotices(data, (n) => (n.state === 'unread' ? { ...n, state: 'read' } : n));
-}
+// the cache projections of the inbox's writes live in `cache.ts` (the bell's count query reads them, and this module
+// reaches the categories and the business clock, which the shell need not load)
+export { withAllRead, withNoticeState } from './cache.ts';
 
 /**
  * The inbox in the order Go sent it (newest first; Go leaves the dismissed ones out), consecutive notices of one

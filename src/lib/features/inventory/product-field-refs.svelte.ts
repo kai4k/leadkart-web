@@ -4,7 +4,8 @@
  */
 import type { SelectOption } from '#lib/components/form/index.ts';
 import type { ProductFieldRefs } from './components/ProductFields.svelte';
-import { categoriesQuery, gstRatesQuery, scheduleClassesQuery } from './queries';
+import { activeGstRatesQuery } from '#lib/features/company-settings/index.ts';
+import { categoriesQuery, scheduleClassesQuery } from './queries';
 
 export interface ProductFieldRefsHandle {
 	readonly refs: ProductFieldRefs;
@@ -14,12 +15,12 @@ export interface ProductFieldRefsHandle {
 }
 
 export function createProductFieldRefs(isOpen: () => boolean): ProductFieldRefsHandle {
-	const gst = gstRatesQuery(isOpen);
+	const gst = activeGstRatesQuery(isOpen);
 	const categories = categoriesQuery(isOpen);
 	const schedule = scheduleClassesQuery(isOpen);
 
 	const gstRates = $derived<SelectOption[]>(
-		(gst.data ?? []).map((r) => ({ value: r.id, label: r.label }))
+		(gst.data?.items ?? []).map((r) => ({ value: r.id, label: r.label }))
 	);
 	const categoryOptions = $derived<SelectOption[]>(
 		(categories.data ?? []).map((c) => ({ value: c, label: c }))

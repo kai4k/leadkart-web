@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const PurchaseLeadRequest = /*#__PURE__*/ z
-	.object({ amount_paisa: z.number().int().gte(1) })
+	.object({ amount_paisa: /*#__PURE__*/ z.number().int().gte(1) })
 	.passthrough();

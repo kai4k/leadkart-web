@@ -60,7 +60,7 @@
 		inset: 0;
 		pointer-events: none;
 	}
-	@container (max-width: 388px) {
+	@container (width <= 24.25rem) {
 		.names {
 			display: none;
 		}

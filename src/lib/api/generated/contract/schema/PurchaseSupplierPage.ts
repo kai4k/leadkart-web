@@ -9,8 +9,8 @@ import { PurchaseSupplierRow } from './PurchaseSupplierRow';
 
 export const PurchaseSupplierPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(PurchaseSupplierRow),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		items: /*#__PURE__*/ z.array(PurchaseSupplierRow),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

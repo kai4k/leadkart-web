@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const AssignLeadResponse = /*#__PURE__*/ z
 	.object({
-		assignment_id: z.string().uuid().optional(),
-		assignee_membership_id: z.string().uuid()
+		assignment_id: /*#__PURE__*/ z.string().uuid().optional(),
+		assignee_membership_id: /*#__PURE__*/ z.string().uuid()
 	})
 	.passthrough();

@@ -8,11 +8,11 @@ import { z } from 'zod';
 
 export const CreateImpersonationSessionResponse = /*#__PURE__*/ z
 	.object({
-		session_id: z.string().uuid(),
-		tenant_display_name: z.string(),
-		expires_at_utc: z.string().datetime({ offset: true }),
-		access_token: z.string(),
-		access_token_expires_at_utc: z.string().datetime({ offset: true }),
-		token_type: z.literal('Bearer')
+		session_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_display_name: /*#__PURE__*/ z.string(),
+		expires_at_utc: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		access_token: /*#__PURE__*/ z.string(),
+		access_token_expires_at_utc: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		token_type: /*#__PURE__*/ z.literal('Bearer')
 	})
 	.passthrough();

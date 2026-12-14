@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const RejectUnverifiedContactRequest = /*#__PURE__*/ z
-	.object({ reason: z.string().min(1) })
+	.object({ reason: /*#__PURE__*/ z.string().min(1) })
 	.passthrough();

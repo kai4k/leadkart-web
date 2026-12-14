@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const QuotationPricingRulesDto = /*#__PURE__*/ z
 	.object({
-		limit_bps: z.number().int(),
-		discount_enabled: z.boolean(),
-		cap_bps: z.number().int(),
-		rate_override_allowed: z.boolean()
+		limit_bps: /*#__PURE__*/ z.number().int(),
+		discount_enabled: /*#__PURE__*/ z.boolean(),
+		cap_bps: /*#__PURE__*/ z.number().int(),
+		rate_override_allowed: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

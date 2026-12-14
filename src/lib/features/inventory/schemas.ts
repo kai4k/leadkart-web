@@ -6,6 +6,7 @@
  * A product has no price list and no product types in Go: its rate is the company GST entry it names (`gst_rate_id`),
  * and its HSN code, SKU, dosage form and pack size are fixed once it is made.
  */
+import type { BATCH_WORDS, PRODUCT_WORDS } from '#lib/components/feedback/stock-words.ts';
 import { z } from 'zod';
 import { requiredText } from '#lib/api/request-schema.ts';
 import type { CursorParams } from '#lib/api/pagination.ts';
@@ -22,14 +23,11 @@ import {
 	type ProductMovementDto,
 	type AddBatchRequest,
 	type CreateProductRequest,
+	type FillBatchRequest,
 	type LogMovementRequest,
 	type UpdateProductRequest
 } from '#lib/api/generated/contract/inventory.ts';
-import {
-	CompanyScheduleClassesDto,
-	ListCompanyGstRatesResponse,
-	type CompanyGstRateDto
-} from '#lib/api/generated/contract/company.ts';
+import { CompanyScheduleClassesDto } from '#lib/api/generated/contract/company.ts';
 import { parseExpiryMonth } from '#lib/utils/expiry-month.ts';
 
 // ── Records ─────────────────────────────────────────────────────────
@@ -56,10 +54,6 @@ export const listProductMovementsResponseSchema = ListProductMovementsResponse;
 /** What Go's `GET /inventory/product-categories` answers: `{ items: [{ category }] }`. */
 export const productCategoriesResponseSchema = ListProductCategoriesResponse;
 
-/** One entry of the company's own GST list; a product sends the entry's `id` as `gst_rate_id`. */
-export type GstRate = z.output<typeof CompanyGstRateDto>;
-export const listGstRatesResponseSchema = ListCompanyGstRatesResponse;
-
 /** The company's drug schedule classes and the mode of the field (`off` hides it, `required` demands it). */
 export const scheduleClassesSchema = CompanyScheduleClassesDto;
 export type ScheduleClasses = z.output<typeof scheduleClassesSchema>;
@@ -67,6 +61,13 @@ export type ScheduleClasses = z.output<typeof scheduleClassesSchema>;
 // ── List queries ────────────────────────────────────────────────────
 
 type ProductStatus = 'active' | 'inactive' | 'all';
+
+/**
+ * The gaps the products list filters on (`?missing=`, workbook importer): a field the product misses, or `batch.<field>`
+ * (the product has a batch that misses it), the product's and the batch's gap fields. Go refuses any other value (400
+ * `invalid_missing_filter`).
+ */
+export type ProductMissingFilter = keyof typeof PRODUCT_WORDS | `batch.${keyof typeof BATCH_WORDS}`;
 
 /** The filters Go's `GET /inventory/products` reads; the order is fixed (newest first), there is no `sort`. */
 export interface ListProductsParams extends CursorParams {
@@ -79,6 +80,8 @@ export interface ListProductsParams extends CursorParams {
 	/** Only products with stock held back (C-7). */
 	quarantined?: boolean;
 	expiring_within_days?: number;
+	/** Only the products with this gap (an import left it out). */
+	missing?: ProductMissingFilter;
 }
 
 // ── Forms ───────────────────────────────────────────────────────────
@@ -131,8 +134,16 @@ export const createProductFormSchema = z.object({
 });
 export type CreateProductForm = z.output<typeof createProductFormSchema>;
 
-/** Edit: SKU, dosage form, pack size and HSN code are fixed once a product exists (Go's `UpdateProductRequest`). */
-export const updateProductFormSchema = z.object(productFormFields);
+/**
+ * Edit: SKU, dosage form, pack size and HSN code are fixed once a product has them (Go's `UpdateProductRequest`). One an
+ * import left missing is filled here once (fill-only): blank leaves it missing.
+ */
+export const updateProductFormSchema = z.object({
+	...productFormFields,
+	dosage_form: optionalText(50),
+	pack_size: optionalText(100),
+	hsn_code: z.union([z.literal(''), hsnField])
+});
 export type UpdateProductForm = z.output<typeof updateProductFormSchema>;
 
 /**
@@ -170,6 +181,27 @@ export const addBatchFormSchema = z.object({
 });
 export type AddBatchForm = z.output<typeof addBatchFormSchema>;
 export type AddBatchBody = z.input<typeof AddBatchRequest>;
+
+/**
+ * Fill what an import left missing on a batch (Go's fill-only `FillBatchRequest`): the form asks only for what is
+ * missing, a blank one is not sent, and a value Go already holds is never changed.
+ */
+export const fillBatchFormSchema = z.object({
+	// a batch an import landed without a number (lane LN): its number, as printed
+	batch_number: optionalText(100).default(''),
+	expiry_month: z
+		.string()
+		.trim()
+		.refine((v) => !v || parseExpiryMonth(v) !== undefined, 'form.errors.expiryMonthInvalid')
+		.default(''),
+	manufacture_date: z.string().default(''),
+	manufacturer_name: optionalText(200).default(''),
+	manufacturing_licence_number: optionalText(100).default(''),
+	mrp_rupees: z.number().positive('form.errors.amountPositive').max(MAX_RUPEES).optional(),
+	purchase_rupees: z.number().positive('form.errors.amountPositive').max(MAX_RUPEES).optional()
+});
+export type FillBatchForm = z.output<typeof fillBatchFormSchema>;
+export type FillBatchBody = z.input<typeof FillBatchRequest>;
 
 /** The movements a person may log by hand: the order saga's `reservation` and `release` are not offered. */
 const LOGGABLE_MOVEMENTS = [

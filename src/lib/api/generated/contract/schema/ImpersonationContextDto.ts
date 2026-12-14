@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const ImpersonationContextDto = /*#__PURE__*/ z
-	.object({ session_id: z.string().uuid(), tenant_display_name: z.string() })
+	.object({
+		session_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_display_name: /*#__PURE__*/ z.string()
+	})
 	.passthrough();

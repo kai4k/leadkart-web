@@ -13,9 +13,13 @@ import {
 	RateLimitError,
 	parseRetryAfter,
 	describeError,
-	describeReasonError
+	describeReasonError,
+	ImportRefusedError,
+	refusesFields
 } from '#lib/api/errors.ts';
 import { SCOPE_EXPIRED_MESSAGE } from '#lib/api/scope-header.ts';
+import { BulkImportRowResult } from '#lib/api/generated/contract/users.ts';
+import { fake } from '../../support/fake/vitest.ts';
 
 describe('Error subclass hierarchy', () => {
 	describe('NetworkError', () => {
@@ -157,6 +161,21 @@ describe('ApiError.fromResponse — status mapping', () => {
 			existing_lead_id: '../x'
 		});
 		expect((bogus as ConflictError).existingLeadId).toBeUndefined();
+	});
+
+	// lane OW: Go names the field a conflict is on (`errors{mobile: [mobile_taken]}`), for the form to mark it
+	it('a 409 that names a field carries it as typed field errors; one that names none has none', () => {
+		const err = ApiError.fromResponse(res(409), {
+			error: 'mobile_taken',
+			errors: { mobile: ['mobile_taken'] }
+		});
+		expect(err).toBeInstanceOf(ConflictError);
+		expect((err as ConflictError).fields).toEqual({ mobile: 'mobile_taken' });
+		expect(refusesFields(err)).toBe(true);
+		expect(refusesFields(ApiError.fromResponse(res(409), { error: 'slug_taken' }))).toBe(false);
+		expect(refusesFields(new ValidationError({ email: 'invalid_email' }, 422))).toBe(true);
+		expect(refusesFields(new ValidationError({}, 422))).toBe(false);
+		expect(refusesFields(new Error('x'))).toBe(false);
 	});
 
 	it('any other 409 has no holders', () => {
@@ -754,5 +773,74 @@ describe('describeReasonError (the reason dialogs share one error branch)', () =
 			reasonError: null,
 			banner: 'Failed.'
 		});
+	});
+});
+
+describe('ImportRefusedError (422 import_chunk_refused: a bulk import commit refused, nothing written)', () => {
+	const refusedRow = () =>
+		fake(BulkImportRowResult, { ok: false, errors: { email: ['already_member'] } });
+	const passedRow = () => fake(BulkImportRowResult, { ok: true });
+
+	it('carries the verdict of every row, as Go sent it', () => {
+		const results = [passedRow(), refusedRow()];
+		const err = ApiError.fromResponse(res(422), { error: 'import_chunk_refused', results });
+		expect(err).toBeInstanceOf(ImportRefusedError);
+		expect(err).toBeInstanceOf(ApiError);
+		expect(err).not.toBeInstanceOf(ValidationError);
+		expect(err.status).toBe(422);
+		expect(err.code).toBe('import_chunk_refused');
+		expect((err as ImportRefusedError).results).toEqual(results);
+	});
+
+	it('a 422 with another code is a ValidationError', () => {
+		const err = ApiError.fromResponse(res(422), {
+			error: 'validation_failed',
+			results: [refusedRow()]
+		});
+		expect(err).toBeInstanceOf(ValidationError);
+		expect(err).not.toBeInstanceOf(ImportRefusedError);
+	});
+
+	it('the code on another status is not a refusal', () => {
+		const err = ApiError.fromResponse(res(409), {
+			error: 'import_chunk_refused',
+			results: [refusedRow()]
+		});
+		expect(err).not.toBeInstanceOf(ImportRefusedError);
+	});
+
+	it.each([
+		['no results', {}],
+		['results that are not rows', { results: [{ index: -1, ok: 'no' }] }]
+	])('%s: the body does not match the contract (SchemaError)', (_n, extra) => {
+		const err = ApiError.fromResponse(res(422), { error: 'import_chunk_refused', ...extra });
+		expect(err).toBeInstanceOf(SchemaError);
+		expect(err).not.toBeInstanceOf(ImportRefusedError);
+	});
+});
+
+describe('the bulk import codes speak English', () => {
+	it.each([
+		[429, 'import_rate_limited', 'Too many import steps at once. Wait a moment, then continue.'],
+		[409, 'import_conflict', 'These records changed while importing. Check them and try again.'],
+		[
+			409,
+			'inbox_row_closed',
+			'This row was resolved or dismissed just now. It has been read again.'
+		],
+		[
+			413,
+			'import_chunk_too_large',
+			'Part of the file is too large to send at once. Split it into smaller files and try again.'
+		],
+		[
+			400,
+			'import_command_id_required',
+			'This import step could not be confirmed. Re-check the remaining rows and continue.'
+		]
+	])('%i %s', (status, code, copy) => {
+		const err = ApiError.fromResponse(res(status), { error: code });
+		expect(err.message).toBe(copy);
+		expect(describeError(err)).toBe(copy);
 	});
 });

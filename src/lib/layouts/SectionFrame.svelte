@@ -13,13 +13,14 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import NestedPageHeaders from './NestedPageHeaders.svelte';
 
-	let { nav, children }: { nav: Snippet; children: Snippet } = $props();
+	/** `title`: the open section's name, the pane's while it is a tab stop of its own (AppFrame `listTitle`). */
+	let { nav, title, children }: { nav: Snippet; title?: string; children: Snippet } = $props();
 </script>
 
 <div data-app-fit>
-	<AppFrame {nav}>
+	<AppFrame {nav} listTitle={title}>
 		{#snippet list()}
-			<div class="p-4 @min-[760px]/app-frame:p-6">
+			<div class="@min-pane-2/app-frame:p-6 p-4">
 				<NestedPageHeaders>
 					{@render children()}
 				</NestedPageHeaders>

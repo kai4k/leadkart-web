@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const MarkAllReadResponse = /*#__PURE__*/ z
-	.object({ marked_read: z.number().int() })
+	.object({ marked_read: /*#__PURE__*/ z.number().int() })
 	.passthrough();

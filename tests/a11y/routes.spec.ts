@@ -1,12 +1,15 @@
 import type { Page } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { test, expect } from '../e2e/helpers/servers';
+import { utils, write } from 'xlsx';
+import { test, expect } from '../e2e/helpers/test';
 import { appOrigin } from '../e2e/helpers/worker-ports';
 import { signInAsTier, type SignInOpts } from '../e2e/helpers/sign-in';
 import { resetMock, registerMocks } from '../e2e/helpers/mock';
 import { fakeTenantDto, fakeUserDto, TEST_TENANT_ID } from '../e2e/helpers/fake-jwt';
 import { settleForScan } from '../e2e/helpers/settle';
 import { stockProduct } from '../e2e/helpers/stock-fixtures';
+import { gstRatesList } from '../e2e/helpers/gst-rate-fixtures';
+import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { enterAcme } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
@@ -14,6 +17,9 @@ import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
+	BulkImportRowResult,
+	BulkLandedRow,
+	SalesTargetHistoryResponse,
 	SalesTargetNode,
 	SalesTargetsResponse,
 	SearchResponse,
@@ -32,8 +38,12 @@ import {
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
 	fakeDepositSlip,
+	fakeGstRate,
+	fakeInboxRow,
 	fakeInvoice,
 	fakeLead,
+	fakeOpeningReceivable,
+	fakeOpeningPayable,
 	fakeOrder,
 	fakeOrderLine,
 	fakePerson,
@@ -44,6 +54,30 @@ import {
 	fakeReceivable,
 	fakeRole
 } from '../support/fake/playwright';
+
+/** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
+function companyWorkbook() {
+	const wb = utils.book_new();
+	utils.book_append_sheet(wb, utils.aoa_to_sheet([['Workbook version', 1]]), 'Read me');
+	for (const [name, prefix] of [
+		['Suppliers', 'S'],
+		['Customers', 'C']
+	] as const)
+		utils.book_append_sheet(
+			wb,
+			utils.aoa_to_sheet([
+				['Source key', 'Name', 'Old code'],
+				[`${prefix}1`, 'Zen', 'z'],
+				[`${prefix}2`, 'Om', 'o']
+			]),
+			name
+		);
+	return {
+		name: 'company.xlsx',
+		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+		buffer: write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
+	};
+}
 
 /** The records the "record open" scans open (RW3-I6): Go answers, as the apps read them. */
 const ALICE = fakeUserDto({
@@ -285,6 +319,26 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('Complete your data (/home/complete-your-data), with gaps in every section', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/data-completeness',
+					status: 200,
+					body: DATA_GAPS
+				}
+			]);
+			await page.goto('/home/complete-your-data');
+			await expect(page.getByRole('region', { name: 'Your records' })).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
 		test("tenant-admin Home with the Today list open in its sheet ('N more to do')", async ({
 			page
 		}) => {
@@ -384,6 +438,17 @@ function defineRoutes() {
 			'identity.roles.view'
 		]
 	};
+	// the workbook kinds' importer: each app's read and import permissions
+	const WORKBOOK_IMPORTER = [
+		...(TENANT_ADMIN.permissions ?? []),
+		'purchase.suppliers.read',
+		'purchase.suppliers.import',
+		'inventory.catalog.read',
+		'inventory.catalog.import',
+		'orders.payments.read',
+		'crm.customers.import',
+		'orders.customers.import'
+	];
 
 	test.describe('@a11y settings routes', () => {
 		test.beforeEach(async () => {
@@ -441,6 +506,26 @@ function defineRoutes() {
 			]);
 			await page.goto('/settings/tenant/profile');
 			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		// importer Task 19: the company's way into Import a workbook, in the settings header
+		test('tenant/profile — with Import a workbook', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['identity.tenants.view', 'purchase.suppliers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				}
+			]);
+			await page.goto('/settings/tenant/profile');
+			await page.waitForLoadState('networkidle');
+			await expect(page.getByRole('link', { name: 'Import a workbook' })).toBeVisible();
 			await expectClean(page, 'main');
 		});
 
@@ -515,6 +600,159 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// Plan 2 web Task 12: the team import, at Upload and at Review (every row dry-run ready)
+		test('users import — Upload and Review', async ({ page }) => {
+			await signInAsTier(page, {
+				...TENANT_ADMIN,
+				permissions: [...(TENANT_ADMIN.permissions ?? []), 'identity.users.import']
+			});
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				},
+				{
+					method: 'POST',
+					path: '/api/v1/users/bulk',
+					status: 200,
+					headers: { 'cache-control': 'no-store' },
+					body: {
+						results: [0, 1].map((index) => fake(BulkImportRowResult, { index, ok: true }))
+					}
+				}
+			]);
+			await page.goto('/settings/users/import');
+			await expectClean(page, 'main');
+
+			const csv = [
+				'First name,Last name,Email,Role,Reports to (email),Mobile',
+				`Meera,Sharma,meera@acme.test,${ROLE.name},,`,
+				`Arjun,Patel,arjun@acme.test,${ROLE.name},meera@acme.test,98765 00001`
+			].join('\n');
+			await page
+				.locator('input[type="file"]')
+				.setInputFiles({ name: 'team.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+			await page.getByRole('button', { name: 'Check rows' }).click();
+			await expect(page.getByRole('button', { name: 'Approve 2' })).toBeEnabled();
+			await expectClean(page, 'main');
+		});
+
+		// importer Task 18: each workbook kind's import page at Upload
+		for (const path of [
+			'/purchase/import/suppliers',
+			'/inventory/import/medicines',
+			'/inventory/import/batches',
+			'/payments/import/customers',
+			'/payments/import/open-bills'
+		])
+			test(`workbook import ${path} — Upload`, async ({ page }) => {
+				await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+				await registerMocks([
+					{
+						method: 'GET',
+						path: '/api/v1/imports',
+						status: 200,
+						body: { imports: [], has_more: false }
+					}
+				]);
+				await page.goto(path);
+				await expectClean(page, 'main');
+			});
+
+		// importer Task 18: a workbook kind at Review and Done, every row state on screen
+		test('workbook import batches — Review and Done', async ({ page }) => {
+			await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+			const states = ['created', 'incomplete', 'already_there', 'to_fix'] as const;
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				},
+				{
+					method: 'POST',
+					path: '/api/v1/inventory/batches/bulk',
+					status: 200,
+					headers: { 'cache-control': 'no-store' },
+					echo: ['import_id'],
+					body: {
+						import_id: '00000000-0000-4000-8000-00000000f001',
+						results: states.map((state, index) =>
+							fake(BulkLandedRow, {
+								index,
+								source_key: `B${index}`,
+								state,
+								missing_fields:
+									state === 'incomplete' ? [{ field: 'expiry_date', blocks: [] }] : [],
+								reasons: state === 'to_fix' ? [{ code: 'required', field: 'product_key' }] : [],
+								notes: []
+							})
+						)
+					}
+				}
+			]);
+			await page.goto('/inventory/import/batches');
+			const csv = [
+				'Source key,Product key,Batch number',
+				'B0,P1,A1',
+				'B1,P1,A2',
+				'B2,P1,A3',
+				'B3,,A4'
+			].join('\n');
+			await page
+				.locator('input[type="file"]')
+				.setInputFiles({ name: 'batches.csv', mimeType: 'text/csv', buffer: Buffer.from(csv) });
+			await expect(page.getByRole('button', { name: 'Approve 4' })).toBeEnabled();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Approve 4' }).click();
+			await expect(page.getByRole('link', { name: 'Open the Stock Import inbox' })).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		// importer Task 19: the company workbook import at Upload, Review and Done
+		test('company workbook import — Upload, Review and Done', async ({ page }) => {
+			await signInAsTier(page, { ...TENANT_ADMIN, permissions: WORKBOOK_IMPORTER });
+			await registerMocks(
+				[
+					'/api/v1/purchase/suppliers/bulk',
+					'/api/v1/crm/customers/bulk',
+					'/api/v1/orders/customer-accounts/bulk'
+				].map((path) => ({
+					method: 'POST' as const,
+					path,
+					status: 200,
+					headers: { 'cache-control': 'no-store' },
+					echo: ['import_id'],
+					body: {
+						import_id: '00000000-0000-4000-8000-00000000f001',
+						results: [0, 1].map((index) =>
+							fake(BulkLandedRow, {
+								index,
+								source_key: `K${index}`,
+								state: index === 1 ? 'to_fix' : 'created',
+								...(index === 1 ? { id: undefined } : {}),
+								missing_fields: [],
+								reasons: index === 1 ? [{ code: 'required', field: 'name' }] : [],
+								notes: []
+							})
+						)
+					}
+				}))
+			);
+			await page.goto('/settings/import');
+			await expectClean(page, 'main');
+			await page.locator('input[type="file"]').setInputFiles(companyWorkbook());
+			await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeEnabled();
+			await expectClean(page, 'main');
+			await page.getByRole('button', { name: 'Import', exact: true }).click();
+			await expect(page.getByRole('button', { name: 'Download the result' })).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
 		test('roles — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -548,7 +786,6 @@ function defineRoutes() {
 				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } }
 			]);
 			await page.goto('/settings/users');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');
 			await expect(detail).toBeVisible();
@@ -594,7 +831,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/users');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');
 			await expect(detail).toBeVisible();
@@ -649,15 +885,11 @@ function defineRoutes() {
 					method: 'POST',
 					path: `/api/v1/users/${leaver.membership_id}/reactivate`,
 					status: 201,
-					body: fake(ReactivateUserResponse, {
-						temporary_password: 'Calm-Otter-Quartz-7305',
-						person_existed: false
-					}),
+					body: fake(ReactivateUserResponse, { temporary_password: 'Calm-Otter-Quartz-7305' }),
 					headers: { 'cache-control': 'no-store' }
 				}
 			]);
 			await page.goto('/settings/users?status=left');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Alice Anderson/ }).click();
 			const detail = page.getByTestId('member-detail');
 			await expect(detail).toBeVisible();
@@ -713,7 +945,6 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/users/hierarchy');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('button', { name: /Show the reports of Bina Boss/ }).click();
 			await expect(page.getByTestId('org-tree')).toContainText('Alice Anderson');
 			await expectClean(page, 'main');
@@ -746,7 +977,6 @@ function defineRoutes() {
 			});
 			await registerMocks([COMPANIES]);
 			await page.goto('/operator/tenants');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page
 				.getByTestId('companies-list')
 				.getByRole('button', { name: /Acme Pharma/ })
@@ -779,7 +1009,6 @@ function defineRoutes() {
 				COMPANIES
 			]);
 			await page.goto('/operator/persons');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			await page.getByRole('searchbox', { name: /search people/i }).fill('asha');
 			await expect(page.getByTestId('people-list')).toContainText('Asha Rao');
 			await expectClean(page, 'main');
@@ -815,11 +1044,19 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/platform/persons/${PERSON.id}/memberships`,
 					status: 200,
-					body: { memberships: [] }
+					// the reset lists the current companies, and is held without one (T15 fix round 1)
+					body: {
+						memberships: [
+							fakeUserDto({
+								person_id: PERSON.id,
+								status: 'active',
+								tenant_display_name: 'Acme Pharma'
+							})
+						]
+					}
 				}
 			]);
 			await page.goto('/operator/persons');
-			await page.waitForSelector('html[data-hydrated="true"]');
 			const views = page.getByRole('navigation', { name: 'People views' });
 			await views.getByRole('link', { name: 'Email changes' }).click();
 			await expect(page.getByTestId('staff-email-changes-list')).toContainText(request.new_email);
@@ -859,6 +1096,37 @@ function defineRoutes() {
 				).toHaveAttribute('href', `/operator/scope/${section}`);
 				await expectClean(page, '[data-shell="screen"]');
 			}
+		});
+
+		// Plan 2 web Task 12: the operator's team import inside the company's scope, at Upload
+		test('company scope — team import', async ({ page }) => {
+			await enterAcme(page, {}, 1280);
+			await registerMocks([
+				{ method: 'GET', path: '/api/v1/roles', status: 200, body: { roles: [ROLE] } },
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				}
+			]);
+			await page.goto('/operator/scope/members/import');
+			await expect(page.getByRole('region', { name: 'Import team' })).toBeVisible();
+			await expectClean(page, '[data-shell="screen"]');
+		});
+
+		// Impersonating: the company's Home under the banner the held session's capabilities carry
+		test('impersonation session — the banner on the company Home', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				impersonation: {
+					session_id: '00000000-0000-4000-8000-000000000102',
+					tenant_display_name: 'Beta Meds'
+				}
+			});
+			await expect(page.getByRole('region', { name: 'Impersonation session' })).toBeVisible();
+			// the whole page: the banner sits above the screen, in the shell's banner row
+			await expectClean(page);
 		});
 	});
 
@@ -999,6 +1267,43 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('payments — an opening balance open beside the Due list (/payments/due/opening/{id})', async ({
+			page
+		}) => {
+			const id = '00000000-0000-4000-8000-000000000a05';
+			const opening = fakeOpeningReceivable(
+				{ id, status: 'overdue', outstanding_paise: 50_000, payments: [] },
+				{ seed: 'a11y-payments-opening' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'orders.payments.read',
+					'orders.payments.record',
+					'orders.orders.read',
+					'crm.leads.read'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receivables',
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/opening-receivables/${id}`,
+					status: 200,
+					body: opening
+				}
+			]);
+			await page.goto(`/payments/due/opening/${id}`);
+			await expect(page.getByTestId('opening-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('payments — a customer open beside the Customers list', async ({ page }) => {
 			const row = fakeCustomerAccountRow(
 				{ outstanding_paise: 150_000, overdue_paise: 50_000, oldest_due_on: '2026-12-01' },
@@ -1092,6 +1397,32 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto('/settings/tenant/bank-accounts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('settings — the company GST rates', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: [
+					'identity.tenants.view',
+					'company_settings.read',
+					'company_settings.tax.manage'
+				]
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				gstRatesList([
+					fakeGstRate({ rate_bps: 1800, label: 'GST 18%', active: true }),
+					fakeGstRate({ rate_bps: 500, label: 'GST 5%', active: false })
+				])
+			]);
+			await page.goto('/settings/tenant/gst-rates');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -1386,7 +1717,21 @@ function defineRoutes() {
 				tier: 'tenant-user',
 				permissions: ['orders.orders.read', 'orders.targets.manage']
 			});
-			await registerMocks([TARGET_MOCK]);
+			await registerMocks([
+				TARGET_MOCK,
+				// the open member's history and the names it shows
+				{
+					method: 'GET',
+					path: `/api/v1/sales-targets/${TARGET_MEMBER}/${TARGET_MONTH}/history`,
+					status: 200,
+					body: fake(SalesTargetHistoryResponse, {
+						membership_id: TARGET_MEMBER,
+						period: TARGET_MONTH,
+						versions: []
+					})
+				},
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
 			await page.goto('/reports/targets/month');
 			await page.getByTestId('targets-list').getByText('Asha Rao').click();
 			await expect(page.getByTestId('target-detail')).toBeVisible();
@@ -1500,6 +1845,43 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// lane OA: a payables row of the old books, a bill landed without its number, open beside the list
+		test('purchase payables — an opening bill open beside the list (/purchase/payables/opening/{id})', async ({
+			page
+		}) => {
+			await signInAsTier(page, {
+				...BUYER,
+				permissions: [...BUYER.permissions!, 'purchase.suppliers.import']
+			});
+			const OPENING = fakeOpeningPayable(
+				{
+					id: RECORD(62),
+					kind: 'bill',
+					outstanding_paise: 50_000,
+					missing_fields: [{ field: 'bill_number', blocks: [] }]
+				},
+				{ seed: 'a11y-purchase-opening' }
+			);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/purchase/payables',
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/purchase/opening-payables/${OPENING.id}`,
+					status: 200,
+					body: OPENING
+				}
+			]);
+			await page.goto(`/purchase/payables/opening/${OPENING.id}`);
+			await expect(page.getByTestId('opening-payable-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('inventory — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_CRM);
 			await registerMocks([
@@ -1542,10 +1924,89 @@ function defineRoutes() {
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
+
+		// the Import inbox of each app (workbook importer): a held row open beside the rows still to fix, and an empty inbox
+		const INBOX_ROW = (id: string, kind: 'products' | 'customer_accounts', sourceKey: string) =>
+			fakeInboxRow(
+				{
+					id,
+					kind,
+					source_key: sourceKey,
+					status: 'open',
+					reasons: [{ code: 'required', field: 'name' }],
+					waiting_children: []
+				},
+				{ seed: `a11y-inbox-${kind}` }
+			);
+
+		test('stock import inbox — a held medicine open beside the rows to fix', async ({ page }) => {
+			const row = INBOX_ROW(RECORD(70), 'products', 'P9');
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['inventory.catalog.read', 'inventory.catalog.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [row], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/imports/inbox/${row.id}`, status: 200, body: row }
+			]);
+			await page.goto(`/inventory/import-inbox/${row.id}`);
+			await expect(page.getByTestId('import-row-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments import inbox — a held customer account open beside the rows to fix', async ({
+			page
+		}) => {
+			const row = INBOX_ROW(RECORD(71), 'customer_accounts', 'C9');
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.payments.read', 'orders.customers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [row], has_more: false }
+				},
+				{ method: 'GET', path: `/api/v1/imports/inbox/${row.id}`, status: 200, body: row }
+			]);
+			await page.goto(`/payments/import-inbox/${row.id}`);
+			await expect(page.getByTestId('import-row-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('purchase import inbox — nothing to fix', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['purchase.suppliers.read', 'purchase.suppliers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/purchase/import-inbox');
+			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
 	});
 
 	// A detail page whose record cannot be loaded still has exactly one <h1> (expectClean counts them).
 	test.describe('@a11y detail pages that fail to load', () => {
+		// only the record that fails is this scan's subject: the list the detail opens over is left unanswered
+		test.use({ allowUnregistered: true });
 		test.beforeEach(async () => {
 			await resetMock();
 		});

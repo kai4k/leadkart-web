@@ -1,10 +1,11 @@
 /**
  * Purchase writes (ADR 0074): a change fills its detail (a 204 re-reads it); a create re-reads the lists, the derived views
- * and the documents that carry its figures; goods in and returns also re-read the godown. A warning Go sends with a
+ * and the documents that carry its figures; goods in and returns re-read the godown when Inventory answers (the settle), not on the press. A warning Go sends with a
  * create is said with the success.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { QueryClient, type MutationObserver } from '@tanstack/svelte-query';
+import { ConflictError } from '#lib/api/errors.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
@@ -17,6 +18,8 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.
 vi.mock('#lib/components/ui/index.ts', () => ({ toast }));
 const gw = vi.hoisted(() => ({
 	postReceipt: vi.fn(),
+	retryReceipt: vi.fn(),
+	retryDebitNote: vi.fn(),
 	recordPayment: vi.fn(),
 	issueDebitNote: vi.fn(),
 	placeOrder: vi.fn(),
@@ -40,6 +43,8 @@ import {
 	issueDebitNoteMutation,
 	placeOrderMutation,
 	postReceiptMutation,
+	retryDebitNoteMutation,
+	retryReceiptMutation,
 	recordPaymentMutation,
 	setSupplierActiveMutation,
 	updateSupplierMutation
@@ -95,15 +100,40 @@ describe('a change to one document', () => {
 });
 
 describe('a create', () => {
-	it('goods in re-reads the order and materials it fills, the supplier it moves, and the godown', async () => {
-		gw.postReceipt.mockResolvedValue({ id: 'g1', number: 'GRN-0001' });
+	it('goods in re-reads the order and materials it fills and the supplier it moves, and not the godown yet', async () => {
+		gw.postReceipt.mockResolvedValue({ id: 'g1', number: 'GRN-0001', status: 'received' });
 		await run(postReceiptMutation, { supplier_id: 's1' });
 		for (const kind of ['order', 'material', 'supplier'])
 			expect(invalidated).toContainEqual(['purchase', 'detail', kind]);
-		expect(invalidated).toContainEqual(['inventory', 'list']);
-		expect(invalidated).toContainEqual(['inventory', 'product']);
-		expect(invalidated).not.toContainEqual(['inventory']);
+		// the stock moves when Inventory answers: the settle re-reads it, not the press
+		expect(invalidated.filter((k) => k[0] === 'inventory')).toEqual([]);
 		expect(toast.success).toHaveBeenCalledWith('Goods in GRN-0001 saved', undefined);
+	});
+
+	it('a receipt Inventory has not answered yet says it is taking the stock in', async () => {
+		gw.postReceipt.mockResolvedValue({ id: 'g1', number: 'GRN-0001', status: 'pending' });
+		await run(postReceiptMutation, { supplier_id: 's1' });
+		expect(toast.success).toHaveBeenCalledWith(
+			'Goods in GRN-0001 recorded, taking stock in',
+			undefined
+		);
+	});
+
+	it('a pending return says it is taking the stock out, and re-reads the bill it lowers, not the godown', async () => {
+		gw.issueDebitNote.mockResolvedValue({ id: 'd1', number: 'DN-0001', status: 'pending' });
+		await run(issueDebitNoteMutation, { supplier_id: 's1' });
+		expect(invalidated).toContainEqual(['purchase', 'detail', 'bill']);
+		expect(invalidated.filter((k) => k[0] === 'inventory')).toEqual([]);
+		expect(toast.success).toHaveBeenCalledWith(
+			'Return DN-0001 recorded, taking stock out',
+			undefined
+		);
+	});
+
+	it('a return issued at once says so', async () => {
+		gw.issueDebitNote.mockResolvedValue({ id: 'd1', number: 'DN-0002', status: 'issued' });
+		await run(issueDebitNoteMutation, { supplier_id: 's1' });
+		expect(toast.success).toHaveBeenCalledWith('Return DN-0002 saved', undefined);
 	});
 
 	it('a payment re-reads the bills it settled and the supplier, and moves no stock', async () => {
@@ -112,13 +142,6 @@ describe('a create', () => {
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'bill']);
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'supplier']);
 		expect(invalidated.filter((k) => k[0] === 'inventory')).toEqual([]);
-	});
-
-	it('a return takes stock out of the godown and lowers the bill', async () => {
-		gw.issueDebitNote.mockResolvedValue({ id: 'd1', number: 'DN-0001' });
-		await run(issueDebitNoteMutation, { supplier_id: 's1' });
-		expect(invalidated).toContainEqual(['purchase', 'detail', 'bill']);
-		expect(invalidated).toContainEqual(['inventory', 'list']);
 	});
 
 	it('the cash warning is said with the success, as a warning: the payment is recorded', async () => {
@@ -134,5 +157,49 @@ describe('a create', () => {
 			undefined
 		);
 		expect(toast.success).not.toHaveBeenCalled();
+	});
+});
+
+describe('Try again (X4E-5)', () => {
+	it('sends a stalled receipt again: the answer fills its detail, a 204 re-reads it', async () => {
+		const receipt = { id: 'g1', status: 'pending', stalled: false };
+		gw.retryReceipt.mockResolvedValue(receipt);
+		await run(retryReceiptMutation, { id: 'g1' });
+		expect(gw.retryReceipt).toHaveBeenCalledWith('g1');
+		expect(h.qc.getQueryData(['purchase', 'detail', 'receipt', 'g1'])).toEqual(receipt);
+		invalidated.length = 0;
+		gw.retryReceipt.mockResolvedValue(null);
+		await run(retryReceiptMutation, { id: 'g1' });
+		expect(invalidated).toContainEqual(['purchase', 'detail', 'receipt', 'g1']);
+	});
+
+	it('sends a stalled return again the same way', async () => {
+		const note = { id: 'd1', status: 'pending', stalled: false };
+		gw.retryDebitNote.mockResolvedValue(note);
+		await run(retryDebitNoteMutation, { id: 'd1' });
+		expect(gw.retryDebitNote).toHaveBeenCalledWith('d1');
+		expect(h.qc.getQueryData(['purchase', 'detail', 'debitNote', 'd1'])).toEqual(note);
+	});
+});
+
+describe('Try again answered not_pending (X4E-5)', () => {
+	const settledMeanwhile = () => new ConflictError(undefined, undefined, 'not_pending');
+
+	it.each([
+		['receipt', retryReceiptMutation, gw.retryReceipt, 'g1'],
+		['debitNote', retryDebitNoteMutation, gw.retryDebitNote, 'd1']
+	] as const)(
+		'a %s Inventory already answered is re-read: the screen no longer says Pending',
+		async (kind, make, call, id) => {
+			call.mockRejectedValue(settledMeanwhile());
+			await run(make, { id }).catch(() => undefined);
+			expect(invalidated).toContainEqual(['purchase', 'detail', kind, id]);
+		}
+	);
+
+	it('a retry that worked re-reads nothing on its own account: the answer is written', async () => {
+		gw.retryReceipt.mockResolvedValue({ id: 'g1', status: 'pending', stalled: false });
+		await run(retryReceiptMutation, { id: 'g1' });
+		expect(invalidated).not.toContainEqual(['purchase', 'detail', 'receipt', 'g1']);
 	});
 });

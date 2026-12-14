@@ -10,6 +10,7 @@
  */
 export {
 	createUrlFilters,
+	readUrlFilters,
 	type UrlFilters,
 	type UrlFilterValue,
 	type UrlFiltersBase,
@@ -81,7 +82,9 @@ export { createDraft, type Draft } from './use-draft.svelte';
 
 export {
 	createPaneSelection,
+	gotoPaneEntry,
 	listQuery,
+	paneEntryClick,
 	paneEntryState,
 	type PaneSelection,
 	type PaneState,

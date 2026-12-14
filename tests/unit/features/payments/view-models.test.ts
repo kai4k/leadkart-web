@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { fakeCheque, fakeChequeLegal, fakeReceivable } from '../../../support/fake/vitest.ts';
+import {
+	fakeCheque,
+	fakeChequeLegal,
+	fakeOpeningReceivable,
+	fakeReceivable
+} from '../../../support/fake/vitest.ts';
 import {
 	chequeListParams,
 	chequeRow,
@@ -8,14 +13,16 @@ import {
 	customerLink,
 	dueDistance,
 	dueRow,
+	openingFacts,
+	openingStatusView,
 	dueStatusView,
 	inChequesNote,
 	isChequeView,
 	legalSteps,
-	PAYMENT_VIEWS,
 	receivableListParams,
 	whatsappReminderLink
 } from '#lib/features/payments/view-models.ts';
+import { PAYMENT_VIEWS } from '#lib/features/payments/views.ts';
 
 describe('dueStatusView: only overdue is red', () => {
 	it.each([
@@ -54,6 +61,7 @@ describe('the due rows', () => {
 			outstanding_paise: 75_800
 		});
 		expect(dueRow(r)).toMatchObject({
+			id: r.document_id,
 			title: 'Sharma Medicos',
 			sub: 'INV/2026-27/00041',
 			meta: '3 days late',
@@ -79,6 +87,7 @@ describe('the due rows', () => {
 		expect(link).toMatch(/^https:\/\/wa\.me\/919800000001\?text=/);
 		expect(decodeURIComponent(link ?? '')).toContain('INV-41');
 		expect(whatsappReminderLink({ ...r, customer_phone_e164: '' })).toBeNull();
+		expect(whatsappReminderLink({ ...r, customer_phone_e164: undefined })).toBeNull();
 	});
 
 	it('words the reminder by whether the invoice is late: "was due" only when it is overdue (RCV-M26)', () => {
@@ -104,6 +113,7 @@ describe('the lists', () => {
 		expect(receivableListParams({ status: 'overdue' }, undefined, 'sha')).toEqual({
 			status: 'overdue',
 			bucket: undefined,
+			missing: undefined,
 			customer_lead_id: undefined,
 			customer: 'sha'
 		});
@@ -111,6 +121,14 @@ describe('the lists', () => {
 			status: undefined,
 			customer: undefined
 		});
+	});
+
+	// lane OA (BFF 5ab): "Complete your data" opens the opening bills without a number (Go 400s any other value)
+	it('the due list takes the gap Go filters by, and nothing else', () => {
+		expect(receivableListParams({ missing: 'bill_number' }, undefined, '').missing).toBe(
+			'bill_number'
+		);
+		expect(receivableListParams({ missing: 'phone' }, undefined, '').missing).toBeUndefined();
 	});
 
 	it('the due list takes one of Go ageing buckets and nothing else', () => {
@@ -230,5 +248,58 @@ describe('cheques', () => {
 		);
 		expect(steps.map((s) => s.state)).toEqual(['done', 'done', 'ahead']);
 		expect(steps.map((s) => s.urgent)).toEqual([false, true, false]);
+	});
+});
+
+describe('an opening receivable (owed before LeadKart, imported)', () => {
+	const value = (facts: ReturnType<typeof openingFacts>, label: string) =>
+		facts.find((f) => f.label === label)?.value;
+
+	it('says what it is and what is owed; a missing bill amount or phone is kept, drawn as missing', () => {
+		const facts = openingFacts(
+			fakeOpeningReceivable({
+				kind: 'difference',
+				bill_amount_paise: null,
+				customer_phone_e164: undefined,
+				open_paise: 90_000,
+				received_paise: 20_000,
+				credit_applied_paise: 5_000,
+				outstanding_paise: 65_000
+			})
+		);
+		expect(value(facts, 'What it is')).toBe('Ledger difference from the old books');
+		expect(value(facts, 'Owed')).toBe('₹650.00');
+		expect(value(facts, 'Credits applied')).toBe('₹50.00');
+		expect(facts.find((f) => f.label === 'Bill amount')).toBeDefined();
+		expect(value(facts, 'Bill amount')).toBeNull();
+		expect(value(facts, 'Mobile')).toBeNull();
+	});
+
+	// lane OA (BFF 5aa): a receipt the old books never set against a bill is a credit on the account, never due
+	it('an on-account receipt is a credit: "On account", never due, never a bill', () => {
+		const r = fakeOpeningReceivable({
+			kind: 'on_account',
+			status: 'on_account',
+			number: '',
+			bill_amount_paise: null,
+			open_paise: -12_000,
+			outstanding_paise: 0
+		});
+		const facts = openingFacts(r);
+		expect(value(facts, 'What it is')).toBe('On-account receipt');
+		expect(value(facts, 'Opening')).toBe('Credit of ₹120.00');
+		expect(value(facts, 'Owed')).toBe('Nothing');
+		expect(facts.find((f) => f.label === 'Bill amount')).toBeUndefined();
+		expect(facts.find((f) => f.label === 'Terms')).toBeUndefined();
+		expect(openingStatusView(r.status)).toEqual({ label: 'On account', variant: 'neutral' });
+		expect(openingStatusView('overdue')).toEqual(dueStatusView('overdue'));
+	});
+
+	it('a negative opening is a credit the customer holds, never a debt', () => {
+		const facts = openingFacts(
+			fakeOpeningReceivable({ kind: 'bill', open_paise: -5_000, outstanding_paise: -5_000 })
+		);
+		expect(value(facts, 'Opening')).toBe('Credit of ₹50.00');
+		expect(value(facts, 'Owed')).toBe('Nothing');
 	});
 });

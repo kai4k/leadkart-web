@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { ActionForm, NumberInput, TextField } from '#lib/components/form/index.ts';
-	import type { ActionFormResult } from '#lib/components/form/ActionForm.svelte';
+	import { NumberInput, TextField } from '#lib/components/form/index.ts';
+	import ActionForm, { type ActionFormResult } from '#lib/components/form/ActionForm.svelte';
 
 	let { result }: { result?: ActionFormResult | null } = $props();
 	let level = $state<number | null>(50);

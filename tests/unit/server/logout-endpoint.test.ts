@@ -4,7 +4,15 @@ import { CSRF_COOKIE, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 const goAuthFetch = vi.hoisted(() =>
 	vi.fn(() => Promise.resolve(new Response(null, { status: 204 })))
 );
-vi.mock('#lib/server/go.ts', () => ({ goAuthFetch }));
+const order = vi.hoisted(() => [] as string[]);
+const endHeldImpersonation = vi.hoisted(() =>
+	vi.fn((cookies: { get(n: string): string | undefined }) => {
+		// it runs while the operator's access cookie is still there (the DELETE needs the operator's token)
+		order.push(`end:${cookies.get('lk_access') ?? 'none'}`);
+		return Promise.resolve();
+	})
+);
+vi.mock('#lib/server/go.ts', () => ({ goAuthFetch, endHeldImpersonation }));
 
 import { POST } from '../../../src/routes/auth/logout/+server.ts';
 
@@ -19,7 +27,11 @@ function jar(initial: Record<string, string>) {
 }
 
 function call(opts: { header?: string; field?: string | null; cookie?: string; json?: boolean }) {
-	const cookies = jar({ [CSRF_COOKIE]: opts.cookie ?? 'tok', [REFRESH_COOKIE]: 'rt' });
+	const cookies = jar({
+		[CSRF_COOKIE]: opts.cookie ?? 'tok',
+		[REFRESH_COOKIE]: 'rt',
+		lk_access: 'operator-access'
+	});
 	const headers: Record<string, string> = {};
 	if (opts.header !== undefined) headers['x-csrf-token'] = opts.header;
 	let body: BodyInit | undefined;
@@ -37,9 +49,24 @@ function call(opts: { header?: string; field?: string | null; cookie?: string; j
 	};
 }
 
-beforeEach(() => goAuthFetch.mockClear());
+beforeEach(() => {
+	goAuthFetch.mockClear();
+	endHeldImpersonation.mockClear();
+	order.length = 0;
+	goAuthFetch.mockImplementation(() => {
+		order.push('logout');
+		return Promise.resolve(new Response(null, { status: 204 }));
+	});
+});
 
 describe('POST /auth/logout', () => {
+	it('ends a held impersonation session at Go first, as the operator, then signs out', async () => {
+		const { result } = call({ header: 'tok', json: true });
+		expect((await result).status).toBe(200);
+		expect(endHeldImpersonation).toHaveBeenCalledTimes(1);
+		expect(order).toEqual(['end:operator-access', 'logout']);
+	});
+
 	it('signs out with the header and answers JSON (the existing JS path)', async () => {
 		const { result, cookies } = call({ header: 'tok', json: true });
 		const resp = await result;
@@ -65,6 +92,7 @@ describe('POST /auth/logout', () => {
 		const resp = await result;
 		expect(resp.status).toBe(403);
 		expect(goAuthFetch).not.toHaveBeenCalled();
+		expect(endHeldImpersonation).not.toHaveBeenCalled();
 		expect(cookies.has(CSRF_COOKIE)).toBe(true);
 	});
 

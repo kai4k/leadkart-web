@@ -16,6 +16,7 @@ import type {
 	ChequeDto,
 	CreateDepositSlipBody,
 	DepositSlipDto,
+	FillOpeningBillNumberBody,
 	ListChequesParams,
 	ListReceivablesParams,
 	LogReminderBody,
@@ -35,6 +36,7 @@ const paymentsKeys = {
 	receivableLists: () => [...root, 'receivable-list'] as const,
 	receivableList: (p: ListReceivablesParams) => [...paymentsKeys.receivableLists(), p] as const,
 	receivable: (id: string) => [...root, 'receivable', id] as const,
+	opening: (id: string) => [...root, 'opening', id] as const,
 	chequeLists: () => [...root, 'cheque-list'] as const,
 	chequeList: (p: ListChequesParams) => [...paymentsKeys.chequeLists(), p] as const,
 	cheque: (id: string) => [...root, 'cheque', id] as const,
@@ -51,8 +53,10 @@ export function receivablesList(
 	enabled: () => boolean = () => true
 ): InfiniteList<ReceivableDto> {
 	return createInfiniteList<ReceivableDto>({
-		queryKey: () => paymentsKeys.receivableList(getParams()),
-		queryFn: ({ cursor, signal }) => api.listReceivables({ ...getParams(), cursor }, signal),
+		read: () => ({
+			queryKey: paymentsKeys.receivableList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listReceivables({ ...getParams(), cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -62,8 +66,10 @@ export function chequesList(
 	enabled: () => boolean = () => true
 ): InfiniteList<ChequeDto> {
 	return createInfiniteList<ChequeDto>({
-		queryKey: () => paymentsKeys.chequeList(getParams()),
-		queryFn: ({ cursor, signal }) => api.listCheques({ ...getParams(), cursor }, signal),
+		read: () => ({
+			queryKey: paymentsKeys.chequeList(getParams()),
+			queryFn: ({ cursor, signal }) => api.listCheques({ ...getParams(), cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -72,6 +78,15 @@ export function receivableQuery(getId: () => string) {
 	return createQuery(() => ({
 		queryKey: paymentsKeys.receivable(getId()),
 		queryFn: ({ signal }) => api.getReceivable(getId(), signal),
+		enabled: Boolean(getId())
+	}));
+}
+
+/** An opening receivable (owed before LeadKart): a receipt on it is an Orders write under the Payments root. */
+export function openingReceivableQuery(getId: () => string) {
+	return createQuery(() => ({
+		queryKey: paymentsKeys.opening(getId()),
+		queryFn: ({ signal }) => api.getOpeningReceivable(getId(), signal),
 		enabled: Boolean(getId())
 	}));
 }
@@ -156,8 +171,10 @@ export function depositSlipsList(
 	enabled: () => boolean = () => true
 ): InfiniteList<DepositSlipDto> {
 	return createInfiniteList<DepositSlipDto>({
-		queryKey: () => paymentsKeys.slipLists(),
-		queryFn: ({ cursor, signal }) => api.listDepositSlips({ cursor }, signal),
+		read: () => ({
+			queryKey: paymentsKeys.slipLists(),
+			queryFn: ({ cursor, signal }) => api.listDepositSlips({ cursor }, signal)
+		}),
 		enabled
 	});
 }
@@ -232,6 +249,20 @@ export const changeDueDateMutation = () =>
 		fn: (v: { id: string; req: ChangeDueDateBody }) => api.changeDueDate(v.id, v.req),
 		invalidate: (v) => [paymentsKeys.receivable(v.id), paymentsKeys.receivableLists()],
 		successToast: 'Due date moved',
+		inlineErrors: true
+	});
+
+/**
+ * An opening bill's number, added once: the answer is the opening (its entry is written); the lists that show its
+ * number and "Complete your data", which counts it, are re-read.
+ */
+export const fillOpeningBillNumberMutation = () =>
+	createResourceMutation({
+		fn: (v: { id: string; req: FillOpeningBillNumberBody }) =>
+			api.fillOpeningReceivableBillNumber(v.id, v.req),
+		writes: (v, opening) => [[paymentsKeys.opening(v.id), opening]],
+		invalidate: () => [paymentsKeys.receivableLists(), queryRoots.completeness],
+		successToast: 'Bill number added',
 		inlineErrors: true
 	});
 

@@ -9,12 +9,12 @@ import { PlatformStatsDeltas } from './PlatformStatsDeltas';
 
 export const PlatformStatsResponse = /*#__PURE__*/ z
 	.object({
-		tenants_total: z.number().int(),
-		tenants_active: z.number().int(),
-		tenants_suspended: z.number().int(),
-		persons_total: z.number().int(),
-		memberships_active: z.number().int(),
-		email_change_requests_pending: z.number().int(),
-		deltas: PlatformStatsDeltas.optional()
+		tenants_total: /*#__PURE__*/ z.number().int(),
+		tenants_active: /*#__PURE__*/ z.number().int(),
+		tenants_suspended: /*#__PURE__*/ z.number().int(),
+		persons_total: /*#__PURE__*/ z.number().int(),
+		memberships_active: /*#__PURE__*/ z.number().int(),
+		email_change_requests_pending: /*#__PURE__*/ z.number().int(),
+		deltas: /*#__PURE__*/ PlatformStatsDeltas.optional()
 	})
 	.passthrough();

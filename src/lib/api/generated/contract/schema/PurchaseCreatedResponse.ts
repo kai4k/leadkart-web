@@ -8,8 +8,11 @@ import { z } from 'zod';
 
 export const PurchaseCreatedResponse = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		number: z.string().optional(),
-		warnings: z.array(z.enum(['past_sellable_cutoff', 'cash_over_limit'])).optional()
+		id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string().optional(),
+		warnings: /*#__PURE__*/ z
+			.array(/*#__PURE__*/ z.enum(['past_sellable_cutoff', 'cash_over_limit']))
+			.optional(),
+		status: /*#__PURE__*/ z.enum(['pending', 'received', 'issued']).optional()
 	})
 	.passthrough();

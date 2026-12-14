@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const SetDepositSlipChequesRequest = /*#__PURE__*/ z
-	.object({ cheque_ids: z.array(z.string().uuid()).min(1) })
+	.object({ cheque_ids: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string().uuid()).min(1) })
 	.passthrough();

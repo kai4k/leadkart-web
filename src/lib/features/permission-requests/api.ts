@@ -4,7 +4,7 @@
  * 201 with the request or its id, or 204.
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import {
 	cursorQuery,
 	nextPage,
@@ -29,12 +29,14 @@ export interface ListParams extends CursorParams {
 
 export async function listPermissionRequests(
 	params: ListParams = {},
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<PermissionRequestDto>> {
 	return toPage(
 		await api.get('/v1/permission-requests', listPermissionRequestsResponseSchema, {
 			query: { role: params.role, ...cursorQuery(params) },
-			signal
+			signal,
+			via
 		}),
 		'requests'
 	);

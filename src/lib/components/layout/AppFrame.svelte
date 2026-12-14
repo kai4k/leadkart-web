@@ -4,9 +4,10 @@
 	 * footer under them (spec 7.2). The sheet is a size container named `app-frame`, and every step reads ITS
 	 * width, not the viewport's, so the same frame fits a full desk, a split pane or a dialog:
 	 *
-	 *   >= 1100 px   three panes, side by side (nav | list | detail)
-	 *   >= 760 px    two panes (list | detail); the nav is a row above them (`SectionNav` is segmented there)
-	 *   below 760    one pane: the list; while `detailOpen` is true the record opens as the milk `Sheet` over it
+	 *   >= pane-3    three panes, side by side (nav | list | detail)  (`--container-pane-3`, 68.75rem: 1100 px)
+	 *   >= pane-2    two panes (list | detail); the nav is a row above them (`SectionNav` is segmented there)
+	 *                (`--container-pane-2`, 47.5rem: 760 px)
+	 *   below        one pane: the list; while `detailOpen` is true the record opens as the milk `Sheet` over it
 	 *                (bottom side; its close button and Escape clear `detailOpen`; focus returns to the opener)
 	 *
 	 * The frame does not touch the URL: the caller owns `detailOpen`, in one pane exactly as in two.
@@ -17,6 +18,18 @@
 	 *
 	 * The grid is one fluid layout with no per-screen code. Each pane scrolls inside itself, never the frame, and
 	 * nothing scrolls sideways (`min-w-0` panes). A region that is not given is not rendered and takes no room.
+	 *
+	 * Below the screen-fit floor (the `short` screen, src/app.css) the sheet takes its natural height and the screen
+	 * scrolls, so a long list scrolls the page: the detail pane then sticks in the screen (under its banners,
+	 * `--screen-sticky-start`), and scrolls inside itself with its DetailPane's footer at its end, so the open record
+	 * never scrolls away. It is no taller than `--app-frame-pane-block` (theme/layouts.css): the screen in sight less
+	 * what follows the sheet (the page's end) and, before the first scroll, less what is above the panes (measured
+	 * here), so its heading and footer are in sight at the top and at the end of the list. It sticks within the grid,
+	 * so this frame's own `footer` row should be room it travels through, not room it loses: not observed with a
+	 * footer page, as no product page passes `footer` yet (the shell fixture's `?frame=footer` cannot tell the two
+	 * apart). The sheet clips instead of hiding its overflow there: a clip is not
+	 * a scroll container, so the pane sticks to the screen, not the sheet. Both rules are theme/layouts.css's, under its
+	 * one `@variant short` (a `short:` utility per declaration would repeat the condition for each).
 	 */
 	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
@@ -33,6 +46,8 @@
 		detailOpen?: boolean;
 		/** one-pane mode: what a screen reader announces for the sheet ("Order 1042"); defaults to "Details" */
 		detailTitle?: string;
+		/** the list pane's name while it is a tab stop of its own (a settings section: "Profile"); defaults to "Section" */
+		listTitle?: string;
 		class?: string;
 	};
 	let {
@@ -42,6 +57,7 @@
 		footer,
 		detailOpen = $bindable(false),
 		detailTitle,
+		listTitle,
 		class: className
 	}: Props = $props();
 
@@ -52,17 +68,24 @@
 	// app's overview there (a summary with no control, e.g. Purchase's payables) is not, so the region is a named tab
 	// stop while it scrolls and holds nothing focusable (axe scrollable-region-focusable, WCAG 2.1.1).
 	const detailStop = createScrollFocusStop({ unlessFocusable: true, watchChildren: true });
+	// The list pane is the same: a settings section is this pane, and a read-only one (every field disabled) taller
+	// than the frame holds nothing to Tab to.
+	const listStop = createScrollFocusStop({ unlessFocusable: true, watchChildren: true });
 
-	// One pane is a container query in CSS (below 760 px), and the Sheet is a JavaScript surface, so the frame
-	// measures itself with the same number. An unmeasured frame (width 0, the server render) is not one pane.
-	const ONE_PANE_BELOW = 760;
+	// One pane is a container query in CSS (below `--container-pane-2`, 47.5rem), and the Sheet is a JavaScript
+	// surface, so the frame measures itself against the same step: a container query's rem is the root's font size. An
+	// unmeasured frame (width 0, the server render) is not one pane.
+	const ONE_PANE_BELOW_REM = 47.5;
 	let frame = $state<HTMLElement | null>(null);
-	let width = $state(0);
-	const onePane = $derived(width > 0 && width < ONE_PANE_BELOW);
+	// a measurement of the DOM (ResizeObserver), so it is written by the effect, not derived
+	let onePane = $state(false);
 	$effect(() => {
 		const el = frame;
 		if (!el) return;
-		const read = () => (width = el.clientWidth);
+		const read = () => {
+			const rem = parseFloat(getComputedStyle(document.documentElement).fontSize) || 16;
+			onePane = el.clientWidth > 0 && el.clientWidth < ONE_PANE_BELOW_REM * rem;
+		};
 		read();
 		const observer = new ResizeObserver(read);
 		observer.observe(el);
@@ -70,8 +93,30 @@
 	});
 	const panes = $derived(1 + (nav ? 1 : 0) + (detail ? 1 : 0));
 
+	// Where the panes start, from the top of the screen that scrolls them (the banners, the page's head and the
+	// section nav above): a sticky detail pane below the floor is no taller than the screen under it, so its footer is
+	// in sight before the first scroll (`--app-frame-pane-block`). Read from the list pane, which never sticks, and
+	// again whenever the screen or anything in it changes size. Not in a screen (a fixture), nothing is written.
+	function measurePaneOffset(list: HTMLElement) {
+		const el = list.closest<HTMLElement>('[data-slot="app-frame"]');
+		const screen = list.closest<HTMLElement>('[data-shell="screen"]');
+		if (!el || !screen) return;
+		const write = () => {
+			const offset =
+				list.getBoundingClientRect().top - screen.getBoundingClientRect().top + screen.scrollTop;
+			el.style.setProperty('--app-frame-pane-offset', `${offset}px`);
+		};
+		const observer = new ResizeObserver(write);
+		for (const box of [screen, ...screen.children]) observer.observe(box);
+		write();
+		return () => {
+			observer.disconnect();
+			el.style.removeProperty('--app-frame-pane-offset');
+		};
+	}
+
 	const pane = 'min-h-0 min-w-0 overflow-y-auto';
-	const onePaneHidden = '@max-[760px]/app-frame:hidden';
+	const onePaneHidden = '@max-pane-2/app-frame:hidden';
 </script>
 
 <div
@@ -86,12 +131,12 @@
 		data-pane-count={panes}
 		data-detail-open={showDetail}
 		class={cn(
-			'grid size-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto] @min-[1100px]/app-frame:grid-rows-[minmax(0,1fr)_auto]',
-			detail && '@min-[760px]/app-frame:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
-			nav && '@min-[1100px]/app-frame:grid-cols-[var(--app-frame-nav-width)_minmax(0,1fr)]',
+			'@min-pane-3/app-frame:grid-rows-[minmax(0,1fr)_auto] grid size-full min-h-0 grid-cols-[minmax(0,1fr)] grid-rows-[auto_minmax(0,1fr)_auto]',
+			detail && '@min-pane-2/app-frame:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]',
+			nav && '@min-pane-3/app-frame:grid-cols-[var(--app-frame-nav-width)_minmax(0,1fr)]',
 			nav &&
 				detail &&
-				'@min-[1100px]/app-frame:grid-cols-[var(--app-frame-nav-width)_minmax(0,2fr)_minmax(0,3fr)]'
+				'@min-pane-3/app-frame:grid-cols-[var(--app-frame-nav-width)_minmax(0,2fr)_minmax(0,3fr)]'
 		)}
 	>
 		{#if nav}
@@ -99,19 +144,25 @@
 				data-region="nav"
 				class={cn(
 					pane,
-					'border-border col-span-full row-start-1 border-b p-3 @min-[1100px]/app-frame:col-span-1 @min-[1100px]/app-frame:border-e @min-[1100px]/app-frame:border-b-0'
+					'border-border @min-pane-3/app-frame:col-span-1 @min-pane-3/app-frame:border-e @min-pane-3/app-frame:border-b-0 col-span-full row-start-1 border-b p-3'
 				)}
 			>
 				{@render nav()}
 			</div>
 		{/if}
+		<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 		<div
+			{@attach measurePaneOffset}
 			data-region="list"
 			class={cn(
 				pane,
-				'border-border row-start-2 @min-[1100px]/app-frame:row-start-1',
-				detail && '@min-[760px]/app-frame:border-e'
+				'focus-visible:ring-ring border-border @min-pane-3/app-frame:row-start-1 row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
+				detail && '@min-pane-2/app-frame:border-e'
 			)}
+			role={listStop.needed ? 'region' : undefined}
+			aria-label={listStop.needed ? (listTitle ?? $_('common.section')) : undefined}
+			tabindex={listStop.needed ? 0 : undefined}
+			{@attach listStop.attach}
 		>
 			{@render list()}
 		</div>
@@ -122,7 +173,7 @@
 				data-region="detail"
 				class={cn(
 					pane,
-					'focus-visible:ring-ring row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset @min-[1100px]/app-frame:row-start-1',
+					'focus-visible:ring-ring @min-pane-3/app-frame:row-start-1 row-start-2 focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset',
 					onePaneHidden
 				)}
 				role={detailStop.needed ? 'region' : undefined}
@@ -136,7 +187,7 @@
 		{#if footer}
 			<div
 				data-region="footer"
-				class="border-border col-span-full row-start-3 border-t px-4 py-3 @min-[1100px]/app-frame:row-start-2"
+				class="border-border @min-pane-3/app-frame:row-start-2 col-span-full row-start-3 border-t px-4 py-3"
 			>
 				{@render footer()}
 			</div>

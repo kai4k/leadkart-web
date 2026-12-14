@@ -10,9 +10,9 @@ import {
 	chequeSteps,
 	chequeTiming,
 	chequeListParams,
-	editTargets,
-	PAYMENT_VIEWS
+	editTargets
 } from '#lib/features/payments/view-models.ts';
+import { PAYMENT_VIEWS } from '#lib/features/payments/views.ts';
 
 describe('the settled state and the stale and settled lists', () => {
 	it('a settled cheque is a finished one: green, listed under Settled, no timing, no step', () => {

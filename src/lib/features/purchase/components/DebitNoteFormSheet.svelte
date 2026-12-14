@@ -7,13 +7,11 @@
 	 * also says the difference per unit) and the note is taken off the bill.
 	 */
 	import { onField } from '#lib/api/on-field.ts';
-	import {
-		FormSheet,
-		LineAdder,
-		LineItemsEditor,
-		Select,
-		type LineColumn
-	} from '#lib/components/form/index.ts';
+	import { FormSheet, Select, type LineColumn } from '#lib/components/form/index.ts';
+	import LineAdder from '#lib/components/form/LineAdder.svelte';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
+	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { rupeesToPaise } from '#lib/utils/money.ts';
@@ -92,7 +90,7 @@
 	{onOpenChange}
 	size="lg"
 	title="Return goods to supplier"
-	description="Issues a debit note. The supplier's payable falls, and expired or damaged stock leaves the godown, in one step."
+	description="Issues a debit note. The supplier's payable falls at once, and expired or damaged stock leaves the godown once the return is confirmed."
 	submitLabel="Return goods"
 	schema={debitNoteFormSchema}
 	initial={() => ({
@@ -110,6 +108,7 @@
 			throw onField(e, { batch_not_from_supplier: 'lines', bill_line_required: 'lines' });
 		}
 	}}
+	says={saidByNote}
 	formId="debit-note-form"
 	validateOn="blur"
 	errorLines={{
@@ -118,6 +117,12 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
+		<MissingFieldNote
+			error={issue.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => {

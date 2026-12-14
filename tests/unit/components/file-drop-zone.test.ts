@@ -21,4 +21,19 @@ describe('FileDropZone', () => {
 		expect(input.getAttribute('tabindex')).toBe('-1');
 		expect(target.querySelector('button')).not.toBeNull();
 	});
+
+	it('focusOnShow puts focus on the empty zone as it appears; without it focus stays put', () => {
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(FileDropZone, { target, props: { label: 'Attachment' } as never });
+		flushSync();
+		expect(document.activeElement).toBe(document.body);
+		unmount(component);
+
+		component = mount(FileDropZone, {
+			target,
+			props: { label: 'Attachment', focusOnShow: true } as never
+		});
+		flushSync();
+		expect(document.activeElement).toBe(target.querySelector('button'));
+	});
 });

@@ -12,7 +12,7 @@
 </script>
 
 <Story name="Order lifecycle">
-	<div style="width: 480px;">
+	<div class="w-full max-w-lg">
 		<Timeline.Root>
 			<Timeline.Item
 				icon={Check}
@@ -50,7 +50,7 @@
 </Story>
 
 <Story name="Activity stream (mixed accents)">
-	<div style="width: 480px;">
+	<div class="w-full max-w-lg">
 		<Timeline.Root>
 			<Timeline.Item
 				icon={Info}
@@ -79,7 +79,7 @@
 </Story>
 
 <Story name="Sparse (icon-less dots)">
-	<div style="width: 360px;">
+	<div class="w-80">
 		<Timeline.Root>
 			<Timeline.Item iconAccent="success" time="May 12" title="Account created" />
 			<Timeline.Item iconAccent="info" time="May 14" title="First login" />

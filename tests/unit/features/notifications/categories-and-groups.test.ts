@@ -75,6 +75,22 @@ describe('the category table', () => {
 		expect(open('invoice_overdue', 'invoice')).toBe('/payments/due');
 		expect(open('invoice_overdue', 'invoice', '../../x')).toBe('/payments/due');
 		expect(open('purchase_bill_due', 'purchase_bill', 'nope')).toBe('/purchase/bills');
+		// what a customer owed at the cut-over opens its own record (an opening receivable, not an invoice)
+		expect(open('invoice_overdue', 'opening_receivable', ID)).toBe(`/payments/due/opening/${ID}`);
+		expect(open('invoice_overdue', 'opening_receivable')).toBe('/payments/due');
+		// what the company owed a supplier at the cut-over opens its own record beside the payables (Go 0decdc14); a
+		// target without one (or an id that is not a UUID) opens the payables list, never a path built from it
+		expect(open('purchase_bill_due', 'opening_payable', ID)).toBe(
+			`/purchase/payables/opening/${ID}`
+		);
+		expect(open('purchase_bill_due', 'opening_payable')).toBe('/purchase/payables');
+		expect(open('purchase_bill_due', 'opening_payable', '../../x')).toBe('/purchase/payables');
+		// the deep link is never followed: the target alone decides
+		expect(
+			open('purchase_bill_due', 'opening_payable', undefined, {
+				deep_link: `/purchase/payables/opening/${ID}`
+			})
+		).toBe('/purchase/payables');
 		// a target notice opens this month's targets
 		expect(open('target_set', 'targets')).toBe('/reports/targets/month');
 	});
@@ -133,6 +149,32 @@ describe('the category table', () => {
 		// tasks have no page in this build
 		expect(href('tasks')).toBeNull();
 		expect(href('work_item', ID)).toBeNull();
+	});
+
+	// owner decision 4 (2026-12-08): a person still in the company signed in to another one; the notice opens that
+	// member in Team as page state, never with the id in the URL (rule 10)
+	it('opens the member who signed in elsewhere in Team, the id as page state only', () => {
+		const n = {
+			...notice(),
+			category: 'member_signed_in_elsewhere',
+			target: { kind: 'team_member', id: ID }
+		} as never;
+		const entry = categoryEntry('member_signed_in_elsewhere');
+		expect(entry.labelKey).toBe('notifications.category.member_signed_in_elsewhere');
+		expect(entry.href(n)).toBe('/settings/users');
+		expect(entry.pane(n)).toEqual({ key: 'member', id: ID });
+		// no pane for anything but a UUID, and none for a kind that is a page or a record with a path
+		for (const id of ['../../x', 'not-a-uuid', undefined])
+			expect(
+				entry.pane({ ...notice(), target: { kind: 'team_member', id } } as never),
+				String(id)
+			).toBeNull();
+		expect(
+			categoryEntry('lead_assigned').pane({
+				...notice(),
+				target: { kind: 'lead', id: ID }
+			} as never)
+		).toBeNull();
 	});
 
 	it('opens nothing for a notice with no target, and nothing for a kind this build does not know', () => {

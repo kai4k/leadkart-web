@@ -10,19 +10,26 @@ import { PurchaseOrderLine } from './PurchaseOrderLine';
 
 export const PurchaseOrder = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		number: z.string(),
-		supplier_id: z.string().uuid(),
-		supplier_name: z.string(),
-		state: z.enum(['draft', 'placed', 'part_received', 'received', 'short_closed', 'cancelled']),
-		expected_on: z.string().optional(),
-		notes: z.string().optional(),
-		reason: z.string().optional(),
-		lines: z.array(PurchaseOrderLine),
-		total_paise: z.number().int(),
-		receipts: z.array(PurchaseLinkedDoc),
-		version: z.number().int(),
-		created_at: z.string().datetime({ offset: true }),
-		updated_at: z.string().datetime({ offset: true })
+		id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string(),
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		supplier_name: /*#__PURE__*/ z.string(),
+		state: /*#__PURE__*/ z.enum([
+			'draft',
+			'placed',
+			'part_received',
+			'received',
+			'short_closed',
+			'cancelled'
+		]),
+		expected_on: /*#__PURE__*/ z.string().optional(),
+		notes: /*#__PURE__*/ z.string().optional(),
+		reason: /*#__PURE__*/ z.string().optional(),
+		lines: /*#__PURE__*/ z.array(PurchaseOrderLine),
+		total_paise: /*#__PURE__*/ z.number().int(),
+		receipts: /*#__PURE__*/ z.array(PurchaseLinkedDoc),
+		version: /*#__PURE__*/ z.number().int(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		updated_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const PurchaseMaterialAdjustRequest = /*#__PURE__*/ z
-	.object({ delta: z.number().int(), reason: z.string().max(200).optional() })
+	.object({
+		delta: /*#__PURE__*/ z.number().int(),
+		reason: /*#__PURE__*/ z.string().max(200).optional()
+	})
 	.passthrough();

@@ -6,7 +6,7 @@
  * tests/e2e/app-frame-reflow.spec.ts.
  */
 import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import AppFrame from '#lib/components/layout/AppFrame.svelte';
 
 let target: HTMLElement;
@@ -73,8 +73,8 @@ describe('AppFrame', () => {
 	it('writes the step-downs on the grid: 3 panes from 1100 px, 2 from 760 px, 1 below', async () => {
 		await render();
 		expect(grid().getAttribute('data-pane-count')).toBe('3');
-		expect(grid().className).toContain('@min-[760px]/app-frame:grid-cols-[');
-		expect(grid().className).toContain('@min-[1100px]/app-frame:grid-cols-[');
+		expect(grid().className).toContain('@min-pane-2/app-frame:grid-cols-[');
+		expect(grid().className).toContain('@min-pane-3/app-frame:grid-cols-[');
 	});
 
 	it('panes scroll inside themselves, never the frame sideways', async () => {
@@ -165,5 +165,44 @@ describe('AppFrame: one pane opens the record as a sheet', () => {
 	it('a frame not yet measured (server render, width 0) is not one pane: no sheet', async () => {
 		await render({ detailOpen: true }, 0);
 		expect(sheet()).toBeNull();
+	});
+
+	// a section on the settings sheet is the list pane: a read-only profile (every field disabled) with a gap tray above
+	// it is taller than the pane and holds nothing a keyboard can reach
+	describe('the list pane as a keyboard stop (only while it scrolls and holds nothing to Tab to)', () => {
+		const scroll = (scrolls: boolean) => {
+			// jsdom has no layout: a 200px pane content in a 100px box scrolls, or does not
+			vi.spyOn(HTMLElement.prototype, 'scrollHeight', 'get').mockReturnValue(scrolls ? 200 : 50);
+			vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(100);
+		};
+		const content = (html: string) =>
+			createRawSnippet(() => ({ render: () => `<div>${html}</div>` }));
+		afterEach(() => vi.restoreAllMocks());
+
+		it('a scrolling pane with only disabled and hidden fields is a named region and a tab stop (axe scrollable-region-focusable)', async () => {
+			scroll(true);
+			await render({
+				list: content(
+					'<input type="hidden" name="scope_context" value="x" /><input disabled value="Acme" />'
+				),
+				detail: undefined
+			});
+			const list = region('list')!;
+			expect(list.getAttribute('tabindex')).toBe('0');
+			expect(list.getAttribute('role')).toBe('region');
+			expect(list.getAttribute('aria-label')).toBeTruthy();
+		});
+
+		it('a pane that fits, or holds a control, is no stop of its own', async () => {
+			scroll(false);
+			await render({ list: content('<p>text</p>'), detail: undefined });
+			expect(region('list')!.hasAttribute('tabindex')).toBe(false);
+			expect(region('list')!.hasAttribute('role')).toBe(false);
+			unmount(component!);
+			component = undefined;
+			scroll(true);
+			await render({ list: content('<input value="Acme" />'), detail: undefined });
+			expect(region('list')!.hasAttribute('tabindex')).toBe(false);
+		});
 	});
 });

@@ -8,13 +8,13 @@ import { z } from 'zod';
 
 export const UnverifiedContactDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		state: z.enum(['new', 'in_call', 'verified', 'rejected', 'busy']),
-		contact_name: z.string(),
-		mobile_e164: z.string(),
-		city: z.string().optional(),
-		state_geo: z.string().optional(),
-		created_at: z.string().datetime({ offset: true }),
-		created_by_membership_id: z.string().uuid()
+		id: /*#__PURE__*/ z.string().uuid(),
+		state: /*#__PURE__*/ z.enum(['new', 'in_call', 'verified', 'rejected', 'busy']),
+		contact_name: /*#__PURE__*/ z.string(),
+		mobile_e164: /*#__PURE__*/ z.string(),
+		city: /*#__PURE__*/ z.string().optional(),
+		state_geo: /*#__PURE__*/ z.string().optional(),
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		created_by_membership_id: /*#__PURE__*/ z.string().uuid()
 	})
 	.passthrough();

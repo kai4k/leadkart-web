@@ -6,6 +6,7 @@
 	 * the last word (a stale screen is a 409 the dialog reads).
 	 */
 	import { resolve } from '$app/paths';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
@@ -20,7 +21,14 @@
 		Skeleton,
 		Stepper
 	} from '#lib/components/ui/index.ts';
-	import { ApiError, ConflictError, describeError, type CreditHold } from '#lib/api/errors.ts';
+	import {
+		ApiError,
+		ConflictError,
+		describeError,
+		MissingFieldError,
+		type CreditHold
+	} from '#lib/api/errors.ts';
+	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -68,6 +76,7 @@
 	import PaymentDialog from './PaymentDialog.svelte';
 
 	let { id }: { id: string } = $props();
+	const cancelBlockedId = $props.id();
 
 	const detail = orderQuery(() => id);
 	const canManage = $derived(session.canAny(...ACTION.orderManage));
@@ -260,6 +269,21 @@
 			{:else if confirmFailure}
 				<Alert variant="destructive" data-testid="confirm-failure">{confirmFailure}</Alert>
 			{/if}
+			<!-- the invoice is refused while a record it needs misses a field (the company's GSTIN or state, the customer's
+			     state, a batch's MRP): the note names the record; any other refusal is said here too -->
+			{#if makeInvoice.error instanceof MissingFieldError}
+				<Alert variant="tray" tone="warning" role="note" data-testid="invoice-failure">
+					<MissingFieldNote
+						missing={makeInvoice.error.missing}
+						caps={session.capabilities}
+						inTenantContext={session.inTenantContext}
+					/>
+				</Alert>
+			{:else if makeInvoice.error}
+				<Alert variant="destructive" data-testid="invoice-failure">
+					{describeError(makeInvoice.error)}
+				</Alert>
+			{/if}
 			{#if order.credit_warnings?.length}
 				<Alert variant="tray" tone="warning" data-testid="credit-warning">
 					Confirmed with a credit warning: {creditReasonLine(order.credit_warnings)}.
@@ -377,7 +401,22 @@
 
 		{#snippet orderFooter()}
 			{#if canManage && more.cancel}
-				<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
+				{#if more.cancelBlocked}
+					<span class="flex min-w-0 items-center gap-2">
+						<Button variant="ghost" disabled aria-describedby={cancelBlockedId}>
+							Cancel order
+						</Button>
+						<span
+							id={cancelBlockedId}
+							class="caption text-muted-foreground"
+							data-testid="cancel-blocked"
+						>
+							{codeCopy('order_dispatch_in_progress')}
+						</span>
+					</span>
+				{:else}
+					<Button variant="ghost" onclick={() => (dialog = 'cancel')}>Cancel order</Button>
+				{/if}
 			{/if}
 			{#if next && (next.key === 'token' ? canRecord : canManage)}
 				<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>

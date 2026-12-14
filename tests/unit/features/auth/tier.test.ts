@@ -115,6 +115,28 @@ describe('tenant context (Go tenant_scope_read_only / tenant_scope_not_supported
 		expect(isBlockedInTenantContext('platform.lead_credits.read', true)).toBe(false);
 	});
 
+	it('blocks every tenant-plane write, purchase and company settings included; their reads only for a non-super operator', () => {
+		for (const name of [
+			P.purchaseSuppliersManage,
+			P.purchaseSuppliersImport,
+			P.purchaseOrdersManage,
+			P.purchaseBillsManage,
+			P.purchasePaymentsRecord,
+			P.inventoryCatalogImport,
+			P.crmCustomersImport,
+			P.ordersCustomersImport,
+			P.companySettingsManage,
+			P.companySettingsTaxManage
+		]) {
+			expect(isBlockedInTenantContext(name), name).toBe(true);
+			expect(isBlockedInTenantContext(name, true), name).toBe(true);
+		}
+		for (const name of [P.purchaseSuppliersRead, P.purchaseBillsRead, P.companySettingsRead]) {
+			expect(isBlockedInTenantContext(name), name).toBe(true);
+			expect(isBlockedInTenantContext(name, true), name).toBe(false);
+		}
+	});
+
 	it('blocks permission requests and marketplace purchase', () => {
 		expect(isBlockedInTenantContext(P.identityMetaRequestPermissionElevation)).toBe(true);
 		expect(isBlockedInTenantContext(P.identityRolesApprove)).toBe(true);

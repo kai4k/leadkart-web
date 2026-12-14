@@ -23,8 +23,10 @@ const taskKeys = {
 /** Every page of the open tasks held by `getAssignee()` (read reactively), loaded as the list scrolls. */
 export function openTasksList(getAssignee: () => string): InfiniteList<WorkItem> {
 	return createInfiniteList<WorkItem>({
-		queryKey: () => taskKeys.of(getAssignee()),
-		queryFn: ({ cursor, signal }) => api.listOpenTasksOf(getAssignee(), { cursor }, signal),
+		read: () => ({
+			queryKey: taskKeys.of(getAssignee()),
+			queryFn: ({ cursor, signal }) => api.listOpenTasksOf(getAssignee(), { cursor }, signal)
+		}),
 		enabled: () => Boolean(getAssignee())
 	});
 }
@@ -43,8 +45,10 @@ export function tasksSummaryQuery(getAssignee: () => string) {
 /** One task's trail, loaded as the list scrolls. */
 export function taskAssignmentsList(getTaskId: () => string) {
 	return createInfiniteList({
-		queryKey: () => taskKeys.assignments(getTaskId()),
-		queryFn: ({ cursor, signal }) => api.listWorkItemAssignments(getTaskId(), { cursor }, signal),
+		read: () => ({
+			queryKey: taskKeys.assignments(getTaskId()),
+			queryFn: ({ cursor, signal }) => api.listWorkItemAssignments(getTaskId(), { cursor }, signal)
+		}),
 		enabled: () => Boolean(getTaskId())
 	});
 }

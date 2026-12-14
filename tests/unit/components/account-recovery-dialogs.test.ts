@@ -128,6 +128,81 @@ describe('ResetPasswordDialog', () => {
 	});
 });
 
+// LeadKart staff reset a person's password per company (ADR 0079 amendment, 2026-12-09: a login is (company, email))
+describe("ResetPasswordDialog with the person's companies", () => {
+	const ACME = { id: '00000000-0000-4000-8000-000000000001', name: 'Acme Pharma' };
+	const BETA = { id: '00000000-0000-4000-8000-000000000002', name: 'Beta Labs' };
+	// each checkbox is named by its own visible <label for> (CheckboxGroup)
+	const box = (name: string) => {
+		const label = [...document.querySelectorAll('label')].find(
+			(l) => l.textContent?.trim() === name
+		);
+		return label
+			? document.querySelector<HTMLButtonElement>(`[role="checkbox"]#${CSS.escape(label.htmlFor)}`)
+			: null;
+	};
+	function setup(companies?: { id: string; name: string }[]) {
+		const answer = fake(TemporaryPasswordResponse, { temporary_password: 'Tmp-Staff-Value-321' });
+		const mutation = { mutateAsync: vi.fn().mockResolvedValue(answer), reset: vi.fn() };
+		component = mount(ResetPasswordDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'p-1',
+				name: 'Ravi Kumar',
+				mutation,
+				companies
+			})
+		});
+		flushSync();
+		return { mutation };
+	}
+
+	it('lists the companies, every one ticked, and resets them all by default', async () => {
+		const { mutation } = setup([ACME, BETA]);
+		expect(box('Acme Pharma')?.getAttribute('aria-checked')).toBe('true');
+		expect(box('Beta Labs')?.getAttribute('aria-checked')).toBe('true');
+		submit('reset-password-form');
+		await until(() => expect(secret()).not.toBeNull());
+		expect(mutation.mutateAsync).toHaveBeenCalledExactlyOnceWith({
+			id: 'p-1',
+			membershipIds: [ACME.id, BETA.id]
+		});
+	});
+
+	it('resets only the ticked companies', async () => {
+		const { mutation } = setup([ACME, BETA]);
+		box('Beta Labs')!.click();
+		flushSync();
+		expect(box('Beta Labs')?.getAttribute('aria-checked')).toBe('false');
+		submit('reset-password-form');
+		await until(() => expect(secret()).not.toBeNull());
+		expect(mutation.mutateAsync).toHaveBeenCalledExactlyOnceWith({
+			id: 'p-1',
+			membershipIds: [ACME.id]
+		});
+	});
+
+	it('refuses with no company ticked, without calling Go', async () => {
+		const { mutation } = setup([ACME, BETA]);
+		box('Acme Pharma')!.click();
+		box('Beta Labs')!.click();
+		flushSync();
+		submit('reset-password-form');
+		await until(() => expect(text()).toContain('Tick at least one company.'));
+		expect(mutation.mutateAsync).not.toHaveBeenCalled();
+	});
+
+	it("a company admin's reset (no companies handed in) lists none and resets their own company", async () => {
+		const { mutation } = setup();
+		expect(document.querySelector('[role="checkbox"]')).toBeNull();
+		submit('reset-password-form');
+		await until(() => expect(secret()).not.toBeNull());
+		expect(mutation.mutateAsync).toHaveBeenCalledExactlyOnceWith({ id: 'p-1' });
+	});
+});
+
 // re-review 2 RR2-C1: reactivation issues a temporary password like the reset: the SAME dialog, another mode
 describe('ResetPasswordDialog in reactivate mode', () => {
 	function setup(mutateAsync = vi.fn().mockResolvedValue(fake(TemporaryPasswordResponse))) {
@@ -156,7 +231,7 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 		expect(text()).not.toContain(answer.temporary_password);
 		submit('reactivate-member-form');
 		await until(() => expect(secret()).not.toBeNull());
-		expect(mutation.mutateAsync).toHaveBeenCalledExactlyOnceWith('m-1');
+		expect(mutation.mutateAsync).toHaveBeenCalledExactlyOnceWith({ id: 'm-1' });
 		expect(secret()?.textContent).toBe(answer.temporary_password);
 		expect(secret()?.closest('[role="status"]')).not.toBeNull();
 		expect(text()).toContain('by phone');
@@ -170,31 +245,15 @@ describe('ResetPasswordDialog in reactivate mode', () => {
 		expect(h.toast).not.toHaveBeenCalled();
 	});
 
-	it('a person who keeps their sign-in is told so, and no password is shown', async () => {
-		const answer = fake(ReactivateUserResponse, { person_existed: true });
-		delete (answer as { temporary_password?: string }).temporary_password;
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): every reactivated member gets this company's own
+	it('every reactivated member gets a temporary password: nothing is said about another company', async () => {
+		const answer = fake(ReactivateUserResponse, { temporary_password: 'Tmp-Back-Value-789' });
 		setup(vi.fn().mockResolvedValue(answer));
+		expect(text()).not.toContain('another company');
+		expect(text()).not.toContain('existing password');
 		submit('reactivate-member-form');
-		await until(() => expect(text()).toContain('is back'));
-		expect(text()).toContain('Ravi Kumar is back. They sign in with their existing password.');
-		expect(secret()).toBeNull();
-	});
-
-	it('never shows a password for a person who keeps their sign-in, even if one were sent', async () => {
-		const answer = fake(ReactivateUserResponse, {
-			person_existed: true,
-			temporary_password: 'Stray-Secret-123'
-		});
-		setup(vi.fn().mockResolvedValue(answer));
-		submit('reactivate-member-form');
-		await until(() => expect(text()).toContain('is back'));
-		expect(secret()).toBeNull();
-		expect(text()).not.toContain('Stray-Secret-123');
-	});
-
-	it('says before the answer that a person already signed in elsewhere gets no password', () => {
-		setup(vi.fn());
-		expect(text()).toContain('unless they already sign in to another company');
+		await until(() => expect(secret()?.textContent).toBe('Tmp-Back-Value-789'));
+		expect(text()).not.toContain('existing password');
 	});
 
 	it('drops the password when the dialog closes and opens again', async () => {
@@ -289,6 +348,7 @@ describe('ChangeEmailDialog', () => {
 				id: 'm-1',
 				name: 'Ravi Kumar',
 				currentEmail: 'old@example.in',
+				reach: 'company' as const,
 				mutation
 			})
 		});
@@ -308,7 +368,14 @@ describe('ChangeEmailDialog', () => {
 		const mutation = { mutateAsync: vi.fn(), reset: vi.fn() };
 		component = mount(ChangeEmailDialog, {
 			target,
-			props: reactiveProps({ open: true, onOpenChange, id: 'm-1', name: 'Ravi Kumar', mutation })
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				reach: 'company' as const,
+				mutation
+			})
 		});
 		flushSync();
 		const input = document.querySelector<HTMLInputElement>('input[name="email"]')!;
@@ -319,5 +386,97 @@ describe('ChangeEmailDialog', () => {
 		// the form says why, and Go is never asked
 		await until(() => expect(document.querySelector('[aria-invalid="true"]')).not.toBeNull());
 		expect(mutation.mutateAsync).not.toHaveBeenCalled();
+	});
+
+	// owner (b), 2026-12-10: an address current in another company is refused; a move that met another write is retryable.
+	// Go names the field of email_taken (`errors.email`), so the line sits on the field (lane W9 review I-1)
+	it.each([
+		[
+			'email_taken',
+			{ email: ['email_taken'] },
+			'That email address is already in use, in this company or another.'
+		],
+		['write_conflict', undefined, 'Someone else changed this at the same moment. Try again.']
+	])("409 %s is said in the dialog, never Go's text", async (code, errors, line) => {
+		const mutation = {
+			mutateAsync: vi.fn().mockRejectedValue(
+				ApiError.fromResponse(new Response(null, { status: 409 }), {
+					error: code,
+					message: 'GO TEXT',
+					...(errors && { errors })
+				})
+			),
+			reset: vi.fn()
+		};
+		component = mount(ChangeEmailDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				reach: 'company' as const,
+				mutation
+			})
+		});
+		flushSync();
+		const input = document.querySelector<HTMLInputElement>('input[name="email"]')!;
+		input.value = 'taken@example.in';
+		input.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		submit('change-email-form');
+		await until(() => expect(text()).toContain(line));
+		expect(text()).not.toContain('GO TEXT');
+		expect(onOpenChange).not.toHaveBeenCalled();
+	});
+
+	// a login is (company, email): a company's change reaches this company only; staff's person rename reaches every one
+	it.each([
+		[
+			'company',
+			'is signed out of this company. Their other companies keep the old address.',
+			'everywhere'
+		],
+		['person', 'is signed out everywhere.', 'this company']
+	] as const)('says what a %s change reaches', (reach, says, never) => {
+		component = mount(ChangeEmailDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				reach,
+				mutation: { mutateAsync: vi.fn(), reset: vi.fn() }
+			})
+		});
+		flushSync();
+		expect(text()).toContain(`Ravi Kumar ${says}`);
+		expect(text()).not.toContain(never);
+	});
+});
+
+// a login is (company, email): a reset or a reactivation ends this company's sessions (staff's: the ticked companies')
+describe('ResetPasswordDialog says where the sign-in ends', () => {
+	it.each([
+		['reset', undefined, 'signed out of this company; their other companies are not touched'],
+		['reset', [{ id: 'm-a', name: 'Acme' }], 'signed out of the ticked companies'],
+		['reactivate', undefined, 'signed out of this company']
+	] as const)('%s with companies %j', (mode, companies, says) => {
+		component = mount(ResetPasswordDialog, {
+			target,
+			props: reactiveProps({
+				open: true,
+				onOpenChange,
+				id: 'm-1',
+				name: 'Ravi Kumar',
+				mode,
+				companies,
+				mutation: { mutateAsync: vi.fn(), reset: vi.fn() }
+			})
+		});
+		flushSync();
+		expect(text()).toContain(says);
+		expect(text()).not.toContain('every device');
 	});
 });

@@ -1,6 +1,6 @@
 /**
- * Who signs each live spec file in. Go limits every signed-in member (10 requests a second, burst 60): with the whole
- * suite as one person the run brushed that limit by itself. So each spec file is its own LeadKart staff person, with
+ * Who signs each live spec file in. Go limits every signed-in member (50 requests a second, burst 200; ADR 0079
+ * owner decision 5): one person running the whole suite would still share one allowance. So each spec file is its own LeadKart staff person, with
  * its own allowance and the least privilege its file needs: a member of LeadKart's platform company holding one real
  * platform role (never the super-admin role). The global setup enrols them through Go's public API for this run, and
  * the teardown switches them off (enrolment.ts; people are never deleted, owner rule: active / inactive only).
@@ -56,6 +56,20 @@ export const STAFF_ROLES = {
 	'company-settings': {
 		name: 'live-staff-company-settings',
 		permissions: ['identity.tenants.view', 'identity.tenants.update']
+	},
+	/** Read the person's own company's GST rates and switch one off and on again (Go: `company_settings.tax.manage`). */
+	'gst-rates': {
+		name: 'live-staff-gst-rates',
+		permissions: ['identity.tenants.view', 'company_settings.read', 'company_settings.tax.manage']
+	},
+	/**
+	 * Find a company and impersonate it (Go: `platform.impersonation.manage` opens, lists and ends a session; the
+	 * Companies list is `platform.tenants.view`). LeadKart staff import a workbook only inside an impersonation session
+	 * (Go BFF_API_CHANGES 5q Task 5: the workbook import permissions have no platform equivalents).
+	 */
+	impersonation: {
+		name: 'live-staff-impersonation',
+		permissions: ['platform.tenants.view', 'platform.impersonation.manage']
 	}
 } as const satisfies Record<string, StaffRole>;
 
@@ -78,7 +92,20 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	permissions: 'roles',
 	roles: 'ownership',
 	scope: 'superadmin',
-	'tenant-settings': 'company-settings'
+	impersonation: 'impersonation',
+	'tenant-settings': 'company-settings',
+	'gst-rates': 'gst-rates',
+	'account-states': 'ownership',
+	'multi-company': 'members',
+	// the import files make the company's Administrator (assigning it needs ownership) and import as that person
+	imports: 'ownership',
+	inbox: 'ownership',
+	completeness: 'ownership',
+	'import-impersonation': 'impersonation',
+	// dispatches an order of the company as the company (an impersonation session)
+	dispatch: 'impersonation',
+	// books goods in and a return of the company as the company (an impersonation session)
+	purchase: 'impersonation'
 };
 
 /** A person the setup enrolled: the password is the one THEY chose at their first sign-in (the setup made it). */

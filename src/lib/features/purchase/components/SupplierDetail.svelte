@@ -5,6 +5,7 @@
 	 * supplier cannot be put on a new order but keeps its history.
 	 */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import {
@@ -90,6 +91,13 @@
 				</dl>
 			{/if}
 
+			{#if s.missing_fields.length > 0}
+				<!-- what an import left out (a licence its kind needs), fetched only when a gap is there -->
+				<LazyComponent
+					load={loadMissingFieldsTray}
+					props={{ kind: 'supplier', gaps: s.missing_fields }}
+				/>
+			{/if}
 			<DescriptionList items={facts(s)} />
 
 			{#if mayReadMoney}
@@ -139,11 +147,13 @@
 		<LazyComponent
 			load={() => import('./SupplierFormSheet.svelte')}
 			when={edit.open}
+			onerror={() => (edit.open = false)}
 			props={{ open: edit.open, onOpenChange: edit.onOpenChange, supplier: s }}
 		/>
 		<LazyComponent
 			load={() => import('./PaymentFormSheet.svelte')}
 			when={pay.open}
+			onerror={() => (pay.open = false)}
 			props={{ open: pay.open, onOpenChange: pay.onOpenChange, supplierId: s.id }}
 		/>
 	{/snippet}

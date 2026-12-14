@@ -15,7 +15,12 @@
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 	import { createSupplierMutation, updateSupplierMutation } from '../queries';
-	import { MSME_CATEGORIES, SUPPLIER_KINDS, supplierFormSchema, type Supplier } from '../schemas';
+	import {
+		MSME_CATEGORIES,
+		SUPPLIER_KINDS,
+		supplierFormSchemaFor,
+		type Supplier
+	} from '../schemas';
 	import { supplierFormInitial, toSupplierBody } from '../view-models';
 
 	type Props = {
@@ -30,6 +35,8 @@
 	const create = createSupplierMutation();
 	const update = updateSupplierMutation();
 	useResetOnChange(() => open, create, update);
+	// an imported supplier without a state saves its other details with the state still open (BFF 5ac)
+	const stateOpen = $derived(supplier?.state_code === '');
 </script>
 
 <FormSheet
@@ -39,7 +46,7 @@
 	title={supplier ? 'Change supplier' : 'New supplier'}
 	description="Who you buy from: a manufacturer, a packing material supplier or any other supplier."
 	submitLabel={supplier ? 'Save supplier' : 'Add supplier'}
-	schema={supplierFormSchema}
+	schema={supplierFormSchemaFor(supplier)}
 	initial={() => supplierFormInitial(supplier)}
 	onSubmit={async (v) => {
 		const body = toSupplierBody(v);
@@ -85,10 +92,12 @@
 			<Select
 				label="State"
 				name="state_code"
-				hint="Filled from the GSTIN's first two digits"
+				hint={stateOpen
+					? "Until it has one, no bill, debit note or challan is made for this supplier. Filled from the GSTIN's first two digits."
+					: "Filled from the GSTIN's first two digits"}
 				placeholder="Choose the state"
 				options={GST_STATE_OPTIONS}
-				required
+				required={!stateOpen}
 				bind:value={form.values.state_code}
 				error={form.errors.state_code}
 			/>

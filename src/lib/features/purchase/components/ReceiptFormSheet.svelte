@@ -2,7 +2,7 @@
 	/**
 	 * Book goods in. Against a purchase order the lines start from what the order still waits for; without one (for a
 	 * member who may book goods in directly) the lines are added by hand. Each line carries the batch, its manufacturing
-	 * and expiry dates and the MRP, because that is what puts the stock into the godown, batch by batch, in the same step.
+	 * and expiry dates and the MRP, because that is what puts the stock into the godown, batch by batch, once the receipt is confirmed.
 	 * A line may also carry free stock and rejected stock: rejected units are counted but never enter the godown.
 	 */
 	import { useQueryClient } from '@tanstack/svelte-query';
@@ -10,13 +10,14 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		Select,
 		TextareaField,
 		TextField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import * as api from '../api';
 	import { awaitingOrdersQuery, postReceiptMutation, purchaseKeys } from '../queries';
@@ -77,6 +78,23 @@
 			when: lineNeedsBatch
 		},
 		{ key: 'mrp_rupees', label: 'MRP', kind: 'money', when: lineNeedsBatch },
+		// a medicine from a trader: who made it and their licence (Go needs both for a new batch)
+		{
+			key: 'manufacturer_name',
+			label: 'Maker',
+			kind: 'text',
+			hint: 'Blank takes the medicine’s own maker',
+			optional: true,
+			when: lineNeedsBatch
+		},
+		{
+			key: 'manufacturing_licence_number',
+			label: 'Maker’s licence',
+			kind: 'text',
+			hint: 'Needed for a new batch from a trader or distributor',
+			optional: true,
+			when: lineNeedsBatch
+		},
 		{ key: 'rate_rupees', label: 'Rate per unit', kind: 'money' },
 		{ key: 'received_qty', label: 'Received', kind: 'integer' },
 		{ key: 'free_qty', label: 'Free', kind: 'integer', optional: true },
@@ -89,7 +107,7 @@
 	{onOpenChange}
 	size="lg"
 	title="Book goods in"
-	description="Stock enters the godown, batch by batch, as soon as this is saved."
+	description="Stock enters the godown, batch by batch, once the receipt is confirmed."
 	submitLabel="Book goods in"
 	schema={receiptFormSchema}
 	initial={() => ({
@@ -110,6 +128,7 @@
 			throw onField(e, { invalid_batch: 'lines', date_in_future: 'received_on' });
 		}
 	}}
+	says={saidByNote}
 	formId="goods-receipt-form"
 	validateOn="blur"
 	errorLines={{
@@ -118,6 +137,12 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a refusal for a field a record misses (the company's GSTIN, a medicine's GST rate) names it and its record -->
+		<MissingFieldNote
+			error={post.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<SupplierSelect
 			value={form.values.supplier_id}
 			onChange={(id) => {

@@ -1,7 +1,7 @@
 /**
  * Pure shapes for the leaver handover (ADR 0077): the request the mark-as-left dialog sends, the lines of
- * its counts tray and its choices, the rows of the Handover tray on a leaver's page, and how often a running
- * hand-over is read again. No async, no DOM, no side effects.
+ * its counts tray and its choices, the rows of the Handover tray on a leaver's page, and which status keeps
+ * it moving. No async, no DOM, no side effects.
  */
 import { plural } from '#lib/utils/format.ts';
 import type { MarkUserLeftRequest, HandoverPreview, UserDto } from './types';
@@ -182,18 +182,4 @@ export function handoverWaits(status: string | undefined): boolean {
 /** The hand-over is still moving: the manual hand-over tools stay closed so they never race it (LVR-I10). */
 export function handoverMoving(status: string | undefined): boolean {
 	return status === 'running';
-}
-
-const POLL_FIRST_MS = 2000;
-const POLL_MAX_MS = 30_000;
-const POLL_CAP = 20;
-
-/**
- * How long to wait before reading a running hand-over again (LVR-I4): 2 s, then half as long again each time, at
- * most 30 s, and never after 20 reads (Go marks it needs_attention after 15 minutes; a page left open stops
- * asking). Nothing to wait for once it settled or needs attention.
- */
-export function handoverPollDelay(status: string | undefined, reads: number): number | false {
-	if (status !== 'running' || reads >= POLL_CAP) return false;
-	return Math.min(POLL_FIRST_MS * 1.5 ** Math.max(reads - 1, 0), POLL_MAX_MS);
 }

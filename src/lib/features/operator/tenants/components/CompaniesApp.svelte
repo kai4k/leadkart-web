@@ -23,6 +23,7 @@
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
 	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
 	import { ImpersonateModal } from '../../impersonation/app.ts';
+	import { COMPANY_URL_FILTERS } from '../filter-fields';
 	import { companiesList } from '../queries';
 	import type { TenantDto } from '../types';
 	import { COMPANY_STATUSES, companyStatusOf, type CompanyStatus } from '../view-models';
@@ -35,9 +36,7 @@
 	const createDialog = createDialogState();
 	const impersonateDialog = createDialogState<TenantDto>();
 	const enter = createEnterScope();
-	const filters = createUrlFilters<{ status: string | undefined }>({
-		status: { type: 'string', label: 'Status' }
-	});
+	const filters = createUrlFilters(COMPANY_URL_FILTERS);
 
 	const canCreate = $derived(session.can(P.platformTenantsCreate));
 	const status = $derived(companyStatusOf(filters.filters.status));
@@ -59,14 +58,19 @@
 
 	// the picked company: a history entry (Back closes it), its id never in the URL. It is read from the loaded list
 	// (so it follows a lifecycle change) and, when a search or a status leaves it out, from the row it was picked on.
+	// A pick may be declined (the leave guard keeps unsaved input): the company open before it is kept beside the one
+	// asked for, so a declined pick never loses the open one.
 	const selection = createPaneSelection('company');
-	let pickedRow = $state.raw<TenantDto | null>(null);
+	let openRow = $state.raw<TenantDto | null>(null);
+	let askedRow = $state.raw<TenantDto | null>(null);
 	const picked = $derived(
 		companies.items.find((t) => t.id === selection.id) ??
-			(pickedRow?.id === selection.id ? pickedRow : null)
+			[askedRow, openRow].find((row) => row?.id === selection.id) ??
+			null
 	);
 	function pick(company: TenantDto) {
-		pickedRow = company;
+		openRow = picked;
+		askedRow = company;
 		selection.open(company.id);
 	}
 

@@ -49,6 +49,32 @@ export const REGISTRY = [
 			)
 	},
 	{
+		// one sentence per write operation of the API (the audit feeds' request rows): `requestKey` in
+		// features/audit/view-models.ts is method + route pattern, params blanked
+		template: 'audit.request.${}:${}',
+		expand: (read) =>
+			[
+				...read('src/lib/api/generated/openapi.yaml').matchAll(
+					/^ {2}(\/api\/v1\S*):\n((?: {4}.*\n| {0,3}#.*\n|\n)*)/gm
+				)
+			].flatMap(([, path, ops]) =>
+				[...ops.matchAll(/^ {4}(post|put|patch|delete):/gm)].map(
+					([, m]) =>
+						`audit.request.${m}:${path.replace(/^\/api\/v1/, '').replace(/\{[^}]*\}/g, '{}')}`
+				)
+			),
+		// a second, independent count: every method line under the API's paths; a path the parse above does not see
+		// (another formatting, a quoted key) would otherwise be silently unchecked
+		verify: (read, expanded) => {
+			const spec = read('src/lib/api/generated/openapi.yaml');
+			const paths = spec.slice(spec.indexOf('\npaths:'), spec.indexOf('\ncomponents:'));
+			const methods = (paths.match(/^ {4}(post|put|patch|delete):/gm) ?? []).length;
+			return methods === expanded.length
+				? null
+				: `registry audit.request.*: extracted ${expanded.length} write operations but the spec's paths have ${methods} method lines (a path is formatted in a way the extraction misses)`;
+		}
+	},
+	{
 		template: 'auth.brand.features.${}',
 		expand: (read) =>
 			[...read('src/lib/layouts/AuthBrandPanel.svelte').matchAll(/key:\s*'(\w+)'/g)].map(

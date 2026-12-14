@@ -9,6 +9,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
+const nav = vi.hoisted(() => ({ goto: vi.fn(async () => {}) }));
+vi.mock('$app/navigation', () => ({ goto: nav.goto, beforeNavigate: vi.fn() }));
 
 const h = vi.hoisted(() => ({
 	items: [] as unknown[],
@@ -74,6 +76,40 @@ const rowButton = (title: string) =>
 	)!;
 
 describe('Inbox', () => {
+	// owner decision 4: the member opens in Team as history state, never with their id in the URL
+	it('opens a member notice in Team with the member as page state; a modified click is the browser one', async () => {
+		const ID = '3f1c2b4a-5d6e-4f70-8a91-b2c3d4e5f607';
+		h.items = [
+			{
+				...fakeNotification({ state: 'unread', title: 'Signed in to another company' }),
+				category: 'member_signed_in_elsewhere',
+				target: { kind: 'team_member', id: ID }
+			}
+		];
+		render({ unread: 1 });
+		const link = target.querySelector<HTMLAnchorElement>('li a')!;
+		expect(link.getAttribute('href')).toBe('/settings/users');
+		expect(link.getAttribute('href')).not.toContain(ID);
+		const plain = new MouseEvent('click', { bubbles: true, cancelable: true, button: 0 });
+		link.dispatchEvent(plain);
+		await tick();
+		expect(plain.defaultPrevented).toBe(true);
+		expect(nav.goto).toHaveBeenCalledWith('/settings/users', {
+			state: { pane: { key: 'member', id: ID, depth: 0 } }
+		});
+		expect(h.markRead).toHaveBeenCalled();
+		nav.goto.mockClear();
+		const modified = new MouseEvent('click', {
+			bubbles: true,
+			cancelable: true,
+			button: 0,
+			ctrlKey: true
+		});
+		link.dispatchEvent(modified);
+		expect(modified.defaultPrevented).toBe(false);
+		expect(nav.goto).not.toHaveBeenCalled();
+	});
+
 	it('opening an unread notice reads it; opening a read one writes nothing', () => {
 		render({ unread: 1 });
 		rowButton('Read one').click();

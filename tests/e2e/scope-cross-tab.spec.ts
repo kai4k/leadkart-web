@@ -3,12 +3,7 @@ import { expect, test } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { listMockCalls, registerMocks, resetMock } from './helpers/mock';
 import { currentFingerprint } from './helpers/scope-fingerprint';
-import {
-	fakeCreateUserResponse,
-	fakeTenantDto,
-	TEST_TENANT_ID,
-	TEST_TENANT_SLUG
-} from './helpers/fake-jwt';
+import { fakeUserDto, fakeTenantDto, TEST_TENANT_ID, TEST_TENANT_SLUG } from './helpers/fake-jwt';
 import { mintScopeCookie } from './helpers/scope-cookie';
 import { giveScopeReason, openCompany } from './helpers/enter-scope';
 
@@ -50,7 +45,7 @@ test.beforeEach(async ({ page }) => {
 			method: 'POST',
 			path: '/api/v1/users',
 			status: 201,
-			body: fakeCreateUserResponse({
+			body: fakeUserDto({
 				person_id: '00000000-0000-4000-8000-000000000c01',
 				membership_id: '00000000-0000-4000-8000-000000000c02'
 			})
@@ -127,6 +122,11 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 		}
 	});
 	await page.goto('/operator/tenants');
+	// the first page came in the server's HTML (src/lib/api/first-screen.ts): a filter is the page's own read
+	await page
+		.getByRole('group', { name: 'Filter companies by lifecycle status' })
+		.getByText('Suspended')
+		.click();
 	await expect.poll(() => sent.length).toBeGreaterThan(0);
 	const before = await currentFingerprint(context);
 	expect(sent.at(-1)).toBe(before);
@@ -148,6 +148,10 @@ test('the other tab is told at once and reloads: nothing is re-bound in place', 
 });
 
 const RELOAD_TOAST = /so this page was reloaded/i;
+
+// the toast itself (sonner's element), not the toaster's screen-reader copy of its text
+const toast = (page: Page, text: RegExp) =>
+	page.locator('[data-sonner-toast]').filter({ hasText: text });
 const createUserPosts = async () =>
 	(await listMockCalls()).filter((c) => c.method === 'POST' && c.path === '/api/v1/users');
 
@@ -213,7 +217,7 @@ test('after the broadcast: the stale tab is already reset, the filled drawer is 
 	await expect(page.getByRole('dialog')).toHaveCount(0);
 	await expect(page.getByRole('button', { name: 'Create user' })).toHaveCount(0);
 	await expect(page.getByText('Acme Pharma').first()).toBeVisible();
-	await expect(page.getByText(RELOAD_TOAST)).toBeVisible();
+	await expect(toast(page, RELOAD_TOAST)).toBeVisible();
 	expect(await createUserPosts()).toHaveLength(0);
 });
 
@@ -240,7 +244,7 @@ test('before the broadcast is handled: Submit in the stale tab is refused by the
 	await page.waitForURL(/\/operator\/tenants$/);
 	await expect.poll(() => documentIsNew(page)).toBe(true);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await expect(page.getByText(RELOAD_TOAST)).toBeVisible();
+	await expect(toast(page, RELOAD_TOAST)).toBeVisible();
 	expect(await createUserPosts()).toHaveLength(0);
 });
 
@@ -265,7 +269,7 @@ test('the scope cookie expires under a filled drawer: a full navigation to /oper
 	// A full navigation, not an in-place follow: the drawer cannot stay live in the home context.
 	await expect.poll(() => documentIsNew(page)).toBe(true);
 	await expect(page.getByRole('dialog')).toHaveCount(0);
-	await expect(page.getByText(/operator scope expired/i)).toBeVisible();
+	await expect(toast(page, /operator scope expired/i)).toBeVisible();
 	expect(await createUserPosts()).toHaveLength(0);
 });
 
@@ -297,5 +301,5 @@ test('a layout re-run that brings a different context hard-resets the tab, with 
 	await page.getByRole('link', { name: 'People' }).first().click();
 
 	await expect.poll(() => documentIsNew(page)).toBe(true);
-	await expect(page.getByText(RELOAD_TOAST)).toBeVisible();
+	await expect(toast(page, RELOAD_TOAST)).toBeVisible();
 });

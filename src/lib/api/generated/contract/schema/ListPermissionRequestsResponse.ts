@@ -9,8 +9,8 @@ import { PermissionRequestDto } from './PermissionRequestDto';
 
 export const ListPermissionRequestsResponse = /*#__PURE__*/ z
 	.object({
-		requests: z.array(PermissionRequestDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		requests: /*#__PURE__*/ z.array(PermissionRequestDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

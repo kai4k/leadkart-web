@@ -1,5 +1,5 @@
 import { expect, test, type BrowserContext, type Page } from './helpers/test';
-import { expectCookiesGone } from './helpers/cookies';
+import { expectCookiesGone, expireAccessCookie } from './helpers/cookies';
 import {
 	fakeAccessToken,
 	fakeLoginResponse,
@@ -10,6 +10,7 @@ import {
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
 import { HOME_GREETING, signInAsTier } from './helpers/sign-in';
 import { appOrigin } from './helpers/worker-ports';
+import { currentFingerprint, SCOPE_CONTEXT_HEADER } from './helpers/scope-fingerprint';
 
 /**
  * Session refresh + logout through the BFF.
@@ -41,14 +42,6 @@ async function cookieValue(context: BrowserContext, name: string): Promise<strin
 	return (await context.cookies()).find((c) => c.name === name)?.value;
 }
 
-async function dropAccessCookie(context: BrowserContext): Promise<void> {
-	// Simulates the 15-minute expiry: the browser simply stops sending it.
-	await context.clearCookies({ name: 'lk_access' });
-	const left = (await context.cookies()).map((c) => c.name);
-	expect(left).not.toContain('lk_access');
-	expect(left).toContain('lk_refresh');
-}
-
 test.describe('session refresh', () => {
 	test.beforeEach(async () => {
 		await resetMock();
@@ -70,7 +63,7 @@ test.describe('session refresh', () => {
 			}
 		});
 		const signedInRefresh = await cookieValue(context, 'lk_refresh');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/home');
 
@@ -163,7 +156,7 @@ test.describe('session refresh', () => {
 			status: 401,
 			body: refreshRejectedBody()
 		});
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/home');
 
@@ -193,7 +186,7 @@ test.describe('session refresh', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-user' });
 		await registerRefresh();
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/settings/account/profile');
 
@@ -217,7 +210,7 @@ test.describe('session refresh', () => {
 		});
 		await page.goto('/settings/account/profile');
 		await page.getByLabel(/designation/i).fill('Regional Manager');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context);
 
 		await page.getByRole('button', { name: /save changes/i }).click();
 
@@ -236,7 +229,7 @@ test.describe('session refresh', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await registerRefresh();
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		await page.goto('/');
 
@@ -290,7 +283,7 @@ test.describe('session refresh', () => {
 			status: 201,
 			body: { id: ROLE_ID }
 		});
-		await dropAccessCookie(context);
+		await expireAccessCookie(context);
 
 		const result = await page.evaluate(async () => {
 			const csrf = document.cookie.match(/(?:^|; )lk_csrf=([^;]+)/)?.[1] ?? '';
@@ -326,15 +319,17 @@ test.describe('session refresh', () => {
 			headers: EXPIRED_HEADERS,
 			body: EXPIRED_BODY
 		});
-		await dropAccessCookie(context);
+		// the context the tab showed, carried by the call as the page would; the tab leaves so the call is the only one
+		const shown = await currentFingerprint(context);
+		await expireAccessCookie(context, page);
 
-		const result = await page.evaluate(async () => {
-			const resp = await window.specFetch('/api/v1/users');
-			return { status: resp.status, body: (await resp.json()) as Record<string, unknown> };
+		const resp = await page.request.get('/api/v1/users', {
+			headers: { [SCOPE_CONTEXT_HEADER]: shown }
 		});
 
-		expect(result.status).toBe(401);
-		expect(result.body).toMatchObject({ error: 'session_expired' });
+		expect(resp.status()).toBe(401);
+		expect(await resp.json()).toMatchObject({ error: 'session_expired' });
+		await expectCookiesGone(context, ['lk_refresh', 'lk_csrf']);
 	});
 
 	test('refresh unavailable (Go down): 503 refresh_unavailable, session cookies kept', async ({
@@ -356,7 +351,7 @@ test.describe('session refresh', () => {
 			body: EXPIRED_BODY
 		});
 		const refreshBefore = await cookieValue(context, 'lk_refresh');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context);
 
 		const result = await page.evaluate(async () => {
 			const resp = await window.specFetch('/api/v1/users');
@@ -380,7 +375,7 @@ test.describe('session refresh', () => {
 			body: { error: 'unavailable' }
 		});
 		const refreshBefore = await cookieValue(context, 'lk_refresh');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		// Go being down is not "signed out": no bounce to /signin.
 		const app = await page.goto('/home');
@@ -508,7 +503,7 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 		test(`${label}: /signin says it once, a reload does not`, async ({ page, context }) => {
 			await signInAsTier(page, { tier: 'tenant-admin' });
 			await rejectRefresh(reason);
-			await dropAccessCookie(context);
+			await expireAccessCookie(context, page);
 
 			await page.goto('/home');
 
@@ -535,7 +530,7 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 			'This temporary password has expired. Ask whoever gave you the temporary password for a new one.';
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await rejectRefresh('temporary_password_expired');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		// the answer that ends the session carries the notice; the session cookies are cleared
 		const ended = await page.request.get('/home', { maxRedirects: 0 });
@@ -561,11 +556,13 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await rejectRefresh('temporary_password_expired');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 		await page.goto('/home');
 		await expect(page).toHaveURL(/\/signin\?next=%2Fhome$/);
 		await expect(page.getByRole('heading', { level: 1, name: 'Sign in' })).toBeVisible();
-		await expect(page.getByRole('status')).toContainText('This temporary password has expired');
+		await expect(
+			page.getByRole('status').filter({ hasText: 'This temporary password has expired' })
+		).toBeVisible();
 		await page.reload();
 		await hydrated(page);
 		await expect(page.getByText('This temporary password has expired')).toHaveCount(0);
@@ -577,7 +574,7 @@ test.describe('a rejected refresh tells the sign-in page why', () => {
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin' });
 		await rejectRefresh('tenant_suspended');
-		await dropAccessCookie(context);
+		await expireAccessCookie(context, page);
 
 		// Without following the redirect: the answer that ends the session carries the cookie.
 		const resp = await page.request.get('/home', { maxRedirects: 0 });

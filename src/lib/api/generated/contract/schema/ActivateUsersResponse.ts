@@ -10,9 +10,9 @@ import { SkippedUserDto } from './SkippedUserDto';
 
 export const ActivateUsersResponse = /*#__PURE__*/ z
 	.object({
-		activated: z.array(ActivatedUserDto),
-		skipped: z.array(SkippedUserDto),
-		remaining: z.number().int().gte(0),
-		not_allowed: z.number().int().gte(0)
+		activated: /*#__PURE__*/ z.array(ActivatedUserDto),
+		skipped: /*#__PURE__*/ z.array(SkippedUserDto),
+		remaining: /*#__PURE__*/ z.number().int().gte(0),
+		not_allowed: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

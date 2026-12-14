@@ -6,4 +6,6 @@
  */
 import { z } from 'zod';
 
-export const CreateLeadResponse = /*#__PURE__*/ z.object({ id: z.string().uuid() }).passthrough();
+export const CreateLeadResponse = /*#__PURE__*/ z
+	.object({ id: /*#__PURE__*/ z.string().uuid() })
+	.passthrough();

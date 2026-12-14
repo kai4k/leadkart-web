@@ -2,7 +2,8 @@
 	/**
 	 * The batches of a medicine as a table. `fefo` is the order stock is sold in (the soonest last sale day first, only
 	 * batches that hold sellable stock); `all` is every live batch, with those past their last sale day on request. A
-	 * row's menu changes that batch's stock or opens its ledger. Quantities are Go's; nothing is summed here.
+	 * row's menu changes that batch's stock, fills what an import left out (fill-only) or opens its ledger. Quantities
+	 * are Go's; nothing is summed here.
 	 */
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
@@ -11,11 +12,12 @@
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { Label } from '#lib/components/ui/label/index.ts';
 	import * as Dialog from '#lib/components/ui/dialog/index.ts';
-	import { ArrowLeftRight, Layers, ScrollText } from '#lib/icons/index.ts';
+	import { ArrowLeftRight, ClipboardCheck, Layers, ScrollText } from '#lib/icons/index.ts';
 	import { batchLedger, batchesList, fefoBatchesQuery } from '../queries';
 	import { formatExpiryMonth } from '#lib/utils/expiry-month.ts';
 	import type { Batch, Product } from '../schemas';
-	import { batchStatus, movementOptions } from '../view-models';
+	import { batchFillable, batchName, batchStatus, movementOptions } from '../view-models';
+	import FillBatchSheet from './FillBatchSheet.svelte';
 	import LedgerTable from './LedgerTable.svelte';
 	import MoveStockDialog from './MoveStockDialog.svelte';
 
@@ -36,6 +38,8 @@
 	// the dialogs outlive a close (their own exit); the batch they are about stays until another is chosen
 	let moving = $state<Batch>();
 	let movingOpen = $state(false);
+	let filling = $state<Batch>();
+	let fillingOpen = $state(false);
 	let history = $state<Batch>();
 	let historyOpen = $state(false);
 	const ledger = batchLedger(
@@ -60,6 +64,19 @@
 						}
 					]
 				: []),
+			...(canManage && batchFillable(batch)
+				? [
+						{
+							id: 'fill',
+							label: 'Fill in missing details',
+							icon: ClipboardCheck,
+							onSelect: () => {
+								filling = batch;
+								fillingOpen = true;
+							}
+						}
+					]
+				: []),
 			{
 				id: 'history',
 				label: 'Stock history',
@@ -76,11 +93,15 @@
 		{
 			id: 'number',
 			header: 'Batch',
-			accessor: (b) => b.batch_number,
+			accessor: batchName,
 			primary: true,
 			class: 'font-mono'
 		},
-		{ id: 'expiry', header: 'Expires', accessor: (b) => formatExpiryMonth(b.expiry_month) },
+		{
+			id: 'expiry',
+			header: 'Expires',
+			accessor: (b) => (b.expiry_month ? formatExpiryMonth(b.expiry_month) : '—')
+		},
 		{
 			id: 'available',
 			header: 'Available',
@@ -94,11 +115,16 @@
 
 {#snippet statusCell(batch: Batch)}
 	{@const s = batchStatus(batch, now, product.expiry_alert_threshold_days)}
-	<Badge variant={s.variant} size="sm">{s.label}</Badge>
+	<span class="inline-flex flex-wrap gap-1">
+		<Badge variant={s.variant} size="sm">{s.label}</Badge>
+		{#if batch.missing_fields.length > 0}
+			<Badge variant="warning" size="sm">Missing details</Badge>
+		{/if}
+	</span>
 {/snippet}
 
 {#snippet rowActions(batch: Batch)}
-	<RowActionsMenu label={`batch ${batch.batch_number}`} actions={actions(batch)} />
+	<RowActionsMenu label={`batch ${batchName(batch)}`} actions={actions(batch)} />
 {/snippet}
 
 {#snippet empty()}
@@ -143,10 +169,19 @@
 	<MoveStockDialog bind:open={movingOpen} onOpenChange={(o) => (movingOpen = o)} batch={moving} />
 {/if}
 
+{#if filling}
+	<FillBatchSheet
+		bind:open={fillingOpen}
+		onOpenChange={(o) => (fillingOpen = o)}
+		productId={product.id}
+		batch={filling}
+	/>
+{/if}
+
 <Dialog.Root bind:open={historyOpen}>
 	<Dialog.Content size="lg">
 		<Dialog.Header>
-			<Dialog.Title>Stock history of batch {history?.batch_number}</Dialog.Title>
+			<Dialog.Title>Stock history of batch {history ? batchName(history) : ''}</Dialog.Title>
 			<Dialog.Description>Every change to this batch, newest first.</Dialog.Description>
 		</Dialog.Header>
 		<Dialog.Body>

@@ -4,8 +4,13 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import type { FieldWords } from '#lib/components/feedback/missing-field-words.ts';
+import { missingOptions } from '#lib/components/feedback/missing-options.ts';
+import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
+import { SUPPLIER_WORDS } from '#lib/components/feedback/supplier-words.ts';
 import type { FilterBarField } from '#lib/components/data/FilterBar.svelte';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import type { NavRouteKey } from '#lib/config/nav.ts';
 import type {
 	TableCell,
@@ -38,6 +43,7 @@ import {
 	type BillRow,
 	type Challan,
 	type ChallanRow,
+	type DebitNote,
 	type DebitNoteRow,
 	type GoodsReceipt,
 	type Material,
@@ -62,6 +68,7 @@ import {
 	type debitNoteFormSchema,
 	type orderFormSchema,
 	type receiptFormSchema,
+	type OpeningPayable,
 	type ReorderSuggestion
 } from './schemas';
 import type { z } from 'zod';
@@ -271,6 +278,13 @@ const ACTIVE_OPTIONS = [
 	{ value: 'inactive', label: 'Inactive' }
 ] as const;
 const supplierFilter: FilterDef = { key: 'supplier_id', label: 'Supplier', kind: 'supplier' };
+/** Go's `missing` filter of a list: the rows that miss one of these fields ("Complete your data" opens it). */
+const missingFilter = (words: Readonly<Record<string, FieldWords>>): FilterDef => ({
+	key: 'missing',
+	label: 'Missing',
+	kind: 'options',
+	options: missingOptions(words)
+});
 
 export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDef[]>> = {
 	orders: [
@@ -303,13 +317,17 @@ export const SECTION_FILTERS: Readonly<Record<PurchaseSection, readonly FilterDe
 				{ value: 'over_60', label: 'Over 60 days late' }
 			]
 		},
-		supplierFilter
+		supplierFilter,
+		// the opening bills an import landed without their number (lane OA)
+		missingFilter(OPENING_WORDS)
 	],
 	payments: [supplierFilter],
 	returns: [supplierFilter],
 	suppliers: [
 		{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS },
-		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS }
+		{ key: 'kind', label: 'Kind', kind: 'options', options: SUPPLIER_KINDS },
+		// the gaps Go's `missing` filter takes: a supplier missing its state or the licence its kind needs
+		missingFilter(SUPPLIER_WORDS)
 	],
 	materials: [{ key: 'active', label: 'Status', kind: 'options', options: ACTIVE_OPTIONS }],
 	reorder: [],
@@ -422,6 +440,155 @@ export function owingTone(b: { outstanding_paise: number }, daysPastDue?: number
 	return { label: 'To pay', variant: 'info' };
 }
 
+// ── What the company owed a supplier before LeadKart (lane OA) ──────
+
+const OPENING_PAYABLE_KIND: Readonly<Record<OpeningPayable['kind'], string>> = {
+	bill: 'Open bill from the old books',
+	difference: 'Ledger difference from the old books',
+	// a payment the old books never set against a bill: money the supplier holds, a credit, never due
+	on_account: 'On-account payment'
+};
+
+/** An on-account payment is a credit (never a bill, never due); the rest are owed like a bill. */
+export const openingPayableTone = (p: Pick<OpeningPayable, 'kind' | 'outstanding_paise'>): Tone =>
+	p.kind === 'on_account' ? { label: 'On account', variant: 'neutral' } : owingTone(p);
+
+/**
+ * The facts of an opening payable. A field the import left out (the bill amount) stays with no value, drawn as
+ * missing; a negative opening is a credit the company holds with the supplier. An on-account payment has no bill
+ * amount, no terms and no due date: they are not shown.
+ */
+export function openingPayableFacts(
+	p: OpeningPayable,
+	today: Date = new Date()
+): DescriptionItem[] {
+	const bill = p.kind !== 'on_account';
+	return [
+		{ label: 'What it is', value: OPENING_PAYABLE_KIND[p.kind] },
+		...(bill
+			? [
+					{
+						label: 'Due on',
+						value: `${formatDate(p.due_on)} · ${dueNote(p.due_on, p.outstanding_paise, today)}`
+					}
+				]
+			: []),
+		{
+			label: 'Still owing',
+			value: p.outstanding_paise > 0 ? formatMoney(p.outstanding_paise) : 'Nothing'
+		},
+		{
+			label: 'Opening',
+			value:
+				p.open_paise < 0 ? `Credit of ${formatMoney(-p.open_paise)}` : formatMoney(p.open_paise)
+		},
+		...(bill
+			? [
+					{
+						label: 'Bill amount',
+						value: p.bill_amount_paise === null ? null : formatMoney(p.bill_amount_paise)
+					},
+					{ label: 'Terms', value: `${p.terms_days} days` }
+				]
+			: []),
+		{ label: 'Paid', value: p.paid_paise ? formatMoney(p.paid_paise) : null }
+	];
+}
+
+// ── The purchase saga (X4E-5) ───────────────────────────────────────
+// A goods receipt and a debit note are saved Pending and settle when Inventory answers; a failed one is final.
+
+const PENDING: Tone = { label: 'Pending', variant: 'info' };
+const FAILED: Tone = { label: 'Failed', variant: 'danger' };
+type ReceiptStatus = GoodsReceipt['status'];
+type DebitNoteStatus = DebitNote['status'];
+const RECEIPT_STATUS: Readonly<Record<ReceiptStatus, Tone>> = {
+	pending: PENDING,
+	received: { label: 'Received', variant: 'success' },
+	failed: FAILED
+};
+const DEBIT_NOTE_STATUS: Readonly<Record<DebitNoteStatus, Tone>> = {
+	pending: PENDING,
+	issued: { label: 'Issued', variant: 'success' },
+	failed: FAILED
+};
+/** A goods receipt's saga state: Pending until Stock takes the goods in, then Received or Failed. */
+export const receiptStatus = (status: string): Tone =>
+	RECEIPT_STATUS[status as ReceiptStatus] ?? { label: status, variant: 'neutral' };
+/** A debit note's saga state: Pending until Stock sends the goods back, then Issued or Failed. */
+export const debitNoteStatus = (status: string): Tone =>
+	DEBIT_NOTE_STATUS[status as DebitNoteStatus] ?? { label: status, variant: 'neutral' };
+/** Whether the supplier has credited an issued return: the list row and the detail say it the same way. */
+export const creditTone = (n: { supplier_credit_ref: string }): Tone =>
+	n.supplier_credit_ref
+		? { label: 'Credited', variant: 'success' }
+		: { label: 'Awaiting credit', variant: 'warning' };
+
+/**
+ * A pending document Go says has waited five minutes or more (`stalled`, derived on read) is sent to Inventory again by
+ * Try again; Inventory answers a request it already decided from its ledger, so the stock moves once.
+ */
+export const canRetrySettling = (doc: { status: string; stalled: boolean }): boolean =>
+	doc.status === 'pending' && doc.stalled;
+
+/** The printed fields Inventory names when it refuses a batch (`field`), as the goods-in form words them. */
+const BATCH_FIELD_LABEL: Readonly<Record<string, string>> = {
+	batch_number: 'Batch number',
+	mfg_date: 'Manufacture date',
+	expiry_date: 'Expiry',
+	mrp_paise: 'MRP',
+	manufacturer_name: 'Maker',
+	manufacturing_licence_number: 'Maker’s licence'
+};
+const FIELD_PROBLEM: Readonly<Record<string, string>> = {
+	required: 'is required',
+	too_long: 'is too long',
+	invalid_characters: 'has characters that are not allowed'
+};
+
+export type ReceiptFailureCode = NonNullable<GoodsReceipt['failure']>['code'];
+export type DebitNoteFailureCode = NonNullable<DebitNote['failure']>['code'];
+
+/**
+ * Why Inventory refused a goods receipt (`failure`, present only on a failed receipt): the code (the screen words it
+ * from the code table), the line, the printed field a maker or date refusal names and what is wrong with it, and when.
+ * Null for any other receipt.
+ */
+export function receiptFailure(receipt: Pick<GoodsReceipt, 'failure'>): {
+	code: ReceiptFailureCode;
+	line?: number;
+	field?: string;
+	problem?: string;
+	at: string;
+} | null {
+	const f = receipt.failure;
+	if (!f) return null;
+	return {
+		code: f.code,
+		line: f.line_no,
+		field:
+			f.field === undefined
+				? undefined
+				: (BATCH_FIELD_LABEL[f.field] ?? f.field.replaceAll('_', ' ')),
+		problem:
+			f.field === undefined ? undefined : (FIELD_PROBLEM[f.field_code ?? ''] ?? 'is not valid'),
+		at: f.failed_at
+	};
+}
+
+/**
+ * Why Stock did not send a return's goods back (`failure`, only on a failed note): the code, the batch it refused (the
+ * note's line that carries it names the item) and when. Null otherwise.
+ */
+export function debitNoteFailure(note: Pick<DebitNote, 'failure'>): {
+	code: DebitNoteFailureCode;
+	batchId?: string;
+	at: string;
+} | null {
+	const f = note.failure;
+	return f ? { code: f.code, batchId: f.batch_id, at: f.failed_at } : null;
+}
+
 export const challanTone = (state: string): Tone =>
 	state === 'closed'
 		? { label: 'Closed', variant: 'success' }
@@ -436,11 +603,10 @@ export const RETURN_REASON_LABEL: Readonly<Record<string, string>> = {
 	short: 'Short supply',
 	rate_difference: 'Rate difference'
 };
-export const KIND_LABEL: Readonly<Record<string, string>> = {
-	manufacturer: 'Manufacturer',
-	packing: 'Packing supplier',
-	other: 'Supplier'
-};
+/** A supplier's kind in words: the form's own labels, so the list, the detail and the form say the same. */
+export const KIND_LABEL: Readonly<Record<string, string>> = Object.fromEntries(
+	SUPPLIER_KINDS.map((k) => [k.value, k.label])
+);
 export const MOVEMENT_LABEL: Readonly<Record<string, string>> = {
 	receipt: 'Goods in',
 	job_work_out: 'Sent to job worker',
@@ -450,7 +616,10 @@ export const MOVEMENT_LABEL: Readonly<Record<string, string>> = {
 export const LEDGER_LABEL: Readonly<Record<string, string>> = {
 	bill: 'Bill',
 	payment: 'Payment',
-	debit_note: 'Return'
+	debit_note: 'Return',
+	// the old books (lane OA): an open bill, and a payment never set against a bill (a debit: money on account)
+	opening_bill: 'Opening bill',
+	opening_on_account: 'On-account payment'
 };
 
 /** A warning Go sends with a create (the document is saved either way). */
@@ -466,6 +635,8 @@ export const WARNING_COPY: Readonly<Record<string, string>> = {
 /** One row of any Purchase list: a title, a line under it, a date, an amount and a state badge. */
 export interface PurchaseRowVm {
 	id: string;
+	/** a row of the old books (a payables opening, lane OA): it opens its own record, never the section's document */
+	opening?: true;
 	title: string;
 	sub: string;
 	meta: string;
@@ -491,7 +662,8 @@ export const receiptRow = (r: ReceiptRow): PurchaseRowVm => ({
 	title: join(r.number, r.supplier_name),
 	sub: r.supplier_ref ? `Their ref ${r.supplier_ref}` : 'No supplier reference',
 	meta: formatDate(r.received_on),
-	badge: billingTone(r.billing)
+	// Pending and Failed say more than what is left to bill; a received receipt says that
+	badge: r.status === 'received' ? billingTone(r.billing) : receiptStatus(r.status)
 });
 
 export const billRow = (b: BillRow): PurchaseRowVm => ({
@@ -505,6 +677,7 @@ export const billRow = (b: BillRow): PurchaseRowVm => ({
 
 export const payableRow = (b: PayableRow): PurchaseRowVm => ({
 	id: b.id,
+	...(b.kind === 'opening_bill' && { opening: true as const }),
 	title: join(b.number, b.supplier_name),
 	sub: join(`Invoice ${b.invoice_no}`, `due ${formatDate(b.due_on)}`),
 	meta: formatDate(b.bill_date),
@@ -530,9 +703,7 @@ export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({
 	sub: RETURN_REASON_LABEL[n.reason] ?? n.reason,
 	meta: formatDate(n.created_at),
 	amount: formatMoney(n.amount_paise),
-	badge: n.supplier_credit_ref
-		? { label: 'Credited', variant: 'success' }
-		: { label: 'Awaiting credit', variant: 'warning' }
+	badge: n.status === 'issued' ? creditTone(n) : debitNoteStatus(n.status)
 });
 
 export const supplierRow = (s: SupplierRow): PurchaseRowVm => ({
@@ -748,7 +919,9 @@ export const paymentFormInitial = (supplierId = ''): PaymentForm => ({
 
 const blank = (v: string | undefined): string | undefined => (v && v.trim() !== '' ? v : undefined);
 
-export const toSupplierBody = (f: SupplierForm): SupplierBody => ({ ...f });
+/** The supplier's body; a state still open (an imported supplier's gap) is left out, so the PATCH leaves it as it is. */
+export const toSupplierBody = ({ state_code, ...rest }: SupplierForm): SupplierBody =>
+	state_code ? { ...rest, state_code } : rest;
 
 export const toMaterialBody = (f: MaterialForm): MaterialBody => ({
 	name: f.name,
@@ -793,7 +966,9 @@ export const toReceiptBody = (f: Form<typeof receiptFormSchema>): ReceiptBody =>
 		rate_paise: rupeesToPaise(l.rate_rupees),
 		received_qty: l.received_qty,
 		free_qty: l.free_qty,
-		rejected_qty: l.rejected_qty
+		rejected_qty: l.rejected_qty,
+		manufacturer_name: blank(l.manufacturer_name),
+		manufacturing_licence_number: blank(l.manufacturing_licence_number)
 	}))
 });
 

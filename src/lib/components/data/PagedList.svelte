@@ -10,6 +10,7 @@
 	import { _ } from 'svelte-i18n';
 	import { getListErrorMessage } from '#lib/api/error-messages.ts';
 	import type { InfiniteList } from '#lib/hooks/index.ts';
+	import LoadingState from '#lib/components/feedback/LoadingState.svelte';
 	import { Alert, Button, EmptyState, Skeleton } from '#lib/components/ui/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import InfiniteListFooter from './InfiniteListFooter.svelte';
@@ -54,12 +55,14 @@
 </script>
 
 {#if list.state === 'pending'}
-	<div class={cn('flex flex-col gap-1', pad)} role="status">
-		<span class="sr-only">{$_('common.query.loadingNoun', { values: { noun } })}</span>
+	<LoadingState
+		label={$_('common.query.loadingNoun', { values: { noun } })}
+		class={cn('gap-1', pad)}
+	>
 		{#each Array.from({ length: skeletons }, (_x, i) => i) as i (i)}
 			<Skeleton class="h-12 w-full rounded-md" />
 		{/each}
-	</div>
+	</LoadingState>
 {:else if list.state === 'error'}
 	<div class={pad}>
 		<Alert variant="destructive" title={$_('common.query.couldntLoad', { values: { noun } })}>

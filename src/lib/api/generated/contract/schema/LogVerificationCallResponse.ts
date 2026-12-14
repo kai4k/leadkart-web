@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const LogVerificationCallResponse = /*#__PURE__*/ z
-	.object({ call_id: z.string().uuid() })
+	.object({ call_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

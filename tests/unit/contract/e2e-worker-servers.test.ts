@@ -113,7 +113,7 @@ describe('a worker server never outlives its stop or its parent', () => {
 });
 
 describe('every browser spec runs against its own worker’s servers', () => {
-	const sources = ['tests/e2e', 'tests/a11y', 'tests/visual'].flatMap((dir) =>
+	const sources = ['tests/e2e', 'tests/a11y', 'tests/visual', 'tests/lhci'].flatMap((dir) =>
 		(readdirSync(join(ROOT, dir), { recursive: true }) as string[])
 			.filter((f) => /[.]ts$/.test(f))
 			.map((f) => relative(ROOT, join(ROOT, dir, f)).replaceAll('\\', '/'))
@@ -137,6 +137,17 @@ describe('every browser spec runs against its own worker’s servers', () => {
 		);
 		expect(taken).not.toContain('test');
 	});
+
+	// a click before hydration is lost (final review I-3): an a11y scan that clicks gets the e2e fixture's goto, which
+	// returns once the app has hydrated, and its unanswered-call check
+	it.each(specs.filter((f) => f.startsWith('tests/a11y/')))(
+		'%s takes `test` from the e2e fixture (the hydration-aware goto)',
+		(spec) => {
+			expect(readFileSync(join(ROOT, spec), 'utf8')).toMatch(
+				/import \{[^}]*\btest\b[^}]*\} from '\.\.\/e2e\/helpers\/test(\.ts)?'/
+			);
+		}
+	);
 
 	it.each(sources)('%s names no fixed server port (worker-ports.ts is the one source)', (file) => {
 		expect(readFileSync(join(ROOT, file), 'utf8')).not.toMatch(

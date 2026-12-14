@@ -6,4 +6,6 @@
  */
 import { z } from 'zod';
 
-export const LoseLeadRequest = /*#__PURE__*/ z.object({ reason: z.string() }).passthrough();
+export const LoseLeadRequest = /*#__PURE__*/ z
+	.object({ reason: /*#__PURE__*/ z.string() })
+	.passthrough();

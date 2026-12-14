@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const SetRoleParentRequest = /*#__PURE__*/ z
 	.object({
-		parent_role_id: z.string().uuid().nullable(),
-		reason: z.string().min(10).max(1024).optional()
+		parent_role_id: /*#__PURE__*/ z.string().uuid().nullable(),
+		reason: /*#__PURE__*/ z.string().min(10).max(1024).optional()
 	})
 	.passthrough();

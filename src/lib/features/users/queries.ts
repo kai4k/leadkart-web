@@ -10,6 +10,7 @@
  * DTO is written into the cache, the global MutationCache toasts errors).
  */
 import type { OneShot } from '#lib/utils/one-shot.ts';
+import type { LoadTransport } from '#lib/api/client.ts';
 import {
 	createQuery,
 	keepPreviousData,
@@ -19,17 +20,19 @@ import {
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
-import { queryRoots } from '#lib/api/query-keys.ts';
+import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import type { RecoveryTarget } from '#lib/features/account-recovery/types.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import type { MemberName, ReportingChange } from './schemas';
 import { TEAM_PAGE_SIZE } from './view-models-team';
-import { handoverPollDelay } from './view-models-handover';
+import { handoverMoving } from './view-models-handover';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import type {
 	CreateUserRequest,
 	MarkUserLeftRequest,
 	ActivateUsersRequest,
+	MemberProfile,
 	ReplacePermissionOverridesRequest,
 	UserDto,
 	UserFilters,
@@ -40,19 +43,19 @@ export const usersKeys = {
 	all: queryRoots.users,
 	/** `list()` is the prefix of every status read, so one invalidation reaches Active, Inactive and All. */
 	list: (status?: UserStatusFilter) =>
-		status ? ([...usersKeys.all, 'list', status] as const) : ([...usersKeys.all, 'list'] as const),
+		status ? ([...sharedKeys.memberLists(), status] as const) : sharedKeys.memberLists(),
 	/** A directory read narrowed by Go's filters: under `list(status)`, so one invalidation still reaches it. */
 	filtered: (status: UserStatusFilter, filters: UserFilters) =>
-		[...usersKeys.all, 'list', status, filters] as const,
+		[...sharedKeys.memberLists(), status, filters] as const,
 	/**
 	 * Who still reports to a leaver. Beside `list()`, not under it: a write that cannot move it (a role, a new
 	 * member) does not re-read it. The writes that can (status, reporting lines) name it.
 	 */
 	leaverReports: () => [...usersKeys.all, 'leaver-reports'] as const,
 	/** Names for attribution: the prefix of every names read. */
-	names: () => [...usersKeys.all, 'names'] as const,
+	names: sharedKeys.memberNames,
 	/** One member's name (`MemberName | null`): the per-id cache behind every names read. */
-	name: (id: string) => [...usersKeys.all, 'names', 'id', id] as const,
+	name: (id: string) => [...sharedKeys.memberNames(), 'id', id] as const,
 	reportingHistory: (id: string) => [...usersKeys.all, 'reporting-history', id] as const,
 	/** The prefix of every member's history: a change of reporting lines re-reads them. */
 	reportingHistories: () => [...usersKeys.all, 'reporting-history'] as const,
@@ -62,9 +65,9 @@ export const usersKeys = {
 	/** The prefix of every member detail: a change that moves several members re-reads them all. */
 	details: () => [...usersKeys.all, 'detail'] as const,
 	membershipSearch: (q: string, purpose: api.MemberSearchPurpose = 'lead') =>
-		[...usersKeys.all, 'membership-search', purpose, q] as const,
+		[...sharedKeys.memberSearches(), purpose, q] as const,
 	/** The prefix of every picker search: a status change makes them stale (an inactive member is not offered). */
-	membershipSearches: () => [...usersKeys.all, 'membership-search'] as const
+	membershipSearches: sharedKeys.memberSearches
 };
 
 /**
@@ -111,36 +114,47 @@ export function directorySearchQuery(
 const DIRECTORY_HITS = 20;
 
 /**
- * The members the Team list shows, keyset-paged (Go's `status`, `reports_to`, `manager`, `role`), loaded a page at a
- * time as the list scrolls. `getParams` is read reactively: another filter is another list. Under `list(status)`,
- * so one invalidation of `list()` re-reads it with the rest. The status chips' counts are its `meta` (the whole
- * company's, on every first page): no read of their own.
+ * The Team list's read of one status and filters (Go's `status`, `reports_to`, `manager`, `role`): its key and its
+ * page read, for the list and for the first screen. Under `list(status)`, so one invalidation of `list()` re-reads it
+ * with the rest. The status chips' counts are its `meta` (the whole company's, on every first page): no read of their
+ * own.
+ */
+export const membersRead = (
+	{ status, filters }: { status: UserStatusFilter; filters: UserFilters },
+	via?: LoadTransport
+) => ({
+	queryKey: [...usersKeys.list(status), 'pages', filters] as const,
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters, via)
+});
+
+/**
+ * The members the Team list shows, keyset-paged, loaded a page at a time as the list scrolls. `getParams` is read
+ * reactively: another filter is another list.
  */
 export function membersList(
 	getParams: () => { status: UserStatusFilter; filters: UserFilters }
 ): InfiniteList<UserDto, api.UserStatusCounts> {
 	return createInfiniteList<UserDto, api.UserStatusCounts>({
-		queryKey: () => {
-			const { status, filters } = getParams();
-			return [...usersKeys.list(status), 'pages', filters] as const;
-		},
-		queryFn: ({ cursor, signal }) => {
-			const { status, filters } = getParams();
-			return api.listUsersPage({ cursor, page_size: TEAM_PAGE_SIZE }, signal, status, filters);
-		}
+		read: () => membersRead(getParams())
 	});
 }
 
 /**
- * The members still reporting to a leaver (`GET /users?manager=left`): the Team list's "Manager
+ * The members still reporting to a leaver (`GET /users?manager=left`): the read behind the Team list's "Manager
  * has left" flag and its "Move reports" counts. Go decides who has left.
  */
+export const leaverReportsRead = (via?: LoadTransport) => ({
+	queryKey: usersKeys.leaverReports(),
+	queryFn: ({ signal }: { signal: AbortSignal }) =>
+		api.listAllUsers('active', signal, { manager: 'left' }, via)
+});
+
 export function leaverReportsQuery(enabled: () => boolean = () => true) {
 	return createQuery(() => ({
-		queryKey: usersKeys.leaverReports(),
-		queryFn: ({ signal }) => api.listAllUsers('active', signal, { manager: 'left' }),
+		...leaverReportsRead(),
 		enabled: enabled(),
-		select: (r) => r.items
+		select: (r: api.UsersRead) => r.items
 	}));
 }
 
@@ -212,44 +226,35 @@ export function memberNamesQuery(
 /** A member's reporting-line history (`GET /users/{id}/reporting-history`), loaded page by page as the list scrolls. */
 export function reportingHistoryList(getId: () => string): InfiniteList<ReportingChange> {
 	return createInfiniteList<ReportingChange>({
-		queryKey: () => usersKeys.reportingHistory(getId()),
-		queryFn: ({ cursor, signal }) => api.listReportingHistory(getId(), { cursor }, signal),
+		read: () => ({
+			queryKey: usersKeys.reportingHistory(getId()),
+			queryFn: ({ cursor, signal }) => api.listReportingHistory(getId(), { cursor }, signal)
+		}),
 		enabled: () => Boolean(getId())
 	});
 }
 
 /**
- * The member's detail read. When a re-read finds their hand-over in another state (it settled, or needs
- * attention), the lists are marked stale too: the Team list's "Work waiting" flag follows the detail instead of
- * waiting for the next list read (LVR-M16).
+ * The member's detail, as a settling thing: when a re-read finds their hand-over in another state (it settled, or
+ * needs attention), the lists are marked stale too, so the Team list's "Work waiting" flag follows the detail instead
+ * of waiting for the next list read (LVR-M16). Stated once; the detail and the sheets over a row are built from it.
  */
-function userDetailOptions(qc: QueryClient, id: string) {
-	return {
-		queryKey: usersKeys.detail(id),
-		queryFn: async ({ signal }: { signal: AbortSignal }) => {
-			const before = qc.getQueryData<UserDto>(usersKeys.detail(id))?.handover?.status;
-			const member = await api.getUser(id, signal);
-			if (before && member.handover?.status !== before)
-				void qc.invalidateQueries({ queryKey: usersKeys.list() });
-			return member;
-		},
-		enabled: Boolean(id)
-	};
-}
+const memberSettling = {
+	queryKey: usersKeys.detail,
+	read: (id: string, signal: AbortSignal) => api.getUser(id, signal),
+	statusOf: (member: UserDto) => member.handover?.status,
+	isMoving: (member: UserDto | undefined) => handoverMoving(member?.handover?.status),
+	onSettle: (client: QueryClient) => void client.invalidateQueries({ queryKey: usersKeys.list() })
+};
 
 /**
  * Single-membership detail — GET /v1/users/{membershipId}. A leaver's work moves from the outbox within seconds
  * (ADR 0077): while their hand-over runs it is asked again, less often each time, and never past a cap or once it
- * has settled or needs attention (`handoverPollDelay`).
+ * has settled or needs attention (`settlingRefetch`: the budget counts from when it last started running,
+ * so a retry is watched in full).
  */
-export function userDetailQuery(getId: () => string) {
-	const qc = useQueryClient();
-	return createQuery(() => ({
-		...userDetailOptions(qc, getId()),
-		refetchInterval: (query: { state: { data?: UserDto; dataUpdateCount: number } }) =>
-			handoverPollDelay(query.state.data?.handover?.status, query.state.dataUpdateCount)
-	}));
-}
+export const userDetailQuery = (getId: () => string) =>
+	createSettlingQuery<UserDto>({ getId, ...memberSettling });
 
 /**
  * Re-send a leaver's hand-over that needs attention (LVR-I4: a kind of work did not report in time). The answer
@@ -285,14 +290,15 @@ export function memberDetailWhileOpen<Row extends { membership_id: string }>(
 	isOpen: () => boolean,
 	getRow: () => Row | null | undefined
 ) {
-	const qc = useQueryClient();
-	const query = createQuery(() => {
-		const row = getRow();
-		return {
-			...userDetailOptions(qc, isOpen() && row ? row.membership_id : ''),
-			// a key change is not a mount, so only a zero stale time re-reads on open
-			staleTime: 0
-		};
+	// a key change is not a mount, so only a zero stale time re-reads on open; the sheet follows the member, it does not poll
+	const query = createSettlingQuery<UserDto>({
+		getId: () => {
+			const row = getRow();
+			return isOpen() && row ? row.membership_id : '';
+		},
+		...memberSettling,
+		staleTime: 0,
+		poll: false
 	});
 	return {
 		query,
@@ -371,6 +377,7 @@ export function activateMembersMutation() {
  * (the lists and the names show the address). The shared actions make the mutations from it.
  */
 export const memberRecovery: RecoveryTarget<UserDto> = {
+	reach: 'company',
 	change: (id, email) => api.changeMemberEmail(id, email),
 	reset: (id) => api.resetMemberPassword(id),
 	detail: usersKeys.detail,
@@ -391,10 +398,10 @@ export function reactivateUserMutation() {
 		usersKeys.detail(id)
 	];
 	return createResourceMutation({
-		fn: (id: string) => api.reactivateUser(id),
-		invalidate: reread,
+		fn: ({ id }: { id: string }) => api.reactivateUser(id),
+		invalidate: ({ id }) => reread(id),
 		// 409 user_already_active: nothing was issued, the member was already brought back: read it again
-		invalidateOnError: (id, error) =>
+		invalidateOnError: ({ id }, error) =>
 			error instanceof ApiError && error.code === 'user_already_active' ? reread(id) : [],
 		successToast: '',
 		inlineErrors: true,
@@ -464,6 +471,26 @@ export function assignManagerMutation() {
 		writes: ({ id }, member) => [[usersKeys.detail(id), member]],
 		invalidate: () => [usersKeys.list(), usersKeys.reportingHistories(), usersKeys.leaverReports()],
 		successToast: 'Manager assigned',
+		inlineErrors: true
+	});
+}
+
+/**
+ * An admin sets a member's mobile (lane OW): Go replaces the profile whole, so the member's designation, department and
+ * status message go as read. Blank clears the number. The dialog says a refusal itself (`mobile_taken` on the field).
+ */
+export function setMemberMobileMutation() {
+	return createResourceMutation({
+		fn: ({ member, mobile }: { member: MemberProfile; mobile: string }) =>
+			api.updateMemberProfile(member.membership_id, {
+				designation: member.designation,
+				department: member.department,
+				status_message: member.status_message,
+				mobile
+			}),
+		writes: ({ member }, answer) => [[usersKeys.detail(member.membership_id), answer]],
+		invalidate: () => [usersKeys.list()],
+		successToast: 'Mobile saved',
 		inlineErrors: true
 	});
 }

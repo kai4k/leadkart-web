@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const CompanyChoiceListRequest = /*#__PURE__*/ z
-	.object({ company_choice_token: z.string() })
+	.object({ company_choice_token: /*#__PURE__*/ z.string() })
 	.passthrough();

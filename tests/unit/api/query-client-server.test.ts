@@ -11,7 +11,10 @@ vi.mock('svelte', async (importOriginal) => ({
 vi.mock('$app/navigation', () => ({ goto: vi.fn() }));
 vi.mock('#lib/components/ui/index.ts', () => ({ toast: { error: vi.fn() } }));
 vi.mock('#lib/api/client.ts', () => ({ api: { delete: vi.fn() } }));
+const pageState = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
+vi.mock('$app/state', () => ({ page: pageState }));
 
+import { dehydrate, QueryClient } from '@tanstack/svelte-query';
 import { renderQueryClient } from '#lib/api/query-client.ts';
 
 describe('renderQueryClient on the server', () => {
@@ -21,6 +24,20 @@ describe('renderQueryClient on the server', () => {
 		const second = renderQueryClient();
 		expect(second).not.toBe(first);
 		expect(second.getQueryData(['me', 'capabilities'])).toBeUndefined();
+	});
+
+	it("starts with the first screen the page's load read (first-screen.ts)", async () => {
+		const loaded = new QueryClient();
+		await loaded.prefetchQuery({
+			queryKey: ['home', 'summary'],
+			queryFn: () => Promise.resolve({ n: 1 })
+		});
+		pageState.data = { firstScreen: dehydrate(loaded) };
+		try {
+			expect(renderQueryClient().getQueryData(['home', 'summary'])).toEqual({ n: 1 });
+		} finally {
+			pageState.data = {};
+		}
 	});
 
 	it('clears the request client when the render is destroyed', () => {

@@ -43,7 +43,8 @@ describe('tenantActivityList', () => {
 		expect(gw.listTenantActivity).toHaveBeenCalledWith(
 			'tenant-1',
 			{ actor: 'm1', from: '2026-11-01T00:00:00.000Z', cursor: 'c2' },
-			signal
+			signal,
+			undefined // no load transport: the page's own read
 		);
 		expect(result).toEqual({ items: [{ id: 'e1' }], has_more: true, next_cursor: 'next' });
 		dispose();
@@ -85,7 +86,7 @@ describe('myActivityList', () => {
 		gw.listMyActivity.mockResolvedValue(page('n2'));
 		const { dispose } = inRoot(() => myActivityList());
 		const result = await (captured.opts as Captured).queryFn({ pageParam: 'c1', signal });
-		expect(gw.listMyActivity).toHaveBeenCalledWith({ cursor: 'c1' }, signal);
+		expect(gw.listMyActivity).toHaveBeenCalledWith({ cursor: 'c1' }, signal, undefined);
 		expect(result).toMatchObject({ has_more: true, next_cursor: 'n2' });
 		dispose();
 	});

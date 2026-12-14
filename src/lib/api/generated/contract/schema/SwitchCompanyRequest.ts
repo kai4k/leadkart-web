@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const SwitchCompanyRequest = /*#__PURE__*/ z
-	.object({ membership_id: z.string().uuid() })
+	.object({ membership_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

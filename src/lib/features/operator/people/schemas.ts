@@ -13,7 +13,8 @@ import { z } from 'zod';
 import {
 	GlobalSuspendPersonRequest,
 	ListPersonMembershipsResponse,
-	PersonDto
+	PersonDto,
+	PlatformResetPasswordRequest
 } from '#lib/api/generated/contract/platform.ts';
 import { reasonField } from '#lib/api/request-schema.ts';
 import { userDtoSchema } from '#lib/features/auth/schemas.ts';
@@ -30,3 +31,6 @@ export const listPersonMembershipsResponseSchema = ListPersonMembershipsResponse
 export const globalSuspendRequestSchema = GlobalSuspendPersonRequest.extend({
 	reason: reasonField
 }).strict();
+
+/** LeadKart staff's password reset: the memberships whose login gets it (none: every current one). */
+export const resetPasswordRequestSchema = PlatformResetPasswordRequest.strict();

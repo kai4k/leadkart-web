@@ -3,7 +3,7 @@
  * they go through `queries.ts`. A request the caller may not see is 404 `approval_not_found` (out of scope = not
  * found). A decision answers the request as `GET` returns it (200), or `204` once it committed (ADR 0074).
  */
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -17,13 +17,15 @@ import {
 /** One keyset page of a box, newest first. `to_decide` needs the kind (each has its own permission and limit). */
 export async function listApprovals(
 	params: { box: ApprovalBox; kind: ApprovalKind } & CursorParams,
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<Approval>> {
 	const { cursor, page_size, box, kind } = params;
 	return toPage(
 		await api.get('/v1/orders/approvals', listApprovalsSchema, {
 			query: { box, kind, ...cursorQuery({ cursor, page_size }) },
-			signal
+			signal,
+			via
 		}),
 		'items'
 	);

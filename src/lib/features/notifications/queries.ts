@@ -16,7 +16,7 @@ import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, useOptimisticMutation, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api.ts';
 import type { NotificationDto } from './schemas.ts';
-import { withAllRead, withNoticeState, type InboxPages } from './view-models.ts';
+import { withAllRead, withNoticeState, type InboxPages } from './cache.ts';
 
 const notificationKeys = {
 	all: queryRoots.notifications,
@@ -37,8 +37,10 @@ export function unreadCountQuery(getEnabled: () => boolean) {
 export function inboxList(): InfiniteList<NotificationDto> {
 	// Go's list leaves dismissed notices out by default (INB-C1), so every row of a page is one to show
 	return createInfiniteList<NotificationDto>({
-		queryKey: () => notificationKeys.list(),
-		queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal)
+		read: () => ({
+			queryKey: notificationKeys.list(),
+			queryFn: ({ cursor, signal }) => api.listNotifications({ cursor }, signal)
+		})
 	});
 }
 

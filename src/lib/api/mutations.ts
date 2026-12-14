@@ -154,3 +154,28 @@ export function createResourceMutation<TVars, TData = void>(
 	const qc = useQueryClient();
 	return createMutation<TData, Error, TVars>(() => resourceMutationOptions(qc, o));
 }
+
+/**
+ * A change of the context the BFF acts in (enter or exit an operator scope, start or stop impersonating): no resource
+ * written and nothing to invalidate, so not a `createResourceMutation` (rule 11). `change` follows the BFF's new
+ * fingerprint with `changeScopeContext`, which resets every query itself. `inline`: the caller shows a refusal itself.
+ */
+export function contextChangeMutationOptions<TVars>(
+	qc: QueryClient,
+	change: (qc: QueryClient, vars: TVars) => Promise<void>,
+	opts: { inline?: boolean } = {}
+) {
+	return {
+		mutationFn: (vars: TVars) => change(qc, vars),
+		...(opts.inline ? { meta: INLINE_ERRORS_META } : {})
+	};
+}
+
+/** `contextChangeMutationOptions` as a mutation of the component's query client. */
+export function createContextChangeMutation<TVars = void>(
+	change: (qc: QueryClient, vars: TVars) => Promise<void>,
+	opts: { inline?: boolean } = {}
+) {
+	const qc = useQueryClient();
+	return createMutation<void, Error, TVars>(() => contextChangeMutationOptions(qc, change, opts));
+}

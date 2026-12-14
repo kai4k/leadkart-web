@@ -224,6 +224,20 @@ export const recordPayment = (
 ): Promise<RecordPaymentResponse | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/payments`, req, recordPaymentResponseSchema);
 
+/**
+ * A receipt on an opening receivable (owed before LeadKart, imported): `full` or `refund`, never by cheque (Go: an
+ * opening takes payments, not cheque allocations). 201 `{ payment_id }`, 204 `null`.
+ */
+export const recordOpeningPayment = (
+	id: string,
+	req: RecordPaymentBody
+): Promise<RecordPaymentResponse | null> =>
+	api.postResource(
+		`/v1/orders/opening-receivables/${seg(id)}/payments`,
+		req,
+		recordPaymentResponseSchema
+	);
+
 /** The credit notes on an invoice may not add up to more than its total (422). */
 export const mintCreditNote = (
 	id: string,

@@ -51,6 +51,21 @@
 	];
 	const TYPE = ['xs', 'sm', 'base', 'lg', 'xl', '2xl', '3xl', '4xl', '5xl'];
 	const SPACING = [1, 2, 3, 4, 5, 6, 8, 10, 12, 16, 20, 24, 32];
+	/** the rhythm that follows the screen's height, tightest at the 1280 x 768 floor (tokens.css FIT SPACING) */
+	const FIT = [
+		'--space-fit-xs',
+		'--space-fit-sm',
+		'--space-fit-md',
+		'--space-fit-lg',
+		'--size-fit-chip',
+		'--size-fit-icon',
+		'--size-fit-mark',
+		'--size-fit-wordmark',
+		'--text-fit-headline',
+		'--size-fit-world'
+	];
+	/** the width steps of the size containers (tokens.css CONTAINER STEPS) */
+	const CONTAINER_STEPS = ['pane-2', 'pane-3', 'nav-row', 'bar-sm', 'bar-md', 'bar-lg'];
 	const RADII = ['xs', 'sm', 'md', 'lg', 'xl', '2xl', 'control', 'card', 'sheet', 'pebble', 'full'];
 	/** the solid materials (spec 4.3): the class that makes each, and the radius it is drawn with */
 	const SOLID = [
@@ -177,6 +192,62 @@
 					style="inline-size: var(--spacing-{n});"
 				></div>
 			</div>
+		{/each}
+	</div>
+
+	<h3 class="h4">Screen fit</h3>
+	<div class="stack stack-tight body-sm text-muted-foreground" data-testid="screen-fit-rules">
+		<p>
+			<strong class="text-foreground">The floor is 1280 x 768</strong> (owner, 2026-12-10): from there
+			up a page needs no document scroll. Below it, shorter than 768 or narrower than 1280, a page is
+			the tablet or phone view: it may scroll, but nothing is clipped, nothing scrolls sideways and every
+			control is reachable.
+		</p>
+		<p>
+			<strong class="text-foreground">The short screen</strong> is one shared condition,
+			<code class="font-mono">@custom-variant short</code> in
+			<code class="font-mono">src/app.css</code>: a
+			<code class="font-mono">desk</code> under the floor's 48rem height that is not a phone (a
+			narrower screen follows the width classes). Under it the fit chain lets go (<code
+				class="font-mono"
+			>
+				theme/layouts.css
+			</code>): a one-sheet page marked
+			<code class="font-mono">data-app-fit</code> takes its natural height, a
+			<code class="font-mono">data-fit-fill</code> region keeps its table's own cap, and the screen
+			scrolls. On a phone a wizard's sheet (<code class="font-mono">
+				data-app-fit="phone-natural"
+			</code>, the import flow) lets go the same way. Width classes still decide the panes. Never a
+			page's own height test.
+		</p>
+		<p>
+			<strong class="text-foreground">The open record stays.</strong> Under the short screen an
+			AppFrame's detail pane sticks in the screen, under the context banners (their measured
+			height), and scrolls inside itself: its heading and its ActionFooter are in sight with the
+			screen at its top and at the end of a long list. Its room,
+			<code class="font-mono">--app-frame-pane-block</code>, assumes only the page's end, the footer
+			and the gutter follow the sheet (PageContainer, Footer).
+		</p>
+		<p>
+			<strong class="text-foreground">No hardcoded px.</strong> Sizes, gaps and type are tokens or
+			relative units (rem, %, fr, a viewport unit in a clamp()); a hairline is
+			<code class="font-mono">var(--border-thin)</code>, a container step a
+			<code class="font-mono">--container-*</code> token, read as
+			<code class="font-mono">@min-pane-3/app-frame:</code>. Stylelint and
+			<code class="font-mono">check-no-px</code> refuse a px literal outside the token sources.
+		</p>
+	</div>
+	<div class="stack stack-tight">
+		{#each FIT as name (name)}
+			<div class="flex items-center gap-3">
+				<span class="{labelClass} w-32 text-start">{name}</span>
+				<div class="bg-primary-indicator h-3 rounded-sm" style="inline-size: var({name});"></div>
+			</div>
+		{/each}
+	</div>
+	<div class="flex flex-wrap gap-2">
+		{#each CONTAINER_STEPS as step (step)}
+			<span class="{labelClass} border-border rounded-md border px-2 py-1">--container-{step}</span>
 		{/each}
 	</div>
 

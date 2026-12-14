@@ -6,6 +6,12 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { MissingFieldGap } from './schema/MissingFieldGap';
+export { BulkAssumeTaken } from './schema/BulkAssumeTaken';
+export { BulkLandingReason } from './schema/BulkLandingReason';
+export { ImportNote } from './schema/ImportNote';
+export { BulkLandedRow } from './schema/BulkLandedRow';
+export { BulkLandingAnswer } from './schema/BulkLandingAnswer';
 export { GstStateCode } from './schema/GstStateCode';
 export { CreateLeadRequest } from './schema/CreateLeadRequest';
 export { CreateLeadResponse } from './schema/CreateLeadResponse';
@@ -29,7 +35,11 @@ export { LeadCallDto } from './schema/LeadCallDto';
 export { ListLeadCallsResponse } from './schema/ListLeadCallsResponse';
 export { LogCallRequest } from './schema/LogCallRequest';
 export { LogCallResponse } from './schema/LogCallResponse';
+export { BulkRetryRequest } from './schema/BulkRetryRequest';
+export { BulkRetryAnswer } from './schema/BulkRetryAnswer';
 export { LoseLeadRequest } from './schema/LoseLeadRequest';
 export { CreateReminderRequest } from './schema/CreateReminderRequest';
 export { CreateReminderResponse } from './schema/CreateReminderResponse';
+export { CustomerImportRow } from './schema/CustomerImportRow';
+export { BulkImportCustomersRequest } from './schema/BulkImportCustomersRequest';
 export { CancelReminderRequest } from './schema/CancelReminderRequest';

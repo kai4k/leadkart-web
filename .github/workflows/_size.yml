@@ -1,0 +1,141 @@
+name: _size
+# Reusable workflow — the per-PR size diff (pull requests only). Called by ci.yml after the build job uploads the
+# PR's size report. Policy: docs/performance/size-budget-policy.md.
+#
+#   1. The base report: main's CI saved it in the cache under its commit (_build.yml), so the PR's base commit is one
+#      restore away. On a miss (main's run has not finished, or its commit started none: a docs-only push) this job
+#      builds the base itself and measures it with the PR's report script (the base may predate it). Restoring is
+#      seconds; building the base on every PR would cost a full install and build each time for the same answer.
+#   2. The diff (scripts/size-diff.mjs): warn above +5%; fail above +10% or +10 kB for any area unless the PR carries
+#      the owner's `size-approved` label (scripts/size/diff.mjs names it; this file repeats it). The label is read
+#      live, so a re-run sees a label added after the event (size-approved.yml re-runs the failed jobs when it is
+#      added), and it counts only when an admin applied it after this run's head was pushed (step "Read the owner's
+#      approval").
+#   3. One sticky PR comment, found by its marker and updated in place, with the built-in GITHUB_TOKEN; the same table
+#      goes to the job summary.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+  pull-requests: write
+
+jobs:
+  diff:
+    name: Size diff against the base branch
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PR: ${{ github.event.pull_request.number }}
+    steps:
+      - name: Restore the base commit's size report (saved by main's CI)
+        id: cached
+        uses: actions/cache/restore@v6
+        with:
+          path: size-report.json
+          key: size-report-${{ github.event.pull_request.base.sha }}
+
+      - name: Keep the cached base report
+        if: steps.cached.outputs.cache-hit == 'true'
+        run: mv size-report.json "$RUNNER_TEMP/base-size-report.json"
+
+      # ── cache miss only: build the base and measure it with the PR's report script ──
+      - name: Check out the PR (for its report script)
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+
+      - name: Keep the PR's report script
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: cp -r scripts "$RUNNER_TEMP/pr-scripts"
+
+      - name: Check out the base commit
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+
+      - name: Set up the base
+        if: steps.cached.outputs.cache-hit != 'true'
+        uses: ./.github/actions/setup
+
+      - name: Build and measure the base
+        if: steps.cached.outputs.cache-hit != 'true'
+        run: |
+          npm run build
+          node "$RUNNER_TEMP/pr-scripts/size-report.mjs"
+          mv size-report.json "$RUNNER_TEMP/base-size-report.json"
+
+      # ── the diff ──
+      - name: Check out the PR
+        uses: actions/checkout@v7
+
+      - name: Download the PR's size report
+        uses: actions/download-artifact@v8
+        with:
+          name: size-report-${{ github.sha }}
+          path: ${{ runner.temp }}/pr
+
+      # The label counts only when (a) the account that last applied it has admin permission on the repo, and (b) it
+      # was applied after the event that started this run: the push of the head commit (or the PR's opening or
+      # reopening; a re-run keeps its event), so every later push is judged again. (b) compares times instead of
+      # removing the label on push: it needs no write scope. Both reads take the job's read scopes only.
+      - name: Read the owner's approval
+        id: approval
+        env:
+          EVENT_AT: ${{ github.event.pull_request.updated_at }}
+        run: |
+          approved=0
+          if gh pr view "$PR" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name' | grep -qx 'size-approved'; then
+            last=$(gh api --paginate "repos/$GITHUB_REPOSITORY/issues/$PR/events" \
+              --jq '.[] | select(.event == "labeled" and .label.name == "size-approved") | "\(.created_at) \(.actor.login)"' | tail -n 1)
+            at=${last%% *}
+            actor=${last##* }
+            permission=$([ -n "$actor" ] && gh api "repos/$GITHUB_REPOSITORY/collaborators/$actor/permission" --jq .permission || echo none)
+            if [ "$permission" != admin ]; then
+              echo "::warning::size-approved was applied by ${actor:-nobody known} ($permission), not a repo admin: it does not count."
+            elif [[ ! "$at" > "$EVENT_AT" ]]; then
+              echo "::warning::size-approved was applied at $at, before this head was pushed ($EVENT_AT): re-apply it to approve this head."
+            else
+              approved=1
+            fi
+          fi
+          echo "approved=$approved" >> "$GITHUB_OUTPUT"
+
+      - name: Size diff
+        id: diff
+        env:
+          SIZE_APPROVED: ${{ steps.approval.outputs.approved }}
+          BASE_REF: ${{ github.event.pull_request.base.ref }}
+        run: |
+          set +e
+          node scripts/size-diff.mjs "$RUNNER_TEMP/base-size-report.json" "$RUNNER_TEMP/pr/size-report.json" \
+            --base-ref "$BASE_REF" --out "$RUNNER_TEMP/size-diff.md"
+          echo "code=$?" >> "$GITHUB_OUTPUT"
+          if [ -f "$RUNNER_TEMP/size-diff.md" ]; then cat "$RUNNER_TEMP/size-diff.md" >> "$GITHUB_STEP_SUMMARY"; fi
+
+      # A fork's token cannot write to the PR: its table is in the job summary only. Exit 2 (the diff did not run) leaves
+      # no table to post. The marker is scripts/size/diff.mjs's SIZE_DIFF_MARKER.
+      - name: Post or update the one size comment
+        if: github.event.pull_request.head.repo.full_name == github.repository && steps.diff.outputs.code != '2'
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" --paginate \
+            --jq '.[] | select(.user.login == "github-actions[bot]" and (.body | startswith("<!-- size-diff -->"))) | .id' | head -n 1)
+          if [ -n "$id" ]; then
+            gh api --method PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -F body=@"$RUNNER_TEMP/size-diff.md" > /dev/null
+          else
+            gh pr comment "$PR" --repo "$GITHUB_REPOSITORY" --body-file "$RUNNER_TEMP/size-diff.md"
+          fi
+
+      - name: Fail above +10% or +10 kB without the owner's approval, or when the diff could not run
+        if: steps.diff.outputs.code != '0'
+        env:
+          CODE: ${{ steps.diff.outputs.code }}
+        run: |
+          if [ "$CODE" = 1 ]; then
+            echo "::error::An area grew past +10% or +10 kB (see the table above). The owner approves with the size-approved label."
+          else
+            echo "::error::The size diff could not run (exit $CODE: a bad call, an unreadable report or a crash; see the Size diff step's log). This is not a size verdict."
+          fi
+          exit 1

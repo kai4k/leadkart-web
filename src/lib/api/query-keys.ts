@@ -21,6 +21,8 @@ export const queryRoots = {
 	/** Products, batches and the stock ledger: a batch movement changes the product's totals and every list of it. */
 	inventory: ['inventory'],
 	permissionRequests: ['permission-requests'],
+	/** The operator's open impersonation sessions (the banner's reason and expiry of the held one). */
+	impersonation: ['impersonation'],
 	/** Requests to change a member's sign-in email: the caller's own, a company's queue, LeadKart staff's queue. */
 	emailChangeRequests: ['email-change-requests'],
 	/** The sales-target boards, by range of months, and the version history of a member-month. */
@@ -30,7 +32,11 @@ export const queryRoots = {
 	mySessions: ['me', 'sessions'],
 	home: ['home'],
 	/** The caller's inbox: the unread badge and the notice list. */
-	notifications: ['notifications']
+	notifications: ['notifications'],
+	/** The company's import log (each file imported, by kind). */
+	imports: ['imports'],
+	/** What the company's data misses ("Complete your data"): a write that fills a field re-reads it. */
+	completeness: ['completeness']
 } as const;
 
 /**
@@ -39,6 +45,12 @@ export const queryRoots = {
  * so the shape lives once.
  */
 export const sharedKeys = {
+	/** every member list (Active, Inactive, All, filtered): a bulk import adds members */
+	memberLists: () => [...queryRoots.users, 'list'] as const,
+	/** every names read (attribution) */
+	memberNames: () => [...queryRoots.users, 'names'] as const,
+	/** every member picker search */
+	memberSearches: () => [...queryRoots.users, 'membership-search'] as const,
 	/** every order list (not the quotations) */
 	orderLists: () => [...queryRoots.orders, 'order-list'] as const,
 	/** every cached order detail */

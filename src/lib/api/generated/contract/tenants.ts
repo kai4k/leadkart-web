@@ -8,6 +8,7 @@ export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { AdminAddressDto } from './schema/AdminAddressDto';
 export { PasswordPolicyDto } from './schema/PasswordPolicyDto';
+export { MissingFieldGap } from './schema/MissingFieldGap';
 export { TenantDto } from './schema/TenantDto';
 export { ListTenantsResponse } from './schema/ListTenantsResponse';
 export { RegisterTenantRequest } from './schema/RegisterTenantRequest';

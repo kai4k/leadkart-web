@@ -106,6 +106,7 @@
 		<LazyComponent
 			load={() => import('./MaterialFormSheet.svelte')}
 			when={edit.open}
+			onerror={() => (edit.open = false)}
 			props={{ open: edit.open, onOpenChange: edit.onOpenChange, material: m }}
 		/>
 	{/snippet}

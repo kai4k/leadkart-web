@@ -106,6 +106,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		paymentQuery: () => read('payment')(),
 		debitNoteQuery: () => read('debitNote')(),
 		challanQuery: () => read('challan')(),
+		openingPayableQuery: () => read('openingPayable')(),
 		reorderQuery: () => read('reorder')(),
 		supplierLedger: list('ledger'),
 		materialMovements: list('movements'),
@@ -135,6 +136,8 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'cancelOrder',
 				'shortCloseOrder',
 				'postReceipt',
+				'retryReceipt',
+				'retryDebitNote',
 				'postBill',
 				'acceptVariance',
 				'recordPayment',
@@ -142,7 +145,8 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'issueDebitNote',
 				'recordCreditNote',
 				'sendChallan',
-				'receiveChallan'
+				'receiveChallan',
+				'fillOpeningPayableBillNumber'
 			].map((n) => [`${n}Mutation`, write(n)])
 		)
 	};

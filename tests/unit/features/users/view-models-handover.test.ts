@@ -4,7 +4,6 @@ import {
 	autoHint,
 	handoverMoving,
 	handoverNameIds,
-	handoverPollDelay,
 	handoverRequest,
 	handoverRows,
 	handoverSummaryLines,
@@ -214,17 +213,6 @@ describe('the hand-over over time (LVR-I4, LVR-I10)', () => {
 		]);
 		expect(handoverMoving('running')).toBe(true);
 		expect(handoverMoving('needs_attention')).toBe(false);
-	});
-
-	it('reads a running hand-over again with backoff, and stops once it settled or after the cap', () => {
-		expect(handoverPollDelay('running', 0)).toBe(2000);
-		expect(handoverPollDelay('running', 1)).toBe(2000);
-		expect(handoverPollDelay('running', 2)).toBe(3000);
-		expect(handoverPollDelay('running', 19)).toBe(30_000);
-		expect(handoverPollDelay('running', 20)).toBe(false);
-		expect(handoverPollDelay('done', 1)).toBe(false);
-		expect(handoverPollDelay('needs_attention', 1)).toBe(false);
-		expect(handoverPollDelay(undefined, 1)).toBe(false);
 	});
 });
 

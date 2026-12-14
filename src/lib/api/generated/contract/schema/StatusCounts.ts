@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const StatusCounts = /*#__PURE__*/ z
-	.object({ active: z.number().int(), inactive: z.number().int() })
+	.object({ active: /*#__PURE__*/ z.number().int(), inactive: /*#__PURE__*/ z.number().int() })
 	.passthrough();

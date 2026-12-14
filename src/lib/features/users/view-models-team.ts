@@ -2,10 +2,17 @@
  * Pure transforms for the Team app: what the URL asks of the directory, and the row of one member. No async,
  * no DOM, no side effects.
  */
+import { formatDate } from '#lib/utils/format.ts';
 import { displayName } from '#lib/utils/person-name.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { RoleDto, UserDto, UserFilters, UserStatusFilter } from './types';
 import { handoverWaits } from './view-models-handover';
+
+/**
+ * The pane key of a member in Team and the hierarchy: the open member lives in `page.state` under it, never in the URL
+ * (rule 10). A link from elsewhere (an inbox notice) opens a member with `paneEntryState(MEMBER_PANE, id)`.
+ */
+export const MEMBER_PANE = 'member';
 
 /** What the URL holds for the members list (every value a string; `teamListParams` reads them). */
 export type TeamUrlFilters = {
@@ -13,6 +20,8 @@ export type TeamUrlFilters = {
 	/** `none` = no manager, `left` = reports to a member who has left (Go's `manager=`). */
 	line?: string;
 	role?: string;
+	/** The members one bulk import created (its id in the import log, Go's `import_id=`). */
+	import?: string;
 };
 
 /** The statuses `GET /users` lists (Go's `?status=`). */
@@ -40,9 +49,20 @@ export function teamListParams(f: TeamUrlFilters): {
 			manager: (TEAM_LINES as readonly string[]).includes(f.line ?? '')
 				? (f.line as TeamLine)
 				: undefined,
-			role: f.role && isUuid(f.role) ? f.role : undefined
+			role: f.role && isUuid(f.role) ? f.role : undefined,
+			import_id: f.import && isUuid(f.import) ? f.import : undefined
 		}
 	};
+}
+
+/** The Import filter's choices: the company's past team imports, newest first, as "<file name> · <date>". */
+export function importFilterOptions(
+	imports: ReadonlyArray<{ id: string; file_name: string; started_at: string }>
+): Array<{ value: string; label: string }> {
+	return imports.map((entry) => ({
+		value: entry.id,
+		label: `${entry.file_name} · ${formatDate(entry.started_at)}`
+	}));
 }
 
 export interface MemberRow {

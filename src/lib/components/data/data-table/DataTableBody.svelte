@@ -138,6 +138,30 @@
 	});
 
 	/**
+	 * Focus a row once the rows have settled: in the next frame, never in the task that moved it. WebKit scrolls a row
+	 * focused in the same rendering update its node was moved in into view, `preventScroll` or not (heavy run
+	 * 2026-12-12: 2 to 3 reorders in 100 under load, 37 in 144 with the frames watched; focused a frame later, none).
+	 * The person may have put focus somewhere else meanwhile (a click, Tab, a control of this very row): it stays
+	 * there; only focus on nothing is restored.
+	 *
+	 * Follow-up, not done (review M-2): the gap exists because the keyed each moves the focused node and a moved node
+	 * loses focus. WAI-ARIA APG's other grid model, aria-activedescendant (DOM focus stays on the grid, which reorders
+	 * never touch), removes it; Element.moveBefore() would too but is Chromium-only. Take it up as its own reviewed
+	 * change if keyboard users report lost keys.
+	 */
+	let refocus = 0;
+	function focusSettled(id: string): void {
+		cancelAnimationFrame(refocus);
+		refocus = requestAnimationFrame(() => {
+			const active = document.activeElement;
+			if (!focusInside || focusedId !== id) return;
+			if (active && active !== document.body) return;
+			refs.get(id)?.focus({ preventScroll: true });
+		});
+	}
+	$effect(() => () => cancelAnimationFrame(refocus));
+
+	/**
 	 * Focus has fallen to <body> because the focused row was moved (a sort, a refetch) or removed: put
 	 * it back on the row, or on the neighbour of a row that is gone. Does nothing while focus is in the
 	 * table, so it is safe to call from every place that may see the change first.
@@ -160,15 +184,14 @@
 			gone = true;
 		}
 		// The same row, still rendered: focus it where it is. The list does not scroll to where it went.
-		const el = refs.get(id);
-		if (el && !gone) {
-			el.focus({ preventScroll: true });
+		if (refs.has(id) && !gone) {
+			focusSettled(id);
 			return;
 		}
 		const index = indexById.get(id) ?? 0;
 		void tick().then(() => {
 			if (gone) win.reveal(index);
-			refs.get(id)?.focus({ preventScroll: true });
+			focusSettled(id);
 		});
 	}
 	$effect(() => {
@@ -354,7 +377,7 @@
 
 {#snippet content(col: DataTableColumn<T>, row: T)}
 	{#if col.cell}
-		{@render col.cell(row)}
+		{@render col.cell(row, col.id)}
 	{:else}
 		{display(col, row)}
 	{/if}

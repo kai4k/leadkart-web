@@ -20,12 +20,16 @@
 
 	/* follows the block size like the fit tokens: a shorter screen gives the page the room (Home fits FHD with it) */
 	--shell-footer-height: clamp(2.25rem, 4svh, 3.5rem);
+	/* the room under a page's content, above the footer (PageContainer) */
+	--shell-page-end: var(--spacing-5);
 	/* a context banner's one row (its small control and its padding): the least it takes, and what a page under
 	   it gives back from the sheet's floor (`--app-fit-min-block`, below) */
 	--shell-banner-block: 3.25rem;
 
-	/* the tallest a DataTable grows before it scrolls inside itself (its header stays pinned) */
-	--data-table-max-height: 70vh;
+	/* the tallest a DataTable grows before it scrolls inside itself (its header stays pinned); a `data-fit-fill`
+	   region (below) gives it its own height instead from the screen-fit floor up */
+	--data-table-natural-max: 70vh;
+	--data-table-max-height: var(--data-table-natural-max);
 
 	/* the page inside the screen: the screen carries the gutter, so a page adds none of its own; the width cap is
 	   the page's own (`PageContainer`, `Footer`) */
@@ -288,7 +292,7 @@
 	inline-size: var(--scroll-cue);
 	block-size: var(--scroll-cue);
 	margin-block: auto;
-	border-radius: 9999px;
+	border-radius: var(--radius-full);
 	cursor: pointer;
 	transition:
 		scale var(--duration-app) var(--ease-out),
@@ -357,7 +361,7 @@
 	inline-size: var(--dock-handle-w);
 	block-size: var(--dock-handle-h);
 	place-items: center;
-	border-radius: 9999px;
+	border-radius: var(--radius-full);
 	cursor: pointer;
 }
 :root[data-dock='side'] [data-dock-handle] {
@@ -388,7 +392,7 @@
 :root[data-dock-autohide='on'] [data-shell='dock'] {
 	transform: var(--dock-hide);
 }
-@container desk (max-height: 559px) {
+@container desk (height < 35rem) {
 	:root:not([data-dock='side']) [data-shell='desk'] > * {
 		--shell-dock-band: calc(var(--dock-handle-h) + 2 * var(--shell-gut-v));
 	}
@@ -411,7 +415,7 @@
 	[data-shell='dock']:hover:not(:has(:focus-visible, [aria-pressed='true'])) {
 	transition-delay: var(--dock-reveal-delay);
 }
-@container desk (max-height: 559px) {
+@container desk (height < 35rem) {
 	:root:not([data-dock='side'])
 		[data-shell='dock']:hover:not(:has(:focus-visible, [aria-pressed='true'])) {
 		transition-delay: var(--dock-reveal-delay);
@@ -442,10 +446,68 @@
 	display: flex;
 	flex-direction: column;
 	padding: var(--shell-pad);
+	/* the banners that stick at its top (below): AppShell measures them (`--screen-banners-block`, a banner may wrap
+	   to two rows); before that, one row each (`--screen-banners-rows`) */
+	--screen-banners-rows: 0rem;
+	/* the screen's sticky start: where a control brought into view lands, and where an open record's pane sticks
+	   (below the screen-fit floor, AppFrame): the gutter, under the banners */
+	--screen-sticky-start: calc(
+		var(--shell-pad) + var(--screen-banners-block, var(--screen-banners-rows))
+	);
+	/* the screen in sight: the desk (the size container) less the top bar's and the dock's bands */
+	--screen-view-block: calc(100cqh - var(--shell-bar-band) - var(--shell-dock-band));
+	/* the most a sticky pane takes: the screen in sight under that start, less what follows the page's sheet at the
+	   screen's end (the sheet's border, the page's end room, the footer and the end gutter). A sticky box never
+	   leaves its sheet, so at the end of a long list a taller pane would be pushed up by them and its heading out of
+	   sight. An AppFrame's pane also keeps under the screen at its top (`--app-frame-pane-block`, below) */
+	--screen-sticky-block: calc(
+		var(--screen-view-block) - var(--screen-sticky-start) - var(--border-thin) -
+			var(--shell-page-end) - var(--shell-footer-height) - var(--shell-pad)
+	);
 	scroll-padding: var(--shell-pad);
+	scroll-padding-block-start: var(--screen-sticky-start);
 	overflow: auto;
 	/* a phone on its side: the notch's room is padding too, so nothing is clipped at the edge */
 	@apply phone:ps-[max(var(--shell-pad),var(--safe-left))] phone:pe-[max(var(--shell-pad),var(--safe-right))] phone:scroll-ps-[max(var(--shell-pad),var(--safe-left))] phone:scroll-pe-[max(var(--shell-pad),var(--safe-right))];
+
+	/* the context banners stick to its top while it scrolls (below the screen-fit floor any page may): a control
+	   brought into view lands below them, never under them (WCAG 2.4.11) */
+	&:has([data-shell='banner']) {
+		--screen-banners-rows: var(--shell-banner-block);
+	}
+	&:has([data-shell='banner'] ~ [data-shell='banner']) {
+		--screen-banners-rows: calc(2 * var(--shell-banner-block));
+	}
+}
+
+/* Below the screen-fit floor an AppFrame's detail pane sticks in the screen (AppFrame.svelte). The most it takes is
+   the least of: the screen's sticky block (at the end of a long list), and, with the screen at its top, the screen in
+   sight under where the panes start (`--app-frame-pane-offset`, from the screen's top: the banners, the page's
+   head, the section nav; AppFrame measures it) less the end gutter, so its footer is in sight before the first
+   scroll too. Unmeasured, nothing is taken off. The pane sticks within its frame's grid, so the frame's own footer
+   row is not taken off: the pane travels through it. */
+[data-slot='app-frame'] {
+	--app-frame-pane-block: min(
+		var(--screen-sticky-block),
+		calc(var(--screen-view-block) - var(--app-frame-pane-offset, 0rem) - var(--shell-pad))
+	);
+	/* the sheet clips instead of hiding its overflow: a clip is not a scroll container, so the pane sticks to the
+	   screen, not the sheet */
+	@variant short {
+		overflow: clip;
+	}
+}
+/* the detail pane: sticky under the banners, a column (a DetailPane scrolls its body, its footer at the end), no
+   taller than its room */
+[data-slot='app-frame'] > [data-pane-count] > [data-region='detail'] {
+	@variant short {
+		position: sticky;
+		inset-block-start: var(--screen-sticky-start);
+		display: flex;
+		flex-direction: column;
+		align-self: start;
+		max-block-size: var(--app-frame-pane-block);
+	}
 }
 
 /* ── THE PHONE SHELL ──────────────────────────────────────────────────────────
@@ -501,7 +563,7 @@
 /* A context banner (acting in a company, impersonating) sits outside main, above it, and takes its row of the
    screen whatever the page is (in the company scope tree it is also the page's header: the company's name is its
    <h1>). So the floor gives each banner's row back: banners + page keep the room every one-sheet page has, and a
-   page under a banner fits from 1280 x 585 up like any other. */
+   page under a banner fits from the screen-fit floor (1280 x 768) up like any other. */
 [data-shell='banners']:has([data-shell='banner']) ~ #main-content:has([data-app-fit]) {
 	min-block-size: calc(var(--app-fit-min-block) - var(--shell-banner-block));
 }
@@ -529,4 +591,60 @@
 	flex: 1 1 0;
 	grid-template: minmax(0, 1fr) / minmax(0, 1fr);
 	min-block-size: 0;
+}
+/* Below the screen-fit floor (the `short` screen, src/app.css: under 48rem tall, not a phone) the chain lets go:
+   main, the page container, any wrapper and the sheet's host are plain blocks, so the sheet takes its natural height
+   (a pane as tall as what it holds, a table as tall as its own cap) and the screen scrolls. Nothing is squeezed into
+   a tiny inner scroller; the width classes still decide the panes. The banner rules are listed for their specificity. */
+#main-content:has([data-app-fit]),
+[data-shell='banners']:has([data-shell='banner']) ~ #main-content:has([data-app-fit]),
+[data-shell='banners']:has([data-shell='banner'] ~ [data-shell='banner'])
+	~ #main-content:has([data-app-fit]),
+#main-content:has([data-app-fit]) > div,
+#main-content:has([data-app-fit]) > div div:has([data-app-fit]),
+[data-app-fit] {
+	@variant short {
+		display: block;
+		min-block-size: auto;
+	}
+}
+/* On a phone a wizard's sheet (the import flow: `data-app-fit="phone-natural"`) lets go the same way: a step is a
+   column of parts read in turn, and squeezed into a phone screen its table showed one row. The sheet takes its natural
+   height and the screen scrolls. A list app keeps filling the phone screen (its list is the one scroller). The banner
+   rules are listed for their specificity. */
+#main-content:has([data-app-fit='phone-natural']),
+[data-shell='banners']:has([data-shell='banner'])
+	~ #main-content:has([data-app-fit='phone-natural']),
+[data-shell='banners']:has([data-shell='banner'] ~ [data-shell='banner'])
+	~ #main-content:has([data-app-fit='phone-natural']),
+#main-content:has([data-app-fit='phone-natural']) > div,
+#main-content:has([data-app-fit='phone-natural']) > div div:has([data-app-fit]),
+[data-app-fit='phone-natural'] {
+	@variant phone {
+		display: block;
+		min-block-size: auto;
+	}
+}
+/* The one region of a one-sheet page that takes the room the sheet leaves and scrolls inside itself (the import
+   Review's table): a size container whose table may grow to its whole height. Below the floor, and on a phone in a
+   `phone-natural` sheet, the sheet is natural, so the region is too: no size containment, and the table keeps its
+   own cap (`--data-table-max-height`). A list app's region keeps filling a phone screen. */
+[data-fit-fill] {
+	flex: 1 1 0;
+	min-block-size: 0;
+	container-type: size;
+	--data-table-max-height: 100cqh;
+
+	@variant short {
+		flex: none;
+		container-type: normal;
+		--data-table-max-height: var(--data-table-natural-max);
+	}
+}
+[data-app-fit='phone-natural'] [data-fit-fill] {
+	@variant phone {
+		flex: none;
+		container-type: normal;
+		--data-table-max-height: var(--data-table-natural-max);
+	}
 }

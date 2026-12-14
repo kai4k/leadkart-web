@@ -148,3 +148,57 @@ describe.each(CASES)('$name is bound to the person the page shows', ({ run }) =>
 		expect(goCall).not.toHaveBeenCalled();
 	});
 });
+
+// lane OW: a member's own mobile is kept, never admin-set (it names them the owner of nothing until an admin saves it)
+describe('profile: the member’s own mobile', () => {
+	const submit = (fields: Record<string, string>) =>
+		call(profileActions.default, {
+			request: withContext(
+				{ designation: 'Lead', department: 'Ops', status_message: '', ...fields },
+				fpFor(X)
+			),
+			cookies: signedInAs(X)
+		});
+	const sentBody = () =>
+		JSON.parse(goCall.mock.calls[0]![1].body as string) as Record<string, unknown>;
+
+	it('sends the mobile typed, a blank one as "" (Go clears it); a form without the field keeps it', async () => {
+		await submit({ mobile: '+919876500001' });
+		expect(sentBody().mobile).toBe('+919876500001');
+		goCall.mockClear();
+		await submit({ mobile: '' });
+		expect(sentBody().mobile).toBe('');
+		goCall.mockClear();
+		await submit({});
+		expect(sentBody()).not.toHaveProperty('mobile');
+	});
+
+	it('a number that is no Indian mobile is refused on the field before Go', async () => {
+		const r = (await submit({ mobile: '12345' })) as {
+			status: number;
+			data: { fieldMessages?: Record<string, string> };
+		};
+		expect(r.status).toBe(422);
+		expect(r.data.fieldMessages?.mobile).toBe('form.errors.mobileInvalid');
+		expect(goCall).not.toHaveBeenCalled();
+	});
+
+	it('another member’s number (409 mobile_taken) lands on the field', async () => {
+		goCall.mockResolvedValueOnce(
+			new Response(
+				JSON.stringify({
+					error: 'mobile_taken',
+					message: 'x',
+					errors: { mobile: ['mobile_taken'] }
+				}),
+				{ status: 409, headers: { 'content-type': 'application/json' } }
+			)
+		);
+		const r = (await submit({ mobile: '+919876500001' })) as {
+			status: number;
+			data: { fieldMessages?: Record<string, string> };
+		};
+		expect(r.status).toBe(409);
+		expect(r.data.fieldMessages).toEqual({ mobile: 'mobile_taken' });
+	});
+});

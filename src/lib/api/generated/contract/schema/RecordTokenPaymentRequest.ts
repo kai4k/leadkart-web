@@ -8,9 +8,9 @@ import { z } from 'zod';
 
 export const RecordTokenPaymentRequest = /*#__PURE__*/ z
 	.object({
-		method: z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
-		amount_paise: z.number().int().gte(1),
-		external_reference: z.string().optional(),
-		notes: z.string().optional()
+		method: /*#__PURE__*/ z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
+		external_reference: /*#__PURE__*/ z.string().optional(),
+		notes: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

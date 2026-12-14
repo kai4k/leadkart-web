@@ -24,6 +24,11 @@ on:
   # dispatches it after its baseline commit, because a GITHUB_TOKEN push starts no workflow run.
   workflow_dispatch:
 
+# The token's scope for every job: read the repo. A job widens only what it needs (size: pull-requests: write, for its
+# one PR comment).
+permissions:
+  contents: read
+
 # Cancel in-flight runs on the same branch when a new commit lands.
 # Saves runner minutes when developers push rapid follow-ups.
 concurrency:
@@ -98,6 +103,26 @@ jobs:
     needs: install
     uses: ./.github/workflows/_build.yml
 
+  # ─── Size diff against the base branch (pull requests only; depends on build's size report) ───
+  # Report only, except: any area above +10% or +10 kB fails unless the owner adds the size-approved label.
+  # The policy: docs/performance/size-budget-policy.md.
+  size:
+    name: Size
+    needs: build
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    uses: ./.github/workflows/_size.yml
+
+  # ─── Lighthouse CI on the key routes (chromium, depends on build artifact) ───
+  lighthouse:
+    name: Lighthouse
+    needs: [install, build]
+    uses: ./.github/workflows/_lighthouse.yml
+    with:
+      playwright-image: ${{ needs.install.outputs.playwright-image }}
+
   # ─── E2E sharded across 4 runners (depends on build artifact) ───
   e2e:
     name: E2E
@@ -160,7 +185,20 @@ jobs:
   ci-pass:
     name: CI pass
     if: always()
-    needs: [install, lint, typecheck, test, build, e2e, e2e-cross-browser, visual, a11y]
+    needs:
+      [
+        install,
+        lint,
+        typecheck,
+        test,
+        build,
+        size,
+        lighthouse,
+        e2e,
+        e2e-cross-browser,
+        visual,
+        a11y
+      ]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:
@@ -169,6 +207,7 @@ jobs:
         with:
           jobs: ${{ toJSON(needs) }}
           # e2e-cross-browser is skipped on pull requests by design; on push or dispatch it is required.
+          # size (the PR diff) runs on pull requests only; on push or dispatch it is skipped by design.
           # visual is skipped (so allowed) only on a [regen-visuals] push; the dispatched run that follows
           # visual-refresh's baseline commit is the one that runs it. The two cases never overlap.
-          allowed-skips: ${{ github.event_name == 'pull_request' && 'e2e-cross-browser' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[regen-visuals]') && 'visual' || '') }}
+          allowed-skips: ${{ github.event_name == 'pull_request' && 'e2e-cross-browser' || (github.event_name == 'push' && contains(github.event.head_commit.message, '[regen-visuals]') && 'size, visual' || 'size') }}

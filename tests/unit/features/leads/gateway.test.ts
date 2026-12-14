@@ -116,6 +116,12 @@ describe('the list', () => {
 		});
 	});
 
+	it("asks for the customers missing a field with Go's `missing`", async () => {
+		const m = stub(json({ items: [], has_more: false }));
+		await listLeads({ missing: 'state_code' });
+		expect(call(m).url.searchParams.get('missing')).toBe('state_code');
+	});
+
 	it('asks for the handover queue and the pool with their own parameters', async () => {
 		const m = stub(json({ items: [], has_more: false }));
 		await listLeads({ assignee_status: 'left' });

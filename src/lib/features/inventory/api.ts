@@ -7,6 +7,7 @@
  * stock moves ONLY through `POST /batches/{id}/movements` (write-off and quarantine are movement types).
  */
 import { api } from '#lib/api/client.ts';
+import { conflictCodeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -17,17 +18,17 @@ import {
 import {
 	fefoBatchesResponseSchema,
 	listBatchesResponseSchema,
-	listGstRatesResponseSchema,
 	listMovementsResponseSchema,
 	listProductMovementsResponseSchema,
 	listProductsResponseSchema,
+	batchSchema,
 	productCategoriesResponseSchema,
 	productSchema,
 	scheduleClassesSchema,
 	type AddBatchBody,
 	type Batch,
 	type CreateProductBody,
-	type GstRate,
+	type FillBatchBody,
 	type ListProductsParams,
 	type LogMovementBody,
 	type Movement,
@@ -52,7 +53,8 @@ export async function listProducts(
 		manufacturer,
 		low_stock,
 		quarantined,
-		expiring_within_days
+		expiring_within_days,
+		missing
 	} = params;
 	return toPage(
 		await api.get('/v1/inventory/products', listProductsResponseSchema, {
@@ -65,6 +67,7 @@ export async function listProducts(
 				low_stock: low_stock ? 'true' : undefined,
 				quarantined: quarantined ? 'true' : undefined,
 				expiring_within_days,
+				missing,
 				...cursorQuery(params)
 			},
 			signal
@@ -139,6 +142,16 @@ export function addBatch(
 
 // ── Stock movements ─────────────────────────────────────────────────
 
+/** Fill what an import left missing (fill-only: 422 `field_already_set` for one Go holds). 200 the batch, 204 `null`. */
+export async function fillBatch(batchId: string, body: FillBatchBody): Promise<Batch | null> {
+	try {
+		return await api.patchResource(`/v1/inventory/batches/${seg(batchId)}`, body, batchSchema);
+	} catch (err) {
+		// 409 `errors{batch_number: [already_exists]}`: another batch of the medicine has the number
+		throw conflictCodeOnField(err, 'batch_number', 'already_exists', 'batch_number_taken');
+	}
+}
+
 /** Log one movement on a batch; Go answers the new balances (201), not the batch. */
 export function logMovement(batchId: string, body: LogMovementBody) {
 	return api.postJson(`/v1/inventory/batches/${seg(batchId)}/movements`, body, LogMovementResponse);
@@ -183,18 +196,6 @@ export async function listCategories(signal?: AbortSignal): Promise<string[]> {
 		signal
 	});
 	return out.items.map((c) => c.category);
-}
-
-/**
- * The company's own GST rates (active ones): what a product's rate is picked from. Go has no category-to-rate
- * defaults and no product types; a product takes the picked entry's `id` as `gst_rate_id`.
- */
-export async function listGstRates(signal?: AbortSignal): Promise<GstRate[]> {
-	const out = await api.get('/v1/company/gst-rates', listGstRatesResponseSchema, {
-		query: { active: true },
-		signal
-	});
-	return out.items;
 }
 
 /** The company's drug schedule classes (active) and whether the product form records one (`mode`). */

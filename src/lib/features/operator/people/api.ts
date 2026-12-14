@@ -1,5 +1,5 @@
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import {
 	temporaryPasswordSchema,
@@ -13,7 +13,12 @@ import {
 } from '#lib/features/email-change-requests/schemas.ts';
 import { omniSearch, type SearchPersonHit } from '#lib/features/search/index.ts';
 import { personDtoSchema, listPersonMembershipsResponseSchema } from './schemas';
-import type { PersonDto, ListPersonMembershipsResponse, GlobalSuspendRequest } from './types';
+import type {
+	PersonDto,
+	ListPersonMembershipsResponse,
+	GlobalSuspendRequest,
+	ResetPasswordRequest
+} from './types';
 
 /** Go cuts the search text at 100 BYTES; cut here on a character boundary, never inside one. */
 export function limitSearchBytes(q: string, max = 100): string {
@@ -94,12 +99,17 @@ export function changePersonEmail(personId: string, email: string): Promise<Pers
 
 /**
  * LeadKart staff reset a person's password (ADR 0078): the temporary password, answered ONCE (Go sends
- * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged.
+ * `Cache-Control: no-store`, the BFF keeps it so). Never replayed by the web, never logged. A login is (company, email)
+ * (ADR 0079 amendment, 2026-12-09): `membershipIds` names the companies whose login gets it; none, every current one.
  */
-export function resetPersonPassword(personId: string): Promise<TemporaryPassword> {
+export function resetPersonPassword(
+	personId: string,
+	membershipIds?: readonly string[]
+): Promise<TemporaryPassword> {
+	const body: ResetPasswordRequest = membershipIds ? { membership_ids: [...membershipIds] } : {};
 	return api.postJson(
 		`/v1/platform/persons/${seg(personId)}/password-resets`,
-		{},
+		body,
 		temporaryPasswordSchema
 	);
 }
@@ -112,12 +122,14 @@ export function resetPersonPassword(personId: string): Promise<TemporaryPassword
  */
 export async function listStaffEmailChangeRequests(
 	params: CursorParams & { approver?: EmailChangeApprover } = {},
-	signal?: AbortSignal
+	signal?: AbortSignal,
+	via?: LoadTransport
 ): Promise<Page<EmailChangeRequest>> {
 	return toPage(
 		await api.get('/v1/platform/email-change-requests', listEmailChangeRequestsSchema, {
 			query: { ...cursorQuery(params), approver: params.approver },
-			signal
+			signal,
+			via
 		}),
 		'requests'
 	);

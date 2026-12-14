@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { memberRow, roleNamesById, teamListParams } from '#lib/features/users/view-models-team.ts';
+import {
+	importFilterOptions,
+	memberRow,
+	roleNamesById,
+	teamListParams
+} from '#lib/features/users/view-models-team.ts';
 import type { RoleDto, UserDto } from '#lib/features/users/types.ts';
 import { fakeMember, fakeUserHandover } from '../../../support/fake/vitest.ts';
 
@@ -49,6 +54,12 @@ describe('teamListParams', () => {
 		const read = teamListParams({ status: 'bogus', line: 'sideways', role: 'not-an-id' });
 		expect(read.status).toBe('active');
 		expect(read.filters).toEqual({ manager: undefined, role: undefined });
+	});
+
+	it('reads the import an imported member came from (an id Go accepts only)', () => {
+		const IMPORT = '00000000-0000-4000-8000-0000000d0001';
+		expect(teamListParams({ status: 'inactive', import: IMPORT }).filters.import_id).toBe(IMPORT);
+		expect(teamListParams({ import: 'north-zone.xlsx' }).filters.import_id).toBeUndefined();
 	});
 
 	it('never reads a member or person identifier from the URL (rule 10)', () => {
@@ -104,5 +115,15 @@ describe('memberRow', () => {
 
 	it('never shows a role id the catalogue does not know', () => {
 		expect(memberRow(member({ role_ids: [MANAGER] }), names).roles).toBe('');
+	});
+});
+
+describe('importFilterOptions', () => {
+	it('names each past import by its file and the day it started', () => {
+		const [option] = importFilterOptions([
+			{ id: 'i1', file_name: 'north-zone.xlsx', started_at: '2026-11-24T05:30:00Z' }
+		]);
+		expect(option.value).toBe('i1');
+		expect(option.label).toMatch(/^north-zone\.xlsx · .*2026/);
 	});
 });

@@ -13,9 +13,13 @@
  *   GET  /_mock/calls                                          inspect received
  *   GET  /_mock/unregistered                                   calls no fixture answered (404 mock_not_registered)
  *
- * Path matching: exact, then longest-prefix-with-trailing-* wildcard.
- * Go's own gate that runs before every handler is modelled where a spec must be able to fail on it: the operator
- * reason on the `/tenants/{tenantId}/...` path door (`pathDoorRefusal`).
+ * Path matching: exact, then longest-prefix-with-trailing-* wildcard. A fixture may name the `token` it answers:
+ * `impersonation` (the Bearer carries an `act` claim: an impersonation session's scoped token) or `own` (any other
+ * token); one that names it wins over one that does not, as a `query` does.
+ * Go's own gates that run before every handler are modelled where a spec must be able to fail on them: the operator
+ * reason on the `/tenants/{tenantId}/...` path door (`pathDoorRefusal`), and an impersonation token's limits
+ * (`impersonationRefusal`: `/platform/*` refused but for two reads; once its session was ended through this mock,
+ * every route answers 401 `stale_token` with the Bearer challenge).
  * Isolation: every Playwright worker runs its own copy on its own MOCK_PORT (tests/e2e/helpers/servers.ts), and the
  * e2e `test` resets it before and after every test (helpers/isolation.ts).
  */
@@ -23,27 +27,36 @@
 import http from 'node:http';
 import { URL } from 'node:url';
 
-/** @type {Array<{method:string,path:string,query?:Record<string,string>,status:number,body?:unknown,headers?:Record<string,string>,times?:number,used?:number}>} */
+/** @type {Array<{method:string,path:string,query?:Record<string,string>,token?:'impersonation'|'own',status:number,body?:unknown,headers?:Record<string,string>,times?:number,echo?:string[],used?:number}>} */
 const fixtures = [];
 /** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,'x-command-id':string|null,at:number}>} */
 const calls = [];
 /** @type {Array<{method:string,path:string}>} Calls no fixture answered: a test that triggers one fails (helpers/test.ts). */
 const unregistered = [];
+/** Impersonation sessions ended through this mock (a 2xx DELETE): their tokens are `stale_token` from then on. */
+const endedSessions = new Set();
 
 /** A fixture's `query` ({ manager: 'left' }) holds when every named parameter has exactly that value. */
 function queryHolds(f, searchParams) {
 	return Object.entries(f.query ?? {}).every(([k, v]) => searchParams.get(k) === v);
 }
 
-function findFixture(method, pathname, searchParams) {
+/** Which token a fixture's `token` names: `impersonation` when the Bearer carries an `act` claim. */
+function tokenKind(claims) {
+	return claims?.act ? 'impersonation' : 'own';
+}
+
+function findFixture(method, pathname, searchParams, token) {
 	// Last-match-wins: tests can override the sign-in helper's defaults
 	// by registering the same path again. Scan reverse so the most recent
 	// fixture for a given (method, path) takes effect. A fixture that names a `query` (the directory's
-	// `?manager=left`, `?reports_to=`) is the more specific answer, so it wins over one that names none.
-	for (const specific of [true, false]) {
+	// `?manager=left`, `?reports_to=`) or a `token` is the more specific answer, so it wins over one that names none.
+	const specificity = (f) => (f.query ? 1 : 0) + (f.token ? 1 : 0);
+	for (const specific of [2, 1, 0]) {
 		for (let i = fixtures.length - 1; i >= 0; i--) {
 			const f = fixtures[i];
-			if (Boolean(f.query) !== specific) continue;
+			if (specificity(f) !== specific) continue;
+			if (f.token && f.token !== token) continue;
 			// `times` limits a fixture to its first N hits, then it falls through
 			// to the earlier fixture for the same route (e.g. one 401, then 200).
 			if (
@@ -60,6 +73,7 @@ function findFixture(method, pathname, searchParams) {
 			(f) =>
 				f.method === method &&
 				f.path.endsWith('*') &&
+				(!f.token || f.token === token) &&
 				(f.times === undefined || (f.used ?? 0) < f.times)
 		)
 		.map((f) => ({ f, prefix: f.path.slice(0, -1) }))
@@ -100,6 +114,41 @@ function pathDoorRefusal(pathname, headers) {
 	return { error: 'tenant_scope_reason_required', message: 'X-Tenant-Scope-Reason is required' };
 }
 
+/** The two tenant-plane reads under `/platform` that stay open to an impersonation session (BFF_API_CHANGES 3, row 66). */
+const OPEN_PLATFORM_READS = new Set([
+	'/api/v1/platform/marketplace/leads',
+	'/api/v1/platform/lead-credits/balance'
+]);
+
+/**
+ * Go's limits on an impersonation session's token (ADR 0045, BFF_API_CHANGES 3, rows 35 and 66), before any handler:
+ * once its session ended every route answers 401 `stale_token` with the Bearer challenge; while it lives,
+ * `/platform/*` answers 403 `impersonation_not_allowed` but for the two open reads. Returns the refusal, or null.
+ */
+function impersonationRefusal(method, pathname, claims) {
+	if (!claims?.act) return null;
+	if (endedSessions.has(claims.act.session_id)) {
+		return {
+			status: 401,
+			headers: { 'www-authenticate': 'Bearer realm="leadkart"' },
+			body: { error: 'stale_token', message: 'The impersonation session has ended' }
+		};
+	}
+	const platform = pathname.startsWith('/api/v1/platform/');
+	if (platform && !(method === 'GET' && OPEN_PLATFORM_READS.has(pathname))) {
+		return {
+			status: 403,
+			body: {
+				error: 'impersonation_not_allowed',
+				message: 'Not allowed in an impersonation session'
+			}
+		};
+	}
+	return null;
+}
+
+const SESSION_PATH = /^\/api\/v1\/platform\/impersonation\/sessions\/([^/]+)$/;
+
 function readBody(req) {
 	return new Promise((resolve) => {
 		const chunks = [];
@@ -119,6 +168,7 @@ const server = http.createServer(async (req, res) => {
 			fixtures.length = 0;
 			calls.length = 0;
 			unregistered.length = 0;
+			endedSessions.clear();
 			res.writeHead(204).end();
 			return;
 		}
@@ -158,7 +208,7 @@ const server = http.createServer(async (req, res) => {
 		'x-tenant-scope-reason': req.headers['x-tenant-scope-reason'] ?? null,
 		// The caller's address as the BFF told Go (a repeated header arrives joined with a comma).
 		'x-forwarded-for': req.headers['x-forwarded-for'] ?? null,
-		// A command id is never sent by this app (the BFF forwards only an allowlist of headers).
+		// Only a POST to a path ending /bulk or /bulk/retry carries one (the BFF forwards an allowlist of headers).
 		'x-command-id': req.headers['x-command-id'] ?? null,
 		at: Date.now()
 	});
@@ -169,8 +219,15 @@ const server = http.createServer(async (req, res) => {
 		res.end(JSON.stringify(refused));
 		return;
 	}
+	const claims = bearerClaims(req.headers.authorization);
+	const notAllowed = impersonationRefusal(method, pathname, claims);
+	if (notAllowed) {
+		res.writeHead(notAllowed.status, { 'content-type': 'application/json', ...notAllowed.headers });
+		res.end(JSON.stringify(notAllowed.body));
+		return;
+	}
 
-	const fixture = findFixture(method, pathname, url.searchParams);
+	const fixture = findFixture(method, pathname, url.searchParams, tokenKind(claims));
 	if (!fixture) {
 		unregistered.push({ method, path: pathname });
 		res.writeHead(404, { 'content-type': 'application/json' });
@@ -179,10 +236,34 @@ const server = http.createServer(async (req, res) => {
 	}
 
 	fixture.used = (fixture.used ?? 0) + 1;
+	// Go ends the session on a 2xx DELETE: its token is stale from the next request on.
+	const ended =
+		method === 'DELETE' && fixture.status < 300 ? SESSION_PATH.exec(pathname)?.[1] : undefined;
+	if (ended) endedSessions.add(decodeURIComponent(ended));
 	const headers = { 'content-type': 'application/json', ...(fixture.headers ?? {}) };
 	res.writeHead(fixture.status, headers);
-	res.end(fixture.body !== undefined ? JSON.stringify(fixture.body) : '');
+	res.end(fixture.body !== undefined ? JSON.stringify(answerOf(fixture, body)) : '');
 });
+
+/**
+ * The fixture's body, with each `echo` member taken from the request's JSON body (Go answering with what the caller
+ * named, as a bulk chunk's `import_id`); a member the request lacks keeps the fixture's value.
+ * @param {{body?: unknown, echo?: string[]}} fixture
+ * @param {string} requestBody
+ */
+function answerOf(fixture, requestBody) {
+	if (!fixture.echo?.length || typeof fixture.body !== 'object' || fixture.body === null)
+		return fixture.body;
+	let sent;
+	try {
+		sent = JSON.parse(requestBody);
+	} catch {
+		return fixture.body;
+	}
+	const out = { .../** @type {Record<string, unknown>} */ (fixture.body) };
+	for (const member of fixture.echo) if (sent && member in sent) out[member] = sent[member];
+	return out;
+}
 
 const port = Number(process.env.MOCK_PORT);
 if (!Number.isInteger(port) || port <= 0)

@@ -7,7 +7,7 @@
  *
  * `:root:root` has the same specificity as `:root[data-transparency]` (0,2,0) and comes later, so the
  * OS setting wins over the customizer. That is deliberate: Apple's system settings apply across the board. */
-@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+@supports not ((backdrop-filter: blur(0.0625rem)) or (-webkit-backdrop-filter: blur(0.0625rem))) {
 	:root:root {
 		--material-bar-fill: var(--card);
 		--material-milk-fill: var(--popover);

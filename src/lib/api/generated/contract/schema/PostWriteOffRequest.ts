@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const PostWriteOffRequest = /*#__PURE__*/ z
-	.object({ amount_paise: z.number().int().gte(1), reason: z.string().min(10).max(1000) })
+	.object({
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
+		reason: /*#__PURE__*/ z.string().min(10).max(1000)
+	})
 	.passthrough();

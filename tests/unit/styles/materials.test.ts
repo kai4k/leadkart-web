@@ -159,7 +159,7 @@ describe('materials-fallbacks.css', () => {
 
 	it('has the five whole-surface fallbacks and the coarse-pointer one', () => {
 		expect(blocks.map((b) => b.at)).toEqual([
-			'@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px)))',
+			'@supports not ((backdrop-filter: blur(0.0625rem)) or (-webkit-backdrop-filter: blur(0.0625rem)))',
 			'@media (prefers-reduced-transparency: reduce)',
 			'@media (prefers-contrast: more)',
 			'@media (forced-colors: active)',
@@ -325,11 +325,11 @@ describe('the material utilities', () => {
 	});
 
 	it.each(['sheet', 'clay', 'clay-sm', 'pebble', 'tray', 'trough'])(
-		'material-%s is solid, has a 1px border of --solid-edge (transparent: the forced-colours edge) and no filter',
+		'material-%s is solid, has a hairline border (--border-thin) of --solid-edge (transparent: the forced-colours edge) and no filter',
 		(m) => {
 			const body = utility(`material-${m}`)!;
 			expect(body, m).not.toBeUndefined();
-			expect(body).toMatch(/^\s*border: 1px solid var\(--solid-edge\);$/m);
+			expect(body).toMatch(/^\s*border: var\(--border-thin\) solid var\(--solid-edge\);$/m);
 			expect(body).not.toMatch(/backdrop-filter|--material-/);
 			expect(body).toMatch(/box-shadow:/);
 		}
@@ -341,7 +341,7 @@ describe('the material utilities', () => {
 		expect(utility('material-pebble')).toContain('var(--shadow-pebble)');
 		// the coloured drop is built in the utility (a token would resolve --app-accent at :root), the token is insets only
 		expect(utility('material-pebble')).toMatch(
-			/0 6px 10px -6px color-mix\(in srgb, var\(--app-accent\)/
+			/0 0\.375rem 0\.625rem -0\.375rem color-mix\(in srgb, var\(--app-accent\)/
 		);
 		expect(root.get('--shadow-pebble')).not.toContain('--app-accent');
 		expect(root.get('--shadow-pebble')).not.toMatch(/(^|[ (,])(white|black)\b/);
@@ -351,7 +351,9 @@ describe('the material utilities', () => {
 	});
 
 	it('the trough draws its field border inside the pit, from the --field-border role', () => {
-		expect(utility('material-trough')).toMatch(/inset 0 0 0 1px var\(--field-border\)/);
+		expect(utility('material-trough')).toMatch(
+			/inset 0 0 0 var\(--border-thin\) var\(--field-border\)/
+		);
 		expect(utility('material-trough')).toContain('background-color: var(--trough)');
 		expect(utility('material-tray')).toContain('background-color: var(--tray)');
 	});

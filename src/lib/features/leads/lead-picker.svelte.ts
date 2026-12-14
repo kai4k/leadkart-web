@@ -8,7 +8,8 @@ import { createTypeahead } from '#lib/hooks/use-typeahead.svelte.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { listLeads } from './api';
 import { leadsKeys } from './queries';
-import { locationLabel, phoneLabel, STATE_NOT_SET } from './view-models';
+import { phoneLabel } from '#lib/utils/indian-formats.ts';
+import { locationLabel, STATE_NOT_SET } from './view-models';
 import type { CrmLeadDto } from './schemas';
 
 /**

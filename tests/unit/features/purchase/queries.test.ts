@@ -23,7 +23,11 @@ vi.mock('@tanstack/svelte-query', () => ({
 		return { data: undefined, isPending: true, hasNextPage: false };
 	},
 	createMutation: () => ({}),
-	useQueryClient: () => ({})
+	// a settling detail asks the cache what it held before a read
+	useQueryClient: () => ({
+		getQueryData: () => undefined,
+		getQueryCache: () => ({ find: () => undefined })
+	})
 }));
 const gw = vi.hoisted(() => ({
 	listOrders: vi.fn(),
@@ -43,6 +47,7 @@ const gw = vi.hoisted(() => ({
 	getPayment: vi.fn(),
 	getDebitNote: vi.fn(),
 	getChallan: vi.fn(),
+	getOpeningPayable: vi.fn(),
 	listSupplierLedger: vi.fn(),
 	listMaterialMovements: vi.fn(),
 	payablesAgeing: vi.fn(),
@@ -64,6 +69,7 @@ import {
 	challanQuery,
 	debitNoteQuery,
 	downloadItc04,
+	openingPayableQuery,
 	itc04Query,
 	materialMovements,
 	materialOptionsQuery,
@@ -170,7 +176,8 @@ describe('a detail', () => {
 		['bill', billQuery, 'getBill', 'bill'],
 		['payment', paymentQuery, 'getPayment', 'payment'],
 		['debit note', debitNoteQuery, 'getDebitNote', 'debitNote'],
-		['challan', challanQuery, 'getChallan', 'challan']
+		['challan', challanQuery, 'getChallan', 'challan'],
+		['opening payable', openingPayableQuery, 'getOpeningPayable', 'openingPayable']
 	];
 	it.each(details)(
 		'%s is keyed by kind and id and reads through its gateway',

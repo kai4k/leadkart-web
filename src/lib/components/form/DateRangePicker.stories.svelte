@@ -16,19 +16,19 @@
 </script>
 
 <Story name="Default (empty)">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<DateRangePicker label="Date range" />
 	</div>
 </Story>
 
 <Story name="With range">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<DateRangePicker label="Reporting period" value={RANGE} />
 	</div>
 </Story>
 
 <Story name="With hint">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<DateRangePicker
 			label="Activity window"
 			hint="Maximum 90 days. Defaults to the current FY."
@@ -38,7 +38,7 @@
 </Story>
 
 <Story name="With error">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<DateRangePicker label="Activity window" value={RANGE} error="Range cannot exceed 90 days." />
 	</div>
 </Story>

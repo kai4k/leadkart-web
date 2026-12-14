@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const LogCallRequest = /*#__PURE__*/ z
 	.object({
-		outcome: z.enum([
+		outcome: /*#__PURE__*/ z.enum([
 			'connected',
 			'no_answer',
 			'busy',
@@ -19,6 +19,6 @@ export const LogCallRequest = /*#__PURE__*/ z
 			'converted',
 			'other'
 		]),
-		notes: z.string().optional()
+		notes: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

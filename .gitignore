@@ -23,6 +23,10 @@ tests/live/.auth
 playwright-report
 playwright/.cache
 coverage
+# Lighthouse CI runs (npm run test:lhci) and the size report (npm run size:report)
+.lighthouseci
+size-report.json
+size-report.md
 .vitest-reports
 
 # Linter caches — local + CI both write to these. Persisted in CI via

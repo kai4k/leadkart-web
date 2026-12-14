@@ -3,7 +3,7 @@ import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import DataTable from '#lib/components/data/data-table/DataTable.svelte';
 import type { DataTableColumn } from '#lib/components/data/data-table/types.ts';
 import { createBulkSelection } from '#lib/hooks/index.ts';
-import { NotFoundError } from '#lib/api/errors.ts';
+import { NetworkError, NotFoundError } from '#lib/api/errors.ts';
 
 type Person = { id: string; name: string; role: string; age: number };
 
@@ -68,6 +68,19 @@ const header = (label: string) =>
 const sortButton = (label: string) => header(label)!.querySelector<HTMLButtonElement>('button')!;
 
 describe('DataTable core', () => {
+	it('hands a cell snippet its column id: one snippet serves the columns built from a list', () => {
+		const byColumn = createRawSnippet<[Person, string]>((row, column) => ({
+			render: () => `<span data-testid="cell">${column()}:${row().id}</span>`
+		}));
+		render({
+			columns: ['role', 'age'].map((id) => ({ id, header: id, cell: byColumn })),
+			data: [PEOPLE[0]]
+		});
+		expect(
+			[...target.querySelectorAll('[data-testid="cell"]')].map((el) => el.textContent)
+		).toEqual(['role:p-1', 'age:p-1']);
+	});
+
 	it('renders the headers and one tr per row', () => {
 		render({});
 		const heads = [...target.querySelectorAll('thead th')].map((th) => th.textContent?.trim());
@@ -247,6 +260,23 @@ describe('DataTable core', () => {
 			query: { isPending: false, isError: true, error: new NotFoundError('gone') }
 		});
 		expect(target.textContent).toContain('Not found');
+	});
+
+	it("a failed list retrying shows Try again busy (the query's isFetching reaches QueryState)", () => {
+		render({
+			data: [],
+			query: {
+				isPending: false,
+				isError: true,
+				error: new NetworkError(new TypeError('offline')),
+				isFetching: true,
+				refetch: () => {}
+			}
+		});
+		const retry = [...target.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('Try again')
+		);
+		expect(retry?.getAttribute('aria-busy')).toBe('true');
 	});
 
 	it('no rows renders the empty state with the noun', () => {

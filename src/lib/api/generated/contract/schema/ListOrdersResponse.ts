@@ -8,5 +8,9 @@ import { z } from 'zod';
 import { OrderDto } from './OrderDto';
 
 export const ListOrdersResponse = /*#__PURE__*/ z
-	.object({ items: z.array(OrderDto), has_more: z.boolean(), next_cursor: z.string().optional() })
+	.object({
+		items: /*#__PURE__*/ z.array(OrderDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
+	})
 	.passthrough();

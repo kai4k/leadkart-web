@@ -21,6 +21,7 @@
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
 	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { sectionRows, supplierOptionsQuery } from '../queries';
@@ -38,8 +39,13 @@
 		type PurchaseSection
 	} from '../view-models';
 	import { SECTION_VIEWS } from './sections';
+	import { PURCHASE_NAV_LABEL, purchaseViews } from '../views';
 
-	let { section, id }: { section: PurchaseSection; id?: string } = $props();
+	let {
+		section,
+		id,
+		opening = false
+	}: { section: PurchaseSection; id?: string; opening?: boolean } = $props();
 
 	const meta = $derived(sectionMeta(section));
 	const view = $derived(SECTION_VIEWS[section]);
@@ -80,11 +86,18 @@
 		...searchToQuery(section, search.value)
 	}));
 
+	// the rows of the old books (Go keys a payables row by its document): each opens its own record
+	const openings = $derived(new Set(rows.items.filter((r) => r.opening).map((r) => r.id)));
+
 	const PATHS: Record<PurchaseSection, (recordId?: string) => string> = {
 		orders: (r) => resolve('/(app)/purchase/orders/[[id=uuid]]', { id: r }),
 		receipts: (r) => resolve('/(app)/purchase/receipts/[[id=uuid]]', { id: r }),
 		bills: (r) => resolve('/(app)/purchase/bills/[[id=uuid]]', { id: r }),
-		payables: (r) => resolve('/(app)/purchase/payables/[[id=uuid]]', { id: r }),
+		// a row of the old books opens its own record (`/purchase/payables/opening/{id}`, lane OA)
+		payables: (r) =>
+			r && (openings.has(r) || (opening && r === id))
+				? resolve('/(app)/purchase/payables/opening/[id=uuid]', { id: r })
+				: resolve('/(app)/purchase/payables/[[id=uuid]]', { id: r }),
 		payments: (r) => resolve('/(app)/purchase/payments/[[id=uuid]]', { id: r }),
 		returns: (r) => resolve('/(app)/purchase/returns/[[id=uuid]]', { id: r }),
 		suppliers: (r) => resolve('/(app)/purchase/suppliers/[[id=uuid]]', { id: r }),
@@ -129,6 +142,15 @@
 <PageHeader title="Purchase" />
 
 {#snippet newRecord()}
+	<!-- the suppliers list offers their import (Go's purchase.suppliers.import, the import page's own rule) -->
+	{#if section === 'suppliers'}
+		<ImportAction
+			route={NAV_ROUTES.purchaseImport}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+			href={resolve('/(app)/purchase/import/suppliers')}
+		/>
+	{/if}
 	{#if mayCreate && view.create}
 		<Button size="sm" onclick={() => setCreating(true)}>
 			<Icon icon={Plus} size="xs" />
@@ -162,8 +184,8 @@
 		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle={meta.record}>
 			{#snippet nav()}
 				<SectionNav
-					items={readable.map((s) => ({ href: PATHS[s.id](), label: s.label }))}
-					label="Purchase sections"
+					items={purchaseViews(session.capabilities, session.inTenantContext)}
+					label={PURCHASE_NAV_LABEL}
 				/>
 			{/snippet}
 
@@ -202,8 +224,12 @@
 
 			{#snippet detail()}
 				{#if id}
-					{#key `${section}:${id}`}
-						<view.Detail {id} />
+					{#key `${section}:${id}:${opening}`}
+						{#if opening && view.OpeningDetail}
+							<view.OpeningDetail {id} />
+						{:else}
+							<view.Detail {id} />
+						{/if}
 					{/key}
 				{:else if view.Overview}
 					<view.Overview />
@@ -224,6 +250,7 @@
 	<LazyComponent
 		load={view.create.Sheet}
 		when={creating}
+		onerror={() => setCreating(false)}
 		props={{ open: creating, onOpenChange: setCreating, onCreated: created }}
 	/>
 {/if}

@@ -1,7 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
-import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
 	FAKE_NOW,
@@ -40,7 +40,7 @@ import {
  *   Money:     token payment, confirm, invoice (a 204 is committed), balance at what is due after credit notes,
  *              a payment's 204, credit note; payments never read without orders.payments.read
  *   Quotation: created on a lead with a product (opens), revised, rejected with a reason, approved (opens the order)
- *   Fit:       no scroll of the screen from 1280 x 585 up
+ *   Fit:       no scroll of the screen from 1280 x 768 up; below, every control reachable
  */
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000006${String(n).padStart(2, '0')}`;
@@ -279,6 +279,40 @@ test.describe('Orders: one order', () => {
 		await expect(page.getByText('Order cancelled')).toBeVisible();
 		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/cancel'));
 		expect(JSON.parse(sent!.body)).toEqual({ reason: 'Customer withdrew' });
+	});
+
+	test('cancel is disabled while the order is dispatching', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'dispatching', { invoice_id: U(70), consignment_note_id: U(71) })
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/credit-notes`,
+				status: 200,
+				body: { credit_notes: [] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/write-offs`,
+				status: 200,
+				body: { items: [], has_more: false }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}/invoice`,
+				status: 200,
+				body: invoice(U(1))
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		const detail = page.getByTestId('order-detail');
+		await expect(detail.getByText('Dispatching').first()).toBeVisible();
+		await expect(detail.getByRole('button', { name: 'Cancel order' })).toBeDisabled();
+		await expect(page.getByTestId('cancel-blocked')).toContainText(/being dispatched/i);
 	});
 
 	test('the consignment note is a linked record, and an invoiced order has no step here', async ({
@@ -985,21 +1019,62 @@ test.describe('Quotations: the one create action, and a revision', () => {
 				path: '/api/v1/orders/quotations',
 				status: 422,
 				body: {
-					error: 'customer_state_missing',
+					error: 'missing_field',
 					message: 'raw',
-					errors: { customer_lead_id: ['customer_state_missing'] }
+					missing: {
+						kind: 'customer',
+						record_id: U(40),
+						record_name: 'Gupta Pharma',
+						field: 'state_code',
+						action: 'quoting'
+					},
+					errors: { customer_lead_id: ['missing_field'] }
 				}
 			},
 			{
 				method: 'POST',
 				path: '/api/v1/orders/quotations',
 				status: 422,
-				body: { error: 'company_gstin_missing', message: 'raw' },
+				body: {
+					error: 'missing_field',
+					message: 'raw',
+					missing: {
+						kind: 'company',
+						record_id: TEST_TENANT_ID,
+						record_name: 'Test Pharma',
+						field: 'gstin',
+						action: 'quoting'
+					}
+				},
+				times: 1
+			},
+			// first of all, a medicine an import left without its HSN code (Task 14), named on the line Go points at
+			// (`errors`): the sentence names it, and it is the one thing said (no field line under the lines, no banner)
+			{
+				method: 'POST',
+				path: '/api/v1/orders/quotations',
+				status: 422,
+				body: {
+					error: 'missing_field',
+					message: 'raw',
+					missing: {
+						kind: 'product',
+						record_id: U(50),
+						record_name: 'Amoxil 500',
+						field: 'hsn_code',
+						action: 'quoting'
+					},
+					errors: { 'items[0].product_id': ['missing_field'] }
+				},
 				times: 1
 			}
 		]);
 		// a caller who may open the company profile is led there (FWR-M2: the link needs identity.tenants.view)
-		await open(page, '/orders/quotations', [...PERMS, 'identity.tenants.view']);
+		await open(page, '/orders/quotations', [
+			...PERMS,
+			'identity.tenants.view',
+			'inventory.catalog.read'
+		]);
 		await page.getByRole('button', { name: 'New quotation' }).click();
 		await page.getByRole('combobox', { name: /Customer/ }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Gup', { delay: 30 });
@@ -1016,18 +1091,30 @@ test.describe('Quotations: the one create action, and a revision', () => {
 		await page.getByRole('option', { name: /Amoxil 500/ }).click();
 
 		await page.getByRole('button', { name: 'Create quotation' }).click();
-		await expect(page.getByText('Your company has no GSTIN')).toBeVisible();
-		await expect(
-			page.getByRole('link', { name: 'Record the GSTIN in the company profile' })
-		).toHaveAttribute('href', '/settings/tenant/statutory');
+		const refusal = page.getByTestId('missing-field');
+		await expect(refusal).toContainText('Add an HSN to Amoxil 500 to quote it');
+		await expect(refusal.getByRole('link', { name: 'Open the medicine' })).toHaveAttribute(
+			'href',
+			`/inventory/${U(50)}`
+		);
+		// the note is the refusal's one message: no field line under the lines, no generic banner beside it
+		const sheet = page.getByRole('dialog');
+		await expect(sheet.getByRole('alert')).toHaveCount(1);
+		await expect(sheet.getByText('A record this needs is missing a field')).toHaveCount(0);
 
 		await page.getByRole('button', { name: 'Create quotation' }).click();
-		await expect(
-			page.getByText('This customer has no state. Pick it on the lead first')
-		).toBeVisible();
-		await expect(
-			stateNote.getByRole('link', { name: 'Open the lead to pick its state' })
-		).toBeVisible();
+		await expect(refusal).toContainText('Add a GSTIN to the company profile to quote');
+		await expect(refusal.getByRole('link', { name: 'Open the company profile' })).toHaveAttribute(
+			'href',
+			'/settings/tenant/statutory'
+		);
+
+		await page.getByRole('button', { name: 'Create quotation' }).click();
+		await expect(refusal).toContainText('Add a state to Gupta Pharma to quote them');
+		await expect(refusal.getByRole('link', { name: 'Open the lead' })).toHaveAttribute(
+			'href',
+			`/leads/${U(40)}`
+		);
 	});
 
 	test("a draft's revision sends its lines as product, quantity and discount, and the answer fills the page", async ({
@@ -1218,8 +1305,8 @@ test.describe('Quotations: the one create action, and a revision', () => {
 });
 
 test.describe('Orders: fit', () => {
-	for (const screen of FIT_SCREENS) {
-		test(`${screen.name}: the screen does not scroll`, async ({ page }) => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await registerMocks([
 				{
 					method: 'GET',
@@ -1242,7 +1329,7 @@ test.describe('Orders: fit', () => {
 			]);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await open(page, `/orders/orders/${U(1)}`);
-			await expectScreenFits(page, page.getByTestId('order-detail'));
+			await screen.expectScreen(page, page.getByTestId('order-detail'));
 		});
 	}
 });

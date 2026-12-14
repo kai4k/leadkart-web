@@ -1,6 +1,9 @@
-import type { PersonDto } from './types';
+import type { ResetCompany } from '#lib/features/account-recovery/types.ts';
+import type { ListPersonMembershipsResponse, PersonDto } from './types';
 import { displayName, type NamedPerson } from '#lib/utils/person-name.ts';
 import { defineStatusMap } from '#lib/utils/status.ts';
+
+type PersonMembership = ListPersonMembershipsResponse['memberships'][number];
 
 /** The People app's pane key (`createPaneSelection`): the command palette opens a person under it. */
 export const PERSON_PANE = 'person';
@@ -35,4 +38,21 @@ export function canGloballySuspend(p: PersonDto): boolean {
  *  Requires an active suspension. */
 export function canLiftSuspension(p: PersonDto): boolean {
 	return p.is_globally_suspended;
+}
+
+/**
+ * The companies whose login LeadKart staff may reset for this person: a login is (company, email) (ADR 0079 amendment,
+ * 2026-12-09), so the reset lists the person's current memberships (Active or switched off; a leaver's is not one),
+ * each by its membership id and company name; a switched-off one says so.
+ */
+export function resetCompanies(
+	memberships: readonly Pick<PersonMembership, 'membership_id' | 'status' | 'tenant_display_name'>[]
+): ResetCompany[] {
+	return memberships
+		.filter((m) => m.status !== 'left')
+		.map((m) => ({
+			id: m.membership_id,
+			name: m.tenant_display_name || 'Unknown company',
+			...(m.status === 'inactive' && { note: 'Inactive: switched off, cannot sign in' })
+		}));
 }

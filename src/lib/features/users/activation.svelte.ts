@@ -23,6 +23,13 @@ export interface Activation {
 	readonly skipped: SkippedUserDto[];
 	/** Switched-off members this caller may not activate (an "all" run). */
 	readonly notAllowed: number;
+	/** Switched-off members the last call of an "all" run left for later (Go's `remaining`; review M6). */
+	readonly remaining: number;
+	/**
+	 * Leaving now would lose something (review I2): a run is in flight, or its result holds a temporary password nobody
+	 * has closed (the passwords cannot be shown again).
+	 */
+	readonly unsaved: boolean;
 	/** What stopped the run; what it activated before is kept. */
 	readonly error: unknown | null;
 	selected(ids: readonly string[]): Promise<void>;
@@ -39,12 +46,14 @@ export function createActivation(mutation: {
 	let activated = $state.raw<ActivatedUserDto[]>([]);
 	let skipped = $state.raw<SkippedUserDto[]>([]);
 	let notAllowed = $state(0);
+	let remaining = $state(0);
 	let error = $state.raw<unknown | null>(null);
 
 	function forget() {
 		activated = [];
 		skipped = [];
 		notAllowed = 0;
+		remaining = 0;
 		error = null;
 		done = false;
 	}
@@ -59,6 +68,7 @@ export function createActivation(mutation: {
 		activated = [...activated, ...answer.activated];
 		skipped = [...skipped.filter((s) => !latest.includes(s.membership_id)), ...answer.skipped];
 		notAllowed = answer.not_allowed;
+		remaining = answer.remaining;
 		return answer;
 	}
 
@@ -97,6 +107,12 @@ export function createActivation(mutation: {
 		},
 		get notAllowed() {
 			return notAllowed;
+		},
+		get remaining() {
+			return remaining;
+		},
+		get unsaved() {
+			return running || (done && activated.length > 0);
 		},
 		get error() {
 			return error;

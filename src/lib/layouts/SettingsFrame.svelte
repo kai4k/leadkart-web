@@ -6,12 +6,12 @@
 	 * `children`: a deep link per section, and links in a `<nav>` rather than the tabs pattern (WAI-ARIA). Page
 	 * headers inside a section are section titles, not the `<h1>` (`NestedPageHeaders`, in the SectionFrame).
 	 *
-	 * The trail is the area's crumbs, then the open section (the one matcher `isNavActive`): every area derives it
+	 * The trail is the area's crumbs, then the open section (the one matcher `isNavActiveAt`): every area derives it
 	 * here, never on its own.
 	 */
 	import type { ComponentProps, Snippet } from 'svelte';
 	import { page } from '$app/state';
-	import { isNavActive } from '#lib/config/nav.ts';
+	import { isNavActiveAt } from '#lib/config/nav.ts';
 	import PageHeader from './PageHeader.svelte';
 	import SectionFrame from './SectionFrame.svelte';
 	import SectionNav from './SectionNav.svelte';
@@ -24,6 +24,7 @@
 		description,
 		crumbs,
 		meta,
+		actions,
 		children
 	}: {
 		items: ComponentProps<typeof SectionNav>['items'];
@@ -36,16 +37,18 @@
 		crumbs: NonNullable<Header['crumbs']>;
 		/** Beside the title (a status badge). */
 		meta?: Snippet;
+		/** The area's own actions, in its page header (the company's Import a workbook). */
+		actions?: Snippet;
 		children: Snippet;
 	} = $props();
 
-	const open = $derived(items.find((item) => isNavActive(page.url.pathname, item.href)));
+	const open = $derived(items.find((item) => isNavActiveAt(page.url, item.href)));
 	const trail = $derived([...crumbs, ...(open ? [{ label: open.label }] : [])]);
 </script>
 
-<PageHeader {title} {description} crumbs={trail} {meta} />
+<PageHeader {title} {description} crumbs={trail} {meta} {actions} />
 
-<SectionFrame>
+<SectionFrame title={open?.label}>
 	{#snippet nav()}
 		<SectionNav {items} {label} />
 	{/snippet}

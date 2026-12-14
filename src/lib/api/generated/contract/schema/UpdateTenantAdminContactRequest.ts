@@ -9,8 +9,8 @@ import { AdminAddressInput } from './AdminAddressInput';
 
 export const UpdateTenantAdminContactRequest = /*#__PURE__*/ z
 	.object({
-		phone: z.string(),
+		phone: /*#__PURE__*/ z.string(),
 		address: AdminAddressInput,
-		expected_version: z.number().int().gte(0).optional()
+		expected_version: /*#__PURE__*/ z.number().int().gte(0).optional()
 	})
 	.passthrough();

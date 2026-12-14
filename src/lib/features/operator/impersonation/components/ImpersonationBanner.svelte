@@ -1,107 +1,86 @@
 <script lang="ts">
-	import { onDestroy, untrack } from 'svelte';
-	import { page } from '$app/state';
 	import { _ } from 'svelte-i18n';
 	import { Button } from '#lib/components/ui/index.ts';
 	import { Eye, LogOut, Icon } from '#lib/icons/index.ts';
 	import ContextBanner from '#lib/layouts/ContextBanner.svelte';
-	import { impersonation } from '../stores/impersonation.svelte';
-	import { P, session } from '#lib/features/auth/index.ts';
-	import { formatDateTime } from '#lib/utils/format.ts';
-	import { resetPending } from '#lib/api/hard-reset.ts';
 	import EntityName from '#lib/layouts/EntityName.svelte';
+	import { session } from '#lib/features/auth/index.ts';
+	import { describeError } from '#lib/api/errors.ts';
+	import { refreshCapabilities } from '#lib/api/capabilities-refresh.ts';
+	import { resetPending } from '#lib/api/hard-reset.ts';
+	import { formatDateTime } from '#lib/utils/format.ts';
+	import { impersonationSessionsQuery, stopImpersonationMutation } from '../queries';
 
-	// Reconcile impersonation state once the session's capabilities are there. The call is untracked: reconcile() reads
-	// the store's own state, and an effect that tracked it would run again on every settle (a request loop).
-	// Must live here (inside <QueryClientProvider>) not in (app)/+layout.svelte
-	// (the provider) — TanStack Query v6 uses getContext() to find the client.
-	// Only a person who can impersonate asks: nobody else has a session to show, and no read is made for them.
-	const canImpersonate = $derived(session.can(P.platformImpersonationManage));
-	// A different person on the same mounted layout (no unmount in between) is read for at once, not on the next focus.
-	const personId = $derived(
-		(page.data as { capabilities?: { person_id?: string } } | undefined)?.capabilities?.person_id
+	/**
+	 * The session the BFF acts in, and nothing else: Go answers `capabilities.impersonation` only to an impersonation
+	 * session's own token, which the BFF sends while it holds one (`src/lib/server/impersonation.ts`). It is the (app)
+	 * layout's server-read data, read again on every load: never kept in the browser, and true by construction (the
+	 * banner shows exactly when the calls go out as the company).
+	 */
+	const held = $derived(session.capabilities?.impersonation ?? null);
+	// The held session's reason and expiry: the operator's list (sent with the operator's own token). Not read without one.
+	const sessions = impersonationSessionsQuery(() => held !== null);
+	const listed = $derived(sessions.data?.sessions ?? []);
+	const shown = $derived(
+		held === null ? null : (listed.find((s) => s.session_id === held.session_id) ?? null)
 	);
-	$effect(() => {
-		if (canImpersonate && personId) {
-			// every page load reads the server's list: a safety indicator never rests on a list kept in the browser
-			untrack(() => impersonation.reconcile()).catch(() => {});
-		}
-	});
-	// Leaving the signed-in app (sign-out) empties the store: nothing of this person is left for the next one.
-	onDestroy(() => impersonation.forget());
+	const more = $derived(
+		held === null ? 0 : listed.filter((s) => s.session_id !== held.session_id).length
+	);
+	const stop = stopImpersonationMutation();
+	const endError = $derived(
+		stop.error ? describeError(stop.error, { fallback: $_('shell.impersonation.endFailed') }) : null
+	);
 
-	// Another tab may have started or ended a session: a tab that comes back to the front, or gets focus,
-	// reconciles again (the mount effect above covers only the first load).
+	// At the expiry the BFF's cookie is gone: re-reading the capabilities moves the page to the operator (the context
+	// changed, so the layout's commit resets the tab). Only a read: nothing is written from here.
 	$effect(() => {
-		if (!canImpersonate) return;
-		const again = () => {
-			if (
-				document.visibilityState !== 'visible' ||
-				impersonation.status === 'loading' ||
-				impersonation.status === 'mutating'
-			)
-				return;
-			// a list read within the last 30 s answers (focus and visibility fire in bursts), unless a tab signalled since
-			impersonation.reconcileIfStale().catch(() => {});
-		};
-		document.addEventListener('visibilitychange', again);
-		window.addEventListener('focus', again);
-		return () => {
-			document.removeEventListener('visibilitychange', again);
-			window.removeEventListener('focus', again);
-		};
+		const at = shown ? Date.parse(shown.expires_at) : Number.NaN;
+		if (!Number.isFinite(at)) return;
+		const timer = setTimeout(
+			() => void refreshCapabilities(),
+			Math.min(Math.max(at - Date.now() + 1000, 1000), 2 ** 31 - 1)
+		);
+		return () => clearTimeout(timer);
 	});
 
-	const ending = $derived(impersonation.status === 'mutating');
-
-	// a reset can start between the last render and this click: re-check, like Exit does
-	// the id is the one SHOWN when the user clicked, not whatever is shown when the request runs
-	async function endNow(sessionId: string) {
-		if (resetPending()) return;
-		try {
-			await impersonation.end(sessionId);
-		} catch {
-			/* the failure is rendered from store.error */
-		}
-	}
-	async function retryRead() {
-		if (resetPending()) return;
-		await impersonation.reconcile().catch(() => {});
+	// a reset can start between the last render and this click: re-check, like Exit does;
+	// the id is the one SHOWN when the user clicked
+	function end(sessionId: string) {
+		if (resetPending() || stop.isPending) return;
+		stop.mutate(sessionId);
 	}
 </script>
 
-{#if impersonation.active}
-	{@const shown = impersonation.active}
+{#if held}
+	{@const sessionId = held.session_id}
 	<ContextBanner tone="destructive" icon={Eye} label={$_('shell.impersonation.region')}>
 		<span class="font-medium">
-			{#if impersonation.targetName}
+			{#if held.tenant_display_name}
 				<EntityName
 					messageKey="shell.impersonation.impersonating"
-					name={impersonation.targetName}
+					name={held.tenant_display_name}
 				/>
 			{:else}
 				{$_('shell.impersonation.impersonatingCompany')}
 			{/if}
 		</span>
-		<span class="ms-2">
-			{$_('shell.impersonation.details', {
-				values: {
-					reason: impersonation.active.reason,
-					expires: formatDateTime(impersonation.active.expires_at)
-				}
-			})}
-		</span>
-		{#if impersonation.more > 0}
+		{#if shown}
 			<span class="ms-2">
-				{$_('shell.impersonation.more', { values: { count: impersonation.more } })}
+				{$_('shell.impersonation.details', {
+					values: { reason: shown.reason, expires: formatDateTime(shown.expires_at) }
+				})}
 			</span>
 		{/if}
-		{#if impersonation.endError}
-			<span class="ms-2 font-medium" role="alert">{impersonation.endError}</span>
-		{:else if impersonation.readError}
+		{#if more > 0}
+			<span class="ms-2">{$_('shell.impersonation.more', { values: { count: more } })}</span>
+		{/if}
+		{#if endError}
+			<span class="ms-2 font-medium" role="alert">{endError}</span>
+		{:else if sessions.isError}
 			<span class="ms-2">
 				{$_('shell.impersonation.refreshFailed')}
-				<Button variant="link" size="sm" onclick={retryRead}>
+				<Button variant="link" size="sm" onclick={() => void sessions.refetch()}>
 					{$_('shell.impersonation.retry')}
 				</Button>
 			</span>
@@ -110,33 +89,12 @@
 			<Button
 				variant="secondary"
 				size="sm"
-				loading={ending}
+				loading={stop.isPending}
 				aria-disabled={stale ? 'true' : undefined}
-				onclick={stale ? undefined : () => endNow(shown.session_id)}
+				onclick={stale ? undefined : () => end(sessionId)}
 			>
 				<Icon icon={LogOut} size="sm" />
-				{impersonation.endError
-					? $_('shell.impersonation.endRetry')
-					: $_('shell.impersonation.end')}
-			</Button>
-		{/snippet}
-	</ContextBanner>
-{:else if canImpersonate && impersonation.unknown}
-	<ContextBanner tone="warning" icon={Eye} label={$_('shell.impersonation.region')}>
-		<span class="font-medium">
-			{impersonation.checking
-				? $_('shell.impersonation.checking')
-				: $_('shell.impersonation.unknown')}
-		</span>
-		{#snippet action({ stale })}
-			<Button
-				variant="secondary"
-				size="sm"
-				loading={impersonation.status === 'loading'}
-				aria-disabled={stale ? 'true' : undefined}
-				onclick={stale ? undefined : retryRead}
-			>
-				{$_('shell.impersonation.retry')}
+				{endError ? $_('shell.impersonation.endRetry') : $_('shell.impersonation.end')}
 			</Button>
 		{/snippet}
 	</ContextBanner>

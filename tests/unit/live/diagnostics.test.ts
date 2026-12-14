@@ -12,7 +12,9 @@ import {
 	consoleErrorsThatCount,
 	liveEmail,
 	liveName,
+	livePhone,
 	runId,
+	sharedPrefix,
 	unexpected,
 	type Diagnostics
 } from '../../live/diagnostics.ts';
@@ -180,5 +182,28 @@ describe('run names', () => {
 		process.env.LK_LIVE_RUN_ID = 'live-20261126101500';
 		expect(liveName('role')).toBe('live-20261126101500-role');
 		expect(liveEmail('holder')).toBe('live-20261126101500-holder@leadkart.local');
+	});
+
+	// review T14 minor 12: a lead's phone comes from the run, so a rerun is reproducible and another run's lead differs
+	it('a phone is an Indian mobile, the same for one run and purpose, another for another run or purpose', () => {
+		process.env.LK_LIVE_RUN_ID = 'live-20261126101500';
+		const phone = livePhone('lead');
+		expect(phone).toMatch(/^\+919\d{9}$/);
+		expect(livePhone('lead')).toBe(phone);
+		expect(livePhone('other')).not.toBe(phone);
+		process.env.LK_LIVE_RUN_ID = 'live-20261126101501';
+		expect(livePhone('lead')).not.toBe(phone);
+	});
+});
+
+// review T14 minor 11: the one search that narrows a list to a run's members never folds an empty list
+describe('sharedPrefix', () => {
+	it('is the longest start every string shares', () => {
+		expect(sharedPrefix(['live-1-a@x', 'live-1-b@x'])).toBe('live-1-');
+		expect(sharedPrefix(['only'])).toBe('only');
+	});
+
+	it('refuses an empty list instead of throwing a TypeError from reduce', () => {
+		expect(() => sharedPrefix([])).toThrow(/at least one/);
 	});
 });

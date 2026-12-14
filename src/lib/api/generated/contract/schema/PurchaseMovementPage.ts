@@ -8,19 +8,19 @@ import { z } from 'zod';
 
 export const PurchaseMovementPage = /*#__PURE__*/ z
 	.object({
-		items: z.array(
-			z
+		items: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					id: z.string().uuid(),
-					kind: z.enum(['receipt', 'job_work_out', 'job_work_in', 'adjustment']),
-					quantity: z.number().int(),
-					on_hand_after: z.number().int(),
-					reference: z.string(),
-					occurred_at: z.string().datetime({ offset: true })
+					id: /*#__PURE__*/ z.string().uuid(),
+					kind: /*#__PURE__*/ z.enum(['receipt', 'job_work_out', 'job_work_in', 'adjustment']),
+					quantity: /*#__PURE__*/ z.number().int(),
+					on_hand_after: /*#__PURE__*/ z.number().int(),
+					reference: /*#__PURE__*/ z.string(),
+					occurred_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 				})
 				.passthrough()
 		),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

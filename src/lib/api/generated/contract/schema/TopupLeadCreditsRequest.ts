@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const TopupLeadCreditsRequest = /*#__PURE__*/ z
 	.object({
-		tenant_id: z.string().uuid(),
-		delta: z.number().int().gte(1),
-		reason: z.string().min(1)
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		delta: /*#__PURE__*/ z.number().int().gte(1),
+		reason: /*#__PURE__*/ z.string().min(1)
 	})
 	.passthrough();

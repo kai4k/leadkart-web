@@ -5,7 +5,7 @@
 	 * reader; an empty field is `null` ("none set"). Typed text that is not an amount stays as typed and says so
 	 * (`NumberInput`'s rule); the cell never rewrites it.
 	 */
-	import { NumberInput } from '#lib/components/form/index.ts';
+	import NumberInput from '#lib/components/form/NumberInput.svelte';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {

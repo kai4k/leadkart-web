@@ -77,6 +77,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	generateInvoiceMutation: mutation,
 	cancelOrderMutation: mutation,
 	recordPaymentMutation: mutation,
+	recordOpeningPaymentMutation: mutation,
 	recordTokenPaymentMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
@@ -180,6 +181,43 @@ describe('the lead', () => {
 		render(lead('contacted'));
 		pressInterested();
 		expect(state.stageSent).toBe(1);
+	});
+
+	it('a customer an import left without a mobile cannot be called: Log call is off and says why', () => {
+		held.set = new Set([P.crmLeadsManage]);
+		render(lead('contacted', { phone_e164: null }));
+		const call = [...target.querySelectorAll<HTMLButtonElement>('button')].find(
+			(b) => b.textContent?.trim() === 'Log call'
+		)!;
+		expect(call.disabled).toBe(true);
+		const why = document.getElementById(call.getAttribute('aria-describedby') ?? '');
+		expect(why?.textContent).toContain('Add a mobile to call or WhatsApp');
+		// the mobile is drawn as missing, never blank
+		expect(target.textContent).toContain('—');
+	});
+
+	it('a lead with gaps shows them and what they block (loaded with the pane, off the route chunk)', async () => {
+		held.set = new Set([P.crmLeadsRead]);
+		render(lead('converted', { missing_fields: [{ field: 'pincode', blocks: ['dispatch'] }] }));
+		await vi.waitFor(() =>
+			expect(target.querySelector('[data-testid="missing-fields"]')?.textContent).toContain(
+				'PIN code'
+			)
+		);
+	});
+
+	it('a prospect’s gaps are a quiet note; a customer’s that stop work need attention', async () => {
+		held.set = new Set([P.crmLeadsRead]);
+		const gaps = [
+			{ field: 'address', blocks: ['dispatch'] },
+			{ field: 'state_code', blocks: ['quoting', 'invoicing'] }
+		];
+		const tray = () => target.querySelector<HTMLElement>('[data-testid="missing-fields"]');
+		render(lead('new', { missing_fields: gaps }));
+		await vi.waitFor(() => expect(tray()?.dataset.tone).toBe('info'));
+		unmount(component!);
+		render(lead('converted', { missing_fields: gaps }));
+		await vi.waitFor(() => expect(tray()?.dataset.tone).toBe('warning'));
 	});
 
 	it('an unassigned lead says so and offers Assign', () => {

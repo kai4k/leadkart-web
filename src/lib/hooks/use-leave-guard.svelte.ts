@@ -33,28 +33,38 @@ export function releaseLeaveGuards(on = true): void {
 export const guardsSilent = (): boolean => released || resetPending();
 const silent = guardsSilent;
 
-// every mounted guard's dirty check: `confirmLeave` asks when ANY says there is unsaved input
-let guards: (() => boolean)[] = [];
+interface MountedGuard {
+	isDirty: () => boolean;
+	/** the guard's own question (an activation's "the passwords cannot be shown again"); none: the generic line */
+	message: string | undefined;
+}
+
+// every mounted guard: `confirmLeave` asks when ANY says there is unsaved input
+let guards: MountedGuard[] = [];
 
 /**
  * Ask before a navigation the USER started that is made with `goto` (a list row, a kanban card, a back button; menu and command items are real links instead):
  * `beforeNavigate` ignores programmatic navigations on purpose (the session guard, scope changes, filter URL updates
  * must never be questioned), so such a handler calls this first and goes only when it resolves true. True at once when
  * nothing is dirty; always true while a security reload is pending or after sign-out. A real `<a href>` needs none of
- * this: the guard sees it as a `link` navigation.
+ * this: the guard sees it as a `link` navigation. The question is the caller's `message`, else the own words of a
+ * dirty guard that has them, else the generic line.
  */
 export function confirmLeave(message?: string): boolean {
 	if (guardsSilent()) return true;
-	if (!guards.some((dirty) => dirty())) return true;
+	const dirty = guards.filter((g) => g.isDirty());
+	if (dirty.length === 0) return true;
+	const own = dirty.find((g) => g.message !== undefined)?.message;
 	// eslint-disable-next-line no-alert -- the platform's own blocking question is the contract of a leave guard
-	return confirm(message ?? get(_)('form.leaveGuard'));
+	return confirm(message ?? own ?? get(_)('form.leaveGuard'));
 }
 
 export function useLeaveGuard(isDirty: () => boolean, message?: string): void {
 	$effect(() => {
-		guards = [...guards, isDirty];
+		const guard: MountedGuard = { isDirty, message };
+		guards = [...guards, guard];
 		return () => {
-			guards = guards.filter((g) => g !== isDirty);
+			guards = guards.filter((g) => g !== guard);
 		};
 	});
 	beforeNavigate((navigation) => {

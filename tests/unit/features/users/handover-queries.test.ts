@@ -3,6 +3,7 @@
  * polled, and that sending a stuck one again writes the answer into the member's detail.
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { InfiniteListOptions } from '#lib/hooks/use-infinite-list.svelte.ts';
 import { QueryClient } from '@tanstack/svelte-query';
 
 type Opts = Record<string, (...a: never[]) => unknown> & {
@@ -12,7 +13,7 @@ type Opts = Record<string, (...a: never[]) => unknown> & {
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown as QueryClient,
 	queries: [] as Array<() => Record<string, unknown>>,
-	lists: [] as Array<Record<string, (...a: never[]) => unknown>>
+	lists: [] as InfiniteListOptions<unknown>[]
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 	(await import('../../helpers/real-mutations.svelte.ts')).withRealMutations(
@@ -28,7 +29,7 @@ vi.mock('@tanstack/svelte-query', async (importOriginal) =>
 );
 vi.mock('#lib/hooks/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	createInfiniteList: (o: Record<string, (...a: never[]) => unknown>) => {
+	createInfiniteList: (o: InfiniteListOptions<unknown>) => {
 		h.lists.push(o);
 		return {};
 	}
@@ -84,7 +85,8 @@ describe('leaverReportsQuery', () => {
 		expect(o.enabled).toBe(false);
 		expect(o.queryKey).toEqual(usersKeys.leaverReports());
 		await o.queryFn({ signal } as never);
-		expect(gw.listAllUsers).toHaveBeenCalledWith('active', signal, { manager: 'left' });
+		// no load transport: the page's own read
+		expect(gw.listAllUsers).toHaveBeenCalledWith('active', signal, { manager: 'left' }, undefined);
 		expect(o.select({ items: ['row'] } as never)).toEqual(['row']);
 		leaverReportsQuery();
 		expect(last().enabled).toBe(true);
@@ -147,9 +149,9 @@ describe('reportingHistoryList', () => {
 		let id = 'm1';
 		reportingHistoryList(() => id);
 		const o = h.lists[0]!;
-		expect(o.queryKey!()).toEqual(usersKeys.reportingHistory('m1'));
+		expect(o.read().queryKey).toEqual(usersKeys.reportingHistory('m1'));
 		expect(o.enabled!()).toBe(true);
-		await o.queryFn!({ cursor: 'c2', signal } as never);
+		await o.read().queryFn({ cursor: 'c2', signal } as never);
 		expect(gw.listReportingHistory).toHaveBeenCalledWith('m1', { cursor: 'c2' }, signal);
 		id = '';
 		expect(o.enabled!()).toBe(false);
@@ -157,21 +159,46 @@ describe('reportingHistoryList', () => {
 });
 
 describe('userDetailQuery', () => {
-	const poll = (o: Opts, status: string | undefined, count: number) =>
-		o.refetchInterval!({
-			state: { data: status ? { handover: { status } } : undefined, dataUpdateCount: count }
-		} as never);
+	/** One poll read of the member: the queryFn runs and its answer lands in the cache, as a fetch does. */
+	const read = async (o: Opts, status: string) => {
+		const member = fakeMember({
+			handover: fakeUserHandover({ status: status as never, work: [] })
+		});
+		// a fetch always has its entry: seed it with what the read will find, so the read is not a change
+		if (!h.qc.getQueryData(usersKeys.detail('m1')))
+			h.qc.setQueryData(usersKeys.detail('m1'), member);
+		gw.getUser.mockResolvedValueOnce(member);
+		h.qc.setQueryData(usersKeys.detail('m1'), await o.queryFn({ signal } as never));
+	};
+	const poll = (o: Opts) =>
+		o.refetchInterval!(h.qc.getQueryCache().find({ queryKey: usersKeys.detail('m1') }) as never);
 
-	it('asks again, less often each time, only while the hand-over runs', () => {
+	it('asks again, less often each time, only while the hand-over runs', async () => {
 		userDetailQuery(() => 'm1');
 		const o = last();
 		expect(o.queryKey).toEqual(usersKeys.detail('m1'));
-		expect(poll(o, 'running', 1)).toBe(2000);
-		expect(poll(o, 'running', 3)).toBe(4500);
-		expect(poll(o, 'running', 20)).toBe(false);
-		expect(poll(o, 'needs_attention', 1)).toBe(false);
-		expect(poll(o, 'done', 1)).toBe(false);
-		expect(poll(o, undefined, 0)).toBe(false);
+		await read(o, 'running');
+		expect(poll(o)).toBe(2000);
+		await read(o, 'running');
+		await read(o, 'running');
+		expect(poll(o)).toBe(4500);
+		await read(o, 'needs_attention');
+		expect(poll(o)).toBe(false);
+		await read(o, 'done');
+		expect(poll(o)).toBe(false);
+	});
+
+	it('sending a stuck hand-over again gives the poll its full budget back', async () => {
+		userDetailQuery(() => 'm1');
+		const o = last();
+		for (let i = 0; i < 20; i++) await read(o, 'running');
+		expect(poll(o)).toBe(false);
+		// the answer of the retry is written into the detail: not a read, and the hand-over runs again
+		h.qc.setQueryData(
+			usersKeys.detail('m1'),
+			fakeMember({ handover: fakeUserHandover({ status: 'running', work: [] }) })
+		);
+		expect(poll(o)).toBe(2000);
 	});
 
 	it('is off without a member', () => {
@@ -213,6 +240,7 @@ describe('memberDetailWhileOpen', () => {
 			() => row
 		);
 		expect(last()).toMatchObject({ enabled: true, staleTime: 0 });
+		expect(last().refetchInterval).toBeUndefined(); // the open sheet reads fresh, it does not poll
 		expect(last().queryKey).toEqual(usersKeys.detail('m1'));
 		expect(w.member).toBe(row);
 		open = false;

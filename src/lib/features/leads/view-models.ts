@@ -2,11 +2,13 @@
  * Pure view-model helpers for the leads screens: DTO in, render-ready shape out. No fetch, no DOM, no stores.
  * Names arrive as a lookup (`nameOf`), never fetched here.
  */
+import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
 import { stateText } from '#lib/utils/gst-states.ts';
+import { phoneLabel } from '#lib/utils/indian-formats.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -27,6 +29,8 @@ import {
 	type ReminderDto,
 	type ReminderKind
 } from './schemas';
+
+type LeadSourceValue = CrmLeadDto['source'];
 
 // ── Stage ───────────────────────────────────────────────────────────
 
@@ -137,12 +141,6 @@ export const STATE_NOT_SET = 'State not set';
 export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
 	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
 
-/** An Indian mobile in groups ("+91 98765 43210"); any other number as given. */
-export function phoneLabel(e164: string): string {
-	const m = /^\+91(\d{5})(\d{5})$/.exec(e164);
-	return m ? `+91 ${m[1]} ${m[2]}` : e164;
-}
-
 export interface LeadRowVm {
 	id: string;
 	title: string;
@@ -211,7 +209,23 @@ export interface LeadFilterValues {
 	city?: string;
 	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
 	handover?: string;
+	/** a customer gap ("Complete your data"); anything Go does not take is read as absent */
+	missing?: string;
 }
+
+/** Where a lead came from, as the filter offers it. */
+export const LEAD_SOURCE_LABEL: Readonly<Record<LeadSourceValue, string>> = {
+	purchased: 'Bought from the marketplace',
+	manual: 'Added by us',
+	imported: 'Imported from a workbook'
+};
+
+/** `v` when it is a key of `table` (a value the filter offers), else absent: a hand-edited link is never sent on. */
+const keyOf = <T extends object>(
+	table: T,
+	v: string | undefined
+): (keyof T & string) | undefined =>
+	v !== undefined && Object.hasOwn(table, v) ? (v as keyof T & string) : undefined;
 
 const clean = (v: string | undefined): string | undefined => v?.trim() || undefined;
 
@@ -260,15 +274,15 @@ export function leadListParams(
 ): ListLeadsParams {
 	const stage = leadStageSchema.safeParse(f.stage);
 	const temperature = leadTemperatureSchema.safeParse(f.temperature);
-	const source = f.source === 'purchased' || f.source === 'manual' ? f.source : undefined;
 	const params: ListLeadsParams = {
 		stage: stage.success ? stage.data : undefined,
 		temperature: temperature.success ? temperature.data : undefined,
 		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
-		source,
+		source: keyOf(LEAD_SOURCE_LABEL, f.source),
 		city: clean(f.city),
 		name: clean(name),
-		handover: bookIdOf(view, f.handover)
+		handover: bookIdOf(view, f.handover),
+		missing: keyOf(CUSTOMER_WORDS, f.missing)
 	};
 	if (view === 'mine') params.assignee = myMembershipId;
 	if (view === 'handover') params.assignee_status = 'left';

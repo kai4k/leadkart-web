@@ -1,17 +1,16 @@
 <script lang="ts">
 	import { Button, Command } from '#lib/components/ui/index.ts';
-	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
-	import { confirmLeave } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import { Building2, User, Icon } from '#lib/icons/index.ts';
 	import { omniSearchQuery } from '#lib/features/search/queries.ts';
 	import { createEnterScope, EnterScopeDialog, PERSON_PANE } from '#lib/features/operator/index.ts';
-	import { paneEntryState } from '#lib/hooks/index.ts';
+	import { gotoPaneEntry } from '#lib/hooks/index.ts';
 	import { searchReady } from '#lib/utils/search-text.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { visibleNav } from '#lib/config/nav.ts';
 	import { NAV_ICONS } from '#lib/config/nav-icons.ts';
 	import type { SearchPersonHit, SearchTenantHit } from '#lib/features/search/schemas.ts';
+	import { pageEntries, type PageEntry } from '#lib/features/search/view-models.ts';
 
 	/**
 	 * CommandPalette — Cmd/Ctrl+K palette (Linear / Vercel canon) for every
@@ -39,11 +38,14 @@
 	// '' keeps the omni-search query disabled (it needs 2+ characters).
 	const query = omniSearchQuery(() => (canSearchDirectory ? q : ''));
 
+	// an entry whose label another shares also says its app (`pageEntries`); a search matches either
 	const pages = $derived(
-		visibleNav(session.capabilities, session.inTenantContext)
-			.flatMap((s) => s.items)
-			.filter((i) => i.label.toLowerCase().includes(q.trim().toLowerCase()))
+		pageEntries(
+			visibleNav(session.capabilities, session.inTenantContext).flatMap((s) => s.items)
+		).filter((i) => matches(i, q.trim().toLowerCase()))
 	);
+	const matches = (i: PageEntry, text: string) =>
+		i.label.toLowerCase().includes(text) || (i.app?.toLowerCase().includes(text) ?? false);
 
 	const persons = $derived<SearchPersonHit[]>(query.data?.persons ?? []);
 	const tenants = $derived<SearchTenantHit[]>(query.data?.tenants ?? []);
@@ -62,15 +64,12 @@
 		if (enter.start(tenant)) onOpenChange(false);
 	}
 
-	// A person opens in the People app as HISTORY STATE, never as an id in the URL (rule 10). `goto` is invisible to the
-	// leave guard, so unsaved input is asked about first; declining leaves the palette and the page as they are.
+	// A person opens in the People app as HISTORY STATE, never as an id in the URL (rule 10); unsaved input is asked
+	// about first, and declining leaves the palette and the page as they are (`gotoPaneEntry`).
 	async function openPerson(person: SearchPersonHit) {
-		if (!confirmLeave()) return;
-		onOpenChange(false);
-		// not-a-guard: the person came from a directory search the platform operator is already allowed to run
-		await goto(resolve('/(app)/operator/persons'), {
-			state: paneEntryState(PERSON_PANE, person.id)
-		});
+		await gotoPaneEntry(resolve('/(app)/operator/persons'), PERSON_PANE, person.id, () =>
+			onOpenChange(false)
+		);
 	}
 </script>
 
@@ -88,7 +87,7 @@
 		autocomplete="off"
 		aria-label="Search"
 	/>
-	<Command.List class="max-h-[clamp(200px,60vh,80vh)]">
+	<Command.List class="max-h-[clamp(12.5rem,60vh,80vh)]">
 		{#if pages.length > 0}
 			<Command.Group heading="Pages">
 				{#each pages as item (item.href)}
@@ -96,6 +95,9 @@
 					<Command.LinkItem href={item.href} onSelect={() => onOpenChange(false)}>
 						<Icon icon={PageIcon} size="sm" class="text-muted-foreground" />
 						<span class="truncate font-medium">{item.label}</span>
+						{#if item.app}
+							<span class="caption text-muted-foreground ms-auto shrink-0">{item.app}</span>
+						{/if}
 					</Command.LinkItem>
 				{/each}
 			</Command.Group>

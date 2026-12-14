@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ChangePasswordRequest } from '#lib/api/generated/contract/auth.ts';
+import { INDIAN_MOBILE } from '#lib/utils/indian-formats.ts';
 
 /**
  * Field rules several request (form) schemas share: what a user's input must meet before it is sent.
@@ -43,6 +44,12 @@ export function humanTextField(rule: {
 /** A required, trimmed text of at most `maxBytes` bytes. */
 export const requiredText = (maxBytes: number, requiredMessage?: string) =>
 	humanTextField({ maxBytes, requiredMessage });
+
+/** An Indian mobile as Go stores it (+91 and 10 digits starting 6 to 9); the field's `format="phone"` tidies what is typed. */
+export const mobileField = z.string().regex(INDIAN_MOBILE, 'form.errors.mobileInvalid');
+
+/** A mobile that may be left blank (a member's): blank is none. */
+export const optionalMobileField = z.union([z.literal(''), mobileField]);
 
 /** "Why are you doing this": required after trimming, capped at 500 bytes. Suspend, delete, deactivate, write-off. */
 export const reasonField = requiredText(500, 'form.errors.reasonRequired');

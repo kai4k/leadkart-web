@@ -6,6 +6,8 @@
  * "due soon" is amber.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
+import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
@@ -20,6 +22,7 @@ import type {
 	DepositSlipDto,
 	ListChequesParams,
 	ListReceivablesParams,
+	OpeningReceivable,
 	OrderOfCustomer,
 	PaymentView,
 	ReceivableDto,
@@ -31,20 +34,6 @@ import type {
 const CUSTOMER_SEARCH_MIN = 3;
 
 // ── The lists ───────────────────────────────────────────────────────
-
-export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
-	{ view: 'due', label: 'Due' },
-	{ view: 'customers', label: 'Customers' },
-	{ view: 'to-deposit', label: 'To deposit' },
-	{ view: 'post-dated', label: 'Post-dated' },
-	{ view: 'stale', label: 'Stale' },
-	{ view: 'in-clearing', label: 'In clearing' },
-	{ view: 'bounced', label: 'Bounced' },
-	{ view: 'settled', label: 'Settled' },
-	{ view: 'cleared', label: 'Cleared' },
-	{ view: 'returned', label: 'Handed back' },
-	{ view: 'slips', label: 'Deposit slips' }
-];
 
 /** The path name of a cheque list is Go's `view` with hyphens. */
 const chequeListView = (view: PaymentView): ChequeListView | undefined =>
@@ -63,8 +52,10 @@ const customerSearch = (raw: string): string | undefined =>
 
 const AGEING_BUCKETS = ['not_due', '1-30', '31-60', '61-90', '90+'] as const;
 
+const OPENING_GAPS = Object.keys(OPENING_WORDS) as Array<keyof typeof OPENING_WORDS>;
+
 export const receivableListParams = (
-	filters: { status?: string; bucket?: string },
+	filters: { status?: string; bucket?: string; missing?: string },
 	customerLeadId: string | undefined,
 	search: string
 ): ListReceivablesParams => ({
@@ -72,6 +63,7 @@ export const receivableListParams = (
 		(s) => s === filters.status
 	),
 	bucket: AGEING_BUCKETS.find((b) => b === filters.bucket),
+	missing: OPENING_GAPS.find((g) => g === filters.missing),
 	customer_lead_id: customerLeadId,
 	customer: customerSearch(search)
 });
@@ -106,13 +98,65 @@ const DUE_STATUSES: Record<ReceivableStatus, StatusVm> = {
 };
 export const dueStatusView = (status: ReceivableStatus): StatusVm => DUE_STATUSES[status];
 
+/**
+ * An opening receivable's pill: a bill's due status; an on-account receipt (lane OA, BFF 5aa) is "On account", quiet: a
+ * credit is never due and never paid.
+ */
+export const openingStatusView = (status: OpeningReceivable['status']): StatusVm =>
+	status === 'on_account' ? { label: 'On account', variant: 'neutral' } : dueStatusView(status);
+
 /** "12 days late", "due in 3 days", "due today": the line under a due pill. */
-export function dueDistance(r: Pick<ReceivableDto, 'status' | 'days_past_due' | 'due_on'>): string {
+export function dueDistance(
+	r: Pick<ReceivableDto, 'days_past_due' | 'due_on'> & {
+		status: ReceivableDto['status'] | 'on_account';
+	}
+): string {
 	if (r.status === 'overdue') {
 		return r.days_past_due === 1 ? '1 day late' : `${r.days_past_due} days late`;
 	}
 	if (r.status === 'due_today') return 'due today';
 	return `due ${formatDate(r.due_on)}`;
+}
+
+const OPENING_KIND: Readonly<Record<OpeningReceivable['kind'], string>> = {
+	bill: 'Open bill from the old books',
+	difference: 'Ledger difference from the old books',
+	// a receipt the old books never set against a bill (lane OA): a credit on the account
+	on_account: 'On-account receipt'
+};
+
+/**
+ * The facts of an opening receivable (owed before LeadKart). A field the import left out (the bill amount, the
+ * customer's mobile) stays in the list with no value, drawn as missing; a negative opening is a credit the customer
+ * holds, so nothing is owed. An on-account receipt has no bill amount and no terms: they are not shown.
+ */
+export function openingFacts(r: OpeningReceivable): DescriptionItem[] {
+	const money = (paise: number) => (paise ? formatMoney(paise) : null);
+	const bill = r.kind !== 'on_account';
+	return [
+		{ label: 'What it is', value: OPENING_KIND[r.kind] },
+		{
+			label: 'Owed',
+			value: r.outstanding_paise > 0 ? formatMoney(r.outstanding_paise) : 'Nothing'
+		},
+		{
+			label: 'Opening',
+			value:
+				r.open_paise < 0 ? `Credit of ${formatMoney(-r.open_paise)}` : formatMoney(r.open_paise)
+		},
+		...(bill
+			? [
+					{
+						label: 'Bill amount',
+						value: r.bill_amount_paise === null ? null : formatMoney(r.bill_amount_paise)
+					}
+				]
+			: []),
+		{ label: 'Received', value: money(r.received_paise) },
+		{ label: 'Credits applied', value: money(r.credit_applied_paise) },
+		...(bill ? [{ label: 'Terms', value: `${r.terms_days} days` }] : []),
+		{ label: 'Mobile', value: r.customer_phone_e164 ?? null }
+	];
 }
 
 /** One row of any list of the app (an invoice, a cheque, a deposit slip): the same six things. */
@@ -126,7 +170,8 @@ export interface PaymentRowVm {
 }
 
 export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
-	id: r.invoice_id,
+	// Go keys a row by its document: the invoice, or an opening receivable (5q, Task 9)
+	id: r.document_id,
 	title: r.customer_name || 'Customer',
 	sub: r.invoice_number,
 	meta: dueDistance(r),
@@ -185,7 +230,7 @@ export function whatsappReminderLink(
 		| 'status'
 	>
 ): string | null {
-	const digits = r.customer_phone_e164.replace(/\D/g, '');
+	const digits = (r.customer_phone_e164 ?? '').replace(/\D/g, '');
 	if (!digits) return null;
 	const when = r.status === 'overdue' ? 'was due on' : 'is due on';
 	const text =
@@ -319,14 +364,21 @@ export function allocationTargets(
 	{ first, promised = {} }: { first?: string; promised?: Record<string, number> } = {}
 ): AllocationTarget[] {
 	const targets: AllocationTarget[] = [
+		// a cheque pays orders only (`ChequeAllocationDto.order_id`): an opening receivable names none and is not offered
 		...dues
-			.map((d) => ({
-				order_id: d.order_id,
-				label: `Invoice ${d.invoice_number}`,
-				// what other cheques already promise is not asked of this one again
-				owed_paise: Math.max(d.outstanding_paise - d.in_cheques_paise, 0),
-				kind: 'invoice' as const
-			}))
+			.flatMap(({ order_id, ...d }) =>
+				order_id
+					? [
+							{
+								order_id,
+								label: `Invoice ${d.invoice_number}`,
+								// what other cheques already promise is not asked of this one again
+								owed_paise: Math.max(d.outstanding_paise - d.in_cheques_paise, 0),
+								kind: 'invoice' as const
+							}
+						]
+					: []
+			)
 			.filter((t) => t.owed_paise > 0),
 		...tokenOrders
 			.map((o) => ({
@@ -366,7 +418,7 @@ export function editTargets(
 		dues.map((d) => ({
 			...d,
 			in_cheques_paise: counted
-				? Math.max(d.in_cheques_paise - (own.get(d.order_id) ?? 0), 0)
+				? Math.max(d.in_cheques_paise - ((d.order_id && own.get(d.order_id)) || 0), 0)
 				: d.in_cheques_paise
 		})),
 		tokenOrders,

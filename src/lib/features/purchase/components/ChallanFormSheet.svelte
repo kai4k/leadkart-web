@@ -7,11 +7,13 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		TextareaField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+	import MissingFieldNote, { saidByNote } from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { onField } from '#lib/api/on-field.ts';
+	import { session } from '#lib/features/auth/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { sendChallanMutation } from '../queries';
 	import { challanFormSchema, type ChallanLineForm } from '../schemas';
@@ -57,6 +59,7 @@
 			throw onField(e, { date_in_future: 'challan_date' });
 		}
 	}}
+	says={saidByNote}
 	formId="job-work-challan-form"
 	validateOn="blur"
 	errorLines={{
@@ -65,6 +68,12 @@
 	}}
 >
 	{#snippet fields(form)}
+		<!-- a worker without a state is refused (422 missing_field): the note names it and leads to the supplier -->
+		<MissingFieldNote
+			error={send.error}
+			caps={session.capabilities}
+			inTenantContext={session.inTenantContext}
+		/>
 		<SupplierSelect
 			label="Job worker"
 			value={form.values.job_worker_id}

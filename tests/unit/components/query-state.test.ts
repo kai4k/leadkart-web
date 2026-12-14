@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
-import QueryState from '#lib/components/feedback/QueryState.svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
+import QueryState, { showsData } from '#lib/components/feedback/QueryState.svelte';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import {
 	ApiError,
@@ -19,6 +19,7 @@ interface FakeQuery {
 	isError: boolean;
 	error: unknown;
 	data: Lead | undefined;
+	isFetching?: boolean;
 	refetch?: () => unknown;
 }
 
@@ -116,6 +117,30 @@ describe('QueryState', () => {
 		expect(refetch).toHaveBeenCalledTimes(1);
 	});
 
+	it('Try again shows its progress while the retry runs: busy, inert and still focusable, the alert stays', () => {
+		const refetch = vi.fn();
+		const props = render(
+			q({ isError: true, error: new NetworkError(new TypeError('x')), refetch: vi.fn() })
+		);
+		props.query = q({
+			isError: true,
+			error: new NetworkError(new TypeError('x')),
+			refetch,
+			isFetching: true
+		});
+		flushSync();
+		const retry = [...target.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('Try again')
+		);
+		expect(retry?.getAttribute('aria-busy')).toBe('true');
+		expect(retry?.getAttribute('aria-disabled')).toBe('true');
+		// it keeps the focus the press gave it (a disabled button would drop it to <body>)
+		expect(retry?.disabled).toBe(false);
+		retry?.click();
+		expect(refetch).not.toHaveBeenCalled();
+		expect(target.querySelector('[role="alert"]')).not.toBeNull();
+	});
+
 	it('a 429 that survived the retry says to wait, with the seconds, never "Something went wrong"', () => {
 		render(q({ isError: true, error: new RateLimitError(7), refetch: vi.fn() }));
 		expect(text()).toContain('Too many requests. Try again in 7 seconds.');
@@ -211,5 +236,88 @@ describe('QueryState', () => {
 		flushSync();
 		expect(target.querySelector('[data-testid="content"]')?.textContent).toBe('Hello Zed');
 		expect(target.querySelector('[role="status"]')).toBeNull();
+	});
+
+	it('showsData is the one rule for whether the data is on screen (the gate a caller holds on reads it too)', () => {
+		const lead = { name: 'Asha' };
+		expect(showsData(q({ isPending: true }))).toBe(false);
+		expect(showsData(q({ data: lead }))).toBe(true);
+		expect(showsData(q({ isError: true, error: new NetworkError(new TypeError('x')) }))).toBe(
+			false
+		);
+		// a refetch that may pass keeps the data; a 403 / 404 over it does not
+		expect(
+			showsData(q({ isError: true, error: new NetworkError(new TypeError('x')), data: lead }))
+		).toBe(true);
+		expect(showsData(q({ isError: true, error: new AuthError(403), data: lead }))).toBe(false);
+		expect(showsData(q({ isError: true, error: new NotFoundError('/x'), data: lead }))).toBe(false);
+	});
+
+	describe('focus after a Try again that worked (the button it was on is gone)', () => {
+		const retryButton = () =>
+			[...target.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!;
+		const failed = (over: Partial<FakeQuery> = {}) =>
+			q({ isError: true, error: new NetworkError(new TypeError('x')), refetch: vi.fn(), ...over });
+
+		it('moves to the content that replaced the alert, never to <body>', async () => {
+			const props = render(failed());
+			retryButton().focus();
+			retryButton().click();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			const content = target.querySelector<HTMLElement>('[data-testid="content"]')!;
+			expect(document.activeElement).toBe(content);
+			expect(content.getAttribute('tabindex')).toBe('-1');
+		});
+
+		it('moves to the content when the "Couldn\'t refresh" notice goes', async () => {
+			const props = render(failed({ data: { name: 'Asha' } }));
+			retryButton().focus();
+			retryButton().click();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(target.querySelector('[data-testid="content"]'));
+		});
+
+		it('leaves focus alone when the person has moved on, and when the retry failed again', async () => {
+			const outside = document.body.appendChild(document.createElement('button'));
+			const props = render(failed());
+			retryButton().click();
+			outside.focus();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(outside);
+			outside.remove();
+
+			unmount(component!);
+			target.remove();
+			const again = render(failed());
+			retryButton().focus();
+			retryButton().click();
+			again.query = failed({ isFetching: false });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(retryButton());
+		});
+
+		it('a retry that failed is over: a later background success does not take the focus', async () => {
+			const props = render(failed());
+			retryButton().focus();
+			retryButton().click();
+			props.query = failed({ isFetching: true });
+			flushSync();
+			props.query = failed({ isFetching: false });
+			flushSync();
+			await tick();
+			// the person leaves the page's controls; a background refetch then answers on its own
+			(document.activeElement as HTMLElement | null)?.blur();
+			props.query = q({ data: { name: 'Asha' }, refetch: vi.fn() });
+			flushSync();
+			await tick();
+			expect(document.activeElement).toBe(document.body);
+		});
 	});
 });

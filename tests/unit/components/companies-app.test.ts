@@ -10,7 +10,14 @@ const h = vi.hoisted(() => ({
 	held: [] as string[],
 	started: [] as unknown[],
 	asked: [] as Array<{ status?: string; q?: string }>,
-	counts: undefined as { active: number; suspended: number; pending: number } | undefined
+	counts: undefined as { active: number; suspended: number; pending: number } | undefined,
+	/** what the leave guard answers (unsaved input in the open company: "stay" declines a pick) */
+	leave: true
+}));
+
+vi.mock('#lib/hooks/use-leave-guard.svelte.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	confirmLeave: () => h.leave
 }));
 
 vi.mock('#lib/features/operator/tenants/queries.ts', () => ({
@@ -65,9 +72,6 @@ vi.mock('#lib/features/operator/tenants/components/CreateTenantDrawer.svelte', a
 }));
 vi.mock('#lib/features/operator/impersonation/app.ts', async () => ({
 	ImpersonateModal: (await import('../stubs/Empty.svelte')).default
-}));
-vi.mock('#lib/features/operator/impersonation/stores/impersonation.svelte.ts', () => ({
-	impersonation: { active: null, status: 'idle' }
 }));
 const nav = vi.hoisted(() => ({
 	page: undefined as unknown as TestPage,
@@ -135,6 +139,7 @@ beforeEach(() => {
 	h.started = [];
 	h.asked = [];
 	h.counts = undefined;
+	h.leave = true;
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -214,6 +219,21 @@ describe('CompaniesApp', () => {
 		search.value = 'ganga';
 		flushSync();
 		expect(names()).toEqual(['Ganga Remedies']);
+		expect(document.querySelector('[data-testid="company-detail"]')?.textContent).toContain(
+			'Sunrise Pharma'
+		);
+	});
+
+	it('a pick the leave guard declines keeps the open company, even one the list has left out (final review M-11)', () => {
+		open();
+		row('Sunrise Pharma').click();
+		flushSync();
+		h.items = [company('ganga', 'Ganga Remedies', 'suspended')];
+		search.value = 'ganga';
+		flushSync();
+		h.leave = false;
+		row('Ganga Remedies').click();
+		flushSync();
 		expect(document.querySelector('[data-testid="company-detail"]')?.textContent).toContain(
 			'Sunrise Pharma'
 		);

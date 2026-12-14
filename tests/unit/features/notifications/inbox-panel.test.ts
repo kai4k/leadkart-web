@@ -96,7 +96,10 @@ describe('the inbox panel', () => {
 		expect(link.getAttribute('href')).toBe(`/leads/${LEAD}`);
 		link.addEventListener('click', (e) => e.preventDefault());
 		link.click();
-		expect(h.onOpen).toHaveBeenCalledWith(expect.objectContaining({ title: expect.any(String) }));
+		expect(h.onOpen).toHaveBeenCalledWith(
+			expect.objectContaining({ title: expect.any(String) }),
+			expect.any(MouseEvent)
+		);
 		const buttons = [...target.querySelectorAll<HTMLButtonElement>('li > div > button')];
 		expect(buttons.length).toBeGreaterThan(0);
 

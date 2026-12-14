@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { BatchDto } from './BatchDto';
 
 export const FefoBatchesResponse = /*#__PURE__*/ z
-	.object({ items: z.array(BatchDto) })
+	.object({ items: /*#__PURE__*/ z.array(BatchDto) })
 	.passthrough();

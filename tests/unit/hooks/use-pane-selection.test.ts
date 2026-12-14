@@ -18,6 +18,7 @@ vi.mock('$app/state', async () => {
 	return { page: nav.page };
 });
 vi.mock('$app/navigation', () => ({
+	beforeNavigate: vi.fn(),
 	goto: (to: string, opts?: { state?: App.PageState; replace?: boolean }) =>
 		nav.history.goto(to, opts)
 }));
@@ -28,6 +29,7 @@ import {
 	paneEntryState
 } from '#lib/hooks/use-pane-selection.svelte.ts';
 import { inRoot } from './root.svelte.ts';
+import { guardInRoot } from '../helpers/guard-root.svelte.ts';
 
 const A = '00000000-0000-4000-8000-00000000000a';
 const B = '00000000-0000-4000-8000-00000000000b';
@@ -236,6 +238,109 @@ describe('createPaneSelection (path app)', () => {
 		pane.linkClick(A)(plain);
 		expect(plain.defaultPrevented).toBe(true);
 		expect(nav.history.calls).toHaveLength(1);
+	});
+});
+
+/**
+ * Every move is a `goto` or a shallow Back, which `beforeNavigate` never questions: with unsaved input in the open
+ * record (a form, an activation whose temporary passwords are still on screen) the pane asks first, and a "stay"
+ * leaves everything where it is.
+ */
+describe('createPaneSelection asks before it leaves unsaved input', () => {
+	let dirty = true;
+	let disposeGuard = () => {};
+	beforeEach(() => {
+		dirty = true;
+		disposeGuard = guardInRoot(() => dirty, 'Leave the passwords?');
+	});
+	afterEach(() => {
+		disposeGuard();
+		vi.restoreAllMocks();
+	});
+
+	const plain = () => new MouseEvent('click', { button: 0, cancelable: true });
+
+	it('declined: open, drill, close and a row link click all stay on the open record', () => {
+		const pane = stateApp();
+		dirty = false;
+		pane.open(A);
+		flushSync();
+		dirty = true;
+		const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+		const calls = nav.history.calls.length;
+		pane.open(B);
+		pane.drill(B);
+		pane.close();
+		pane.detailOpen = false;
+		const click = plain();
+		pane.linkClick(B)(click);
+		flushSync();
+		expect(ask).toHaveBeenCalledTimes(5);
+		expect(ask).toHaveBeenCalledWith('Leave the passwords?');
+		expect(click.defaultPrevented).toBe(true); // the browser does not follow the link either
+		expect(pane.id).toBe(A);
+		expect(nav.history.calls).toHaveLength(calls);
+		expect(nav.history.index).toBe(1);
+	});
+
+	it('agreed: the move goes as before', () => {
+		const pane = stateApp();
+		const ask = vi.spyOn(window, 'confirm').mockReturnValue(true);
+		pane.open(A);
+		pane.open(B);
+		flushSync();
+		expect(pane.id).toBe(B);
+		pane.close();
+		flushSync();
+		expect(pane.id).toBeNull();
+		expect(ask).toHaveBeenCalledTimes(3);
+	});
+
+	it('nothing unsaved, or the record already open: nothing is asked', () => {
+		const pane = stateApp();
+		const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+		dirty = false;
+		pane.open(A);
+		flushSync();
+		dirty = true;
+		pane.open(A);
+		pane.drill(A);
+		expect(ask).not.toHaveBeenCalled();
+		expect(pane.id).toBe(A);
+	});
+
+	it('the app opening what its own save just made does not ask (`ask: false`)', () => {
+		const pane = stateApp();
+		const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+		pane.open(A, { ask: false });
+		flushSync();
+		expect(pane.id).toBe(A);
+		expect(ask).not.toHaveBeenCalled();
+	});
+
+	it("a path app's close that goes Back is a real navigation: the leave guard asks there, the pane does not ask twice", () => {
+		const root = inRoot(() =>
+			createPaneSelection('lead', {
+				id: () => /\/leads\/mine\/([^/?]+)/.exec(nav.page.url.pathname)?.[1],
+				path: (id) => (id ? `/leads/mine/${id}` : '/leads/mine')
+			})
+		);
+		dispose = root.dispose;
+		const pane = root.value;
+		nav.page.url = new URL('http://localhost/leads/mine');
+		nav.history = createFakeHistory(nav.page);
+		dirty = false;
+		pane.open(A);
+		flushSync();
+		dirty = true;
+		const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+		pane.open(B); // a goto: asked here
+		expect(ask).toHaveBeenCalledOnce();
+		expect(nav.page.url.pathname).toBe(`/leads/mine/${A}`);
+		pane.close(); // history.go(-1): beforeNavigate (type popstate) asks
+		flushSync();
+		expect(ask).toHaveBeenCalledOnce();
+		expect(vi.mocked(window.history.go)).toHaveBeenCalledWith(-1);
 	});
 });
 

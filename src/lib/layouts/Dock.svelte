@@ -30,7 +30,7 @@
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
 	import ScrollCue from './ScrollCue.svelte';
-	import ShortcutSheet from './ShortcutSheet.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 
 	type Counts = Partial<Record<AppKey, { n: number; urgent: boolean }>>;
 
@@ -62,6 +62,8 @@
 	// the current app is in view when the dock opens, when it changes and when the bar narrows past its apps
 	const scroll = createOverflowScroll({ current: () => current, sidewaysWheel: true });
 	let sheetOpen = $state(false);
+	// the shortcut sheet is fetched on idle or its first open: it stays out of every page's first load
+	const loadShortcutSheet = () => import('./ShortcutSheet.svelte');
 	let pinned = $state(false);
 	let lastFocused = $state<number | null>(null);
 	let chordAt = 0;
@@ -168,7 +170,10 @@
 				{#each apps as app, i (app.key)}
 					{@const count = countOf(app)}
 					{#if i === settingsAt && i > 0}
-						<span aria-hidden="true" class="bg-border mx-2 my-1 flex-[0_0_1px] self-stretch"></span>
+						<span
+							aria-hidden="true"
+							class="bg-border mx-2 my-1 flex-[0_0_var(--border-thin)] self-stretch"
+						></span>
 					{/if}
 					<a
 						href={href(app)}
@@ -214,4 +219,10 @@
 	</nav>
 </div>
 
-<ShortcutSheet bind:open={sheetOpen} {apps} />
+<LazyComponent
+	load={loadShortcutSheet}
+	when={sheetOpen}
+	preload
+	props={{ open: sheetOpen, onOpenChange: (o: boolean) => (sheetOpen = o), apps }}
+	onerror={() => (sheetOpen = false)}
+/>

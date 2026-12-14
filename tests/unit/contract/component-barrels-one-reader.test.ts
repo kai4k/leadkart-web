@@ -5,7 +5,7 @@ import { createModuleGraph, type ModuleGraph } from '../../support/module-graph.
 /**
  * A components barrel (`src/lib/components/<group>/index.ts`) is read by the shell and by nearly every app, and a
  * Svelte component module is never tree-shaken (it registers its events when it loads), so every component a barrel
- * carries loads wherever the barrel is read: in the chunks every app shares (`.size-limit.mjs`, `shared`). A piece that
+ * carries loads wherever the barrel is read: in the chunks every app shares (`scripts/size/areas.mjs`, `shared`). A piece that
  * one app renders, or only the catalogue, is imported by its own file (or its own folder's index) and is not in the
  * barrel. `readers` are the globs of the files allowed to import it: a new reader is a reviewed edit, either widening
  * the globs or putting the piece back in the barrel with this list shrinking. Stories never ship and are not readers.
@@ -16,12 +16,124 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'ui:Accordion': { file: 'ui/accordion/accordion.svelte', readers: [DEV] },
 	'ui:AvatarGroup': { file: 'ui/avatar/avatar-group.svelte', readers: [DEV] },
 	'ui:Breadcrumb': { file: 'ui/breadcrumb/breadcrumb.svelte', readers: [DEV] },
-	'form:FileDropZone': { file: 'form/FileDropZone.svelte', readers: [DEV] },
+	'form:FileDropZone': {
+		file: 'form/FileDropZone.svelte',
+		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Upload step
+	},
+	'form:CheckboxGroup': {
+		file: 'form/CheckboxGroup.svelte',
+		// the companies of a person to reset (Team, People) and the cheques of a deposit slip (Payments)
+		readers: ['src/lib/features/account-recovery/**', 'src/lib/features/payments/**', DEV]
+	},
+	// few apps' fields (first-load task, 2026-12-10): in the barrel, every app that reads it for a text field loaded them
+	'form:ActionForm': {
+		file: 'form/ActionForm.svelte',
+		// the server-action forms: sign-in and account, company settings, the forced password change, a new role
+		readers: [
+			'src/lib/features/auth/**',
+			'src/lib/features/tenant/**',
+			'src/routes/(app)/must-change-password/**',
+			'src/routes/(app)/settings/roles/new/**',
+			DEV
+		]
+	},
+	'form:PasswordField': {
+		file: 'form/PasswordField.svelte',
+		// sign-in, password change, a new company's or member's first password
+		readers: [
+			'src/lib/features/auth/**',
+			'src/lib/features/operator/**',
+			'src/lib/features/users/**',
+			'src/routes/(app)/must-change-password/**',
+			DEV
+		]
+	},
+	'form:Switch': {
+		file: 'form/Switch.svelte',
+		readers: [
+			'src/lib/features/company-settings/**',
+			'src/lib/features/tenant/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
+	},
+	'form:LineItemsEditor': {
+		file: 'form/LineItemsEditor.svelte',
+		// the documents with lines: quotations and credit notes, the purchase documents, the targets grid
+		readers: [
+			'src/lib/features/orders/**',
+			'src/lib/features/purchase/**',
+			'src/lib/features/targets/**',
+			DEV
+		]
+	},
+	'form:LineAdder': {
+		file: 'form/LineAdder.svelte',
+		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+	},
+	'form:TypeaheadField': {
+		file: 'form/TypeaheadField.svelte',
+		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+	},
+	'form:PaymentFields': {
+		file: 'form/PaymentFields.svelte',
+		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
-	'data:WidgetGrid': { file: 'data/WidgetGrid.svelte', readers: ['src/lib/features/home/**', DEV] },
+	'data:EditableCell': {
+		file: 'data/EditableCell.svelte',
+		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
+	},
+	'data:WidgetGrid': {
+		file: 'data/WidgetGrid.svelte',
+		// the Home board, and the tiles of "Complete your data" (Home's own page)
+		readers: ['src/lib/features/home/**', 'src/lib/features/completeness/**', DEV]
+	},
+	// what an import left out of a record (workbook importer): the record panes of Stock, Leads, Purchase and the
+	// company settings (Leads, Purchase and the settings fetch it lazily), and an opening bill without its number (Payments, through OpeningBillGaps)
+	'feedback:MissingFieldsTray': {
+		file: 'feedback/MissingFieldsTray.svelte',
+		readers: [
+			'src/lib/features/inventory/**',
+			'src/lib/features/leads/**',
+			'src/lib/features/payments/**',
+			'src/lib/features/purchase/**',
+			'src/routes/(app)/settings/tenant/**',
+			DEV
+		]
+	},
+	// what an action Go refused for a missing field says: quoting and invoicing (Orders), dispatching (Dispatch), buying
+	// (Purchase), taking stock out of a batch without its number (Stock)
+	'feedback:MissingFieldNote': {
+		file: 'feedback/MissingFieldNote.svelte',
+		readers: [
+			'src/lib/features/inventory/**',
+			'src/lib/features/orders/**',
+			'src/lib/features/dispatch/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
+	},
+	'data:ImportAction': {
+		file: 'data/ImportAction.svelte',
+		// the apps with an import page: Team, Stock, Payments, Purchase; and company settings (Import a workbook)
+		readers: [
+			'src/lib/features/users/**',
+			'src/lib/features/inventory/**',
+			'src/lib/features/payments/**',
+			'src/lib/features/purchase/**',
+			'src/routes/(app)/settings/tenant/**',
+			DEV
+		]
+	},
 	'data:MoneyCell': {
 		file: 'data/MoneyCell.svelte',
 		readers: ['src/lib/features/targets/**', DEV] // Reports (the targets grid)
+	},
+	'data:ActiveListSection': {
+		file: 'data/ActiveListSection.svelte',
+		// the company settings' lists of records switched off, never deleted: bank accounts, GST rates
+		readers: ['src/lib/features/company-settings/**', DEV]
 	},
 	'data:RowActionsMenu': {
 		file: 'data/RowActionsMenu.svelte',

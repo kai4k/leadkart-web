@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const ChangeDueDateRequest = /*#__PURE__*/ z
-	.object({ due_on: z.string(), reason: z.string().min(1).max(500) })
+	.object({ due_on: /*#__PURE__*/ z.string(), reason: /*#__PURE__*/ z.string().min(1).max(500) })
 	.passthrough();

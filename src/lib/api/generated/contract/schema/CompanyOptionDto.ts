@@ -8,8 +8,8 @@ import { z } from 'zod';
 
 export const CompanyOptionDto = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		tenant_id: z.string().uuid(),
-		company_name: z.string()
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		tenant_id: /*#__PURE__*/ z.string().uuid(),
+		company_name: /*#__PURE__*/ z.string()
 	})
 	.passthrough();

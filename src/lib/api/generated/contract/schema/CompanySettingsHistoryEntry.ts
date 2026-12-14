@@ -9,12 +9,12 @@ import { CompanyCommercePolicy } from './CompanyCommercePolicy';
 
 export const CompanySettingsHistoryEntry = /*#__PURE__*/ z
 	.object({
-		version: z.number().int(),
+		version: /*#__PURE__*/ z.number().int(),
 		policy: CompanyCommercePolicy,
-		changed_keys: z.array(z.string()),
-		reason: z.string(),
-		actor_membership_id: z.string().uuid().optional(),
-		changed_by_support: z.boolean().optional(),
-		changed_at: z.string().datetime({ offset: true })
+		changed_keys: /*#__PURE__*/ z.array(/*#__PURE__*/ z.string()),
+		reason: /*#__PURE__*/ z.string(),
+		actor_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
+		changed_by_support: /*#__PURE__*/ z.boolean().optional(),
+		changed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

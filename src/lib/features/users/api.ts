@@ -4,7 +4,7 @@
  * it, or 204 when the caller cannot read it (ADR 0074): the gateway returns the member or `null`.
  */
 import { seg } from '#lib/utils/path-segment.ts';
-import { api } from '#lib/api/client.ts';
+import { api, type LoadTransport } from '#lib/api/client.ts';
 import { codeOnField } from '#lib/api/errors.ts';
 import {
 	reactivateUserResponseSchema,
@@ -47,6 +47,7 @@ import type {
 	AssignUserRoleRequest,
 	ReplacePermissionOverridesRequest,
 	AssignManagerRequest,
+	UpdateMemberProfileRequest,
 	UserDto,
 	UserFilters,
 	UserStatusFilter
@@ -68,7 +69,8 @@ async function readUsersPage(
 	p: CursorParams,
 	status: UserStatusFilter,
 	signal?: AbortSignal,
-	filters: UserFilters = {}
+	filters: UserFilters = {},
+	via?: LoadTransport
 ): Promise<{ page: Page<UserDto, UserStatusCounts>; counts?: UserStatusCounts }> {
 	const envelope = await api.get('/v1/users', listUsersResponseSchema, {
 		query: {
@@ -78,9 +80,11 @@ async function readUsersPage(
 			q: filters.q,
 			reports_to: filters.reports_to,
 			manager: filters.manager,
-			role: filters.role
+			role: filters.role,
+			import_id: filters.import_id
 		},
-		signal
+		signal,
+		via
 	});
 	const counts = envelope.status_counts;
 	return {
@@ -96,9 +100,10 @@ export async function listUsersPage(
 	p: CursorParams,
 	signal?: AbortSignal,
 	status: UserStatusFilter = 'active',
-	filters: UserFilters = {}
+	filters: UserFilters = {},
+	via?: LoadTransport
 ): Promise<Page<UserDto, UserStatusCounts>> {
-	const { page, counts } = await readUsersPage(p, status, signal, filters);
+	const { page, counts } = await readUsersPage(p, status, signal, filters, via);
 	return counts ? { ...page, meta: counts } : page;
 }
 
@@ -109,7 +114,8 @@ export async function listUsersPage(
 export async function listAllUsers(
 	status: UserStatusFilter = 'active',
 	signal?: AbortSignal,
-	filters: UserFilters = {}
+	filters: UserFilters = {},
+	via?: LoadTransport
 ): Promise<UsersRead> {
 	let counts: UserStatusCounts | undefined;
 	const all = await fetchAllPages(
@@ -118,7 +124,8 @@ export async function listAllUsers(
 				{ cursor, page_size: MAX_PAGE_SIZE },
 				status,
 				signal,
-				filters
+				filters,
+				via
 			);
 			if (cursor === undefined) counts = read.counts;
 			return read.page;
@@ -134,11 +141,13 @@ export function getUser(membershipId: string, signal?: AbortSignal): Promise<Use
 
 /** 201 with the member (or just its `id`, when the caller cannot read it), or 204 (`null`). */
 export function createUser(req: CreateUserRequest): Promise<CreateUserResponse | null> {
-	// A blank "Reports to" is no manager (and no reason for one): Go would refuse '' as an invalid id.
-	const { manager_id, manager_reason, ...member } = req;
-	const body = manager_id
-		? { ...member, manager_id, ...(manager_reason ? { manager_reason } : {}) }
-		: member;
+	// A blank "Reports to" is no manager (and no reason for one): Go would refuse '' as an invalid id. A blank mobile is none.
+	const { manager_id, manager_reason, mobile, ...member } = req;
+	const body = {
+		...member,
+		...(manager_id ? { manager_id, ...(manager_reason ? { manager_reason } : {}) } : {}),
+		...(mobile ? { mobile } : {})
+	};
 	return api.postResource('/v1/users', body, createUserResponseSchema).catch((err: unknown) => {
 		// Go names no field on a breached or common temporary password: it is the initial password's
 		throw codeOnField(err, 'password_breached', 'password');
@@ -185,9 +194,9 @@ export function retryHandover(membershipId: string): Promise<UserDto | null> {
 }
 
 /**
- * A company admin brings a member who has left back (ADR 0078, ADR 0079): Go answers `201 {temporary_password?,
- * person_existed}` (`Cache-Control: no-store`), not the member. A person with no other sign-in gets a fresh temporary
- * password, shown ONCE; one Active in another company keeps their login (`person_existed`, no password). No command id
+ * A company admin brings a member who has left back (ADR 0078, ADR 0079): Go answers `201 {temporary_password}`
+ * (`Cache-Control: no-store`), not the member: a fresh temporary password for this company's login (a login is
+ * (company, email), ADR 0079 amendment of 2026-12-09), shown ONCE. No command id
  * (Go ignores one on this route). The member is read again by the caller; the password is never stored, logged or replayed.
  */
 export function reactivateUser(membershipId: string): Promise<ReactivateUserAnswer> {
@@ -222,6 +231,18 @@ export function replacePermissionOverrides(
 		body,
 		userDtoSchema
 	);
+}
+
+/**
+ * A member's profile, replaced whole (`PATCH /v1/users/{id}/profile`): an admin sets another member's mobile with it
+ * (lane OW, the Administrator tier: `403 admin_tier_required` below it; `409 mobile_taken` on the field). The member as
+ * `GET` returns it, or `null` on 204.
+ */
+export function updateMemberProfile(
+	membershipId: string,
+	body: UpdateMemberProfileRequest
+): Promise<UserDto | null> {
+	return api.patchResource(`/v1/users/${seg(membershipId)}/profile`, body, userDtoSchema);
 }
 
 /**

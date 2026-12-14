@@ -112,6 +112,10 @@ describe('Button variants (Pebble World)', () => {
 			const parts = classesOf({ variant }).split(/\s+/);
 			expect(parts, variant).toContain('motion-safe:active:scale-(--press-scale)');
 			expect(parts, variant).toContain('motion-safe:hover:-translate-y-(--lift)');
+			// the lifted button keeps the strip it rose from (tests/e2e/hover-lift.spec.ts)
+			expect(parts, variant).toContain('lift-bridge');
+			// its containing block is the button itself, whether or not the lift's transform is applied (review M-4)
+			expect(parts, variant).toContain('relative');
 			expect(
 				parts.filter((c) => /^(active|hover):.*(scale|translate)/.test(c)),
 				variant

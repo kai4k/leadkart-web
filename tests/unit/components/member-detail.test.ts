@@ -108,10 +108,17 @@ vi.mock('#lib/features/users/components/PermissionOverridesPanel.svelte', empty)
 vi.mock('#lib/features/users/components/ReportingHistory.svelte', empty);
 vi.mock('#lib/features/users/components/RoleAssignmentDrawer.svelte', empty);
 vi.mock('#lib/features/users/components/TransferReportsDialog.svelte', empty);
+vi.mock('#lib/features/users/components/MemberMobileDialog.svelte', empty);
 
 import en from '#lib/i18n/locales/en.json';
 import { ACTION } from '#lib/features/auth/permissions.ts';
 import MemberDetail from '#lib/features/users/components/MemberDetail.svelte';
+// MemberDetail fetches its reset, switch-off and activation surfaces on first need. They are loaded with the file here, as a
+// browser holds a chunk it has fetched, so each test waits on what it asserts (a dialog, a password) and never on the
+// first transform of those modules, which on a loaded machine outlasts any waitFor.
+import '#lib/features/users/activation-surfaces.ts';
+import '#lib/features/users/components/SwitchOffDialog.svelte';
+import '#lib/features/account-recovery/components/ResetPasswordDialog.svelte';
 import { fake, fakeMember, fakeRole, fakeUserHandover } from '../../support/fake/vitest.ts';
 import {
 	ActivateUsersResponse,
@@ -199,6 +206,47 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.userDeactivate];
 		await open();
 		expect(buttons()).toContain('Mark as left');
+	});
+
+	// lane OW: Go answers a member's mobile to a caller who may update users; only an admin-set one assigns customers
+	describe('the mobile', () => {
+		const mobileAction = () => buttons().find((b) => b === 'Change mobile' || b === 'Add mobile');
+
+		it('is shown in groups when Go answers it', async () => {
+			h.member = member({ mobile: '+919876500001' });
+			await open();
+			expect(document.body.textContent).toContain('+91 98765 00001');
+		});
+
+		it('is offered to an Administrator-tier caller who may update, as Add or Change', async () => {
+			h.held = [...ACTION.userUpdate];
+			await open();
+			expect(mobileAction()).toBe('Add mobile');
+			h.member = member({ mobile: '+919876500001' });
+			await open();
+			expect(mobileAction()).toBe('Change mobile');
+		});
+
+		it('is not offered without the permission, below the Administrator tier, or for a leaver', async () => {
+			h.member = member({ mobile: '+919876500001' });
+			await open();
+			expect(mobileAction()).toBeUndefined();
+			h.held = [...ACTION.userUpdate];
+			h.me.rank = 15;
+			await open();
+			expect(mobileAction()).toBeUndefined();
+			h.me.rank = 5;
+			h.member = member({ status: 'left', mobile: '+919876500001' });
+			await open();
+			expect(mobileAction()).toBeUndefined();
+		});
+
+		it('is offered to LeadKart staff inside the company who may update its users', async () => {
+			h.held = [...ACTION.userUpdate];
+			h.me.rank = 50;
+			await open({ scope: 'operator' });
+			expect(mobileAction()).toBe('Add mobile');
+		});
 	});
 
 	// ADR 0078: an admin changes a sign-in email or resets a password; Go decides rank and company per target
@@ -423,7 +471,7 @@ describe('MemberDetail', () => {
 					'Tmp-Secret-Value-123'
 				);
 			});
-			expect(h.reactivate).toHaveBeenCalledExactlyOnceWith(U(1));
+			expect(h.reactivate).toHaveBeenCalledExactlyOnceWith({ id: U(1) });
 		});
 	});
 
@@ -437,8 +485,7 @@ describe('MemberDetail', () => {
 					fake(ActivatedUserDto, {
 						membership_id: U(1),
 						name: 'Ravi Kumar',
-						temporary_password: 'Tmp-Activate-Value-1',
-						person_existed: false
+						temporary_password: 'Tmp-Activate-Value-1'
 					})
 				],
 				skipped: [],
@@ -476,8 +523,7 @@ describe('MemberDetail', () => {
 				activated: [
 					fake(ActivatedUserDto, {
 						membership_id: U(1),
-						temporary_password: 'Tmp-Double-Click-1',
-						person_existed: false
+						temporary_password: 'Tmp-Double-Click-1'
 					})
 				],
 				skipped: [],
@@ -509,7 +555,7 @@ describe('MemberDetail', () => {
 		h.held = [...ACTION.userReactivate, ...ACTION.userUpdate];
 		h.activate.mockResolvedValue(
 			fake(ActivateUsersResponse, {
-				activated: [fake(ActivatedUserDto, { membership_id: U(1), person_existed: true })],
+				activated: [fake(ActivatedUserDto, { membership_id: U(1) })],
 				skipped: [],
 				remaining: 0,
 				not_allowed: 0

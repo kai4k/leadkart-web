@@ -8,5 +8,5 @@ import { z } from 'zod';
 import { TenantDto } from './TenantDto';
 
 export const ListTenantsResponse = /*#__PURE__*/ z
-	.object({ tenants: z.array(TenantDto) })
+	.object({ tenants: /*#__PURE__*/ z.array(TenantDto) })
 	.passthrough();

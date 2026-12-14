@@ -23,17 +23,8 @@ const KEPT: Readonly<Record<string, string>> = {
 	'orders:PaymentDialog': 'shared with Payments (the same dialog the order detail uses)',
 	// the Team app picks permissions with the roles editor's picker; other readers take the catalogue and queries
 	'roles:PermissionPicker': 'shared with Team (member permissions)',
-	// the account sections load with `session` everywhere. Measured 2026-12-04 (shared diet): moved to an entry of
-	// their own, SessionsList takes TanStack Table out of the shell's chunk into chunks of its own, and the shared
-	// total GREW 1.7 kB while Settings grew 3.0 kB; they stay until that split costs less
-	'auth:ProfileForm': 'measured: moving them grows the shared chunks (see above)',
-	'auth:ChangePasswordForm': 'measured: moving them grows the shared chunks (see above)',
-	'auth:SessionsList': 'measured: moving them grows the shared chunks (see above)',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
 	'preferences:PreferencesSync': 'the shell (root layout)',
-	'notifications:Inbox': 'the shell (AppShell)',
-	'notifications:InboxPanel': 'the shell (NotificationBell)',
-	'search:CommandPalette': 'the shell (top bar)',
 	'operator:EnterScopeDialog': 'the shell (operator scope entry)',
 	// FOLLOW-UP (found by this test, FWR-I2): the settings sections and the companies scope each render one of these
 	// but load all of them; each wants an entry of its own like `<feature>/app.ts`

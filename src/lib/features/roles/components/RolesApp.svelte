@@ -20,6 +20,7 @@
 	} from '#lib/hooks/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { ROLE_URL_FILTERS } from '../filter-fields';
 	import { rolesList } from '../queries';
 	import { createRolePermissions } from '../role-permissions.svelte.ts';
 	import { matchesRoleSearch, roleKind, roleKindKey, roleRow, roleStatusOf } from '../view-models';
@@ -38,9 +39,7 @@
 	};
 	let { id, search, scope = 'own', nav }: Props = $props();
 
-	const filters = createUrlFilters<{ status: string | undefined }>({
-		status: { type: 'string', label: 'Status' }
-	});
+	const filters = createUrlFilters(ROLE_URL_FILTERS);
 	const may = createRolePermissions();
 
 	const status = $derived(roleStatusOf(filters.filters.status));

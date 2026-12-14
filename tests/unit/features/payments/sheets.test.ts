@@ -91,6 +91,7 @@ import RecordChequeSheet from '#lib/features/payments/components/RecordChequeShe
 import SlipChequesSheet from '#lib/features/payments/components/SlipChequesSheet.svelte';
 import SlipSheet from '#lib/features/payments/components/SlipSheet.svelte';
 import { ChequeAllocationDto, DepositSlipChequeDto } from '#lib/api/generated/openapi-zod.ts';
+import { checkboxNamed } from '../../helpers/checkbox.ts';
 import {
 	fake,
 	fakeBankAccount,
@@ -475,7 +476,7 @@ describe('make a deposit slip', () => {
 		flushSync();
 	};
 	const tick = (n: string, who: string) => {
-		el<HTMLButtonElement>(`button[aria-label="Cheque ${n} of ${who}"]`).click();
+		checkboxNamed(`${who} · ${n}`).click();
 		flushSync();
 	};
 
@@ -590,8 +591,8 @@ describe('change the cheques of a draft slip', () => {
 
 	it('saves the cheques as they are ticked now', async () => {
 		open();
-		el<HTMLButtonElement>('button[aria-label="Cheque 000010 of Rao"]').click();
-		el<HTMLButtonElement>('button[aria-label="Cheque 000012 of Das"]').click();
+		checkboxNamed('Rao · 000010').click();
+		checkboxNamed('Das · 000012').click();
 		flushSync();
 		submit('slip-cheques-form');
 		await vi.waitFor(() => expect(m.setCheques.mutateAsync).toHaveBeenCalledTimes(1));
@@ -603,8 +604,8 @@ describe('change the cheques of a draft slip', () => {
 
 	it('never leaves the slip empty', async () => {
 		open();
-		el<HTMLButtonElement>('button[aria-label="Cheque 000010 of Rao"]').click();
-		el<HTMLButtonElement>('button[aria-label="Cheque 000011 of Iyer"]').click();
+		checkboxNamed('Rao · 000010').click();
+		checkboxNamed('Iyer · 000011').click();
 		flushSync();
 		submit('slip-cheques-form');
 		await vi.waitFor(() => expect(text()).toContain('Tick at least one cheque.'));

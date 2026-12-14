@@ -41,10 +41,12 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 		vi.stubGlobal('location', { pathname: '/leads', search: '' });
 		const expired = new AuthError(401);
 		expired.code = SESSION_EXPIRED_CODE;
+		const client = renderQueryClient();
+		client.setQueryData(['me', 'capabilities'], { email: 'previous@example.com' });
 		createQueryClient()
 			.getQueryCache()
 			.config.onError?.(expired, { state: { data: undefined } } as never);
-		expect(window.localStorage.getItem('leadkart-impersonation-session')).toBeNull();
+		expect(client.getQueryData(['me', 'capabilities'])).toBeUndefined();
 	});
 
 	it('session guard: scope_invalid exits the scope', async () => {
@@ -88,13 +90,11 @@ describe('browser state clearing triggers (the worker stores nothing private: no
 		expect(loc.href).toBe('/signin');
 	});
 
-	it('clearUserBrowserState drops the query cache and the impersonation marker', () => {
+	it('clearUserBrowserState drops the query cache', () => {
 		const client = renderQueryClient();
 		client.setQueryData(['me', 'capabilities'], { email: 'previous@example.com' });
-		window.localStorage.setItem('leadkart-impersonation-session', 'sess-1');
 		clearUserBrowserState();
 		expect(client.getQueryData(['me', 'capabilities'])).toBeUndefined();
-		expect(window.localStorage.getItem('leadkart-impersonation-session')).toBeNull();
 	});
 
 	it('clearUserBrowserState forgets what this tab already read in the session (every lk_read: entry)', () => {

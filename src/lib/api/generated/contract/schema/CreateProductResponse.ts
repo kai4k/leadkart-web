@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const CreateProductResponse = /*#__PURE__*/ z
-	.object({ product_id: z.string().uuid() })
+	.object({ product_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

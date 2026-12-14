@@ -23,7 +23,12 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	session: {
 		canAny: (...p: string[]) => p.some((x) => held.set.has(x)),
 		can: (x: string) => held.set.has(x),
-		principal: { membershipId: 'me' }
+		principal: { membershipId: 'me' },
+		// the section nav reads the grants as capabilities (its views for a reader, the Import inbox for an importer)
+		get capabilities() {
+			return { effective_permissions: [...held.set], is_super_user: false };
+		},
+		inTenantContext: false
 	}
 }));
 vi.mock(
@@ -64,7 +69,12 @@ import { P } from '#lib/features/auth/permissions.ts';
 import PaymentsApp from '#lib/features/payments/components/PaymentsApp.svelte';
 import type { PaymentView } from '#lib/features/payments/schemas.ts';
 import { resetMutations, resetState, state } from './queries-double.ts';
-import { fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
+import {
+	fakeCheque,
+	fakeDepositSlip,
+	fakeOpeningReceivable,
+	fakeReceivable
+} from '../../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const INVOICE = U(11);
@@ -96,8 +106,8 @@ afterEach(() => {
 	target.remove();
 	document.body.innerHTML = '';
 });
-const open = (view: PaymentView, id?: string) => {
-	component = mount(PaymentsApp, { target, props: { view, id } });
+const open = (view: PaymentView, id?: string, opening?: boolean) => {
+	component = mount(PaymentsApp, { target, props: { view, id, opening } });
 	flushSync();
 };
 const text = () => document.body.textContent?.replace(/\s+/g, ' ') ?? '';
@@ -111,6 +121,7 @@ const lastAsked = (list: string) => state.asked.filter((a) => a.list === list).a
 
 describe('the section nav', () => {
 	it('offers Due, Customers, every cheque list and the deposit slips, each as a link of its own', () => {
+		held.set = new Set(['orders.payments.read']);
 		open('due');
 		const hrefs = [
 			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Payments views"] a')
@@ -128,6 +139,15 @@ describe('the section nav', () => {
 			'/payments/returned',
 			'/payments/slips'
 		]);
+	});
+
+	it('ends with the Import inbox for a caller who may import customer accounts', () => {
+		held.set = new Set(['orders.payments.read', 'orders.customers.import']);
+		open('due');
+		const links = [
+			...target.querySelectorAll<HTMLAnchorElement>('nav[aria-label="Payments views"] a')
+		];
+		expect(links.at(-1)?.getAttribute('href')).toBe('/payments/import-inbox');
 	});
 
 	it('names the open section in the page title', () => {
@@ -171,6 +191,25 @@ describe('Due', () => {
 		open('due', INVOICE);
 		expect(link('due-list').getAttribute('aria-current')).toBe('true');
 		expect(document.querySelector('[data-testid="due-detail"]')).not.toBeNull();
+	});
+
+	it('an opening receivable (owed before LeadKart) opens its own record, never the invoice one', () => {
+		const OPENING = U(15);
+		state.rows.receivables = [
+			fakeReceivable({
+				document_kind: 'opening',
+				opening_receivable_id: OPENING,
+				customer_name: 'Gupta Pharma'
+			})
+		];
+		open('due');
+		expect(link('due-list').getAttribute('href')).toBe(`/payments/due/opening/${OPENING}`);
+		unmount(component!);
+		state.opening = fakeOpeningReceivable({ id: OPENING, customer_name: 'Gupta Pharma' });
+		open('due', OPENING, true);
+		expect(link('due-list').getAttribute('aria-current')).toBe('true');
+		expect(document.querySelector('[data-testid="opening-detail"]')).not.toBeNull();
+		expect(document.querySelector('[data-testid="due-detail"]')).toBeNull();
 	});
 
 	it('asks Go for a known status and the customer a lead link names; anything else is dropped', () => {

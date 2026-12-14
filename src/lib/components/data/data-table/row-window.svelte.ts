@@ -108,10 +108,23 @@ export function createRowWindow(options: RowWindowOptions): RowWindow {
 		},
 		attach(el) {
 			scrollEl = el;
-			head = el.querySelector('thead')?.offsetHeight ?? 0;
-			store.$update(ACTION_START_OFFSET_CHANGE, head);
+			const thead = el.querySelector('thead');
+			// The sticky header's height, measured again when it resizes (a density change, a header that wraps): the
+			// windowed rows start below it, `reveal` scrolls a row clear of it, and it is the scroller's top scroll
+			// padding (`--data-table-head`), so the browser's own focus scrolling (Tab, Shift+Tab, `.focus()`,
+			// `scrollIntoView`) stops a control below it, never under it (WCAG 2.2 SC 2.4.11).
+			const measureHead = () => {
+				head = thead?.offsetHeight ?? 0;
+				store.$update(ACTION_START_OFFSET_CHANGE, head);
+				el.style.setProperty('--data-table-head', `${head}px`);
+			};
+			measureHead();
+			const headObserver = thead ? new ResizeObserver(measureHead) : null;
+			if (thead) headObserver?.observe(thead);
 			driver.$observe(el.querySelector('tbody'), el);
 			return () => {
+				headObserver?.disconnect();
+				el.style.removeProperty('--data-table-head');
 				driver.$dispose();
 				scrollEl = null;
 			};

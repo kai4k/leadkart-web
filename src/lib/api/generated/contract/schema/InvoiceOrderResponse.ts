@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const InvoiceOrderResponse = /*#__PURE__*/ z
-	.object({ invoice_id: z.string().uuid(), number_display: z.string() })
+	.object({ invoice_id: /*#__PURE__*/ z.string().uuid(), number_display: /*#__PURE__*/ z.string() })
 	.passthrough();

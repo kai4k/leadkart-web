@@ -21,10 +21,12 @@ import {
 	CrmLeadDto,
 	CustomerAccountDto,
 	CustomerAccountRowDto,
+	DataCompleteness,
 	InvoiceTaxLineDto,
 	DepositSlipDto,
 	HandoverPreviewDto,
 	HomeSummary,
+	InboxRow,
 	EmailChangeRequestDto,
 	ImpersonationSessionDto,
 	InvoiceDto,
@@ -50,6 +52,8 @@ import {
 	PurchaseSupplier,
 	QuotationDto,
 	ReceivableDto,
+	OpeningReceivableDto,
+	OpeningPayableDto,
 	ReminderDto,
 	RoleDto,
 	SearchPersonHit,
@@ -198,11 +202,19 @@ function buckets(prefix: 'quantity' | 'stock'): Refine<Rec> {
 
 /** A batch's dates: it expires at the end of its printed month and is sold until the end of the month before. */
 const batchDates: Refine<Rec> = (v, c) => {
+	// a batch an import left without an expiry has no dates from it and is not sellable (BFF 5q, Task 2)
+	if (v.expiry_month === null) {
+		for (const key of ['expiry_date', 'last_sellable_day']) set(v, c, key, null);
+		set(v, c, 'past_printed_expiry', false);
+		set(v, c, 'sellable', false);
+		return;
+	}
 	const [y, m] = (v.expiry_month as string).split('-').map(Number) as [number, number];
 	set(v, c, 'expiry_date', new Date(Date.UTC(y, m, 0)).toISOString());
 	set(v, c, 'last_sellable_day', new Date(Date.UTC(y, m - 1, 0)).toISOString().slice(0, 10));
 	set(v, c, 'past_printed_expiry', Date.UTC(y, m, 0) < FAKE_NOW);
-	set(v, c, 'purchase_price_paise', Math.round((v.mrp_paise as number) * 0.6));
+	if (v.mrp_paise !== null)
+		set(v, c, 'purchase_price_paise', Math.round((v.mrp_paise as number) * 0.6));
 };
 
 /** A record is updated after it is created. */
@@ -211,8 +223,11 @@ const touched: Refine<Rec> = (v, c) => {
 		set(v, c, 'updated_at', later(v.created_at, c.f.number.int({ min: 1, max: 72 })));
 };
 
-/** The label Go prints for a GST rate is its percentage. */
-const gstLabel: Refine<Rec> = (v, c) => set(v, c, 'gst_rate_label', `${v.gst_rate_bps / 100}%`);
+/** The label Go prints for a GST rate is its percentage; a medicine an import left without a rate has none. */
+const gstLabel: Refine<Rec> = (v, c) =>
+	v.gst_rate_bps === null
+		? drop(v, c, 'gst_rate_label')
+		: set(v, c, 'gst_rate_label', `${v.gst_rate_bps / 100}%`);
 
 /** An overdue task was due before the clock. */
 const overdue: Refine<Rec> = (v, c) => {
@@ -378,11 +393,29 @@ const receivableAddsUp: Refine<Rec> = (v, c) =>
 		'outstanding_paise',
 		v.billed_paise - v.received_paise - v.credited_paise - v.written_off_paise + v.charges_paise
 	);
+/**
+ * A receivable row is one document (BFF 5q, Task 9): an invoice (`invoice_id` and `order_id`, no opening receivable)
+ * or an opening receivable (`opening_receivable_id`, no invoice or order); `document_id` is that document's id. An
+ * invoice unless the test names an opening.
+ */
+const receivableDocument: Refine<Rec> = (v, c) => {
+	const opening = c.isGiven('document_kind')
+		? v.document_kind === 'opening'
+		: c.isGiven('opening_receivable_id') && v.opening_receivable_id !== null;
+	set(v, c, 'document_kind', opening ? 'opening' : 'invoice');
+	for (const key of opening ? ['invoice_id', 'order_id'] : ['opening_receivable_id'])
+		set(v, c, key, null);
+	set(v, c, 'document_id', opening ? v.opening_receivable_id : v.invoice_id);
+};
 /** What a customer owes on one invoice: a due date as `YYYY-MM-DD` and a status that matches it is the test's to set. */
 export const fakeReceivable = factory(ReceivableDto, {
 	hints: DOC('INV'),
-	refine: receivableAddsUp
+	refine: both(receivableDocument, receivableAddsUp)
 });
+/** What a customer owed at the cut-over, imported from the old books (one bill, or the ledger difference). */
+export const fakeOpeningReceivable = factory(OpeningReceivableDto);
+/** What the company owed a supplier at the cut-over, imported from the old books (a bill, the difference, on account). */
+export const fakeOpeningPayable = factory(OpeningPayableDto);
 /** A cheque, dated as `YYYY-MM-DD`; its state, dates and days-to are the test's to set. */
 export const fakeCheque = factory(ChequeDto);
 /** The Section 138 clock of a bounced cheque. */
@@ -403,10 +436,50 @@ const docket: Refine<Rec> = (v, c) => {
 	if (v.status === 'pending') drop(v, c, 'docket_number');
 };
 
+/**
+ * Go's dispatch saga on a note (X4E-4): a note being dispatched has been asked for (`dispatch_requested_at`), one whose
+ * dispatch was refused carries the request and why (`dispatch_failure`, one of the five codes), and no other note
+ * carries either.
+ */
+const DISPATCH_FAILURES = [
+	'order_not_invoiced',
+	'order_not_dispatchable',
+	'order_stock_not_held',
+	'order_stock_mismatch',
+	'order_stock_expired'
+] as const;
+const dispatchSaga: Refine<Rec> = (v, c) => {
+	const asked = v.status === 'dispatching' || v.status === 'dispatch_failed';
+	if (!asked) {
+		drop(v, c, 'dispatch_requested_at');
+		drop(v, c, 'dispatch_failure');
+		drop(v, c, 'stalled');
+		return;
+	}
+	// asked a minute or two ago; Go says `stalled` from five minutes on, so a stalled note was asked ten minutes ago
+	const stalled = c.isGiven('stalled') && v.stalled === true;
+	set(
+		v,
+		c,
+		'dispatch_requested_at',
+		new Date(FAKE_NOW - (stalled ? 10 * 60_000 : 90_000)).toISOString()
+	);
+	if (v.status === 'dispatching' && FAKE_NOW - Date.parse(v.dispatch_requested_at) >= 5 * 60_000)
+		set(v, c, 'stalled', true);
+	else drop(v, c, 'stalled');
+	if (v.status === 'dispatch_failed')
+		set(v, c, 'dispatch_failure', {
+			code: c.f.helpers.arrayElement(DISPATCH_FAILURES),
+			failed_at: new Date(Date.parse(v.dispatch_requested_at) + 30_000).toISOString()
+		});
+	else drop(v, c, 'dispatch_failure');
+};
+
 export const fakeConsignmentNote = factory(ConsignmentNoteDto, {
 	include: ['docket_number', 'expected_delivery_at'],
 	refine: both(
 		docket,
+		dispatchSaga,
 		lifecycle({
 			state: 'status',
 			path: ['pending', 'dispatched', 'in_transit', 'delivered'],
@@ -433,10 +506,51 @@ export const fakePurchaseSupplier = factory(PurchaseSupplier, {
 });
 export const fakePurchaseMaterial = factory(PurchaseMaterial, { include: ['hsn'] });
 export const fakePurchaseOrder = factory(PurchaseOrder, { include: ['expected_on'] });
-export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt);
+/**
+ * Go's purchase saga on a receipt or a debit note (X4E-5): a document is settled (`received` / `issued`) unless the
+ * test says otherwise. A pending one has waited a minute or two, or five minutes and more when it is `stalled` (Go says
+ * so from five minutes on, so a stalled one was recorded ten minutes ago), and carries no failure; a failed one carries
+ * why, a little after it was recorded; no other document carries `failure`.
+ */
+function purchaseSaga(settled: string, failure: Refine<Rec>): Refine<Rec> {
+	return (v, c) => {
+		if (!c.isGiven('status')) v.status = settled;
+		if (v.status === 'pending') {
+			const stalled = c.isGiven('stalled') && v.stalled === true;
+			set(v, c, 'created_at', new Date(FAKE_NOW - (stalled ? 10 * 60_000 : 90_000)).toISOString());
+			set(v, c, 'stalled', FAKE_NOW - Date.parse(v.created_at) >= 5 * 60_000);
+		} else set(v, c, 'stalled', false);
+		if (v.status === 'failed') failure(v, c);
+		else drop(v, c, 'failure');
+	};
+}
+const failedAt = (v: Rec) => new Date(Date.parse(v.created_at) + 30_000).toISOString();
+const receiptFailure: Refine<Rec> = (v, c) =>
+	set(v, c, 'failure', {
+		code: c.f.helpers.arrayElement([
+			'product_not_found',
+			'product_inactive',
+			'batch_mismatch',
+			'batch_expired',
+			'invalid_batch'
+		]),
+		line_no: c.f.number.int({ min: 1, max: 5 }),
+		failed_at: failedAt(v)
+	});
+const debitNoteFailure: Refine<Rec> = (v, c) =>
+	set(v, c, 'failure', {
+		code: c.f.helpers.arrayElement(['batch_not_found', 'not_quarantined']),
+		failed_at: failedAt(v)
+	});
+
+export const fakeGoodsReceipt = factory(PurchaseGoodsReceipt, {
+	refine: purchaseSaga('received', receiptFailure)
+});
 export const fakePurchaseBill = factory(PurchaseBill, { refine: billMoney });
 export const fakePurchasePayment = factory(PurchasePayment);
-export const fakeDebitNote = factory(PurchaseDebitNote);
+export const fakeDebitNote = factory(PurchaseDebitNote, {
+	refine: purchaseSaga('issued', debitNoteFailure)
+});
 export const fakeChallan = factory(PurchaseChallan, { include: ['purpose'] });
 export const fakePayable = factory(PurchasePayableRow);
 
@@ -627,6 +741,28 @@ export const fakeWorkItem = factory(WorkItemDto, {
 });
 
 export const fakeHomeSummary = factory(HomeSummary);
+
+/** What the company's data misses (`GET /data-completeness`); a test names the fields, the company's gaps and the inbox. */
+export const fakeDataCompleteness = factory(DataCompleteness);
+
+/**
+ * A row of the Import inbox (ADR 0081): an open row has no outcome; a resolved one names the record it landed and how;
+ * a dismissed one says why; only an open row waits for a parent.
+ */
+const inboxOutcome: Refine<Rec> = (v, c) => {
+	if (v.status === 'resolved') {
+		set(v, c, 'record_id', c.f.string.uuid());
+		set(v, c, 'resolved_state', 'created');
+	} else {
+		drop(v, c, 'record_id');
+		drop(v, c, 'resolved_state');
+	}
+	if (v.status === 'dismissed') set(v, c, 'dismiss_reason', c.f.helpers.arrayElement(NOTES));
+	else drop(v, c, 'dismiss_reason');
+	if (v.status !== 'open') drop(v, c, 'waiting_for');
+};
+
+export const fakeInboxRow = factory(InboxRow, { include: [], refine: both(inboxOutcome, touched) });
 
 // ── keyset pages ────────────────────────────────────────────────────
 

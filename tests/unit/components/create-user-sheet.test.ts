@@ -225,8 +225,32 @@ describe('Add user: the typed password does not outlive the request', () => {
 		}
 	);
 
+	// a login is (company, email): the typed password is this company's login, whoever the person is elsewhere
+	it.each([
+		['the member', { membership_id: 'm1' }],
+		['204', null],
+		['201 { id }', { id: '00000000-0000-4000-8000-000000000002' }]
+	])(
+		'answered with %s, the panel says the typed password signs in here and nothing about other companies',
+		async (_n, answer) => {
+			gw.createUser.mockResolvedValue(answer);
+			mountDrawer();
+			fill('email', 'new@example.com');
+			fill('first_name', 'Asha');
+			fill('last_name', 'Rao');
+			fill('password', PASSWORD);
+			document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+			flushSync();
+			await vi.waitFor(() => expect(document.body.textContent).toContain('Member added'));
+			expect(document.body.textContent).toContain(
+				'They sign in to your company with the temporary password you set.'
+			);
+			expect(document.body.textContent).not.toContain('another company');
+		}
+	);
+
 	it('after the request settles the cache entry holds nothing from which the password can be obtained', async () => {
-		gw.createUser.mockResolvedValue({ membership_id: 'm1', person_existed: false });
+		gw.createUser.mockResolvedValue({ membership_id: 'm1' });
 		mountDrawer();
 		fill('email', 'new@example.com');
 		fill('first_name', 'Asha');
@@ -253,17 +277,20 @@ describe('Add user: the typed password does not outlive the request', () => {
 		expect(document.body.textContent).toContain('works for 24 hours');
 	});
 
-	it('says a person who signs in to another company keeps that password, never that this one replaces it (Go 5m part 3)', () => {
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): the typed password is this company's, whoever they are
+	it("says nothing about a sign-in to another company: the typed password is always this company's", () => {
 		mountDrawer();
 		const text = document.body.textContent ?? '';
-		expect(text).toContain('they keep that password and this one is not used');
-		expect(text).not.toContain('this password replaces the old one');
+		expect(text).not.toContain('another LeadKart company');
+		expect(text).not.toContain('keep that password');
 	});
 
 	// re-review 2 (BFF 5l): the answers POST /users gained; each keyed on Go's code, none shows Go's text
 	it.each([
 		[409, 'user_already_member', undefined, 'cannot be added again'],
 		[409, 'person_memberships_changing', undefined, 'Try again in a moment'],
+		// owner decision 3 (2026-12-08, BFF 5p): a LeadKart staff address is never added by a company
+		[409, 'staff_email', undefined, 'belongs to LeadKart staff'],
 		[403, 'impersonation_not_allowed', undefined, 'Not available during an impersonation session'],
 		[429, 'rate_limited', '30', 'Try again in 30 seconds']
 	])('%i %s is said in the sheet', async (status, code, retryAfter, line) => {
@@ -409,5 +436,61 @@ describe('Add user: the typed password does not outlive the request', () => {
 		);
 		const input = document.querySelector<HTMLInputElement>('input[name="password"]')!;
 		expect(input.getAttribute('aria-invalid')).toBe('true');
+	});
+});
+
+// lane OW: a mobile set as the member is added is admin-set, so customers waiting for it go to the member
+describe('Add user: the optional mobile', () => {
+	const fill = (name: string, value: string) => {
+		const el = document.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+		el.value = value;
+		el.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+	};
+	const fillRequired = () => {
+		fill('email', 'new@example.com');
+		fill('first_name', 'Asha');
+		fill('last_name', 'Rao');
+		fill('password', 'Str0ng-Passw0rd!');
+	};
+	const submit = () => {
+		document.querySelector<HTMLFormElement>('#create-user-form')!.requestSubmit();
+		flushSync();
+	};
+
+	it('is typed on the phone keypad and travels with the new member, tidied to +91', async () => {
+		gw.createUser.mockResolvedValue(null);
+		mountDrawer();
+		const mobile = document.querySelector<HTMLInputElement>('input[name="mobile"]')!;
+		expect(mobile.type).toBe('tel');
+		expect(mobile.required).toBe(false);
+		fillRequired();
+		fill('mobile', '98765 00001');
+		mobile.dispatchEvent(new FocusEvent('blur'));
+		flushSync();
+		submit();
+		await vi.waitFor(() => expect(gw.createUser).toHaveBeenCalledTimes(1));
+		expect(gw.createUser.mock.calls[0]![0]).toMatchObject({ mobile: '+919876500001' });
+	});
+
+	it('another member’s mobile (409 mobile_taken) is said on the field, keyed on the code', async () => {
+		gw.createUser.mockRejectedValue(
+			ApiError.fromResponse(new Response(null, { status: 409 }), {
+				error: 'mobile_taken',
+				message: 'GO TEXT',
+				errors: { mobile: ['mobile_taken'] }
+			})
+		);
+		mountDrawer();
+		fillRequired();
+		fill('mobile', '+919876500001');
+		submit();
+		await vi.waitFor(() => {
+			flushSync();
+			const mobile = document.querySelector<HTMLInputElement>('input[name="mobile"]')!;
+			expect(mobile.getAttribute('aria-invalid')).toBe('true');
+		});
+		expect(document.body.textContent).toContain(en.form.errors.mobileTaken);
+		expect(document.body.textContent).not.toContain('GO TEXT');
 	});
 });

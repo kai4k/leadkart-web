@@ -7,5 +7,5 @@
 import { z } from 'zod';
 
 export const RecordPaymentResponse = /*#__PURE__*/ z
-	.object({ payment_id: z.string().uuid() })
+	.object({ payment_id: /*#__PURE__*/ z.string().uuid() })
 	.passthrough();

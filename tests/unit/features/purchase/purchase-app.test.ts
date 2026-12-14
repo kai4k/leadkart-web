@@ -49,7 +49,12 @@ vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 import { page as kitPage } from '$app/state';
 import { P } from '#lib/features/auth/index.ts';
 import PurchaseApp from '#lib/features/purchase/components/PurchaseApp.svelte';
-import { fakePurchaseOrder, fakePurchaseSupplier, fake } from '../../../support/fake/vitest.ts';
+import {
+	fakeOpeningPayable,
+	fakePurchaseOrder,
+	fakePurchaseSupplier,
+	fake
+} from '../../../support/fake/vitest.ts';
 import { PurchaseAgeing } from '#lib/api/generated/index.ts';
 import { button, choose, cleanup, fill, mountIn, resetWorld, world } from './support.ts';
 import { shown, until } from '../../helpers/wait.ts';
@@ -248,6 +253,23 @@ describe('the record pane', () => {
 		const root = mountIn(PurchaseApp, { section: 'orders', id: ID });
 		expect(root.querySelector('[data-testid="purchase-order-detail"]')).not.toBeNull();
 		expect(root.querySelector('[data-testid="purchase-list"] a[aria-current]')).not.toBeNull();
+	});
+
+	// lane OA: a payables row of the old books is its own resource, opened at /purchase/payables/opening/{id}
+	it('an opening payable links to and opens as its own record, never a bill', () => {
+		hold(...ALL_READ);
+		world.data.rows = [row(ID, { title: 'OB-3 · Alpha Labs', opening: true })];
+		(page as { url: URL }).url = new URL('http://localhost/purchase/payables');
+		const root = mountIn(PurchaseApp, { section: 'payables' });
+		expect(root.querySelector('[data-testid="purchase-list"] a')?.getAttribute('href')).toBe(
+			`/purchase/payables/opening/${ID}`
+		);
+		cleanup();
+		world.data.openingPayable = fakeOpeningPayable({ id: ID, missing_fields: [] });
+		(page as { url: URL }).url = new URL(`http://localhost/purchase/payables/opening/${ID}`);
+		const opened = mountIn(PurchaseApp, { section: 'payables', id: ID, opening: true });
+		expect(opened.querySelector('[data-testid="opening-payable-detail"]')).not.toBeNull();
+		expect(opened.querySelector('[data-testid="purchase-bill-detail"]')).toBeNull();
 	});
 
 	it('a supplier opens as a supplier', () => {

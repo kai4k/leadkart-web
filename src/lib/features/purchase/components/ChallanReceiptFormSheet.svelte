@@ -7,11 +7,11 @@
 	import {
 		DatePicker,
 		FormSheet,
-		LineItemsEditor,
 		NumberInput,
 		TextField,
 		type LineColumn
 	} from '#lib/components/form/index.ts';
+	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import { onField } from '#lib/api/on-field.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { receiveChallanMutation } from '../queries';

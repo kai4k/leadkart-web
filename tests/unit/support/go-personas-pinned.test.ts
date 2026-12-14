@@ -60,11 +60,15 @@ function permissionPaths(src: string): Map<string, string> {
 	const stack: string[] = [];
 	for (const raw of src.slice(start + 2, end).split('\n')) {
 		const line = raw.trim();
-		// a group written on one line: `Credit: ordersCreditPermissions{Manage: "…", Override: "…"},`
+		// a group written on one line: `Credit: ordersCreditPermissions{Manage: "…", Override: "…"},`, nested too
+		// (`Home: homePermissions{DataCompleteness: homeDataCompletenessPermissions{View: "…"}},`)
 		const inline = /^(\w+):\s+\w+\{(.+)\},?$/.exec(line);
 		if (inline) {
-			for (const m of inline[2]!.matchAll(/(\w+):\s*"([^"]+)"/g))
-				out.set([...stack, inline[1]!, m[1]!].join('.'), m[2]!);
+			const path = [...stack, inline[1]!];
+			for (const m of inline[2]!.matchAll(/(\w+):\s*(?:\w+\{|"([^"]+)")/g)) {
+				if (m[2] !== undefined) out.set([...path, m[1]!].join('.'), m[2]);
+				else if (m[0].endsWith('{')) path.push(m[1]!);
+			}
 			continue;
 		}
 		const open = /^(\w+): \w+\{$/.exec(line);

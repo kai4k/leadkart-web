@@ -1,0 +1,99 @@
+/** Pure transforms for the activity feeds: what the filters ask of Go. No async, no DOM, no side effects. */
+import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
+import type { ActivityDto } from './schemas';
+import type { ActivityParams } from './types';
+
+/** The feed's filter as Go reads it: who did it, and the chosen days as instants. */
+export function activityParams(actor: string, range: DayRange): ActivityParams {
+	return { actor: actor || undefined, ...dayRangeInstants(range) };
+}
+
+/**
+ * The actions of the edge row every write leaves (ADR 0087, `audit.Action*`): `api.write`, and an operator's read or
+ * write inside a company, which `GET /auth/me/activity` returns in the operator's own feed.
+ */
+const REQUEST_ACTIONS: ReadonlySet<string> = new Set([
+	'api.write',
+	'platform.scope.write',
+	'platform.scope.read'
+]);
+
+/** The edge row of one HTTP write, as against a domain event. */
+const isRequestRow = (ev: Pick<ActivityDto, 'event_type'>): boolean =>
+	REQUEST_ACTIONS.has(ev.event_type);
+
+/** The generic line of a request Go no longer serves (an old row), by method; never the raw route. */
+const FALLBACK_KEYS: Readonly<Record<string, string>> = {
+	POST: 'audit.request.fallback.post',
+	PUT: 'audit.request.fallback.put',
+	PATCH: 'audit.request.fallback.patch',
+	DELETE: 'audit.request.fallback.delete',
+	GET: 'audit.request.fallback.get'
+};
+const OTHER_FALLBACK_KEY = 'audit.request.fallback.other';
+
+/**
+ * The i18n key of a write operation's sentence (`audit.request.<method>:<path>`): the method and the route pattern,
+ * without the API prefix and with each `{param}` blanked ("audit.request.patch:/imports/inbox/{}"). Every write
+ * operation of the API has its copy in en.json (a test walks the spec), so no sentence is guessed from a route.
+ */
+export function requestKey(method: string, route: string): string {
+	const path = (route.split(' ').at(-1) ?? '')
+		.replace(/^\/api\/v1/, '')
+		.replace(/\{[^}]*\}/g, '{}');
+	return `audit.request.${method.toLowerCase()}:${path}`;
+}
+
+interface RequestRow {
+	/** i18n key of the sentence ("Edited an import inbox row"); missing from the locale for a route Go no longer serves. */
+	key: string;
+	/** The generic line by method, for a `key` the locale does not have. */
+	fallbackKey: string;
+	/** The problem code of a refusal; the caller shows it only when the code table knows it. */
+	code: string | undefined;
+	/** Refused before it was routed (an early limiter), so no handler saw it. */
+	early: boolean;
+	/** The further refusals in the same window that got no row of their own (a summary row), else 0. */
+	suppressed: number;
+}
+
+const text = (payload: Record<string, unknown>, key: string): string | undefined => {
+	const v = payload[key];
+	return typeof v === 'string' && v !== '' ? v : undefined;
+};
+
+function requestRow(payload: Record<string, unknown>, succeeded: boolean): RequestRow {
+	const method = text(payload, 'method')?.toUpperCase();
+	const route = text(payload, 'route');
+	const suppressed = payload.suppressed;
+	return {
+		key: requestKey(method ?? '', route ?? ''),
+		fallbackKey: (method && FALLBACK_KEYS[method]) || OTHER_FALLBACK_KEY,
+		code: succeeded ? undefined : text(payload, 'code'),
+		early: text(payload, 'stage') === 'before_routing',
+		suppressed: typeof suppressed === 'number' && suppressed > 0 ? suppressed : 0
+	};
+}
+
+/** One feed entry as the timeline draws it: the branching on request or event lives here, not in the component. */
+export interface ActivityRow {
+	kind: 'request' | 'event';
+	/** An event's action, the underscores read as spaces; empty for a request (its sentence is `request`'s). */
+	title: string;
+	request: RequestRow | undefined;
+	/** The name when Go names one ("System" for a person's act would be false, so none otherwise). */
+	actorName: string | undefined;
+	/** LeadKart support acted and Go names nobody. */
+	bySupport: boolean;
+}
+
+export function activityRow(ev: ActivityDto): ActivityRow {
+	const request = isRequestRow(ev) ? requestRow(ev.payload, ev.succeeded) : undefined;
+	return {
+		kind: request ? 'request' : 'event',
+		title: request ? '' : ev.event_type.replace(/_/g, ' '),
+		request,
+		actorName: ev.actor_name ?? undefined,
+		bySupport: !ev.actor_name && ev.by_support
+	};
+}

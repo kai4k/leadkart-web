@@ -8,18 +8,18 @@ import { z } from 'zod';
 
 export const PurchaseChallanLine = /*#__PURE__*/ z
 	.object({
-		line_no: z.number().int(),
-		material_id: z.string().uuid(),
-		description: z.string(),
-		hsn: z.string().optional(),
-		uqc: z.string(),
-		gst_rate_bps: z.number().int().optional(),
-		goods_type: z.enum(['inputs', 'capital_goods']).optional(),
-		qty_sent: z.number().int(),
-		value_paise: z.number().int(),
-		qty_returned: z.number().int(),
-		qty_consumed: z.number().int(),
-		qty_lost: z.number().int().optional(),
-		balance: z.number().int()
+		line_no: /*#__PURE__*/ z.number().int(),
+		material_id: /*#__PURE__*/ z.string().uuid(),
+		description: /*#__PURE__*/ z.string(),
+		hsn: /*#__PURE__*/ z.string().optional(),
+		uqc: /*#__PURE__*/ z.string(),
+		gst_rate_bps: /*#__PURE__*/ z.number().int().optional(),
+		goods_type: /*#__PURE__*/ z.enum(['inputs', 'capital_goods']).optional(),
+		qty_sent: /*#__PURE__*/ z.number().int(),
+		value_paise: /*#__PURE__*/ z.number().int(),
+		qty_returned: /*#__PURE__*/ z.number().int(),
+		qty_consumed: /*#__PURE__*/ z.number().int(),
+		qty_lost: /*#__PURE__*/ z.number().int().optional(),
+		balance: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

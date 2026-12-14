@@ -26,11 +26,15 @@
  *
  * The URL filters, the URL tab and the list pagination keep `page.state` when they rewrite the URL, so changing a
  * filter does not close the open record.
+ *
+ * open, drill, close and a row link click ask the active leave guards first (`confirmLeave`): the open record is
+ * remounted or dropped by them, and `beforeNavigate` never sees a `goto` or a shallow Back. Declining changes nothing.
  */
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { ResolvedPathname } from '$app/types';
 import { SvelteURLSearchParams } from 'svelte/reactivity';
+import { confirmLeave } from './use-leave-guard.svelte';
 import { URL_TAB_PARAM } from './use-url-tab.svelte';
 
 /** What `page.state.pane` holds (declared on `App.PageState` in `src/app.d.ts`). */
@@ -52,8 +56,11 @@ export interface PaneSelection {
 	readonly id: string | null;
 	/** `AppFrame`'s `bind:detailOpen`: false closes the pane (the sheet's Back control, Escape) */
 	detailOpen: boolean;
-	/** open a record picked from the list */
-	open(id: string): void;
+	/**
+	 * open a record picked from the list. `ask: false` only for the app opening what its own save just made (a create
+	 * sheet's `onCreated`, while the sheet's form still counts as dirty): nothing is left unsaved to ask about
+	 */
+	open(id: string, options?: { ask?: boolean }): void;
 	/** open a record reached from inside the open one: Back returns to the one before */
 	drill(id: string): void;
 	/** back to the list */
@@ -78,6 +85,42 @@ export interface PathPane {
  */
 export function paneEntryState(key: string, id: string): App.PageState {
 	return { pane: { key, id, depth: 0 } };
+}
+
+/**
+ * Open a record of a STATE app from elsewhere (the command palette's person hit, an inbox notice about a member): to
+ * `path` with the record as `paneEntryState(key, id)`, never its id in the URL. `goto` is invisible to the leave
+ * guard, so unsaved input is asked about first (`confirmLeave`); declining stays put and answers false. `onGo` runs
+ * once the user has agreed, before the navigation (a palette closes itself).
+ */
+export async function gotoPaneEntry(
+	path: ResolvedPathname,
+	key: string,
+	id: string,
+	onGo?: () => void
+): Promise<boolean> {
+	if (!confirmLeave()) return false;
+	onGo?.();
+	// not-a-guard: the record was offered by a read the caller may already make
+	await goto(path, { state: paneEntryState(key, id) });
+	return true;
+}
+
+/**
+ * The click of a real link to a state app's list (`<a href={path}>`) that opens one record there: a plain click goes
+ * through [gotoPaneEntry]; a modified click is the browser's (a new tab opens the list, since the record travels in
+ * history state only).
+ */
+export function paneEntryClick(
+	path: ResolvedPathname,
+	key: string,
+	id: string
+): (event: MouseEvent) => void {
+	return (event) => {
+		if (!plainClick(event)) return;
+		event.preventDefault();
+		void gotoPaneEntry(path, key, id);
+	};
 }
 
 /** The params the open record owns, never the list: its tab (`useUrlTab`). */
@@ -127,15 +170,19 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 		});
 	}
 
-	function open(next: string): void {
-		if (id === next) return;
+	// Every move below is a `goto` or a shallow Back, which the leave guard's `beforeNavigate` never questions: unsaved
+	// input in the open record (a form, an activation's temporary passwords) is asked about first (`confirmLeave`), and
+	// "stay" leaves everything where it is.
+
+	function open(next: string, { ask = true }: { ask?: boolean } = {}): void {
+		if (id === next || (ask && !confirmLeave())) return;
 		// from the bare list: one entry over it; a record already open: swapped in place
 		if (id === null) show(next, { depth: 1, rooted: true, list: listQuery() }, false);
 		else show(next, { depth, rooted, list }, true);
 	}
 
 	function drill(next: string): void {
-		if (id === next) return;
+		if (id === next || !confirmLeave()) return;
 		if (id === null) show(next, { depth: 1, rooted: true, list: listQuery() }, false);
 		else show(next, { depth: depth + 1, rooted, list }, false);
 	}
@@ -145,7 +192,10 @@ export function createPaneSelection(key: string, pathPane?: PathPane): PaneSelec
 		// back over the entries this pane added, to its list, while the list's query is still the one it opened over
 		// (a filter, list tab or page changed meanwhile would come back undone; the record's own tab is no list
 		// change); anything else is rewritten closed in place
-		if (depth > 0 && rooted && list === listQuery()) history.go(-depth);
+		const back = depth > 0 && rooted && list === listQuery();
+		// a path app's Back is a real navigation (`popstate`): the leave guard asks there itself, so not twice
+		if (!(back && pathPane) && !confirmLeave()) return;
+		if (back) history.go(-depth);
 		else show(undefined, { depth: 0 }, true);
 	}
 

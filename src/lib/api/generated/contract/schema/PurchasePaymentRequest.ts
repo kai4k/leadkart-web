@@ -9,11 +9,11 @@ import { PurchaseAllocation } from './PurchaseAllocation';
 
 export const PurchasePaymentRequest = /*#__PURE__*/ z
 	.object({
-		supplier_id: z.string().uuid(),
-		amount_paise: z.number().int().gte(1),
-		method: z.enum(['neft', 'rtgs', 'upi', 'cheque', 'cash']),
-		reference: z.string().max(100).optional(),
-		paid_on: z.string(),
-		allocations: z.array(PurchaseAllocation).max(100).optional()
+		supplier_id: /*#__PURE__*/ z.string().uuid(),
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
+		method: /*#__PURE__*/ z.enum(['neft', 'rtgs', 'upi', 'cheque', 'cash']),
+		reference: /*#__PURE__*/ z.string().max(100).optional(),
+		paid_on: /*#__PURE__*/ z.string(),
+		allocations: /*#__PURE__*/ z.array(PurchaseAllocation).max(100).optional()
 	})
 	.passthrough();

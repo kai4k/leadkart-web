@@ -8,8 +8,9 @@ import { z } from 'zod';
 
 export const UpdateUserProfileRequest = /*#__PURE__*/ z
 	.object({
-		designation: z.string().max(120),
-		department: z.string().max(120),
-		status_message: z.string().max(280)
+		designation: /*#__PURE__*/ z.string().max(120),
+		department: /*#__PURE__*/ z.string().max(120),
+		status_message: /*#__PURE__*/ z.string().max(280),
+		mobile: /*#__PURE__*/ z.string().nullish()
 	})
 	.passthrough();

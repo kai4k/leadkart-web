@@ -8,12 +8,13 @@ import { z } from 'zod';
 
 export const HomePeekRow = /*#__PURE__*/ z
 	.object({
-		id: z.string(),
-		name: z.string(),
-		ref: z.string().optional(),
-		place: z.string().optional(),
-		days: z.number().int().optional(),
-		items: z.number().int().optional(),
-		amount_paise: z.number().int().optional()
+		id: /*#__PURE__*/ z.string(),
+		document_kind: /*#__PURE__*/ z.literal('opening').optional(),
+		name: /*#__PURE__*/ z.string(),
+		ref: /*#__PURE__*/ z.string().optional(),
+		place: /*#__PURE__*/ z.string().optional(),
+		days: /*#__PURE__*/ z.number().int().optional(),
+		items: /*#__PURE__*/ z.number().int().optional(),
+		amount_paise: /*#__PURE__*/ z.number().int().optional()
 	})
 	.passthrough();

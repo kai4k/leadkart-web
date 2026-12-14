@@ -7,6 +7,7 @@ import { vi } from 'vitest';
 
 export interface DoubleState {
 	receivable: unknown;
+	opening: unknown;
 	cheque: unknown;
 	slip: unknown;
 	readError: unknown;
@@ -21,6 +22,7 @@ export interface DoubleState {
 
 const fresh = (): DoubleState => ({
 	receivable: undefined,
+	opening: undefined,
 	cheque: undefined,
 	slip: undefined,
 	readError: null,
@@ -60,7 +62,8 @@ const names = [
 	'createDepositSlip',
 	'setSlipCheques',
 	'depositSlip',
-	'clearSlip'
+	'clearSlip',
+	'fillOpeningBillNumber'
 ] as const;
 export const muts = {} as Record<(typeof names)[number], Mutation>;
 export const resetMutations = () => {
@@ -68,7 +71,7 @@ export const resetMutations = () => {
 };
 resetMutations();
 
-const read = (key: 'receivable' | 'cheque' | 'slip') => () => ({
+const read = (key: 'receivable' | 'opening' | 'cheque' | 'slip') => () => ({
 	get isPending() {
 		return state[key] === undefined && state.readError === null;
 	},
@@ -121,6 +124,7 @@ const listOf =
 
 export const queriesDouble = {
 	receivableQuery: read('receivable'),
+	openingReceivableQuery: read('opening'),
 	chequeQuery: read('cheque'),
 	depositSlipQuery: read('slip'),
 	customerDuesQuery: ofCustomer('dues'),
@@ -156,5 +160,6 @@ export const queriesDouble = {
 	createDepositSlipMutation: () => muts.createDepositSlip,
 	setSlipChequesMutation: () => muts.setSlipCheques,
 	depositSlipMutation: () => muts.depositSlip,
-	clearSlipMutation: () => muts.clearSlip
+	clearSlipMutation: () => muts.clearSlip,
+	fillOpeningBillNumberMutation: () => muts.fillOpeningBillNumber
 };

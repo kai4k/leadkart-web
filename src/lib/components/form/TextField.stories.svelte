@@ -11,19 +11,19 @@
 </script>
 
 <Story name="Default">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField label="Email" placeholder="you@example.com" />
 	</div>
 </Story>
 
 <Story name="With value">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField label="Email" value="alice@example.com" />
 	</div>
 </Story>
 
 <Story name="With hint">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField
 			label="Display name"
 			hint="Visible to your team. Max 64 characters."
@@ -33,7 +33,7 @@
 </Story>
 
 <Story name="With error">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField
 			label="Email"
 			value="not-an-email"
@@ -44,19 +44,19 @@
 </Story>
 
 <Story name="Disabled">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField label="Email" value="alice@example.com" disabled />
 	</div>
 </Story>
 
 <Story name="Required">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField label="Email" required placeholder="you@example.com" />
 	</div>
 </Story>
 
 <Story name="With leading icon">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField label="Email" placeholder="you@example.com">
 			{#snippet leading()}
 				<Icon icon={Inbox} size="sm" />
@@ -66,7 +66,7 @@
 </Story>
 
 <Story name="Search variant">
-	<div style="width: 320px;">
+	<div class="w-80">
 		<TextField label="Search" srLabel placeholder="Search tenants, persons, leads…">
 			{#snippet leading()}
 				<Icon icon={Search} size="sm" />

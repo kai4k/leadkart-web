@@ -9,8 +9,8 @@ import { SalesTargetVersion } from './SalesTargetVersion';
 
 export const SalesTargetHistoryResponse = /*#__PURE__*/ z
 	.object({
-		membership_id: z.string().uuid(),
-		period: z.string(),
-		versions: z.array(SalesTargetVersion)
+		membership_id: /*#__PURE__*/ z.string().uuid(),
+		period: /*#__PURE__*/ z.string(),
+		versions: /*#__PURE__*/ z.array(SalesTargetVersion)
 	})
 	.passthrough();

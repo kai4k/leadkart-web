@@ -8,13 +8,8 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
-	import {
-		Combobox,
-		FormSheet,
-		TextareaField,
-		TextField,
-		PasswordField
-	} from '#lib/components/form/index.ts';
+	import { Combobox, FormSheet, TextareaField, TextField } from '#lib/components/form/index.ts';
+	import PasswordField from '#lib/components/form/PasswordField.svelte';
 	import { createUserMutation } from '#lib/features/users/queries.ts';
 	import { createDirectoryPicker } from '#lib/features/users/directory-picker.svelte.ts';
 	import { createUserRequestSchema } from '#lib/features/users/schemas.ts';
@@ -82,7 +77,8 @@
 		first_name: '',
 		last_name: '',
 		manager_id: '',
-		manager_reason: ''
+		manager_reason: '',
+		mobile: ''
 	})}
 	{onSubmit}
 	closeOnSuccess={false}
@@ -122,6 +118,15 @@
 			maxlength={100}
 			error={form.errors.last_name}
 		/>
+		<!-- lane OW: a mobile set here is the admin's, so customers imported for this number are assigned to the member -->
+		<TextField
+			label="Mobile (optional)"
+			name="mobile"
+			format="phone"
+			bind:value={() => form.values.mobile ?? '', (v) => (form.values.mobile = v)}
+			hint="Customers imported with this number are assigned to them."
+			error={form.errors.mobile}
+		/>
 		<PasswordField
 			label="Initial password"
 			name="password"
@@ -133,7 +138,7 @@
 		/>
 		<p class="caption text-muted-foreground">
 			The user must change this at first sign-in, and it works for 24 hours; after that you reset
-			it. {$_('form.existingSignInNote')}
+			it.
 		</p>
 		<!-- ADR 0076 G4d: placed under that manager by the rules of "Reports to"; a refusal adds nobody.
 			A creator who may not search the directory (403) gets no field, not a silent "No manager" list. -->
@@ -167,12 +172,7 @@
 {#snippet done(success: Added, { again }: { again: () => void })}
 	{#if success}
 		<Alert variant="success">
-			Member added.
-			{#if success.personExisted === true}
-				They already sign in to another company with their own password, and keep it.
-			{:else if success.personExisted === false}
-				They sign in with the temporary password you set.
-			{/if}
+			Member added. They sign in to your company with the temporary password you set.
 		</Alert>
 		<div class="cluster mt-4">
 			<Button variant="ghost" onclick={again}>Add another</Button>

@@ -3,7 +3,6 @@
  * dialog (ImpersonateModal) is reached through `app.ts` instead.
  */
 export { default as ImpersonationBanner } from './components/ImpersonationBanner.svelte';
-export { impersonation } from './stores/impersonation.svelte';
 export {
 	createImpersonationSessionRequestSchema,
 	createImpersonationSessionResponseSchema,

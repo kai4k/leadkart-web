@@ -27,23 +27,29 @@
 		StatusPill
 	} from '#lib/components/ui/index.ts';
 	import { Icon, UserCheck, UserPlus, Users } from '#lib/icons/index.ts';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import {
 		createDialogState,
 		createPaneSelection,
 		createUrlFilters,
 		type ListSearch
 	} from '#lib/hooks/index.ts';
-	import { USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { USER_STATUS_OPTIONS, session } from '#lib/features/auth/index.ts';
+	import { pastImportsList } from '#lib/features/imports/index.ts';
 	import { rolesListQuery } from '#lib/features/roles/index.ts';
 	import type { PolicyRules } from '#lib/utils/password-policy.ts';
 	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 	import type { Snippet } from 'svelte';
 	import type { MemberHandover } from '../types';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import { TEAM_URL_FILTERS } from '../filter-fields';
 	import { leaverReportsQuery, membersList } from '../queries';
 	import { createMemberPermissions } from '../member-permissions.svelte.ts';
 	import { reportsToLeaverIn, stuckIdsOf } from '../view-models-lifecycle';
 	import {
+		importFilterOptions,
+		MEMBER_PANE,
 		memberRow,
 		roleNamesById,
 		teamListParams,
@@ -74,14 +80,10 @@
 	};
 	let { search, scope = 'own', passwordPolicy, handover, holdings, nav }: Props = $props();
 
-	const filters = createUrlFilters<TeamUrlFilters>({
-		status: { type: 'string', label: 'Status' },
-		line: { type: 'string', label: 'Reporting line' },
-		role: { type: 'string', label: 'Role' }
-	});
+	const filters = createUrlFilters<TeamUrlFilters>(TEAM_URL_FILTERS);
 
 	// the open member: a history entry whose state holds the id, never the URL (Back closes it)
-	const selection = createPaneSelection('member');
+	const selection = createPaneSelection(MEMBER_PANE);
 
 	const may = createMemberPermissions();
 	const createDialog = createDialogState();
@@ -107,10 +109,17 @@
 	const stuck = leaverReportsQuery();
 	const stuckIds = $derived(stuckIdsOf(stuck.data ?? []));
 
+	// the company's past team imports (the Import filter's choices): read only by a caller who may import, and only
+	// once the filters open or the URL names an import (its chip's label), never on every visit
+	const imports = pastImportsList(
+		() => 'users',
+		() => may.import && (filtersOpen || Boolean(params.filters.import_id))
+	);
+
 	const hasNarrowing = $derived(
 		Boolean(q) ||
 			params.status !== 'active' ||
-			Boolean(params.filters.manager || params.filters.role)
+			Boolean(params.filters.manager || params.filters.role || params.filters.import_id)
 	);
 
 	const statusOptions = $derived([
@@ -136,7 +145,17 @@
 			label: 'Role',
 			type: 'select',
 			options: roles.map((r) => ({ value: r.id, label: r.name }))
-		}
+		},
+		...(may.import
+			? [
+					{
+						key: 'import',
+						label: 'Import',
+						type: 'select' as const,
+						options: importFilterOptions(imports.items)
+					}
+				]
+			: [])
 	]);
 
 	/** The chip that is on is Active or Inactive; none on is All. */
@@ -190,6 +209,23 @@
 						>
 							<Icon icon={UserCheck} size="xs" /> Activate members
 						</Button>
+					{/if}
+					{#if scope === 'operator'}
+						<ImportAction
+							route={NAV_ROUTES.scopeMembersImport}
+							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
+							label="Import team"
+							href={resolve('/(app)/operator/scope/members/import')}
+						/>
+					{:else}
+						<ImportAction
+							route={NAV_ROUTES.teamImport}
+							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
+							label="Import team"
+							href={resolve('/(app)/settings/users/import')}
+						/>
 					{/if}
 					{#if may.create}
 						<Button size="sm" onclick={() => createDialog.show()}>
@@ -277,10 +313,11 @@
 <LazyComponent
 	load={loadActivateMembersSheet}
 	when={activating}
+	onerror={() => (activating = false)}
 	props={{
 		open: activating,
 		onOpenChange: (o: boolean) => (activating = o),
-		filters: { q, role: params.filters.role },
+		filters: { q, role: params.filters.role, import_id: params.filters.import_id },
 		count: inactiveCount,
 		roleNames,
 		onResultCloseAutoFocus: focusOnClose(() => [activateButton, listHeading])

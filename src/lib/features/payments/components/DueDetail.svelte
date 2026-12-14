@@ -17,7 +17,7 @@
 	import { PaymentDialog } from '#lib/features/orders/index.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import type { ReceivableDto } from '../schemas';
+	import type { ReceivableDetail } from '../schemas';
 	import { logReminderMutation, receivableQuery } from '../queries';
 	import { dueDistance, dueStatusView, inChequesNote, whatsappReminderLink } from '../view-models';
 	import CustomerAccountTray from './CustomerAccountTray.svelte';
@@ -38,7 +38,7 @@
 
 	// "Pay by cheque" is the cheque register's one form: the Record cheque sheet opens for this customer, with this
 	// invoice first and what no other cheque already promises as the amount
-	function payByCheque(r: ReceivableDto) {
+	function payByCheque(r: ReceivableDetail) {
 		openChequeHandoff(`${page.url.pathname}${page.url.search}`, {
 			customer_lead_id: r.customer_lead_id,
 			customer_name: r.customer_name,

@@ -5,8 +5,10 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { z } from 'zod';
+import { ConflictError } from '#lib/api/errors.ts';
 import * as gw from '#lib/features/purchase/api.ts';
 import {
+	OpeningPayableDto,
 	PurchaseAgeing,
 	PurchaseBalances,
 	PurchaseBill,
@@ -114,7 +116,9 @@ describe('reads of one record', () => {
 		['bill', gw.getBill, 'bills', PurchaseBill],
 		['payment', gw.getPayment, 'payments', PurchasePayment],
 		['debit note', gw.getDebitNote, 'debit-notes', PurchaseDebitNote],
-		['challan', gw.getChallan, 'job-work-challans', PurchaseChallan]
+		['challan', gw.getChallan, 'job-work-challans', PurchaseChallan],
+		// what the company owed a supplier at the cut-over (lane OA): its own resource, never a bill
+		['opening payable', gw.getOpeningPayable, 'opening-payables', OpeningPayableDto]
 	];
 	it.each(details)('%s: GET its path and parses it', async (_n, get, noun, schema) => {
 		const last = stub(() => json(fake(schema)));
@@ -282,12 +286,37 @@ describe('writes', () => {
 			{ credit_ref: 'CN-1' }
 		],
 		[
+			'retryReceipt',
+			() => gw.retryReceipt(ID),
+			'POST',
+			`goods-receipts/${ID}/retry`,
+			PurchaseGoodsReceipt,
+			{}
+		],
+		[
+			'retryDebitNote',
+			() => gw.retryDebitNote(ID),
+			'POST',
+			`debit-notes/${ID}/retry`,
+			PurchaseDebitNote,
+			{}
+		],
+		[
 			'receiveChallan',
 			() => gw.receiveChallan(ID, { fg_qty: 3 } as never),
 			'POST',
 			`job-work-challans/${ID}/receipts`,
 			PurchaseChallan,
 			{ fg_qty: 3 }
+		],
+		// an opening bill an import landed without its number takes one, once (lane OA, BFF 5ab)
+		[
+			'fillOpeningPayableBillNumber',
+			() => gw.fillOpeningPayableBillNumber(ID, { bill_number: 'INV-77' }),
+			'PATCH',
+			`opening-payables/${ID}`,
+			OpeningPayableDto,
+			{ bill_number: 'INV-77' }
 		]
 	];
 	it.each(steps)(
@@ -310,6 +339,26 @@ describe('writes', () => {
 	it('a create that Go answers 204 is null too', async () => {
 		stub(() => new Response(null, { status: 204 }));
 		expect(await gw.createOrder({ supplier_id: ID, lines: [] })).toBeNull();
+	});
+
+	it.each([
+		['retryReceipt', () => gw.retryReceipt(ID)],
+		['retryDebitNote', () => gw.retryDebitNote(ID)]
+	])(
+		'%s on a document Inventory already answered is a typed conflict, not_pending',
+		async (_n, run) => {
+			stub(() =>
+				json({ type: 'about:blank', title: 'Conflict', status: 409, error: 'not_pending' }, 409)
+			);
+			const err = await run().catch((e: unknown) => e);
+			expect(err).toBeInstanceOf(ConflictError);
+			expect((err as ConflictError).code).toBe('not_pending');
+		}
+	);
+
+	it('a create answers its status, so the toast can say it is taking stock in', async () => {
+		stub(() => json({ id: ID, number: 'GRN-1', status: 'pending' }, 201));
+		expect(await gw.postReceipt({} as never)).toMatchObject({ status: 'pending' });
 	});
 
 	it('a refusal from Go reaches the caller as an error, not as data', async () => {

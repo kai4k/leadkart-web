@@ -1,0 +1,35 @@
+name: size-approved
+# When the owner adds the `size-approved` label to a PR, re-run the failed jobs of the PR's latest CI run: its size job
+# reads the labels live (_size.yml) and counts the label only when a repo admin applied it after the head was pushed,
+# so the re-run passes for the owner's approval alone, and CI pass with it (docs/performance/size-budget-policy.md).
+# Uses the built-in GITHUB_TOKEN alone. A fork's token is read-only here: the owner re-runs a fork PR's jobs by hand.
+# The label name is scripts/size/diff.mjs's; the owner creates the label once in the repo.
+
+on:
+  pull_request:
+    types: [labeled]
+
+permissions:
+  actions: write
+  contents: read
+
+jobs:
+  rerun:
+    name: Re-run the size check
+    if: github.event.label.name == 'size-approved'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Re-run the failed jobs of the PR's CI run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          id=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow ci.yml --commit "$HEAD_SHA" \
+            --event pull_request --limit 1 --json databaseId --jq '.[0].databaseId')
+          if [ -z "$id" ]; then echo "No CI run for $HEAD_SHA yet: its size job will read the label."; exit 0; fi
+          # a run still going reads the label when its size job starts, unless that job already failed: wait, then judge
+          gh run watch "$id" --repo "$GITHUB_REPOSITORY" > /dev/null || true
+          if [ "$(gh run view "$id" --repo "$GITHUB_REPOSITORY" --json conclusion --jq .conclusion)" = failure ]; then
+            gh run rerun "$id" --repo "$GITHUB_REPOSITORY" --failed
+          fi

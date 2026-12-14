@@ -16,10 +16,7 @@ import { formEmailField } from '#lib/api/request-schema.ts';
 export const temporaryPasswordSchema = TemporaryPasswordResponse;
 export type TemporaryPassword = z.output<typeof temporaryPasswordSchema>;
 
-/**
- * The answer of bringing a leaver back (ADR 0079): a fresh temporary password, once, or none when the person is Active
- * in another company (`person_existed`: they keep the sign-in they have).
- */
+/** The answer of bringing a leaver back (ADR 0079): a fresh temporary password for this company's login, once. */
 export const reactivateUserResponseSchema = ReactivateUserResponse;
 export type ReactivateUserAnswer = z.output<typeof reactivateUserResponseSchema>;
 

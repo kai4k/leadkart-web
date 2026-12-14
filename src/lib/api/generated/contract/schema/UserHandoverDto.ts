@@ -8,24 +8,24 @@ import { z } from 'zod';
 
 export const UserHandoverDto = /*#__PURE__*/ z
 	.object({
-		id: z.string().uuid(),
-		status: z.enum(['running', 'done', 'needs_owner', 'needs_attention']),
-		requests_cancelled: z.number().int(),
-		reports: z
+		id: /*#__PURE__*/ z.string().uuid(),
+		status: /*#__PURE__*/ z.enum(['running', 'done', 'needs_owner', 'needs_attention']),
+		requests_cancelled: /*#__PURE__*/ z.number().int(),
+		reports: /*#__PURE__*/ z
 			.object({
-				to: z.string().uuid().optional(),
-				moved: z.number().int(),
-				skipped: z.number().int()
+				to: /*#__PURE__*/ z.string().uuid().optional(),
+				moved: /*#__PURE__*/ z.number().int(),
+				skipped: /*#__PURE__*/ z.number().int()
 			})
 			.passthrough(),
-		work: z.array(
-			z
+		work: /*#__PURE__*/ z.array(
+			/*#__PURE__*/ z
 				.object({
-					kind: z.enum(['leads', 'tasks']),
-					to: z.string().uuid().optional(),
-					chosen: z.enum(['manager', 'member', 'auto', 'fallback']),
-					assigned: z.number().int(),
-					left: z.number().int()
+					kind: /*#__PURE__*/ z.enum(['leads', 'tasks']),
+					to: /*#__PURE__*/ z.string().uuid().optional(),
+					chosen: /*#__PURE__*/ z.enum(['manager', 'member', 'auto', 'fallback']),
+					assigned: /*#__PURE__*/ z.number().int(),
+					left: /*#__PURE__*/ z.number().int()
 				})
 				.passthrough()
 		)

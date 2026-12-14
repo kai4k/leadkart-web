@@ -63,3 +63,17 @@ describe('Alert role override and the form-error marker (fix round C)', () => {
 		expect(root().hasAttribute('data-form-error')).toBe(false);
 	});
 });
+
+describe('Alert compact (one line)', () => {
+	it('a compact tray sets its tone word and sentence side by side, on a tighter inset', () => {
+		render({ variant: 'tray', tone: 'warning', compact: true });
+		const tone = target.querySelector('[data-slot="alert-tone"]')!;
+		expect(tone.parentElement!.className).toContain('flex-wrap');
+		expect(root().className).toContain('py-2');
+	});
+	it('a tray is stacked by default', () => {
+		render({ variant: 'tray', tone: 'warning' });
+		const tone = target.querySelector('[data-slot="alert-tone"]')!;
+		expect(tone.parentElement!.className).not.toContain('flex-wrap');
+	});
+});

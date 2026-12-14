@@ -505,4 +505,91 @@ describe('sideways scroll (the apps outrun the bar)', () => {
 		lay(900, 600, 200);
 		expect(scrollBy).toHaveBeenCalledTimes(1);
 	});
+
+	// heavy run 2026-12-12: Firefox's range runs a fraction past scrollWidth's whole pixels (909 - 765 = 144, the end at
+	// 144.6); stopped at 144, the last app stayed 0.6 px under the edge
+	it('a reveal past the end of the range is stopped by the browser, at its own edge', async () => {
+		await render({ current: 'home' });
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		placeAt(items().at(-1)!, 820, 100);
+		lay(900, 600, 0);
+		// (a keyboard focus)
+		vi.spyOn(HTMLAnchorElement.prototype, 'matches').mockReturnValue(true);
+		items().at(-1)!.focus();
+		await new Promise((done) => requestAnimationFrame(done));
+		expect(lefts(scrollBy)).toEqual([320]);
+	});
+
+	// heavy run 2026-12-12 (dock.spec "arrow keys, Home and End", 7 of 96 under load): End set the list off towards the
+	// end, Home landed before it had moved, and its reveal, seeing the first app in view, let the list run on to the end
+	it('a key reveal judges where the list is heading: Home before End has moved brings the list back', async () => {
+		await render({ current: 'home' });
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		items().forEach((a, i) => placeAt(a, i * 150, 100));
+		lay(900, 600, 0);
+		const frame = () => new Promise((done) => requestAnimationFrame(done));
+		// (a keyboard focus: jsdom's own :focus-visible guesses from the last event, and a roving focus fools it)
+		const matches = HTMLElement.prototype.matches;
+		vi.spyOn(HTMLAnchorElement.prototype, 'matches').mockImplementation(function (
+			this: HTMLAnchorElement,
+			selector: string
+		) {
+			return selector === ':focus-visible'
+				? document.activeElement === this
+				: matches.call(this, selector);
+		});
+		items()[0]!.focus();
+		press('End', {}, document.activeElement!);
+		await frame();
+		// (the list moves only when the browser gets to it: here, not yet)
+		expect(lefts(scrollBy)).toEqual([250]);
+		press('Home', {}, document.activeElement!);
+		await frame();
+		expect(lefts(scrollBy)).toEqual([250, 0]);
+		// a scroll that stopped elsewhere (a wheel took over) is where the list is: an app in view there stays put
+		lay(900, 600, 100);
+		list().dispatchEvent(new Event('scrollend'));
+		for (const _ of [1, 2, 3]) {
+			press('ArrowRight', {}, document.activeElement!);
+			await frame();
+		}
+		expect(document.activeElement).toBe(items()[3]);
+		expect(lefts(scrollBy)).toEqual([250, 0]);
+	});
+
+	// review of the heavy-run fixes, I-1: Safari up to 18 (iOS PWA too) never fires scrollend, so a reveal the person
+	// interrupts must clear its aim by itself or the next reveal is judged against a place the row is not heading to
+	it('an interrupted reveal does not outlive the person scrolling away, without scrollend', async () => {
+		await render({ current: 'home' });
+		// (this engine has no scrollend: nothing below dispatches it)
+		const scrollBy = spyScrollBy();
+		placeAt(list(), 0, 600);
+		items().forEach((a, i) => placeAt(a, i * 150, 100));
+		lay(900, 600, 0);
+		const frame = () => new Promise((done) => requestAnimationFrame(done));
+		const matches = HTMLElement.prototype.matches;
+		vi.spyOn(HTMLAnchorElement.prototype, 'matches').mockImplementation(function (
+			this: HTMLAnchorElement,
+			selector: string
+		) {
+			return selector === ':focus-visible'
+				? document.activeElement === this
+				: matches.call(this, selector);
+		});
+		items()[0]!.focus();
+		press('End', {}, document.activeElement!);
+		await frame();
+		expect(lefts(scrollBy)).toEqual([250]);
+		// the reveal runs towards 250, then the person's swipe takes the row back: away from where it was heading
+		lay(900, 600, 100);
+		list().dispatchEvent(new Event('scroll'));
+		lay(900, 600, 20);
+		list().dispatchEvent(new Event('scroll'));
+		// an app past the edge where the row is (not where it was heading) is brought into view
+		items()[4]!.focus();
+		await frame();
+		expect(lefts(scrollBy)).toEqual([250, 100]);
+	});
 });

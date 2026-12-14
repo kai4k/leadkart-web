@@ -8,6 +8,8 @@
  *            drops it when the render ends). The Node process renders every
  *            user's pages, so a shared server cache hands one user's data
  *            (capabilities seeded from `initialData`) to the next user's HTML.
+ *   Both start with the first screen the page's load read (`first-screen.ts`, `page.data.firstScreen`):
+ *            the server renders it, the browser hydrates the same answers.
  *
  * Mount in (app)/+layout.svelte via:
  *   const client = renderQueryClient();
@@ -40,12 +42,16 @@ import {
 	QueryClient,
 	QueryCache,
 	MutationCache,
+	hydrate,
 	notifyManager,
+	useQueryClient,
+	type DehydratedState,
 	type Mutation
 } from '@tanstack/svelte-query';
 import { onDestroy } from 'svelte';
 import { browser } from '$app/env';
 import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { toast } from '#lib/components/ui/index.ts';
 import {
 	describeError,
@@ -61,7 +67,6 @@ import { navigateHard } from './hard-reset';
 import { RATE_LIMIT_RETRY_SPACING_MS, rateLimitWaitMs } from './rate-limit';
 import { createSessionGuard } from './session-guard';
 import { clearSessionReads } from '#lib/utils/session-reads.ts';
-import { IMPERSONATION_SESSION_KEY } from '#lib/utils/impersonation-session-key.ts';
 
 /**
  * Exponential back-off of TanStack's default (1 s, 2 s, ... up to 30 s) for a transport fault.
@@ -90,6 +95,23 @@ function createRateLimitGate(now: () => number = Date.now) {
 // svelte-query 6.1.33 only `createMutation` goes through `notifyManager.batchCalls` (queries apply synchronously):
 // re-check this at the next adapter upgrade (pinned by query-client.test.ts on the real binding).
 notifyManager.setScheduler(queueMicrotask);
+
+/**
+ * Each client's session guard, for a call that goes to Go without TanStack (an import's dry run: it writes nothing, so it
+ * is no mutation): keyed by the client, so it lives exactly as long as the client and no request sees another's.
+ */
+const GUARDS = new WeakMap<QueryClient, (error: unknown) => boolean>();
+
+/** The session guard of `client` (true: the error ended the session or the scope, and is handled); none for a client
+ * this module did not make. */
+export function sessionGuardOf(client: QueryClient): (error: unknown) => boolean {
+	return (error) => GUARDS.get(client)?.(error) ?? false;
+}
+
+/** The session guard of the page's client: what a direct call hands its failure to, before it shows it. */
+export function useSessionGuard(): (error: unknown) => boolean {
+	return sessionGuardOf(useQueryClient());
+}
 
 /** A client with the app's defaults and the session guard wired to it. */
 export function createQueryClient(): QueryClient {
@@ -167,7 +189,19 @@ export function createQueryClient(): QueryClient {
 			}
 		}
 	});
+	GUARDS.set(client, sessionGuard.handle);
 	return client;
+}
+
+/**
+ * The short-lived client a page's load prefetches its first screen into (`first-screen.ts`), then dehydrates and
+ * drops. Bare on purpose: none of the app's reactions (the session guard, toasts) belong to a read made before the
+ * page exists, and a failed read is not retried (the page's own query reads it again).
+ */
+export function createPrefetchClient(): QueryClient {
+	return new QueryClient({
+		defaultOptions: { queries: { retry: false, staleTime: Number.POSITIVE_INFINITY } }
+	});
 }
 
 // The tab's client, created on first use. Browser only: never assigned on the server.
@@ -175,29 +209,27 @@ let browserClient: QueryClient | undefined;
 
 /**
  * The client for the current render. Call during component initialisation
- * (it registers the server-side teardown).
+ * (it registers the server-side teardown). It starts with the first screen the page's load read
+ * (`first-screen.ts`): on the server for the HTML, in the browser for the hydration of that HTML.
  */
 export function renderQueryClient(): QueryClient {
-	if (browser) return (browserClient ??= createQueryClient());
-	const client = createQueryClient();
-	// Queries never fetch during SSR, but the cache holds this request's data
-	// and gc timers; drop both once the render is done.
+	const client = browser ? (browserClient ??= createQueryClient()) : createQueryClient();
+	hydrate(client, (page.data as { firstScreen?: DehydratedState }).firstScreen);
+	if (browser) return client;
+	// Queries never fetch during SSR (the load read the first screen), but the cache holds this
+	// request's data and gc timers; drop both once the render is done.
 	onDestroy(() => client.clear());
 	return client;
 }
 
 /**
- * Clear everything user-specific the browser holds: the query cache and the
- * impersonation-session marker (the service worker stores nothing private). The ONE
+ * Clear everything user-specific the browser holds: the query cache and what this tab already read
+ * in the session (the service worker stores nothing private; an impersonation session is held by the
+ * BFF alone, in an httpOnly cookie). The ONE
  * implementation behind logout, the session guard and arrival on an auth page
  * (a session ended by a server redirect never ran the client guard).
  */
 export function clearUserBrowserState(): void {
 	browserClient?.clear();
 	clearSessionReads();
-	try {
-		window.localStorage.removeItem(IMPERSONATION_SESSION_KEY);
-	} catch {
-		// Storage can be unavailable (privacy mode); clearing is best-effort.
-	}
 }

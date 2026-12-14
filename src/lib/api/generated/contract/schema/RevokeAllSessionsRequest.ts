@@ -7,6 +7,6 @@
 import { z } from 'zod';
 
 export const RevokeAllSessionsRequest = /*#__PURE__*/ z
-	.object({ except_current: z.boolean(), reason: z.string() })
+	.object({ except_current: /*#__PURE__*/ z.boolean(), reason: /*#__PURE__*/ z.string() })
 	.partial()
 	.passthrough();

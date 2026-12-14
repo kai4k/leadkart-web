@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
-	import { ActionForm, TextField, type ActionFormResult } from '#lib/components/form/index.ts';
+	import { TextField, type ActionFormResult } from '#lib/components/form/index.ts';
+	import ActionForm from '#lib/components/form/ActionForm.svelte';
 	import { DescriptionList } from '#lib/components/ui/index.ts';
 	import { displayName, userStatus } from '#lib/features/auth/view-models.ts';
 	import type { UserDto } from '#lib/features/auth/types.ts';
@@ -62,6 +63,15 @@
 				placeholder="Optional — shown to teammates"
 				maxlength={280}
 				error={fieldError('status_message')}
+			/>
+			<!-- lane OW: the member's own number is kept, but only one an admin sets assigns customers to them -->
+			<TextField
+				label="Mobile"
+				name="mobile"
+				format="phone"
+				value={String(value('mobile') ?? profile.mobile ?? '')}
+				hint="Your admin sets the number customers are assigned by."
+				error={fieldError('mobile')}
 			/>
 		</section>
 	{/snippet}

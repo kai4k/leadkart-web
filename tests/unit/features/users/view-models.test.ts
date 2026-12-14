@@ -188,17 +188,14 @@ describe('canRevokeRole', () => {
 });
 
 describe('createUserOutcome: what the "Member added" panel can say', () => {
-	it('the member DTO: the membership id and whether the identity existed', () => {
-		expect(createUserOutcome({ ...u, membership_id: 'm1', person_existed: true })).toEqual({
-			membershipId: 'm1',
-			personExisted: true
-		});
+	it('the member DTO: the membership id, and nothing about other companies (a login is per company)', () => {
+		expect(createUserOutcome({ ...u, membership_id: 'm1' })).toEqual({ membershipId: 'm1' });
 	});
-	it('{ id } (the caller cannot read the member): the id stands as the membership id; nothing is claimed about the identity', () => {
-		expect(createUserOutcome({ id: 'm1' })).toEqual({ membershipId: 'm1', personExisted: null });
+	it('{ id } (the caller cannot read the member): the id stands as the membership id', () => {
+		expect(createUserOutcome({ id: 'm1' })).toEqual({ membershipId: 'm1' });
 	});
-	it('204: nothing to show, and nothing claimed', () => {
-		expect(createUserOutcome(null)).toEqual({ membershipId: null, personExisted: null });
+	it('204: nothing to show', () => {
+		expect(createUserOutcome(null)).toEqual({ membershipId: null });
 	});
 });
 

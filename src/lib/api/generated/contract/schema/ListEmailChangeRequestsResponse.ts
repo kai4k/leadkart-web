@@ -9,8 +9,8 @@ import { EmailChangeRequestDto } from './EmailChangeRequestDto';
 
 export const ListEmailChangeRequestsResponse = /*#__PURE__*/ z
 	.object({
-		requests: z.array(EmailChangeRequestDto),
-		has_more: z.boolean(),
-		next_cursor: z.string().optional()
+		requests: /*#__PURE__*/ z.array(EmailChangeRequestDto),
+		has_more: /*#__PURE__*/ z.boolean(),
+		next_cursor: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

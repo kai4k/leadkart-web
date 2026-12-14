@@ -1,7 +1,8 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { join, relative, resolve, sep } from 'node:path';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
-import { isPrecached } from '../../../src/service-worker/precache-filter.ts';
+import { isPrecached, isPrecachedBuildPath } from '../../../src/service-worker/precache-filter.ts';
 
 const sw = resolve(__dirname, '../../../build/client/service-worker.js');
 
@@ -22,7 +23,51 @@ if (!existsSync(sw) && process.env.CI) {
 		it('does not reference the removed $service-worker module', () => {
 			expect(readFileSync(sw, 'utf8')).not.toContain('$service-worker');
 		});
+
+		it('the precache list contains neither the import worker nor the import templates', async () => {
+			const precached = await installList(readFileSync(sw, 'utf8'));
+			// the run is real: the shell's entry chunks and the offline page are in it
+			expect(precached.some((p) => p.includes('/_app/immutable/entry/'))).toBe(true);
+			expect(precached).toContain('/offline.html');
+			expect(
+				precached.filter((p) => /_app\/immutable\/workers\/|import-templates\//.test(p))
+			).toEqual([]);
+		});
 	});
+}
+
+/**
+ * What the built worker hands `cache.addAll` on install: the module runs in a sandbox with a stand-in `self` and
+ * `caches` (its one import, Kit's `/_app/env.js`, becomes an empty env), then its install listener runs.
+ */
+async function installList(source: string): Promise<string[]> {
+	const envImport = /import\{env as (\w+)\}from"\/_app\/env\.js";/;
+	expect(source).toMatch(envImport); // the shape this sandbox stands in for
+	const listeners = new Map<string, (event: unknown) => void>();
+	let added: string[] = [];
+	const sandbox = {
+		URL,
+		Response,
+		location: { pathname: '/service-worker.js', origin: 'https://leadkart.test' },
+		self: {
+			addEventListener: (type: string, fn: (event: unknown) => void) => listeners.set(type, fn)
+		},
+		caches: {
+			keys: () => Promise.resolve([]),
+			open: () =>
+				Promise.resolve({
+					addAll: (paths: string[]) => {
+						added = paths;
+						return Promise.resolve();
+					}
+				})
+		}
+	};
+	runInNewContext(source.replace(envImport, 'var $1={};'), sandbox);
+	let done: Promise<unknown> = Promise.resolve();
+	listeners.get('install')?.({ waitUntil: (p: Promise<unknown>) => void (done = p) });
+	await done;
+	return added;
 }
 
 import { findFilesystemUrls } from '../../../scripts/arch/lib/css-urls.mjs';
@@ -72,7 +117,8 @@ describe('the precache list leaves out what offline never needs', () => {
 		'mstile-150x150.png',
 		'mstile-310x310.png',
 		'android-chrome-512x512.png',
-		'maskable-512x512.png'
+		'maskable-512x512.png',
+		'import-templates/team.xlsx'
 	])('%s is not precached', (f) => expect(isPrecached(f)).toBe(false));
 	it.each([
 		'favicon.ico',
@@ -93,11 +139,21 @@ describe('the precache list leaves out what offline never needs', () => {
 	});
 });
 
+/**
+ * Every FILE under static/, as the service worker's `assets` names it: relative, with forward slashes (a folder is not
+ * an asset, and Windows' `\\` would never match the filter's paths).
+ */
+function staticFiles(): string[] {
+	const root = resolve(__dirname, '../../../static');
+	return readdirSync(root, { recursive: true, withFileTypes: true })
+		.filter((entry) => entry.isFile())
+		.map((entry) => relative(root, join(entry.parentPath, entry.name)).split(sep).join('/'))
+		.sort();
+}
+
 describe('the filtered static list, compared with an independently written expected set', () => {
-	it('static/ minus the link-preview image, the Windows tiles and the 512 px icons is exactly what is precached', () => {
-		const statics = readdirSync(resolve(__dirname, '../../../static'), { recursive: true })
-			.map(String)
-			.sort();
+	it('static/ minus the link-preview image, the Windows tiles, the 512 px icons and the import templates is exactly what is precached', () => {
+		const statics = staticFiles();
 		const precached = statics.filter((f) => isPrecached(f));
 		// written by hand, not derived from NOT_PRECACHED: a file added to static/ must be decided here
 		expect(precached).toEqual([
@@ -110,9 +166,15 @@ describe('the filtered static list, compared with an independently written expec
 			'manifest.webmanifest',
 			'offline.html'
 		]);
-		// robots.txt is for crawlers, never for the offline shell
+		// robots.txt is for crawlers, never for the offline shell; an import template is fetched on its import view only
 		expect(statics.filter((f) => !isPrecached(f))).toEqual([
 			'android-chrome-512x512.png',
+			'import-templates/batches.xlsx',
+			'import-templates/customers.xlsx',
+			'import-templates/medicines.xlsx',
+			'import-templates/open-bills.xlsx',
+			'import-templates/suppliers.xlsx',
+			'import-templates/team.xlsx',
 			'maskable-512x512.png',
 			'mstile-150x150.png',
 			'mstile-310x310.png',
@@ -120,4 +182,16 @@ describe('the filtered static list, compared with an independently written expec
 			'robots.txt'
 		]);
 	});
+});
+
+describe('the build paths the install leaves out: the import file reader worker, fetched on an import view only', () => {
+	it.each([
+		'_app/immutable/workers/read-sheet.worker-BdF3x9.js',
+		'/_app/immutable/workers/read-sheet.worker-BdF3x9.js'
+	])('%s is not precached', (f) => expect(isPrecachedBuildPath(f)).toBe(false));
+	it.each([
+		'_app/immutable/entry/start.BdF3x9.js',
+		'_app/immutable/chunks/workers.BdF3x9.js',
+		'_app/immutable/assets/app.BdF3x9.css'
+	])('%s is precached', (f) => expect(isPrecachedBuildPath(f)).toBe(true));
 });

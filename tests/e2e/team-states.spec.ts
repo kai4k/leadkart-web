@@ -9,7 +9,11 @@ import {
 	NO_LEAVER_REPORTS
 } from './helpers/member-reads';
 import { fake } from '../support/fake/playwright';
-import { ReactivateUserResponse } from '../../src/lib/api/generated/openapi-zod';
+import {
+	ActivatedUserDto,
+	ActivateUsersResponse,
+	ReactivateUserResponse
+} from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * Team: what the member pane offers per state (Active, Inactive, Left). The mock stands for Go; what the web sends
@@ -107,7 +111,8 @@ test.describe('Team: a member by state', () => {
 		await expect(pane.getByRole('button', { name: 'Reactivate' })).toHaveCount(0);
 	});
 
-	test('a left member offers Reactivate, and an existing password is said, not shown', async ({
+	// a login is (company, email) (ADR 0079 amendment, 2026-12-09): every reactivated member gets this company's own
+	test('a left member offers Reactivate, and comes back with a temporary password shown once', async ({
 		page
 	}) => {
 		await openMember(page, 'left');
@@ -116,11 +121,7 @@ test.describe('Team: a member by state', () => {
 				method: 'POST',
 				path: `/api/v1/users/${ID}/reactivate`,
 				status: 201,
-				body: Object.fromEntries(
-					Object.entries(fake(ReactivateUserResponse, { person_existed: true })).filter(
-						([k]) => k !== 'temporary_password'
-					)
-				),
+				body: fake(ReactivateUserResponse, { temporary_password: 'Calm-Heron-Maple-4821' }),
 				headers: { 'cache-control': 'no-store' }
 			}
 		]);
@@ -128,11 +129,10 @@ test.describe('Team: a member by state', () => {
 		await expect(pane.getByRole('button', { name: 'Mark as left' })).toHaveCount(0);
 		await pane.getByRole('button', { name: 'Reactivate' }).click();
 		const dialog = page.getByRole('dialog');
+		await expect(dialog).not.toContainText('another company');
 		await dialog.getByRole('button', { name: 'Reactivate' }).click();
-		await expect(dialog).toContainText(
-			'Dev Nair is back. They sign in with their existing password.'
-		);
-		await expect(page.getByTestId('temporary-password')).toHaveCount(0);
+		await expect(page.getByTestId('temporary-password')).toHaveText('Calm-Heron-Maple-4821');
+		await expect(dialog).not.toContainText('existing password');
 	});
 
 	test("mark as left keeps today's hand-over dialog", async ({ page }) => {
@@ -144,5 +144,61 @@ test.describe('Team: a member by state', () => {
 		await expect(page.getByTestId('handover-counts')).toBeVisible();
 		await expect(dialog.getByRole('radio', { name: /their team lead/i })).toBeChecked();
 		await expect(dialog.getByRole('button', { name: 'Mark as left' })).toBeVisible();
+	});
+});
+
+// Below 760 px the member opens as a sheet over the list (one pane), and its Back control closes it through the pane
+// selection, which asks the leave guards first (b61c6c49). Declining keeps the sheet and what it holds.
+test.describe('Team: one pane, the sheet closed while an activation runs', () => {
+	test.use({ viewport: { width: 700, height: 800 } });
+
+	test('declining the leave prompt keeps the sheet open, and the password arrives in it', async ({
+		page
+	}) => {
+		await openMember(page, 'inactive');
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/users/activations',
+				status: 200,
+				headers: { 'cache-control': 'no-store' },
+				body: fake(ActivateUsersResponse, {
+					activated: [
+						fake(ActivatedUserDto, {
+							membership_id: ID,
+							name: 'Dev Nair',
+							temporary_password: 'Tmp-Dev-4Kp2-8wQz'
+						})
+					],
+					skipped: [],
+					remaining: 0,
+					not_allowed: 0
+				})
+			}
+		]);
+		// the activation's call is held until the prompt has been answered: it is running meanwhile
+		let release!: () => void;
+		const held = new Promise<void>((resolve) => (release = resolve));
+		await page.route('**/api/v1/users/activations', async (route) => {
+			await held;
+			await route.continue();
+		});
+
+		const sheet = page.getByRole('dialog').filter({ has: page.getByTestId('member-detail') });
+		await expect(sheet).toBeVisible();
+		await sheet.getByRole('button', { name: 'Activate' }).click();
+
+		let asked = '';
+		page.once('dialog', (d) => {
+			asked = d.message();
+			void d.dismiss();
+		});
+		await sheet.getByRole('button', { name: 'Back' }).click();
+		await expect.poll(() => asked).toContain('the passwords cannot be shown again');
+		await expect(sheet).toBeVisible();
+		await expect(sheet.getByTestId('member-detail')).toContainText('Dev Nair');
+
+		release();
+		await expect(page.getByTestId('temporary-password')).toHaveText('Tmp-Dev-4Kp2-8wQz');
 	});
 });

@@ -7,9 +7,10 @@ const loadCapabilities = vi.hoisted(() => vi.fn());
 const goFetch = vi.hoisted(() => vi.fn());
 const setOperatorScope = vi.hoisted(() => vi.fn());
 const assertCsrf = vi.hoisted(() => vi.fn((): Response | null => null));
+const endHeldImpersonation = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 
 vi.mock('#lib/server/capabilities.ts', () => ({ loadCapabilities }));
-vi.mock('#lib/server/go.ts', () => ({ goFetch }));
+vi.mock('#lib/server/go.ts', () => ({ goFetch, endHeldImpersonation }));
 vi.mock('#lib/server/csrf.ts', () => ({ assertCsrf }));
 vi.mock('#lib/server/cookies.ts', () => ({
 	ACCESS_COOKIE: () => 'lk_access',
@@ -69,6 +70,38 @@ const json = async (r: Response) => ({ status: r.status, body: (await r.json()) 
 beforeEach(() => vi.clearAllMocks());
 
 describe('POST /api/operator/scope', () => {
+	// The two contexts are exclusive. The permission check and the lookup read the OPERATOR even while a session is
+	// held (its token would answer as the company, which may not enter a scope); the held session ends (at Go, and its
+	// cookie) only once the entry is made, so a refused entry keeps it.
+	it('reads the capabilities and looks the company up as the operator, then ends a held session once the scope is set', async () => {
+		loadCapabilities.mockResolvedValue(PLATFORM);
+		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
+		endHeldImpersonation.mockImplementation(() => {
+			expect(setOperatorScope).toHaveBeenCalledTimes(1);
+			return Promise.resolve();
+		});
+		expect((await post()).status).toBe(200);
+		expect(loadCapabilities).toHaveBeenCalledWith(expect.anything(), { asOperator: true });
+		const [, , init] = goFetch.mock.calls[0]! as [unknown, string, Record<string, unknown>];
+		expect(init).toMatchObject({ asOperator: true });
+		expect(endHeldImpersonation).toHaveBeenCalledTimes(1);
+	});
+
+	it('a refused entry keeps the held session: ended session, CSRF, no access, a reason, no company, a lookup failure', async () => {
+		await post({ access: false });
+		assertCsrf.mockReturnValueOnce(new Response(null, { status: 403 }));
+		await post();
+		loadCapabilities.mockResolvedValue(TENANT_ADMIN);
+		expect((await post()).status).toBe(403);
+		loadCapabilities.mockResolvedValue(PLATFORM);
+		expect((await post({ body: { slug: 'acme' } })).status).toBe(400);
+		goFetch.mockResolvedValueOnce(Response.json({ tenants: [] }));
+		expect((await post()).status).toBe(404);
+		goFetch.mockResolvedValueOnce(Response.json({ error: 'boom' }, { status: 500 }));
+		expect((await post()).status).toBe(502);
+		expect(endHeldImpersonation).not.toHaveBeenCalled();
+	});
+
 	it('answers 401 session_expired without an access cookie', async () => {
 		expect(await json(await post({ access: false }))).toEqual({
 			status: 401,
@@ -221,7 +254,7 @@ describe('POST /api/operator/scope: the reason (ADR 0076 P3)', () => {
 		const [, path, init] = goFetch.mock.calls[0]! as [unknown, string, Record<string, unknown>];
 		expect(path).toBe('/v1/tenants?slug=acme');
 		expect(path).not.toContain('4412');
-		expect(init).toEqual({ scoped: false, requireAuth: false });
+		expect(init).toEqual({ scoped: false, requireAuth: false, asOperator: true });
 		expect(JSON.stringify(await res.json())).not.toContain('4412');
 	});
 

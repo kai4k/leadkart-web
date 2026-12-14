@@ -7,10 +7,12 @@
 	 *
 	 * The unread count is the bell's own read, handed in: one observer for one value. Without `canManage` (the
 	 * caller may read the inbox but not change it, Go's `notifications.inbox.manage`) the rows only open and
-	 * nothing is written.
+	 * nothing is written. A notice about a member opens them in Team as page state (`paneEntryClick`).
 	 */
+	import type { ResolvedPathname } from '$app/types';
 	import { tick } from 'svelte';
 	import { _ } from 'svelte-i18n';
+	import { paneEntryClick } from '#lib/hooks/index.ts';
 	import InboxPanel from './InboxPanel.svelte';
 	import { groupByDay, type InboxRow } from '../view-models.ts';
 	import { inboxList, inboxMutations } from '../queries.ts';
@@ -31,8 +33,11 @@
 		status = message;
 	}
 
-	function open(row: InboxRow): void {
+	function open(row: InboxRow, event: MouseEvent): void {
 		if (canManage && row.unread) writes.markRead.mutate(row.id);
+		// a member opens in Team as page state, never with their id in the URL (rule 10; owner decision 4)
+		if (row.href && row.pane)
+			paneEntryClick(row.href as ResolvedPathname, row.pane.key, row.pane.id)(event);
 	}
 
 	function dismiss(row: InboxRow): void {

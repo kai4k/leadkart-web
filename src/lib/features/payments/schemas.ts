@@ -8,6 +8,7 @@
  * (paise).
  */
 import { z } from 'zod';
+import type { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import {
 	type BounceChequeRequest,
 	type ChangeDueDateRequest,
@@ -15,6 +16,7 @@ import {
 	type CreateDepositSlipRequest,
 	CreatedIdResponse,
 	type DepositSlipDayRequest,
+	type FillOpeningBillNumberRequest,
 	DepositSlipDto as GoDepositSlip,
 	ListChequesResponse as GoListChequesResponse,
 	ListDepositSlipsResponse as GoListDepositSlipsResponse,
@@ -23,6 +25,7 @@ import {
 	type LogReminderRequest,
 	ReceivableDetailDto as GoReceivableDetail,
 	ReceivableDto as GoReceivable,
+	OpeningReceivableDto as GoOpeningReceivable,
 	type SetDepositSlipChequesRequest,
 	type RecordChequeRequest,
 	RecordChequeSeriesResponse,
@@ -35,8 +38,25 @@ import {
 
 export const receivableSchema = GoReceivable;
 export type ReceivableDto = z.output<typeof receivableSchema>;
-export const receivableDetailSchema = GoReceivableDetail;
+/**
+ * `GET /orders/receivables/{invoiceId}` answers one invoice's receivable: it names its invoice and its order (an
+ * opening receivable, `document_kind: opening`, is another resource, `GET /orders/opening-receivables/{id}`).
+ */
+export const receivableDetailSchema = GoReceivableDetail.and(
+	z.object({
+		document_kind: z.literal('invoice'),
+		invoice_id: z.string().uuid(),
+		order_id: z.string().uuid()
+	})
+);
 export type ReceivableDetail = z.output<typeof receivableDetailSchema>;
+/**
+ * What a customer owed at the cut-over to LeadKart, imported from the old books (workbook importer): one open bill
+ * (`kind: bill`) or the ledger difference. It takes receipts (`full`, `refund`), never a cheque allocation; a
+ * negative `open_paise` is an opening credit (an advance received).
+ */
+export const openingReceivableSchema = GoOpeningReceivable;
+export type OpeningReceivable = z.output<typeof openingReceivableSchema>;
 export const listReceivablesResponseSchema = GoListReceivablesResponse;
 export type ReceivableStatus = ReceivableDto['status'];
 type AgeingBucket = ReceivableDto['bucket'];
@@ -64,6 +84,8 @@ export type SlipDayBody = z.input<typeof DepositSlipDayRequest>;
 export type SetSlipChequesBody = z.input<typeof SetDepositSlipChequesRequest>;
 export type ChangeDueDateBody = z.input<typeof ChangeDueDateRequest>;
 export type LogReminderBody = z.input<typeof LogReminderRequest>;
+/** An opening bill's number, added once to a bill an import landed without one (lane OA). */
+export type FillOpeningBillNumberBody = z.input<typeof FillOpeningBillNumberRequest>;
 export type RecordChequeBody = z.input<typeof RecordChequeRequest>;
 export type RecordChequeSeriesBody = z.input<typeof RecordChequeSeriesRequest>;
 export const recordChequeSeriesResponseSchema = RecordChequeSeriesResponse;
@@ -106,6 +128,8 @@ export interface ListReceivablesParams {
 	customer_lead_id?: string;
 	/** The customer's name STARTS WITH this (3 to 100 characters). */
 	customer?: string;
+	/** Only the opening bills that miss this field (lane OA: an imported bill without its number). */
+	missing?: keyof typeof OPENING_WORDS;
 }
 
 /** The cheque lists are Go's `view`; the path's hyphenated name maps to it. */

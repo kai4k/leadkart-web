@@ -1,10 +1,10 @@
 <script lang="ts">
 	/**
 	 * Styleguide "Patterns": the composed pieces the pages are made of (KPI tile, status pill, empty state,
-	 * description list, list rows, linked records, search and status chips, the list toolbar, the paged list,
-	 * pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each in its
-	 * states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the fixture
-	 * at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
+	 * description list, list rows, linked records, an app's import action, search and status chips, the list toolbar,
+	 * the paged list, pagination, a transfer's result and the handover dialog, the action footer, the detail pane), each
+	 * in its states: default, loading, error or empty where it has them. The shell, the dock and the tab bar are the
+	 * fixture at /styleguide/shell; the app frame, section nav, list pane, settings frame and widget grid at
 	 * /styleguide/layout.
 	 * Static demo content, no API calls; English like the rest of the styleguide.
 	 */
@@ -19,16 +19,27 @@
 		Pagination,
 		StatusChips,
 		StatusListRow,
+		type DataTableColumn,
 		type FilterBarField,
 		type PageFilterChip
 	} from '#lib/components/data/index.ts';
+	import EditableCell from '#lib/components/data/EditableCell.svelte';
 	import IdentityCell from '#lib/components/data/IdentityCell.svelte';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
+	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
+	import { resolve } from '$app/paths';
 	import { createUrlFilters } from '#lib/hooks/index.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
-	import { OwnerField } from '#lib/components/form/index.ts';
-	import { ChangedElsewhere } from '#lib/components/feedback/index.ts';
+	import { OwnerField, TextField } from '#lib/components/form/index.ts';
+	import { DataTable } from '#lib/components/data/data-table/index.ts';
+	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
+	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
+	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
@@ -55,17 +66,32 @@
 	} from '#lib/components/ui/index.ts';
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
+	import { P } from '#lib/features/auth/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
+	import { catalogueCaps } from './catalogue-caps.ts';
 
 	let search = $state('');
 	let status = $state<string | null>('open');
 	let page = $state(2);
 	let pillValue = $state('pending');
+	// a viewer who may import suppliers and the team, so ImportAction shows (it guards itself)
+	const importerCaps = catalogueCaps([P.purchaseSuppliersImport, P.identityUsersImport]);
 	// a row of views too long for its box: the scroll cue
 	const cueDemo = createOverflowScroll();
 	const cueRowId = $props.id();
 
 	const statuses = ['active', 'pending', 'overdue', 'closed', 'new'] as const;
+	// ActiveListSection: two accounts, one switched off
+	const activeRows: ActiveListRow[] = [
+		{
+			id: 'a1',
+			title: 'Main account',
+			sub: 'HDFC Bank, Andheri · HDFC0001234 · XXXX1234',
+			active: true
+		},
+		{ id: 'a2', title: 'Old account', sub: 'SBI · SBIN0000001 · XXXX9876', active: false }
+	];
 	const pillOptions = [
 		{ value: 'pending', label: 'Pending', variant: 'warning' as const },
 		{ value: 'active', label: 'Active', variant: 'success' as const },
@@ -178,6 +204,24 @@
 		]
 	};
 	// the one handover dialog, on a demo config: no API call, the run "moves" what was asked
+	// EditableCell in a table row: the Review step's cell. A second row shows the error state, a third a note (what an
+	// import did with the value)
+	type ReviewRow = { id: string; email: string; error: string | null; hint?: string };
+	let reviewRows = $state<ReviewRow[]>([
+		{ id: '17', email: 'asha@example.test', error: null },
+		{ id: '18', email: 'ravi.example.test', error: 'Not an email address.' },
+		{
+			id: '19',
+			email: 'meera@@example.test',
+			error: null,
+			hint: 'Email was not valid and is left empty.'
+		}
+	]);
+	const reviewColumns: DataTableColumn<ReviewRow>[] = [
+		{ id: 'row', header: 'Row', accessor: (r) => r.id, primary: true },
+		{ id: 'email', header: 'Email', cell: emailCell }
+	];
+
 	let handoverOpen = $state(false);
 	// PickTable: a fake one-page list, acting on what is ticked or on all
 	let picked = $state('Nothing picked yet');
@@ -211,7 +255,28 @@
 			skipped: []
 		})
 	};
+
+	// a lazy page whose chunk never arrives: its failure, with Try again
+	const neverArrives = (): Promise<{ default: typeof EmptyState }> =>
+		Promise.reject(new TypeError('Failed to fetch dynamically imported module'));
 </script>
+
+{#snippet emailCell(r: ReviewRow)}
+	<EditableCell
+		label="Edit email, row {r.id}"
+		value={r.email}
+		error={r.error}
+		hint={r.hint}
+		onSave={(next) =>
+			(reviewRows = reviewRows.map((x) =>
+				x.id === r.id ? { ...x, email: next, error: null, hint: undefined } : x
+			))}
+	>
+		{#snippet editor({ value, set })}
+			<TextField label="Email" format="email" {value} oninput={(e) => set(e.currentTarget.value)} />
+		{/snippet}
+	</EditableCell>
+{/snippet}
 
 {#snippet pagedRow(r: DemoRow)}
 	<ListRow>
@@ -287,8 +352,42 @@
 		</EmptyState>
 	</div>
 
+	{@render row(
+		'LoadingState',
+		'A part of the page still loading: an announced status over a skeleton (QueryState pending, a lazy page).'
+	)}
+	<LoadingState label="Loading orders" />
+
+	{@render row(
+		'LazyPage',
+		'A page (or a card) fetched as it opens: loading, then the page; a chunk that fails says so with Try again.'
+	)}
+	<div class="grid gap-4 sm:grid-cols-2">
+		<LazyPage
+			load={() => Promise.resolve({ default: EmptyState })}
+			props={{ icon: Inbox, title: 'The page arrived' }}
+			noun="the import"
+		/>
+		<LazyPage
+			load={neverArrives}
+			props={{ icon: Inbox, title: 'Never arrives' }}
+			noun="the import"
+		/>
+	</div>
+
 	{@render row('DescriptionList', 'Plain, monospace, empty (shows the em dash) and multiline.')}
 	<DescriptionList items={details} cols={2} />
+
+	{@render row(
+		'EditableCell (in-place edit inside a DataTable cell; Enter saves, Escape cancels; an error, or a note)'
+	)}
+	<DataTable
+		columns={reviewColumns}
+		data={reviewRows}
+		getRowId={(r) => r.id}
+		noun="rows"
+		caption="Import review"
+	/>
 
 	{@render row('IdentityCell and IdChip')}
 	<div class="flex flex-wrap items-center gap-6">
@@ -299,7 +398,7 @@
 
 	{@render row(
 		'ListRow',
-		'Plain, a link and a button; a long title never pushes the amount out, or (wrap) takes two lines.'
+		'Plain, a link and a button; a long title never pushes the amount out, or (wrap) the title takes two lines; (wrap="all") the sub-line too.'
 	)}
 	<div class="stack stack-tight">
 		{#each [{ t: 'Sharma Medical Hall and Sons Distributors', s: 'Order 1042', a: '₹ 1,24,000.00' }, { t: 'Gupta Pharma', s: 'Order 1041', a: '₹ 8,250.00' }] as r, i (r.s)}
@@ -315,8 +414,9 @@
 			</ListRow>
 		{/each}
 		<div class="max-w-xs">
-			<ListRow wrap>
+			<ListRow wrap="all">
 				{#snippet title()}Sharma Medical Hall and Sons Distributors{/snippet}
+				{#snippet sub()}The GSTIN is missing, so this customer cannot be invoiced{/snippet}
 			</ListRow>
 		</div>
 	</div>
@@ -350,6 +450,41 @@
 	</div>
 
 	{@render row(
+		'ActiveListSection',
+		"A settings list of records switched off, never deleted (bank accounts, GST rates): the heading with its add action, one intro line, a row per record with its Active / Inactive pill and, for a manager, its Deactivate / Reactivate; empty, the section's own EmptyState."
+	)}
+	<div class="grid gap-4 md:grid-cols-2">
+		<ActiveListSection
+			title="Bank accounts"
+			intro="Cheques are deposited into one of these."
+			query={{ isPending: false, isError: false, error: null, data: activeRows }}
+			noun="bank accounts"
+			rows={(items) => items}
+			manage
+			addLabel="Add account"
+			onAdd={() => {}}
+			onToggle={() => {}}
+			empty={() => ({ icon: Inbox, title: 'No bank account yet', description: 'Add one.' })}
+		/>
+		<ActiveListSection
+			title="GST rates"
+			intro="A product's GST is picked from these."
+			query={{ isPending: false, isError: false, error: null, data: [] as ActiveListRow[] }}
+			noun="GST rates"
+			rows={(items) => items}
+			manage={false}
+			addLabel="Add rate"
+			onAdd={() => {}}
+			onToggle={() => {}}
+			empty={() => ({
+				icon: Inbox,
+				title: 'No GST rate yet',
+				description: 'An administrator adds the rates your products are sold at.'
+			})}
+		/>
+	</div>
+
+	{@render row(
 		'OneTimeSecret',
 		'A credential shown once (a reset password, a new company admin): a hand-over tray, the value in a trough and a copy button, announced when it appears.'
 	)}
@@ -378,6 +513,26 @@
 
 	{@render row('LinkedRecords')}
 	<LinkedRecords items={related} label="Related records" />
+
+	{@render row(
+		'ImportAction',
+		"An app's way into its import page, beside its primary action: Import, or what the app brings in."
+	)}
+	<div class="flex flex-wrap gap-2">
+		<ImportAction
+			route={NAV_ROUTES.purchaseImport}
+			caps={importerCaps}
+			inTenantContext={false}
+			href={resolve('/(app)/purchase/import/suppliers')}
+		/>
+		<ImportAction
+			route={NAV_ROUTES.teamImport}
+			caps={importerCaps}
+			inTenantContext={false}
+			label="Import team"
+			href={resolve('/(app)/settings/users/import')}
+		/>
+	</div>
 
 	{@render row(
 		'OwnerField',
@@ -560,6 +715,62 @@
 	)}
 	<div class="max-w-xl">
 		<ChangedElsewhere noun="role" onReload={() => {}} />
+	</div>
+
+	{@render row(
+		'SettlingTray',
+		'What a record that settles by event says while it waits and when it fails (a dispatch, a goods receipt, a return): info while it moves, a warning with Try again once Go says it stalled, a danger tray with the reason when it failed; nothing once settled.'
+	)}
+	<div class="stack max-w-xl">
+		<SettlingTray
+			testId="sg-moving"
+			moving
+			waiting="The stock comes in once the receipt is confirmed."
+		/>
+		<SettlingTray testId="sg-stalled" moving stalled canRetry />
+		<SettlingTray
+			testId="sg-failed"
+			failure="Line 2: A batch has expired: its stock can't be received, shipped or packed."
+		/>
+	</div>
+
+	{@render row(
+		'MissingFieldsTray',
+		"What a record misses and what that blocks: amber when a gap stops work, calm when it only holds things up (quiet: always calm, as a prospect's gaps are); the record's own fill action beside it."
+	)}
+	<div class="grid max-w-3xl gap-4 md:grid-cols-2">
+		<MissingFieldsTray
+			kind="product"
+			gaps={[
+				{ field: 'hsn_code', blocks: ['quoting', 'invoicing'] },
+				{ field: 'dosage_form', blocks: [] }
+			]}
+		>
+			<Button size="sm" variant="secondary">Fill in</Button>
+		</MissingFieldsTray>
+		<MissingFieldsTray
+			kind="company"
+			title="Missing from the company profile"
+			gaps={[{ field: 'pan', blocks: [] }]}
+		/>
+	</div>
+
+	{@render row(
+		'MissingFieldNote',
+		'What an action Go refused for a missing field says: the field, the record and the action, with the way to the record for a caller who may open it.'
+	)}
+	<div class="max-w-xl">
+		<MissingFieldNote
+			missing={{
+				kind: 'product',
+				record_id: '3f2c9d6e-1b7a-4c3d-9e51-0a8f6d2b7c41',
+				record_name: 'NEMOCIN 500 INJ',
+				field: 'hsn_code',
+				action: 'invoicing'
+			}}
+			caps={null}
+			inTenantContext={false}
+		/>
 	</div>
 
 	{@render row(

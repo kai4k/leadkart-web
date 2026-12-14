@@ -18,10 +18,10 @@
  *   access   any-of permissions (or just "signed in").
  */
 import type { ResolvedPathname } from '$app/types';
-import { canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
+import { can, canAny, type Capabilities } from '#lib/features/auth/capabilities.ts';
 import { ACTION, P } from '#lib/features/auth/permissions.ts';
 
-type Caps = Capabilities | null | undefined;
+export type Caps = Capabilities | null | undefined;
 
 /** The apps of the dock: each has an identity colour (`--app-<key>`, scope class `.app-<key>`). */
 export type AppKey =
@@ -42,7 +42,8 @@ type NavContext = 'own' | 'scope' | 'both';
 type NavSectionId = 'main' | 'operator' | 'tenantContext' | 'administration' | 'crm' | 'account';
 export type AccessRule =
 	| { readonly kind: 'authenticated' }
-	| { readonly kind: 'any'; readonly permissions: readonly string[] };
+	| { readonly kind: 'any'; readonly permissions: readonly string[] }
+	| { readonly kind: 'all'; readonly permissions: readonly string[] };
 
 export interface NavRoute {
 	readonly href: ResolvedPathname;
@@ -55,7 +56,17 @@ export interface NavRoute {
 }
 
 const AUTHENTICATED: AccessRule = { kind: 'authenticated' };
+const allOf = (...permissions: string[]): AccessRule => ({ kind: 'all', permissions });
 const anyOf = (...permissions: string[]): AccessRule => ({ kind: 'any', permissions });
+
+/** Each app's import permission, as Go gates its bulk endpoints: its import pages' guard, and any of them the workbook's. */
+const IMPORT = {
+	purchase: P.purchaseSuppliersImport,
+	inventory: P.inventoryCatalogImport,
+	payments: P.ordersCustomersImport,
+	/** The customers kind is Customers' (crm), its accounts Payments' (orders): a customers sheet lands as both. */
+	customers: P.crmCustomersImport
+} as const;
 
 export const NAV_ROUTES = {
 	home: {
@@ -64,6 +75,17 @@ export const NAV_ROUTES = {
 		section: 'main',
 		context: 'both',
 		access: AUTHENTICATED
+	},
+	// "Complete your data", the owner Home card's page. Go: GET /data-completeness needs home.data_completeness.view
+	// (tenant.admin implies it: the counts are company-wide, so only full-scope roles hold it). Own company only: an
+	// operator's Home is the staff Home.
+	homeCompleteness: {
+		href: '/home/complete-your-data',
+		label: 'Complete your data',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.homeDataCompletenessView),
+		hidden: true
 	},
 
 	// Operator — Go: GET /platform/tenants + /platform/stats need platform.tenants.view,
@@ -127,6 +149,15 @@ export const NAV_ROUTES = {
 		context: 'scope',
 		access: anyOf(P.platformUsersView, P.platformUsersManage)
 	},
+	// Go: POST /users/bulk inside the scope needs platform.users.create or manage (the import's platform equivalents).
+	scopeMembersImport: {
+		href: '/operator/scope/members/import',
+		label: 'Import team',
+		section: 'tenantContext',
+		context: 'scope',
+		access: anyOf(P.platformUsersCreate, P.platformUsersManage),
+		hidden: true
+	},
 	scopeRoles: {
 		href: '/operator/scope/roles',
 		label: 'Roles',
@@ -176,6 +207,29 @@ export const NAV_ROUTES = {
 		access: anyOf(P.companySettingsRead),
 		hidden: true
 	},
+	// Go: GET /company/gst-rates needs company_settings.read (or a catalogue permission, for the product form's picker,
+	// which reads it there): the section sits in Company settings, so it opens with the other company sections' read.
+	// Adding and switching a rate need company_settings.tax.manage, checked on the section's actions.
+	tenantGstRates: {
+		href: '/settings/tenant/gst-rates',
+		label: 'GST rates',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.companySettingsRead),
+		hidden: true
+	},
+	// The company workbook import (onboarding): one v1 workbook, every sheet through its kind's bulk endpoint, each needing
+	// its kind's import permission (IMPORT). Any one opens the page; a sheet of a kind the caller may not import is read
+	// and not imported. An operator imports while impersonating the company's admin: Go refuses every write but the
+	// identity routes' under X-Tenant-Id, so there is no scope page.
+	companyImport: {
+		href: '/settings/import',
+		label: 'Import a workbook',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(IMPORT.purchase, IMPORT.inventory, IMPORT.payments),
+		hidden: true
+	},
 	// Go: POST /roles needs identity.roles.create, which no company member holds (LeadKart platform
 	// authority, ADR 0073 addendum), so only an operator with platform.roles.manage under X-Tenant-Id
 	// reaches it: the one list is ACTION.roleCreate. The create form posts through the scope header.
@@ -193,6 +247,15 @@ export const NAV_ROUTES = {
 		section: 'administration',
 		context: 'own',
 		access: anyOf(P.identityUsersView)
+	},
+	// Go: POST /users/bulk and GET /imports?kind=users need identity.users.import (Administrator tier).
+	teamImport: {
+		href: '/settings/users/import',
+		label: 'Import team',
+		section: 'administration',
+		context: 'own',
+		access: anyOf(P.identityUsersImport),
+		hidden: true
 	},
 	roles: {
 		href: '/settings/roles',
@@ -236,6 +299,47 @@ export const NAV_ROUTES = {
 		context: 'both',
 		access: anyOf(P.ordersPaymentsRead)
 	},
+	// Payments' Import inbox: the customer accounts and opening bills a workbook import held to fix (Go: GET
+	// /imports/inbox?kind=, retry and dismiss need orders.customers.import, Administrator tier). Own company only:
+	// LeadKart staff work an inbox inside an impersonation session; under X-Tenant-Id Go refuses the writes.
+	paymentsImportInbox: {
+		href: '/payments/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.payments, IMPORT.customers)
+	},
+	// Go: POST /orders/customer-accounts/bulk, /orders/opening-bills/bulk and GET /imports?kind= need
+	// orders.customers.import (Administrator tier): the customers and open bills import pages.
+	paymentsImport: {
+		href: '/payments/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.payments),
+		hidden: true
+	},
+	// Customers sheet: lands as customers (POST /crm/customers/bulk, crm.customers.import) then their accounts (POST
+	// /orders/customer-accounts/bulk, orders.customers.import), so it needs both. Longer than /payments/import, so it wins.
+	paymentsImportCustomers: {
+		href: '/payments/import/customers',
+		label: 'Import customers',
+		section: 'crm',
+		context: 'own',
+		access: allOf(IMPORT.customers, IMPORT.payments),
+		hidden: true
+	},
+	// Open bills sheet: bills owed by customers land through orders (orders.customers.import), bills owed to suppliers
+	// through purchase (purchase.suppliers.import); either opens the page, and the kind the person may not import is to fix
+	// here, never sent (`importableKinds`).
+	paymentsImportOpenBills: {
+		href: '/payments/import/open-bills',
+		label: 'Import open bills',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.payments, IMPORT.purchase),
+		hidden: true
+	},
 	// Go: the landing is the product list (catalogRead = catalog.read|manage). Stock
 	// permissions alone reach nothing — batches live under a product.
 	inventory: {
@@ -244,6 +348,25 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'both',
 		access: anyOf(P.inventoryCatalogRead, P.inventoryCatalogManage)
+	},
+	// Stock's Import inbox: the products and batches a workbook import held to fix (inventory.catalog.import; see
+	// Payments').
+	stockImportInbox: {
+		href: '/inventory/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.inventory)
+	},
+	// Go: POST /inventory/products/bulk, /inventory/batches/bulk and GET /imports?kind= need inventory.catalog.import
+	// (Administrator tier): the medicines and batches import pages.
+	inventoryImport: {
+		href: '/inventory/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.inventory),
+		hidden: true
 	},
 	// Reports. Go: GET /sales-targets needs orders.orders.read; its orders scope (own / team / all) decides which
 	// members the board lists, so a rep sees their own target and a manager their team's.
@@ -341,6 +464,16 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.purchaseSuppliersRead)
 	},
+	// Go: POST /purchase/suppliers/bulk and GET /imports?kind=suppliers need purchase.suppliers.import (Administrator
+	// tier): the suppliers import page.
+	purchaseImport: {
+		href: '/purchase/import',
+		label: 'Import',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.purchase),
+		hidden: true
+	},
 	purchaseMaterials: {
 		href: '/purchase/materials',
 		label: 'Packing material',
@@ -362,6 +495,14 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(P.purchaseJobworkRead)
+	},
+	// Purchase's Import inbox: the suppliers a workbook import held to fix (purchase.suppliers.import; as Payments').
+	purchaseImportInbox: {
+		href: '/purchase/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.purchase)
 	},
 
 	// The Approvals app: permission requests (Identity) and quotation discounts and write-offs (Orders), one inbox.
@@ -415,9 +556,11 @@ export function meetsAccess(
 	inTenantContext = false
 ): boolean {
 	if (!caps) return false;
-	return route.access.kind === 'authenticated'
-		? true
-		: canAny(caps, route.access.permissions, inTenantContext);
+	const { access } = route;
+	if (access.kind === 'authenticated') return true;
+	if (access.kind === 'all')
+		return access.permissions.every((permission) => can(caps, permission, inTenantContext));
+	return canAny(caps, access.permissions, inTenantContext);
 }
 
 export function canSee(caps: Caps, route: NavRoute, inTenantContext = false): boolean {
@@ -453,6 +596,15 @@ export function visibleNav(caps: Caps, inTenantContext = false): VisibleNavSecti
  */
 export function isNavActive(pathname: string, href: string): boolean {
 	return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+/**
+ * `isNavActive` for a link as `resolve()` wrote it: during the server render Kit resolves to a path relative to the
+ * page (`../leads/all`), so the href is read against the page's URL first. Server and browser then agree on the
+ * current item (else the hydrated page marks it a moment later and the row moves).
+ */
+export function isNavActiveAt(url: Pick<URL, 'href' | 'pathname'>, href: string): boolean {
+	return isNavActive(url.pathname, new URL(href, url.href).pathname);
 }
 
 /** The nav route guarding `pathname` (longest href prefix), or null. */
@@ -507,7 +659,7 @@ export const APPS: readonly App[] = [
 		key: 'home',
 		label: 'Home',
 		context: 'both',
-		routes: ['home'],
+		routes: ['home', 'homeCompleteness'],
 		phonePriority: 100
 	},
 	{ key: 'leads', label: 'Leads', context: 'both', routes: ['leads'], phonePriority: 90 },
@@ -518,8 +670,26 @@ export const APPS: readonly App[] = [
 		routes: ['orders', 'quotations'],
 		phonePriority: 80
 	},
-	{ key: 'payments', label: 'Payments', context: 'both', routes: ['payments'], phonePriority: 65 },
-	{ key: 'stock', label: 'Stock', context: 'both', routes: ['inventory'], phonePriority: 60 },
+	{
+		key: 'payments',
+		label: 'Payments',
+		context: 'both',
+		routes: [
+			'payments',
+			'paymentsImport',
+			'paymentsImportCustomers',
+			'paymentsImportOpenBills',
+			'paymentsImportInbox'
+		],
+		phonePriority: 65
+	},
+	{
+		key: 'stock',
+		label: 'Stock',
+		context: 'both',
+		routes: ['inventory', 'inventoryImport', 'stockImportInbox'],
+		phonePriority: 60
+	},
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
 		key: 'purchase',
@@ -534,9 +704,11 @@ export const APPS: readonly App[] = [
 			'purchasePayments',
 			'purchaseReturns',
 			'purchaseSuppliers',
+			'purchaseImport',
 			'purchaseMaterials',
 			'purchaseReorder',
-			'purchaseJobWork'
+			'purchaseJobWork',
+			'purchaseImportInbox'
 		],
 		// above Reports: buying is daily work, the reports are read now and then
 		phonePriority: 47,
@@ -560,7 +732,7 @@ export const APPS: readonly App[] = [
 		key: 'team',
 		label: 'Team',
 		context: 'own',
-		routes: ['team', 'roles', 'roleNew'],
+		routes: ['team', 'teamImport', 'roles', 'roleNew'],
 		phonePriority: 50,
 		links: [
 			{
@@ -587,6 +759,7 @@ export const APPS: readonly App[] = [
 			'scope',
 			'scopeProfile',
 			'scopeMembers',
+			'scopeMembersImport',
 			'scopeRoles',
 			'scopeActivity',
 			'scopeSettings',
@@ -607,7 +780,15 @@ export const APPS: readonly App[] = [
 		key: 'settings',
 		label: 'Settings',
 		context: 'own',
-		routes: ['tenantSettings', 'tenantRules', 'tenantBankAccounts', 'approvals', 'account'],
+		routes: [
+			'tenantSettings',
+			'tenantRules',
+			'tenantBankAccounts',
+			'tenantGstRates',
+			'companyImport',
+			'approvals',
+			'account'
+		],
 		phonePriority: 40
 	}
 ];
@@ -671,15 +852,48 @@ export function appViews(
 	return app ? appSections(app, caps, inTenantContext) : [];
 }
 
+/**
+ * The routes of `keys` the caller may open now, as section-nav items, in that order (hidden ones never). An app whose
+ * own views are not routes of the table (Stock's medicine lists) adds its route views (the Import inbox) with it.
+ */
+export function visibleViews(
+	keys: readonly NavRouteKey[],
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: ResolvedPathname }> {
+	return keys
+		.map((k) => NAV_ROUTES[k] as NavRoute)
+		.filter((r) => !r.hidden && canSee(caps, r, inTenantContext))
+		.map(({ label, href }) => ({ label, href }));
+}
+
+/**
+ * The section nav of an app whose list views are not routes of the table (Stock's medicine lists, Payments' lists): those
+ * views for a caller who may open the app's route `app`, then its route views `routes` (the Import inbox) the caller
+ * may open. One rule for each piece: the app's entry decides the lists, each route's own entry decides itself.
+ */
+export function listViews<H extends string>(
+	app: NavRouteKey,
+	lists: ReadonlyArray<{ label: string; href: H }>,
+	routes: readonly NavRouteKey[],
+	caps: Caps,
+	inTenantContext = false
+): Array<{ label: string; href: H | ResolvedPathname }> {
+	return [
+		...(canSee(caps, NAV_ROUTES[app], inTenantContext) ? lists : []),
+		...visibleViews(routes, caps, inTenantContext)
+	];
+}
+
 /** An app's section nav for the caller: its visible, listed routes, then its filtered links. */
 export function appSections(
 	app: App,
 	caps: Caps,
 	inTenantContext = false
 ): Array<{ label: string; href: ResolvedPathname }> {
-	const routes = app.routes
-		.map((k) => NAV_ROUTES[k] as NavRoute)
-		.filter((r) => !r.hidden && canSee(caps, r, inTenantContext));
 	const links = (app.links ?? []).filter((l) => meetsAccess(caps, l, inTenantContext));
-	return [...routes, ...links].map(({ label, href }) => ({ label, href }));
+	return [
+		...visibleViews(app.routes, caps, inTenantContext),
+		...links.map(({ label, href }) => ({ label, href }))
+	];
 }

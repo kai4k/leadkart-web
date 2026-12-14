@@ -9,11 +9,13 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { InfiniteListFooter } from '#lib/components/data/index.ts';
-	import { Activity, User, Building2, Shield, AlertCircle } from '#lib/icons/index.ts';
+	import { Activity, User, Building2, Shield, AlertCircle, Send } from '#lib/icons/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import type { InfiniteList } from '#lib/hooks/index.ts';
 	import { relativeTime } from '#lib/utils/format.ts';
 	import { SvelteSet } from 'svelte/reactivity';
 	import type { ActivityDto } from '../schemas';
+	import { activityRow, type ActivityRow } from '../view-models';
 
 	/**
 	 * ActivityTimeline — keyset-paged vertical timeline of audit events, newest first.
@@ -44,21 +46,13 @@
 		'person.suspension_lifted': User
 	};
 
-	function iconFor(eventType: string): typeof Activity {
-		return EVENT_ICONS[eventType] ?? Activity;
+	function iconFor(ev: ActivityDto, row: ActivityRow): typeof Activity {
+		return row.kind === 'request' ? Send : (EVENT_ICONS[ev.event_type] ?? Activity);
 	}
 
 	/** Suspensions are drawn as warnings; everything else is neutral. */
-	function accentFor(eventType: string): TimelineItemAccent {
-		return EVENT_ICONS[eventType] === AlertCircle ? 'warning' : 'neutral';
-	}
-
-	/**
-	 * What happened. The actor is named only when Go names one (`actor_name`): "System" for a suspension a person
-	 * performed would be a false statement, so a row without a name shows none.
-	 */
-	function summarise(ev: ActivityDto): string {
-		return ev.event_type.replace(/_/g, ' ');
+	function accentFor(ev: ActivityDto): TimelineItemAccent {
+		return EVENT_ICONS[ev.event_type] === AlertCircle ? 'warning' : 'neutral';
 	}
 
 	/** Expandable payload state per event ID. */
@@ -70,6 +64,10 @@
 	}
 
 	const items = $derived(list.items);
+
+	/** A request row's sentence; a route with no copy reads as its method's generic line. */
+	const requestTitle = (request: NonNullable<ActivityRow['request']>): string =>
+		$_(request.key, { default: $_(request.fallbackKey) });
 </script>
 
 <QueryState
@@ -100,26 +98,44 @@
 	<Timeline.Root aria-label={$_('audit.timeline.label')}>
 		{#each items as ev (ev.id)}
 			{@const isExpanded = expanded.has(ev.id)}
+			{@const row = activityRow(ev)}
+			{@const request = row.request}
 			<Timeline.Item
-				icon={iconFor(ev.event_type)}
-				iconAccent={accentFor(ev.event_type)}
-				title={summarise(ev)}
+				icon={iconFor(ev, row)}
+				iconAccent={accentFor(ev)}
+				title={request ? requestTitle(request) : row.title}
 				time={relativeTime(ev.occurred_at)}
 				datetime={ev.occurred_at}
 			>
-				{#if ev.actor_name}
-					<p class="caption text-muted-foreground">{ev.actor_name}</p>
+				{#if row.actorName}
+					<p class="caption text-muted-foreground">{row.actorName}</p>
+				{:else if row.bySupport}
+					<p class="caption text-muted-foreground">{$_('audit.timeline.support')}</p>
 				{/if}
 				{#if !ev.succeeded}
 					<!-- recorded, and it did not happen: an audit reader must not take a refused command for a change. Go's own error text is not shown: it can name a table or a constraint. -->
 					<p class="caption cluster cluster-tight">
 						<Badge variant="danger" size="sm">{$_('audit.timeline.failed')}</Badge>
 					</p>
+					{#if request}
+						<!-- only a code the table knows: Go's own text and unknown codes are never shown -->
+						{@const why = codeCopy(request.code)}
+						{#if why}<p class="caption text-muted-foreground">{why}</p>{/if}
+						{#if request.early}
+							<p class="caption text-muted-foreground">{$_('audit.timeline.refusedEarly')}</p>
+						{/if}
+					{/if}
+				{/if}
+				{#if request && request.suppressed > 0}
+					<p class="caption text-muted-foreground">
+						{$_('audit.timeline.suppressed', { values: { n: request.suppressed } })}
+					</p>
 				{/if}
 				{#if ev.trace_id}
 					<p class="caption text-subtle-foreground font-mono">ref: {ev.trace_id}</p>
 				{/if}
-				{#if Object.keys(ev.payload).length > 0}
+				<!-- a request row's payload also holds ids, tier flags and unknown codes: only what the lines above say is shown -->
+				{#if !request && Object.keys(ev.payload).length > 0}
 					<button
 						type="button"
 						class="caption text-primary-text focus-visible:ring-ring self-start hover:underline focus-visible:ring-2 focus-visible:outline-none"

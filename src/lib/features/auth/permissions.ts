@@ -45,6 +45,8 @@ export const P = {
 	// Users.
 	identityUsersView: 'identity.users.view',
 	identityUsersCreate: 'identity.users.create',
+	// The bulk team import (Administrator tier only, as create): it adds members too.
+	identityUsersImport: 'identity.users.import',
 	identityUsersUpdate: 'identity.users.update',
 	identityUsersDeactivate: 'identity.users.deactivate',
 	identityUsersReactivate: 'identity.users.reactivate',
@@ -62,6 +64,8 @@ export const P = {
 
 	// CRM.
 	crmLeadsRead: 'crm.leads.read',
+	/** The workbook importer's customers kind (ADR 0081, Administrator tier): its bulk route, retry and inbox rows. */
+	crmCustomersImport: 'crm.customers.import',
 	crmLeadsReadTeam: 'crm.leads.read_team',
 	crmLeadsReadAll: 'crm.leads.read_all',
 	/** The unassigned pool: leads with no assignee (ADR 0076 V5). Widens `crm.leads.read` only. */
@@ -93,10 +97,14 @@ export const P = {
 	ordersCreditManage: 'orders.credit.manage',
 	ordersCreditOverride: 'orders.credit.override',
 	ordersChequesReconcile: 'orders.cheques.reconcile',
+	// The workbook importer (ADR 0081, Administrator tier only): customer accounts and opening bills, and their Import inbox.
+	ordersCustomersImport: 'orders.customers.import',
 
 	// Inventory.
 	inventoryCatalogRead: 'inventory.catalog.read',
 	inventoryCatalogManage: 'inventory.catalog.manage',
+	// The workbook importer (ADR 0081, Administrator tier only): products and batches, and their Import inbox.
+	inventoryCatalogImport: 'inventory.catalog.import',
 	inventoryStockRead: 'inventory.stock.read',
 	inventoryStockManage: 'inventory.stock.manage',
 
@@ -107,6 +115,8 @@ export const P = {
 	// Purchase (the supplier side: orders, goods in, bills, payments, packing material, job work).
 	purchaseSuppliersRead: 'purchase.suppliers.read',
 	purchaseSuppliersManage: 'purchase.suppliers.manage',
+	// The workbook importer (ADR 0081, Administrator tier only): suppliers, and their Import inbox.
+	purchaseSuppliersImport: 'purchase.suppliers.import',
 	purchaseOrdersRead: 'purchase.orders.read',
 	purchaseOrdersManage: 'purchase.orders.manage',
 	purchaseReceiptsManage: 'purchase.receipts.manage',
@@ -131,7 +141,11 @@ export const P = {
 
 	// Notifications.
 	notificationsRead: 'notifications.inbox.read',
-	notificationsManage: 'notifications.inbox.manage'
+	notificationsManage: 'notifications.inbox.manage',
+
+	// Home. "Complete your data" (GET /data-completeness): company-wide counts, so Go gives it to the full-scope roles
+	// only (tenant.admin implies it).
+	homeDataCompletenessView: 'home.data_completeness.view'
 } as const;
 
 /**
@@ -146,10 +160,15 @@ export type Permission = (typeof P)[keyof typeof P];
 
 /**
  * While an operator acts in another tenant (X-Tenant-Id set) Go answers:
- *   - `tenant_scope_read_only` to every WRITE of crm / orders / tasks / dispatch / inventory;
- *   - 403 `forbidden` to every READ of those modules and to `platform.lead_credits.read` for a
- *     NON-super operator (they hold no platform equivalent of those names): only a super user
- *     reads them in another tenant;
+ *   - `tenant_scope_read_only` to every WRITE of the tenant plane: every route Go honours the header on
+ *     and does not mark `TenantScopeWritable` (`authn/tenant_scope.go` `preLookupRefusal`). Only identity
+ *     routes are writable (`SCOPE_WRITABLE_MODULES`) and only the platform-wide and own-inbox groups ignore
+ *     the header (`SCOPE_IGNORED_MODULES`, `authn/scope_policy.go`), so the tenant plane is every other
+ *     module (crm, orders, inventory, purchase, company settings, ...), derived, never listed;
+ *   - 403 `forbidden` to every READ of the tenant plane and to `platform.lead_credits.read` for a
+ *     NON-super operator (a tenant-plane grant never counts in another tenant; only a platform
+ *     equivalent does, which `ACTION` lists name: `companySettingsRead` and `dataCompletenessView`
+ *     are the tenant-plane reads Go opens so): only a super user reads the rest in another tenant;
  *   - `tenant_scope_not_supported` to the permission-request routes and lead purchase;
  *   - 403 to an `identity.*` gate unless the caller is a super user or holds the `platform.*`
  *     equivalent: `effective_permissions` is Go's projection in the caller's OWN tenant, and an
@@ -164,13 +183,10 @@ export type Permission = (typeof P)[keyof typeof P];
  * super user acts on a super-admin member from outside the company (`users/member-permissions`
  * `superUser`). Nowhere else is it an authorisation input.
  */
-const SCOPE_MODULES: ReadonlySet<string> = new Set([
-	'crm',
-	'orders',
-	'inventory',
-	'dispatch',
-	'tasks'
-]);
+/** The modules whose routes Go marks `TenantScopeWritable` (pinned against Go in `permissions.test.ts`). */
+export const SCOPE_WRITABLE_MODULES: ReadonlySet<string> = new Set(['identity']);
+/** The permission modules of Go's header-ignoring route groups (`scopeIgnoreTable`; pinned the same way). */
+export const SCOPE_IGNORED_MODULES: ReadonlySet<string> = new Set(['platform', 'notifications']);
 const NON_SUPER_BLOCKED_READS: ReadonlySet<string> = new Set(['platform.lead_credits.read']);
 const PLATFORM_RESERVED_IDENTITY: ReadonlySet<string> = new Set([
 	P.identityTenantsSuspend,
@@ -185,12 +201,14 @@ const SCOPE_UNSUPPORTED: ReadonlySet<string> = new Set([
 export function isBlockedInTenantContext(permission: string, isSuperUser = false): boolean {
 	if (SCOPE_UNSUPPORTED.has(permission)) return true;
 	const parts = permission.split('.');
+	const module = parts[0] ?? '';
 	const action = parts[parts.length - 1];
-	if (parts[0] === 'identity') return !isSuperUser && !PLATFORM_RESERVED_IDENTITY.has(permission);
-	if (!SCOPE_MODULES.has(parts[0] ?? '')) {
+	if (SCOPE_WRITABLE_MODULES.has(module))
+		return !isSuperUser && !PLATFORM_RESERVED_IDENTITY.has(permission);
+	if (SCOPE_IGNORED_MODULES.has(module))
 		return !isSuperUser && NON_SUPER_BLOCKED_READS.has(permission);
-	}
-	const isRead = action === 'read' || action === 'read_all';
+	// the tenant plane: read-only under X-Tenant-Id
+	const isRead = action === 'read' || action === 'read_all' || action === 'view';
 	return isRead ? !isSuperUser : true;
 }
 
@@ -211,6 +229,8 @@ export const ACTION = {
 	/** List / read members (also the roster behind a role's member count). */
 	userView: [P.identityUsersView, P.platformUsersView, P.platformUsersManage],
 	userCreate: [P.identityUsersCreate, P.platformUsersCreate, P.platformUsersManage],
+	/** The bulk team import (`POST /users/bulk`, the import log): Go's gate names the same operator equivalents as create. */
+	userImport: [P.identityUsersImport, P.platformUsersCreate, P.platformUsersManage],
 	/** Profile edit, set / remove manager. */
 	userUpdate: [P.identityUsersUpdate, P.platformUsersManage],
 	userDeactivate: [P.identityUsersDeactivate, P.platformUsersManage],
@@ -226,6 +246,17 @@ export const ACTION = {
 	/** Rename / re-level, permissions replace / grant / revoke, parent. */
 	roleUpdate: [P.identityRolesUpdate, P.platformRolesManage],
 	roleDelete: [P.identityRolesManage, P.platformRolesManage],
+	/**
+	 * Read the company's commerce policy (Go C5-2): an operator who may view the company reads it inside its scope, the
+	 * one tenant-plane read Go opens to platform names besides what its data misses. Pinned to Go's `platformEquivalents`.
+	 */
+	companySettingsRead: [P.companySettingsRead, P.platformTenantsView, P.platformTenantsManage],
+	/** Read what the company's data misses (Go: importer Task 12): the same operator equivalents. */
+	dataCompletenessView: [
+		P.homeDataCompletenessView,
+		P.platformTenantsView,
+		P.platformTenantsManage
+	],
 	/** Submit a permission request (own tenant only: Go refuses the route in tenant context). */
 	requestSubmit: [P.identityMetaRequestPermissionElevation],
 

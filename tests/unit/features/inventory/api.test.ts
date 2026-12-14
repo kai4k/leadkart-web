@@ -7,12 +7,12 @@ import {
 	addBatch,
 	createProduct,
 	deactivateProduct,
+	fillBatch,
 	getProduct,
 	listBatchMovements,
 	listBatches,
 	listCategories,
 	listFefoBatches,
-	listGstRates,
 	listProductMovements,
 	listProducts,
 	listScheduleClasses,
@@ -20,14 +20,14 @@ import {
 	reactivateProduct,
 	updateProduct
 } from '#lib/features/inventory/api.ts';
+import { ConflictError } from '#lib/api/errors.ts';
 import { batch, GST_12, movement, product, U } from './factories';
 
-import { fake, fakeGstRate } from '../../../support/fake/vitest.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import {
 	AddBatchResponse,
 	CompanyScheduleClassDto,
 	CompanyScheduleClassesDto,
-	ListCompanyGstRatesResponse,
 	LogMovementResponse
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
@@ -169,6 +169,30 @@ describe('batches and stock movements', () => {
 		expect(out.warnings).toEqual(['past_sellable_cutoff']);
 	});
 
+	it('a batch an import left incomplete is filled with a PATCH: Go answers the batch, or 204 as null', async () => {
+		const f = answer(batch({ expiry_month: '2027-09' }));
+		const out = await fillBatch(U(50), { expiry: '2027-09' });
+		expect(urlOf(f)).toBe(`/api/v1/inventory/batches/${U(50)}`);
+		expect(initOf(f).method).toBe('PATCH');
+		expect(bodyOf(f)).toEqual({ expiry: '2027-09' });
+		expect(out?.expiry_month).toBe('2027-09');
+		answer(null, 204);
+		expect(await fillBatch(U(50), { mrp_paise: 5200 })).toBeNull();
+	});
+
+	// review M-1: Go's neutral `already_exists` on the batch number becomes the batch's own code, so the fill sheet's
+	// field says it in batch words and every other `already_exists` reads the neutral line
+	it('a number another batch of the medicine has is refused on batch_number as batch_number_taken', async () => {
+		answer(
+			{ error: 'already_exists', message: 'GO TEXT', errors: { batch_number: ['already_exists'] } },
+			409
+		);
+		const err = await fillBatch(U(50), { batch_number: 'PCM2299' }).catch((e: unknown) => e);
+		expect(err).toBeInstanceOf(ConflictError);
+		expect((err as ConflictError).fields).toEqual({ batch_number: 'batch_number_taken' });
+		expect((err as ConflictError).code).toBe('already_exists');
+	});
+
 	it('write-off and quarantine are movement types on the batch, not routes of their own', async () => {
 		const f = answer(
 			fake(LogMovementResponse, {
@@ -217,18 +241,6 @@ describe('reference data', () => {
 		const f = answer({ items: [{ category: 'Analgesic' }, { category: 'Antibiotic' }] });
 		expect(await listCategories()).toEqual(['Analgesic', 'Antibiotic']);
 		expect(urlOf(f)).toBe('/api/v1/inventory/product-categories');
-	});
-
-	it("GST: the company's own active rates, each with its id", async () => {
-		const f = answer(
-			fake(ListCompanyGstRatesResponse, {
-				policy_version: 4,
-				items: [fakeGstRate({ id: GST_12, rate_bps: 1800, label: '18%', active: true })]
-			})
-		);
-		const rates = await listGstRates();
-		expect(urlOf(f)).toBe('/api/v1/company/gst-rates?active=true');
-		expect(rates[0]).toMatchObject({ id: GST_12, rate_bps: 1800 });
 	});
 
 	it('drug schedule classes and the mode of the field', async () => {

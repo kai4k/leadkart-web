@@ -9,22 +9,22 @@ import { ChequeAllocationDto } from './ChequeAllocationDto';
 
 export const RecordChequeRequest = /*#__PURE__*/ z
 	.object({
-		customer_lead_id: z.string().uuid(),
-		number: z.string().regex(/^[0-9]{6}$/),
-		drawee_bank: z.string().max(100),
-		drawee_ifsc: z
+		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
+		number: /*#__PURE__*/ z.string().regex(/^[0-9]{6}$/),
+		drawee_bank: /*#__PURE__*/ z.string().max(100),
+		drawee_ifsc: /*#__PURE__*/ z
 			.string()
 			.regex(/^([A-Z]{4}0[A-Z0-9]{6})?$/)
 			.optional(),
-		drawee_micr: z
+		drawee_micr: /*#__PURE__*/ z
 			.string()
 			.regex(/^([0-9]{9})?$/)
 			.optional(),
-		drawer_name: z.string().max(150),
-		amount_paise: z.number().int().gte(1),
-		cheque_date: z.string(),
-		received_on: z.string().optional(),
-		notes: z.string().max(500).optional(),
-		allocations: z.array(ChequeAllocationDto).optional()
+		drawer_name: /*#__PURE__*/ z.string().max(150),
+		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
+		cheque_date: /*#__PURE__*/ z.string(),
+		received_on: /*#__PURE__*/ z.string().optional(),
+		notes: /*#__PURE__*/ z.string().max(500).optional(),
+		allocations: /*#__PURE__*/ z.array(ChequeAllocationDto).optional()
 	})
 	.passthrough();
