@@ -40,6 +40,7 @@ import {
 	fakeDepositSlip,
 	fakeGstRate,
 	fakeInboxRow,
+	fakeAuditEvent,
 	fakeInvoice,
 	fakeLead,
 	fakeOpeningReceivable,
@@ -47,6 +48,7 @@ import {
 	fakeOrder,
 	fakeOrderLine,
 	fakePerson,
+	fakePlatformAccess,
 	fakePlatformStats,
 	fakePurchaseBill,
 	fakePurchaseOrder,
@@ -761,10 +763,11 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/auth/me/activity',
 					status: 200,
-					body: { events: [], has_more: false }
+					body: { events: [fakeAuditEvent({ action: 'auth.password.change' })], has_more: false }
 				}
 			]);
 			await page.goto('/settings/account/activity');
+			await expect(page.getByText('auth.password.change').first()).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -776,11 +779,17 @@ function defineRoutes() {
 					method: 'GET',
 					path: `/api/v1/tenants/${TEST_TENANT_ID}/audit/events`,
 					status: 200,
-					body: { events: [], has_more: false }
+					body: {
+						events: [
+							fakeAuditEvent({ action: 'identity.user.deactivate', tenant_id: TEST_TENANT_ID })
+						],
+						has_more: false
+					}
 				},
 				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
 			]);
 			await page.goto('/settings/tenant/activity');
+			await expect(page.getByText('identity.user.deactivate').first()).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -847,10 +856,14 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/platform/audit/access',
 					status: 200,
-					body: { entries: [], has_more: false }
+					body: {
+						entries: [fakePlatformAccess({ reason: 'Support ticket 4411' })],
+						has_more: false
+					}
 				}
 			]);
 			await page.goto('/operator/audit');
+			await expect(page.getByText('Support ticket 4411').first()).toBeVisible();
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
