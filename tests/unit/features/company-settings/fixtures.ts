@@ -53,7 +53,7 @@ export const OPTIONS: Option[] = [
 	manage({ key: 'pricing.discount_max_bps', kind: 'int', min: 0, max: 10000, default: 2000 }),
 	tax({ key: 'tax.annual_return_filed', kind: 'date_map', default: {} }),
 	tax({ key: 'doc.invoice_prefix', kind: 'code', default: 'INV' }),
-	tax({ key: 'doc.credit_note_prefix', kind: 'code', default: 'CN' }),
+	tax({ key: 'doc.credit_note_prefix', kind: 'code', default: 'CDN' }),
 	manage({
 		key: 'payment.advance_mode',
 		kind: 'enum',
@@ -107,7 +107,7 @@ export function settingsFixture(over: Partial<Settings> = {}): Settings {
 			},
 			invoice: { round_off: 'nearest_rupee' },
 			tax: { gst_rates: [], credit_note_split: 'pro_rata', annual_return_filed: {} },
-			doc: { invoice_prefix: 'INV', credit_note_prefix: 'CN' },
+			doc: { invoice_prefix: 'INV', credit_note_prefix: 'CDN' },
 			einvoice: { mode: 'off' },
 			eway: { enforcement: 'warn' },
 			payment: {

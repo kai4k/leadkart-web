@@ -75,6 +75,14 @@ test.describe('Company settings: business rules', () => {
 		await expect(page.getByLabel('Default payment terms')).toHaveValue('45');
 	});
 
+	test('a document prefix asks a reason before it is sent', async ({ page }) => {
+		await open(page);
+		await page.getByLabel('Invoice number prefix').fill('LK');
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Say why this changes: it goes on the record.')).toBeVisible();
+		expect((await listMockCalls()).some((c) => c.method === 'PATCH')).toBe(false);
+	});
+
 	test('a tax-managed rule asks a reason before it is sent', async ({ page }) => {
 		await open(page);
 		const rate = page.getByLabel("Rate difference allowed on a supplier's bill");

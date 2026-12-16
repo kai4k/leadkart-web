@@ -14,8 +14,6 @@ export type DraftValue = number | boolean | string | number[] | string[] | null;
 export type Draft = Record<string, DraftValue>;
 /** Money in paise and rates in basis points travel whole; people read rupees and percent. */
 export type WireUnit = 'bps' | 'paise';
-/** 100 %: the largest rate Go takes in basis points. */
-const MAX_BPS = 10_000;
 
 interface SettingChoice {
 	value: string;
@@ -28,8 +26,6 @@ export interface SettingField {
 	unit?: WireUnit;
 	prefix?: string;
 	suffix?: string;
-	/** A tighter upper bound than the option's, on the wire (the advance asked under percent: 100 %). */
-	max?: number;
 	choices: SettingChoice[];
 }
 export interface SettingGroup {
@@ -38,12 +34,6 @@ export interface SettingGroup {
 	fields: SettingField[];
 }
 
-const SHORTAGE = {
-	hold: 'Hold the order',
-	refuse: 'Refuse the order',
-	partial_backorder: 'Part ship, back-order the rest',
-	partial_reduce: 'Part ship, reduce the order'
-};
 const WARN_BLOCK = { warn: 'Warn only', block: 'Block' };
 
 interface Copy {
@@ -114,16 +104,6 @@ const SETTING_COPY: Record<string, Copy> = {
 		hint: 'Days before the last sellable day, up to four, separated by commas.',
 		suffix: 'days'
 	},
-	'fulfilment.shortage_allowed': {
-		label: 'Allowed when stock falls short',
-		hint: 'What a person confirming an order may choose.',
-		choices: SHORTAGE
-	},
-	'fulfilment.shortage_default': {
-		label: 'Default when stock falls short',
-		hint: 'Must be one of the allowed ones.',
-		choices: SHORTAGE
-	},
 	'fulfilment.hold_keeps_available': {
 		label: 'A held order keeps its stock available',
 		hint: 'Off releases the stock for other orders until the hold ends.'
@@ -150,30 +130,17 @@ const SETTING_COPY: Record<string, Copy> = {
 	},
 	'doc.invoice_prefix': {
 		label: 'Invoice number prefix',
-		hint: 'One to four capital letters or digits.'
+		hint: 'A capital letter, then up to three capital letters or digits. A number reads like INV/26-27/00047 and stays within 16 characters.'
 	},
 	'doc.credit_note_prefix': {
 		label: 'Credit note number prefix',
-		hint: 'One to four capital letters or digits, different from the invoice prefix.'
+		hint: 'The same shape, different from the invoice prefix. CN is kept for cancellation notes.'
 	},
 	'einvoice.mode': {
 		label: 'E-invoicing',
 		choices: { off: 'Off', manual_irn: 'Enter the IRN by hand' }
 	},
 	'eway.enforcement': { label: 'Dispatch without an e-way bill', choices: WARN_BLOCK },
-	'payment.advance_mode': {
-		label: 'Advance payment',
-		choices: {
-			none: 'Not asked',
-			any_amount: 'Any amount',
-			percent: 'A percent of the order',
-			fixed: 'A fixed sum'
-		}
-	},
-	'payment.advance_value': {
-		label: 'Advance asked',
-		hint: 'In percent of the order or in rupees, by the advance above. A change of advance asks for it again.'
-	},
 	'payment.part_payments': { label: 'Allow part payments' },
 	'payment.overpayment': {
 		label: 'When a customer pays too much',
@@ -270,8 +237,6 @@ const NOT_READ_YET: ReadonlySet<string> = new Set([
 	'payment.part_payments',
 	'payment.overpayment',
 	'payment.completion_rule',
-	'doc.invoice_prefix',
-	'doc.credit_note_prefix',
 	'eway.enforcement',
 	'einvoice.mode',
 	'pricing.scheme_enabled',
@@ -361,13 +326,10 @@ export function changesOf(
 	draft: Draft
 ): Changes {
 	const out: Changes = { changes: {}, keys: [] };
-	// Go: a change of the advance mode must bring its own amount, even one equal to the stored integer
-	const modeMoved = !sameSetting(draft[ADVANCE_MODE], settingValue(policy, ADVANCE_MODE));
 	for (const option of options) {
 		const next = draft[option.key];
 		if (next === undefined || next === null) continue;
-		const forced = modeMoved && option.key === ADVANCE_VALUE;
-		if (!forced && sameSetting(next, settingValue(policy, option.key))) continue;
+		if (sameSetting(next, settingValue(policy, option.key))) continue;
 		const [group = '', ...rest] = option.key.split('.');
 		(out.changes[group] ??= {})[rest.join('.')] = next;
 		out.keys.push(option.key);
@@ -410,40 +372,6 @@ export const fromWire = (unit: WireUnit | undefined, wire: number): number =>
 export const toWire = (unit: WireUnit | undefined, shown: number): number =>
 	unit ? TO_WIRE[unit](shown) : shown;
 
-export const ADVANCE_MODE = 'payment.advance_mode';
-export const ADVANCE_VALUE = 'payment.advance_value';
-/** The advance modes whose amount is a number Go needs: basis points under percent, paise under fixed. */
-const ADVANCE_UNIT: Record<string, Pick<SettingField, 'unit' | 'prefix' | 'suffix' | 'max'>> = {
-	percent: { unit: 'bps', suffix: '%', max: MAX_BPS },
-	fixed: { unit: 'paise', prefix: '₹' }
-};
-
-/** A field as the draft shows it: the advance asked takes its unit from the advance mode, or does not apply. */
-export function advanceFieldOf(
-	field: SettingField,
-	draft: Draft
-): SettingField & { applies: boolean } {
-	if (field.option.key !== ADVANCE_VALUE) return { ...field, applies: true };
-	const mode = draft[ADVANCE_MODE];
-	const unit = typeof mode === 'string' ? ADVANCE_UNIT[mode] : undefined;
-	const { unit: _u, prefix: _p, suffix: _s, max: _m, ...rest } = field;
-	return unit ? { ...rest, ...unit, applies: true } : { ...rest, applies: false };
-}
-
-/**
- * The advance asked once the mode moves to `next` (Go: "a change of mode must bring its own value", and a mode with
- * no amount must hold 0): none and any amount hold 0; percent and fixed want it typed again (null), because the same
- * integer is basis points under one and paise under the other; back to the saved mode is the saved amount.
- */
-export function advanceValueAfterMode(
-	next: string,
-	saved: { mode: unknown; value: unknown }
-): DraftValue {
-	if (!(next in ADVANCE_UNIT)) return 0;
-	if (next === saved.mode && typeof saved.value === 'number') return saved.value;
-	return null;
-}
-
 export interface IntListRule {
 	min?: number;
 	max?: number;
@@ -467,7 +395,13 @@ export function parseIntList(text: string, rule: IntListRule): IntListResult {
 }
 export const formatIntList = (values: readonly number[]): string => values.join(', ');
 
-const PREFIX = /^[A-Z0-9]{1,4}$/;
+/** Go's prefix shape (commercepolicy `codeRE`): a capital letter, then capitals and digits; at most 4 characters. */
+const PREFIX_SHAPE = /^[A-Z][A-Z0-9]*$/;
+const MAX_PREFIX_LENGTH = 4;
+/** The cancellation-note series prints CN and counts on its own: no company prefix may be it. */
+const CANCELLATION_PREFIX = 'CN';
+const INVOICE_PREFIX = 'doc.invoice_prefix';
+const CREDIT_NOTE_PREFIX = 'doc.credit_note_prefix';
 
 /**
  * The refusals Go would answer, found before the request (a field's code, as Go names it), so the form
@@ -501,45 +435,32 @@ export function validateDraft(
 			errors[option.key] = 'required';
 		} else if (option.kind === 'code') {
 			if (value === '') errors[option.key] = 'required';
-			else if (typeof value === 'string' && !PREFIX.test(value))
+			else if (typeof value === 'string' && !PREFIX_SHAPE.test(value))
 				errors[option.key] = 'invalid_format';
+			else if (typeof value === 'string' && value.length > MAX_PREFIX_LENGTH)
+				errors[option.key] = 'too_long';
 		}
 	}
-	const allowed = draft['fulfilment.shortage_allowed'];
-	const chosen = draft['fulfilment.shortage_default'];
-	if (
-		isList(allowed) &&
-		typeof chosen === 'string' &&
-		allowed.length > 0 &&
-		!allowed.includes(chosen as never)
-	) {
-		errors['fulfilment.shortage_default'] = 'not_in_allowed';
-	}
-	// Go's advance rules (registry.go Validate): percent 1..10000 bps, fixed at least 1 paisa, any other mode 0
-	const mode = draft[ADVANCE_MODE];
-	const advance = draft[ADVANCE_VALUE];
-	if (typeof mode === 'string' && advance !== undefined) {
-		if (!(mode in ADVANCE_UNIT)) {
-			if (advance !== 0 && advance !== null) errors[ADVANCE_VALUE] = 'value_not_allowed';
-		} else if (typeof advance !== 'number' || advance <= 0) {
-			errors[ADVANCE_VALUE] = 'value_required';
-		} else if (mode === 'percent' && advance > MAX_BPS) {
-			errors[ADVANCE_VALUE] = 'out_of_range';
-		}
-	}
-	if (
-		draft['doc.invoice_prefix'] !== undefined &&
-		draft['doc.invoice_prefix'] === draft['doc.credit_note_prefix'] &&
-		!errors['doc.credit_note_prefix']
-	) {
-		errors['doc.credit_note_prefix'] = 'duplicate';
+	// Go: the two series count apart, and CN is the cancellation notes'. (A prefix the other kind used this year, and a
+	// series too long for this year's serial, Go alone knows: it answers them on the key.)
+	for (const [key, other] of [
+		[INVOICE_PREFIX, CREDIT_NOTE_PREFIX],
+		[CREDIT_NOTE_PREFIX, INVOICE_PREFIX]
+	] as const) {
+		const mine = draft[key];
+		if (typeof mine !== 'string' || errors[key]) continue;
+		if (mine === draft[other] || mine === CANCELLATION_PREFIX) errors[key] = 'duplicate';
 	}
 	return errors;
 }
 
 /** One sentence per code Go (or `validateDraft`) names; a code not listed falls back to a plain line. */
-export function settingErrorCopy(code: string): string {
-	return ERROR_COPY[code] ?? 'This value is not accepted.';
+export function settingErrorCopy(code: string, key?: string): string {
+	return (
+		(key?.startsWith('doc.') ? DOC_ERROR_COPY[code] : undefined) ??
+		ERROR_COPY[code] ??
+		'This value is not accepted.'
+	);
 }
 /** The reason Go asks with a tax, document or compliance change (1 to 500 characters, one line). */
 export const REASON_MAX = 500;
@@ -553,17 +474,26 @@ export function reasonErrorCopy(code: string): string {
 	);
 }
 
+/** What Go's and the form's codes say about a document prefix (`doc.*`). */
+const DOC_ERROR_COPY: Record<string, string> = {
+	required: 'Enter a prefix.',
+	invalid_format: 'Start with a capital letter, then use capital letters or digits only.',
+	too_long: 'Use at most four characters, so a number stays within 16.',
+	duplicate:
+		'Choose a prefix that differs from the other one, is not CN (kept for cancellation notes) and is not one the other kind of document used this financial year.',
+	series_too_long:
+		"This prefix would make this year's document numbers longer than 16 characters. Use a shorter one."
+};
+
 const ERROR_COPY: Record<string, string> = {
 	required: 'Enter a value.',
 	out_of_range: 'This is outside the allowed range.',
 	invalid_type: 'Enter whole numbers only.',
-	invalid_format: 'Use one to four capital letters or digits.',
+	invalid_format: 'Use capital letters and digits only.',
+	too_long: 'This is too long.',
 	not_an_option: 'Choose one of the listed options.',
-	not_in_allowed: 'Pick one of the allowed handlings above.',
 	duplicate: 'This must be different, with no repeats.',
 	too_many: 'Too many values.',
-	value_required: 'Enter the advance asked.',
-	value_not_allowed: 'This does not apply to the advance chosen.',
 	in_future: 'A date cannot be in the future.',
 	unknown_setting: 'This setting is not available.',
 	managed_elsewhere: 'This changes somewhere else.',

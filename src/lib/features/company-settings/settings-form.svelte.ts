@@ -7,9 +7,6 @@
 import { describeError, ValidationError } from '#lib/api/errors.ts';
 import type { CompanySettings, PatchCompanySettings } from './schemas';
 import {
-	ADVANCE_MODE,
-	ADVANCE_VALUE,
-	advanceValueAfterMode,
 	changesOf,
 	draftOf,
 	REASON_MAX,
@@ -47,7 +44,7 @@ export function createSettingsForm(o: SettingsFormOptions) {
 	const clientErrors = $derived.by(() => {
 		const errors: Record<string, string> = {};
 		for (const [key, code] of Object.entries(validateDraft(o.settings().options, draft))) {
-			errors[key] = settingErrorCopy(code);
+			errors[key] = settingErrorCopy(code, key);
 		}
 		const text = reason.trim();
 		if (needsReason && text === '') errors.reason = reasonErrorCopy('required');
@@ -68,7 +65,7 @@ export function createSettingsForm(o: SettingsFormOptions) {
 		serverErrors = Object.fromEntries(
 			fields.map(([key, code]) => [
 				key,
-				key === 'reason' ? reasonErrorCopy(code) : settingErrorCopy(code)
+				key === 'reason' ? reasonErrorCopy(code) : settingErrorCopy(code, key)
 			])
 		);
 		return true;
@@ -81,13 +78,6 @@ export function createSettingsForm(o: SettingsFormOptions) {
 		value: (key: string): DraftValue | undefined => draft[key],
 		set(key: string, value: DraftValue): void {
 			edit(key, value);
-			// the advance asked follows its mode (same integer, another unit): never carried across a switch
-			if (key === ADVANCE_MODE && typeof value === 'string' && ADVANCE_VALUE in saved) {
-				edit(
-					ADVANCE_VALUE,
-					advanceValueAfterMode(value, { mode: saved[ADVANCE_MODE], value: saved[ADVANCE_VALUE] })
-				);
-			}
 		},
 		get reason(): string {
 			return reason;

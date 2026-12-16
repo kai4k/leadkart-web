@@ -38,6 +38,14 @@ describe('createSettingsForm', () => {
 		});
 	});
 
+	it('does not call Go for what it would refuse, and says which field', async () => {
+		const { form, save } = setup();
+		form.set('doc.credit_note_prefix', 'INV');
+		expect(await form.submit()).toBe(false);
+		expect(save).not.toHaveBeenCalled();
+		expect(form.errors['doc.credit_note_prefix']).toMatch(/differs from the other one/);
+	});
+
 	it('a tax or document change needs a reason, and sends it trimmed', async () => {
 		const { form, save } = setup();
 		form.set('doc.invoice_prefix', 'LK');
