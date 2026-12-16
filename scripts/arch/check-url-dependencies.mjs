@@ -27,6 +27,9 @@ export function isRegistrySpec(spec) {
 	if (/^npm:/.test(spec)) return true;
 	if (/:\/\/|^(git\+|github:|gitlab:|bitbucket:|gist:|file:|link:|workspace:)/.test(spec))
 		return false;
+	// scp-style git (`git@host:owner/repo`), a path, or a tarball file name
+	if (/^[\w.-]+@[\w.-]+:/.test(spec) || /^(\/|\.{1,2}(\/|$)|~\/)/.test(spec)) return false;
+	if (/\.(tgz|tar\.gz|tar)$/i.test(spec)) return false;
 	return !/^[\w.-]+\/[\w.-]+(#.*)?$/.test(spec);
 }
 
@@ -43,7 +46,7 @@ const hostOf = (url) => {
 /**
  * @param {string} packageJson text
  * @param {string} packageLock text
- * @param {Record<string, { spec: string, resolved: string, integrity: string }>} allow
+ * @param {Record<string, { spec: string, resolved: string, integrity: string, why: string }>} allow
  * @returns {string[]} one line per violation
  */
 export function findUrlDependencyViolations(packageJson, packageLock, allow) {
@@ -80,6 +83,12 @@ export function findUrlDependencyViolations(packageJson, packageLock, allow) {
 			);
 	}
 
+	for (const [name, entry] of Object.entries(allow)) {
+		if (typeof entry.why !== 'string' || entry.why.trim() === '')
+			out.push(
+				`allowlists/url-dependencies.json ${name} has no why: say why it is not on the registry`
+			);
+	}
 	for (const name of Object.keys(allow))
 		if (!used.has(name))
 			out.push(`allowlists/url-dependencies.json ${name} is stale: nothing uses it`);

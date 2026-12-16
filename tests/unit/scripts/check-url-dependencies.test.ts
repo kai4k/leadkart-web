@@ -27,10 +27,20 @@ describe('isRegistrySpec', () => {
 		'%s is the registry',
 		(s) => expect(isRegistrySpec(s)).toBe(true)
 	);
-	it.each([SPEC, 'git+https://x.test/a.git', 'github:a/b', 'a/b#main', 'file:../x', 'link:../x'])(
-		'%s is not',
-		(s) => expect(isRegistrySpec(s)).toBe(false)
-	);
+	it.each([
+		SPEC,
+		'git+https://x.test/a.git',
+		'git@github.com:a/b.git',
+		'github:a/b',
+		'a/b#main',
+		'file:../x',
+		'link:../x',
+		'/abs/x.tgz',
+		'./x.tgz',
+		'../x',
+		'~/x',
+		'x.tgz'
+	])('%s is not', (s) => expect(isRegistrySpec(s)).toBe(false));
 });
 
 describe('check-url-dependencies', () => {
@@ -74,6 +84,16 @@ describe('check-url-dependencies', () => {
 		expect(run(pkg({ zod: '^4' }), lock({ ...REGISTRY, ...sneaky }), {}).join('\n')).toMatch(
 			/evil.*not on the list/
 		);
+	});
+
+	it('fails a list entry with no reason, or a blank one', () => {
+		const entry = ALLOW.lib;
+		const missing = {
+			lib: { spec: entry.spec, resolved: entry.resolved, integrity: entry.integrity }
+		};
+		const blank = { lib: { ...entry, why: '   ' } };
+		for (const allow of [missing, blank])
+			expect(run(pkg({ lib: SPEC }), lock(LISTED), allow as never).join('\n')).toMatch(/lib.*why/);
 	});
 
 	it('fails a stale list entry: nothing in package.json or the lock uses it any more', () => {
