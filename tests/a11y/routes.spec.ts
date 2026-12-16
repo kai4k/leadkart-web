@@ -753,6 +753,156 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		// the nine routes the gate once missed (roadmap quality row 47)
+		test('account/activity', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/auth/me/activity',
+					status: 200,
+					body: { events: [], has_more: false }
+				}
+			]);
+			await page.goto('/settings/account/activity');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('tenant/activity', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}/audit/events`,
+					status: 200,
+					body: { events: [], has_more: false }
+				},
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
+			await page.goto('/settings/tenant/activity');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('tenant/rules (Business rules)', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/company/commerce-settings',
+					status: 200,
+					body: settingsFixture()
+				}
+			]);
+			await page.goto('/settings/tenant/rules');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('tenant/security', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: `/api/v1/tenants/${TEST_TENANT_ID}`,
+					status: 200,
+					body: fakeTenantDto()
+				}
+			]);
+			await page.goto('/settings/tenant/security');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('roles/new', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/roles',
+					status: 200,
+					body: { roles: [], status_counts: { active: 0, inactive: 0 } }
+				}
+			]);
+			await page.goto('/settings/roles/new');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('operator audit (platform access trail)', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				is_super_user: true,
+				permissions: ['platform.audit.view']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/platform/audit/access',
+					status: 200,
+					body: { entries: [], has_more: false }
+				}
+			]);
+			await page.goto('/operator/audit');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('operator email changes', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'platform-super',
+				is_super_user: true,
+				permissions: ['platform.users.view', 'platform.users.manage']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/platform/email-change-requests',
+					status: 200,
+					body: {
+						requests: [fakeEmailChangeRequest({ state: 'pending', approver: 'platform' })],
+						has_more: false
+					}
+				}
+			]);
+			await page.goto('/operator/email-change-requests');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('must-change-password', async ({ page }) => {
+			await signInAsTier(page, TENANT_ADMIN);
+			await page.goto('/must-change-password');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments import inbox — nothing to fix', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['orders.payments.read', 'orders.customers.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/payments/import-inbox');
+			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('roles — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
