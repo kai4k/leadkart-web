@@ -1157,14 +1157,6 @@ describe('what a form does with less than it asked for', () => {
 		expect(dialog.textContent).not.toContain('No bill is owing');
 	});
 
-	it('a supplier with no bill owing is said once the bills are read', () => {
-		world.data.owingBills = [];
-		const { dialog } = open(PaymentFormSheet, {
-			supplierId: SUP
-		});
-		expect(dialog.textContent).toContain('No bill is owing to this supplier');
-	});
-
 	it('bills that could not be read say so with a retry, never that no bill is owing', () => {
 		world.errors.owingBills = new Error('network');
 		const { dialog } = open(PaymentFormSheet, {

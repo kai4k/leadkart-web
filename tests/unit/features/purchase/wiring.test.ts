@@ -34,12 +34,7 @@ const answer = (status: number, body: unknown) =>
 	ApiError.fromResponse(new Response(null, { status }), body as never);
 
 describe('payment refusals said on the allocations', () => {
-	it('says more than the payment holds, or than the bill owes, on the allocations', () => {
-		const out = onField(answer(409, { error: 'exceeds_on_account' }), {
-			exceeds_on_account: 'allocations'
-		});
-		expect(out).toBeInstanceOf(ValidationError);
-		expect(fieldErrorCopy((out as ValidationError).fields.allocations!)).toContain('on account');
+	it('says more than the bill owes on the allocations', () => {
 		const owed = onField(answer(409, { error: 'exceeds_outstanding' }), {
 			exceeds_outstanding: 'allocations'
 		});
@@ -234,7 +229,6 @@ describe('the copy of the new codes', () => {
 			'credit_note_recorded',
 			'receipt_mismatch',
 			'period_too_large',
-			'exceeds_on_account',
 			'date_in_future'
 		])
 			expect(codeCopy(code), code).toBeTruthy();

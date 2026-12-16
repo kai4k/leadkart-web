@@ -5,7 +5,7 @@ import { findUrlDependencyViolations } from '../../../scripts/arch/check-url-dep
 const read = (rel: string) => readFileSync(new URL(`../../../${rel}`, import.meta.url), 'utf8');
 const list = JSON.parse(read('scripts/arch/allowlists/url-dependencies.json')) as Record<
 	string,
-	{ why: string }
+	{ spec: string; resolved: string; integrity: string; why: string }
 >;
 
 describe('the real URL-dependency list', () => {

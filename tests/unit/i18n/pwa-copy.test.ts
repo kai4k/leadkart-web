@@ -13,6 +13,8 @@ describe('install and offline copy', () => {
 		expect(said).not.toContain('offline-capable');
 		expect(said).not.toContain('read-only browsing');
 		expect(said).not.toContain('still works');
+		// the page already open stays readable: the words must not say otherwise
+		expect(said).not.toContain('nothing can be read');
 	});
 
 	it('says what is true: LeadKart needs a connection', () => {
