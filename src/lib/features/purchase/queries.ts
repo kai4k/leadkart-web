@@ -15,7 +15,6 @@ import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
 	AdjustBody,
-	AllocateBody,
 	ChallanReceiptBody,
 	Created,
 	CreditNoteBody,
@@ -512,13 +511,6 @@ export const postBillMutation = () => creating('bill', api.postBill, named('Bill
 export const acceptVarianceMutation = () =>
 	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
 export const recordPaymentMutation = () => creating('payment', api.recordPayment, named('Payment'));
-/** Money a payment holds on account, set against later bills of its supplier: the payment and the bills move. */
-export const allocatePaymentMutation = () =>
-	changing(
-		'payment',
-		({ id, body }: { id: string; body: AllocateBody }) => api.allocatePayment(id, body),
-		'Money on account applied'
-	);
 export const issueDebitNoteMutation = () =>
 	creating('debitNote', api.issueDebitNote, savedOrPending('Return', 'taking stock out'));
 export const retryDebitNoteMutation = () =>

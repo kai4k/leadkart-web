@@ -157,8 +157,6 @@ export type BillBody = z.input<typeof PurchaseBillRequest>;
 export type PaymentBody = z.input<typeof PurchasePaymentRequest>;
 export type DebitNoteBody = z.input<typeof PurchaseDebitNoteRequest>;
 export type CreditNoteBody = z.input<typeof PurchaseCreditNoteRequest>;
-/** Money a payment holds on account, set against later bills of its supplier. */
-export type AllocateBody = { allocations: Array<{ bill_id: string; amount_paise: number }> };
 export type ChallanBody = z.input<typeof PurchaseChallanRequest>;
 export type ChallanReceiptBody = z.input<typeof PurchaseChallanReceiptRequest>;
 
@@ -357,14 +355,6 @@ export const paymentFormSchema = z.object({
 	allocations: z.array(z.object({ bill_id: z.string().min(1), amount_rupees: rupees }))
 });
 export type PaymentForm = z.output<typeof paymentFormSchema>;
-
-/** Money a payment holds on account, put against bills of its supplier: bill id -> rupees, at least one above nothing. */
-export const allocateFormSchema = z.object({
-	allocations: z
-		.array(z.object({ bill_id: z.string().min(1), amount_rupees: rupees }))
-		.refine((a) => a.some((x) => x.amount_rupees > 0), 'purchase.errors.allocateNothing')
-});
-export type AllocateForm = z.output<typeof allocateFormSchema>;
 
 /**
  * A return line. Go stamps the rate, HSN, GST and tax of every line, so a line says only WHAT goes back: a stock return

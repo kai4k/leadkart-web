@@ -1024,60 +1024,10 @@ test.describe('Reorder suggestions and money on account', () => {
 		]);
 	});
 
-	test('money a payment holds on account is set against a later bill', async ({ page }) => {
-		const payment = fakePurchasePayment(
-			{
-				id: PAYMENT_ID,
-				number: 'SP-0001',
-				supplier_id: SUPPLIER_ID,
-				supplier_name: 'Sun Pharma',
-				amount_paise: 50_000,
-				on_account_paise: 50_000,
-				allocations: []
-			},
-			{ seed: 'purchase-writes: a payment on account' }
-		);
-		const owing = fakePayable({
-			id: BILL_ID,
-			number: 'PB-0001',
-			supplier_id: SUPPLIER_ID,
-			supplier_name: 'Sun Pharma',
-			invoice_no: 'INV-77',
-			outstanding_paise: 80_000,
-			due_on: '2026-12-20'
-		});
-		await registerMocks([
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: payment },
-			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
-			supplierOptions,
-			{
-				method: 'POST',
-				path: `${P}/payments/${PAYMENT_ID}/allocations`,
-				status: 200,
-				body: {
-					...payment,
-					on_account_paise: 0,
-					allocations: [{ bill_id: BILL_ID, amount_paise: 50_000 }]
-				}
-			}
-		]);
-		await page.goto(`/purchase/payments/${PAYMENT_ID}`);
-		await footer(page, 'supplier-payment-detail')
-			.getByRole('button', { name: 'Use money on account' })
-			.click();
-		const sheet = page.getByRole('dialog', { name: 'Use money on account' });
-		await sheet.getByRole('button', { name: 'Settle oldest first' }).click();
-		await sheet.getByRole('button', { name: 'Apply to bills' }).click();
-		await expect(sheet).toBeHidden();
-		const body = await sentTo(`${P}/payments/${PAYMENT_ID}/allocations`);
-		expect(body).toEqual({ allocations: [{ bill_id: BILL_ID, amount_paise: 50_000 }] });
-	});
-
-	test('a payment with nothing on account offers no way to apply it', async ({ page }) => {
+	test('a payment holding money on account offers no way to apply it', async ({ page }) => {
 		const settled = fakePurchasePayment(
-			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 0 },
-			{ seed: 'purchase-writes: a settled payment' }
+			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 50_000 },
+			{ seed: 'purchase-writes: a payment on account' }
 		);
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
