@@ -153,6 +153,8 @@ const CODES = [
 	'product_has_live_stock',
 	// Dispatch gate (orders/ports/errcodes.go, dispatch/ports/errcodes.go; Go ADR 0072)
 	'order_not_invoiced',
+	// the invoice or credit-note number series of the financial year is used up
+	'number_series_full',
 	'order_not_dispatchable',
 	'order_stock_expired',
 	'order_stock_not_held',
@@ -212,7 +214,6 @@ const CODES = [
 	'credit_note_recorded',
 	'receipt_mismatch',
 	'period_too_large',
-	'exceeds_on_account',
 	'date_in_future',
 	'search_query_too_short',
 	'search_query_too_long',
