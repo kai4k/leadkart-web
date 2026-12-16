@@ -13,7 +13,8 @@ import {
 	settingGroups,
 	settingValue,
 	toWire,
-	validateDraft
+	validateDraft,
+	type DraftValue
 } from '#lib/features/company-settings/view-models.ts';
 import { OPTIONS, settingsFixture } from './fixtures.ts';
 
@@ -34,7 +35,7 @@ describe('draftOf', () => {
 	it('holds every editable setting at its saved value, and none of the read-only date map', () => {
 		const draft = draftOf(OPTIONS, policy);
 		expect(draft['pricing.discount_max_bps']).toBe(2000);
-		expect(draft['doc.credit_note_prefix']).toBe('CN');
+		expect(draft['doc.credit_note_prefix']).toBeUndefined();
 		expect(draft['tax.annual_return_filed']).toBeUndefined();
 	});
 	it('copies lists, so editing the draft never edits the cached policy', () => {
@@ -143,16 +144,8 @@ describe('the purchase tolerances (PUR-M4)', () => {
 describe('settingGroups', () => {
 	const groups = settingGroups(OPTIONS);
 	it('keeps Go order and titles each group', () => {
-		expect(groups.map((g) => g.id)).toEqual([
-			'expiry',
-			'fulfilment',
-			'pricing',
-			'doc',
-			'payment',
-			'credit',
-			'purchase'
-		]);
-		expect(groups.find((g) => g.id === 'doc')?.title).toBe('Documents');
+		expect(groups.map((g) => g.id)).toEqual(['expiry', 'pricing', 'credit', 'purchase']);
+		expect(groups.find((g) => g.id === 'credit')?.title).toBeTruthy();
 	});
 	it('drops the date map: it is shown, not edited', () => {
 		expect(groups.flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
@@ -173,6 +166,44 @@ describe('settingGroups', () => {
 		);
 		expect(draftOf(withIt, policy)['payment.cheque_in_hand_meets_gate']).toBeUndefined();
 	});
+	it('hides the 17 settings no Go code reads yet, and never puts them in a draft', () => {
+		const unread = [
+			'payment.advance_mode',
+			'payment.advance_value',
+			'payment.dispatch_gate',
+			'payment.part_payments',
+			'payment.overpayment',
+			'payment.completion_rule',
+			'doc.invoice_prefix',
+			'doc.credit_note_prefix',
+			'eway.enforcement',
+			'einvoice.mode',
+			'pricing.scheme_enabled',
+			'pricing.scheme_valuation',
+			'fulfilment.shortage_allowed',
+			'fulfilment.shortage_default',
+			'fulfilment.hold_keeps_available',
+			'fulfilment.invoice_timing',
+			'tax.credit_note_split'
+		];
+		const stored = unread.map(
+			(key) =>
+				({
+					key,
+					kind: 'bool',
+					group: key.split('.')[0],
+					permission: 'manage',
+					default: false
+				}) as (typeof OPTIONS)[number]
+		);
+		const withThem = [...OPTIONS, ...stored];
+		const shown = settingGroups(withThem).flatMap((g) => g.fields.map((f) => f.option.key));
+		const draft = draftOf(withThem, policy);
+		for (const key of unread) {
+			expect(shown).not.toContain(key);
+			expect(draft[key]).toBeUndefined();
+		}
+	});
 	it('labels a field and gives money and rates their unit', () => {
 		const fields = groups.flatMap((g) => g.fields);
 		const discount = fields.find((f) => f.option.key === 'pricing.discount_max_bps')!;
@@ -181,10 +212,16 @@ describe('settingGroups', () => {
 		expect(fields.find((f) => f.option.key === 'credit.default_limit_paise')?.unit).toBe('paise');
 	});
 	it('reads a raw enum value as words', () => {
-		const field = groups
-			.flatMap((g) => g.fields)
-			.find((f) => f.option.key === 'fulfilment.shortage_default')!;
-		expect(field.choices.map((c) => c.label)).toContain('Part ship, back-order the rest');
+		const option = {
+			key: 'expiry.handling',
+			group: 'expiry',
+			kind: 'enum',
+			options: ['partial_backorder'],
+			default: 'partial_backorder',
+			permission: 'manage'
+		} as never;
+		const field = settingGroups([option])[0]!.fields[0]!;
+		expect(field.choices.map((c) => c.label)).toEqual(['Partial backorder']);
 	});
 	// approvals design 2026-11-29: the per-tier limits render through the generic settings view-model
 	it('groups the approval limits as Limits, a discount in percent and a write-off in rupees', () => {
@@ -242,7 +279,19 @@ describe('parseIntList', () => {
 });
 
 describe('validateDraft', () => {
-	const base = () => draftOf(OPTIONS, policy);
+	// hidden from the form (NOT_READ_YET) but still checked as Go checks them, for when Go reads them again
+	const DORMANT = [
+		'payment.advance_mode',
+		'payment.advance_value',
+		'doc.invoice_prefix',
+		'doc.credit_note_prefix',
+		'fulfilment.shortage_allowed',
+		'fulfilment.shortage_default'
+	];
+	const base = () => ({
+		...draftOf(OPTIONS, policy),
+		...Object.fromEntries(DORMANT.map((k) => [k, settingValue(policy, k) as DraftValue]))
+	});
 	it('is clean for the saved policy', () => {
 		expect(validateDraft(OPTIONS, base())).toEqual({});
 	});
@@ -302,9 +351,12 @@ describe('validateDraft', () => {
 });
 
 describe('the advance asked follows the advance mode (Go: bps under percent, paise under fixed)', () => {
-	const advance = settingGroups(OPTIONS)
-		.flatMap((g) => g.fields)
-		.find((f) => f.option.key === 'payment.advance_value')!;
+	// hidden from the form (NOT_READ_YET): the field is built by hand, the mode rules stay ready for when Go reads them
+	const advance = {
+		option: OPTIONS.find((o) => o.key === 'payment.advance_value')!,
+		label: 'Advance asked',
+		choices: []
+	} as unknown as Parameters<typeof advanceFieldOf>[0];
 	const withMode = (mode: string) => ({
 		...draftOf(OPTIONS, policy),
 		'payment.advance_mode': mode

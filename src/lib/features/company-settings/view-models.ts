@@ -262,7 +262,26 @@ const READ_ONLY_KINDS: ReadonlySet<CompanySettingOptionDto['kind']> = new Set(['
  * Settings Go stores that nothing reads yet: a switch that does nothing is not shown (it comes back with the dispatch
  * gate that reads it). Go still lists them, so they are never sent either: the form holds no draft for them.
  */
-const NOT_READ_YET: ReadonlySet<string> = new Set(['payment.cheque_in_hand_meets_gate']);
+const NOT_READ_YET: ReadonlySet<string> = new Set([
+	'payment.cheque_in_hand_meets_gate',
+	'payment.advance_mode',
+	'payment.advance_value',
+	'payment.dispatch_gate',
+	'payment.part_payments',
+	'payment.overpayment',
+	'payment.completion_rule',
+	'doc.invoice_prefix',
+	'doc.credit_note_prefix',
+	'eway.enforcement',
+	'einvoice.mode',
+	'pricing.scheme_enabled',
+	'pricing.scheme_valuation',
+	'fulfilment.shortage_allowed',
+	'fulfilment.shortage_default',
+	'fulfilment.hold_keeps_available',
+	'fulfilment.invoice_timing',
+	'tax.credit_note_split'
+]);
 const isEditable = (option: CompanySettingOptionDto): boolean =>
 	!READ_ONLY_KINDS.has(option.kind) && !NOT_READ_YET.has(option.key);
 
