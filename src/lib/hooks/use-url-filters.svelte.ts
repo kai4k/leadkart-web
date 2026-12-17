@@ -80,6 +80,9 @@ export interface UrlFilters<TFilters extends UrlFiltersBase> {
 	clearValue<K extends keyof TFilters & string>(key: K, value: string): void;
 }
 
+/** Go takes at most 25 distinct values of one repeated filter (BFF 5ag `too_many_values`); the bar offers no 26th. */
+export const LIST_FILTER_MAX_VALUES = 25;
+
 function isStringArray(v: UrlFilterValue): v is string[] {
 	return Array.isArray(v);
 }
@@ -98,7 +101,11 @@ export function readUrlFilters<TFilters extends UrlFiltersBase>(
 	for (const key in schema) {
 		const field = schema[key];
 		if (field.type === 'string[]') {
-			const all = params.getAll(key).filter((v) => accepts(key, v));
+			// a hand-edited URL with more keeps the first 25 distinct ones, so the list never asks Go for a refusal
+			const all = params
+				.getAll(key)
+				.filter((v, i, values) => accepts(key, v) && values.indexOf(v) === i)
+				.slice(0, LIST_FILTER_MAX_VALUES);
 			out[key] = all.length > 0 ? all : (field.defaultValue ?? []);
 		} else {
 			const raw = params.get(key);

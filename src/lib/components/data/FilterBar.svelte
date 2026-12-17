@@ -106,7 +106,7 @@
 	generics="TFilters extends import('#lib/hooks/use-url-filters.svelte.ts').UrlFiltersBase"
 >
 	import { _ } from 'svelte-i18n';
-	import type { UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
+	import { LIST_FILTER_MAX_VALUES, type UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import type { PageFilters, PageFiltersBase } from '#lib/hooks/use-page-filters.svelte.ts';
 	import Select from '#lib/components/form/Select.svelte';
 	import NumberInput from '#lib/components/form/NumberInput.svelte';
@@ -133,16 +133,19 @@
 	 *   named after the field and says how many are chosen; an option is a `role="option"` row that
 	 *   toggles and keeps the list open, so several can be picked in a row. `aria-selected` is the
 	 *   CHOSEN state (the highlighted option is the `aria-activedescendant` of the input); a value that
-	 *   is no option is not counted and is dropped on the next pick.
+	 *   is no option is not counted and is dropped on the next pick. At 25 chosen (Go's cap, `too_many_values`) the
+	 *   unchosen options are disabled and the list says so.
 	 * - `date-range`: `DateRangePicker` (typed or picked); the URL keys are `{key}_from` and `{key}_to`,
 	 *   written together in ONE navigation. A URL value that is no calendar date is not handed to the picker.
 	 * - `text`: `TextField`. `boolean`: a checkbox.
 	 * - `amount-range`: two rupee fields ("Amount from", "Amount to"); the URL keys `{key}_min` and `{key}_max` hold
-	 *   whole paise (Go's `<f>_min`, `<f>_max`).
+	 *   whole paise (Go's `<f>_min`, `<f>_max`). Each bound is the other's limit: an end below the start stays in
+	 *   its field, says why and is not written (Go's `invalid_<f>_range`).
 	 * - `number`: one whole number within `min`/`max` ("expiring within N days"); a number out of range stays in the
 	 *   field, says why, and is never written.
 	 * - `date`: one day (`DatePicker`), `YYYY-MM-DD` in the URL ("not contacted since").
-	 * - `multi-select` with `freeEntry`: typed values (`TagInput`), each a repeated URL value and a chip.
+	 * - `multi-select` with `freeEntry`: typed values (`TagInput`), each a repeated URL value and a chip; the 26th
+	 *   stays in the field and says why.
 	 * - `member`: the feature's injected field over `pageFilters` (page state; never the URL, CLAUDE.md rule 10).
 	 */
 
@@ -185,7 +188,9 @@
 
 	function toggleMulti(field: FilterBarField, value: string) {
 		const current = multiValueOf(field);
-		const next = current.includes(value) ? current.filter((v) => v !== value) : [...current, value];
+		const chosen = current.includes(value);
+		if (!chosen && current.length >= LIST_FILTER_MAX_VALUES) return;
+		const next = chosen ? current.filter((v) => v !== value) : [...current, value];
 		urlFilters.setFilter(field.key as Key, next as unknown as Value);
 	}
 
@@ -240,6 +245,7 @@
 
 {#snippet multiSelect(field: FilterBarField)}
 	{@const chosen = multiValueOf(field)}
+	{@const full = chosen.length >= LIST_FILTER_MAX_VALUES}
 	<div class="stack stack-tight">
 		<span class="label text-foreground" id="filterbar-{field.key}-label">{field.label}</span>
 		<Popover.Root>
@@ -267,6 +273,7 @@
 							{@const on = chosen.includes(opt.value)}
 							<Command.Item
 								value={opt.value}
+								disabled={full && !on}
 								keywords={[opt.label]}
 								onSelect={() => toggleMulti(field, opt.value)}
 							>
@@ -283,6 +290,11 @@
 							</Command.Item>
 						{/each}
 					</Command.List>
+					{#if full}
+						<p class="caption text-muted-foreground px-2 py-1.5">
+							{$_('dataList.filterLimit', { values: { max: LIST_FILTER_MAX_VALUES } })}
+						</p>
+					{/if}
 				</Command.Root>
 			</Popover.Content>
 		</Popover.Root>
@@ -321,6 +333,7 @@
 							label={$_('common.filter.from', { values: { label: field.label } })}
 							prefix="₹"
 							min={0}
+							max={rupeesOf(`${field.key}_max`) ?? undefined}
 							precision={2}
 							bind:value={
 								() => rupeesOf(`${field.key}_min`), (v) => setRupees(`${field.key}_min`, v)
@@ -329,7 +342,7 @@
 						<NumberInput
 							label={$_('common.filter.to', { values: { label: field.label } })}
 							prefix="₹"
-							min={0}
+							min={rupeesOf(`${field.key}_min`) ?? 0}
 							precision={2}
 							bind:value={
 								() => rupeesOf(`${field.key}_max`), (v) => setRupees(`${field.key}_max`, v)
@@ -355,6 +368,7 @@
 					<TagInput
 						label={field.label}
 						placeholder={field.placeholder}
+						maxTags={LIST_FILTER_MAX_VALUES}
 						bind:value={
 							() => entriesOf(field.key), (v) => urlFilters.setFilter(field.key as Key, v as Value)
 						}

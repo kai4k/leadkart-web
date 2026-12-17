@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 const pageState = vi.hoisted(() => ({
@@ -178,5 +178,57 @@ describe('FilterBar kinds', () => {
 		expect(accept.city!('Navi Mumbai')).toBe(true);
 		expect(accept.city!('  ')).toBe(false);
 		expect(accept.owner).toBeUndefined();
+	});
+});
+
+describe('FilterBar: Go takes at most 25 values of one filter (5ag too_many_values)', () => {
+	// jsdom has no scrollIntoView; bits Command scrolls the highlighted item into view
+	beforeAll(() => {
+		Element.prototype.scrollIntoView ??= vi.fn();
+	});
+	const many = (n: number, prefix = 'City') =>
+		Array.from({ length: n }, (_x, i) => `${prefix} ${i + 1}`);
+
+	it('free entry refuses the 26th value with a field message', () => {
+		const { urlFilters, calls } = fakeFilters({ city: many(25) });
+		render(FilterBar, { fields: FIELDS, urlFilters, open: true });
+		const city = byLabel('City');
+		city.focus();
+		city.value = 'Bhopal,';
+		city.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		expect(calls.setFilter).not.toHaveBeenCalled();
+		expect(target.textContent).toContain('25');
+		expect(city.getAttribute('aria-invalid')).toBe('true');
+	});
+
+	it('a checklist at 25 chosen offers no 26th: the unchosen options are disabled', async () => {
+		const options = many(30, 'Stage').map((label, i) => ({ value: `s${i + 1}`, label }));
+		const field: FilterBarField = { key: 'stage', label: 'Stage', type: 'multi-select', options };
+		const { urlFilters, calls } = fakeFilters({ stage: options.slice(0, 25).map((o) => o.value) });
+		render(FilterBar, { fields: [field], urlFilters, open: true });
+		target.querySelector<HTMLButtonElement>('#filterbar-stage')!.click();
+		flushSync();
+		await vi.waitFor(() => expect(document.querySelector('[role="option"]')).not.toBeNull());
+		const option = (label: string) =>
+			[...document.querySelectorAll<HTMLElement>('[role="option"]')].find(
+				(o) => o.textContent?.trim() === label
+			)!;
+		expect(option('Stage 26').getAttribute('aria-disabled')).toBe('true');
+		expect(option('Stage 1').getAttribute('aria-disabled')).not.toBe('true');
+		option('Stage 26').click();
+		flushSync();
+		expect(calls.setFilter).not.toHaveBeenCalled();
+		expect(document.body.textContent).toContain('25');
+	});
+
+	it('an amount range whose end is below its start is not written, and says why', () => {
+		const { urlFilters, calls } = fakeFilters({ amount_min: '500000' });
+		render(FilterBar, { fields: FIELDS, urlFilters, open: true });
+		typeInto(byLabel('Amount to'), '100');
+		expect(calls.setFilter).not.toHaveBeenCalled();
+		expect(byLabel('Amount to').getAttribute('aria-invalid')).toBe('true');
+		typeInto(byLabel('Amount to'), '6000');
+		expect(calls.setFilter).toHaveBeenLastCalledWith('amount_max', '600000');
 	});
 });

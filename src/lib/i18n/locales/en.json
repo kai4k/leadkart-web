@@ -244,7 +244,8 @@
 		"hideFilters": "Hide filters",
 		"resetFilters": "Reset filters",
 		"clearAll": "Clear all filters",
-		"filterCount": "{count} selected"
+		"filterCount": "{count} selected",
+		"filterLimit": "Up to {max} values of one filter"
 	},
 	"list": {
 		"sort": "Sort",
@@ -494,6 +495,13 @@
 			"backToSignIn": "Back to sign in",
 			"backToHome": "Back to home"
 		},
+		"filterBound": {
+			"min": "A filter's lowest amount isn't valid. Enter a whole amount from ₹0.",
+			"max": "A filter's highest amount isn't valid. Enter a whole amount from ₹0.",
+			"range": "A filter ends before it starts. Make the end the same as the start or later.",
+			"from": "A filter's start date isn't a date. Pick it again.",
+			"to": "A filter's end date isn't a date. Pick it again."
+		},
 		"code": {
 			"csrf_mismatch": "Your session token is out of date — reload the page and try again.",
 			"scope_changed": "Your tenant context changed in another tab. Reloading.",
@@ -633,6 +641,10 @@
 			"invalid_page_size": "That page size isn't allowed. Reload the page.",
 			"invalid_cursor": "This page of the list is out of date. Reload the list.",
 			"invalid_filter": "One of the filters isn't valid. Clear the filters and try again.",
+			"too_many_values": "A filter holds more than 25 values. Remove some and try again.",
+			"invalid_sort": "This list can't be sorted that way. Choose another sort.",
+			"sort_not_offered": "This list can't be sorted that way. Choose another sort.",
+			"phone_query_too_short": "Type at least 4 digits of the phone number.",
 			"credit_note_limit_reached": "This invoice already has the most credit notes it can carry (50).",
 			"credit_hold": "This customer is on credit hold, so the order is not confirmed.",
 			"credit_terms_need_manage": "Longer credit terms than the customer's standard need the credit manager's permission.",
