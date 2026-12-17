@@ -58,6 +58,8 @@ describe('the code table', () => {
 			// ADR 0076 G4e: one rule set for every bulk transfer, and reads that page
 			'reason_required',
 			'same_assignee',
+			// Go: an invoice or credit-note number series of a financial year has no serial left
+			'number_series_full',
 			'invalid_page_size',
 			// the G5 fix wave (BFF 4t): cursors, filters and the credit-note bound
 			'invalid_cursor',

@@ -83,7 +83,6 @@ vi.mock('$app/paths', async () => ({
 }));
 
 import { P } from '#lib/features/auth/index.ts';
-import AllocateOnAccountSheet from '#lib/features/purchase/components/AllocateOnAccountSheet.svelte';
 import BillFormSheet from '#lib/features/purchase/components/BillFormSheet.svelte';
 import ChallanFormSheet from '#lib/features/purchase/components/ChallanFormSheet.svelte';
 import ChallanReceiptFormSheet from '#lib/features/purchase/components/ChallanReceiptFormSheet.svelte';
@@ -103,7 +102,6 @@ import {
 	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
-	fakePurchasePayment,
 	fakePurchaseSupplier
 } from '../../../support/fake/vitest.ts';
 import {
@@ -1130,87 +1128,6 @@ describe('what a form does with less than it asked for', () => {
 		});
 	});
 
-	it('money on account goes against later bills of the supplier, and a refusal is said on the bills', async () => {
-		const payment = fakePurchasePayment({
-			supplier_id: SUP,
-			number: 'SP-4',
-			on_account_paise: 20000
-		});
-		world.data.owingBills = [
-			fakePayable({
-				id: '00000000-0000-4000-8000-0000000000b1',
-				number: 'PB-1',
-				invoice_no: 'A',
-				outstanding_paise: 30000,
-				due_on: '2026-12-20'
-			})
-		];
-		const { onOpenChange } = open(AllocateOnAccountSheet, { payment });
-		expect(document.body.textContent).toContain('SP-4 holds');
-		button(document.body, 'Settle oldest first')!.click();
-		flushSync();
-		await submit('payment-allocate-form', () => expect(onOpenChange).toHaveBeenCalledWith(false));
-		expect(sentTo('allocatePayment')).toEqual([
-			{
-				id: payment.id,
-				body: {
-					allocations: [{ bill_id: '00000000-0000-4000-8000-0000000000b1', amount_paise: 20000 }]
-				}
-			}
-		]);
-		cleanup();
-		world.sent = [];
-		world.rejects.allocatePayment = Object.assign(new ConflictError('x'), {
-			code: 'exceeds_on_account'
-		});
-		const again = open(AllocateOnAccountSheet, { payment });
-		button(document.body, 'Settle oldest first')!.click();
-		flushSync();
-		// under the bills it is about, not only in the form's banner
-		await submit('payment-allocate-form', () =>
-			expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
-				'more than this payment holds on account'
-			)
-		);
-		expect(sentTo('allocatePayment')).toHaveLength(1);
-		expect(again.onOpenChange).not.toHaveBeenCalledWith(false);
-		expect(document.querySelector('[data-form-error]')).toBeNull();
-	});
-
-	it('a bill Go says is paid beyond what it owes is the line that says so, under the bills', async () => {
-		world.data.owingBills = [
-			fakePayable({ id: '00000000-0000-4000-8000-0000000000b1', outstanding_paise: 30000 }),
-			fakePayable({ id: '00000000-0000-4000-8000-0000000000b2', outstanding_paise: 50000 })
-		];
-		world.rejects.allocatePayment = Object.assign(new ConflictError('x'), {
-			code: 'exceeds_outstanding'
-		});
-		open(AllocateOnAccountSheet, {
-			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 90000 })
-		});
-		const [first, second] = await until(() => {
-			const rows = lineRows('payment-allocations');
-			expect(rows).toHaveLength(2);
-			return rows;
-		});
-		typeInto(fieldByLabel(first!, 'Pay against this bill'), '400');
-		typeInto(fieldByLabel(second!, 'Pay against this bill'), '100');
-		await submit('payment-allocate-form', () =>
-			expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
-				'more than the bill still owes'
-			)
-		);
-		expect(sentTo('allocatePayment')).toHaveLength(1);
-		expect(fieldByLabel(first!, 'Pay against this bill').getAttribute('aria-invalid')).toBe('true');
-		expect(fieldByLabel(second!, 'Pay against this bill').getAttribute('aria-invalid')).not.toBe(
-			'true'
-		);
-		// said once (FWR-I1): on the line, not again under the bills
-		const said = document.querySelector('[data-testid="payment-allocations"]')?.textContent ?? '';
-		expect(said.split('more than the bill still owes').length).toBe(2);
-		expect(document.querySelector('[data-form-error]')).toBeNull();
-	});
-
 	it('a payment refused for a bill it pays beyond what it owes says so under the bills', async () => {
 		world.data.owingBills = [
 			fakePayable({ id: '00000000-0000-4000-8000-0000000000b1', outstanding_paise: 30000 })
@@ -1230,47 +1147,20 @@ describe('what a form does with less than it asked for', () => {
 		expect(document.querySelector('[data-form-error]')).toBeNull();
 	});
 
-	it('nothing put against any bill is refused under the bills, before anything is sent', async () => {
-		world.data.owingBills = [
-			fakePayable({
-				id: '00000000-0000-4000-8000-0000000000b1',
-				outstanding_paise: 30000,
-				due_on: '2026-12-20'
-			})
-		];
-		open(AllocateOnAccountSheet, {
-			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 20000 })
-		});
-		await submit('payment-allocate-form', () =>
-			expect(document.querySelector('p[role="alert"]')?.textContent).toContain(
-				'Put an amount against at least one bill'
-			)
-		);
-		expect(sentTo('allocatePayment')).toEqual([]);
-	});
-
 	it('before the bills owing are read it shows them loading, never that no bill is owing', () => {
 		world.data.owingBills = undefined;
-		const { dialog } = open(AllocateOnAccountSheet, {
-			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
+		const { dialog } = open(PaymentFormSheet, {
+			supplierId: SUP
 		});
 		expect(lineRows('payment-allocations')).toHaveLength(0);
 		expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Loading');
 		expect(dialog.textContent).not.toContain('No bill is owing');
 	});
 
-	it('a supplier with no bill owing is said once the bills are read', () => {
-		world.data.owingBills = [];
-		const { dialog } = open(AllocateOnAccountSheet, {
-			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
-		});
-		expect(dialog.textContent).toContain('No bill is owing to this supplier');
-	});
-
 	it('bills that could not be read say so with a retry, never that no bill is owing', () => {
 		world.errors.owingBills = new Error('network');
-		const { dialog } = open(AllocateOnAccountSheet, {
-			payment: fakePurchasePayment({ supplier_id: SUP, on_account_paise: 100 })
+		const { dialog } = open(PaymentFormSheet, {
+			supplierId: SUP
 		});
 		expect(dialog.textContent).not.toContain('No bill is owing');
 		expect(button(dialog, 'Try again')).toBeTruthy();

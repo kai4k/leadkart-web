@@ -83,6 +83,16 @@ test.describe('Company settings: business rules', () => {
 		expect((await listMockCalls()).some((c) => c.method === 'PATCH')).toBe(false);
 	});
 
+	test('a tax-managed rule asks a reason before it is sent', async ({ page }) => {
+		await open(page);
+		const rate = page.getByLabel("Rate difference allowed on a supplier's bill");
+		await rate.fill('5');
+		await rate.blur();
+		await page.getByRole('button', { name: 'Save changes' }).click();
+		await expect(page.getByText('Say why this changes: it goes on the record.')).toBeVisible();
+		expect((await listMockCalls()).some((c) => c.method === 'PATCH')).toBe(false);
+	});
+
 	test('a stale version keeps the edit and says to review it', async ({ page }) => {
 		await open(page);
 		await registerMock({

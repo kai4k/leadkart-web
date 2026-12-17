@@ -38,7 +38,6 @@ import {
 	supplierPageSchema,
 	supplierSchema,
 	type AdjustBody,
-	type AllocateBody,
 	type Ageing,
 	type Itc04Table,
 	type ReorderSuggestion,
@@ -201,9 +200,6 @@ export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPa
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
 export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/payments', body, createdSchema);
-/** Sets money the payment holds on account against later bills of its supplier (answers the payment, or 204). */
-export const allocatePayment = (id: string, body: AllocateBody): Promise<SupplierPayment | null> =>
-	api.postResource(`/v1/purchase/payments/${seg(id)}/allocations`, body, paymentSchema);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>

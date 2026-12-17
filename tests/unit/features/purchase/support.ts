@@ -141,7 +141,6 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'postBill',
 				'acceptVariance',
 				'recordPayment',
-				'allocatePayment',
 				'issueDebitNote',
 				'recordCreditNote',
 				'sendChallan',

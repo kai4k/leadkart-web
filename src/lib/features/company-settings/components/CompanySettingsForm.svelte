@@ -15,7 +15,7 @@
 	import { useLeaveGuard } from '#lib/hooks/use-leave-guard.svelte.ts';
 	import type { PatchCompanySettings, CompanySettings } from '../schemas';
 	import { createSettingsForm } from '../settings-form.svelte.ts';
-	import { advanceFieldOf, mayChange, REASON_MAX, settingGroups } from '../view-models';
+	import { mayChange, REASON_MAX, settingGroups } from '../view-models';
 	import SettingField from './SettingField.svelte';
 
 	type Props = {
@@ -59,12 +59,7 @@
 			<Card.Content>
 				<div class="stack">
 					{#each group.fields as field (field.option.key)}
-						{@const shown = advanceFieldOf(field, form.draft)}
-						<SettingField
-							field={shown}
-							{form}
-							disabled={!shown.applies || !mayChange(field.option, held)}
-						/>
+						<SettingField {field} {form} disabled={!mayChange(field.option, held)} />
 					{/each}
 				</div>
 			</Card.Content>

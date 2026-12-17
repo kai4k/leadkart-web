@@ -1002,19 +1002,11 @@ describe('the optional parts of a document', () => {
 		expect(receipts.textContent).not.toContain('×');
 	});
 
-	it('a payment holding money on account offers it to whoever records payments, and only then', async () => {
+	it('a payment holding money on account offers no way to apply it: Go has no such endpoint', () => {
 		world.data.payment = fakePurchasePayment({ on_account_paise: 5000, allocations: [] });
 		world.data.owingBills = [];
-		let root = mountIn(PaymentDetail, { id: ID });
-		expect(button(root, 'Use money on account')).toBeUndefined();
-		cleanup();
 		hold(P.purchasePaymentsRecord);
-		root = mountIn(PaymentDetail, { id: ID });
-		button(root, 'Use money on account')!.click();
-		await openDialog('Use money on account');
-		cleanup();
-		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
-		root = mountIn(PaymentDetail, { id: ID });
+		const root = mountIn(PaymentDetail, { id: ID });
 		expect(button(root, 'Use money on account')).toBeUndefined();
 	});
 

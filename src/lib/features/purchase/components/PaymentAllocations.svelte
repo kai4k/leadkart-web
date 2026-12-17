@@ -2,7 +2,7 @@
 	/**
 	 * Which of a supplier's bills a payment settles. Every bill still owing is listed with the amount to put against it;
 	 * "Settle oldest first" fills them in due-date order from the amount being paid. Anything not put against a bill waits
-	 * on account and is applied to a later bill. Until the bills are read it shows them loading (a failed read says so),
+	 * on account, for later. Until the bills are read it shows them loading (a failed read says so),
 	 * never that none is owing. The lines are the form's `allocations` field: Go's refusal of them (a code; it names no
 	 * line) is said under the bills, or, for a bill paid beyond what it owes, on that bill's amount alone.
 	 */

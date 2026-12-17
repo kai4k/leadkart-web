@@ -169,9 +169,9 @@
 			"updateBody": "A newer version of LeadKart is ready.",
 			"reload": "Reload",
 			"offlineTitle": "You're offline",
-			"offlineBody": "Changes will fail until you reconnect — read-only browsing still works.",
+			"offlineBody": "LeadKart needs a connection to open pages and save changes.",
 			"installTitle": "Install LeadKart",
-			"installBody": "Use it like a native app, offline-capable.",
+			"installBody": "Open LeadKart from your home screen or desktop, in its own window.",
 			"install": "Install"
 		},
 		"pagination": {
@@ -479,7 +479,6 @@
 			"credit_note_recorded": "This return already has a supplier credit note, with another number.",
 			"receipt_mismatch": "That goods receipt is not one of this job worker's.",
 			"period_too_large": "That period has more than 10,000 rows. Pick a shorter one.",
-			"exceeds_on_account": "That is more than this payment holds on account.",
 			"date_in_future": "That date can't be after today.",
 			"search_query_too_short": "Type at least 2 characters to search.",
 			"search_query_too_long": "That search is too long. Use at most 100 characters.",
@@ -550,6 +549,7 @@
 			"insufficient_quarantined": "That is more than the stock held back on this batch.",
 			"invalid_movement_type": "That kind of stock change isn't available.",
 			"product_has_live_stock": "This product still has stock, so it can't be removed.",
+			"number_series_full": "Every number in this financial year's series has been used, so no more can be issued this year.",
 			"order_not_invoiced": "This order has no invoice yet, so it can't be dispatched.",
 			"order_not_dispatchable": "This order can't be dispatched in its current state. It may be cancelled or already dispatched.",
 			"order_stock_expired": "Some of the stock held for this order is past its expiry date, so it can't be sold or dispatched.",
@@ -668,7 +668,6 @@
 			"batchNotFromSupplier": "That batch did not come in from this supplier.",
 			"billLineRequired": "Pick the line of the bill each short or rate-difference line is about.",
 			"creditNoteRecorded": "A supplier credit note with another number is already recorded.",
-			"exceedsOnAccount": "That is more than this payment holds on account.",
 			"exceedsOutstanding": "That is more than the bill still owes.",
 			"dateInFuture": "That date can't be after today.",
 			"notAGstSlab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",
@@ -1070,8 +1069,7 @@
 			"stateCode": "Use the two-digit state code, as on the GSTIN.",
 			"batchLine": "Each medicine needs its batch number, manufacturing date, expiry month (MM/YYYY) and MRP.",
 			"returnLine": "Each returned line needs a batch and a quantity. A short or rate-difference note needs the bill line it is about; a rate-difference note also needs the difference per unit.",
-			"returnBill": "A short or rate-difference note is against a bill. Pick the bill.",
-			"allocateNothing": "Put an amount against at least one bill."
+			"returnBill": "A short or rate-difference note is against a bill. Pick the bill."
 		}
 	},
 	"statCard": {

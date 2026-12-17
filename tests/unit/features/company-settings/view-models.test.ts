@@ -1,8 +1,6 @@
 /** Pure tests for the company-settings view-models: tables in, shapes out. */
 import { describe, expect, it } from 'vitest';
 import {
-	advanceFieldOf,
-	advanceValueAfterMode,
 	changesOf,
 	draftOf,
 	formatIntList,
@@ -34,7 +32,7 @@ describe('draftOf', () => {
 	it('holds every editable setting at its saved value, and none of the read-only date map', () => {
 		const draft = draftOf(OPTIONS, policy);
 		expect(draft['pricing.discount_max_bps']).toBe(2000);
-		expect(draft['doc.credit_note_prefix']).toBe('CN');
+		expect(draft['doc.credit_note_prefix']).toBe('CDN');
 		expect(draft['tax.annual_return_filed']).toBeUndefined();
 	});
 	it('copies lists, so editing the draft never edits the cached policy', () => {
@@ -143,16 +141,9 @@ describe('the purchase tolerances (PUR-M4)', () => {
 describe('settingGroups', () => {
 	const groups = settingGroups(OPTIONS);
 	it('keeps Go order and titles each group', () => {
-		expect(groups.map((g) => g.id)).toEqual([
-			'expiry',
-			'fulfilment',
-			'pricing',
-			'doc',
-			'payment',
-			'credit',
-			'purchase'
-		]);
+		expect(groups.map((g) => g.id)).toEqual(['expiry', 'pricing', 'doc', 'credit', 'purchase']);
 		expect(groups.find((g) => g.id === 'doc')?.title).toBe('Documents');
+		expect(groups.find((g) => g.id === 'credit')?.title).toBe('Credit');
 	});
 	it('drops the date map: it is shown, not edited', () => {
 		expect(groups.flatMap((g) => g.fields.map((f) => f.option.key))).not.toContain(
@@ -173,6 +164,47 @@ describe('settingGroups', () => {
 		);
 		expect(draftOf(withIt, policy)['payment.cheque_in_hand_meets_gate']).toBeUndefined();
 	});
+	it('hides the 15 settings no Go code reads yet, and never puts them in a draft', () => {
+		const unread = [
+			'payment.advance_mode',
+			'payment.advance_value',
+			'payment.dispatch_gate',
+			'payment.part_payments',
+			'payment.overpayment',
+			'payment.completion_rule',
+			'eway.enforcement',
+			'einvoice.mode',
+			'pricing.scheme_enabled',
+			'pricing.scheme_valuation',
+			'fulfilment.shortage_allowed',
+			'fulfilment.shortage_default',
+			'fulfilment.hold_keeps_available',
+			'fulfilment.invoice_timing',
+			'tax.credit_note_split'
+		];
+		const stored = unread.map(
+			(key) =>
+				({
+					key,
+					kind: 'bool',
+					group: key.split('.')[0],
+					permission: 'manage',
+					default: false
+				}) as (typeof OPTIONS)[number]
+		);
+		const withThem = [...OPTIONS, ...stored];
+		const shown = settingGroups(withThem).flatMap((g) => g.fields.map((f) => f.option.key));
+		const draft = draftOf(withThem, policy);
+		for (const key of unread) {
+			expect(shown).not.toContain(key);
+			expect(draft[key]).toBeUndefined();
+		}
+	});
+	it('shows both document prefixes: Go prints them on every invoice and credit note', () => {
+		const keys = groups.flatMap((g) => g.fields.map((f) => f.option.key));
+		expect(keys).toContain('doc.invoice_prefix');
+		expect(keys).toContain('doc.credit_note_prefix');
+	});
 	it('labels a field and gives money and rates their unit', () => {
 		const fields = groups.flatMap((g) => g.fields);
 		const discount = fields.find((f) => f.option.key === 'pricing.discount_max_bps')!;
@@ -181,10 +213,16 @@ describe('settingGroups', () => {
 		expect(fields.find((f) => f.option.key === 'credit.default_limit_paise')?.unit).toBe('paise');
 	});
 	it('reads a raw enum value as words', () => {
-		const field = groups
-			.flatMap((g) => g.fields)
-			.find((f) => f.option.key === 'fulfilment.shortage_default')!;
-		expect(field.choices.map((c) => c.label)).toContain('Part ship, back-order the rest');
+		const option = {
+			key: 'expiry.handling',
+			group: 'expiry',
+			kind: 'enum',
+			options: ['partial_backorder'],
+			default: 'partial_backorder',
+			permission: 'manage'
+		} as never;
+		const field = settingGroups([option])[0]!.fields[0]!;
+		expect(field.choices.map((c) => c.label)).toEqual(['Partial backorder']);
 	});
 	// approvals design 2026-11-29: the per-tier limits render through the generic settings view-model
 	it('groups the approval limits as Limits, a discount in percent and a write-off in rupees', () => {
@@ -246,31 +284,6 @@ describe('validateDraft', () => {
 	it('is clean for the saved policy', () => {
 		expect(validateDraft(OPTIONS, base())).toEqual({});
 	});
-	it('wants the default shortage handling to be one of the allowed ones', () => {
-		const draft = {
-			...base(),
-			'fulfilment.shortage_allowed': ['refuse'],
-			'fulfilment.shortage_default': 'hold'
-		};
-		expect(validateDraft(OPTIONS, draft)['fulfilment.shortage_default']).toBe('not_in_allowed');
-	});
-	it('wants an advance amount when the advance is a percent or a fixed sum', () => {
-		const draft = { ...base(), 'payment.advance_mode': 'percent', 'payment.advance_value': 0 };
-		expect(validateDraft(OPTIONS, draft)['payment.advance_value']).toBe('value_required');
-	});
-	it('keeps the invoice and credit-note prefixes apart, and each 1 to 4 capitals or digits', () => {
-		expect(
-			validateDraft(OPTIONS, { ...base(), 'doc.credit_note_prefix': 'INV' })[
-				'doc.credit_note_prefix'
-			]
-		).toBe('duplicate');
-		expect(
-			validateDraft(OPTIONS, { ...base(), 'doc.invoice_prefix': 'in-v' })['doc.invoice_prefix']
-		).toBe('invalid_format');
-		expect(
-			validateDraft(OPTIONS, { ...base(), 'doc.invoice_prefix': '' })['doc.invoice_prefix']
-		).toBe('required');
-	});
 	it('holds a list that was typed but does not read as numbers (it is kept as typed, never dropped)', () => {
 		const typed = { ...base(), 'expiry.warning_days': '30, x' };
 		expect(validateDraft(OPTIONS, typed)['expiry.warning_days']).toBe('invalid_type');
@@ -278,81 +291,35 @@ describe('validateDraft', () => {
 			validateDraft(OPTIONS, { ...base(), 'expiry.warning_days': '999' })['expiry.warning_days']
 		).toBe('out_of_range');
 	});
-	it('wants at least one allowed shortage handling', () => {
-		expect(
-			validateDraft(OPTIONS, { ...base(), 'fulfilment.shortage_allowed': [] })[
-				'fulfilment.shortage_allowed'
-			]
-		).toBe('required');
-	});
-	it('refuses an advance amount for an advance that takes none (Go: value_not_allowed)', () => {
-		for (const mode of ['none', 'any_amount']) {
-			const draft = { ...base(), 'payment.advance_mode': mode, 'payment.advance_value': 500 };
-			expect(validateDraft(OPTIONS, draft)['payment.advance_value'], mode).toBe(
-				'value_not_allowed'
-			);
-		}
-	});
-	it('wants the advance re-entered after a switch to a percent or a fixed sum (null until typed)', () => {
-		for (const mode of ['percent', 'fixed']) {
-			const draft = { ...base(), 'payment.advance_mode': mode, 'payment.advance_value': null };
-			expect(validateDraft(OPTIONS, draft)['payment.advance_value'], mode).toBe('value_required');
-		}
-	});
-});
 
-describe('the advance asked follows the advance mode (Go: bps under percent, paise under fixed)', () => {
-	const advance = settingGroups(OPTIONS)
-		.flatMap((g) => g.fields)
-		.find((f) => f.option.key === 'payment.advance_value')!;
-	const withMode = (mode: string) => ({
-		...draftOf(OPTIONS, policy),
-		'payment.advance_mode': mode
-	});
+	describe('a document prefix (Go: validation_failed on the key)', () => {
+		const INVOICE = 'doc.invoice_prefix';
+		const CREDIT = 'doc.credit_note_prefix';
+		const reason = (key: string, value: string) =>
+			validateDraft(OPTIONS, { ...base(), [key]: value })[key];
 
-	it('a percent of the order is typed in percent and travels as basis points', () => {
-		const field = advanceFieldOf(advance, withMode('percent'));
-		expect(field).toMatchObject({ unit: 'bps', suffix: '%', applies: true, max: 10_000 });
-		expect(field.prefix).toBeUndefined();
-		expect(toWire(field.unit, 25)).toBe(2500); // 25 % is 2500 bps, not 25 bps (0.25 %)
-	});
-	it('a fixed sum is typed in rupees and travels as paise', () => {
-		const field = advanceFieldOf(advance, withMode('fixed'));
-		expect(field).toMatchObject({ unit: 'paise', prefix: '₹', applies: true });
-		expect(field.suffix).toBeUndefined();
-		expect(toWire(field.unit, 500)).toBe(50_000); // ₹500 is 50,000 paise, not ₹5
-	});
-	it.each(['none', 'any_amount'])('%s takes no amount: the field does not apply', (mode) => {
-		expect(advanceFieldOf(advance, withMode(mode)).applies).toBe(false);
-	});
-	it('leaves every other field as it is', () => {
-		const other = settingGroups(OPTIONS)[0]!.fields[0]!;
-		expect(advanceFieldOf(other, withMode('fixed'))).toEqual({ ...other, applies: true });
-	});
-
-	it('a switch to none or any amount sets the amount to 0', () => {
-		expect(advanceValueAfterMode('none', { mode: 'percent', value: 2500 })).toBe(0);
-		expect(advanceValueAfterMode('any_amount', { mode: 'fixed', value: 50_000 })).toBe(0);
-	});
-	it('a switch to percent or fixed clears the amount: the same integer means another thing', () => {
-		expect(advanceValueAfterMode('fixed', { mode: 'percent', value: 2500 })).toBeNull();
-		expect(advanceValueAfterMode('percent', { mode: 'none', value: 0 })).toBeNull();
-	});
-	it('back to the saved mode restores the saved amount', () => {
-		expect(advanceValueAfterMode('percent', { mode: 'percent', value: 2500 })).toBe(2500);
-	});
-
-	it('sends the amount with a change of mode even when the number typed equals the stored one', () => {
-		const pct = settingsFixture();
-		pct.policy.payment.advance_mode = 'percent';
-		pct.policy.payment.advance_value = 2500;
-		const draft = {
-			...draftOf(OPTIONS, pct.policy),
-			'payment.advance_mode': 'fixed',
-			'payment.advance_value': 2500
-		};
-		expect(changesOf(OPTIONS, pct.policy, draft).changes).toEqual({
-			payment: { advance_mode: 'fixed', advance_value: 2500 }
+		it('is wanted', () => {
+			expect(reason(INVOICE, '')).toBe('required');
+		});
+		it.each(['in-v', 'inv', '1AB', 'A B', '_AB'])(
+			'%s is not a capital letter then capitals or digits',
+			(value) => expect(reason(INVOICE, value)).toBe('invalid_format')
+		);
+		it('is at most four characters, so a number stays within 16', () => {
+			expect(reason(INVOICE, 'A1B2')).toBeUndefined();
+			expect(reason(INVOICE, 'ABCDE')).toBe('too_long');
+		});
+		it('is judged on its shape before its length', () => {
+			expect(reason(INVOICE, '12345')).toBe('invalid_format');
+		});
+		it('differs from the other kind, on both keys', () => {
+			const same = validateDraft(OPTIONS, { ...base(), [CREDIT]: 'INV' });
+			expect(same[CREDIT]).toBe('duplicate');
+			expect(validateDraft(OPTIONS, { ...base(), [INVOICE]: 'CDN' })[INVOICE]).toBe('duplicate');
+		});
+		it('is never CN: the cancellation notes print it', () => {
+			expect(reason(INVOICE, 'CN')).toBe('duplicate');
+			expect(reason(CREDIT, 'CN')).toBe('duplicate');
 		});
 	});
 });

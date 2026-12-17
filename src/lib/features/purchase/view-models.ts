@@ -26,8 +26,6 @@ import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 import {
 	returnTakesStock,
 	SUPPLIER_KINDS,
-	type AllocateBody,
-	type AllocateForm,
 	type PurchaseBillDto,
 	type Ageing,
 	type BillBody,
@@ -1002,13 +1000,6 @@ export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
  * and how many; a short note the bill line and how many short; a rate-difference note the bill line, the units and the
  * difference per unit (the one rate Go takes from the caller).
  */
-/** The bills a payment's on-account money is set against: only what was put against a bill is sent. */
-export const toAllocateBody = (f: AllocateForm): AllocateBody => ({
-	allocations: f.allocations
-		.filter((a) => a.amount_rupees > 0)
-		.map((a) => ({ bill_id: a.bill_id, amount_paise: rupeesToPaise(a.amount_rupees) }))
-});
-
 export const toDebitNoteBody = (f: Form<typeof debitNoteFormSchema>): DebitNoteBody => ({
 	supplier_id: f.supplier_id,
 	bill_id: blank(f.bill_id),

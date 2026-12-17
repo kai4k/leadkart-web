@@ -7,12 +7,8 @@ import { endpoints } from '#lib/api/generated/openapi-zod.ts';
 import { ApiError, describeError, ValidationError } from '#lib/api/errors.ts';
 import { onField } from '#lib/api/on-field.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
-import { allocatePayment, reorderSuggestions } from '#lib/features/purchase/api.ts';
-import {
-	allocateFormSchema,
-	materialFormSchema,
-	reorderSchema
-} from '#lib/features/purchase/schemas.ts';
+import { reorderSuggestions } from '#lib/features/purchase/api.ts';
+import { materialFormSchema, reorderSchema } from '#lib/features/purchase/schemas.ts';
 import {
 	billLineChoices,
 	billingTone,
@@ -24,7 +20,6 @@ import {
 	SECTION_FILTERS,
 	SECTION_SEARCH,
 	SECTIONS,
-	toAllocateBody,
 	toMaterialBody
 } from '#lib/features/purchase/view-models.ts';
 import { fieldErrorCopy } from '#lib/utils/field-error-copy.ts';
@@ -38,43 +33,8 @@ const json = (body: unknown, status = 200) =>
 const answer = (status: number, body: unknown) =>
 	ApiError.fromResponse(new Response(null, { status }), body as never);
 
-describe('payment allocations (money on account against later bills)', () => {
-	it('posts the allocations to the payment and answers the payment (204 is none)', async () => {
-		const f = vi.fn().mockResolvedValue(new Response(null, { status: 204 }));
-		vi.stubGlobal('fetch', f);
-		const out = await allocatePayment(U(1), {
-			allocations: [{ bill_id: U(2), amount_paise: 5000 }]
-		});
-		expect(out).toBeNull();
-		const url = new URL(String(f.mock.calls[0]![0]), 'http://x');
-		expect(url.pathname).toBe(`/api/v1/purchase/payments/${U(1)}/allocations`);
-		expect(f.mock.calls[0]![1].method).toBe('POST');
-		expect(JSON.parse(f.mock.calls[0]![1].body)).toEqual({
-			allocations: [{ bill_id: U(2), amount_paise: 5000 }]
-		});
-	});
-
-	it('needs an amount against at least one bill, and sends only the bills with an amount, in paise', () => {
-		const form = {
-			allocations: [
-				{ bill_id: U(2), amount_rupees: 0 },
-				{ bill_id: U(3), amount_rupees: 12.5 }
-			]
-		};
-		expect(allocateFormSchema.safeParse({ allocations: [] }).success).toBe(false);
-		expect(allocateFormSchema.safeParse({ allocations: [form.allocations[0]] }).success).toBe(
-			false
-		);
-		const ok = allocateFormSchema.parse(form);
-		expect(toAllocateBody(ok)).toEqual({ allocations: [{ bill_id: U(3), amount_paise: 1250 }] });
-	});
-
-	it('says more than the payment holds, or than the bill owes, on the allocations', () => {
-		const out = onField(answer(409, { error: 'exceeds_on_account' }), {
-			exceeds_on_account: 'allocations'
-		});
-		expect(out).toBeInstanceOf(ValidationError);
-		expect(fieldErrorCopy((out as ValidationError).fields.allocations!)).toContain('on account');
+describe('payment refusals said on the allocations', () => {
+	it('says more than the bill owes on the allocations', () => {
 		const owed = onField(answer(409, { error: 'exceeds_outstanding' }), {
 			exceeds_outstanding: 'allocations'
 		});
@@ -269,7 +229,6 @@ describe('the copy of the new codes', () => {
 			'credit_note_recorded',
 			'receipt_mismatch',
 			'period_too_large',
-			'exceeds_on_account',
 			'date_in_future'
 		])
 			expect(codeCopy(code), code).toBeTruthy();
