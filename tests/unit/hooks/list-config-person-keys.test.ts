@@ -43,6 +43,10 @@ type Owners = { assignee_ids: string[] | undefined };
 type Manager = { manager_id: string | undefined };
 type Owner = { owner: string | undefined };
 type Requester = { requester: string | undefined };
+type Actor = { actor: string | undefined };
+type CreatedBy = { created_by: string | undefined };
+type AssignedTo = { assigned_to_id: string | undefined };
+type Rep = { rep: string | undefined };
 
 // @ts-expect-error an owner is a person: never a URL filter
 export const ANNOTATED: ListConfig<Owner> = { ...BASE, url: { owner: field } };
@@ -58,6 +62,18 @@ export const CAST = { ...BASE, url: { requester: field } } as ListConfig<Request
 
 // @ts-expect-error a manager is a person, in a factory too
 export const factory = (): ListConfig<Manager> => ({ ...BASE, url: { manager_id: field } });
+
+// @ts-expect-error an actor is a person
+export const ACTOR: ListConfig<Actor> = { ...BASE, url: { actor: field } };
+
+// @ts-expect-error created_by is a person
+export const CREATED_BY: ListConfig<CreatedBy> = { ...BASE, url: { created_by: field } };
+
+// @ts-expect-error assigned_to_id is a person
+export const ASSIGNED_TO: ListConfig<AssignedTo> = { ...BASE, url: { assigned_to_id: field } };
+
+// @ts-expect-error a rep is a person
+export const REP: ListConfig<Rep> = { ...BASE, url: { rep: field } };
 
 export function imported() {
 	// @ts-expect-error a config declared elsewhere with an owner in its URL is refused where it is used
@@ -75,9 +91,17 @@ describe('no person key in a list config URL', () => {
 				'tenant',
 				'company',
 				'reports_to',
-				'x_person_id'
+				'x_person_id',
+				'actor',
+				'actor_id',
+				'created_by',
+				'created_by_id',
+				'assigned_to',
+				'assigned_to_id',
+				'rep',
+				'rep_id'
 			].filter(isPersonKey)
-		).toHaveLength(8);
+		).toHaveLength(16);
 		expect(
 			['stage', 'status', 'state', 'placed_from', 'amount_min', 'city'].filter(isPersonKey)
 		).toEqual([]);

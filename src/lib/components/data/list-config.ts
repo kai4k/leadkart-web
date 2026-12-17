@@ -62,6 +62,10 @@ const PERSON_WORDS = [
 	'reports_to',
 	'responsible',
 	'requester',
+	'actor',
+	'created_by',
+	'assigned_to',
+	'rep',
 	'tenant',
 	'company'
 ] as const;
