@@ -15,6 +15,8 @@ const CODES = [
 	// BFF
 	'csrf_mismatch',
 	'scope_changed',
+	// the BFF 413 for an upload above the cap of its path (body-limits.ts; FileTooLargeError)
+	'file_too_large',
 	'scope_invalid',
 	// An operator acting inside another tenant
 	'tenant_scope_not_supported',

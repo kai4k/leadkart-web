@@ -36,6 +36,10 @@
  *      none is left open unheld: a create answer that cannot be held, or a create
  *      with no answer, ends what Go opened (best effort, the operator's token). The
  *      session calls never carry the operator scope (sendsOperatorScope).
+ *  10. Body caps (#lib/server/body-limits.ts, the one table): before a body is read, an upload path needs a
+ *      Content-Length (411) within its cap (413 file_too_large) and its body streams to Go unbuffered, so it is
+ *      never replayed after a refresh (503 upload_not_replayed: the browser sends it again); every other body is
+ *      read once, capped at 1 MiB (413 body_too_large), as adapter-node's own limit is the largest upload's.
  *
  * The browser never reads a JWT, never knows the active tenant UUID,
  * never sees a slug in a URL path it didn't choose to type. The proxy
@@ -76,6 +80,13 @@ import { setClientAddress } from '#lib/server/client-address.ts';
 import { forwardedCommandId } from '#lib/server/command-id.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
 import { log } from '#lib/server/log.ts';
+import {
+	bodySizeRefusal,
+	bodyTooLarge,
+	DEFAULT_BODY_LIMIT,
+	readBodyCapped,
+	uploadBodyLimit
+} from '#lib/server/body-limits.ts';
 import {
 	buildUpstreamUrl,
 	isTokenEndpoint,
@@ -130,6 +141,9 @@ async function proxy(
 	}
 
 	if (isTokenEndpoint(path)) return jsonError(404, 'not_found', 'Not found');
+	// The body's size against the path's cap, before anything reads it (body-limits.ts).
+	const sizeRefused = bodySizeRefusal(request.method, path, request.headers);
+	if (sizeRefused) return sizeRefused;
 
 	const upstreamUrl = buildUpstreamUrl(config.GO_API_URL, path, new URL(request.url).search);
 	if (!upstreamUrl) return jsonError(400, 'invalid_path', 'Invalid API path');
@@ -197,10 +211,15 @@ async function proxy(
 	const commandId = forwardedCommandId(request.method, path, request.headers);
 	if (commandId) upstreamHeaders.set('x-command-id', commandId);
 
-	// Buffered once so the request can be replayed after a refresh.
-	const body = MUTATING.has(request.method)
-		? (bufferedBody ?? (await request.arrayBuffer()))
-		: undefined;
+	// An upload streams straight to Go (its length was checked against its cap above): never buffered, so never
+	// replayed. Every other body is buffered once, at most 1 MiB, so the request can be replayed after a refresh.
+	const upload = uploadBodyLimit(request.method, path) !== undefined ? request.body : null;
+	let body: ArrayBuffer | undefined;
+	if (upload === null && MUTATING.has(request.method)) {
+		const read = bufferedBody ?? (await readBodyCapped(request, DEFAULT_BODY_LIMIT));
+		if (read === null) return bodyTooLarge();
+		body = read;
+	}
 
 	// Redirects are never followed: a 3xx from Go must not make the BFF fetch
 	// another host with the tenant header attached.
@@ -211,10 +230,12 @@ async function proxy(
 		upstream = await fetch(upstreamUrl, {
 			method: request.method,
 			headers: upstreamHeaders,
-			body: body ?? null,
+			body: upload ?? body ?? null,
 			redirect: 'manual',
-			signal: timeout.signal
-		});
+			signal: timeout.signal,
+			// a stream body goes out as it arrives (Node's fetch needs this for one)
+			...(upload ? { duplex: 'half' } : {})
+		} as RequestInit);
 	} catch (err) {
 		// A create with no answer may still have opened a session nobody holds: end it (best effort).
 		if (opensSession && body) {
@@ -257,6 +278,14 @@ async function proxy(
 			if (refreshed.ok) {
 				renewedHere.add(event);
 				await upstream.body?.cancel();
+				// A streamed upload is gone: the session is renewed and the browser sends the file again.
+				if (upload) {
+					return jsonError(
+						503,
+						'upload_not_replayed',
+						'The session was renewed: send the file again'
+					);
+				}
 				return proxy(event, 2, body);
 			}
 			if (refreshed.reason === 'unavailable') {

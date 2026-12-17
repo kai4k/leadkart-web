@@ -24,6 +24,7 @@ import { ACCESS_COOKIE, readCompanyChoice, REFRESH_COOKIE } from '#lib/server/co
 import { probeNotFoundHandle } from '#lib/server/probe-paths.ts';
 import { applySecurityHeaders } from '#lib/server/security-headers.ts';
 import { correlationHandle } from '#lib/server/correlation.ts';
+import { bodyLimitHandle } from '#lib/server/body-limits.ts';
 import { errorFields, log } from '#lib/server/log.ts';
 
 // Runs once at server start (never during `vite build`).
@@ -81,10 +82,12 @@ const securityHeadersHandle: Handle = async ({ event, resolve }) =>
 
 // The correlation id first, so every later handle, load, action and Go call has it, and every response carries it.
 // The headers handle next so it wraps (and stamps) every response, including redirects. A probe path (a file no page
-// owns, `/.well-known/`) is a plain 404 next, before a session refresh, the (app) layout's Go call or a render.
+// owns, `/.well-known/`) is a plain 404 next, before a session refresh, the (app) layout's Go call or a render. A body
+// too large for its route (body-limits.ts: adapter-node's own limit is the largest upload's) is refused before them.
 export const handle: Handle = sequence(
 	correlationHandle,
 	securityHeadersHandle,
+	bodyLimitHandle,
 	probeNotFoundHandle,
 	htmlShellHandle,
 	sessionRefresh

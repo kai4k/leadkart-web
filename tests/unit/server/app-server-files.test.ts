@@ -186,6 +186,15 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/auth-refresh.ts#isAuthExpired':
 			'Decides whether a 401 from Go is an expired session.',
 		'src/lib/server/auth-refresh.ts#refreshSession': 'The one silent renewal, then one replay.',
+		'src/lib/server/body-limits.ts#bodySizeRefusal':
+			"The body's length against the path's cap, before it is read: 411 for an upload without a length, 413 above the cap (pure, reads headers only).",
+		'src/lib/server/body-limits.ts#bodyTooLarge':
+			'413 body_too_large when a body without a length runs past 1 MiB (a fixed JSON answer).',
+		'src/lib/server/body-limits.ts#DEFAULT_BODY_LIMIT': 'The 1 MiB every path but an upload takes.',
+		'src/lib/server/body-limits.ts#readBodyCapped':
+			'Reads a non-upload body into memory once, stopping past 1 MiB (the buffer a refresh replays).',
+		'src/lib/server/body-limits.ts#uploadBodyLimit':
+			'Is this an upload path (the one table): its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
 			"The one browser header forwarded: a bulk import chunk's or held-row retry's X-Command-Id (POST, a path ending /bulk or /bulk/retry, a UUID only); pure, no I/O.",
@@ -433,7 +442,17 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// #lib/server/log.ts (pinned callee above; allow-listed keys only, writes to stdout). No new Go call, no cookie read
 	// or written, no token or browser header newly forwarded; the replay after a refresh logs its own answer. Re-read in
 	// full; hash computed from the file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': '7c4efa1a220d1d1c377999fd',
+	// Body caps review (2026-12-17, program task X1): before the body is read, bodySizeRefusal checks Content-Length
+	// against the path's cap from the one table (body-limits.ts): an upload path (POST v1/files, v1/files/employee-
+	// documents, v1/imports/marg/convert) without a length is 411 and above its cap 413 file_too_large {max_bytes};
+	// any other path's declared length above 1 MiB is 413 body_too_large. An upload's body (request.body) streams to
+	// Go unbuffered (duplex 'half'), so it is never replayed: an expiry 401 still refreshes the session once (cookies as
+	// before) and answers 503 upload_not_replayed instead of the replay. Every other body is read once through
+	// readBodyCapped (1 MiB, a chunked body included; past it 413 body_too_large, Go never called) and replayed as
+	// before. Header comment item 10. New import #lib/server/body-limits.ts (five pinned callees, pure but for reading
+	// the request's own body). No new Go call, cookie, header or log line; nothing of the body is logged. Re-read in
+	// full after prettier; hash computed from the file (sha256, CRLF normalised).
+	'api/[...path]/+server.ts': '3cfb3c8c3267587a73bf5953',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

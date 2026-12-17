@@ -38,6 +38,7 @@ import { PUBLIC_SITE_URL } from '$app/env/public';
 import { building, dev } from '$app/env';
 import { z } from 'zod';
 import { isPublicOrigin } from '#lib/config/public-origin.ts';
+import { LARGEST_BODY_LIMIT } from './body-limits.ts';
 import {
 	BFF_MAX_UPSTREAM_HOPS,
 	DEFAULT_READ_TIMEOUT_MS,
@@ -60,9 +61,6 @@ function isLocalOrigin(origin: string | undefined): boolean {
 
 /** Empty env values (`KEY=` in a copied .env file) mean "unset". */
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
-
-/** The request body a bulk import chunk needs (up to 960,000 bytes, `features/imports/chunks.ts`): 1M. */
-const MIN_BODY_BYTES = 1024 * 1024;
 
 /** BODY_SIZE_LIMIT in bytes, read as adapter-node reads it (a number with an optional K, M or G; NaN when not one). */
 function bodyBytes(value: string): number {
@@ -129,17 +127,18 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			),
 
 			/**
-			 * The largest request body adapter-node accepts (its default is 512K). A bulk import sends chunks of up to
-			 * 960,000 bytes through the BFF, so a server that takes them needs at least 1M: set, it is checked in every
-			 * environment; production requires it (superRefine). The dev server is not adapter-node.
+			 * The largest request body adapter-node accepts (its default is 512K). The real limit is per path
+			 * (body-limits.ts: 1 MiB for every route, more for an upload path); adapter-node must let the largest upload
+			 * through, so it is at least that (24M): set, it is checked in every environment; production requires it
+			 * (superRefine). The dev server is not adapter-node.
 			 */
 			BODY_SIZE_LIMIT: z.preprocess(
 				emptyToUndefined,
 				z
 					.string()
 					.refine(
-						(v) => bodyBytes(v) >= MIN_BODY_BYTES,
-						'BODY_SIZE_LIMIT must be at least 1M (adapter-node notation, e.g. 1M): a bulk import chunk is up to 960,000 bytes'
+						(v) => bodyBytes(v) >= LARGEST_BODY_LIMIT,
+						`BODY_SIZE_LIMIT must be at least ${LARGEST_BODY_LIMIT / (1024 * 1024)}M (adapter-node notation): the largest upload (body-limits.ts) passes adapter-node; every other route keeps 1 MiB`
 					)
 					.optional()
 			),
@@ -227,8 +226,7 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 				ctx.addIssue({
 					code: 'custom',
 					path: ['BODY_SIZE_LIMIT'],
-					message:
-						"BODY_SIZE_LIMIT is required in production: at least 1M (e.g. BODY_SIZE_LIMIT=1M); adapter-node's 512K default refuses a bulk import chunk"
+					message: `BODY_SIZE_LIMIT is required in production: at least ${LARGEST_BODY_LIMIT / (1024 * 1024)}M (e.g. BODY_SIZE_LIMIT=${LARGEST_BODY_LIMIT / (1024 * 1024)}M); adapter-node's 512K default refuses an upload and a bulk import chunk`
 				});
 			}
 			if (!v.PUBLIC_SITE_URL) {

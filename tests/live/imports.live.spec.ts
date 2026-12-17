@@ -179,12 +179,11 @@ test("the BFF's 1 MiB body limit stands in front of Go's, so Go's own 413 is out
 	// JSON whitespace between the members: the same chunk, `bytes` long
 	const padded = (bytes: number) =>
 		`{${' '.repeat(bytes - Buffer.byteLength(json))}${json.slice(1)}`;
-	const LIMIT = 1 << 20; // playwright.live.config.ts BODY_SIZE_LIMIT 1M; Go: httpmw/bodylimit.go:8, decode.go:45
+	const LIMIT = 1 << 20; // the BFF's 1 MiB for every route but an upload (body-limits.ts); Go: httpmw/bodylimit.go:8, decode.go:45
 
-	// one byte over: SvelteKit refuses it (413) before the proxy reads it, so Go never sees it and its
+	// one byte over: the proxy refuses it (413 body_too_large) before it reads it, so Go never sees it and its
 	// import_chunk_too_large (contract.go:123, answer.go:87-89) cannot reach the browser
 	const over = await sent(api, 'POST', bulkPath('suppliers'), padded(LIMIT + 1));
-	// (the answer is SvelteKit's own 413, not a body the test can pin: its shape follows the request's Accept)
 	expect(over.status).toBe(413);
 
 	// exactly at the limit: the BFF forwards it and Go judges the row (decode.go:42-54 reads up to the limit)
