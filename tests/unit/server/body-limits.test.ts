@@ -23,7 +23,8 @@ describe('the table', () => {
 		expect(UPLOAD_LIMITS.map((l) => [l.method, l.path, l.maxBytes])).toEqual([
 			['POST', 'v1/files', MiB + 64 * KiB],
 			['POST', 'v1/files/employee-documents', 5 * MiB + 64 * KiB],
-			['POST', 'v1/imports/marg/convert', 24 * MiB]
+			// Go plan 8 / web plan 6: POST /v1/imports/marg-conversions, streamed
+			['POST', 'v1/imports/marg-conversions', 24 * MiB]
 		]);
 		for (const l of UPLOAD_LIMITS) expect(l.why.length, l.path).toBeGreaterThan(20);
 		expect(DEFAULT_BODY_LIMIT).toBe(MiB);
@@ -66,7 +67,8 @@ describe('bodySizeRefusal (the proxy, before it reads a body)', () => {
 	it('an upload within its cap passes, above the 1 MiB default too', () => {
 		expect(bodySizeRefusal('POST', 'v1/files', len(MiB + 64 * KiB))).toBeNull();
 		expect(bodySizeRefusal('POST', 'v1/files/employee-documents', len(5 * MiB))).toBeNull();
-		expect(bodySizeRefusal('POST', 'v1/imports/marg/convert', len(24 * MiB))).toBeNull();
+		expect(bodySizeRefusal('POST', 'v1/imports/marg-conversions', len(24 * MiB))).toBeNull();
+		expect(uploadBodyLimit('POST', 'v1/imports/marg/convert')).toBeUndefined();
 	});
 
 	it('an uncapped path still refuses a declared body above 1 MiB', async () => {
@@ -142,6 +144,22 @@ describe('bodyLimitHandle (every route the proxy does not hold)', () => {
 		});
 		expect(r.out.status).toBe(411);
 		expect(r.resolved()).toBe(0);
+	});
+
+	it('only the proxy route itself is exempt: another rest route named path is held to 1 MiB', () => {
+		const request = new Request('http://app/files/a/b', {
+			method: 'POST',
+			headers: { 'content-length': String(2 * MiB) }
+		});
+		const out = bodyLimitHandle({
+			event: {
+				request,
+				url: new URL(request.url),
+				route: { id: '/(dev)/files/[...path]' }
+			} as never,
+			resolve: () => Promise.resolve(new Response('ok'))
+		}) as Response;
+		expect(out.status).toBe(413);
 	});
 
 	it('within 1 MiB, a read, or a proxied path passes', () => {

@@ -47,7 +47,7 @@ export const UPLOAD_LIMITS: readonly UploadLimit[] = [
 	},
 	{
 		method: 'POST',
-		path: 'v1/imports/marg/convert',
+		path: 'v1/imports/marg-conversions',
 		maxBytes: 24 * MiB,
 		why: "A MARG export for the converter: the company's whole masters file, up to 24 MiB."
 	}
@@ -149,10 +149,22 @@ export async function readBodyCapped(request: Request, limit: number): Promise<A
 }
 
 /**
- * The proxy's route (`api/[...path]`, the one catch-all route): it holds its paths itself (`bodySizeRefusal`,
- * `readBodyCapped`), streaming the uploads. Named by its route id, so a path outside it never passes for it.
+ * The proxy's Kit route id, segment by segment (a route id, not a URL: nothing here calls the network, and the
+ * no-raw-api-fetch tripwire reads a whole `/api` string as a call).
  */
-const isProxyRoute = (routeId: string | null): boolean => routeId?.endsWith('/[...path]') === true;
+const PROXY_ROUTE_SEGMENTS: readonly string[] = ['', 'api', '[...path]'];
+
+/**
+ * The proxy's route (`api/[...path]`): it holds its paths itself (`bodySizeRefusal`, `readBodyCapped`), streaming
+ * the uploads. Its exact route id only, so another rest route (`(dev)/files/[...path]`) never passes for it.
+ */
+function isProxyRoute(routeId: string | null): boolean {
+	const segments = routeId?.split('/') ?? [];
+	return (
+		segments.length === PROXY_ROUTE_SEGMENTS.length &&
+		segments.every((s, i) => s === PROXY_ROUTE_SEGMENTS[i])
+	);
+}
 
 /**
  * Every other route (form actions, the BFF's own endpoints): a declared body above 1 MiB is 413, and a body without
