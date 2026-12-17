@@ -12,7 +12,7 @@ const filterValue = z.union([z.string(), z.array(z.string())]);
 export const SAVED_PAGE_KEYS = ['owner', 'team', 'requester', 'assignee'] as const;
 export type SavedPageKey = (typeof SAVED_PAGE_KEYS)[number];
 
-export const savedViewPayloadSchema = z.object({
+const savedViewPayloadSchema = z.object({
 	v: z.literal(1),
 	url: z.record(z.string(), filterValue),
 	page: z.partialRecord(z.enum(SAVED_PAGE_KEYS), filterValue),
@@ -22,8 +22,8 @@ export const savedViewPayloadSchema = z.object({
 });
 export type SavedViewPayload = z.infer<typeof savedViewPayloadSchema>;
 
-export const savedViewVisibilitySchema = z.enum(['private', 'team']);
-export type SavedViewVisibility = z.infer<typeof savedViewVisibilitySchema>;
+const savedViewVisibilitySchema = z.enum(['private', 'team']);
+type SavedViewVisibility = z.infer<typeof savedViewVisibilitySchema>;
 
 export const savedViewSchema = z.object({
 	id: z.string().uuid(),
