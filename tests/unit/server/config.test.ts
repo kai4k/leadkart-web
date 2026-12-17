@@ -1,11 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import { configSchema, createConfigSchema } from '#lib/server/config.ts';
 
-// every built server takes a bulk import chunk (BODY_SIZE_LIMIT at least 1M)
-const base = { GO_API_URL: 'http://localhost:8080', BODY_SIZE_LIMIT: '1M' };
+// every built server lets the largest upload through adapter-node (BODY_SIZE_LIMIT at least 24M, body-limits.ts)
+const base = { GO_API_URL: 'http://localhost:8080', BODY_SIZE_LIMIT: '24M' };
 // NODE_ENV=test is refused without a localhost ORIGIN.
 const local = { ORIGIN: 'http://localhost:4173' };
-const withSecret = { ...base, SCOPE_COOKIE_SECRET: 'x'.repeat(32) };
+// every deployment names its release and its support channel (both required in production)
+const support = {
+	PUBLIC_SUPPORT_WHATSAPP: '919876543210',
+	PUBLIC_SUPPORT_PHONE: '+919876543210',
+	PUBLIC_SUPPORT_HOURS: 'Mon to Sat, 10 am to 7 pm IST'
+};
+const withSecret = {
+	...base,
+	SCOPE_COOKIE_SECRET: 'x'.repeat(32),
+	WEB_RELEASE: '1.4.0',
+	...support
+};
 // Production also needs a way to know its public origin.
 const prodOrigin = {
 	ORIGIN: 'https://app.example.com',
@@ -281,7 +292,7 @@ describe('NODE_ENV=test needs a localhost ORIGIN (a deployment cannot boot with 
 	});
 });
 
-describe('configSchema: BODY_SIZE_LIMIT (adapter-node refuses a larger request body; a bulk import chunk is up to 960,000 bytes)', () => {
+describe('configSchema: BODY_SIZE_LIMIT (adapter-node refuses a larger request body; the largest upload is 24 MiB)', () => {
 	const prod = { ...withSecret, ...prodOrigin, NODE_ENV: 'production' };
 
 	it('is REQUIRED in production, with a clear message', () => {
@@ -289,18 +300,18 @@ describe('configSchema: BODY_SIZE_LIMIT (adapter-node refuses a larger request b
 			const out = configSchema.safeParse({ ...prod, BODY_SIZE_LIMIT: value });
 			expect(out.success).toBe(false);
 			expect(issuesOf(out).join()).toMatch(
-				/BODY_SIZE_LIMIT is required in production: at least 1M \(e\.g\. BODY_SIZE_LIMIT=1M\)/
+				/BODY_SIZE_LIMIT is required in production: at least 24M \(e\.g\. BODY_SIZE_LIMIT=24M\)/
 			);
 		}
 	});
 
-	it("is at least 1M wherever it is set, in adapter-node's own notation", () => {
+	it("is at least the largest upload (24M) wherever it is set, in adapter-node's own notation", () => {
 		const ok = (BODY_SIZE_LIMIT: string) =>
 			configSchema.safeParse({ ...prod, BODY_SIZE_LIMIT }).success;
-		for (const value of ['1M', '1m', '2M', '1048576', '1024K', '1G', 'Infinity']) {
+		for (const value of ['24M', '24m', '32M', '25165824', '24576K', '1G', 'Infinity']) {
 			expect(ok(value), value).toBe(true);
 		}
-		for (const value of ['512K', '1000000', '0.5M', '1MB', 'big', '-1M']) {
+		for (const value of ['1M', '23M', '25000000', '512K', '24MB', 'big', '-24M']) {
 			expect(ok(value), value).toBe(false);
 		}
 		const out = configSchema.safeParse({
@@ -309,11 +320,86 @@ describe('configSchema: BODY_SIZE_LIMIT (adapter-node refuses a larger request b
 			...local,
 			BODY_SIZE_LIMIT: '512K'
 		});
-		expect(issuesOf(out).join()).toMatch(/BODY_SIZE_LIMIT must be at least 1M/);
+		expect(issuesOf(out).join()).toMatch(/BODY_SIZE_LIMIT must be at least 24M/);
 	});
 
 	it('may be unset outside production (the dev server is not adapter-node)', () => {
 		const { BODY_SIZE_LIMIT: _, ...rest } = withSecret;
 		expect(configSchema.safeParse({ ...rest, NODE_ENV: 'development' }).success).toBe(true);
+	});
+});
+
+describe('WEB_RELEASE (the release every log line names)', () => {
+	const prod = { ...withSecret, ...prodOrigin, NODE_ENV: 'production' };
+
+	it('is the release when set', () => {
+		const out = configSchema.safeParse(prod);
+		expect(out.success && out.data.release).toBe('1.4.0');
+	});
+
+	it('is REQUIRED in production, with a clear message', () => {
+		const out = configSchema.safeParse({ ...prod, WEB_RELEASE: '' });
+		expect(out.success).toBe(false);
+		expect(issuesOf(out).join(' ')).toMatch(/WEB_RELEASE is required in production/);
+	});
+
+	it('is dev when unset outside production', () => {
+		const out = configSchema.safeParse({
+			...withSecret,
+			...local,
+			NODE_ENV: 'test',
+			WEB_RELEASE: undefined
+		});
+		expect(out.success && out.data.release).toBe('dev');
+	});
+
+	it('refuses a value with a space or a control character (it is written into every log line)', () => {
+		expect(configSchema.safeParse({ ...prod, WEB_RELEASE: '1.4.0 beta' }).success).toBe(false);
+		expect(configSchema.safeParse({ ...prod, WEB_RELEASE: '1.4.0\n' }).success).toBe(false);
+		expect(configSchema.safeParse({ ...prod, WEB_RELEASE: 'sha-0c48ffd' }).success).toBe(true);
+	});
+});
+
+describe('ADDRESS_HEADER (read by adapter-node; the BFF trusts the edge only when it is set)', () => {
+	it('is the header name when set, undefined when empty or unset', () => {
+		const set = configSchema.safeParse({
+			...withSecret,
+			...local,
+			NODE_ENV: 'test',
+			ADDRESS_HEADER: 'x-forwarded-for'
+		});
+		expect(set.success && set.data.ADDRESS_HEADER).toBe('x-forwarded-for');
+		const empty = configSchema.safeParse({
+			...withSecret,
+			...local,
+			NODE_ENV: 'test',
+			ADDRESS_HEADER: ''
+		});
+		expect(empty.success && empty.data.ADDRESS_HEADER).toBeUndefined();
+	});
+});
+
+describe('configSchema: the support channel (PUBLIC_SUPPORT_*)', () => {
+	const prod = { ...withSecret, ...prodOrigin, NODE_ENV: 'production' };
+
+	it('config: production requires PUBLIC_SUPPORT_*', () => {
+		expect(configSchema.safeParse(prod).success).toBe(true);
+		for (const key of Object.keys(support)) {
+			const out = configSchema.safeParse({ ...prod, [key]: '' });
+			expect(out.success, key).toBe(false);
+			expect(issuesOf(out).join('\n')).toContain(`${key} is required in production`);
+		}
+	});
+
+	it('outside production the channel may be unset (the entry is hidden)', () => {
+		const dev = { ...withSecret, NODE_ENV: 'development' };
+		expect(
+			configSchema.safeParse({
+				...dev,
+				PUBLIC_SUPPORT_WHATSAPP: '',
+				PUBLIC_SUPPORT_PHONE: '',
+				PUBLIC_SUPPORT_HOURS: ''
+			}).success
+		).toBe(true);
 	});
 });

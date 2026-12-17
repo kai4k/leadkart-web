@@ -22,6 +22,10 @@
  * SIGINT stop it gracefully and fire `sveltekit:shutdown`. Not supported: `SOCKET_PATH`, systemd socket activation
  * (`LISTEN_PID` / `LISTEN_FDS`, `IDLE_TIMEOUT`). The handler reads the rest of the environment itself (README,
  * Deployment).
+ *
+ * `GET` / `HEAD /healthz` answers `200 ok` before the app (liveness only: no hook, no Go call), and
+ * `node server.ts --healthcheck` probes it on this machine's `PORT` (and `HOST`) and exits 0 or 1 without loading the app: the
+ * image's health check (`Dockerfile`) and the compose file's.
  */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
 import { realpathSync } from 'node:fs';
@@ -35,12 +39,27 @@ type Middleware = (req: IncomingMessage, res: ServerResponse, next: Next) => voi
 /** The compression settings: brotli at quality 4 and gzip, from 1 KB (`compression`'s own defaults, stated). */
 export const COMPRESSION = { threshold: 1024 } as const;
 
-/** Compression in front of `handler`, and a plain 404 for what neither answers. */
+/**
+ * The liveness path: `GET` / `HEAD` answer `200 ok` here, before the app (no hook, no Go call, no session). It says
+ * the process serves requests, nothing more; the edge and the image's health check probe it.
+ */
+export const HEALTH_PATH = '/healthz';
+
+/** The liveness answer for `req`, when it is one (`GET` / `HEAD` of exactly `HEALTH_PATH`, no query). */
+function answersHealth(req: IncomingMessage, res: ServerResponse): boolean {
+	if (req.url !== HEALTH_PATH || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
+	res.writeHead(200, { 'content-type': 'text/plain', 'cache-control': 'no-store' });
+	res.end(req.method === 'HEAD' ? undefined : 'ok');
+	return true;
+}
+
+/** `/healthz` first, then compression in front of `handler`, and a plain 404 for what neither answers. */
 export function compressed(
 	handler: Middleware,
 	compress: Middleware
 ): (req: IncomingMessage, res: ServerResponse) => void {
-	return (req, res) =>
+	return (req, res) => {
+		if (answersHealth(req, res)) return;
 		compress(req, res, (error) => {
 			if (error) {
 				res.statusCode = 500;
@@ -52,6 +71,7 @@ export function compressed(
 				res.end();
 			});
 		});
+	};
 }
 
 /** A timeout in whole seconds from `env` (adapter-node's `timeout_env`): unset is `undefined`, anything else stops the start. */
@@ -136,5 +156,52 @@ async function main(): Promise<void> {
 	process.on('SIGINT', stop);
 }
 
+/** How long the self health check waits for `/healthz`. */
+const HEALTHCHECK_TIMEOUT_MS = 3000;
+
+/** Where the server can be reached on this machine: `HOST` when it names one interface, loopback when it is all of them. */
+function probeHost(host: string | undefined): string {
+	if (!host || host === '0.0.0.0' || host === '::') return '127.0.0.1';
+	return host.includes(':') ? `[${host}]` : host;
+}
+
+/**
+ * The image's health check (`node server.ts --healthcheck`): `GET /healthz` on this machine's `PORT` (3000) and
+ * `HOST` (loopback when unset or all interfaces), within 3 s. 0 when it answers 200, else 1 (down, slow or any other
+ * answer): the exit code Docker reads.
+ */
+export async function healthcheck(env: ServerEnv): Promise<number> {
+	try {
+		const response = await fetch(
+			`http://${probeHost(env.HOST)}:${env.PORT ?? 3000}${HEALTH_PATH}`,
+			{
+				signal: AbortSignal.timeout(HEALTHCHECK_TIMEOUT_MS)
+			}
+		);
+		await response.body?.cancel();
+		return response.status === 200 ? 0 : 1;
+	} catch {
+		return 1;
+	}
+}
+
+/**
+ * The entry: `--healthcheck` probes the running server and answers its exit code, before anything else, so a probe
+ * never loads the app, reads its configuration or opens a connection; otherwise `start` serves (undefined: keep
+ * running).
+ */
+export async function runEntry(
+	args: readonly string[],
+	env: ServerEnv,
+	start: () => Promise<void>
+): Promise<number | undefined> {
+	if (args.includes('--healthcheck')) return healthcheck(env);
+	await start();
+	return undefined;
+}
+
 // run as the entry (`node server.ts`), not when a test imports it
-if (isEntry(process.argv[1], import.meta.url)) await main();
+if (isEntry(process.argv[1], import.meta.url)) {
+	const code = await runEntry(process.argv.slice(2), process.env, main);
+	if (code !== undefined) process.exit(code);
+}

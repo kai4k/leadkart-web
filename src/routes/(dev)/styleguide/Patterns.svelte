@@ -53,6 +53,9 @@
 	import { boxAt, strip } from '#lib/components/world/iso.ts';
 	import AuthArt from '#lib/layouts/AuthArt.svelte';
 	import ScrollCue from '#lib/layouts/ScrollCue.svelte';
+	import LegalLinksWithSupport from '#lib/layouts/LegalLinksWithSupport.svelte';
+	import ContactSupportLink from '#lib/components/feedback/ContactSupportLink.svelte';
+	import { LEGAL_DOCUMENTS, LegalDocument } from '#lib/features/legal/index.ts';
 	import { createOverflowScroll } from '#lib/layouts/overflow-scroll.svelte.ts';
 	import { segmentedItem, segmentedTrack } from '#lib/components/ui/segmented/segmented.ts';
 	import { cn } from '#lib/utils/cn.ts';
@@ -831,4 +834,37 @@
 			<ScrollCue scroll={cueDemo} side="forward" controls={cueRowId} label="Show more views" />
 		</div>
 	</div>
+</CatalogueSection>
+
+<CatalogueSection id="legal" title="Legal pages and support" panel>
+	{@render row(
+		'LegalLinks / LegalLinksWithSupport',
+		'The one row of links to the legal pages (one per screen: it is a named landmark). The app footer renders LegalLinks bare (the account menu has Contact support); under the sign-in sheet (centred) and in the frame of the legal pages it is LegalLinksWithSupport, with Contact support last when a channel is configured (a sample here).'
+	)}
+	<LegalLinksWithSupport
+		channel={{
+			whatsapp: '919876543210',
+			phone: '+919876543210',
+			hours: 'Mon to Sat, 10 am to 7 pm IST'
+		}}
+	/>
+	{@render row(
+		'LegalDocument',
+		'A legal page from its typed text (no markdown, no HTML): title, date, sections with paragraphs and lists. Nested here, so its title is an h2.'
+	)}
+	<LegalDocument document={LEGAL_DOCUMENTS.grievance} nested />
+	{@render row(
+		'ContactSupportLink and SupportSheet',
+		'Contact support: a link to the WhatsApp chat (it works without JavaScript) that opens the support sheet (chat, call, hours); an error page passes its reference into the first message. Hidden when no channel is configured; a sample here.'
+	)}
+	<p class="text-meta">
+		<ContactSupportLink
+			reference="0b6f4c1e-8d2a-4c57-9a43-2f7e1d5b9c10"
+			channel={{
+				whatsapp: '919876543210',
+				phone: '+919876543210',
+				hours: 'Mon to Sat, 10 am to 7 pm IST'
+			}}
+		/>
+	</p>
 </CatalogueSection>

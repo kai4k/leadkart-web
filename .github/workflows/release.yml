@@ -1,0 +1,221 @@
+name: Release
+
+# The web image, published to GHCR. Mirrors leadkart-go's release.yml:
+#   - a tag v*.*.*  → leadkart-web:X.Y.Z, :X.Y, :sha-<7>; linux/amd64 + linux/arm64
+#   - a push to main → leadkart-web:sha-<7>, :main; linux/amd64 only (the deploy and the live suite pull it)
+# Never `latest`: a deploy names its release (compose.prod.yml pulls ${WEB_RELEASE}).
+#
+# CI is not run again here: branch protection on main requires ci.yml's "CI pass" before a merge, and a version tag is
+# released only from a commit already on main (the first step refuses any other: tag protection is not branch
+# protection).
+#
+# What is scanned is what is published: the image is built for its platforms and pushed by digest only (no tag
+# names it yet), each platform's manifest is scanned by Trivy (a fixable CRITICAL or HIGH fails the job; SARIF of the
+# same findings to the Security tab), and only then do the tags point at it. The index and every platform manifest
+# are signed with cosign (keyless OIDC: no key to rotate), and each platform manifest carries its own Syft SPDX SBOM,
+# attested with cosign. Signing stays in this file, never a reusable workflow: the deploy's cosign identity names
+# `leadkart-web/.github/workflows/release.yml`.
+#
+# Every third-party action is pinned to a full commit SHA, its release in the comment (tests/unit/scripts/
+# release-workflow.test.ts); Dependabot (github-actions) moves the SHA and the comment together.
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+    branches:
+      - main
+
+# One release per ref at a time; a running one finishes (a signing cut short wastes the transparency-log entry).
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+env:
+  REGISTRY: ghcr.io
+  IMAGE: ghcr.io/${{ github.repository_owner }}/leadkart-web
+
+jobs:
+  image:
+    name: Build, scan, push, sign, SBOM
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write # GHCR push
+      id-token: write # cosign keyless OIDC
+      security-events: write # Trivy SARIF upload
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # the main-ancestry check below reads main's history
+
+      # A version tag can be pushed on any commit; only one that is already on main (CI pass before its merge) ships.
+      - name: The commit is on main
+        run: git merge-base --is-ancestor "${GITHUB_SHA}" origin/main
+
+      # A versioned release ships the owner's legal text (O-7): a [[owner: ...]] placeholder left in a legal document
+      # fails it here, before any image is built. A main build (staging) may still carry the drafts.
+      - name: Node and dependencies (a release tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: ./.github/actions/setup
+
+      - name: Legal documents carry no placeholder (a release tag)
+        if: startsWith(github.ref, 'refs/tags/')
+        run: |
+          npm run build
+          npx vitest run --project built tests/unit/built
+
+      - name: Set up QEMU (arm64 on a release tag)
+        uses: docker/setup-qemu-action@99012661954931238ded8c8b007157a8430204e1 # v4.4.0
+        with:
+          platforms: linux/amd64,linux/arm64
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Log in to GHCR
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Image tags and labels
+        id: meta
+        uses: docker/metadata-action@dc802804100637a589fabce1cb79ff13a1411302 # v6.2.0
+        with:
+          images: ${{ env.IMAGE }}
+          flavor: latest=false
+          tags: |
+            type=semver,pattern={{version}}
+            type=semver,pattern={{major}}.{{minor}}
+            type=sha,prefix=sha-,format=short
+            type=raw,value=main,enable=${{ github.ref == 'refs/heads/main' }}
+          labels: |
+            org.opencontainers.image.title=leadkart-web
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+            org.opencontainers.image.licenses=Proprietary
+
+      # Pushed by digest only: no tag names the image until every platform of it has passed the scan below.
+      - name: Build and push by digest
+        id: push
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          platforms: ${{ startsWith(github.ref, 'refs/tags/v') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}
+          outputs: type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true
+          labels: ${{ steps.meta.outputs.labels }}
+          build-args: VERSION=${{ steps.meta.outputs.version }}
+          cache-from: type=gha,scope=web-release
+          cache-to: type=gha,scope=web-release,mode=max
+          provenance: true
+          sbom: false # Syft below, per platform, attested with cosign
+
+      # The platform manifests of the pushed index (its provenance attestations are not platforms).
+      - name: Platform digests
+        id: platforms
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: |
+          docker buildx imagetools inspect --raw "${IMAGE}@${DIGEST}" \
+            | jq -r '.manifests[] | select(.platform.os == "linux") | "\(.platform.architecture)=\(.digest)"' \
+            >> "${GITHUB_OUTPUT}"
+
+      # Trivy's SARIF output drops the severity filter unless limit-severities-for-sarif is set: without it a fixable
+      # LOW or MEDIUM would fail the release (trivy-action entrypoint.sh unsets TRIVY_SEVERITY for sarif).
+      - name: Trivy scan, amd64 (a fixable CRITICAL or HIGH fails the release)
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.platforms.outputs.amd64 }}
+          format: sarif
+          output: trivy-web-amd64.sarif
+          severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Trivy scan, arm64 (a release tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: ${{ env.IMAGE }}@${{ steps.platforms.outputs.arm64 }}
+          format: sarif
+          output: trivy-web-arm64.sarif
+          severity: CRITICAL,HIGH
+          limit-severities-for-sarif: true
+          exit-code: '1'
+          ignore-unfixed: true
+
+      - name: Upload the Trivy SARIF to the Security tab (amd64)
+        if: always() && hashFiles('trivy-web-amd64.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-web-amd64.sarif
+          category: trivy-web-amd64
+
+      - name: Upload the Trivy SARIF to the Security tab (arm64)
+        if: always() && hashFiles('trivy-web-arm64.sarif') != ''
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          sarif_file: trivy-web-arm64.sarif
+          category: trivy-web-arm64
+
+      # Scanned: now the tags name the very digest that was scanned.
+      - name: Tag the scanned digest
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+          TAGS: ${{ steps.meta.outputs.tags }}
+        run: |
+          args=()
+          while IFS= read -r tag; do
+            [ -n "${tag}" ] && args+=(--tag "${tag}")
+          done <<< "${TAGS}"
+          docker buildx imagetools create "${args[@]}" "${IMAGE}@${DIGEST}"
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@7e8b541eb2e61bf99390e1afd4be13a184e9ebc5 # v3.10.1
+
+      - name: Sign the pushed digest and its platform manifests (keyless OIDC)
+        env:
+          DIGEST: ${{ steps.push.outputs.digest }}
+        run: cosign sign --yes --recursive "${IMAGE}@${DIGEST}"
+
+      # One SBOM per platform manifest (native optional packages differ by architecture), attested to that manifest.
+      - name: SBOM, amd64 (Syft, SPDX)
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.platforms.outputs.amd64 }}
+          format: spdx-json
+          output-file: sbom-web-amd64.spdx.json
+          upload-artifact: false
+
+      - name: SBOM, arm64 (Syft, SPDX; a release tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: anchore/sbom-action@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        with:
+          image: ${{ env.IMAGE }}@${{ steps.platforms.outputs.arm64 }}
+          format: spdx-json
+          output-file: sbom-web-arm64.spdx.json
+          upload-artifact: false
+
+      - name: Attest each SBOM to its platform manifest with cosign
+        env:
+          AMD64: ${{ steps.platforms.outputs.amd64 }}
+          ARM64: ${{ steps.platforms.outputs.arm64 }}
+        run: |
+          cosign attest --yes --predicate sbom-web-amd64.spdx.json --type spdxjson "${IMAGE}@${AMD64}"
+          if [ -n "${ARM64}" ] && [ -f sbom-web-arm64.spdx.json ]; then
+            cosign attest --yes --predicate sbom-web-arm64.spdx.json --type spdxjson "${IMAGE}@${ARM64}"
+          fi
+
+      - name: Keep the SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: sbom-web
+          path: sbom-web-*.spdx.json
+          retention-days: 90

@@ -101,3 +101,27 @@ describe('RouteError', () => {
 		expect(document.querySelectorAll('h1,h2,h3,h4,h5,h6')).toHaveLength(0);
 	});
 });
+
+describe('RouteError: the reference support asks for', () => {
+	it('RouteError shows the first 8 characters of the reference', () => {
+		render({
+			status: 500,
+			error: { message: 'Internal Error', reference: '1c2d3e4f-5a6b-4c7d-8e9f-0a1b2c3d4e5f' },
+			...base
+		});
+		const ref = document.querySelector('[data-testid="route-error-reference"]');
+		expect(ref?.textContent?.replace(/\s+/g, ' ')).toContain(
+			`${en.errors.route.reference}: 1c2d3e4f`
+		);
+		expect(ref?.textContent).not.toContain('5a6b');
+		// the code itself is selectable text (support reads it out), never hidden behind a button
+		const code = ref?.querySelector('code');
+		expect(code?.textContent).toBe('1c2d3e4f');
+		expect(code?.classList.contains('select-all')).toBe(true);
+	});
+
+	it('no reference line without a reference', () => {
+		render({ status: 500, error: { message: 'Internal Error' }, ...base });
+		expect(document.querySelector('[data-testid="route-error-reference"]')).toBeNull();
+	});
+});

@@ -83,7 +83,7 @@ export default defineConfig({
 			GO_API_URL: process.env.LIVE_GO_API_URL ?? 'http://localhost:8080',
 			NODE_ENV: 'test',
 			SCOPE_COOKIE_SECRET: 'live-only-scope-cookie-secret-0123456789abcdef',
-			BODY_SIZE_LIMIT: '1M',
+			BODY_SIZE_LIMIT: '24M',
 			ORIGIN: BASE_URL,
 			PUBLIC_SITE_URL: BASE_URL,
 			PORT: String(PORT),

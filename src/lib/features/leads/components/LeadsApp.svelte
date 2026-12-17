@@ -50,7 +50,8 @@
 		type LeadView
 	} from '../view-models';
 	import LeadDetail from './LeadDetail.svelte';
-	import LeadFormSheet from './LeadFormSheet.svelte';
+	// the add-lead sheet, fetched when it is first opened (LazyComponent): not on the leads page's first load
+	const loadLeadFormSheet = () => import('./LeadFormSheet.svelte');
 
 	let {
 		view,
@@ -284,10 +285,15 @@
 	/>
 {/if}
 
-<LeadFormSheet
-	bind:open={adding}
-	onOpenChange={(o) => (adding = o)}
-	onCreated={(newId) =>
-		// not-a-guard: opens the lead that was just added (its sheet's form still counts as dirty: nothing to ask)
-		selection.open(newId, { ask: false })}
+<LazyComponent
+	load={loadLeadFormSheet}
+	when={adding}
+	onerror={() => (adding = false)}
+	props={{
+		open: adding,
+		onOpenChange: (o: boolean) => (adding = o),
+		onCreated: (newId: string) =>
+			// not-a-guard: opens the lead that was just added (its sheet's form still counts as dirty: nothing to ask)
+			selection.open(newId, { ask: false })
+	}}
 />

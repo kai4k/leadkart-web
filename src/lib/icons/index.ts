@@ -63,6 +63,7 @@ export {
 	KeyRound,
 	Landmark,
 	Layers,
+	LifeBuoy,
 	type LucideIcon,
 	Clock,
 	Mail,

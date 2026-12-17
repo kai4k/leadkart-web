@@ -4,9 +4,10 @@
  * be unit-tested without a server.
  */
 
-import { deadlineSignal } from '../api/abort.ts';
+import { anySignal, deadlineSignal } from '../api/abort.ts';
 import { currentClientAddress, FORWARDED_FOR_HEADER } from './client-address.ts';
 import { config } from './config.ts';
+import { CORRELATION_HEADER, currentCorrelationId } from './correlation.ts';
 
 const UPSTREAM_PREFIX = '/api/v1/';
 const SEGMENT_DELIMITERS = new Set(['/', '\\', '?', '#']);
@@ -145,6 +146,134 @@ export function upstreamTimeout(parent: AbortSignal | undefined, ms: number): Up
 }
 
 /**
+ * One restartable clock: `restart(ms)` (re)starts it, `stop()` clears it. The one clock under an upload's idle and
+ * time-to-first-byte limits and under the response body's idle limit.
+ */
+function createClock(onFire: (ms: number) => void) {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	return {
+		restart(ms: number) {
+			clearTimeout(timer);
+			timer = setTimeout(() => onFire(ms), ms);
+		},
+		stop: () => clearTimeout(timer)
+	};
+}
+
+/** Why an upload's transfer ended before Go answered, when it was the transfer's fault (not Go's). */
+type UploadTransferFailure = 'length_mismatch' | 'stalled';
+
+export interface UploadTransfer {
+	/** The browser's body as Go receives it: counted, and cut where it runs past its declared length. */
+	body: ReadableStream<Uint8Array>;
+	signal: AbortSignal;
+	/** Call as soon as Go's response headers arrive: every clock stops (the signal keeps following `parent`). */
+	headersReceived: () => void;
+	/** Why the transfer failed, when it did: the body was not its declared length, or no byte came for `idleMs`. */
+	failure: () => UploadTransferFailure | null;
+}
+
+/**
+ * An upload's clocks and count (program task X1, review I1/M2). While the body is sending there is no total budget,
+ * only an idle limit: no byte for `idleMs` ends the call (a phone on a slow link takes as long as it takes, a stalled
+ * one does not hold the socket). Once the last byte is out, Go has `ttfbMs` to answer (its time to first byte, per
+ * path). The proxy counts the bytes itself: past the declared `length` (which `bodySizeRefusal` held within the cap)
+ * the body is cut and the call fails, as is a body that ends short of it, so what Go receives is exactly the
+ * `Content-Length` it was told. The signal follows `parent` (the browser request) throughout.
+ */
+export function uploadTransfer(
+	source: ReadableStream<Uint8Array>,
+	parent: AbortSignal | undefined,
+	{ length, idleMs, ttfbMs }: { length: number; idleMs: number; ttfbMs: number }
+): UploadTransfer {
+	const own = new AbortController();
+	let failure: UploadTransferFailure | null = null;
+	let firing: UploadTransferFailure | null = null;
+	const timer = createClock(() => {
+		failure = firing;
+		own.abort(new DOMException(firing ? 'Upload stalled' : 'Request timed out', 'TimeoutError'));
+	});
+	const clock = (ms: number, why: UploadTransferFailure | null) => {
+		firing = why;
+		timer.restart(ms);
+	};
+	const cut = (message: string) => {
+		timer.stop();
+		failure = 'length_mismatch';
+		const reason = new RangeError(message);
+		own.abort(reason);
+		return reason;
+	};
+	let sent = 0;
+	const counted = new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			sent += chunk.byteLength;
+			if (sent > length) return controller.error(cut('The body runs past its Content-Length'));
+			clock(idleMs, 'stalled');
+			controller.enqueue(chunk);
+		},
+		flush(controller) {
+			if (sent !== length)
+				return controller.error(cut('The body ends short of its Content-Length'));
+			// Sent in full: from here Go's time to first byte.
+			clock(ttfbMs, null);
+		}
+	});
+	clock(idleMs, 'stalled');
+	const combined = parent ? anySignal([parent, own.signal]) : undefined;
+	const signal = combined?.signal ?? own.signal;
+	return {
+		body: source.pipeThrough(counted, { signal }),
+		signal,
+		headersReceived: timer.stop,
+		failure: () => failure
+	};
+}
+
+/**
+ * Go's response body once its headers are in: bounded by an IDLE limit, never a total one. The clock runs only while
+ * a read of Go's body is waiting: no byte for `idleMs` cancels Go's side, errors the stream (the reader sees a
+ * `TimeoutError`) and calls `onStall` once. A body that keeps sending, however long (an export), is never cut, and a
+ * slow browser (backpressure: no read waiting) is not Go's stall.
+ */
+export function idleBoundedBody(
+	source: ReadableStream<Uint8Array>,
+	idleMs: number,
+	onStall: () => void
+): ReadableStream<Uint8Array> {
+	const reader = source.getReader();
+	let stalled = false;
+	let out: ReadableStreamDefaultController<Uint8Array>;
+	const clock = createClock(() => {
+		stalled = true;
+		onStall();
+		const reason = new DOMException('Upstream response stalled', 'TimeoutError');
+		void reader.cancel(reason).catch(() => {});
+		out.error(reason);
+	});
+	return new ReadableStream<Uint8Array>({
+		start: (controller) => void (out = controller),
+		async pull(controller) {
+			clock.restart(idleMs);
+			try {
+				const { done, value } = await reader.read();
+				if (stalled) return;
+				clock.stop();
+				if (done) controller.close();
+				else controller.enqueue(value);
+			} catch (err) {
+				clock.stop();
+				if (!stalled) controller.error(err);
+			}
+		},
+		cancel(reason) {
+			clock.stop();
+			return reader.cancel(reason);
+		}
+	});
+}
+
+/**
  * Pre-login Go call (login, password reset, refresh, ...): POST JSON, no auth, no
  * scope. Never follows redirects. The deadline covers the WHOLE exchange: these bodies are
  * small token / error envelopes, so the body is read before the clock stops and returned as a
@@ -170,6 +299,9 @@ export async function goAuthFetch(
 		// Go rate-limits login / refresh / reset per client address: tell it whose call this is.
 		const address = currentClientAddress();
 		if (address !== undefined) requestHeaders[FORWARDED_FOR_HEADER] = address;
+		// The request's correlation id (correlation.ts): Go logs the same id.
+		const correlationId = currentCorrelationId();
+		if (correlationId !== undefined) requestHeaders[CORRELATION_HEADER] = correlationId;
 		const resp = await fetchFn(`${config.GO_API_URL}/api${path}`, {
 			method: init.method ?? 'POST',
 			redirect: 'manual',

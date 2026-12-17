@@ -1,0 +1,29 @@
+# Only what the build stage needs: the sources, the config files and the lockfile. Never a secret, a local build,
+# test output or the repository's history.
+.git
+.github
+.husky
+.claude
+.superpowers
+.vscode
+.idea
+.storybook
+.env
+.env.*
+!.env.example
+node_modules
+build
+.svelte-kit
+coverage
+test-results
+playwright-report
+playwright
+.lighthouseci
+.vitest-reports
+.eslintcache
+size-report.json
+size-report.md
+docs
+tests
+Dockerfile
+.dockerignore

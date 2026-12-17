@@ -302,10 +302,11 @@ describe('too many requests and a busy service count down like the lockout, in t
 		expect(text).toMatch(/LeadKart support/);
 		expect(text).toMatch(/Nothing has been deleted/);
 		expect(text).not.toMatch(/company's admin to turn it back on/);
-		for (const copy of [en.auth.suspended.account.body, en.auth.errors.accountSuspended]) {
-			expect(copy).toMatch(/LeadKart support/);
+		// the card's body says who lifts it; the short refusal only states it (review prodweb-A-rest M7: no
+		// "contact ..." instruction in a sentence, the card offers the Contact support link)
+		expect(en.auth.suspended.account.body).toMatch(/LeadKart support/);
+		for (const copy of [en.auth.suspended.account.body, en.auth.errors.accountSuspended])
 			expect(copy).not.toMatch(/Ask your company's admin/);
-		}
 	});
 
 	it('the suspension screen has one way on: back to the sign-in form', () => {

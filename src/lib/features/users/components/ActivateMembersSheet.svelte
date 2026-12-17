@@ -11,7 +11,7 @@
 	import type { DataTableColumn } from '#lib/components/data/index.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
 	import { displayName } from '#lib/features/auth/index.ts';
-	import { getShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
+	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { Users } from '#lib/icons/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { createActivation } from '../activation.svelte.ts';
@@ -38,7 +38,8 @@
 	const activation = createActivation(activateMembersMutation());
 	// leaving mid-run, or with passwords on screen not yet saved, asks first (review I2)
 	useActivationLeaveGuard(() => activation);
-	const phone = $derived(getShellBottomSlot()?.phone ?? false);
+	const phoneShell = usePhoneShell();
+	const phone = $derived(phoneShell.current);
 
 	/** The names the sheet showed when it acted: a member Go skipped is named as the caller saw them. */
 	let shown = $state.raw<ReadonlyMap<string, string>>(new Map());

@@ -109,3 +109,23 @@ updates:
         update-types:
           - 'minor'
           - 'patch'
+
+  # The Dockerfile's two base images (node on Alpine for the build, Chainguard node for the runtime), pinned by
+  # digest. Grouped so both digests move in one PR: _docker.yml fails a pair whose Node majors differ.
+  - package-ecosystem: 'docker'
+    directory: '/'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '09:00'
+      timezone: 'Asia/Kolkata'
+    open-pull-requests-limit: 2
+    commit-message:
+      prefix: 'chore(docker)'
+    labels:
+      - 'dependencies'
+      - 'docker'
+    groups:
+      base-images:
+        patterns:
+          - '*'

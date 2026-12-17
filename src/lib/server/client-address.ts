@@ -19,6 +19,8 @@
  */
 import { isIP } from 'node:net';
 import { getRequestEvent } from '$app/server';
+import { config } from './config.ts';
+import { log } from './log.ts';
 
 export const FORWARDED_FOR_HEADER = 'x-forwarded-for';
 
@@ -39,9 +41,7 @@ function warnLimited(kind: string, message: string): void {
 	}
 	const suppressed = last?.suppressed ?? 0;
 	warnings.set(kind, { at: now, suppressed: 0 });
-	console.warn(
-		`[bff] ${message}${suppressed > 0 ? ` (${suppressed} more since the last warning)` : ''}`
-	);
+	log('warn', `${message}${suppressed > 0 ? ` (${suppressed} more since the last warning)` : ''}`);
 }
 const warnNoHeader = (why: string) =>
 	warnLimited('no-header', `no X-Forwarded-For sent to Go: ${why}`);
@@ -58,10 +58,8 @@ export function resetClientAddressWarning(): void {
  */
 export function noteForwardedWithoutAddressHeader(request: Request | undefined): void {
 	if (!request?.headers.has(FORWARDED_FOR_HEADER)) return;
-	// ADDRESS_HEADER belongs to adapter-node (not to `config`): a runtime read of the process
-	// environment, on the server only, is exactly what is wanted here.
-	// eslint-disable-next-line no-restricted-globals
-	if ((process.env.ADDRESS_HEADER ?? '') !== '') return;
+	// ADDRESS_HEADER is adapter-node's; declared in src/env.ts and read through config like every other variable.
+	if (config.ADDRESS_HEADER !== undefined) return;
 	warnLimited(
 		'proxy-without-address-header',
 		'a request carries X-Forwarded-For but ADDRESS_HEADER is not set: the BFF is probably behind a proxy and is reporting the proxy address for every user (set ADDRESS_HEADER=x-forwarded-for and XFF_DEPTH)'

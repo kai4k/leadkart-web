@@ -21,7 +21,7 @@ SvelteKit BFF (adapter-node, SSR) over the `leadkart-go` API for a pharma PCD Sa
 
 ## Hard rules
 
-1. **Feature-first layout.** `lib/features/`, primitives in `lib/components/{ui,form,feedback,data,layout}/`, shell in `lib/layouts/`, route groups `(auth)` `(app)` `(dev)`. No type-first folders (`components/common/`). Import via `#lib/...`.
+1. **Feature-first layout.** `lib/features/`, primitives in `lib/components/{ui,form,feedback,data,layout}/`, shell in `lib/layouts/`, route groups `(auth)` `(app)` `(dev)` `(public)` (`(public)` = signed-in or not, no session reads: legal pages). No type-first folders (`components/common/`). Import via `#lib/...`.
 2. **The BFF owns auth** (`docs/superpowers/specs/2026-05-20-bff-cookie-auth-adr.md`). httpOnly cookies `__Host-lk_access` (prod) / `lk_access` (dev, test), `lk_refresh` (`Path=/`), `lk_op_tenant`, `__Host-lk_imp` / `lk_imp` (an impersonation session's token; the Bearer for the company while held, exclusive with `lk_op_tenant`, never refreshed). Only the BFF writes Bearer, `X-Tenant-Id`, `X-Tenant-Scope-Reason` (ADR 0076 P3); browser values are ignored; the browser never holds a token or calls Go. CSRF: `lk_csrf` + `X-CSRF-Token` via `crypto.timingSafeEqual`. `(app)` and `(auth)` both SSR; `(auth)` forms work without JS. Strict CSP: never inject `<style>` / `<script>`.
 3. **TypeScript everywhere;** `.js` only for generated types and config.
 4. **Svelte 5 runes only.** Shared state in `*.svelte.ts` factories (`export function createX(): X`, getters over local `$state`). No classes (error subclasses exempt), no module-level `$state`, no module singleton with per-request state (use context or `page.data`).

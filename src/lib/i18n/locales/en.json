@@ -44,15 +44,15 @@
 			"back": "Back to sign in",
 			"account": {
 				"title": "Your account is suspended",
-				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on (your company's admin can ask on your behalf)."
+				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. LeadKart support can turn it back on (your company's admin can ask on your behalf)."
 			},
 			"company": {
 				"title": "Your company is suspended",
-				"body": "Nobody at this company can sign in for now. Nothing has been deleted. The owner can restore access by contacting LeadKart."
+				"body": "Nobody at this company can sign in for now. Nothing has been deleted. The owner can ask LeadKart support to restore access."
 			},
 			"inactive": {
 				"title": "Your company is not active",
-				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Ask your administrator or contact LeadKart."
+				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Your administrator or LeadKart support can help."
 			}
 		},
 		"errors": {
@@ -60,9 +60,9 @@
 			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
 			"accountLocked": "Account locked after too many failed attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"mustChangePassword": "Set a new password to continue.",
-			"tenantSuspended": "Your company's account is suspended. Contact your administrator or LeadKart support.",
-			"tenantNotActive": "Your company's account is not active. Contact your administrator or LeadKart support.",
-			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on.",
+			"tenantSuspended": "Your company's account is suspended. Nothing has been deleted.",
+			"tenantNotActive": "Your company's account is not active yet.",
+			"accountSuspended": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted.",
 			"temporaryPasswordExpired": "This temporary password has expired. Ask whoever gave you the temporary password for a new one.",
 			"membershipSwitchedOff": "Your company has switched off your sign-in. Ask your company's admin to turn it back on.",
 			"unexpected": "Something went wrong. Please try again.",
@@ -452,6 +452,7 @@
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"rateLimitedStatus": "Slow down",
 			"signIn": "Sign in again",
+			"reference": "Reference",
 			"title": {
 				"notFound": "Page not found",
 				"forbidden": "Access denied",
@@ -465,6 +466,8 @@
 		"code": {
 			"csrf_mismatch": "Your session token is out of date — reload the page and try again.",
 			"scope_changed": "Your tenant context changed in another tab. Reloading.",
+			"file_too_large": "This file is too large to upload.",
+			"upload_not_replayed": "Your session renewed. Upload the file again.",
 			"scope_invalid": "Operator scope expired — select the tenant again",
 			"role_hierarchy_cycle": "That reporting line would make a role report to itself, directly or through others.",
 			"role_hierarchy_self_reference": "A role can't report to itself.",
@@ -528,7 +531,7 @@
 			"tenant_scope_conflict": "This action targets a different tenant than the one you are acting in. Exit the tenant context and try again.",
 			"tenant_scope_reason_required": "Give a reason for entering this company: at most 500 characters, in plain letters, numbers and punctuation.",
 			"tenant_not_active": "This tenant is not active. Changes are disabled.",
-			"tenant_suspended": "Your company's account is suspended. Contact support.",
+			"tenant_suspended": "Your company's account is suspended.",
 			"admin_tier_required": "Only the Company Owner and Administrators can do this.",
 			"service_busy": "The service is busy. Try again in a moment.",
 			"session_not_found": "This session was already removed.",
@@ -1303,7 +1306,7 @@
 		"roles": {
 			"title": "Roles",
 			"count": "{count, plural, one {# role} other {# roles}}",
-			"readOnly": "Roles are set up by LeadKart. Contact support to add or change a role.",
+			"readOnly": "Roles are set up by LeadKart: support adds or changes a role.",
 			"adminTierOnly": "Only the Administrator tier and above can hold this permission.",
 			"platformReserved": "Reserved for the platform team.",
 			"platformManaged": "Only LeadKart can hold this.",
@@ -1622,5 +1625,24 @@
 			"boxesMin": "Boxes must be at least 1",
 			"linesMax": "At most 200 products"
 		}
+	},
+	"legal": {
+		"updatedOn": "Last updated",
+		"home": "LeadKart home",
+		"links": {
+			"label": "Legal",
+			"privacy": "Privacy policy",
+			"terms": "Terms of service",
+			"grievance": "Grievance officer"
+		}
+	},
+	"support": {
+		"contact": "Contact support",
+		"title": "Contact support",
+		"description": "Write to LeadKart support on WhatsApp, or call.",
+		"whatsapp": "Chat on WhatsApp",
+		"call": "Call {phone}",
+		"hours": "Open {hours}.",
+		"reference": "Your reference {reference} is in the first message."
 	}
 }

@@ -66,10 +66,8 @@ describe('the allow-list', () => {
 			session_expired: 'Your session ended. Sign in again.',
 			// one device at a time (owner decision 2026-11-29)
 			session_replaced: 'You were signed out because you signed in on another device.',
-			tenant_suspended:
-				"Your company's account is suspended. Contact your administrator or LeadKart support.",
-			tenant_not_active:
-				"Your company's account is not active. Contact your administrator or LeadKart support.",
+			tenant_suspended: "Your company's account is suspended. Nothing has been deleted.",
+			tenant_not_active: "Your company's account is not active yet.",
 			password_changed: 'Your password was changed. Sign in with your new password.',
 			// the line sign-in's own 403 temporary_password_expired already says
 			temporary_password_expired:
