@@ -7,16 +7,16 @@
  */
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getRequestEvent } from '$app/server';
+import { isUuid } from '#lib/utils/uuid.ts';
 import { config } from './config.ts';
 
 export const CORRELATION_HEADER = 'x-correlation-id';
 const EDGE_REQUEST_ID = 'x-request-id';
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** The edge's `x-request-id` when it is a UUID and `trusted`, lower-cased; else a fresh UUID. */
 export function correlationIdFor(request: Request, trusted: boolean): string {
 	const edge = request.headers.get(EDGE_REQUEST_ID);
-	if (trusted && edge !== null && UUID.test(edge)) return edge.toLowerCase();
+	if (trusted && edge !== null && isUuid(edge)) return edge.toLowerCase();
 	return crypto.randomUUID();
 }
 

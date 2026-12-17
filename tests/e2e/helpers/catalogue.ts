@@ -15,6 +15,7 @@ export const CATALOGUE_SECTIONS = [
 	'fields',
 	'overlays',
 	'patterns',
+	'legal',
 	'foundations'
 ] as const;
 

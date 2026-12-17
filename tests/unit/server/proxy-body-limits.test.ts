@@ -106,7 +106,7 @@ describe('an upload path', () => {
 			// the body Go receives is the browser's stream, not a buffer the proxy filled
 			expect(init?.body).toBeInstanceOf(ReadableStream);
 			expect((init as { duplex?: string }).duplex).toBe('half');
-			const reader = (init?.body as ReadableStream<Uint8Array>).getReader();
+			const reader = (init!.body as ReadableStream<Uint8Array>).getReader();
 			for (;;) {
 				const { done, value } = await reader.read();
 				if (done) break;

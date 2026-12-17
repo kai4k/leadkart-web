@@ -7,6 +7,8 @@
  * The transport is the caller's (`reportClientError`, `#lib/api/client-errors.ts`): this module stays a leaf.
  */
 
+import { isUuid } from './uuid.ts';
+
 export type ClientErrorKind = 'error' | 'rejection' | 'handle';
 
 export interface ClientErrorReport {
@@ -20,15 +22,14 @@ export interface ClientErrorReport {
 /** The server's caps (`src/lib/server/client-errors.ts` refuses a report over them with 400). */
 export const REPORT_LIMITS = { message: 500, stack: 4000, route: 200 } as const;
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const ID_SEGMENT = /^(?:\d+|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
+const isIdSegment = (segment: string): boolean => /^\d+$/.test(segment) || isUuid(segment);
 
 /** A pathname as a report names it: no query, no fragment, every UUID or digits segment `:id`, at most 200 characters. */
 export function reportRoute(path: string): string {
 	const bare = path.split(/[?#]/, 1)[0] ?? '';
 	const named = bare
 		.split('/')
-		.map((segment) => (ID_SEGMENT.test(segment) ? ':id' : segment))
+		.map((segment) => (isIdSegment(segment) ? ':id' : segment))
 		.join('/');
 	const rooted = named.startsWith('/') ? named : `/${named}`;
 	return rooted.slice(0, REPORT_LIMITS.route);
@@ -62,7 +63,7 @@ export function clientErrorReport(
 		message: (message || 'Error').slice(0, REPORT_LIMITS.message),
 		...(stack ? { stack: stack.slice(0, REPORT_LIMITS.stack) } : {}),
 		route: route.slice(0, REPORT_LIMITS.route),
-		...(reference !== undefined && UUID.test(reference) ? { reference } : {}),
+		...(reference !== undefined && isUuid(reference) ? { reference } : {}),
 		kind
 	};
 }
