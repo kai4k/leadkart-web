@@ -1,4 +1,5 @@
 import { getContext, setContext, untrack, type Snippet } from 'svelte';
+import { MediaQuery } from 'svelte/reactivity';
 
 /** Who holds the shell's bottom slot (the phone tab bar's place): the tabs, or the bulk-action bar. */
 type SlotOccupant = 'tabs' | 'bulk';
@@ -63,4 +64,38 @@ export function setShellBottomSlot(slot: ShellBottomSlot): void {
 /** The slot, or `undefined` on a page outside the shell (a list there keeps its bulk bar in place). */
 export function getShellBottomSlot(): ShellBottomSlot | undefined {
 	return getContext<ShellBottomSlot | undefined>(KEY);
+}
+
+/**
+ * The phone variant of `src/app.css` as a media query, for a page outside the shell (sign-in, the legal pages): there
+ * is no `desk` container and no tab bar, and the viewport is the width the container would have.
+ */
+export const PHONE_SHELL_MEDIA = '(width <= 40rem), (pointer: coarse) and (width <= 47.5rem)';
+
+/** Is this the phone shell (a bottom sheet, not a side one). */
+export interface PhoneShell {
+	readonly current: boolean;
+}
+
+/**
+ * The phone condition a component reads: inside the shell, the tab bar's own (`slot.phone`: CSS decides, one
+ * condition); outside it, `matches` (the phone media query). `usePhoneShell` is the one caller.
+ */
+export function phoneShellOf(
+	slot: ShellBottomSlot | undefined,
+	matches: () => boolean
+): PhoneShell {
+	return {
+		get current() {
+			return slot ? slot.phone : matches();
+		}
+	};
+}
+
+/** The phone condition for a component, inside the shell or outside it. Call during component init. */
+export function usePhoneShell(): PhoneShell {
+	const slot = getShellBottomSlot();
+	if (slot) return phoneShellOf(slot, () => false);
+	const query = new MediaQuery(PHONE_SHELL_MEDIA);
+	return phoneShellOf(undefined, () => query.current);
 }

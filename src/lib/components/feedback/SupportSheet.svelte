@@ -6,11 +6,11 @@
 	 * loaded lazily. Renders nothing when no channel is configured (outside production only).
 	 */
 	import { _ } from 'svelte-i18n';
-	import { MediaQuery } from 'svelte/reactivity';
 	// Through the ui barrel, as every other reader of these primitives: a lazy entry that imports ui/<x>/index.ts
 	// directly makes the bundler split the shared dialog chunk in two, about 4 kB on every key route.
 	import { Button, Sheet } from '#lib/components/ui/index.ts';
 	import { Icon, MessageCircle, Phone } from '#lib/icons/index.ts';
+	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import {
 		supportChannel,
 		supportMessage,
@@ -34,8 +34,8 @@
 		channel?: SupportChannel | null;
 	} = $props();
 
-	// the phone shell's width (src/app.css `phone`): a bottom sheet there
-	const phone = new MediaQuery('(width <= 40rem), (pointer: coarse) and (width <= 47.5rem)');
+	// a bottom sheet on the phone shell (the tab bar's condition; outside the shell, the phone media query)
+	const phone = usePhoneShell();
 </script>
 
 {#if channel}
