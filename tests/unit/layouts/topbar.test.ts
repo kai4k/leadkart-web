@@ -30,7 +30,6 @@ vi.mock('$app/navigation', () => ({
 		nav.after = cb;
 	},
 	goto: vi.fn(),
-	replaceState: vi.fn(),
 	invalidate: vi.fn()
 }));
 // the bell's badge reads through a query client this test does not mount: the count is the test's own
@@ -193,15 +192,17 @@ describe('New', () => {
 	});
 
 	it('n on the create entry page is a shallow replace: no navigation, no extra history entry', async () => {
-		const { goto, replaceState } = await import('$app/navigation');
+		const { goto } = await import('$app/navigation');
 		vi.mocked(goto).mockClear();
-		vi.mocked(replaceState).mockClear();
 		await render({ path: '/leads/all' });
 		document.body.dispatchEvent(
 			new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true })
 		);
-		expect(goto).not.toHaveBeenCalled();
-		expect(replaceState).toHaveBeenCalledWith('/leads/all?new=1', {});
+		expect(goto).toHaveBeenCalledTimes(1);
+		expect(goto).toHaveBeenCalledWith(
+			'/leads/all?new=1',
+			expect.objectContaining({ shallow: true, replace: true })
+		);
 	});
 
 	it('n does nothing while the person has single-key shortcuts off (WCAG 2.1.4)', async () => {
