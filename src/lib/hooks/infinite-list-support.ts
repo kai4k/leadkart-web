@@ -37,7 +37,7 @@ const INVALID_CURSOR = 'invalid_cursor';
 export function createRestartBudget() {
 	let identity: string | undefined;
 	let restarted: string | undefined;
-	 
+
 	const refused = new Set<string>();
 	return {
 		/** The identity now read: another one has its own budget. */
