@@ -18,11 +18,12 @@ describe('waMeLink', () => {
 		expect(waMeLink('Hi', '+91 98765-43210')).toBe('https://wa.me/919876543210?text=Hi');
 	});
 
-	it('without a phone (or an empty one): a chat the person picks the contact for', () => {
+	it('without a phone (or an empty or null one): a chat the person picks the contact for', () => {
 		expect(waMeLink('Invoice #12 / ₹1,000 due')).toBe(
 			'https://wa.me/?text=Invoice%20%2312%20%2F%20%E2%82%B91%2C000%20due'
 		);
 		expect(waMeLink('Hi', '')).toBe('https://wa.me/?text=Hi');
+		expect(waMeLink('Hi', null)).toBe('https://wa.me/?text=Hi');
 	});
 
 	it('encodes a line break and an emoji in the text', () => {
