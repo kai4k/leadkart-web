@@ -6,7 +6,10 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { flushSync } from 'svelte';
 
-const h = vi.hoisted(() => ({ goto: undefined as unknown as Mock }));
+const h = vi.hoisted(() => ({
+	goto: undefined as unknown as Mock,
+	replaceState: undefined as unknown as Mock
+}));
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
 	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
 );
@@ -19,11 +22,12 @@ vi.mock('$app/state', async () => {
 });
 vi.mock('$app/navigation', async (importOriginal) => {
 	h.goto = vi.fn(() => Promise.resolve());
+	h.replaceState = vi.fn(() => Promise.resolve());
 	return {
 		...(await importOriginal<Record<string, unknown>>()),
 		goto: h.goto,
 		pushState: vi.fn(),
-		replaceState: vi.fn(),
+		replaceState: h.replaceState,
 		beforeNavigate: vi.fn()
 	};
 });
@@ -93,6 +97,7 @@ beforeEach(() => {
 	g.__held = world.held;
 	(page as { url: URL }).url = new URL('http://localhost/purchase/orders');
 	h.goto.mockClear();
+	h.replaceState.mockClear();
 });
 afterEach(cleanup);
 
@@ -202,10 +207,7 @@ describe('the create action', () => {
 		await vi.waitFor(() => expect(document.body.textContent).toContain('New packing material'));
 		// once, as the page runs (createNewParam): a reload or Back does not open it again
 		await until(() =>
-			expect(h.goto).toHaveBeenCalledWith(
-				'/purchase/materials',
-				expect.objectContaining({ replace: true, reset: false })
-			)
+			expect(h.replaceState).toHaveBeenCalledWith('/purchase/materials', expect.anything())
 		);
 	});
 

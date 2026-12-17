@@ -225,6 +225,44 @@ describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () =
 		dispose();
 	});
 
+	it('a restart keeps the rows on screen until the new first page lands, then replaces them and scrolls to the top', async () => {
+		const err = await refused();
+		const page = (items: number[]) => ({ pages: [{ items, has_more: true, next_cursor: 'n' }] });
+		const queryFn = vi.fn().mockRejectedValue(err);
+		captured.data = page([1, 2, 3]);
+		const { value: list, dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'keep'], queryFn }) })
+		);
+		// the list's scroller, scrolled down
+		const scroller = document.createElement('div');
+		scroller.style.overflowY = 'auto';
+		Object.defineProperty(scroller, 'scrollHeight', { value: 900 });
+		Object.defineProperty(scroller, 'clientHeight', { value: 300 });
+		scroller.scrollTop = 600;
+		document.body.append(scroller);
+		list.rootRef = scroller;
+		let settle!: () => void;
+		const client = {
+			resetQueries: vi.fn(() => new Promise<void>((resolve) => (settle = resolve)))
+		};
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		await run({ pageParam: 'old', signal: new AbortController().signal, client });
+		await Promise.resolve();
+		// the reset emptied the query: no blank flash, the rows stay and the list is still ready
+		captured.data = undefined;
+		expect(list.items).toEqual([1, 2, 3]);
+		expect(list.state).toBe('ready');
+		expect(scroller.scrollTop).toBe(600);
+		// the first page lands: it replaces them, and the scroll is at the top
+		captured.data = page([9]);
+		settle();
+		await vi.waitFor(() => expect(list.items).toEqual([9]));
+		await vi.waitFor(() => expect(scroller.scrollTop).toBe(0));
+		scroller.remove();
+		dispose();
+		captured.data = undefined;
+	});
+
 	it('another list identity (filters, sort, search) has its own restart', async () => {
 		const err = await refused();
 		let key = 'a';
