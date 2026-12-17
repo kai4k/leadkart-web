@@ -416,7 +416,7 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		flushSync();
 		expect(slot.occupant).toBe('bulk');
 		expect(bar().getAttribute('data-occupant')).toBe('bulk');
-		expect(bar().textContent).toContain('2 selected');
+		expect(bar().textContent).toContain('Selected: 2');
 		expect(bar().textContent).toContain('Archive');
 		expect(tabs()).toHaveLength(0);
 		expect(newButton()).toBeNull();
@@ -447,7 +447,7 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		expect(slot.occupant).toBe('tabs');
 		expect(bar().getAttribute('data-occupant')).toBe('tabs');
 		expect(tabs()).toHaveLength(4);
-		expect(text()).not.toContain('selected');
+		expect(text()).not.toContain('Selected:');
 	});
 
 	it('the Clear selection button in the slot empties the selection', () => {
@@ -469,9 +469,9 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		flushSync();
 		expect(slot.occupant).toBe('tabs');
 		expect(bar().getAttribute('data-occupant')).toBe('tabs');
-		expect(bar().textContent).not.toContain('selected');
+		expect(bar().textContent).not.toContain('Selected:');
 		expect(text()).toContain('1');
-		expect(text()).toContain('selected');
+		expect(text()).toContain('Selected:');
 	});
 });
 
