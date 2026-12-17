@@ -161,14 +161,6 @@ export const reasonSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000)
 });
 
-/** A receipt: the token on a quoted order, or money against what is owed. */
-export const recordPaymentSchema = z.object({
-	method: RecordPaymentRequest.shape.method,
-	amount_rupees: rupees,
-	external_reference: z.string().max(100).optional(),
-	notes: z.string().max(2000).optional()
-});
-
 /** Pack: carrier, boxes, weight (kilograms typed, grams sent) and a delivery date that is in the future. */
 export const packOrderSchema = z.object({
 	carrier_name: z.string().trim().min(1, 'form.required').max(200),

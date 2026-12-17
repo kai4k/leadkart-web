@@ -119,7 +119,7 @@ test.describe('Payments: Due', () => {
 		await list.getByRole('link').first().click();
 		await expect(page).toHaveURL(new RegExp(`/payments/due/${U(1)}$`));
 		await expect(page.getByTestId('due-detail')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Record payment' })).toBeVisible();
+		await expect(page.getByRole('button', { name: 'Record receipt' })).toBeVisible();
 	});
 
 	// BFF 5h: the row's outstanding subtracts write-offs, so the breakdown names them beside the credit notes
@@ -176,7 +176,7 @@ test.describe('Payments: Due', () => {
 		]);
 		await open(page, `/payments/due/${U(1)}`, READ);
 		await expect(page.getByTestId('due-detail')).toBeVisible();
-		await expect(page.getByRole('button', { name: 'Record payment' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Record receipt' })).toHaveCount(0);
 		await expect(page.getByRole('button', { name: 'Change due date' })).toHaveCount(0);
 	});
 
@@ -297,13 +297,13 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		await expect(page).toHaveURL(new RegExp(`/payments/due/opening/${OPENING}$`));
 		await page
 			.getByTestId('opening-detail')
-			.getByRole('button', { name: 'Record payment' })
+			.getByRole('button', { name: 'Record receipt' })
 			.click();
-		const dialog = page.getByRole('dialog', { name: 'Record payment' });
+		const dialog = page.getByRole('dialog', { name: 'Record receipt' });
 		await expect(dialog.getByLabel('Method').locator('option', { hasText: 'Cheque' })).toHaveCount(
 			0
 		);
-		await dialog.getByRole('button', { name: 'Record payment' }).click();
+		await dialog.getByRole('button', { name: 'Record receipt' }).click();
 		await expect.poll(paid).toBeTruthy();
 		// the receipt is set against the opening bill, up to what it owes
 		expect(JSON.parse((await paid())!.body)).toMatchObject({
@@ -880,7 +880,7 @@ test.describe('Payments: the cheque hand-off and the allocation lines', () => {
 	}) => {
 		await serveCustomer(owed(1, 71, 60_000), owed(2, 72, 50_000));
 		await open(page, `/payments/due/${U(1)}`);
-		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('button', { name: 'Record receipt' }).click();
 		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
 		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
 		await expect(sheet).toBeVisible();

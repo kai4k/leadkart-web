@@ -40,7 +40,6 @@ vi.mock(
 	async () => (await import('./queries-double.ts')).queriesDouble
 );
 vi.mock('#lib/features/orders/index.ts', async () => ({
-	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
 	CREDIT_STATE_LABEL: {},
 	customerAccountQuery: () => ({ data: undefined }),
 	customerAccountsList: (await import('./queries-double.ts')).queriesDouble.customerAccountsList,

@@ -11,6 +11,8 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import {
@@ -73,7 +75,6 @@
 	import CreditNoteSheet from './CreditNoteSheet.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
-	import PaymentDialog from './PaymentDialog.svelte';
 
 	let { id }: { id: string } = $props();
 	const cancelBlockedId = $props.id();
@@ -312,9 +313,9 @@
 									: ` · Due ${formatMoney(due)}${chargesNote(order.receivable)}`}
 							</span>
 						{/if}
-						{#if canRecord && more.balance && due !== undefined}
+						{#if canRecord && more.balance && order.invoice_id && due !== undefined && due > 0}
 							<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
-								<Icon icon={Plus} size="xs" /> Record payment
+								<Icon icon={Plus} size="xs" /> Record receipt
 							</Button>
 						{/if}
 					</div>
@@ -424,14 +425,26 @@
 			{/if}
 		{/snippet}
 
-		<PaymentDialog
-			orderId={order.id}
-			invoiceId={order.invoice_id}
-			kind={dialog === 'balance' ? 'full' : 'token'}
-			suggested={dialog === 'balance' ? due : undefined}
-			customer={{ lead_id: order.customer_lead_id, name: order.customer_name }}
-			open={dialog === 'token' || dialog === 'balance'}
-			onOpenChange={close}
+		<LazyComponent
+			load={loadRecordReceiptSheet}
+			when={dialog === 'token' || dialog === 'balance'}
+			onerror={() => (dialog = null)}
+			props={{
+				open: dialog === 'token' || dialog === 'balance',
+				onOpenChange: close,
+				customer: { lead_id: order.customer_lead_id, name: order.customer_name },
+				...(dialog === 'token'
+					? { earmarkOrderId: order.id }
+					: {
+							prefill: {
+								amountPaise: due,
+								target: order.invoice_id
+									? { kind: 'invoice' as const, id: order.invoice_id }
+									: undefined,
+								orderId: order.id
+							}
+						})
+			}}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />
 		<CreditNoteSheet

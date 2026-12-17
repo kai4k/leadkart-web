@@ -15,6 +15,8 @@
 	import type { ResolvedPathname } from '$app/types';
 	import { readChequeHandoff, withoutChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Coins, Icon, Plus } from '#lib/icons/index.ts';
@@ -62,11 +64,13 @@
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	// "Record cheque" from the New menu (or n) lands here with ?new=1
+	// on the Customers view the same lands on the receipt sheet ("Record receipt" from the New menu), not the cheque's
 	let recording = $state(false);
 	createNewParam(
 		() => (recording = true),
 		() => canRecordCheque
 	);
+	const receipting = $derived(recording && customers);
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
 	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.state) : null);
@@ -207,6 +211,11 @@
 					}}
 				>
 					{#snippet action()}
+						{#if canRecordCheque}
+							<Button size="sm" variant="secondary" onclick={() => (recording = true)}>
+								<Icon icon={Plus} size="xs" /> Record receipt
+							</Button>
+						{/if}
 						<!-- customers and their open bills from a file (crm.customers.import and orders.customers.import, the page's own rule) -->
 						<ImportAction
 							route={NAV_ROUTES.paymentsImportCustomers}
@@ -300,8 +309,14 @@
 </div>
 
 {#if canRecordCheque}
+	<LazyComponent
+		load={loadRecordReceiptSheet}
+		when={receipting}
+		onerror={() => (recording = false)}
+		props={{ open: receipting, onOpenChange: (o: boolean) => (recording = o) }}
+	/>
 	<RecordChequeSheet
-		open={recording || handoff !== null}
+		open={(recording && !customers) || handoff !== null}
 		onOpenChange={recordingChanged}
 		prefill={handoff}
 	/>

@@ -508,7 +508,7 @@ export const orderStones = (state: OrderState): Stone<OrderState>[] =>
 export type OrderActionKey = 'token' | 'confirm' | 'pack' | 'invoice' | 'complete';
 
 const NEXT: Partial<Record<OrderState, { key: OrderActionKey; label: string }>> = {
-	quotation_approved: { key: 'token', label: 'Record token payment' },
+	quotation_approved: { key: 'token', label: 'Record token' },
 	token_paid: { key: 'confirm', label: 'Confirm order' },
 	confirmed: { key: 'pack', label: 'Pack order' },
 	packed: { key: 'invoice', label: 'Generate invoice' },
@@ -526,7 +526,7 @@ export interface OrderActions {
 	cancel: boolean;
 	/** Cancel is shown but cannot be pressed: Go refuses it while the dispatch is in flight (`order_dispatch_in_progress`) */
 	cancelBlocked: boolean;
-	/** the balance can be received (after delivery) */
+	/** money can be received against its invoice (customers pay before delivery): once it is invoiced */
 	balance: boolean;
 	creditNote: boolean;
 }
@@ -539,12 +539,12 @@ const INVOICED_ON: ReadonlyArray<OrderState> = [
 	'complete'
 ];
 
-/** The secondary actions: cancel until the order is finished, the balance once delivered, credit notes once invoiced. */
+/** The secondary actions: cancel until the order is finished, receipts and credit notes once invoiced. */
 export function orderActions(state: OrderState): OrderActions {
 	return {
 		cancel: state !== 'complete' && state !== 'cancelled',
 		cancelBlocked: state === 'dispatching',
-		balance: state === 'delivered',
+		balance: INVOICED_ON.includes(state),
 		creditNote: INVOICED_ON.includes(state)
 	};
 }

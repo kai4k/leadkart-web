@@ -202,7 +202,7 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 		);
 	});
 
-	it('is not said when Go sends no receivable (a caller who cannot read invoices), and Record payment waits for it', () => {
+	it('is not said when Go sends no receivable (a caller who cannot read invoices), and Record receipt waits for it', () => {
 		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
 		q.order = ready({ ...order('delivered'), receivable: undefined });
 		render();
@@ -210,7 +210,7 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 		expect(text()).not.toContain('Paid');
 		expect(text()).not.toContain('Due');
 		expect(
-			[...target.querySelectorAll('button')].some((b) => /Record payment/.test(b.textContent ?? ''))
+			[...target.querySelectorAll('button')].some((b) => /Record receipt/.test(b.textContent ?? ''))
 		).toBe(false);
 	});
 });

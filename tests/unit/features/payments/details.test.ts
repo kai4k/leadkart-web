@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { until } from '../../helpers/wait.ts';
 
 const held = vi.hoisted(() => ({ set: new Set<string>(), account: undefined as unknown }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -24,7 +25,6 @@ vi.mock(
 	async () => (await import('./queries-double.ts')).queriesDouble
 );
 vi.mock('#lib/features/orders/index.ts', async () => ({
-	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
 	CREDIT_STATE_LABEL: (await import('#lib/features/orders/credit-copy.ts')).CREDIT_STATE_LABEL,
 	customerAccountQuery: () => ({
 		get data() {
@@ -37,6 +37,9 @@ vi.mock('#lib/features/orders/index.ts', async () => ({
 		isPending: false,
 		error: null
 	})
+}));
+vi.mock('#lib/features/credit/index.ts', () => ({
+	loadRecordReceiptSheet: () => import('../../stubs/PropsJson.svelte')
 }));
 const handoff = vi.hoisted(() => ({ openChequeHandoff: vi.fn() }));
 vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
@@ -104,7 +107,7 @@ const click = (label: string) => {
 	flushSync();
 };
 const probe = () =>
-	JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
+	JSON.parse(document.querySelector('[data-probe-json]')?.getAttribute('data-probe-json') ?? '{}');
 
 // ── An opening receivable ───────────────────────────────────────────
 
@@ -144,11 +147,18 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		expect(document.querySelector('[data-testid="opening-detail"]')).not.toBeNull();
 	});
 
-	it('"Record payment" opens the payment dialog for this opening, never for an order, with what is owed', () => {
+	it('"Record receipt" opens the receipt sheet for this opening bill, never for an order, with what is owed', async () => {
 		render(OpeningDetail);
-		click('Record payment');
-		expect(probe()).toMatchObject({ opening: ID, suggested: 70_000, open: true });
-		expect(probe().orderId).toBeUndefined();
+		click('Record receipt');
+		await until(() =>
+			expect(probe()).toMatchObject({
+				open: true,
+				customer: { lead_id: LEAD },
+				prefill: { amountPaise: 70_000, target: { kind: 'opening', id: ID } }
+			})
+		);
+		expect(probe().prefill.orderId).toBeUndefined();
+		expect(probe().earmarkOrderId).toBeUndefined();
 	});
 
 	it('says the credit applied to it and what it applied to other bills, never a list of payments', () => {
@@ -162,12 +172,12 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 	it('a credit (an advance in the old books) or a paid one offers no payment; a reader sees no step', () => {
 		state.opening = owed({ open_paise: -5_000, outstanding_paise: -5_000, status: 'paid' });
 		render(OpeningDetail);
-		expect(button('Record payment')).toBeUndefined();
+		expect(button('Record receipt')).toBeUndefined();
 		cleanupOpening();
 		held.set = new Set();
 		state.opening = owed();
 		render(OpeningDetail);
-		expect(button('Record payment')).toBeUndefined();
+		expect(button('Record receipt')).toBeUndefined();
 	});
 
 	// lane OA (BFF 5ab): a bill landed without its number takes one, once, from whoever imports Open bills
@@ -219,7 +229,7 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		render(OpeningDetail);
 		expect(text()).toContain('On-account receipt');
 		expect(text()).toContain('On account');
-		expect(button('Record payment')).toBeUndefined();
+		expect(button('Record receipt')).toBeUndefined();
 		expect(text()).not.toContain('days late');
 	});
 
@@ -317,16 +327,16 @@ describe('an invoice that is owed', () => {
 		});
 	});
 
-	it('"Record payment" opens the payment dialog for this order with the amount owed suggested', () => {
+	it('"Record receipt" opens the receipt sheet for this invoice, with the amount owed and its order', async () => {
 		render(DueDetail);
-		expect(probe()).toMatchObject({ open: false });
-		click('Record payment');
-		expect(probe()).toMatchObject({
-			orderId: ORDER,
-			kind: 'full',
-			suggested: 100_000,
-			open: true
-		});
+		expect(probe()).toEqual({});
+		click('Record receipt');
+		await until(() =>
+			expect(probe()).toMatchObject({
+				open: true,
+				prefill: { amountPaise: 100_000, orderId: ORDER, target: { kind: 'invoice' } }
+			})
+		);
 	});
 
 	it('opens the due-date and reminder dialogs from the buttons beside the facts', () => {
@@ -363,7 +373,7 @@ describe('an invoice that is owed', () => {
 	it('a caller who may only read sees the facts and no step', () => {
 		held.set = new Set();
 		render(DueDetail);
-		for (const label of ['Record payment', 'Pay by cheque', 'Change due date', 'Log a reminder'])
+		for (const label of ['Record receipt', 'Pay by cheque', 'Change due date', 'Log a reminder'])
 			expect(button(label)).toBeUndefined();
 		expect(text()).toContain('Sharma Medicos');
 	});
@@ -371,7 +381,7 @@ describe('an invoice that is owed', () => {
 	it('an invoice that is paid offers no step to anyone', () => {
 		state.receivable = owed({ outstanding_paise: 0, status: 'paid' });
 		render(DueDetail);
-		for (const label of ['Record payment', 'Pay by cheque', 'Change due date', 'Log a reminder'])
+		for (const label of ['Record receipt', 'Pay by cheque', 'Change due date', 'Log a reminder'])
 			expect(button(label)).toBeUndefined();
 		expect(text()).toContain('Paid');
 	});

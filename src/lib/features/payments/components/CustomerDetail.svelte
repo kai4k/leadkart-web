@@ -6,6 +6,9 @@
 	 * a business record.
 	 */
 	import { resolve } from '$app/paths';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { Button } from '#lib/components/ui/index.ts';
+	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -15,6 +18,8 @@
 
 	let { id }: { id: string } = $props();
 
+	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
+	let receipting = $state(false);
 	const query = customerAccountQuery(() => id);
 	// a customer's invoices and cheques, in the lists the app already has, filtered to them (a lead is a business record)
 	const dueFor = $derived(
@@ -31,7 +36,7 @@
 	notFound="This customer isn't in your view any more. Refresh the list."
 >
 	{#snippet children(a)}
-		<DetailPane testId="customer-detail">
+		<DetailPane testId="customer-detail" footer={canRecord ? customerFooter : undefined}>
 			{#snippet title()}{a.customer_name || 'Customer'}{/snippet}
 			{#snippet meta()}<p>Customer · {a.effective_terms_days}-day terms</p>{/snippet}
 
@@ -54,5 +59,20 @@
 				]}
 			/>
 		</DetailPane>
+
+		{#snippet customerFooter()}
+			<Button onclick={() => (receipting = true)}>Record receipt</Button>
+		{/snippet}
+
+		<LazyComponent
+			load={loadRecordReceiptSheet}
+			when={receipting}
+			onerror={() => (receipting = false)}
+			props={{
+				open: receipting,
+				onOpenChange: (o: boolean) => (receipting = o),
+				customer: { lead_id: id, name: a.customer_name || 'Customer' }
+			}}
+		/>
 	{/snippet}
 </QueryState>

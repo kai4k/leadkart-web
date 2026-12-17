@@ -28,7 +28,9 @@ export {
 	loadApplyCreditSheet,
 	loadCreditApplications,
 	loadCreditToApply,
+	loadRecordReceiptSheet,
 	type ApplyCreditSheetProps,
 	type CreditApplicationsProps,
-	type CreditToApplyProps
+	type CreditToApplyProps,
+	type RecordReceiptSheetProps
 } from './lazy';

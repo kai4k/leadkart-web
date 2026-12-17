@@ -4,7 +4,7 @@
  * these are fetched only when a record that has credit is opened.
  */
 import type { CreditSide } from './sides';
-import type { ApplicationFilter, CreditSource } from './schemas';
+import type { ApplicationFilter, CreatedNumber, CreditSource } from './schemas';
 
 export const loadApplyCreditSheet = () => import('./components/ApplyCreditSheet.svelte');
 export const loadCreditToApply = () => import('./components/CreditToApply.svelte');
@@ -37,4 +37,26 @@ export interface CreditToApplyProps {
 	overdue: boolean;
 	/** the caller may record payments (apply is a write of that permission) */
 	canApply: boolean;
+}
+
+export const loadRecordReceiptSheet = () => import('./components/RecordReceiptSheet.svelte');
+
+/** What `RecordReceiptSheet` takes (the sales-rules plan builds on these names). */
+export interface RecordReceiptSheetProps {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** the customer the money is from; without one the sheet asks */
+	customer?: { lead_id: string; name: string };
+	/** the order that takes this as its token: no bills, the receipt carries the order */
+	earmarkOrderId?: string;
+	prefill?: {
+		amountPaise?: number;
+		/** the bill the sheet was opened from: filled from the amount until a line is edited */
+		target?: { kind: 'invoice' | 'opening'; id: string };
+		/** the order a cheque is for */
+		orderId?: string;
+	};
+	/** where a cheque hand-off opens the register: the address the person is on, when that is Payments */
+	chequeAt?: string;
+	onRecorded?: (made: CreatedNumber) => void;
 }

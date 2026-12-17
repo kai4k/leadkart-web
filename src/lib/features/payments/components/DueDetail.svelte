@@ -14,7 +14,8 @@
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { Icon, MessageCircle, Plus } from '#lib/icons/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { PaymentDialog } from '#lib/features/orders/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import type { ReceivableDetail } from '../schemas';
@@ -161,18 +162,24 @@
 
 		{#snippet dueFooter()}
 			<Button variant="ghost" onclick={() => payByCheque(r)}>Pay by cheque</Button>
-			<Button onclick={() => (dialog = 'payment')}>Record payment</Button>
+			<Button onclick={() => (dialog = 'payment')}>Record receipt</Button>
 		{/snippet}
 
-		<PaymentDialog
-			orderId={r.order_id}
-			invoiceId={r.invoice_id}
-			kind="full"
-			suggested={r.outstanding_paise > 0 ? r.outstanding_paise : undefined}
-			customer={{ lead_id: r.customer_lead_id, name: r.customer_name }}
-			chequeAt={`${page.url.pathname}${page.url.search}`}
-			open={dialog === 'payment'}
-			onOpenChange={close}
+		<LazyComponent
+			load={loadRecordReceiptSheet}
+			when={dialog === 'payment'}
+			onerror={() => (dialog = null)}
+			props={{
+				open: dialog === 'payment',
+				onOpenChange: close,
+				customer: { lead_id: r.customer_lead_id, name: r.customer_name },
+				prefill: {
+					amountPaise: r.outstanding_paise > 0 ? r.outstanding_paise : undefined,
+					target: { kind: 'invoice' as const, id: r.invoice_id },
+					orderId: r.order_id
+				},
+				chequeAt: `${page.url.pathname}${page.url.search}`
+			}}
 		/>
 		<DueDateDialog
 			invoiceId={r.invoice_id}

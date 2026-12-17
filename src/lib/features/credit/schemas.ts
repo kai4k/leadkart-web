@@ -118,3 +118,45 @@ export const applyCreditFormSchema = (left: () => number) =>
 					message: 'purchase.errors.tooManyBills'
 				});
 		});
+
+// ── Recording a receipt ──────────────────────────────────────────────
+
+/** The methods the receipt sheet offers: the hand methods, and a cheque, which hands over to the register. */
+const RECEIPT_SHEET_METHODS = [...RECEIPT_METHODS, 'cheque'] as const;
+
+/**
+ * What the receipt sheet asks (rupees typed): the customer, the money and how it came, and the bills it is set against
+ * (a line per open bill; none for a token). The lines never add up to more than the amount.
+ */
+export const receiptFormSchema = z
+	.object({
+		customer_lead_id: z.string().min(1, 'form.required'),
+		amount_rupees: z.number().positive('form.required').max(100_000_000),
+		method: z.enum(RECEIPT_SHEET_METHODS),
+		reference: z.string().trim().max(100),
+		received_on: z.string().min(1, 'form.required'),
+		notes: z.string().max(2000),
+		applications: z.array(
+			z.object({
+				kind: z.enum(['invoice', 'opening']),
+				id: z.string().min(1),
+				amount_rupees: z.number().min(0).max(100_000_000)
+			})
+		)
+	})
+	.superRefine((v, ctx) => {
+		const taking = v.applications.filter((a) => a.amount_rupees > 0);
+		const put = taking.reduce((sum, a) => sum + rupeesToPaise(a.amount_rupees), 0);
+		if (put > rupeesToPaise(v.amount_rupees))
+			ctx.addIssue({
+				code: 'custom',
+				path: ['applications'],
+				message: 'purchase.errors.beyondAmount'
+			});
+		else if (taking.length > MAX_APPLICATIONS)
+			ctx.addIssue({
+				code: 'custom',
+				path: ['applications'],
+				message: 'purchase.errors.tooManyBills'
+			});
+	});

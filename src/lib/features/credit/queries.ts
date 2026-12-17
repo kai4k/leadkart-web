@@ -5,7 +5,7 @@
  * answer is the source in one of three shapes, which the side's own detail caches read again.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import { ConflictError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
@@ -30,6 +30,11 @@ export const recordReceiptMutation = () =>
 	createResourceMutation({
 		fn: ({ req, commandId }: ReceiptSubmit) => api.recordReceipt(req, commandId),
 		invalidate: () => [queryRoots.orders, queryRoots.payments, queryRoots.home],
+		// the order stopped waiting for its token (paid, cancelled) while the sheet was open: the screen reads it again
+		invalidateOnError: (_v, error) =>
+			error instanceof ApiError && error.code === 'order_not_awaiting_token'
+				? [queryRoots.orders]
+				: [],
 		successToast: (_v, made) => `Receipt ${made.number} recorded`,
 		inlineErrors: true
 	});

@@ -14,7 +14,8 @@
 	import { openingLine } from '#lib/components/feedback/opening-words.ts';
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { PaymentDialog } from '#lib/features/orders/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import { fillOpeningBillNumberMutation, openingReceivableQuery } from '../queries';
 	import { dueDistance, openingFacts, openingStatusView } from '../view-models';
@@ -77,16 +78,22 @@
 		</DetailPane>
 
 		{#snippet openingFooter()}
-			<Button onclick={() => (paying = true)}>Record payment</Button>
+			<Button onclick={() => (paying = true)}>Record receipt</Button>
 		{/snippet}
 
-		<PaymentDialog
-			opening={r.id}
-			customer={{ lead_id: r.customer_lead_id, name: r.customer_name }}
-			kind="full"
-			suggested={r.outstanding_paise}
-			open={paying}
-			onOpenChange={(o) => (paying = o)}
+		<LazyComponent
+			load={loadRecordReceiptSheet}
+			when={paying}
+			onerror={() => (paying = false)}
+			props={{
+				open: paying,
+				onOpenChange: (o: boolean) => (paying = o),
+				customer: { lead_id: r.customer_lead_id, name: r.customer_name },
+				prefill: {
+					amountPaise: r.outstanding_paise,
+					target: { kind: 'opening' as const, id: r.id }
+				}
+			}}
 		/>
 	{/snippet}
 </QueryState>

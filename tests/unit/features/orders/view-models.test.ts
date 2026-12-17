@@ -306,6 +306,7 @@ describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () 
 		expect(orderActions('packed').creditNote).toBe(false);
 		expect(orderActions('invoiced').creditNote).toBe(true);
 		expect(orderActions('delivered').balance).toBe(true);
+		expect(orderActions('invoiced').balance).toBe(true);
 		expect(orderActions('confirmed').balance).toBe(false);
 	});
 });

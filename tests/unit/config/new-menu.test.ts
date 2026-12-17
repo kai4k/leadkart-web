@@ -17,6 +17,7 @@ const APP_FILE: Readonly<Record<string, string>> = {
 	'/leads/all?new=1': 'src/lib/features/leads/components/LeadsApp.svelte',
 	'/orders/quotations?new=1': 'src/lib/features/orders/components/OrdersApp.svelte',
 	'/payments/post-dated?new=1': 'src/lib/features/payments/components/PaymentsApp.svelte',
+	'/payments/customers?new=1': 'src/lib/features/payments/components/PaymentsApp.svelte',
 	'/inventory/medicines?new=1': 'src/lib/features/inventory/components/StockApp.svelte'
 };
 

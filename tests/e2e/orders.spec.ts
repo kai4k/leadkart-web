@@ -15,6 +15,7 @@ import {
 	fakeOrderLine,
 	fakePage,
 	fakePayment,
+	fakeReceivable,
 	fakeProduct,
 	fakeQuotation,
 	type Overrides
@@ -568,6 +569,16 @@ const owing = (outstanding: number) =>
 		written_off_paise: 0,
 		outstanding_paise: outstanding
 	});
+/** The customer's open invoice the receipt sheet lists: order 1's, owing `outstanding`. */
+const openInvoice = (outstanding: number) =>
+	fakeReceivable({
+		document_id: U(70),
+		document_kind: 'invoice',
+		invoice_number: 'INV-2041',
+		issued_at: '2026-11-01T10:00:00+05:30',
+		due_on: '2026-12-01',
+		outstanding_paise: outstanding
+	});
 /** A credit note against order 1's invoice, for `amount`. */
 const creditNote = (amount: number) =>
 	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });
@@ -591,7 +602,7 @@ test.describe('Orders: the money writes', () => {
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByRole('button', { name: 'Record token' }).click();
 		await page.getByLabel('Amount').fill('500');
 		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
 		// the order takes the receipt as its token a moment later: the next read of it is token_paid
@@ -603,7 +614,7 @@ test.describe('Orders: the money writes', () => {
 				body: order(1, 'token_paid')
 			}
 		]);
-		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('button', { name: 'Record receipt' }).click();
 		await expect(page.getByText('Receipt RCT-0001 recorded')).toBeVisible();
 		const sent = await sentTo('/orders/receipts');
 		expect(sent).toMatchObject({
@@ -626,9 +637,9 @@ test.describe('Orders: the money writes', () => {
 			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() }
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByRole('button', { name: 'Record token' }).click();
 		await page.getByLabel('Amount').fill('500');
-		await page.getByRole('heading', { name: 'Record token payment' }).click(); // leave the field: its amount is read
+		await page.getByRole('heading', { name: 'Record token' }).click(); // leave the field: its amount is read
 		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
 		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
 		await expect(sheet).toBeVisible();
@@ -796,13 +807,19 @@ test.describe('Orders: the money writes', () => {
 				path: '/api/v1/orders/receipts',
 				status: 201,
 				body: fake(CreatedNumberResponse, { id: U(82), number: 'RCT-0002' })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				status: 200,
+				body: listOf(openInvoice(70_000))
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await expect(page.getByTestId('order-paid')).toContainText('Due ₹700');
-		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('button', { name: 'Record receipt' }).click();
 		await expect(page.getByLabel('Amount')).toHaveValue(/^700/);
-		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await page.getByRole('button', { name: 'Record receipt' }).last().click();
 		await expect(page.getByText('Receipt RCT-0002 recorded')).toBeVisible();
 		// the whole receipt is set against the order's invoice: it owes exactly what was typed
 		expect(await sentTo('/orders/receipts')).toMatchObject({
@@ -813,7 +830,7 @@ test.describe('Orders: the money writes', () => {
 	});
 
 	test('a receipt on the balance is a success and closes the dialog (RW2-I1)', async ({ page }) => {
-		await serveOrder(order(1, 'delivered', { receivable: owing(90_000) }), {
+		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(90_000) }), {
 			payments: [payment('full', 50_000)]
 		});
 		await registerMocks([
@@ -822,11 +839,17 @@ test.describe('Orders: the money writes', () => {
 				path: '/api/v1/orders/receipts',
 				status: 201,
 				body: fake(CreatedNumberResponse, { id: U(82), number: 'RCT-0003' })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				status: 200,
+				body: listOf(openInvoice(90_000))
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record payment' }).click();
-		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await page.getByRole('button', { name: 'Record receipt' }).click();
+		await page.getByRole('button', { name: 'Record receipt' }).last().click();
 		await expect(page.getByText('Receipt RCT-0003 recorded')).toBeVisible();
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});

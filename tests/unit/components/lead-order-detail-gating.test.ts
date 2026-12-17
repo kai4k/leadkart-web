@@ -249,7 +249,7 @@ describe('the order', () => {
 	it('offers one next step per state, for the right permission', () => {
 		held.set = new Set([P.ordersOrdersManage, P.ordersPaymentsRecord]);
 		for (const [st, label] of [
-			['quotation_approved', /Record token payment/],
+			['quotation_approved', /Record token/],
 			['token_paid', /Confirm order/],
 			['confirmed', /Pack order/],
 			['packed', /Generate invoice/],
@@ -265,7 +265,7 @@ describe('the order', () => {
 	it('the token needs payments.record; the rest needs orders.manage', () => {
 		held.set = new Set([P.ordersOrdersManage]);
 		render('quotation_approved');
-		expect(has(/Record token payment/)).toBe(false);
+		expect(has(/Record token/)).toBe(false);
 		unmount(component!);
 		held.set = new Set([P.ordersPaymentsRecord]);
 		render('confirmed');

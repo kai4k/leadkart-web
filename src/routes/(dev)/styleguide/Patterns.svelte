@@ -42,7 +42,12 @@
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
 	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
 	import { useQueryClient } from '@tanstack/svelte-query';
-	import { ApplicationRows, ApplyCreditSheet, CreditToApply } from '#lib/features/credit/app.ts';
+	import {
+		ApplicationRows,
+		ApplyCreditSheet,
+		CreditToApply,
+		RecordReceiptSheet
+	} from '#lib/features/credit/app.ts';
 	import { creditKey } from '#lib/features/credit/index.ts';
 	import type { ApplicationRow } from '#lib/features/credit/view-models.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
@@ -290,6 +295,7 @@
 
 	let handoverOpen = $state(false);
 	let applyOpen = $state(false);
+	let receiptOpen = $state(false);
 	// the tray reads a party's credits: the catalogue seeds the answer its query would get
 	useQueryClient().setQueryData(creditKey('supplier', 'credits', 'sample-supplier'), {
 		credit_to_apply_paise: 8_000_000,
@@ -995,6 +1001,17 @@
 		onOpenChange={(o) => (applyOpen = o)}
 		party={{ id: 'sup-1', name: 'Alpha Labs' }}
 		source={{ kind: 'payment', id: 'p1', number: 'PAY-0007', availablePaise: 5_000_000 }}
+	/>
+
+	{@render row(
+		'RecordReceiptSheet',
+		"The one way to record a customer's money: a token for an order, or a receipt set against open invoices and opening bills (oldest first, or by hand), what is left kept on account; a cheque hands over to the register. Opening it reads the customer's bills, so here it asks the catalogue's own server."
+	)}
+	<Button variant="secondary" onclick={() => (receiptOpen = true)}>Open the sheet</Button>
+	<RecordReceiptSheet
+		bind:open={receiptOpen}
+		onOpenChange={(o) => (receiptOpen = o)}
+		customer={{ lead_id: 'cust-1', name: 'Sharma Medicals' }}
 	/>
 
 	{@render row(

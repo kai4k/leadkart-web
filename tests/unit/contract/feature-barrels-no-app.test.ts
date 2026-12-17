@@ -20,7 +20,6 @@ import { createModuleGraph, importsOf, type ModuleGraph } from '../../support/mo
  */
 const KEPT: Readonly<Record<string, string>> = {
 	// the Payments app records a payment with the order's own dialog; the credit tray's readers take the queries
-	'orders:PaymentDialog': 'shared with Payments (the same dialog the order detail uses)',
 	// the Team app picks permissions with the roles editor's picker; other readers take the catalogue and queries
 	'roles:PermissionPicker': 'shared with Team (member permissions)',
 	// the shell mounts these on every page, so whoever else reads their barrel loads nothing the shell did not
