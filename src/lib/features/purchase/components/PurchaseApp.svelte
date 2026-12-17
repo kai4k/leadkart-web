@@ -122,8 +122,12 @@
 	});
 
 	// a New menu entry (New purchase order, New supplier, Enter bill, Book goods in) lands here with ?new=1
-	const fromMenu = createNewParam();
-	let creating = $state(fromMenu.asked);
+	let creating = $state(false);
+	// the section create button's own rule (mayCreate)
+	createNewParam(
+		() => (creating = true),
+		() => mayCreate
+	);
 
 	function setCreating(open: boolean) {
 		creating = open;

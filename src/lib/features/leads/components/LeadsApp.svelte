@@ -159,9 +159,12 @@
 	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
 
 	let filtersOpen = $state(false);
-	// "New lead" from the New menu lands here with ?new=1
-	const fromMenu = createNewParam();
-	let adding = $state(fromMenu.asked && session.canAny(...ACTION.leadManage));
+	// "New lead" from the New menu (or n) lands here with ?new=1
+	let adding = $state(false);
+	createNewParam(
+		() => (adding = true),
+		() => session.canAny(...ACTION.leadManage)
+	);
 
 	// the path of this view, and of a lead in it; the filters travel with both, the open lead's tab does not
 	const listPath = $derived(resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view }));

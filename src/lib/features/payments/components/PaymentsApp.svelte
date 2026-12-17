@@ -61,9 +61,12 @@
 	const customers = $derived(view === 'customers');
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
-	// "Record cheque" from the New menu lands here with ?new=1
-	const fromMenu = createNewParam();
-	let recording = $state(fromMenu.asked && session.canAny(P.ordersPaymentsRecord));
+	// "Record cheque" from the New menu (or n) lands here with ?new=1
+	let recording = $state(false);
+	createNewParam(
+		() => (recording = true),
+		() => session.canAny(P.ordersPaymentsRecord)
+	);
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
 	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.state) : null);

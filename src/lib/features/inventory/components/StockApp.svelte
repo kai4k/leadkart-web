@@ -51,9 +51,12 @@
 	);
 
 	let filtersOpen = $state(false);
-	// "Add medicine" from the New menu lands here with ?new=1
-	const fromMenu = createNewParam();
-	let adding = $state(fromMenu.asked && session.canAny(...ACTION.catalogManage));
+	// "Add medicine" from the New menu (or n) lands here with ?new=1
+	let adding = $state(false);
+	createNewParam(
+		() => (adding = true),
+		() => session.canAny(...ACTION.catalogManage)
+	);
 	const canAdd = $derived(session.canAny(...ACTION.catalogManage));
 
 	// the category names are read once the filter bar is opened

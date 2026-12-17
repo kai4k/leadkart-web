@@ -84,9 +84,12 @@
 	);
 
 	let filtersOpen = $state(false);
-	// "New quotation" from the New menu lands here with ?new=1
-	const fromMenu = createNewParam();
-	let quoting = $state(fromMenu.asked && session.canAny(...ACTION.quotationManage));
+	// "New quotation" from the New menu (or n) lands here with ?new=1
+	let quoting = $state(false);
+	createNewParam(
+		() => (quoting = true),
+		() => session.canAny(...ACTION.quotationManage)
+	);
 
 	const pathOf = (k: Kind, recordId?: string) =>
 		resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: k, id: recordId });

@@ -14,30 +14,61 @@ vi.mock('$app/state', () => ({
 
 import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 
+function mount(href: string, may = true) {
+	goto.mockClear();
+	state.page = createReactiveUrlPage(new URL(href));
+	const open = vi.fn();
+	const root = inRoot(() => createNewParam(open, () => may));
+	flushSync();
+	return { open, root };
+}
+
 describe('createNewParam', () => {
-	it('?new=1 opens the create sheet once and leaves the URL', () => {
-		goto.mockClear();
-		state.page = createReactiveUrlPage(new URL('http://x/leads/all?stage=new&new=1'));
-		const root = inRoot(() => createNewParam());
-		flushSync();
-		expect(root.value.asked).toBe(true);
+	it('?new=1 on arrival opens the create once and leaves the URL', () => {
+		const { open, root } = mount('http://x/leads/all?stage=new&new=1');
+		expect(open).toHaveBeenCalledTimes(1);
 		expect(goto).toHaveBeenCalledTimes(1);
 		expect(goto.mock.calls[0]![0]).toBe('/leads/all?stage=new');
 		expect(goto.mock.calls[0]![1]).toMatchObject({ replace: true, reset: false });
 		// gone from the address: the page reads no ask again
 		state.page.url = new URL('http://x/leads/all?stage=new');
 		flushSync();
+		expect(open).toHaveBeenCalledTimes(1);
 		expect(goto).toHaveBeenCalledTimes(1);
 		root.dispose();
 	});
 
-	it('a page opened without ?new=1 does not open the sheet', () => {
-		goto.mockClear();
-		state.page = createReactiveUrlPage(new URL('http://x/leads/all'));
-		const root = inRoot(() => createNewParam());
-		flushSync();
-		expect(root.value.asked).toBe(false);
+	it('a page opened without ?new=1 opens nothing', () => {
+		const { open, root } = mount('http://x/leads/all');
+		expect(open).not.toHaveBeenCalled();
 		expect(goto).not.toHaveBeenCalled();
+		root.dispose();
+	});
+
+	it('?new=1 reached inside the mounted app (n, or New for this app) opens the create', () => {
+		const { open, root } = mount('http://x/leads/hot');
+		expect(open).not.toHaveBeenCalled();
+		// SvelteKit keeps the page component on a same-route navigation: only the URL changes
+		state.page.url = new URL('http://x/leads/all?new=1');
+		flushSync();
+		expect(open).toHaveBeenCalledTimes(1);
+		expect(goto).toHaveBeenCalledTimes(1);
+		expect(goto.mock.calls[0]![0]).toBe('/leads/all');
+		expect(goto.mock.calls[0]![1]).toMatchObject({ replace: true });
+		state.page.url = new URL('http://x/leads/all');
+		flushSync();
+		// a second ask in the same mount opens again
+		state.page.url = new URL('http://x/leads/all?new=1');
+		flushSync();
+		expect(open).toHaveBeenCalledTimes(2);
+		root.dispose();
+	});
+
+	it('a person the create is not for gets no sheet, and the ask still leaves the URL', () => {
+		const { open, root } = mount('http://x/purchase/bills?new=1', false);
+		expect(open).not.toHaveBeenCalled();
+		expect(goto).toHaveBeenCalledTimes(1);
+		expect(goto.mock.calls[0]![0]).toBe('/purchase/bills');
 		root.dispose();
 	});
 });
