@@ -12,7 +12,15 @@ import { join } from 'node:path';
 import process from 'node:process';
 import { pathToFileURL } from 'node:url';
 import { afterEach, describe, expect, it } from 'vitest';
-import { createAppServer, isEntry } from '../../../server.ts';
+import { spawn } from 'node:child_process';
+import {
+	compressed,
+	createAppServer,
+	HEALTH_PATH,
+	healthcheck,
+	isEntry,
+	runEntry
+} from '../../../server.ts';
 
 const ok = (_req: IncomingMessage, res: ServerResponse) => res.end('ok');
 
@@ -111,4 +119,145 @@ describe('a graceful stop', () => {
 			server.closeAllConnections();
 		}
 	}, 5_000);
+});
+
+/** One answer from `serve` on a free port: the status, the body and the headers. */
+async function request(
+	serve: (req: IncomingMessage, res: ServerResponse) => void,
+	method: string,
+	path: string
+): Promise<{ status: number; body: string; headers: http.IncomingHttpHeaders }> {
+	const server = http.createServer(serve);
+	server.listen(0, '127.0.0.1');
+	await once(server, 'listening');
+	const { port } = server.address() as AddressInfo;
+	try {
+		const res = await new Promise<IncomingMessage>((resolve) =>
+			http.request({ port, host: '127.0.0.1', path, method }, resolve).end()
+		);
+		const chunks: Buffer[] = [];
+		for await (const chunk of res) chunks.push(chunk as Buffer);
+		return {
+			status: res.statusCode ?? 0,
+			body: Buffer.concat(chunks).toString(),
+			headers: res.headers
+		};
+	} finally {
+		server.closeAllConnections();
+		await new Promise((done) => server.close(done));
+	}
+}
+
+const passThrough = (_req: IncomingMessage, _res: ServerResponse, next: (e?: unknown) => void) =>
+	next();
+
+describe('the liveness answer (/healthz)', () => {
+	it('answers /healthz before the app handler', async () => {
+		let handled = 0;
+		const serve = compressed(() => {
+			handled += 1;
+		}, passThrough);
+
+		const get = await request(serve, 'GET', HEALTH_PATH);
+		expect(get.status).toBe(200);
+		expect(get.body).toBe('ok');
+		expect(get.headers['cache-control']).toBe('no-store');
+		const head = await request(serve, 'HEAD', HEALTH_PATH);
+		expect(head.status).toBe(200);
+		expect(head.body).toBe('');
+		expect(handled).toBe(0);
+	});
+
+	it('passes every other path to the handler', async () => {
+		const seen: string[] = [];
+		const serve = compressed((req, res) => {
+			seen.push(`${req.method} ${req.url}`);
+			res.end('app');
+		}, passThrough);
+
+		expect((await request(serve, 'GET', '/healthz/x')).body).toBe('app');
+		expect((await request(serve, 'GET', '/healthz?probe=1')).body).toBe('app');
+		expect((await request(serve, 'POST', HEALTH_PATH)).body).toBe('app');
+		expect((await request(serve, 'GET', '/home')).body).toBe('app');
+		expect(seen).toEqual(['GET /healthz/x', 'GET /healthz?probe=1', 'POST /healthz', 'GET /home']);
+	});
+});
+
+describe('the self health check (node server.ts --healthcheck)', () => {
+	it('healthcheck returns 0 when /healthz answers 200 on PORT', async () => {
+		const server = http.createServer(compressed(passThrough, passThrough));
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		const { port } = server.address() as AddressInfo;
+		try {
+			await expect(healthcheck({ PORT: String(port) })).resolves.toBe(0);
+		} finally {
+			server.closeAllConnections();
+			await new Promise((done) => server.close(done));
+		}
+	});
+
+	it('healthcheck returns 1 when the server is down', async () => {
+		// a port that was free a moment ago: nothing listens on it
+		const probe = http.createServer();
+		probe.listen(0, '127.0.0.1');
+		await once(probe, 'listening');
+		const { port } = probe.address() as AddressInfo;
+		await new Promise((done) => probe.close(done));
+
+		await expect(healthcheck({ PORT: String(port) })).resolves.toBe(1);
+	});
+
+	it('healthcheck returns 1 on any answer but 200', async () => {
+		const server = http.createServer((_req, res) => {
+			res.statusCode = 503;
+			res.end();
+		});
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		const { port } = server.address() as AddressInfo;
+		try {
+			await expect(healthcheck({ PORT: String(port) })).resolves.toBe(1);
+		} finally {
+			server.closeAllConnections();
+			await new Promise((done) => server.close(done));
+		}
+	});
+
+	it('--healthcheck never imports the handler', async () => {
+		let started = 0;
+		const start = () => {
+			started += 1;
+			return Promise.resolve();
+		};
+		const probe = http.createServer();
+		probe.listen(0, '127.0.0.1');
+		await once(probe, 'listening');
+		const { port } = probe.address() as AddressInfo;
+		await new Promise((done) => probe.close(done));
+
+		await expect(runEntry(['--healthcheck'], { PORT: String(port) }, start)).resolves.toBe(1);
+		expect(started).toBe(0);
+		await expect(runEntry([], {}, start)).resolves.toBeUndefined();
+		expect(started).toBe(1);
+	});
+
+	it('the entry exits with the probe answer, without loading build/', async () => {
+		const server = http.createServer(compressed(passThrough, passThrough));
+		server.listen(0, '127.0.0.1');
+		await once(server, 'listening');
+		const { port } = server.address() as AddressInfo;
+		try {
+			// a child process: the real entry, with PORT on a server that is not the app (no build/ is loaded)
+			const child = spawn(process.execPath, ['server.ts', '--healthcheck'], {
+				env: { ...process.env, PORT: String(port) },
+				stdio: 'ignore'
+			});
+			const [code] = (await once(child, 'exit')) as [number];
+			expect(code).toBe(0);
+		} finally {
+			server.closeAllConnections();
+			await new Promise((done) => server.close(done));
+		}
+	}, 15_000);
 });

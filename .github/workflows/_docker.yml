@@ -1,0 +1,95 @@
+name: _docker
+# Reusable workflow: the production image builds, runs as configured for production, answers its liveness path and
+# its own health check, runs as a non-root user, and its runtime runs the same Node major as its build stage.
+# Called by ci.yml after build. PR images are loaded into the runner's daemon only: nothing is pushed (release.yml
+# publishes). Every third-party action is pinned to a full commit SHA, its release in the comment.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  image:
+    name: Image smoke
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    env:
+      IMAGE: leadkart-web:ci-${{ github.sha }}
+      BUILD_IMAGE: leadkart-web-build:ci-${{ github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - name: Build the runtime image
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: runtime
+          push: false
+          load: true
+          tags: ${{ env.IMAGE }}
+          cache-from: type=gha,scope=web-image
+          cache-to: type=gha,scope=web-image,mode=max
+
+      - name: Build the build stage (for its Node version)
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          target: build
+          push: false
+          load: true
+          tags: ${{ env.BUILD_IMAGE }}
+          cache-from: type=gha,scope=web-image
+
+      - name: Same Node major in the build stage and the runtime
+        run: |
+          build_major=$(docker run --rm --entrypoint node "$BUILD_IMAGE" -p "process.versions.node.split('.')[0]")
+          runtime_major=$(docker run --rm --entrypoint node "$IMAGE" -p "process.versions.node.split('.')[0]")
+          echo "build stage: Node $build_major, runtime: Node $runtime_major"
+          if [ "$build_major" != "$runtime_major" ]; then
+            echo "::error::the build stage runs Node $build_major and the runtime Node $runtime_major: move both digests together"
+            exit 1
+          fi
+
+      - name: Run the image with a production configuration
+        # Generated per run; Go is not running here: /healthz and the health check never call it.
+        run: |
+          secret=$(openssl rand -hex 32)
+          echo "::add-mask::${secret}"
+          docker run -d --name web -p 3000:3000 \
+            -e GO_API_URL=http://127.0.0.1:9 \
+            -e ORIGIN=https://app.example.test \
+            -e PUBLIC_SITE_URL=https://app.example.test \
+            -e SCOPE_COOKIE_SECRET="${secret}" \
+            -e BODY_SIZE_LIMIT=1M \
+            "$IMAGE"
+
+      - name: GET /healthz answers 200
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/healthz; then echo; exit 0; fi
+            sleep 1
+          done
+          docker logs web
+          exit 1
+
+      - name: The image's own health check passes
+        run: docker exec web node server.ts --healthcheck
+
+      - name: The server is not root
+        run: |
+          uid=$(docker exec web node -p "process.getuid()")
+          echo "uid: $uid"
+          if [ "$uid" = "0" ]; then echo "::error::the server runs as root"; exit 1; fi
+
+      - name: Logs on failure
+        if: failure()
+        run: docker logs web || true
+
+      - name: Tear down
+        if: always()
+        run: docker rm -f web || true
