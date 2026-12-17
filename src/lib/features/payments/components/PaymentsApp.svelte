@@ -65,7 +65,7 @@
 	let recording = $state(false);
 	createNewParam(
 		() => (recording = true),
-		() => session.canAny(P.ordersPaymentsRecord)
+		() => canRecordCheque
 	);
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off

@@ -8,6 +8,7 @@ import {
 } from '#lib/components/data/register.ts';
 import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 import type { InfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
+import { shown } from '../helpers/wait.ts';
 
 type Bill = { id: string; party: string; amount: number; city: string };
 
@@ -47,7 +48,7 @@ function fakeSort(value = 'party:asc'): ListSort & { set: ReturnType<typeof vi.f
 	} as ListSort & { set: ReturnType<typeof vi.fn> };
 }
 
-function fakeList(items: Bill[]): InfiniteList<Bill> {
+function fakeList(items: Bill[], hasNextPage = false): InfiniteList<Bill> {
 	return {
 		query: { isPending: false, isError: false, error: null, isFetching: false } as never,
 		meta: undefined,
@@ -58,7 +59,7 @@ function fakeList(items: Bill[]): InfiniteList<Bill> {
 		error: null,
 		isFetching: false,
 		isFetchingNextPage: false,
-		hasNextPage: false,
+		hasNextPage,
 		truncated: false
 	};
 }
@@ -87,16 +88,20 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-function render(sort = fakeSort(), visibleColumns = ['party', 'amount', 'city']) {
+function render(
+	sort = fakeSort(),
+	visibleColumns = ['party', 'amount', 'city'],
+	{ list = fakeList(ROWS), onColumnsChange = vi.fn() } = {}
+) {
 	const target = document.body.appendChild(document.createElement('div'));
 	component = mount(ListRegister<Bill>, {
 		target,
 		props: {
-			list: fakeList(ROWS),
+			list,
 			columns: COLUMNS,
 			sort,
 			visibleColumns,
-			onColumnsChange: vi.fn(),
+			onColumnsChange,
 			rowHref: (b: Bill) => `/payments/bills/${b.id}`,
 			noun: 'bills'
 		}
@@ -113,6 +118,42 @@ describe('ListRegister', () => {
 		expect(text).toContain('Shown rows: 2');
 		expect(text).toContain('Total of shown rows');
 		expect(text).toContain('₹1,750.50');
+	});
+
+	it('ListRegister: on a partly loaded list the footer still says Shown rows and sums only the loaded rows', () => {
+		const target = render(fakeSort(), ['party', 'amount', 'city'], {
+			list: fakeList(ROWS, true)
+		});
+		const text = target.querySelector('tfoot')!.textContent!.replace(/\s+/g, ' ');
+		expect(text).toContain('Shown rows: 2');
+		expect(text).toContain('Total of shown rows');
+		expect(text).toContain('₹1,750.50');
+	});
+
+	it('ListRegister: a total column that leads keeps its total beside the count', () => {
+		const target = render(fakeSort(), ['amount', 'city']);
+		const first = target.querySelector('tfoot td')!.textContent!.replace(/\s+/g, ' ');
+		expect(first).toContain('Shown rows: 2');
+		expect(first).toContain('₹1,750.50');
+	});
+
+	it('ListRegister: the last shown column cannot be hidden', () => {
+		const onColumnsChange = vi.fn();
+		const target = render(fakeSort(), ['party'], { onColumnsChange });
+		const trigger = [...target.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+			b.textContent?.includes('Columns')
+		)!;
+		trigger.click();
+		flushSync();
+		return shown('[role="menuitemcheckbox"]').then(() => {
+			const party = [...document.querySelectorAll<HTMLElement>('[role="menuitemcheckbox"]')].find(
+				(i) => i.textContent?.includes('Party')
+			)!;
+			expect(party.getAttribute('aria-disabled')).toBe('true');
+			party.click();
+			flushSync();
+			expect(onColumnsChange).not.toHaveBeenCalled();
+		});
 	});
 
 	it('ListRegister: a header click sets the list sort', () => {

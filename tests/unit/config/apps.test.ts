@@ -222,7 +222,8 @@ describe('visibleCreates', () => {
 		expect(visibleCreates(null, true)).toEqual([]);
 	});
 	it('a purchase manager can start a purchase order, at the company only (never inside another)', () => {
-		const buyer = caps([P.purchaseOrdersManage]);
+		// the orders list it lands on must open for them too (review B M8)
+		const buyer = caps([P.purchaseOrdersManage, P.purchaseOrdersRead]);
 		expect(visibleCreates(buyer, false).map((c) => c.label)).toEqual(['New purchase order']);
 		expect(visibleCreates(buyer, true)).toEqual([]);
 	});

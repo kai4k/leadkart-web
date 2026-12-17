@@ -1,7 +1,8 @@
 <script lang="ts" generics="T">
 	/**
 	 * The "Columns" menu: one check item per hideable column. Stays open while toggling
-	 * (`closeOnSelect` is off on the check item) so several columns can be changed in a row.
+	 * (`closeOnSelect` is off on the check item) so several columns can be changed in a row. The last shown column
+	 * cannot be hidden: a table always shows something.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { Dropdown } from '#lib/components/ui/index.ts';
@@ -15,6 +16,7 @@
 		onToggle: (id: string, visible: boolean) => void;
 	};
 	let { columns, visibility, onToggle }: Props = $props();
+	const shownCount = $derived(columns.filter((c) => visibility[c.id] !== false).length);
 </script>
 
 <Dropdown.Root>
@@ -26,6 +28,7 @@
 		{#each columns as column (column.id)}
 			<Dropdown.CheckboxItem
 				checked={visibility[column.id] !== false}
+				disabled={shownCount === 1 && visibility[column.id] !== false}
 				onCheckedChange={(next) => onToggle(column.id, next)}
 			>
 				{column.header}

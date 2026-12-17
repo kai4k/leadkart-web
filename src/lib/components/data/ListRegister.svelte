@@ -87,6 +87,8 @@
 	}
 
 	function toggle(id: string, visible: boolean) {
+		// the last shown column stays (the menu offers no way to hide it either)
+		if (!visible && visibleColumns.length === 1 && visibleColumns[0] === id) return;
 		const ids = visible ? [...visibleColumns, id] : visibleColumns.filter((v) => v !== id);
 		onColumnsChange(columns.filter((c) => ids.includes(c.id)).map((c) => c.id));
 	}
@@ -110,11 +112,13 @@
 			<Table.Row>
 				{#each shown as column, i (column.id)}
 					<Table.Cell class={cn(column.align === 'end' && 'text-end')}>
+						<!-- the count leads the row; a total column that leads keeps its total under it -->
 						{#if i === 0}
-							<span class="body-sm text-muted-foreground">
+							<span class="body-sm text-muted-foreground block">
 								{$_('list.shownRows', { values: { count: list.items.length } })}
 							</span>
-						{:else if column.total}
+						{/if}
+						{#if column.total}
 							<span class="caption text-muted-foreground block">{$_('list.shownTotal')}</span>
 							<span class="tabular-nums">
 								{column.money ? formatMoney(totals[column.id]) : totals[column.id]}

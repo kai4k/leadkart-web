@@ -88,7 +88,7 @@
 	let quoting = $state(false);
 	createNewParam(
 		() => (quoting = true),
-		() => session.canAny(...ACTION.quotationManage)
+		() => canQuote
 	);
 
 	const pathOf = (k: Kind, recordId?: string) =>

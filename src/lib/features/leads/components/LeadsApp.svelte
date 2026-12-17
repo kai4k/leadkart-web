@@ -163,7 +163,7 @@
 	let adding = $state(false);
 	createNewParam(
 		() => (adding = true),
-		() => session.canAny(...ACTION.leadManage)
+		() => canAdd
 	);
 
 	// the path of this view, and of a lead in it; the filters travel with both, the open lead's tab does not

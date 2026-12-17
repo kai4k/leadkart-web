@@ -17,7 +17,6 @@ export interface RegisterColumn<T> {
 	sortValue?: ListSortOption['value'];
 	/** a total of the shown rows in the footer (numbers only) */
 	total?: boolean;
-	defaultHidden?: boolean;
 }
 
 const keyOf = (value: string) => value.slice(0, value.lastIndexOf(':'));

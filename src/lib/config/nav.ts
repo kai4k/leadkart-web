@@ -862,11 +862,15 @@ export function visibleCreates(
 ): Array<AppLink & { app: AppKey }> {
 	return APPS.flatMap((a) =>
 		(a.create ?? [])
-			.filter(
-				(c) =>
+			.filter((c) => {
+				// the list it lands on must open for this person too (manage without read is refused by the route)
+				const landing = routeForPath(c.href.split('?')[0] ?? c.href);
+				return (
 					contextMatches({ context: c.context ?? a.context }, inTenantContext) &&
-					meetsAccess(caps, c, inTenantContext)
-			)
+					meetsAccess(caps, c, inTenantContext) &&
+					(landing === null || meetsAccess(caps, landing, inTenantContext))
+				);
+			})
 			.map((c) => ({ ...c, app: a.key }))
 	);
 }
