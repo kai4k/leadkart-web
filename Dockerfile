@@ -14,16 +14,17 @@
 #     leadkart-web:dev
 #
 # Two stages:
-#   build    node on Alpine: npm ci, vite build, then the dev dependencies pruned.
+#   build    cgr.dev/chainguard/node:latest-dev (the runtime's image plus a shell, npm and apk), as root: npm ci,
+#            vite build, then the dev dependencies pruned.
 #   runtime  cgr.dev/chainguard/node: Wolfi-built, signed and SBOM-attested upstream, no shell and no package
 #            manager, running as the non-root `node` user (uid 65532, named by number so no passwd lookup is needed). It carries build/, server.ts, package.json and
 #            the production node_modules; `node server.ts` serves (Node strips the types).
 #
-# Pins: Chainguard's free tier publishes only `latest`, so the digest is the pin. Both stages run the same Node
-# major (_docker.yml fails a pair that differs; the runtime's `latest` is Node 26 at this digest), and the two
-# digests move together in one Dependabot PR (the `docker` ecosystem in .github/dependabot.yml). No production
-# dependency is native, so the musl build stage and the glibc runtime share node_modules safely; a native one
-# would need a glibc build stage.
+# Pins: Chainguard's free tier publishes only `latest` and `latest-dev`, so the digest is the pin. The two stages are
+# one image family from the same build cycle: the same glibc and the same Node (_docker.yml still fails a pair whose
+# Node majors differ; `latest` is Node 26 at this digest), so a native production dependency (adapter-node's rollup
+# brings optional platform binaries) is built against the libc it runs on. The two digests move together in one
+# Dependabot PR (the `docker` ecosystem in .github/dependabot.yml).
 #
 # Health: `node server.ts --healthcheck` probes GET /healthz on PORT (3000) and exits 0 or 1. It never loads
 # the app, reads its configuration or calls Go: liveness only.
@@ -32,7 +33,9 @@
 # ===========================================================================
 # Stage 1: build
 # ===========================================================================
-FROM node:26-alpine@sha256:df75aada7d777a1df91caffb68473c444bd6c9704280d878e6d66b4f638a58d3 AS build
+FROM cgr.dev/chainguard/node:latest-dev@sha256:0bd913931dd2766fd3768a85fb8dfb1d315fe660789c522a229e5415abaa6c36 AS build
+# The -dev image runs as uid 65532 like the runtime; the build writes /src and npm's cache: root, in this stage only.
+USER root
 WORKDIR /src
 
 # The lockfile alone first, so a source change reuses the dependency layer. No install scripts: `prepare` runs
