@@ -43,6 +43,8 @@
  *      An upload goes out with its verified Content-Length and is counted on the way (uploadTransfer): a body that
  *      is not that length is cut (400 body_length_mismatch). Its clocks are its own: while it sends, no byte for
  *      30 s ends it (408 upload_stalled), with no total budget; once sent, Go has the path's time to first byte.
+ *      A streamed answer has the same idle limit once its headers are in (idleBoundedBody): no byte from Go for
+ *      30 s ends the stream, a long export that keeps sending is never cut.
  *
  * The browser never reads a JWT, never knows the active tenant UUID,
  * never sees a slug in a URL path it didn't choose to type. The proxy
@@ -96,6 +98,7 @@ import {
 	buildUpstreamUrl,
 	isTokenEndpoint,
 	pickResponseHeaders,
+	idleBoundedBody,
 	scrubsTokens,
 	stripTokenFields,
 	upstreamStatus,
@@ -390,8 +393,20 @@ async function proxy(
 		};
 		return Response.json(answer, { status: upstream.status, headers });
 	}
-	// Streamed straight through: no buffering of large exports.
-	return new Response(upstream.body, { status: upstream.status, headers });
+	// Streamed straight through: no buffering of large exports. Bounded by an idle clock, never a total one: no byte
+	// from Go for 30 s ends the stream (the browser sees it fail); one log line, never the path, query or body.
+	const streamed = upstream.body
+		? idleBoundedBody(upstream.body, UPLOAD_IDLE_MS, () =>
+				log('warn', 'upstream response stalled', {
+					correlation_id: correlationId,
+					route: 'api/[...path]',
+					method: request.method,
+					status: upstream.status,
+					duration_ms: Date.now() - sentAt
+				})
+			)
+		: null;
+	return new Response(streamed, { status: upstream.status, headers });
 }
 
 export const GET = (e: RequestEvent) => proxyWithRenewalSignal(e);

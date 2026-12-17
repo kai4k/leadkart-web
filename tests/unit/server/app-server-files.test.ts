@@ -233,6 +233,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/log.ts#log':
 			'JSON warn lines: Go answers 500 or more, Go cannot be reached (or timed out), or an impersonation answer cannot be held: the correlation id, the route id, the method, the status and the duration; never the path, query, a header or a body (allow-listed keys only, no I/O but stdout).',
 		'src/lib/server/proxy.ts#buildUpstreamUrl': 'The only way a request path becomes a Go URL.',
+		'src/lib/server/proxy.ts#idleBoundedBody':
+			"Go's streamed answer body with an idle limit (30 s with no byte ends it, a long export that keeps sending is never cut); no I/O of its own (timers and the response's stream).",
 		'src/lib/server/proxy.ts#isTokenEndpoint': 'Token endpoints are never proxied.',
 		'src/lib/server/proxy.ts#pickResponseHeaders': 'Allowlist of response headers.',
 		'src/lib/server/proxy.ts#scrubsTokens': 'Token fields never reach the browser.',
@@ -488,7 +490,16 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// #UPLOAD_IDLE_MS, #uploadLimit (replaces #uploadBodyLimit), proxy#uploadTransfer; no new import module, Go call,
 	// cookie or forwarded browser header (content-length is the BFF's own verified number). Re-read in full after
 	// prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
-	'api/[...path]/+server.ts': 'aa1200b1202451c819fffe36',
+	// Response idle review (2026-12-17, production lane web, re-review prodweb-A Minor 2): the only change is the last
+	// statement. Go's answer body, once its headers are in (the path that streams straight through), goes through
+	// idleBoundedBody (proxy.ts, the clock the upload path uses): no byte from Go for 30 s (UPLOAD_IDLE_MS) cancels Go's
+	// side and errors the stream the browser reads, and one log('warn', 'upstream response stalled') line is written with
+	// correlation_id, route 'api/[...path]', method, status (Go's) and duration_ms; never the path, query, a header or a
+	// body. A body that keeps sending is never cut (no total budget). Header comment item 10 says the same. New import
+	// idleBoundedBody (pinned callee above; timers and the response's own stream, no I/O). No new Go call, cookie, header
+	// or forwarded browser value; the redirect, 401, session and impersonation branches above are untouched. Re-read in
+	// full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
+	'api/[...path]/+server.ts': 'f02880aa2ef719af4feb53c5',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

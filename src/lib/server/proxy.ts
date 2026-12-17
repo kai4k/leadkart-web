@@ -145,6 +145,21 @@ export function upstreamTimeout(parent: AbortSignal | undefined, ms: number): Up
 	return { signal, headersReceived: stopTimer };
 }
 
+/**
+ * One restartable clock: `restart(ms)` (re)starts it, `stop()` clears it. The one clock under an upload's idle and
+ * time-to-first-byte limits and under the response body's idle limit.
+ */
+function createClock(onFire: (ms: number) => void) {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	return {
+		restart(ms: number) {
+			clearTimeout(timer);
+			timer = setTimeout(() => onFire(ms), ms);
+		},
+		stop: () => clearTimeout(timer)
+	};
+}
+
 /** Why an upload's transfer ended before Go answered, when it was the transfer's fault (not Go's). */
 type UploadTransferFailure = 'length_mismatch' | 'stalled';
 
@@ -173,16 +188,17 @@ export function uploadTransfer(
 ): UploadTransfer {
 	const own = new AbortController();
 	let failure: UploadTransferFailure | null = null;
-	let timer: ReturnType<typeof setTimeout> | undefined;
+	let firing: UploadTransferFailure | null = null;
+	const timer = createClock(() => {
+		failure = firing;
+		own.abort(new DOMException(firing ? 'Upload stalled' : 'Request timed out', 'TimeoutError'));
+	});
 	const clock = (ms: number, why: UploadTransferFailure | null) => {
-		clearTimeout(timer);
-		timer = setTimeout(() => {
-			failure = why;
-			own.abort(new DOMException(why ? 'Upload stalled' : 'Request timed out', 'TimeoutError'));
-		}, ms);
+		firing = why;
+		timer.restart(ms);
 	};
 	const cut = (message: string) => {
-		clearTimeout(timer);
+		timer.stop();
 		failure = 'length_mismatch';
 		const reason = new RangeError(message);
 		own.abort(reason);
@@ -209,9 +225,52 @@ export function uploadTransfer(
 	return {
 		body: source.pipeThrough(counted, { signal }),
 		signal,
-		headersReceived: () => clearTimeout(timer),
+		headersReceived: timer.stop,
 		failure: () => failure
 	};
+}
+
+/**
+ * Go's response body once its headers are in: bounded by an IDLE limit, never a total one. The clock runs only while
+ * a read of Go's body is waiting: no byte for `idleMs` cancels Go's side, errors the stream (the reader sees a
+ * `TimeoutError`) and calls `onStall` once. A body that keeps sending, however long (an export), is never cut, and a
+ * slow browser (backpressure: no read waiting) is not Go's stall.
+ */
+export function idleBoundedBody(
+	source: ReadableStream<Uint8Array>,
+	idleMs: number,
+	onStall: () => void
+): ReadableStream<Uint8Array> {
+	const reader = source.getReader();
+	let stalled = false;
+	let out: ReadableStreamDefaultController<Uint8Array>;
+	const clock = createClock(() => {
+		stalled = true;
+		onStall();
+		const reason = new DOMException('Upstream response stalled', 'TimeoutError');
+		void reader.cancel(reason).catch(() => {});
+		out.error(reason);
+	});
+	return new ReadableStream<Uint8Array>({
+		start: (controller) => void (out = controller),
+		async pull(controller) {
+			clock.restart(idleMs);
+			try {
+				const { done, value } = await reader.read();
+				if (stalled) return;
+				clock.stop();
+				if (done) controller.close();
+				else controller.enqueue(value);
+			} catch (err) {
+				clock.stop();
+				if (!stalled) controller.error(err);
+			}
+		},
+		cancel(reason) {
+			clock.stop();
+			return reader.cancel(reason);
+		}
+	});
 }
 
 /**
