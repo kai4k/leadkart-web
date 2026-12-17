@@ -120,7 +120,7 @@ describe('bodyLimitHandle (every route the proxy does not hold)', () => {
 			event: { request, url: new URL(request.url), route } as never,
 			resolve: () => {
 				resolved += 1;
-				return new Response('ok');
+				return Promise.resolve(new Response('ok'));
 			}
 		}) as Response;
 		return { out, resolved: () => resolved };
