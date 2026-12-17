@@ -254,6 +254,21 @@ describe('g chords', () => {
 		expect(call).toHaveBeenCalledTimes(1);
 	});
 
+	it('g chords and ? do nothing while the person has single-key shortcuts off (WCAG 2.1.4)', async () => {
+		await render();
+		document.documentElement.setAttribute('data-shortcuts', 'off');
+		try {
+			press('g');
+			press('t');
+			press('?', { shiftKey: true });
+			await quiet();
+			expect(nav.goto).not.toHaveBeenCalled();
+			expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0);
+		} finally {
+			document.documentElement.removeAttribute('data-shortcuts');
+		}
+	});
+
 	it('forgets the g after a different key', async () => {
 		await render();
 		press('g');

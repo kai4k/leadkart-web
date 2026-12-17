@@ -1,7 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPreferences } from '#lib/features/preferences/store.svelte.ts';
 import { createPreferencesSync, hasServerCopy } from '#lib/features/preferences/sync.ts';
-import { DEFAULT_PREFERENCES, type Preferences } from '#lib/features/preferences/schema.ts';
+import {
+	DEFAULT_PREFERENCES,
+	serverPart,
+	type Preferences,
+	type ServerPreferences
+} from '#lib/features/preferences/schema.ts';
 import type { PreferencesStorage } from '#lib/features/preferences/storage.ts';
 import { AuthError } from '#lib/api/errors.ts';
 
@@ -36,7 +41,7 @@ function setup(
 			savedAt: over.savedAt === undefined ? SAVED_AT : over.savedAt
 		})
 	);
-	const save = vi.fn((p: Preferences) => Promise.resolve(p));
+	const save = vi.fn((p: ServerPreferences) => Promise.resolve(p));
 	const onError = vi.fn();
 	const sync = createPreferencesSync({
 		store,
@@ -104,7 +109,7 @@ describe('preferences sync: after sign-in', () => {
 		expect(store.all).toEqual(cookie);
 		await vi.advanceTimersByTimeAsync(500);
 		expect(save).toHaveBeenCalledTimes(1);
-		expect(save).toHaveBeenCalledWith(cookie);
+		expect(save).toHaveBeenCalledWith(serverPart(cookie));
 	});
 
 	it('never saved + the default cookie: nothing is sent', async () => {
@@ -139,7 +144,7 @@ describe('preferences sync: after sign-in', () => {
 		await pulling;
 		expect(store.density).toBe('compact');
 		await vi.advanceTimersByTimeAsync(500);
-		expect(save).toHaveBeenCalledWith({ ...DEFAULT_PREFERENCES, density: 'compact' });
+		expect(save).toHaveBeenCalledWith(serverPart({ ...DEFAULT_PREFERENCES, density: 'compact' }));
 	});
 
 	it('a look written to the cookie while the read was in flight (another tab) is kept over the saved look, and saved', async () => {
@@ -157,7 +162,7 @@ describe('preferences sync: after sign-in', () => {
 		expect(storage.read()).toEqual(elsewhere);
 		expect(store.all).toEqual(elsewhere);
 		await vi.advanceTimersByTimeAsync(500);
-		expect(save).toHaveBeenCalledWith(elsewhere);
+		expect(save).toHaveBeenCalledWith(serverPart(elsewhere));
 	});
 
 	it('a cookie that already differed from this tab before the read (another tab, earlier) is no newer: the saved look wins', async () => {
@@ -200,7 +205,9 @@ describe('preferences sync: a change in the panel', () => {
 		expect(save).not.toHaveBeenCalled();
 		await vi.advanceTimersByTimeAsync(1);
 		expect(save).toHaveBeenCalledTimes(1);
-		expect(save).toHaveBeenCalledWith({ ...DEFAULT_PREFERENCES, mode: 'dark', palette: 'coral' });
+		expect(save).toHaveBeenCalledWith(
+			serverPart({ ...DEFAULT_PREFERENCES, mode: 'dark', palette: 'coral' })
+		);
 	});
 
 	it('does nothing until the read has finished (no baseline to compare with)', async () => {
@@ -261,11 +268,13 @@ describe('preferences sync: a change in the panel', () => {
 		finish({ ...DEFAULT_PREFERENCES, mode: 'dark' });
 		await vi.advanceTimersByTimeAsync(500);
 		expect(save).toHaveBeenCalledTimes(2);
-		expect(save).toHaveBeenLastCalledWith({
-			...DEFAULT_PREFERENCES,
-			mode: 'dark',
-			palette: 'coral'
-		});
+		expect(save).toHaveBeenLastCalledWith(
+			serverPart({
+				...DEFAULT_PREFERENCES,
+				mode: 'dark',
+				palette: 'coral'
+			})
+		);
 		expect(maxOpen).toBe(1);
 	});
 

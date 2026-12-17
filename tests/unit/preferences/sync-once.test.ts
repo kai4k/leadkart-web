@@ -7,7 +7,12 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createPreferences } from '#lib/features/preferences/store.svelte.ts';
 import { createPreferencesSync } from '#lib/features/preferences/sync.ts';
-import { DEFAULT_PREFERENCES, type Preferences } from '#lib/features/preferences/schema.ts';
+import {
+	DEFAULT_PREFERENCES,
+	serverPart,
+	type Preferences,
+	type ServerPreferences
+} from '#lib/features/preferences/schema.ts';
 
 const OCEAN: Preferences = { ...DEFAULT_PREFERENCES, palette: 'ocean' };
 const CORAL: Preferences = { ...DEFAULT_PREFERENCES, palette: 'coral' };
@@ -17,13 +22,13 @@ function setup(
 	opts: {
 		cookie?: Preferences;
 		load?: () => Promise<{ look: Preferences; savedAt: string | null }>;
-		save?: (p: Preferences) => Promise<Preferences>;
+		save?: (p: ServerPreferences) => Promise<ServerPreferences>;
 	} = {}
 ) {
 	const cookie = opts.cookie ?? DEFAULT_PREFERENCES;
 	const store = createPreferences(cookie, { read: () => cookie, write: vi.fn() }, () => null);
 	const load = vi.fn(opts.load ?? (() => Promise.resolve({ look: OCEAN, savedAt: 'x' })));
-	const save = vi.fn(opts.save ?? ((p: Preferences) => Promise.resolve(p)));
+	const save = vi.fn(opts.save ?? ((p: ServerPreferences) => Promise.resolve(p)));
 	const onError = vi.fn();
 	const session = { known: vi.fn(() => known), remember: vi.fn() };
 	const sync = createPreferencesSync({
@@ -46,7 +51,7 @@ describe('preferences sync: once per session', () => {
 		const { sync, load, session } = setup(null);
 		await sync.pull();
 		expect(load).toHaveBeenCalledTimes(1);
-		expect(session.remember).toHaveBeenCalledWith(OCEAN);
+		expect(session.remember).toHaveBeenCalledWith(serverPart(OCEAN));
 	});
 
 	it('a later load in the same session reads nothing: no GET, and no PUT when the cookie is what Go holds', async () => {
@@ -73,7 +78,7 @@ describe('preferences sync: once per session', () => {
 		expect(load).not.toHaveBeenCalled();
 		expect(save).toHaveBeenCalledTimes(1);
 		expect(save.mock.calls[0]![0].palette).toBe('coral');
-		expect(session.remember).toHaveBeenLastCalledWith(CORAL);
+		expect(session.remember).toHaveBeenLastCalledWith(serverPart(CORAL));
 	});
 
 	it('a PUT that failed is not kept: the next load finds the cookie ahead of Go and saves it (RR-M1)', async () => {

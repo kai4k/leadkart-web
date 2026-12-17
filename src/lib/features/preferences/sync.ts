@@ -1,6 +1,6 @@
 import { isApiError } from '#lib/api/errors.ts';
 import { getServerPreferences, saveServerPreferences, type SavedLook } from './api';
-import { PREFERENCE_KEYS, type Preferences } from './schema';
+import { SERVER_PREFERENCE_KEYS, serverPart, type ServerPreferences } from './schema';
 import type { PreferencesStore } from './store.svelte';
 
 /** Go's answers to either route while there is no server copy for this session: the cookie alone keeps the look. */
@@ -22,7 +22,7 @@ export interface PreferencesSyncOptions {
 	/** Defaults to the gateway. */
 	load?: () => Promise<SavedLook>;
 	/** Defaults to the gateway; answers what Go stored. */
-	save?: (p: Preferences) => Promise<Preferences>;
+	save?: (p: ServerPreferences) => Promise<ServerPreferences>;
 	/**
 	 * Is there a server copy for this session? False while impersonating (the saved look is the person's
 	 * own) and while a password change is pending (Go refuses every route but change-password). Read at
@@ -39,7 +39,7 @@ export interface PreferencesSyncOptions {
 	 *
 	 * Trade-off: a look changed on another device is adopted by a new tab (a new session read), not by this one.
 	 */
-	session?: { known(): Preferences | null; remember(look: Preferences): void };
+	session?: { known(): ServerPreferences | null; remember(look: ServerPreferences): void };
 }
 
 export interface PreferencesSync {
@@ -56,8 +56,9 @@ export interface PreferencesSync {
 
 const SAVE_DEBOUNCE_MS = 600;
 
-function same(a: Preferences, b: Preferences): boolean {
-	return PREFERENCE_KEYS.every((k) => a[k] === b[k]);
+/** The same look as far as Go holds it: an axis Go has no field for (the single-key shortcuts) is the device's. */
+function same(a: ServerPreferences, b: ServerPreferences): boolean {
+	return SERVER_PREFERENCE_KEYS.every((k) => a[k] === b[k]);
 }
 
 /**
@@ -69,10 +70,10 @@ function same(a: Preferences, b: Preferences): boolean {
 export function createPreferencesSync(opts: PreferencesSyncOptions): PreferencesSync {
 	const { store, serverCopy, onError } = opts;
 	const load = opts.load ?? (() => getServerPreferences());
-	const save = opts.save ?? ((p: Preferences) => saveServerPreferences(p));
+	const save = opts.save ?? ((p: ServerPreferences) => saveServerPreferences(p));
 	const debounceMs = opts.debounceMs ?? SAVE_DEBOUNCE_MS;
 	/** The look the server is known to hold; null until the first read has finished. */
-	let synced: Preferences | null = null;
+	let synced: ServerPreferences | null = null;
 	let timer: ReturnType<typeof setTimeout> | null = null;
 	let sending = false;
 	let disposed = false;
@@ -94,12 +95,12 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 		timer = null;
 		// one PUT at a time: the one in flight plans the next when it settles
 		if (sending || !serverCopy()) return;
-		const body = store.all;
+		const body = serverPart(store.all);
 		sending = true;
-		let stored: Preferences | null = null;
+		let stored: ServerPreferences | null = null;
 		try {
 			// the answer is what Go holds now: the baseline
-			stored = await save(body);
+			stored = serverPart(await save(body));
 			synced = stored;
 			opts.session?.remember(stored);
 		} catch (err) {
@@ -130,12 +131,13 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 			let read: SavedLook | null = null;
 			try {
 				read = await load();
+				read = { ...read, look: serverPart(read.look) };
 				opts.session?.remember(read.look);
 			} catch {
 				// no server copy to compare with: the device's look stands, and later changes still save
 			}
 			if (disposed) return;
-			if (read === null) synced = before;
+			if (read === null) synced = serverPart(before);
 			else {
 				synced = read.look;
 				const now = store.stored();
@@ -145,7 +147,7 @@ export function createPreferencesSync(opts: PreferencesSyncOptions): Preferences
 					store.set(now);
 				// saved, and nobody touched the look while the read was in flight: the server wins
 				else if (read.savedAt !== null && same(store.all, before) && !same(read.look, before))
-					store.set(read.look);
+					store.set(serverPart(read.look));
 			}
 			// never saved, or changed in flight: the device look differs from the baseline and is saved
 			schedule();

@@ -84,7 +84,8 @@ describe('the Look and feel dialog', () => {
 			'Dock position',
 			'Hide the dock',
 			'Density',
-			'Transparency'
+			'Transparency',
+			'Single-key shortcuts'
 		]);
 		for (const g of groups()) {
 			const radios = g.querySelectorAll('[role="radio"]');

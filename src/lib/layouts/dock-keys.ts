@@ -61,4 +61,4 @@ export const ROVING_KEYS: readonly string[] = [
 ];
 
 // the typing and overlay tests are every shortcut's: one copy, in utils
-export { inOverlay, isTypingTarget } from '#lib/utils/typing-target.ts';
+export { inOverlay, isTypingTarget, singleKeysOn } from '#lib/utils/typing-target.ts';

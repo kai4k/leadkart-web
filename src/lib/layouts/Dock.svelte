@@ -26,7 +26,14 @@
 	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
+	import {
+		dockChord,
+		inOverlay,
+		isTypingTarget,
+		nextIndex,
+		ROVING_KEYS,
+		singleKeysOn
+	} from './dock-keys.ts';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
@@ -119,6 +126,8 @@
 	function onWindowKeydown(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target))
 			return;
+		// the person turned single-key shortcuts off (Look and feel; WCAG 2.1.4)
+		if (!singleKeysOn()) return;
 		// never behind an open modal, menu or list: the keys belong to it
 		if (inOverlay(e.target) || inOverlay(document.activeElement)) return;
 		if (e.key === '?') {

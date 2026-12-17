@@ -1464,7 +1464,7 @@
 	},
 	"customizer": {
 		"title": "Look and feel",
-		"description": "Colours, dock and density. Changes apply at once and are remembered on this device.",
+		"description": "Colours, dock, density and keys. Changes apply at once and are remembered on this device.",
 		"reset": "Reset to defaults",
 		"mode": {
 			"title": "Mode",
@@ -1500,6 +1500,12 @@
 			"title": "Density",
 			"comfortable": "Comfortable",
 			"compact": "Compact"
+		},
+		"shortcuts": {
+			"title": "Single-key shortcuts",
+			"hint": "Keys such as N, / and G then a letter act without Ctrl or Cmd. Turn them off if you use speech input or press keys by accident.",
+			"on": "On",
+			"off": "Off"
 		}
 	},
 	"reasonConfirm": {

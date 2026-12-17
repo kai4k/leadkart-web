@@ -143,6 +143,39 @@ describe('DetailPane keys', () => {
 	});
 });
 
+describe('single-key shortcuts off (WCAG 2.1.4)', () => {
+	afterEach(() => document.documentElement.removeAttribute('data-shortcuts'));
+
+	it('a record key and / do nothing; the focused list still walks', () => {
+		document.documentElement.setAttribute('data-shortcuts', 'off');
+		const { rows } = renderList();
+		const outside = target.querySelector<HTMLElement>('[data-testid="outside"]')!;
+		outside.focus();
+		expect(press(outside, '/').defaultPrevented).toBe(false);
+		expect(document.activeElement).toBe(outside);
+		// j / k act only on the focused list (a focus-scoped key, which 2.1.4 allows)
+		rows()[0]!.focus();
+		press(document.activeElement!, 'j');
+		expect(document.activeElement).toBe(rows()[1]);
+		unmount(component!);
+		component = undefined;
+
+		const edit = vi.fn();
+		const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
+		component = mount(DetailPane as never, {
+			target,
+			props: {
+				title: text('<span>Sunrise Pharma</span>'),
+				children: text('<div><button type="button">Act</button></div>'),
+				keys: { e: edit }
+			}
+		});
+		flushSync();
+		press(target.querySelector('button')!, 'e');
+		expect(edit).not.toHaveBeenCalled();
+	});
+});
+
 describe('form keys', () => {
 	it('FormSheet submits on Ctrl+Enter', async () => {
 		const { default: Host } = await import('../stubs/FormSurfaceHost.svelte');

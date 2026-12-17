@@ -21,7 +21,7 @@
 	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
 	import { RECORD_SHORTCUT, type RecordKey } from '#lib/config/shortcuts.ts';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
-	import { isPlainShortcut } from '#lib/utils/typing-target.ts';
+	import { isPlainShortcut, singleKeysOn } from '#lib/utils/typing-target.ts';
 
 	type Props = {
 		/** the record's name: the pane's heading */
@@ -69,7 +69,7 @@
 	);
 
 	function onkeydown(e: KeyboardEvent) {
-		if (!keys || e.shiftKey || !isPlainShortcut(e)) return;
+		if (!keys || e.shiftKey || !singleKeysOn() || !isPlainShortcut(e)) return;
 		const run = keys[e.key.toLowerCase() as RecordKey];
 		if (!run) return;
 		e.preventDefault();

@@ -26,7 +26,7 @@
 	import { loadCommandPalette } from '#lib/features/search/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { session } from '#lib/features/auth/index.ts';
-	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
+	import { inOverlay, isPlainShortcut, singleKeysOn } from '#lib/utils/typing-target.ts';
 	import { goto } from '$app/navigation';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 	import type { ResolvedPathname } from '$app/types';
@@ -41,7 +41,13 @@
 
 	function onKeydown(e: KeyboardEvent) {
 		// n: this app's first New entry (config/shortcuts.ts), never while typing or under an overlay
-		if (e.key === 'n' && !e.shiftKey && isPlainShortcut(e) && !inOverlay(document.activeElement)) {
+		if (
+			e.key === 'n' &&
+			!e.shiftKey &&
+			singleKeysOn() &&
+			isPlainShortcut(e) &&
+			!inOverlay(document.activeElement)
+		) {
 			const entry = creates.find((c) => c.app === app?.key);
 			if (!entry) return;
 			e.preventDefault();

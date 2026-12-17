@@ -4,6 +4,20 @@
  * Ctrl/Cmd+Enter and Escape, which the form surfaces own.
  */
 
+/** The `<html>` attribute of the "Single-key shortcuts" look setting (`features/preferences`, written at SSR). */
+export const SINGLE_KEYS_ATTRIBUTE = 'data-shortcuts';
+
+/**
+ * The person has single-key shortcuts on (the default). Off, the keys that act beyond the focused control (`/`, `n`,
+ * `?`, a record's keys, the `g` chords) do nothing (WCAG 2.1.4); a focused list's own keys stay.
+ */
+export function singleKeysOn(): boolean {
+	return (
+		typeof document === 'undefined' ||
+		document.documentElement.getAttribute(SINGLE_KEYS_ATTRIBUTE) !== 'off'
+	);
+}
+
 /** True when keys go into text: a field, a select or editable content. Shortcuts stay out of its way. */
 export function isTypingTarget(el: EventTarget | null): boolean {
 	if (!(el instanceof HTMLElement)) return false;

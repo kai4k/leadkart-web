@@ -190,6 +190,21 @@ describe('New', () => {
 		expect(goto).not.toHaveBeenCalled();
 	});
 
+	it('n does nothing while the person has single-key shortcuts off (WCAG 2.1.4)', async () => {
+		const { goto } = await import('$app/navigation');
+		vi.mocked(goto).mockClear();
+		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
+		document.documentElement.setAttribute('data-shortcuts', 'off');
+		try {
+			document.body.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true })
+			);
+			expect(goto).not.toHaveBeenCalled();
+		} finally {
+			document.documentElement.removeAttribute('data-shortcuts');
+		}
+	});
+
 	it('still offers New role inside a company (where role creation actually works)', async () => {
 		sessionState.inTenantContext = true;
 		try {

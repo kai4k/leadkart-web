@@ -36,7 +36,7 @@
 	import SearchInput from './SearchInput.svelte';
 	import SortMenu from './SortMenu.svelte';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
-	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
+	import { inOverlay, isPlainShortcut, singleKeysOn } from '#lib/utils/typing-target.ts';
 
 	type Props = {
 		/** the search box; a list Go cannot search by text (Purchase's) leaves it out and filters only */
@@ -94,7 +94,8 @@
 	let searchBox = $state<HTMLElement | null>(null);
 	useShortcuts(() => (search ? ['list-search'] : []));
 	function onWindowKeydown(e: KeyboardEvent) {
-		if (e.key !== '/' || !isPlainShortcut(e) || inOverlay(document.activeElement)) return;
+		if (e.key !== '/' || !singleKeysOn() || !isPlainShortcut(e)) return;
+		if (inOverlay(document.activeElement)) return;
 		const input = searchBox?.querySelector<HTMLElement>('input');
 		if (!input) return;
 		e.preventDefault();
