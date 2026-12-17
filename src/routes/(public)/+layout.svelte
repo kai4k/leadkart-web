@@ -13,7 +13,7 @@
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import { BrandIcon, BrandWordmark } from '#lib/components/ui/index.ts';
-	import LegalLinks from '#lib/layouts/LegalLinks.svelte';
+	import LegalLinksWithSupport from '#lib/layouts/LegalLinksWithSupport.svelte';
 
 	let { children } = $props();
 </script>
@@ -37,7 +37,7 @@
 			{@render children()}
 		</main>
 		<footer>
-			<LegalLinks />
+			<LegalLinksWithSupport />
 		</footer>
 	</div>
 </div>

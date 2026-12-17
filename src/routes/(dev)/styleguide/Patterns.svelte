@@ -53,7 +53,7 @@
 	import { boxAt, strip } from '#lib/components/world/iso.ts';
 	import AuthArt from '#lib/layouts/AuthArt.svelte';
 	import ScrollCue from '#lib/layouts/ScrollCue.svelte';
-	import LegalLinks from '#lib/layouts/LegalLinks.svelte';
+	import LegalLinksWithSupport from '#lib/layouts/LegalLinksWithSupport.svelte';
 	import ContactSupportLink from '#lib/components/feedback/ContactSupportLink.svelte';
 	import { LEGAL_DOCUMENTS, LegalDocument } from '#lib/features/legal/index.ts';
 	import { createOverflowScroll } from '#lib/layouts/overflow-scroll.svelte.ts';
@@ -838,10 +838,16 @@
 
 <CatalogueSection id="legal" title="Legal pages and support" panel>
 	{@render row(
-		'LegalLinks',
-		'The one row of links to the legal pages: under the sign-in sheet (centred), in the app footer and in the frame of the legal pages (one per screen: it is a named landmark).'
+		'LegalLinks / LegalLinksWithSupport',
+		'The one row of links to the legal pages (one per screen: it is a named landmark). The app footer renders LegalLinks bare (the account menu has Contact support); under the sign-in sheet (centred) and in the frame of the legal pages it is LegalLinksWithSupport, with Contact support last when a channel is configured (a sample here).'
 	)}
-	<LegalLinks />
+	<LegalLinksWithSupport
+		channel={{
+			whatsapp: '919876543210',
+			phone: '+919876543210',
+			hours: 'Mon to Sat, 10 am to 7 pm IST'
+		}}
+	/>
 	{@render row(
 		'LegalDocument',
 		'A legal page from its typed text (no markdown, no HTML): title, date, sections with paragraphs and lists. Nested here, so its title is an h2.'

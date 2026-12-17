@@ -14,7 +14,8 @@ vi.mock('#lib/config/support.ts', async (importOriginal) => ({
 	supportChannel: () => state.channel
 }));
 
-const LegalLinks = (await import('#lib/layouts/LegalLinks.svelte')).default;
+const LegalLinks = (await import('#lib/layouts/LegalLinksWithSupport.svelte')).default;
+const Footer = (await import('#lib/layouts/Footer.svelte')).default;
 const SuspendedCard = (await import('#lib/features/auth/components/SuspendedCard.svelte')).default;
 const RouteError = (await import('#lib/components/feedback/RouteError.svelte')).default;
 const { visibleAccountEntries } = await import('#lib/layouts/account-entries.ts');
@@ -47,7 +48,7 @@ afterEach(() => {
 });
 
 describe('Contact support', () => {
-	it('LegalLinks shows Contact support only when configured', () => {
+	it('the legal links with support (sign-in, legal pages) show Contact support only when configured', () => {
 		render(LegalLinks);
 		expect(supportLink()?.textContent?.trim()).toBe('Contact support');
 		unmount(component!);
@@ -55,6 +56,12 @@ describe('Contact support', () => {
 		render(LegalLinks);
 		expect(supportLink()).toBeNull();
 		expect(target.querySelectorAll('a')).toHaveLength(3);
+	});
+
+	it("the app footer's legal links carry no Contact support: the account menu has it (size plan step 4)", () => {
+		render(Footer);
+		expect(supportLink()).toBeNull();
+		expect(target.querySelectorAll('nav a')).toHaveLength(3);
 	});
 
 	it('the link works without JavaScript: it is the WhatsApp chat', () => {

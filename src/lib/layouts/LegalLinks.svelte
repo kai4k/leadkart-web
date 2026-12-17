@@ -1,20 +1,21 @@
 <script lang="ts">
 	/**
 	 * LegalLinks: the one row of links to the legal pages (`(public)`): Privacy policy, Terms of service, Grievance
-	 * officer, and Contact support when a channel is configured. The sign-in shell, the app footer and the legal pages' own layout render it. Shell chrome, so it lives
-	 * here (layouts may not import a feature's components; the documents are in `features/legal`).
+	 * officer, and the item an owner adds last (`support`: Contact support, LegalLinksWithSupport). The app footer
+	 * renders it bare (the account menu has Contact support, and the footer is on every app route's first load); the
+	 * sign-in shell and the legal pages' own layout render LegalLinksWithSupport. Shell chrome, so it lives here
+	 * (layouts may not import a feature's components; the documents are in `features/legal`).
 	 */
+	import type { Snippet } from 'svelte';
 	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import { cn } from '#lib/utils/cn.ts';
-	import ContactSupportLink from '#lib/components/feedback/ContactSupportLink.svelte';
-	import { supportChannel } from '#lib/config/support.ts';
 
-	// Contact support joins the row when a channel is configured (always, in production)
-	const support = supportChannel() !== null;
-
-	let { align = 'start', class: className = '' }: { align?: 'start' | 'center'; class?: string } =
-		$props();
+	let {
+		align = 'start',
+		class: className = '',
+		support
+	}: { align?: 'start' | 'center'; class?: string; support?: Snippet } = $props();
 
 	const justify = { start: 'justify-start', center: 'justify-center' } as const;
 
@@ -38,9 +39,7 @@
 			</li>
 		{/each}
 		{#if support}
-			<li>
-				<ContactSupportLink class="text-muted-foreground hover:text-foreground" />
-			</li>
+			<li>{@render support()}</li>
 		{/if}
 	</ul>
 </nav>

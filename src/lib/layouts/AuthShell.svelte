@@ -9,7 +9,7 @@
 	 *     <header>              the logo, below lg only
 	 *     <aside aria-label>    AuthBrandPanel, lg and up (hidden, so out of the a11y tree, below)
 	 *     <main#main-content>   the page's sheet: the skip link lands here, the form owns the <h1>;
-	 *                           the legal links (LegalLinks) under the sheet
+	 *                           the legal links (LegalLinksWithSupport) under the sheet
 	 *
 	 * One brand mark per screen: the aside on desktop, the header on a phone. Screen fit (owner rule, 2026-12-10): the
 	 * frame is one fluid layout with block-size clamps (`--space-fit-*`); it fits with no document scroll from the
@@ -21,7 +21,7 @@
 	import { _ } from 'svelte-i18n';
 	import { BrandIcon, BrandWordmark } from '#lib/components/ui/index.ts';
 	import AuthBrandPanel from './AuthBrandPanel.svelte';
-	import LegalLinks from './LegalLinks.svelte';
+	import LegalLinksWithSupport from './LegalLinksWithSupport.svelte';
 
 	let { children }: { children: Snippet } = $props();
 </script>
@@ -47,7 +47,7 @@
 
 		<main id="main-content" tabindex="-1" class="flex min-h-0 flex-col outline-none">
 			{@render children()}
-			<LegalLinks align="center" class="shrink-0 pt-(--space-fit-sm)" />
+			<LegalLinksWithSupport align="center" class="shrink-0 pt-(--space-fit-sm)" />
 		</main>
 	</div>
 </div>

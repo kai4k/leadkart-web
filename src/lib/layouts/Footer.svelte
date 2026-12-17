@@ -3,7 +3,7 @@
 	 * Footer: Domiex markup (a bordered row of fixed height, muted text). It is not fixed: it sits at
 	 * the end of the screen's column (`margin-top: auto` pushes it down on a short page), so it never
 	 * overlaps a long one. The row is as wide as the page (`--shell-content-max`): the copyright, then the legal links
-	 * (on a phone, one under the other).
+	 * (on a phone, one under the other), without Contact support: the account menu has it.
 	 */
 	import { _ } from 'svelte-i18n';
 
