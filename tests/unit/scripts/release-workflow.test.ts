@@ -77,24 +77,53 @@ describe('release.yml', () => {
 		expect(read(RELEASE)).not.toMatch(/value=latest/);
 	});
 
-	it('a tag builds both architectures, main amd64 only', () => {
+	it('a tag builds both architectures, main amd64 only, pushed by digest (no tag names it yet)', () => {
 		const push = steps(workflow(RELEASE)).find((s) => s.id === 'push');
 		expect(push?.with?.platforms).toBe(
 			"${{ startsWith(github.ref, 'refs/tags/v') && 'linux/amd64,linux/arm64' || 'linux/amd64' }}"
 		);
-		expect(push?.with?.push).toBe(true);
+		expect(push?.with?.outputs).toBe(
+			'type=image,name=${{ env.IMAGE }},push-by-digest=true,name-canonical=true,push=true'
+		);
+		expect(push?.with).not.toHaveProperty('tags');
 	});
 
-	it('scans the image before anything is pushed, and fails on a fixable CRITICAL or HIGH', () => {
+	it('a version tag ships only a commit already on main (review M2)', () => {
 		const all = steps(workflow(RELEASE));
-		const scan = all.findIndex((s) => s.uses?.startsWith('aquasecurity/trivy-action@'));
+		const check = all.findIndex((s) =>
+			s.run?.includes('git merge-base --is-ancestor "${GITHUB_SHA}" origin/main')
+		);
+		expect(check).toBeGreaterThan(-1);
+		expect(all[0]?.with?.['fetch-depth']).toBe(0);
+		expect(check).toBeLessThan(
+			all.findIndex((s) => s.uses?.startsWith('docker/build-push-action@'))
+		);
+	});
+
+	it('scans every pushed platform before any tag names it; only a fixable CRITICAL or HIGH fails (review I2, M1)', () => {
+		const all = steps(workflow(RELEASE));
+		const scans = all.filter((s) => s.uses?.startsWith('aquasecurity/trivy-action@'));
+		expect(scans.map((s) => s.with?.['image-ref'])).toEqual([
+			'${{ env.IMAGE }}@${{ steps.platforms.outputs.amd64 }}',
+			'${{ env.IMAGE }}@${{ steps.platforms.outputs.arm64 }}'
+		]);
+		expect(scans[1]?.if).toBe("startsWith(github.ref, 'refs/tags/v')");
+		for (const scan of scans) {
+			const trivy = scan.with!;
+			expect(trivy.format).toBe('sarif');
+			expect(trivy.severity).toBe('CRITICAL,HIGH');
+			// trivy-action unsets TRIVY_SEVERITY for SARIF unless this is set: a fixable LOW would fail the release
+			expect(trivy['limit-severities-for-sarif']).toBe(true);
+			expect(trivy['exit-code']).toBe('1');
+			expect(trivy['ignore-unfixed']).toBe(true);
+		}
 		const push = all.findIndex((s) => s.id === 'push');
-		expect(scan).toBeGreaterThan(-1);
-		expect(scan).toBeLessThan(push);
-		const trivy = all[scan]!.with!;
-		expect(trivy.severity).toBe('CRITICAL,HIGH');
-		expect(trivy['exit-code']).toBe('1');
-		expect(trivy['image-ref']).toBe('${{ env.SCAN_IMAGE }}');
+		const tag = all.findIndex((s) => s.run?.includes('docker buildx imagetools create'));
+		const lastScan = all.lastIndexOf(scans[1]!);
+		expect(push).toBeLessThan(all.indexOf(scans[0]!));
+		expect(lastScan).toBeLessThan(tag);
+		expect(all[tag]?.env?.TAGS).toBe('${{ steps.meta.outputs.tags }}');
+		expect(all[tag]?.env?.DIGEST).toBe('${{ steps.push.outputs.digest }}');
 	});
 
 	it('signs and attests every pushed digest', () => {
@@ -102,14 +131,24 @@ describe('release.yml', () => {
 		const digest = '${{ steps.push.outputs.digest }}';
 		const sign = all.find((s) => s.run?.includes('cosign sign'));
 		expect(sign?.env?.DIGEST).toBe(digest);
-		expect(sign?.run).toMatch(/cosign sign --yes "\$\{IMAGE\}@\$\{DIGEST\}"/);
-		const sbom = all.find((s) => s.uses?.startsWith('anchore/sbom-action@'));
-		expect(sbom?.with?.image).toBe(`\${{ env.IMAGE }}@${digest}`);
-		expect(sbom?.with?.format).toBe('spdx-json');
+		// the index and every platform manifest under it
+		expect(sign?.run).toMatch(/cosign sign --yes --recursive "\$\{IMAGE\}@\$\{DIGEST\}"/);
+		// one SBOM per platform manifest, each attested to that manifest
+		const sboms = all.filter((s) => s.uses?.startsWith('anchore/sbom-action@'));
+		expect(sboms.map((s) => s.with?.image)).toEqual([
+			'${{ env.IMAGE }}@${{ steps.platforms.outputs.amd64 }}',
+			'${{ env.IMAGE }}@${{ steps.platforms.outputs.arm64 }}'
+		]);
+		for (const sbom of sboms) expect(sbom.with?.format).toBe('spdx-json');
 		const attest = all.find((s) => s.run?.includes('cosign attest'));
-		expect(attest?.env?.DIGEST).toBe(digest);
-		expect(attest?.run).toMatch(/--type spdxjson/);
-		expect(attest?.run).toMatch(/"\$\{IMAGE\}@\$\{DIGEST\}"/);
+		expect(attest?.env?.AMD64).toBe('${{ steps.platforms.outputs.amd64 }}');
+		expect(attest?.env?.ARM64).toBe('${{ steps.platforms.outputs.arm64 }}');
+		expect(attest?.run).toMatch(
+			/--predicate sbom-web-amd64\.spdx\.json --type spdxjson "\$\{IMAGE\}@\$\{AMD64\}"/
+		);
+		expect(attest?.run).toMatch(
+			/--predicate sbom-web-arm64\.spdx\.json --type spdxjson "\$\{IMAGE\}@\$\{ARM64\}"/
+		);
 		// signing stays in release.yml itself: the deploy's cosign identity names this file (pre-flight row 5)
 		expect(all.some((s) => s.uses?.includes('.github/workflows/'))).toBe(false);
 	});
