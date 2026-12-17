@@ -24,7 +24,7 @@
  * Deployment).
  *
  * `GET` / `HEAD /healthz` answers `200 ok` before the app (liveness only: no hook, no Go call), and
- * `node server.ts --healthcheck` probes it on this machine's `PORT` and exits 0 or 1 without loading the app: the
+ * `node server.ts --healthcheck` probes it on this machine's `PORT` (and `HOST`) and exits 0 or 1 without loading the app: the
  * image's health check (`Dockerfile`) and the compose file's.
  */
 import http, { type IncomingMessage, type ServerResponse } from 'node:http';
@@ -159,15 +159,25 @@ async function main(): Promise<void> {
 /** How long the self health check waits for `/healthz`. */
 const HEALTHCHECK_TIMEOUT_MS = 3000;
 
+/** Where the server can be reached on this machine: `HOST` when it names one interface, loopback when it is all of them. */
+function probeHost(host: string | undefined): string {
+	if (!host || host === '0.0.0.0' || host === '::') return '127.0.0.1';
+	return host.includes(':') ? `[${host}]` : host;
+}
+
 /**
- * The image's health check (`node server.ts --healthcheck`): `GET /healthz` on this machine's `PORT` (3000), within
- * 3 s. 0 when it answers 200, else 1 (down, slow or any other answer): the exit code Docker reads.
+ * The image's health check (`node server.ts --healthcheck`): `GET /healthz` on this machine's `PORT` (3000) and
+ * `HOST` (loopback when unset or all interfaces), within 3 s. 0 when it answers 200, else 1 (down, slow or any other
+ * answer): the exit code Docker reads.
  */
 export async function healthcheck(env: ServerEnv): Promise<number> {
 	try {
-		const response = await fetch(`http://127.0.0.1:${env.PORT ?? 3000}${HEALTH_PATH}`, {
-			signal: AbortSignal.timeout(HEALTHCHECK_TIMEOUT_MS)
-		});
+		const response = await fetch(
+			`http://${probeHost(env.HOST)}:${env.PORT ?? 3000}${HEALTH_PATH}`,
+			{
+				signal: AbortSignal.timeout(HEALTHCHECK_TIMEOUT_MS)
+			}
+		);
 		await response.body?.cancel();
 		return response.status === 200 ? 0 : 1;
 	} catch {

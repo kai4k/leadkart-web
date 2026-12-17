@@ -197,6 +197,21 @@ describe('the self health check (node server.ts --healthcheck)', () => {
 		}
 	});
 
+	it('healthcheck probes HOST when the server listens on one interface only (review M4)', async () => {
+		const server = http.createServer(compressed(passThrough, passThrough));
+		server.listen(0, '127.0.0.2');
+		await once(server, 'listening');
+		const { port } = server.address() as AddressInfo;
+		try {
+			await expect(healthcheck({ PORT: String(port), HOST: '127.0.0.2' })).resolves.toBe(0);
+			// a wildcard HOST (all interfaces) is probed on loopback
+			await expect(healthcheck({ PORT: String(port), HOST: '0.0.0.0' })).resolves.toBe(1);
+		} finally {
+			server.closeAllConnections();
+			await new Promise((done) => server.close(done));
+		}
+	});
+
 	it('healthcheck returns 1 when the server is down', async () => {
 		// a port that was free a moment ago: nothing listens on it
 		const probe = http.createServer();
