@@ -70,6 +70,27 @@ describe('log', () => {
 		expect(lines()[0]).not.toContain('asha.rao@example.com');
 	});
 
+	it('log scrubs a query string, a bare JWT and a mobile number from every free-text field, msg included (review M5)', () => {
+		const jwt = 'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiJhIn0.c2lnbmF0dXJl';
+		log('error', `fetch /api/v1/leads?search=Asha failed for ${jwt}`, {
+			error_message: 'Failed to fetch https://app.example/api/v1/leads?search=9876543210&page=2',
+			stack: `Error: x\n    at f (https://app.example/_app/x.js?v=1:2:3)\n    token ${jwt}\n    call +91 98765 43210 or 9876543210`
+		});
+		const raw = lines()[0]!;
+		for (const leaked of ['search=', 'Asha', 'v=1', jwt, '9876543210', '98765 43210']) {
+			expect(raw, leaked).not.toContain(leaked);
+		}
+		const line = only();
+		expect(line.msg).toContain('fetch /api/v1/leads');
+		expect(line.error_message).toContain('https://app.example/api/v1/leads');
+		expect(String(line.stack)).toContain('at f (https://app.example/_app/x.js');
+	});
+
+	it('log caps msg like any free text', () => {
+		log('info', 'x'.repeat(5000));
+		expect(String(only().msg).length).toBeLessThanOrEqual(1000);
+	});
+
 	it('log drops error_message for a validation error', () => {
 		const parsed = z.object({ email: z.email() }).safeParse({ email: 'not-an-email@' });
 		const zodError = parsed.error!;

@@ -119,6 +119,44 @@ describe('Go calls carry the id', () => {
 		expect(JSON.stringify(logged[0])).not.toContain('7f8e');
 	});
 
+	it('Go unreachable: goFetch writes one warn line with the id and rethrows (review I3)', async () => {
+		upstream.mockRejectedValueOnce(
+			new TypeError('fetch failed', { cause: { code: 'ECONNREFUSED' } })
+		);
+		await expect(goFetch(jar, '/v1/leads/7f8e', { scoped: false })).rejects.toThrow('fetch failed');
+		const logged = write.mock.calls.map(
+			(c: unknown[]) => JSON.parse(String(c[0])) as Record<string, unknown>
+		);
+		expect(logged).toHaveLength(1);
+		expect(logged[0]).toMatchObject({
+			level: 'warn',
+			msg: 'upstream unreachable',
+			correlation_id: ID,
+			route: '/(app)/home',
+			method: 'GET',
+			status: 502
+		});
+		expect(typeof logged[0]!.duration_ms).toBe('number');
+		expect(JSON.stringify(logged[0])).not.toContain('7f8e');
+	});
+
+	it('Go too slow: the line says 504', async () => {
+		upstream.mockRejectedValueOnce(new DOMException('Request timed out', 'TimeoutError'));
+		await expect(goFetch(jar, '/v1/leads', { scoped: false })).rejects.toThrow();
+		const line = JSON.parse(String(write.mock.calls[0]![0])) as Record<string, unknown>;
+		expect(line).toMatchObject({ msg: 'upstream unreachable', status: 504 });
+	});
+
+	it("the caller's own abort (the browser left) is not an outage: no line", async () => {
+		const gone = new AbortController();
+		gone.abort();
+		upstream.mockRejectedValueOnce(new DOMException('aborted', 'AbortError'));
+		await expect(
+			goFetch(jar, '/v1/leads', { scoped: false, signal: gone.signal })
+		).rejects.toThrow();
+		expect(write).not.toHaveBeenCalled();
+	});
+
 	it('a 4xx is not logged', async () => {
 		upstream.mockResolvedValueOnce(new Response('{}', { status: 404 }));
 		await goFetch(jar, '/v1/leads/7f8e', { scoped: false });

@@ -6,8 +6,9 @@
  *
  * What a line may carry is a fixed set of keys (`LogFields`); anything else passed is dropped, so a cookie, a token,
  * a password, a code, a request body, a query string or a path can never be written by accident. The free-text
- * fields (`error_message`, `stack`) are scrubbed of a Bearer token, a session cookie and an email address, and a
- * validation error's message is not written at all: a schema's message can quote the offending value.
+ * fields (`msg`, `error_message`, `stack`) are scrubbed of a Bearer token, a bare JWT, a session cookie, a query
+ * string, an email address and a mobile number, and cut; a validation error's message is not written at all: a
+ * schema's message can quote the offending value.
  */
 import { stdout } from 'node:process';
 import { config } from './config.ts';
@@ -63,7 +64,13 @@ const MAX_TEXT = 1000;
 const SECRETS: ReadonlyArray<[RegExp, string]> = [
 	[/Bearer\s+[\w.~+/-]+=*/gi, 'Bearer [redacted]'],
 	[/((?:__Host-)?lk_[a-z_]+)=[^;\s,]*/gi, '$1=[redacted]'],
-	[/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]']
+	// a bare JWT (header.payload.signature, base64url): a token that lost its "Bearer"
+	[/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[jwt]'],
+	// a query string after a URL or a path (`/api/v1/leads?search=…`): it carries what a person searched for
+	[/\?[^\s#'"<>()?]*=[^\s#'"<>()]*/g, ''],
+	[/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, '[email]'],
+	// an Indian mobile number, with or without +91 and one space or dash in the middle
+	[/(?<!\d)(?:\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}(?!\d)/g, '[phone]']
 ];
 
 function scrub(text: string, max: number): string {
@@ -94,7 +101,7 @@ export function log(level: LogLevel, msg: string, fields: LogFields = {}): void 
 	const line: Record<string, string | number | boolean> = {
 		time: new Date().toISOString(),
 		level,
-		msg
+		msg: scrub(msg, MAX_TEXT)
 	};
 	const validation = fields.error_name !== undefined && VALIDATION_ERRORS.has(fields.error_name);
 	for (const [key, value] of Object.entries(fields) as Array<[string, unknown]>) {

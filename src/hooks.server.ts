@@ -94,6 +94,15 @@ export const handle: Handle = sequence(
 );
 
 /**
+ * A line's level by status: 5xx error; a not-found info (a scanner walks paths all day: it must not drown the warn
+ * alerts); any other 4xx warn.
+ */
+function levelOf(status: number): 'error' | 'warn' | 'info' {
+	if (status >= 500) return 'error';
+	return status === 404 ? 'info' : 'warn';
+}
+
+/**
  * Every error but an expected `error()` (whose page says what it says) is one JSON log line: the request's correlation
  * id, its route id (never the URL), the status and the error's name; an unexpected one adds its message and stack
  * (`errorFields`: a validation error's message is dropped). Kit's own errors (a not-found, an invalid remote call) are
@@ -102,10 +111,12 @@ export const handle: Handle = sequence(
  * the error page shows and support asks for.
  */
 export const handleError: HandleServerError = ({ kind, error, event }) => {
-	if (kind === 'app') return;
-	const reference = event.locals.correlationId;
 	const status = kind === 'unknown' ? 500 : error.status;
-	log(status >= 500 ? 'error' : 'warn', kind === 'unknown' ? 'unhandled error' : `${kind} error`, {
+	// An expected 4xx error() says what it says. The BFF's own 5xx (Go unreachable, a session that could not be renewed,
+	// a tenant read that failed) is an incident: logged, and its page shows the reference like any other.
+	if (kind === 'app' && status < 500) return;
+	const reference = event.locals.correlationId;
+	log(levelOf(status), kind === 'unknown' ? 'unhandled error' : `${kind} error`, {
 		correlation_id: reference,
 		route: event.route.id ?? undefined,
 		status,

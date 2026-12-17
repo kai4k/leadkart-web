@@ -22,6 +22,7 @@ const event = {
 describe('handleError', () => {
 	it('handleError logs and returns the reference', async () => {
 		const err = new TypeError('cannot read properties of undefined');
+		err.stack = `TypeError: cannot read properties of undefined (asha@example.com)\n    at load (http://app/leads/4a1f?q=asha@example.com:1:2)`;
 		const answer = await handleError({ kind: 'unknown', error: err, event: event as never });
 		// Kit keeps its own status and message (500, "Internal Error"): the answer adds the reference only
 		expect(answer).toEqual({ reference: ID });
@@ -38,12 +39,33 @@ describe('handleError', () => {
 			error_message: 'cannot read properties of undefined'
 		});
 		expect(String(lines[0]!.stack)).toContain('TypeError');
+		// the stack carries an email and a query string: the line carries neither (log.ts scrubs them)
 		const raw = String(write.mock.calls[0]![0]);
-		expect(raw).not.toContain('4a1f');
+		expect(raw).toContain('at load');
 		expect(raw).not.toContain('asha@example.com');
+		expect(raw).not.toContain('?q=');
 	});
 
-	it('an expected error() is not logged and keeps its own body', async () => {
+	it("the BFF's own 5xx error() (Go down, session renewal, tenant) is logged and gets a reference (review I3)", async () => {
+		const answer = await handleError({
+			kind: 'app',
+			error: { status: 503, message: 'Could not reach the server' },
+			event: event as never
+		});
+		// Kit merges this over the error's own body: the page keeps its status and message and shows the reference
+		expect(answer).toEqual({ reference: ID });
+		const line = JSON.parse(String(write.mock.calls[0]![0])) as Record<string, unknown>;
+		expect(line).toMatchObject({
+			level: 'error',
+			correlation_id: ID,
+			route: '/(app)/leads/[[id]]',
+			status: 503,
+			error_name: 'app'
+		});
+		expect(line).not.toHaveProperty('error_message');
+	});
+
+	it('an expected 4xx error() is not logged and keeps its own body', async () => {
 		const answer = await handleError({
 			kind: 'app',
 			error: { status: 404, message: 'Could not load the lead' },
@@ -53,14 +75,14 @@ describe('handleError', () => {
 		expect(write).not.toHaveBeenCalled();
 	});
 
-	it('a not-found is a warn line, not an error', async () => {
+	it('a not-found is an info line, never warn: a scanner cannot drown the alerts (review M1)', async () => {
 		await handleError({
 			kind: 'framework',
 			error: { status: 404, message: 'Not found: /x' },
 			event: { ...event, route: { id: null } } as never
 		});
 		const line = JSON.parse(String(write.mock.calls[0]![0])) as Record<string, unknown>;
-		expect(line.level).toBe('warn');
+		expect(line.level).toBe('info');
 		expect(line.status).toBe(404);
 		expect(line).not.toHaveProperty('route');
 		// Kit's not-found message names the path, which may carry a record's id

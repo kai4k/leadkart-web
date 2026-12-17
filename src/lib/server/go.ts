@@ -38,7 +38,7 @@ import { SCOPE_CHANGED_CODE, SCOPE_CHANGED_MESSAGE } from '../api/scope-header.t
 import { decodeJwtPrincipal } from '../api/jwt.ts';
 import { bearerFor, readImpersonation, sendsOperatorScope } from './impersonation.ts';
 import { jsonError } from './http.ts';
-import { upstreamTimeout } from './proxy.ts';
+import { upstreamStatus, upstreamTimeout } from './proxy.ts';
 import { clearOperatorScope, readOperatorScope } from './scope.ts';
 import { CORRELATION_HEADER, currentCorrelationId, currentRouteId } from './correlation.ts';
 import { log } from './log.ts';
@@ -63,6 +63,17 @@ function logUpstreamFailure(resp: Response, method: string, sentAt: number): voi
 		route: currentRouteId(),
 		method,
 		upstream_status: resp.status,
+		duration_ms: Date.now() - sentAt
+	});
+}
+
+/** Go could not be reached or did not answer in time: one warn line with the id, the route id and 502 / 504. */
+function logUnreachable(err: unknown, method: string, sentAt: number): void {
+	log('warn', 'upstream unreachable', {
+		correlation_id: currentCorrelationId(),
+		route: currentRouteId(),
+		method,
+		status: upstreamStatus(err),
 		duration_ms: Date.now() - sentAt
 	});
 }
@@ -176,6 +187,11 @@ export async function goFetch(
 			});
 			logUpstreamFailure(resp, init.method ?? 'GET', sentAt);
 			return resp;
+		} catch (err) {
+			// No answer at all (Go down, too slow, the connection refused): the one line support finds by the reference.
+			// The caller's own abort (the browser left) is not an outage.
+			if (!init.signal?.aborted) logUnreachable(err, init.method ?? 'GET', sentAt);
+			throw err;
 		} finally {
 			// Headers in (or the call failed): stop the clock either way.
 			timeout.headersReceived();
