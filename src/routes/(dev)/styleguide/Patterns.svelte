@@ -29,7 +29,8 @@
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
-	import { createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSort, createUrlFilters } from '#lib/hooks/index.ts';
+	import SortMenu from '#lib/components/data/SortMenu.svelte';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
@@ -128,6 +129,14 @@
 		{ stage: { type: 'string', label: 'Stage' } },
 		{ accept: filterAccept(toolbarFields) }
 	);
+	// the list's offered orders (Go's closed set, `sort=key:dir`); the default stays out of the URL
+	const toolbarSort = createListSort({
+		options: [
+			{ value: 'created:desc', label: 'Newest first' },
+			{ value: 'created:asc', label: 'Oldest first' },
+			{ value: 'name:asc', label: 'Name A to Z' }
+		]
+	});
 	let ownerChip = $state<PageFilterChip | null>({
 		key: 'owner',
 		label: 'Owner',
@@ -591,9 +600,10 @@
 
 	{@render row(
 		'ListToolbar',
-		"The list pane's toolbar in every app: search, the Filters toggle, the filter bar and the chips (a page-state chip like Owner too)."
+		"The list pane's toolbar in every app: search, the Filters toggle, the sort menu, the filter bar and the chips (a page-state chip like Owner too)."
 	)}
 	<ListToolbar
+		sort={toolbarSort}
 		search={{ value: search, onSearch: (q) => (search = q), label: 'Search leads by name' }}
 		fields={toolbarFields}
 		urlFilters={toolbarFilters}
@@ -601,6 +611,11 @@
 	/>
 
 	<!-- SearchInput is drawn once, inside the ListToolbar above -->
+	{@render row(
+		'SortMenu',
+		'The order of a list: the options Go offers, the current one checked; the trigger says the order in use. In the URL as sort=key:dir, never the default.'
+	)}
+	<div data-testid="styleguide-sort-menu"><SortMenu sort={toolbarSort} /></div>
 	{@render row('StatusChips and Pagination')}
 	<div class="stack stack-tight">
 		<StatusChips

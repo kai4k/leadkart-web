@@ -247,6 +247,26 @@
 		"clearSelection": "Clear selection",
 		"filterCount": "{count} selected"
 	},
+	"list": {
+		"sort": "Sort",
+		"sortBy": "Sort: {label}",
+		"filters": "Filters",
+		"clearAll": "Clear all",
+		"views": "Views",
+		"saveView": "Save view",
+		"saveAsNew": "Save as new view",
+		"updateView": "Update view",
+		"makeDefault": "Make default",
+		"shareWithTeam": "Share with my team",
+		"archiveView": "Archive view",
+		"layoutList": "List",
+		"layoutRegister": "Register",
+		"columns": "Columns",
+		"shownRows": "Shown rows: {count}",
+		"shownTotal": "Total of shown rows",
+		"selected": "Selected: {count}",
+		"clearSelection": "Clear selection"
+	},
 	"reload": {
 		"context": "You switched company or account in another tab, so this page was reloaded. Anything unsaved here was not saved.",
 		"session": "You signed in or out in another tab, so this page was reloaded. Anything unsaved here was not saved.",

@@ -3,15 +3,18 @@
 	 * ListToolbar: the toolbar of an app's list pane (`ListPane`'s `toolbar`), the same in every app: the search
 	 * box, a "Filters" toggle (`aria-expanded`), the filter bar under it with any filter of the page's own
 	 * (`extraFilters`, a typeahead), and the chips of what is on, URL filters and page-state chips alike. `actions`
-	 * sits beside the toggle (a narrowing that is not a chip, "One customer"). The row wraps in a narrow pane.
+	 * sits beside the toggle (a narrowing that is not a chip, "One customer"). `sort` adds the sort menu beside Filters
+	 * (`SortMenu`, the one sort contract). The row wraps in a narrow pane.
 	 */
 	import type { Snippet } from 'svelte';
 	import type { UrlFilters } from '#lib/hooks/index.ts';
+	import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Filter, Icon } from '#lib/icons/index.ts';
 	import FilterBar, { type FilterBarField } from './FilterBar.svelte';
 	import FilterChips, { type PageFilterChip } from './FilterChips.svelte';
 	import SearchInput from './SearchInput.svelte';
+	import SortMenu from './SortMenu.svelte';
 
 	type Props = {
 		/** the search box; a list Go cannot search by text (Purchase's) leaves it out and filters only */
@@ -32,6 +35,8 @@
 		chips?: readonly PageFilterChip[];
 		/** beside the Filters toggle */
 		actions?: Snippet;
+		/** the list's order: the sort menu beside Filters */
+		sort?: ListSort;
 	};
 	let {
 		search,
@@ -40,7 +45,8 @@
 		filtersOpen = $bindable(false),
 		extraFilters,
 		chips,
-		actions
+		actions,
+		sort
 	}: Props = $props();
 </script>
 
@@ -66,6 +72,7 @@
 	>
 		<Icon icon={Filter} size="xs" /> Filters
 	</Button>
+	{#if sort}<SortMenu {sort} />{/if}
 	{#if actions}{@render actions()}{/if}
 </div>
 {#if filtersOpen}

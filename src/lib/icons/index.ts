@@ -26,6 +26,7 @@ export {
 	AlertCircle,
 	AlertTriangle,
 	ArrowDown,
+	ArrowUpDown,
 	ArrowLeftRight,
 	ArrowLeft,
 	ArrowRight,

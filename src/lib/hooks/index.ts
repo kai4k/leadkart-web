@@ -31,6 +31,15 @@ export {
 export { narrowList } from './use-narrowed-list.svelte';
 
 export {
+	createListSort,
+	readListSort,
+	type ListSort,
+	type ListSortDir,
+	type ListSortOption,
+	type ListSortSpec
+} from './use-list-sort.svelte';
+
+export {
 	createKeyboardListNav,
 	type KeyboardListNav,
 	type KeyableItem,
