@@ -263,6 +263,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
 		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
 		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/log.ts#log':
+			'One JSON error line when a scope is not signed (502): the correlation id, the route id, the status, and for a tenant that fails a schema the failing field paths; never a value, the slug or the reason (allow-listed keys only, no I/O but stdout).',
 		'src/lib/server/scope-context.ts#pageShowsCurrentContext':
 			'The exit needs the fingerprint of the context shown.',
 		'src/lib/server/scope.ts#clearOperatorScope': 'Leaving the context clears the cookie.',
@@ -508,7 +510,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// lk_imp: a refused entry (403, 400 reason, 404, 502) keeps the session (tested). Go calls: capabilities, the
 	// lookup, and that DELETE; DELETE handler unchanged; no new local import; nothing logged. Re-read in full after
 	// prettier; hash computed from the file (sha256, CRLF normalised).
-	'api/operator/scope/+server.ts': 'b1963d76cff076d727462b01',
+	// Log review (2026-12-17, production lane A fix wave, review prodweb-A-bff M7): the three console.error lines of a
+	// scope not signed (Go's lookup answer or the signed tenant fails its schema; the cookie code refuses the caller)
+	// are one log('error') line each through logUnsigned: correlation_id, route 'api/operator/scope', status 502, and
+	// for a schema failure error_message "fields: <paths>" (field paths only, as before; never a value, the slug or the
+	// reason). Same 502 answers; no new Go call, cookie or local import; new callee #lib/server/log.ts#log (pinned).
+	// Re-read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
+	'api/operator/scope/+server.ts': 'e6778117b094a5621b1174a1',
 	// New (2026-12-17, production lane Task 4): POST only. In order: assertCsrf (403), clientReportWait (429 with
 	// Retry-After; an in-memory bucket per client address), readClientErrorReport (the body read once, capped at 16 KiB,
 	// zod-strict: 400), logClientError (one error line, kind client), 204 no-store. No Go call, no fetch, no cookie read

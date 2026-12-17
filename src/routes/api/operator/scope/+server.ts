@@ -64,6 +64,7 @@ import { loadCapabilities } from '#lib/server/capabilities.ts';
 import { endHeldImpersonation, goFetch } from '#lib/server/go.ts';
 import { meetsAccess, NAV_ROUTES } from '#lib/config/nav.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { log } from '#lib/server/log.ts';
 
 /** The 200 answer to a change: the fingerprint of the context the cookie names now. */
 const changed = (cookies: Cookies): Response =>
@@ -82,6 +83,19 @@ const reasonRefused = (problem: ScopeReasonProblem): Response =>
 	);
 
 const goErrorSchema = z.object({ error: z.string() });
+
+/**
+ * The one log line of a scope this route refuses to sign (a 502): JSON, with the request's correlation id. A tenant
+ * that fails a schema names the failing fields' paths only, never a value; any other refusal names nothing.
+ */
+function logUnsigned(event: RequestEvent, msg: string, fieldPaths?: readonly string[]): void {
+	log('error', msg, {
+		correlation_id: event.locals?.correlationId,
+		route: 'api/operator/scope',
+		status: 502,
+		...(fieldPaths ? { error_message: `fields: ${fieldPaths.join(', ')}` } : {})
+	});
+}
 
 /** The `error` code of a refused Go answer, or undefined. Read once and never logged. */
 async function upstreamErrorCode(resp: Response): Promise<string | undefined> {
@@ -169,8 +183,9 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		const payload = tenantLookupSchema.safeParse(await resp.json());
 		if (!payload.success) {
 			// Paths only — never log values from the tenant response.
-			console.error(
-				'[operator-scope] tenant lookup shape mismatch',
+			logUnsigned(
+				event,
+				'tenant lookup shape mismatch',
 				payload.error.issues.map((i) => i.path.join('.'))
 			);
 			return jsonError(502, 'tenant_lookup_failed', 'Tenant lookup failed');
@@ -209,16 +224,18 @@ export async function POST(event: RequestEvent): Promise<Response> {
 		if (err instanceof z.ZodError) {
 			// Go returned a tenant that fails the scope schema (id not a UUID, or an
 			// over-long slug / display_name) — refuse to sign it. Paths only.
-			console.error(
-				'[operator-scope] tenant lookup shape mismatch',
+			logUnsigned(
+				event,
+				'tenant lookup shape mismatch',
 				err.issues.map((i) => i.path.join('.'))
 			);
 		} else {
 			// The cookie code refused the caller: no person in the access token to bind to, or a
 			// reasonless entry into a company the token does not name (capabilities and the token
 			// disagreed about the caller's own company).
-			console.error(
-				'[operator-scope] scope cookie not signed: the signed-in caller does not match the context'
+			logUnsigned(
+				event,
+				'scope cookie not signed: the signed-in caller does not match the context'
 			);
 		}
 		return jsonError(502, 'tenant_lookup_failed', 'Tenant lookup failed');
