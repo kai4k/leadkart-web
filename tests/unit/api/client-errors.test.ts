@@ -40,3 +40,33 @@ describe('reportClientError', () => {
 		expect(errors).not.toHaveBeenCalled();
 	});
 });
+
+describe('createBrowserErrorReporter (loaded on the first report)', () => {
+	it('turns what broke into a report: the route id when Kit has one, else the scrubbed pathname', async () => {
+		const { createBrowserErrorReporter } = await import('#lib/api/client-errors.ts');
+		const send = vi.fn();
+		const report = createBrowserErrorReporter(send);
+		const reference = '0b6f4c1e-8d2a-4c57-9a43-2f7e1d5b9c10';
+		report({
+			error: new Error('a'),
+			kind: 'handle',
+			routeId: '/(app)/home',
+			pathname: '/home',
+			reference
+		});
+		report({ error: new Error('b'), kind: 'error', pathname: `/leads/${reference}?q=x` });
+		expect(send.mock.calls.map((c) => c[0])).toMatchObject([
+			{ message: 'a', kind: 'handle', route: '/(app)/home', reference },
+			{ message: 'b', kind: 'error', route: '/leads/:id' }
+		]);
+	});
+
+	it('keeps the reporter caps: at most 10 a page load', async () => {
+		const { createBrowserErrorReporter } = await import('#lib/api/client-errors.ts');
+		const send = vi.fn();
+		const report = createBrowserErrorReporter(send);
+		for (let i = 0; i < 50; i++)
+			report({ error: new Error(`frame ${i}`), kind: 'error', pathname: '/' });
+		expect(send).toHaveBeenCalledTimes(10);
+	});
+});

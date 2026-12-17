@@ -1,11 +1,19 @@
 import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { BrowserErrorInput } from '#lib/utils/error-reporter.ts';
+import type * as HooksModule from '../../../src/hooks.client';
 
-vi.mock('#lib/i18n/index.ts', () => ({ initI18n: () => {} }));
-const reportClientError = vi.hoisted(() => vi.fn((_report: unknown) => Promise.resolve()));
-vi.mock('#lib/api/client-errors.ts', () => ({ reportClientError }));
-
-const { handleError } = await import('../../../src/hooks.client');
+vi.mock('#lib/i18n/index.ts', () => ({ initI18n: () => {}, readDocumentLocale: () => 'en' }));
+vi.mock('svelte-i18n', () => ({ waitLocale: () => Promise.resolve() }));
+/** What reached the reporter (the whole reporter is loaded on the first report: hooks.client.ts says why). */
+const reported = vi.hoisted(() => [] as BrowserErrorInput[]);
+const loads = vi.hoisted(() => ({ count: 0 }));
+vi.mock('#lib/api/client-errors.ts', () => ({
+	createBrowserErrorReporter: () => {
+		loads.count += 1;
+		return (input: BrowserErrorInput) => reported.push(input);
+	}
+}));
 
 type HandleErrorInput = Parameters<HandleClientError>[0];
 
@@ -15,19 +23,22 @@ const event = {
 } as unknown as HandleErrorInput['event'];
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
+// Every test its own hooks module, so its own reporter: one test's reports never spend another's cap or dedupe window.
+let hooks: typeof HooksModule;
+beforeEach(async () => {
+	vi.resetModules();
+	reported.length = 0;
+	loads.count = 0;
+	hooks = await import('../../../src/hooks.client');
+	// Framework and unknown branches log; keep test output pristine.
+	vi.spyOn(console, 'error').mockImplementation(() => {});
+});
+
+afterEach(() => vi.restoreAllMocks());
+
 describe('handleError (Kit 3 kind-based)', () => {
-	beforeEach(() => {
-		// Framework and unknown branches log; keep test output pristine.
-		vi.spyOn(console, 'error').mockImplementation(() => {});
-	});
-
-	afterEach(() => {
-		vi.restoreAllMocks();
-		reportClientError.mockClear();
-	});
-
 	it('keeps app errors (error(404, "Person not found")) on Kit defaults', () => {
-		const out = handleError({
+		const out = hooks.handleError({
 			kind: 'app',
 			error: { status: 404, message: 'Person not found' },
 			event
@@ -36,20 +47,21 @@ describe('handleError (Kit 3 kind-based)', () => {
 		expect(console.error).not.toHaveBeenCalled();
 	});
 
-	it('maps a framework 404 (route miss) to generic copy', () => {
-		const out = handleError({
+	it('maps a framework 404 (route miss) to generic copy, never reported (the reporter is not even loaded)', async () => {
+		const out = hooks.handleError({
 			kind: 'framework',
 			error: { status: 404, message: 'Not Found' },
 			event
 		});
 		expect(out).toEqual({ message: 'Page not found' });
 		expect(console.error).toHaveBeenCalledOnce();
-		// a missing page is a link or a typo, not a fault: never reported
-		expect(reportClientError).not.toHaveBeenCalled();
+		await Promise.resolve();
+		expect(loads.count).toBe(0);
+		expect(reported).toEqual([]);
 	});
 
 	it('keeps a framework non-404 4xx message', () => {
-		const out = handleError({
+		const out = hooks.handleError({
 			kind: 'framework',
 			error: { status: 405, message: 'Method Not Allowed' },
 			event
@@ -59,7 +71,7 @@ describe('handleError (Kit 3 kind-based)', () => {
 	});
 
 	it('maps a framework 500 to generic 5xx copy', () => {
-		const out = handleError({
+		const out = hooks.handleError({
 			kind: 'framework',
 			error: { status: 500, message: 'Internal Error' },
 			event
@@ -72,27 +84,67 @@ describe('handleError (Kit 3 kind-based)', () => {
 	});
 
 	it('hides unknown error detail behind 5xx copy', () => {
-		const out = handleError({ kind: 'unknown', error: new Error('db down'), event });
+		const out = hooks.handleError({ kind: 'unknown', error: new Error('db down'), event });
 		expect(out).toMatchObject({ message: 'Something went wrong on our end. Please try again.' });
 		expect(console.error).toHaveBeenCalledOnce();
 	});
 
 	it('reports an unexpected error once, under the reference the error page shows', async () => {
-		const out = handleError({ kind: 'unknown', error: new Error('render blew up'), event });
+		const error = new Error('render blew up');
+		const out = hooks.handleError({ kind: 'unknown', error, event });
 		const reference = (out as { reference?: string }).reference;
 		expect(reference).toMatch(UUID);
-		// the transport is imported on the first report (never statically: hooks.client.ts says why)
-		// (an earlier test's report may still arrive: count this one's)
-		const mine = () =>
-			reportClientError.mock.calls.filter(
-				(c: unknown[]) => (c[0] as { message?: string }).message === 'render blew up'
-			);
-		await vi.waitFor(() => expect(mine()).toHaveLength(1));
-		expect(mine()[0][0]).toMatchObject({
+		await vi.waitFor(() => expect(reported).toHaveLength(1));
+		expect(reported[0]).toEqual({
+			error,
 			kind: 'handle',
-			message: 'render blew up',
-			route: '/(app)/leads/[[id]]',
+			routeId: '/(app)/leads/[[id]]',
+			pathname: '/leads/1',
 			reference
 		});
+		expect(loads.count).toBe(1);
+	});
+});
+
+describe('the window listeners (init)', () => {
+	const fire = (init: ErrorEventInit) => window.dispatchEvent(new ErrorEvent('error', init));
+	// each test's init adds its own listeners: they go with the test, so one module's reporter never hears another's
+	const added: Array<[string, EventListenerOrEventListenerObject]> = [];
+	beforeEach(() => {
+		const add = window.addEventListener.bind(window);
+		vi.spyOn(window, 'addEventListener').mockImplementation(((
+			type: string,
+			listener: EventListenerOrEventListenerObject,
+			options?: boolean | AddEventListenerOptions
+		) => {
+			added.push([type, listener]);
+			add(type, listener, options);
+		}) as typeof window.addEventListener);
+	});
+	afterEach(() => {
+		for (const [type, listener] of added.splice(0)) window.removeEventListener(type, listener);
+	});
+
+	it('report an uncaught error with its pathname', async () => {
+		await hooks.init();
+		const error = new Error('click handler broke');
+		fire({ message: error.message, error });
+		await vi.waitFor(() => expect(reported).toHaveLength(1));
+		expect(reported[0]).toMatchObject({ error, kind: 'error', pathname: window.location.pathname });
+	});
+
+	it('ignore ResizeObserver-loop and cross-origin "Script error." noise (review M9)', async () => {
+		await hooks.init();
+		fire({ message: 'ResizeObserver loop completed with undelivered notifications.' });
+		fire({ message: 'ResizeObserver loop limit exceeded' });
+		fire({ message: 'Script error.' });
+		fire({ message: 'Script error.', error: null });
+		await new Promise((r) => setTimeout(r, 0));
+		// noise loads nothing; the next real error is the first report
+		expect(loads.count).toBe(0);
+		const error = new Error('real');
+		fire({ message: error.message, error });
+		await vi.waitFor(() => expect(reported).toHaveLength(1));
+		expect(reported[0]!.error).toBe(error);
 	});
 });

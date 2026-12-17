@@ -68,6 +68,18 @@ export function clientErrorReport(
 	};
 }
 
+/**
+ * What broke, as the hooks see it (`src/hooks.client.ts`): the caught value, where (Kit's route id when it has one,
+ * else the page's pathname, scrubbed into the report's route) and the reference the error page shows, if any.
+ */
+export interface BrowserErrorInput {
+	error: unknown;
+	kind: ClientErrorKind;
+	routeId?: string;
+	pathname: string;
+	reference?: string;
+}
+
 export interface ErrorReporter {
 	report(report: ClientErrorReport): void;
 }
@@ -101,4 +113,13 @@ export function createErrorReporter({
 			}
 		}
 	};
+}
+
+/** The reporter of one page load as the hooks call it: what broke becomes a report, within the reporter's caps. */
+export function createBrowserReporter(
+	send: (report: ClientErrorReport) => unknown
+): (input: BrowserErrorInput) => void {
+	const reporter = createErrorReporter({ send });
+	return ({ error, kind, routeId, pathname, reference }) =>
+		reporter.report(clientErrorReport(error, kind, routeId ?? reportRoute(pathname), reference));
 }

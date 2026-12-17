@@ -9,7 +9,8 @@ import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
  * one (and a framework 5xx) is reported to the BFF's log (POST
  * /api/client-errors) under a fresh reference the error page shows; so are an
  * uncaught error and an unhandled rejection outside Kit (window listeners,
- * installed by init). At most 10 reports a page load (createErrorReporter).
+ * installed by init), except the browser's own noise. At most 10 reports a page
+ * load (createErrorReporter, loaded with the transport on the first report).
  *
  * Server-side hooks (silent session refresh, server i18n init) live in
  * hooks.server.ts.
@@ -18,26 +19,36 @@ import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
  */
 import { waitLocale } from 'svelte-i18n';
 import { initI18n, readDocumentLocale } from '#lib/i18n/index.ts';
-import {
-	clientErrorReport,
-	createErrorReporter,
-	reportRoute,
-	type ClientErrorKind
-} from '#lib/utils/error-reporter.ts';
+import type { BrowserErrorInput, ClientErrorKind } from '#lib/utils/error-reporter.ts';
 
-// One reporter per page load: a loop that throws every frame sends at most 10 reports. The transport (the API
-// client) is imported on the first report, never statically: a statically imported module that builds a zod schema
-// would be bundled into a chunk that runs before zod-jitless above (a CSP eval violation), and the hooks stay small.
-const reporter = createErrorReporter({
-	send: (report) =>
-		import('#lib/api/client-errors.ts').then(
-			(m) => m.reportClientError(report),
-			() => {}
-		)
-});
+// The page load's reporter (at most 10 reports, the same message once in 5 s), with its transport, is imported on the
+// first report and kept: never statically, so it is on no route's first load, and no module that builds a zod schema
+// lands in a chunk that runs before zod-jitless above (a CSP eval violation). A failed import is dropped (the next
+// report tries again): a reporter never reports itself.
+let reporter: Promise<((input: BrowserErrorInput) => void) | null> | undefined;
+function report(input: BrowserErrorInput): void {
+	reporter ??= import('#lib/api/client-errors.ts').then(
+		(m) => m.createBrowserErrorReporter(),
+		() => {
+			reporter = undefined;
+			return null;
+		}
+	);
+	void reporter.then((send) => send?.(input));
+}
+
+/**
+ * Window `error` noise that is not this app's fault: the browser's "ResizeObserver loop" notice, and a cross-origin
+ * script's (an extension's) bare "Script error.". Kept here, not in the lazy reporter: noise loads nothing.
+ */
+function isNoise(message: unknown, error: unknown): boolean {
+	if (typeof message !== 'string') return false;
+	if (message.startsWith('ResizeObserver loop')) return true;
+	return (error === null || error === undefined) && /^Script error\.?$/.test(message);
+}
 
 function reportOutsideKit(error: unknown, kind: ClientErrorKind): void {
-	reporter.report(clientErrorReport(error, kind, reportRoute(window.location.pathname)));
+	report({ error, kind, pathname: window.location.pathname });
 }
 
 /** A fresh reference for a report the error page shows (none where randomUUID is missing). */
@@ -54,9 +65,10 @@ function newReference(): string | undefined {
 export const init: ClientInit = async () => {
 	// Start from the language the server rendered the page in (<html lang>), so there is no
 	// English-then-Hindi flash on hydration.
-	window.addEventListener('error', (event) =>
-		reportOutsideKit(event.error ?? event.message, 'error')
-	);
+	window.addEventListener('error', (event) => {
+		if (isNoise(event.message, event.error)) return;
+		reportOutsideKit(event.error ?? event.message, 'error');
+	});
 	window.addEventListener('unhandledrejection', (event) =>
 		reportOutsideKit(event.reason, 'rejection')
 	);
@@ -89,14 +101,13 @@ export const handleError: HandleClientError = ({ kind, error, event }) => {
 	// fault: not reported.
 	const reference = status >= 500 ? newReference() : undefined;
 	if (status >= 500) {
-		reporter.report(
-			clientErrorReport(
-				error,
-				'handle',
-				event.route?.id ?? reportRoute(event.url?.pathname ?? '/'),
-				reference
-			)
-		);
+		report({
+			error,
+			kind: 'handle',
+			routeId: event.route?.id ?? undefined,
+			pathname: event.url?.pathname ?? '/',
+			reference
+		});
 	}
 
 	// Return a safe error object that SvelteKit passes to the nearest
