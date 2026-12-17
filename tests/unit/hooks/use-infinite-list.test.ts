@@ -203,10 +203,11 @@ describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () =
 		const err = await refused();
 		// every list read: a first page that offers a new cursor, then a next page that Go refuses
 		let n = 0;
-		const queryFn = vi.fn(({ cursor }: { cursor?: string }) => {
-			if (cursor !== undefined) throw err;
-			return { items: [1], has_more: true, next_cursor: `c${++n}` };
-		});
+		const queryFn = vi.fn(({ cursor }: { cursor?: string }) =>
+			cursor !== undefined
+				? Promise.reject(err)
+				: Promise.resolve({ items: [1], has_more: true, next_cursor: `c${++n}` })
+		);
 		const { dispose } = inRoot(() =>
 			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'drift'], queryFn }) })
 		);

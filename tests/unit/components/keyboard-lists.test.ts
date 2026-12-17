@@ -242,7 +242,7 @@ describe('form keys', () => {
 });
 
 describe('the shortcut registry', () => {
-	let hostProps: { shown: boolean };
+	let hostProps: { shown: boolean; props: Record<string, unknown> };
 	function host(child?: unknown, props: Record<string, unknown> = {}) {
 		target = document.body.appendChild(document.createElement('div'));
 		let registry!: ShortcutRegistry;

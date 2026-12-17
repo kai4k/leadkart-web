@@ -17,7 +17,8 @@ import { SvelteURL } from 'svelte/reactivity';
 const NEW_PARAM = 'new';
 
 /** The address the person sees: a shallow `replaceState` moves it without moving `page.url` (the loaded URL). */
-const addressNow = (): URL => page.shallow?.url ?? page.url;
+const addressNow = (): Pick<typeof page.url, 'href' | 'pathname' | 'searchParams'> =>
+	page.shallow?.url ?? page.url;
 
 /** Moves the address to `path` (a page this route already serves) without a navigation. */
 function shallow(path: string): Promise<void> {
@@ -47,7 +48,7 @@ export function createNewParam(open: () => void, may: () => boolean): void {
  * screen do not run again, and no history entry, so Back once leaves the page. From another page it is a navigation.
  */
 export function openCreate(href: string): void {
-	const target = new SvelteURL(href, page.url);
+	const target = new SvelteURL(href, page.url.href);
 	if (target.pathname === addressNow().pathname) {
 		const here = new SvelteURL(addressNow().href);
 		here.searchParams.set(NEW_PARAM, '1');
