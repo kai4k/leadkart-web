@@ -2,8 +2,8 @@
 /**
  * `npm run size:report` (after `npm run build`): the gzip size of every area of the build, REPORT ONLY. It writes
  * `size-report.json` (`{ areas: { [key]: { label, gzip } } }`, bytes) and `size-report.md`, and prints the table.
- * CI compares the PR's report with the base branch's (`scripts/size-diff.mjs`); the one hard byte cap is the critical
- * path (`npm run size:critical`). Policy: docs/performance/size-budget-policy.md.
+ * CI compares the PR's report with the base branch's (`scripts/size-diff.mjs`); the key routes' first load is printed by
+ * `npm run size:critical`. No size is capped. Policy: docs/performance/size-budget-policy.md.
  *
  * Areas (scripts/size/areas.mjs): `shared`, each dock app's own route chunks, the sign-in pages, the bulk import
  * (the wizard, then each kind's page), the import file reader's worker, and the total CSS.
