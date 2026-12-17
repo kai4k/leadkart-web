@@ -843,7 +843,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -2265,7 +2265,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -2397,7 +2397,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -3079,7 +3079,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -7013,7 +7013,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -7627,7 +7627,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -8313,7 +8313,7 @@ export interface paths {
 				query?: {
 					role?: 'requester' | 'approver';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -9144,7 +9144,7 @@ export interface paths {
 				query?: {
 					role?: 'requester' | 'approver';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -9988,7 +9988,7 @@ export interface paths {
 				query?: {
 					status?: 'new' | 'in_call' | 'verified' | 'rejected' | 'busy';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -10313,7 +10313,7 @@ export interface paths {
 					/** @description Comma-separated */
 					dosage_forms?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -10616,7 +10616,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -12187,7 +12187,7 @@ export interface paths {
 						| 'write_off'
 						| 'return_to_maker';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -12316,7 +12316,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -12926,7 +12926,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -13216,7 +13216,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -15250,7 +15250,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -16704,7 +16704,7 @@ export interface paths {
 						| 'failed'
 						| 'withdrawn';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -17628,7 +17628,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -18586,7 +18586,7 @@ export interface paths {
 					box: 'to_decide' | 'mine';
 					kind?: 'discount' | 'write_off';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -19419,7 +19419,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -20209,7 +20209,7 @@ export interface paths {
 				query?: {
 					page_size?: components['parameters']['PageSize'];
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -20974,7 +20974,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -22006,7 +22006,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -22908,7 +22908,7 @@ export interface paths {
 					source_id?: string;
 					target_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -23308,6 +23308,315 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/imports/{importId}/credit-application-proposals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Preview an import's credits applied oldest first, per customer
+		 * @description Apply credit 3 (owner 2026-12-14, "Cut-over of imported credits"). For one committed opening-balances import
+		 *     (`importId`, the id its openings carry), proposes per customer the import's credits set oldest first against the
+		 *     same import's opening bills of that customer. A credit is an opening of the import that owes below zero (an
+		 *     `on_account` opening, or a bill or difference below zero), ordered by `(bill_date, id)`; a bill is an opening of
+		 *     the import of kind `bill` or `difference` that owes at least 1, settled by the oldest-first rule (due date, bill
+		 *     date, id). LeadKart invoices and the credits of other imports are never read. Each credit is one application
+		 *     batch; the proposal is never written here. `fingerprint` is the state read: the confirm
+		 *     (`POST .../credit-applications`) carries it back and applies only the customers that have not moved since. The fingerprint covers only the customers with a line. Documents dated after the company business day are left out (they can never be applied) and their credit counts in `totals.credit_left_paise`.
+		 *     `parties` lists only customers with at least one line; `totals.parties` counts them; `totals.credits` is the
+		 *     credits a line draws on, `totals.bills_settled` the bills a line settles (wholly or in part), and
+		 *     `totals.credit_left_paise` the import's credit that stays on account after the proposal (every customer, those
+		 *     with no line included: the web offers "Apply credit" on them). An import with nothing to apply answers 200 with
+		 *     no party. The caller's lead scope narrows the customers (ADR 0075): a customer outside it is neither proposed
+		 *     nor part of the fingerprint. Unknown import (no opening of it in the company) 404 `import_not_found`; an id that
+		 *     is no UUID 400 `invalid_id`. Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					importId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The proposal */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ImportCreditPreviewDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `import_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/imports/{importId}/credit-applications': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Apply an import's credits oldest first for every customer
+		 * @description Apply credit 3. Confirms the preview of `GET .../credit-application-proposals`: the body carries its
+		 *     `fingerprint`. Each customer of the import is applied in its own transaction under the customer's money lock: its
+		 *     credits and bills of the import are read again under the lock, and only a customer whose state is the one the
+		 *     fingerprint read is written, one application batch per credit (source `opening`, the credit's id), dated the later
+		 *     of the credit's and its latest bill's `bill_date`, by the confirmer (a member, or LeadKart support inside an
+		 *     impersonation session: `created_by_support`). A credit against more than 100 bills is written as several batches of
+		 *     at most 100 in the same transaction. Every customer of the fingerprint that the caller may see is applied, listed in
+		 *     `skipped`, or counted in `remaining_parties`. A customer that moved since the preview (a receipt against one of its
+		 *     bills, a new bill or credit), or proposes nothing now (its bill was paid), is not written and is listed in `skipped`
+		 *     with reason `changed`; one whose write failed or was refused rolled back alone and is listed with reason `failed`;
+		 *     every other customer stands. A customer with a proposal that the fingerprint did not cover is ignored, not listed:
+		 *     the next preview offers it. Documents dated after the company business day are left out of the proposal and so of
+		 *     the fingerprint. A person previews again to have a skipped customer proposed afresh.
+		 *     **Time budget.** No new customer is started after 6 seconds (the BFF gives up at 10): the answer is 200 with
+		 *     `remaining_parties` (the customers not reached) and `next_fingerprint` (the fingerprint reduced to them, with the
+		 *     digests the person saw): confirm again with it until both are absent. At least one customer is tried, so each
+		 *     confirm makes progress. A follow-up with `next_fingerprint` can answer 409 `nothing_to_apply` when the rest was settled
+		 *     by someone else meanwhile: treat it as finished. After a confirm whose answer was lost, a retry lists the customers it
+		 *     already wrote as `changed`. A request cancelled or aborted mid-run is an error, never a 200: nothing is stored under the
+		 *     command id, customers already written stand, and a retry carries on. `applications` counts the entries written (one
+		 *     per credit and bill it settled). The caller's lead scope narrows the customers (ADR 0075). Idempotent on `X-Command-Id`: a replay answers
+		 *     the stored 200; a second command id for the same fingerprint finds nothing left to apply. Refusals: a fingerprint
+		 *     that is not a preview's 422 `validation_failed` with `errors.fingerprint = [required | invalid]`; an import the
+		 *     company has no opening of 404 `import_not_found`; nothing to propose (every credit applied, or none has a bill)
+		 *     409 `nothing_to_apply`. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					importId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ApplyImportCreditsRequest'];
+				};
+			};
+			responses: {
+				/** @description What was written and who was skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ApplyImportCreditsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `import_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `nothing_to_apply` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` with `errors.fingerprint = [required | invalid]` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/credit-applications/{applicationId}/reversals': {
 		parameters: {
 			query?: never;
@@ -23487,7 +23796,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -25219,7 +25528,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -27435,7 +27744,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -28335,7 +28644,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -28747,7 +29056,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -29785,7 +30094,7 @@ export interface paths {
 				query?: {
 					page_size?: components['parameters']['PageSize'];
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -31029,7 +31338,7 @@ export interface paths {
 					/** @description Keeps the suppliers missing their state (an imported supplier with neither a GSTIN nor a State) or this licence their kind needs (a gap `missing_fields` names). Any other value is 400 `invalid_missing_filter`. */
 					missing?: 'state' | 'drug_licence' | 'mfg_licence';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -32889,7 +33198,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -33122,7 +33431,7 @@ export interface paths {
 				query?: {
 					active?: 'active' | 'inactive';
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -34147,7 +34456,7 @@ export interface paths {
 			parameters: {
 				query?: {
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -34284,7 +34593,7 @@ export interface paths {
 						| 'cancelled';
 					supplier_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -35232,7 +35541,7 @@ export interface paths {
 					to_bill?: boolean;
 					supplier_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -35755,7 +36064,7 @@ export interface paths {
 					q?: components['parameters']['PurchaseSearch'];
 					supplier_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -36254,7 +36563,7 @@ export interface paths {
 				query?: {
 					supplier_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -36773,6 +37082,309 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/imports/{importId}/credit-application-proposals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * Preview an import's supplier credits applied oldest first, per supplier
+		 * @description Apply credit 3 (owner 2026-12-14, "Cut-over of imported credits"). For one committed opening-balances import
+		 *     (`importId`, the id its opening payables carry), proposes per supplier the import's credits set oldest first
+		 *     against the same import's opening bills of that supplier. A credit is an opening payable of the import that owes
+		 *     below zero (an `on_account` opening, or a bill or difference below zero), ordered by `(bill_date, id)`; a bill is
+		 *     an opening payable of the import of kind `bill` or `difference` that owes at least 1, settled by the oldest-first
+		 *     rule (due date, bill date, id). Bills, payments and the credits of other imports are never read. Each credit is
+		 *     one application batch; the proposal is never written here. `fingerprint` is the state read: the confirm
+		 *     (`POST .../credit-applications`) carries it back and applies only the suppliers that have not moved since. The fingerprint covers only the suppliers with a line. Documents dated after the business day are left out and their credit counts in `totals.credit_left_paise`. The
+		 *     answer has the shape of the orders preview (`ImportCreditPreviewDto`, `party_id` a supplier). `parties` lists only
+		 *     suppliers with at least one line; `totals.credit_left_paise` is the import's credit that stays on account after
+		 *     the proposal, every supplier included. An import with nothing to apply answers 200 with no party. Payables are
+		 *     company-wide by permission (Purchase has no record scope): every supplier of the import is covered. Unknown import
+		 *     404 `import_not_found`; an id that is no UUID 400 `invalid_id`. Gate `purchase.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					importId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The proposal */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ImportCreditPreviewDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `import_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/imports/{importId}/credit-applications': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Apply an import's supplier credits oldest first for every supplier
+		 * @description Apply credit 3. Confirms the preview of `GET .../credit-application-proposals`: the body carries its
+		 *     `fingerprint`. Each supplier of the import is applied in its own transaction under the supplier's money lock: its
+		 *     credits and bills of the import are read again under the lock, and only a supplier whose state is the one the
+		 *     fingerprint read is written, one application batch per credit (source `opening`, the credit's id), dated the later
+		 *     of the credit's and its latest bill's `bill_date` and never after the company's business day, by the confirmer (a
+		 *     member, or LeadKart support inside an impersonation session). A supplier that moved since the preview (a payment
+		 *     against one of its bills, a new bill or credit), or proposes nothing now, is listed in `skipped` with reason
+		 *     `changed`; one whose write failed or was refused rolled back alone and is listed with reason `failed`; every other
+		 *     supplier stands. A supplier with a proposal that the fingerprint did not cover is ignored, not listed. Documents
+		 *     dated after the business day are left out of the proposal and the fingerprint. A credit against more than 100 bills
+		 *     is written as several batches of at most 100. Every supplier of the fingerprint is applied, listed in `skipped` or
+		 *     counted in `remaining_parties`. **Time budget:** no new supplier is started after 6 seconds (the BFF gives up at
+		 *     10): the answer is 200 with `remaining_parties` and `next_fingerprint` (the fingerprint reduced to the suppliers not
+		 *     reached): confirm again with it until both are absent; at least one supplier is tried each time. A follow-up can answer
+		 *     409 `nothing_to_apply` when the rest was settled by someone else meanwhile (treat it as finished); after a confirm whose
+		 *     answer was lost, a retry lists the suppliers it already wrote as `changed`. A cancelled or
+		 *     aborted request is an error, never a 200: nothing is stored under the command id and a retry carries on.
+		 *     `applications` counts entries written. Idempotent on `X-Command-Id`. Refusals: a fingerprint that is not a preview's 422
+		 *     `validation_failed` with
+		 *     `errors.fingerprint = [required | invalid]`; an unknown import 404 `import_not_found`; nothing to propose 409
+		 *     `nothing_to_apply`. Gate `purchase.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					importId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ApplyImportCreditsRequest'];
+				};
+			};
+			responses: {
+				/** @description What was written and who was skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ApplyImportCreditsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `import_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `nothing_to_apply` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` with `errors.fingerprint = [required | invalid]` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/credit-applications': {
 		parameters: {
 			query?: never;
@@ -36799,7 +37411,7 @@ export interface paths {
 					source_id?: string;
 					target_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -37391,7 +38003,7 @@ export interface paths {
 					supplier_id?: string;
 					as_of?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -37624,7 +38236,7 @@ export interface paths {
 					q?: components['parameters']['PurchaseSearch'];
 					supplier_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -38289,7 +38901,7 @@ export interface paths {
 					open?: boolean;
 					job_worker_id?: string;
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -39166,7 +39778,7 @@ export interface paths {
 				query: {
 					kind: components['schemas']['ImportKind'];
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -39433,7 +40045,7 @@ export interface paths {
 					import_id?: string;
 					status?: components['schemas']['InboxRowStatus'];
 					/**
-					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 					 *     list from its first page.
 					 */
@@ -44767,6 +45379,73 @@ export interface components {
 				available_paise: number;
 			}[];
 		};
+		ImportCreditPreviewDto: {
+			/** @description The state the proposal read (`v1.` and base64url). Send it back unchanged to the confirm. */
+			fingerprint: string;
+			totals: {
+				/** @description Customers with at least one line. */
+				parties: number;
+				/** @description Credits a line draws on (one application batch each). */
+				credits: number;
+				/** @description Bills a line settles, wholly or in part. */
+				bills_settled: number;
+				/** Format: int64 */
+				amount_paise: number;
+				/**
+				 * Format: int64
+				 * @description The import's credit that stays on account after the proposal, every customer.
+				 */
+				credit_left_paise: number;
+			};
+			parties: {
+				/** Format: uuid */
+				party_id: string;
+				party_name: string;
+				/** Format: int64 */
+				amount_paise: number;
+				/** Format: int64 */
+				credit_left_paise: number;
+				lines: {
+					/** Format: uuid */
+					source_id: string;
+					/** @description The credit's own number (maybe empty). */
+					source_number: string;
+					/** Format: uuid */
+					target_id: string;
+					/** @description The bill's own number (maybe empty). */
+					target_number: string;
+					/** Format: date */
+					target_due_on: string;
+					/** Format: int64 */
+					amount_paise: number;
+				}[];
+			}[];
+		};
+		ApplyImportCreditsRequest: {
+			/** @description The `fingerprint` of the preview the person confirmed. */
+			fingerprint: string;
+		};
+		ApplyImportCreditsResponse: {
+			applied_parties: number;
+			/** @description Entries written: one per credit and bill it settled. */
+			applications: number;
+			/** Format: int64 */
+			amount_paise: number;
+			/** @description Present when the run used its time budget: the parties not reached. Confirm again with next_fingerprint. */
+			remaining_parties?: number;
+			/** @description Present with remaining_parties: the fingerprint reduced to the parties not reached, with the digests the person saw. */
+			next_fingerprint?: string;
+			skipped: {
+				/** Format: uuid */
+				party_id: string;
+				party_name: string;
+				/**
+				 * @description `changed`: it moved since the preview (or is new); `failed`: its write failed or was refused and rolled back.
+				 * @enum {string}
+				 */
+				reason: 'changed' | 'failed';
+			}[];
+		};
 		OrderEffectDto: {
 			/** @enum {string} */
 			status: 'pending' | 'applied' | 'failed';
@@ -47146,7 +47825,7 @@ export interface components {
 			};
 			content?: never;
 		};
-		/** @description Malformed request (invalid body, bad param shape). On a list: `invalid_cursor`, and `invalid_page_size` when `page_size` is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar's codes (ADR 00NN, list sort and filter, §1). */
+		/** @description Malformed request (invalid body, bad param shape). On a list: `invalid_cursor`, and `invalid_page_size` when `page_size` is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar's codes (ADR 0089, list sort and filter, §1). */
 		BadRequest: {
 			headers: {
 				[name: string]: unknown;
@@ -47460,7 +48139,7 @@ export interface components {
 		 */
 		XCommandId: string;
 		/**
-		 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+		 * @description Opaque keyset cursor (version 2, ADR 0089): it names the sort it was issued for. Omit for the first page.
 		 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
 		 *     list from its first page.
 		 */
