@@ -467,6 +467,7 @@
 			"csrf_mismatch": "Your session token is out of date — reload the page and try again.",
 			"scope_changed": "Your tenant context changed in another tab. Reloading.",
 			"file_too_large": "This file is too large to upload.",
+			"upload_not_replayed": "Your session renewed. Upload the file again.",
 			"scope_invalid": "Operator scope expired — select the tenant again",
 			"role_hierarchy_cycle": "That reporting line would make a role report to itself, directly or through others.",
 			"role_hierarchy_self_reference": "A role can't report to itself.",

@@ -4,7 +4,7 @@
  * be unit-tested without a server.
  */
 
-import { deadlineSignal } from '../api/abort.ts';
+import { anySignal, deadlineSignal } from '../api/abort.ts';
 import { currentClientAddress, FORWARDED_FOR_HEADER } from './client-address.ts';
 import { config } from './config.ts';
 import { CORRELATION_HEADER, currentCorrelationId } from './correlation.ts';
@@ -143,6 +143,75 @@ export interface UpstreamTimeout {
 export function upstreamTimeout(parent: AbortSignal | undefined, ms: number): UpstreamTimeout {
 	const { signal, stopTimer } = deadlineSignal(parent, ms);
 	return { signal, headersReceived: stopTimer };
+}
+
+/** Why an upload's transfer ended before Go answered, when it was the transfer's fault (not Go's). */
+export type UploadTransferFailure = 'length_mismatch' | 'stalled';
+
+export interface UploadTransfer {
+	/** The browser's body as Go receives it: counted, and cut where it runs past its declared length. */
+	body: ReadableStream<Uint8Array>;
+	signal: AbortSignal;
+	/** Call as soon as Go's response headers arrive: every clock stops (the signal keeps following `parent`). */
+	headersReceived: () => void;
+	/** Why the transfer failed, when it did: the body was not its declared length, or no byte came for `idleMs`. */
+	failure: () => UploadTransferFailure | null;
+}
+
+/**
+ * An upload's clocks and count (program task X1, review I1/M2). While the body is sending there is no total budget,
+ * only an idle limit: no byte for `idleMs` ends the call (a phone on a slow link takes as long as it takes, a stalled
+ * one does not hold the socket). Once the last byte is out, Go has `ttfbMs` to answer (its time to first byte, per
+ * path). The proxy counts the bytes itself: past the declared `length` (which `bodySizeRefusal` held within the cap)
+ * the body is cut and the call fails, as is a body that ends short of it, so what Go receives is exactly the
+ * `Content-Length` it was told. The signal follows `parent` (the browser request) throughout.
+ */
+export function uploadTransfer(
+	source: ReadableStream<Uint8Array>,
+	parent: AbortSignal | undefined,
+	{ length, idleMs, ttfbMs }: { length: number; idleMs: number; ttfbMs: number }
+): UploadTransfer {
+	const own = new AbortController();
+	let failure: UploadTransferFailure | null = null;
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const clock = (ms: number, why: UploadTransferFailure | null) => {
+		clearTimeout(timer);
+		timer = setTimeout(() => {
+			failure = why;
+			own.abort(new DOMException(why ? 'Upload stalled' : 'Request timed out', 'TimeoutError'));
+		}, ms);
+	};
+	const cut = (message: string) => {
+		clearTimeout(timer);
+		failure = 'length_mismatch';
+		const reason = new RangeError(message);
+		own.abort(reason);
+		return reason;
+	};
+	let sent = 0;
+	const counted = new TransformStream<Uint8Array, Uint8Array>({
+		transform(chunk, controller) {
+			sent += chunk.byteLength;
+			if (sent > length) return controller.error(cut('The body runs past its Content-Length'));
+			clock(idleMs, 'stalled');
+			controller.enqueue(chunk);
+		},
+		flush(controller) {
+			if (sent !== length)
+				return controller.error(cut('The body ends short of its Content-Length'));
+			// Sent in full: from here Go's time to first byte.
+			clock(ttfbMs, null);
+		}
+	});
+	clock(idleMs, 'stalled');
+	const combined = parent ? anySignal([parent, own.signal]) : undefined;
+	const signal = combined?.signal ?? own.signal;
+	return {
+		body: source.pipeThrough(counted, { signal }),
+		signal,
+		headersReceived: () => clearTimeout(timer),
+		failure: () => failure
+	};
 }
 
 /**

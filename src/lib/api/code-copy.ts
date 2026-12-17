@@ -17,6 +17,8 @@ const CODES = [
 	'scope_changed',
 	// the BFF 413 for an upload above the cap of its path (body-limits.ts; FileTooLargeError)
 	'file_too_large',
+	// the BFF 503 for a streamed upload after a session renewal: send it again (UploadNotReplayedError)
+	'upload_not_replayed',
 	'scope_invalid',
 	// An operator acting inside another tenant
 	'tenant_scope_not_supported',

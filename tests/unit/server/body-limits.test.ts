@@ -20,11 +20,11 @@ const len = (n: number) => new Headers({ 'content-length': String(n) });
 
 describe('the table', () => {
 	it('names the three upload paths with their caps, every other path 1 MiB', () => {
-		expect(UPLOAD_LIMITS.map((l) => [l.method, l.path, l.maxBytes])).toEqual([
-			['POST', 'v1/files', MiB + 64 * KiB],
-			['POST', 'v1/files/employee-documents', 5 * MiB + 64 * KiB],
+		expect(UPLOAD_LIMITS.map((l) => [l.method, l.path, l.maxBytes, l.ttfbMs])).toEqual([
+			['POST', 'v1/files', MiB + 64 * KiB, 10_000],
+			['POST', 'v1/files/employee-documents', 5 * MiB + 64 * KiB, 10_000],
 			// Go plan 8 / web plan 6: POST /v1/imports/marg-conversions, streamed
-			['POST', 'v1/imports/marg-conversions', 24 * MiB]
+			['POST', 'v1/imports/marg-conversions', 24 * MiB, 60_000]
 		]);
 		for (const l of UPLOAD_LIMITS) expect(l.why.length, l.path).toBeGreaterThan(20);
 		expect(DEFAULT_BODY_LIMIT).toBe(MiB);

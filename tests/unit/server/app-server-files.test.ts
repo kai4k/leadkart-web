@@ -193,10 +193,14 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/body-limits.ts#bodyTooLarge':
 			'413 body_too_large when a body without a length runs past 1 MiB (a fixed JSON answer).',
 		'src/lib/server/body-limits.ts#DEFAULT_BODY_LIMIT': 'The 1 MiB every path but an upload takes.',
+		'src/lib/server/body-limits.ts#declaredLength':
+			"The request's own Content-Length as a number (pure, reads headers only): the length an upload is counted to and forwarded with.",
 		'src/lib/server/body-limits.ts#readBodyCapped':
 			'Reads a non-upload body into memory once, stopping past 1 MiB (the buffer a refresh replays).',
-		'src/lib/server/body-limits.ts#uploadBodyLimit':
-			'Is this an upload path (the one table): its body streams to Go unbuffered and is never replayed.',
+		'src/lib/server/body-limits.ts#UPLOAD_IDLE_MS':
+			'The 30 s an upload may go without a byte while it sends (a constant).',
+		'src/lib/server/body-limits.ts#uploadLimit':
+			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
 			"The one browser header forwarded: a bulk import chunk's or held-row retry's X-Command-Id (POST, a path ending /bulk or /bulk/retry, a UUID only); pure, no I/O.",
@@ -227,7 +231,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/impersonation.ts#readImpersonation':
 			'The held session, bound to the signed-in operator (cookie read only).',
 		'src/lib/server/log.ts#log':
-			"One JSON warn line when Go answers 500 or more: the correlation id, the route id, the method, Go's status and the duration; never the path, query, a header or a body (allow-listed keys only, no I/O but stdout).",
+			'JSON warn lines: Go answers 500 or more, Go cannot be reached (or timed out), or an impersonation answer cannot be held: the correlation id, the route id, the method, the status and the duration; never the path, query, a header or a body (allow-listed keys only, no I/O but stdout).',
 		'src/lib/server/proxy.ts#buildUpstreamUrl': 'The only way a request path becomes a Go URL.',
 		'src/lib/server/proxy.ts#isTokenEndpoint': 'Token endpoints are never proxied.',
 		'src/lib/server/proxy.ts#pickResponseHeaders': 'Allowlist of response headers.',
@@ -235,6 +239,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/proxy.ts#stripTokenFields': 'Token fields never reach the browser.',
 		'src/lib/server/proxy.ts#upstreamStatus': 'Maps an upstream failure to a status.',
 		'src/lib/server/proxy.ts#upstreamTimeout': 'Upstream deadline.',
+		'src/lib/server/proxy.ts#uploadTransfer':
+			"An upload's body as Go receives it (counted, cut past its declared length) and its clocks: 30 s idle while sending, then the path's time to first byte; no I/O of its own (timers and the request's stream).",
 		'src/lib/server/scope-context.ts#pageShowsCurrentContext': 'The context fingerprint check.',
 		'src/lib/server/scope.ts#clearOperatorScope':
 			'A session that opens ends the operator scope (the two are exclusive).',
@@ -466,7 +472,20 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// before. Header comment item 10. New import #lib/server/body-limits.ts (five pinned callees, pure but for reading
 	// the request's own body). No new Go call, cookie, header or log line; nothing of the body is logged. Re-read in
 	// full after prettier; hash computed from the file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': '3cfb3c8c3267587a73bf5953',
+	// Upload transfer review (2026-12-17, production lane A fix wave: review prodweb-A-bff I1, M2, M3, M7). An upload
+	// (uploadLimit: the one table, now with each path's time to first byte; MARG is POST v1/imports/marg-conversions)
+	// goes to Go with its verified Content-Length (declaredLength, after bodySizeRefusal) and its body through
+	// uploadTransfer (proxy.ts): counted, cut past the declared length or failed short of it (400
+	// body_length_mismatch), no byte for 30 s while sending ends it (408 upload_stalled), and only once the last byte is
+	// out does the path's time to first byte run (10 s; MARG 60 s); headersReceived stops it. No total budget while
+	// sending. Non-upload calls keep upstreamTimeout unchanged. upload_not_replayed reads "Your session renewed. Upload
+	// the file again." The two console.warn lines that wrote the path (a transport failure, an impersonation answer not
+	// held) are now log('warn') lines with correlation_id, route 'api/[...path]', method and status (the transport one
+	// adds duration_ms); never the path, query, a header or a body. New callees: body-limits#declaredLength,
+	// #UPLOAD_IDLE_MS, #uploadLimit (replaces #uploadBodyLimit), proxy#uploadTransfer; no new import module, Go call,
+	// cookie or forwarded browser header (content-length is the BFF's own verified number). Re-read in full after
+	// prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
+	'api/[...path]/+server.ts': 'aa1200b1202451c819fffe36',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

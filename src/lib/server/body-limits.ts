@@ -23,11 +23,22 @@ const MiB = 1024 * KiB;
 /** Every path that is not an upload: the 1 MiB the BFF always took (a bulk import chunk is up to 960,000 bytes). */
 export const DEFAULT_BODY_LIMIT = MiB;
 
-interface UploadLimit {
+/** Time to first byte of Go's answer to an upload, counted from its last byte sent (`UploadLimit.ttfbMs`). */
+export const UPLOAD_TTFB_MS = 10_000;
+
+/**
+ * While an upload is sending, the longest wait for its next byte. No total budget replaces it: a large file on a slow
+ * link takes as long as it takes, a stalled one ends here (the proxy's `uploadTransfer`).
+ */
+export const UPLOAD_IDLE_MS = 30_000;
+
+export interface UploadLimit {
 	method: 'POST';
 	/** The proxied path under `/api/` (`v1/files`); a `{name}` segment matches any one segment. */
 	path: string;
 	maxBytes: number;
+	/** How long Go may take to answer once the whole body is sent (`UPLOAD_TTFB_MS` unless it converts first). */
+	ttfbMs: number;
 	why: string;
 }
 
@@ -37,19 +48,23 @@ export const UPLOAD_LIMITS: readonly UploadLimit[] = [
 		method: 'POST',
 		path: 'v1/files',
 		maxBytes: MiB + 64 * KiB,
+		ttfbMs: UPLOAD_TTFB_MS,
 		why: 'A document upload: a file of up to 1 MiB in a multipart body.'
 	},
 	{
 		method: 'POST',
 		path: 'v1/files/employee-documents',
 		maxBytes: 5 * MiB + 64 * KiB,
+		ttfbMs: UPLOAD_TTFB_MS,
 		why: "A person's document (People): a file of up to 5 MiB in a multipart body."
 	},
 	{
 		method: 'POST',
 		path: 'v1/imports/marg-conversions',
 		maxBytes: 24 * MiB,
-		why: "A MARG export for the converter: the company's whole masters file, up to 24 MiB."
+		// Go converts the whole file before it answers (Go plan 8).
+		ttfbMs: 60_000,
+		why: "A MARG export for the converter: the company's whole masters file, up to 24 MiB, converted before Go answers."
 	}
 ];
 
@@ -66,9 +81,20 @@ function matches(pattern: string, path: string): boolean {
 	return want.length === have.length && want.every((s, i) => s === have[i] || SEGMENT.test(s));
 }
 
-/** The cap of an upload path (`method` + the proxied path under `/api/`), or undefined when it is not one. */
+/** The entry of an upload path (`method` + the proxied path under `/api/`), or undefined when it is not one. */
+export function uploadLimit(method: string, path: string): UploadLimit | undefined {
+	return UPLOAD_LIMITS.find((l) => l.method === method && matches(l.path, path));
+}
+
+/** The cap of an upload path, or undefined when it is not one. */
 export function uploadBodyLimit(method: string, path: string): number | undefined {
-	return UPLOAD_LIMITS.find((l) => l.method === method && matches(l.path, path))?.maxBytes;
+	return uploadLimit(method, path)?.maxBytes;
+}
+
+/** The declared `Content-Length` of a request, when it is a whole number of bytes (`bodySizeRefusal` checked it). */
+export function declaredLength(headers: Headers): number | undefined {
+	const length = contentLength(headers);
+	return length === undefined || Number.isNaN(length) ? undefined : length;
 }
 
 const MUTATING: ReadonlySet<string> = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);

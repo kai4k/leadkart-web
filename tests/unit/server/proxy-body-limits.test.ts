@@ -164,3 +164,130 @@ describe('every other path keeps 1 MiB', () => {
 		expect(new TextDecoder().decode(body as ArrayBuffer)).toBe('{"name":"Asha"}');
 	});
 });
+
+describe('an upload is checked before its body and counted while it streams', () => {
+	it('without the CSRF token is 403 before the length check or Go (an oversized one too)', async () => {
+		const cookies = newJar();
+		const h = new Headers({ 'content-length': String(30 * MiB) });
+		h.set(SCOPE_CONTEXT_HEADER, scopeFingerprint(readOperatorScope(cookies), cookies));
+		const res = await POST({
+			request: new Request('http://app/api/v1/files', { method: 'POST', headers: h, body: 'x' }),
+			params: { path: 'v1/files' },
+			cookies,
+			locals: {},
+			getClientAddress: () => '203.0.113.9'
+		} as never);
+		expect(res.status).toBe(403);
+		expect(await res.json()).toMatchObject({ error: 'csrf_mismatch' });
+		expect(upstream).not.toHaveBeenCalled();
+	});
+
+	it('goes to Go with its verified Content-Length (not chunked), so Go can refuse it up front', async () => {
+		await post('v1/files', 'x'.repeat(300), { 'content-length': '300' });
+		const sent = (upstream.mock.calls[0]![1] as RequestInit).headers as Headers;
+		expect(sent.get('content-length')).toBe('300');
+	});
+
+	it('a body longer than its declared length is cut there: 400 body_length_mismatch, Go never gets the rest', async () => {
+		let receivedBytes = 0;
+		upstream.mockImplementationOnce(async (_url: string, init?: RequestInit) => {
+			const reader = (init!.body as ReadableStream<Uint8Array>).getReader();
+			try {
+				for (;;) {
+					const { done, value } = await reader.read();
+					if (done) break;
+					receivedBytes += value.byteLength;
+				}
+			} catch (cause) {
+				throw new TypeError('fetch failed', { cause });
+			}
+			return Response.json({ id: 'f1' }, { status: 201 });
+		});
+		const { stream } = streamOf(256 * KiB);
+		const res = await post('v1/files', stream, { 'content-length': String(100 * KiB) });
+		expect(res.status).toBe(400);
+		expect(await res.json()).toMatchObject({ error: 'body_length_mismatch' });
+		expect(receivedBytes).toBeLessThanOrEqual(100 * KiB);
+	});
+});
+
+describe('an upload is timed by its transfer, not by one budget (review I1)', () => {
+	beforeEach(() => vi.useFakeTimers());
+	afterEach(() => vi.useRealTimers());
+
+	/** `chunks` chunks of 1 KiB, one every `everyMs`, then none: a phone on a slow link. */
+	function slowBody(chunks: number, everyMs: number) {
+		let sent = 0;
+		return new ReadableStream<Uint8Array>({
+			async pull(c) {
+				if (sent >= chunks) return c.close();
+				await new Promise((r) => setTimeout(r, everyMs));
+				sent += 1;
+				c.enqueue(new Uint8Array(KiB).fill(97));
+			}
+		});
+	}
+
+	/** Go: reads the whole body, then answers `answerMs` later; an abort of the call rejects, as undici does. */
+	function goAnswersAfter(answerMs: number) {
+		upstream.mockImplementationOnce((_url: string, init?: RequestInit) => {
+			const signal = init!.signal!;
+			return new Promise<Response>((resolve, reject) => {
+				const abort = () => reject(signal.reason);
+				if (signal.aborted) return abort();
+				signal.addEventListener('abort', abort, { once: true });
+				void (async () => {
+					try {
+						const reader = (init!.body as ReadableStream<Uint8Array>).getReader();
+						for (;;) if ((await reader.read()).done) break;
+					} catch {
+						return;
+					}
+					setTimeout(() => resolve(Response.json({ id: 'f1' }, { status: 201 })), answerMs);
+				})();
+			});
+		});
+	}
+
+	it('a slow body is never cut while bytes keep coming (5 KiB over 100 s), then Go answers', async () => {
+		goAnswersAfter(1_000);
+		const pending = post('v1/files', slowBody(5, 20_000), { 'content-length': String(5 * KiB) });
+		await vi.advanceTimersByTimeAsync(102_000);
+		const res = await pending;
+		expect(res.status).toBe(201);
+	});
+
+	it('30 s with no byte while sending ends the call: 408 upload_stalled, Go aborted', async () => {
+		goAnswersAfter(1_000);
+		const pending = post('v1/files', slowBody(2, 31_000), { 'content-length': String(2 * KiB) });
+		await vi.advanceTimersByTimeAsync(31_000);
+		const res = await pending;
+		expect(res.status).toBe(408);
+		expect(await res.json()).toMatchObject({ error: 'upload_stalled' });
+		expect((upstream.mock.calls[0]![1] as RequestInit).signal!.aborted).toBe(true);
+	});
+
+	it('after the last byte, Go has its path time to first byte: 10 s for a document', async () => {
+		goAnswersAfter(11_000);
+		const pending = post('v1/files', slowBody(1, 25_000), { 'content-length': String(KiB) });
+		await vi.advanceTimersByTimeAsync(25_000 + 10_001);
+		const res = await pending;
+		expect(res.status).toBe(504);
+	});
+
+	it('after the last byte, a MARG conversion has 60 s', async () => {
+		goAnswersAfter(59_000);
+		const ok = post('v1/imports/marg-conversions', slowBody(1, 25_000), {
+			'content-length': String(KiB)
+		});
+		await vi.advanceTimersByTimeAsync(25_000 + 59_001);
+		expect((await ok).status).toBe(201);
+
+		goAnswersAfter(61_000);
+		const late = post('v1/imports/marg-conversions', slowBody(1, 1_000), {
+			'content-length': String(KiB)
+		});
+		await vi.advanceTimersByTimeAsync(1_000 + 60_001);
+		expect((await late).status).toBe(504);
+	});
+});

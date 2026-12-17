@@ -182,6 +182,9 @@ export class ApiError extends Error {
 		if (response.status === 422 && code === IMPORT_CHUNK_REFUSED_CODE) {
 			return importRefusalOf(response, body, traceId);
 		}
+		if (response.status === 503 && code === UPLOAD_NOT_REPLAYED_CODE) {
+			return new UploadNotReplayedError(traceId);
+		}
 		if (response.status === 413 && code === FILE_TOO_LARGE_CODE) {
 			const max = body?.max_bytes;
 			return new FileTooLargeError(
@@ -432,6 +435,23 @@ export class FileTooLargeError extends ApiError {
 		this.name = 'FileTooLargeError';
 		this.maxBytes = maxBytes;
 		this.message = codeCopy(FILE_TOO_LARGE_CODE) ?? 'This file is too large to upload.';
+	}
+}
+
+/** The proxy's 503 for a streamed upload it could not replay after renewing the session. */
+export const UPLOAD_NOT_REPLAYED_CODE = 'upload_not_replayed';
+
+/**
+ * A streamed upload went out on an expired session: the BFF renewed the session but cannot replay a stream, so the
+ * file is sent again (the form still holds it). Not an outage: Go was reached and the session is fine.
+ */
+export class UploadNotReplayedError extends ApiError {
+	declare readonly status: 503;
+	constructor(traceId?: string) {
+		super(503, traceId, UPLOAD_NOT_REPLAYED_CODE);
+		this.name = 'UploadNotReplayedError';
+		this.message =
+			codeCopy(UPLOAD_NOT_REPLAYED_CODE) ?? 'Your session renewed. Upload the file again.';
 	}
 }
 
