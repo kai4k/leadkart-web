@@ -34,7 +34,7 @@ import {
 	PurchaseSupplierOptions,
 	PurchaseSupplierPage
 } from '#lib/api/generated/index.ts';
-import { fake } from '../../../support/fake/vitest.ts';
+import { fake, fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -167,7 +167,7 @@ describe('option lists and derived views', () => {
 });
 
 describe('writes', () => {
-	const created = () => json({ id: ID, number: 'X-1' }, 201);
+	const created = () => json(fakeCreatedNumber({ id: ID, number: 'X-1' }), 201);
 	const creates: Array<[string, (b: never) => Promise<unknown>, string]> = [
 		['createSupplier', gw.createSupplier as never, '/api/v1/purchase/suppliers'],
 		['createMaterial', gw.createMaterial as never, '/api/v1/purchase/materials'],

@@ -23,6 +23,7 @@ import {
 	quotationListParams,
 	orderStones,
 	packBody,
+	orderPaid,
 	paidTotal,
 	paymentKindLabel,
 	quotationRow,
@@ -30,7 +31,7 @@ import {
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
-import { OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
+import { OrderReceivableDto, OrderTokenDto } from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeOrder,
@@ -235,7 +236,7 @@ describe('the discount against the caller’s limit', () => {
 		// the payments in hand would say 75,800: Go's figure wins (it also counts what the web cannot see)
 		expect(
 			amountDue({ grand_total_paise: 100_800, receivable }, true, [
-				{ kind: 'token', amount_paise: 25_000 }
+				{ kind: 'full', amount_paise: 25_000 }
 			])
 		).toBe(71_300);
 	});
@@ -313,16 +314,43 @@ describe('payments', () => {
 	const pay = (kind: Payment['kind'], amount: number): Payment =>
 		fakePayment({ id: U(9), order_id: U(1), kind, method: 'upi', amount_paise: amount });
 
-	it('counts receipts in and refunds out', () => {
-		expect(paidTotal([pay('token', 50_000), pay('full', 90_000), pay('refund', 10_000)])).toBe(
-			130_000
-		);
+	it('counts payments in, and refunds, returned cheques and money moved to an advance out', () => {
+		expect(
+			paidTotal([
+				pay('full', 90_000),
+				pay('refund', 10_000),
+				pay('cheque_return', 5_000),
+				pay('transfer_out', 20_000)
+			])
+		).toBe(55_000);
+	});
+
+	it('counts a held token in what is paid before the invoice, although it is no payment row', () => {
+		const token = (earmark: 'pending' | 'held' | 'applied' | 'released') =>
+			fake(OrderTokenDto, { kind: 'receipt', amount_paise: 50_000, earmark });
+		expect(orderPaid({ token: token('held') }, false, [pay('full', 10_000)])).toBe(60_000);
+		expect(orderPaid({ token: token('pending') }, false, [])).toBe(50_000);
+		// a receipt the order refused is the customer's credit, no longer the order's money
+		expect(orderPaid({ token: token('released') }, false, [])).toBe(0);
+		expect(orderPaid({ token: undefined }, false, [])).toBe(0);
+		expect(orderPaid({ token: token('held') }, false, undefined)).toBeUndefined();
+	});
+
+	it('counts applied credit in what is paid on an invoiced order', () => {
+		const receivable = fake(OrderReceivableDto, {
+			received_paise: 30_000,
+			applied_in_paise: 50_000
+		});
+		expect(orderPaid({ receivable, token: undefined }, true, [])).toBe(80_000);
+		expect(orderPaid({ receivable: undefined, token: undefined }, true, [])).toBeUndefined();
 	});
 
 	it('before the invoice, says what is still due from the total and the receipts, never less than nothing', () => {
-		expect(amountDue(order(), false, [pay('token', 50_000)])).toBe(97_500);
+		expect(amountDue(order(), false, [pay('full', 50_000)])).toBe(97_500);
 		expect(amountDue(order(), false, [pay('full', 200_000)])).toBe(0);
 		expect(amountDue(order(), false, undefined)).toBeUndefined();
+		const token = fake(OrderTokenDto, { kind: 'receipt', amount_paise: 50_000, earmark: 'held' });
+		expect(amountDue({ ...order(), token }, false, [])).toBe(97_500);
 	});
 
 	it("once invoiced, says Go's outstanding (never less than nothing), or nothing without a receivable", () => {
@@ -339,12 +367,12 @@ describe('payments', () => {
 		expect(amountDue({ ...order(), receivable: receivable(-500) }, true, [])).toBe(0);
 		// Go sends no receivable to a caller who may not read invoices: unknown, never re-computed
 		expect(
-			amountDue({ ...order(), receivable: undefined }, true, [pay('token', 50_000)])
+			amountDue({ ...order(), receivable: undefined }, true, [pay('full', 50_000)])
 		).toBeUndefined();
 	});
 
 	it('names a payment by its kind and its method as people say them', () => {
-		expect(paymentKindLabel('token')).toBe('Token');
+		expect(paymentKindLabel('transfer_out')).toBe('Kept as an advance');
 		expect(paymentKindLabel('full')).toBe('Payment');
 		expect(paymentKindLabel('refund')).toBe('Refund');
 		expect(paymentMethodLabel('card_offline')).toBe('Card (machine)');

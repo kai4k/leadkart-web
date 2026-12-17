@@ -25,6 +25,7 @@ import {
 	MintCreditNoteResponse,
 	type OrderDto,
 	OrderReceivableDto,
+	CreatedNumberResponse,
 	type PaymentDto,
 	type QuotationDto,
 	QuotationPricingRulesDto
@@ -577,29 +578,42 @@ const sentTo = async (suffix: string) =>
 
 // RW2-M24: every money write of an order, each with the body Go takes and the answer it gives (ADR 0074)
 test.describe('Orders: the money writes', () => {
-	test('a token payment goes to its own route in paise, and the order Go answers fills the page', async ({
+	test('a token is a receipt for the order, in paise, and the order Go moves by event fills the page', async ({
 		page
 	}) => {
 		await serveOrder(order(1, 'quotation_approved'));
 		await registerMocks([
 			{
 				method: 'POST',
-				path: `/api/v1/orders/orders/${U(1)}/token-payment`,
-				status: 200,
-				body: order(1, 'token_paid')
+				path: '/api/v1/orders/receipts',
+				status: 201,
+				body: fake(CreatedNumberResponse, { id: U(83), number: 'RCT-0001' })
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Record token payment' }).click();
 		await page.getByLabel('Amount').fill('500');
 		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
+		// the order takes the receipt as its token a moment later: the next read of it is token_paid
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'token_paid')
+			}
+		]);
 		await page.getByRole('button', { name: 'Record payment' }).click();
-		await expect(page.getByText('Token payment recorded')).toBeVisible();
-		expect(await sentTo('/token-payment')).toEqual({
+		await expect(page.getByText('Receipt RCT-0001 recorded')).toBeVisible();
+		const sent = await sentTo('/orders/receipts');
+		expect(sent).toMatchObject({
+			customer_lead_id: order(1, 'quotation_approved').customer_lead_id,
+			order_id: U(1),
 			method: 'upi',
 			amount_paise: 50_000,
-			external_reference: 'UTR-1'
+			reference: 'UTR-1'
 		});
+		expect(sent.applications).toBeUndefined();
 		await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible();
 	});
 
@@ -772,16 +786,16 @@ test.describe('Orders: the money writes', () => {
 	test("the balance is offered at what is due: Go's receivable (RW2-I3, APR-I9)", async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'delivered', { receivable: owing(70_000) }), {
-			payments: [payment('token', 50_000)],
+		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(70_000) }), {
+			payments: [payment('full', 50_000)],
 			credit_notes: [creditNote(20_000)]
 		});
 		await registerMocks([
 			{
 				method: 'POST',
-				path: `/api/v1/orders/orders/${U(1)}/payments`,
+				path: '/api/v1/orders/receipts',
 				status: 201,
-				body: { payment_id: U(82) }
+				body: fake(CreatedNumberResponse, { id: U(82), number: 'RCT-0002' })
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
@@ -789,27 +803,31 @@ test.describe('Orders: the money writes', () => {
 		await page.getByRole('button', { name: 'Record payment' }).click();
 		await expect(page.getByLabel('Amount')).toHaveValue(/^700/);
 		await page.getByRole('button', { name: 'Record payment' }).last().click();
-		await expect(page.getByText('Payment recorded')).toBeVisible();
-		expect(await sentTo('/payments')).toEqual({
-			kind: 'full',
+		await expect(page.getByText('Receipt RCT-0002 recorded')).toBeVisible();
+		// the whole receipt is set against the order's invoice: it owes exactly what was typed
+		expect(await sentTo('/orders/receipts')).toMatchObject({
 			method: 'upi',
-			amount_paise: 70_000
+			amount_paise: 70_000,
+			applications: [{ target_kind: 'invoice', amount_paise: 70_000 }]
 		});
 	});
 
-	test('a payment Go commits with a 204 is a success, never "could not be recorded" (RW2-I1)', async ({
-		page
-	}) => {
+	test('a receipt on the balance is a success and closes the dialog (RW2-I1)', async ({ page }) => {
 		await serveOrder(order(1, 'delivered', { receivable: owing(90_000) }), {
-			payments: [payment('token', 50_000)]
+			payments: [payment('full', 50_000)]
 		});
 		await registerMocks([
-			{ method: 'POST', path: `/api/v1/orders/orders/${U(1)}/payments`, status: 204 }
+			{
+				method: 'POST',
+				path: '/api/v1/orders/receipts',
+				status: 201,
+				body: fake(CreatedNumberResponse, { id: U(82), number: 'RCT-0003' })
+			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Record payment' }).click();
 		await page.getByRole('button', { name: 'Record payment' }).last().click();
-		await expect(page.getByText('Payment recorded')).toBeVisible();
+		await expect(page.getByText('Receipt RCT-0003 recorded')).toBeVisible();
 		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 

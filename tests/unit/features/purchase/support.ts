@@ -5,6 +5,7 @@
  * replaced, never the components: every component under test is the real one.
  */
 import { flushSync, mount, unmount } from 'svelte';
+import { fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 export const world = {
 	held: new Set<string>(),
@@ -88,7 +89,9 @@ const write = (name: string) => () => ({
 		if (world.rejects[name] !== undefined) return Promise.reject(world.rejects[name]);
 		// an answer set to null is Go's 204 (the caller may write, not read)
 		return Promise.resolve(
-			name in world.answers ? world.answers[name] : { id: 'new-id', number: 'NEW-1' }
+			name in world.answers
+				? world.answers[name]
+				: fakeCreatedNumber({ id: 'new-id', number: 'NEW-1' }, { lenient: true })
 		);
 	},
 	reset: () => {}

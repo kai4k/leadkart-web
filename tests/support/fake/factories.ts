@@ -16,6 +16,7 @@ import {
 	CompanyGstRateDto,
 	ConsignmentNoteDto,
 	ApprovalDto,
+	CreatedNumberResponse,
 	CreditNoteDto,
 	WriteOffDto,
 	CrmLeadDto,
@@ -353,6 +354,8 @@ const creditNoteMoney: Refine<Rec> = (v, c) => {
 		v.taxable_value_paise + v.cgst_paise + v.sgst_paise + v.igst_paise + v.round_off_paise
 	);
 };
+/** What a create answers with: the new record's id and its number (`RCT-0001`, `GRN-0001`). */
+export const fakeCreatedNumber = factory(CreatedNumberResponse);
 export const fakeCreditNote = factory(CreditNoteDto, {
 	hints: { ...DOC('CN'), kind: () => 'credit_note' },
 	refine: creditNoteMoney

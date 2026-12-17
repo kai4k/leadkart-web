@@ -352,7 +352,14 @@ export const paymentFormSchema = z.object({
 	reference: z.string().trim().max(100),
 	paid_on: requiredDate,
 	/** bill id -> rupees against it; left empty, the amount waits on account */
-	allocations: z.array(z.object({ bill_id: z.string().min(1), amount_rupees: rupees }))
+	// each line is a bill, or an opening bill (what was owed before LeadKart): Go says which in `target_kind`
+	allocations: z.array(
+		z.object({
+			bill_id: z.string().min(1),
+			kind: z.enum(['bill', 'opening']),
+			amount_rupees: rupees
+		})
+	)
 });
 export type PaymentForm = z.output<typeof paymentFormSchema>;
 

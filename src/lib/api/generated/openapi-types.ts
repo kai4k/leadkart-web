@@ -842,7 +842,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -2260,7 +2264,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					/** @description A membership id of this company: only the events that member's person acted in this company. */
@@ -2388,7 +2396,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					/** @description Default `active`; but with `reports_to` and no `status`, the default is `all` (direct reports of any status). */
@@ -3066,7 +3078,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -6996,7 +7012,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					/** @description Any other value is 400 `invalid_status_filter`. */
@@ -7606,7 +7626,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					/** @description Narrow to one approver; anything else is `400 invalid_query`. */
@@ -8288,7 +8312,11 @@ export interface paths {
 			parameters: {
 				query?: {
 					role?: 'requester' | 'approver';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -9115,7 +9143,11 @@ export interface paths {
 			parameters: {
 				query?: {
 					role?: 'requester' | 'approver';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -9955,7 +9987,11 @@ export interface paths {
 			parameters: {
 				query?: {
 					status?: 'new' | 'in_call' | 'verified' | 'rejected' | 'busy';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -10276,7 +10312,11 @@ export interface paths {
 					product_ranges?: string;
 					/** @description Comma-separated */
 					dosage_forms?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -10575,7 +10615,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					/** @description Which records the list returns (ADR 0073: records are made inactive, never deleted). Default `active`; anything else than `active`, `inactive` or `all` is 400 `invalid_status_filter`. */
@@ -12142,7 +12186,11 @@ export interface paths {
 						| 'release_quarantine'
 						| 'write_off'
 						| 'return_to_maker';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -12257,16 +12305,21 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List Batches for a Product (cursor-paginated, FEFO-ordered)
+		 * List Batches for a Product (cursor-paginated, latest expiry first)
 		 * @description Requires `inventory.stock.read` OR `inventory.stock.manage`.
-		 *     Returns live batches ordered by expiry_date DESC. Batches past the
+		 *     Returns the product's batches ordered by expiry_date DESC, id DESC, the batches without an
+		 *     expiry date (imported, waiting for it to be filled) FIRST. Those are always listed. Batches past the
 		 *     company sellable cut-off (`sellable: false`) are excluded by default
 		 *     (pass `include_expired=true` to include them).
 		 */
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					include_expired?: 'true' | 'false';
@@ -12872,7 +12925,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					type?:
@@ -13158,7 +13215,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					stage?: 'new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost';
@@ -15188,7 +15249,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					lead_id?: string;
@@ -16636,8 +16701,13 @@ export interface paths {
 						| 'dispatched'
 						| 'in_transit'
 						| 'delivered'
-						| 'failed';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+						| 'failed'
+						| 'withdrawn';
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -17095,7 +17165,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered` or `failed`. The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`). */
+				/** @description `dispatch_in_progress` — the note is `dispatching` for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. `invalid_status_transition` — the note is `in_transit`, `delivered`, `failed` or `withdrawn` (its order went back to quotation; the next pack makes it `pending`). The refusals of the order and the goods (`order_not_invoiced`, `order_not_dispatchable`, `order_stock_not_held`, `order_stock_mismatch`, `order_stock_expired`) are no longer answers of this call: they arrive as `dispatch_failure.code` on a `dispatch_failed` note, and nothing moved (the order is back in `invoiced`). */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -17557,7 +17627,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					status?: 'draft' | 'approved' | 'rejected';
@@ -18511,7 +18585,11 @@ export interface paths {
 				query: {
 					box: 'to_decide' | 'mine';
 					kind?: 'discount' | 'write_off';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -18607,7 +18685,7 @@ export interface paths {
 		 *     requester), `over_your_limit`, `permission_required` (`orders.discounts.approve` /
 		 *     `orders.write_offs.approve`), `impersonation_cannot_decide`; 404 `approval_not_found` for a
 		 *     request outside the caller's chain. Approving a write-off posts it in the same transaction,
-		 *     under the order lock, against the balance still outstanding; when a payment or a credit note
+		 *     under the customer's money lock, against the balance still outstanding; when a payment or a credit note
 		 *     settled that balance while the request waited, the decision closes the request (it reads
 		 *     `superseded`, leaving every decide box), nothing is written off, and the answer is 409
 		 *     `write_off_outlived`. Answers the request as `GET` returns it (ADR 0074), else 204.
@@ -18661,7 +18739,7 @@ export interface paths {
 					};
 				};
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` (no longer pending), `write_off_outlived` (the balance was settled while it waited; the request is now closed) */
+				/** @description `invalid_state_transition` (no longer pending), `write_off_outlived` (the balance was settled while it waited; the request is now closed), `receivable_opening` (the invoice was just issued and its balance is still opening; try again in a few seconds) */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -18873,7 +18951,11 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** Reject a quotation (with reason) */
+		/**
+		 * Reject a quotation (with reason)
+		 * @description A quotation outside the caller's lead scope is 404 `quotation_not_found` before any check of the body but its JSON
+		 *     (a missing `reason`, 400 `reason_required`, included).
+		 */
 		post: {
 			parameters: {
 				query?: never;
@@ -19177,7 +19259,7 @@ export interface paths {
 		 *       action-blocking field at any stage, but the counts, like `GET /crm/leads?missing=`, read the
 		 *       customers).
 		 *     - `opening_receivable`: what customers still owe from the old books (the opening rows
-		 *       `GET /orders/receivables` lists, after the cover of their opening credits); field `bill_number`
+		 *       `GET /orders/receivables` lists: each at its stored outstanding, net of the credit applied to it); field `bill_number`
 		 *       (a bill imported without one; blocks nothing). Lane OA round 1.
 		 *     - `opening_payable`: what the company still owes its suppliers from the old books (the opening rows
 		 *       `GET /purchase/payables` lists); field `bill_number`, as above.
@@ -19327,8 +19409,8 @@ export interface paths {
 		 *     (ADR 0075); the `customer_lead_id` filter cannot reach past it. Filters (all optional):
 		 *     `status` (400 `invalid_status_filter`), `bucket` (400 `invalid_bucket_filter`),
 		 *     `customer_lead_id` (400 `invalid_customer_lead_id`), `customer` (starts-with, same rules as the
-		 *     order list). An opening credit (an advance received) is never listed: it covers its customer's open
-		 *     opening receivables oldest first (`credit_applied_paise`), and a row it clears is not listed.
+		 *     order list). A credit (an advance received, an opening credit, an overpaid invoice) is never listed, and it covers
+		 *     a bill only once it is applied to it (`applied_in_paise`); a bill its applications cleared is not listed.
 		 *     `missing=bill_number` narrows to the opening bills imported without a number (Complete your data;
 		 *     the `opening_receivable` count of `GET /data-completeness` is exactly these rows); any other value
 		 *     is 400 `invalid_missing_filter`. Gate `orders.payments.read`.
@@ -19336,7 +19418,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					status?: 'not_due' | 'due_soon' | 'due_today' | 'overdue';
@@ -19557,14 +19643,14 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * One opening receivable with its payments
+		 * One opening receivable
 		 * @description What a customer owed at the cut-over to LeadKart, imported from the old books (workbook
 		 *     importer): one open bill (`kind: bill`) or the ledger difference (`kind: difference`). With what
-		 *     was received against it, the part the customer's opening credits cover (`credit_applied_paise`,
-		 *     oldest first, read-side), what is still owed, the due status on the business date and its
-		 *     payments. A negative `open_paise` is an opening credit (an advance received): never aged, no
-		 *     `bucket`. Unknown, or its customer outside the caller's lead scope: 404
-		 *     `opening_receivable_not_found`. Gate `orders.payments.read`.
+		 *     was received against it, the customer credit applied to it (`applied_in_paise`), its own credit applied to other
+		 *     bills (`applied_out_paise`: an opening credit as a source), what is still owed (net of both) and the due status on the business date. A
+		 *     negative `open_paise` is an opening credit (an advance received): never aged, no `bucket`.
+		 *     Unknown, or its customer outside the caller's lead scope: 404 `opening_receivable_not_found`.
+		 *     Gate `orders.payments.read`.
 		 */
 		get: {
 			parameters: {
@@ -19835,173 +19921,6 @@ export interface paths {
 				500: components['responses']['InternalServerError'];
 			};
 		};
-		trace?: never;
-	};
-	'/api/v1/orders/opening-receivables/{openingReceivableId}/payments': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/**
-		 * Record a receipt against an opening receivable
-		 * @description Kinds `full` (a receipt) and `refund` only, never by cheque (ruling 17: an opening receivable
-		 *     takes payments, not cheque allocations). The receivable's outstanding moves in the same
-		 *     transaction. Unknown, or its customer outside the caller's lead scope: 404
-		 *     `opening_receivable_not_found`, nothing written. An on-account receipt is a credit on the customer's
-		 *     account, never paid: 409 `on_account_not_payable`, nothing written (applying it to a bill is a later
-		 *     feature). Gate `orders.payments.record`.
-		 */
-		post: {
-			parameters: {
-				query?: never;
-				header?: {
-					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
-					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
-				path: {
-					openingReceivableId: components['parameters']['OpeningReceivableId'];
-				};
-				cookie?: never;
-			};
-			requestBody: {
-				content: {
-					'application/json': components['schemas']['RecordPaymentRequest'];
-				};
-			};
-			responses: {
-				/** @description Recorded (the new payment id) */
-				201: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['RecordPaymentResponse'];
-					};
-				};
-				/** @description `invalid_opening_receivable_id`, or a malformed body */
-				400: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				401: components['responses']['Unauthorized'];
-				403: components['responses']['TenantScopeReadOnly'];
-				/** @description `opening_receivable_not_found`; nothing is written */
-				404: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				/** @description `payment_duplicate_reference`; `on_account_not_payable` (an on-account receipt takes no payment) */
-				409: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				/** @description `validation_failed` (a token or cheque payment, or another validation); `external_reference_too_long`, `notes_too_long` and the invalid-character codes as for an order's payment */
-				422: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				429: components['responses']['TooManyRequests'];
-				500: components['responses']['InternalServerError'];
-			};
-		};
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
 		trace?: never;
 	};
 	'/api/v1/orders/invoices/{invoiceId}/due-date-changes': {
@@ -20289,7 +20208,11 @@ export interface paths {
 			parameters: {
 				query?: {
 					page_size?: components['parameters']['PageSize'];
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 				};
 				header?: {
@@ -21039,16 +20962,22 @@ export interface paths {
 		 * List customer accounts
 		 * @description RCV-I12, the Payments > Customers list: every customer in the caller's lead scope (ADR 0075/0076; a
 		 *     scope that sees no lead is an empty page) who owes something on an open invoice or whose account was
-		 *     set (terms, limit or hold). Ordered longest overdue first: by the oldest open due date, then the
+		 *     set (terms, limit or hold), or who holds credit to apply (a receipt on account, an opening credit, an
+		 *     overpaid invoice). Ordered longest overdue first: by the oldest open due date, then the
 		 *     customers who owe nothing, then by lead id (keyset; pass `next_cursor` back as `cursor`).
-		 *     `outstanding_paise` sums the open receivables; `overdue_paise` is the part due before today less the
-		 *     company's `credit.overdue_grace_days`. The unbilled exposure and the credit `state` are on the single
+		 *     `outstanding_paise` is the net balance: the open receivables less the credit to apply (negative when the
+		 *     customer is in credit); `overdue_paise` is the part of the open receivables due before today less the
+		 *     company's `credit.overdue_grace_days`, bill by bill (an unapplied credit clears no bill). The unbilled exposure and the credit `state` are on the single
 		 *     read (`GET /orders/customer-accounts/{leadId}`). Gate `orders.payments.read`.
 		 */
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -21153,9 +21082,11 @@ export interface paths {
 		/**
 		 * A customer's credit account
 		 * @description The credit terms, limit and hold agreed with one customer lead, and the position the credit gate
-		 *     judges it by: `exposure_paise` (open receivables plus orders confirmed but not yet invoiced),
-		 *     `overdue_paise`, `oldest_due_on` and `state` (`ok`, `over_limit`, `overdue` or `on_hold`, in that
-		 *     rising rank). A null `terms_days` or `limit_paise` means the company default; the `effective_*`
+		 *     judges it by: `exposure_paise` (open receivables plus orders confirmed but not yet invoiced, less
+		 *     `credit_to_apply_paise`, the credit not applied to any bill yet; negative when the credit is more),
+		 *     `overdue_paise` (bill-wise: the open bills past due after the grace days; the account reads `overdue`
+		 *     only when it is more than `credit_to_apply_paise`), `oldest_due_on` and `state` (`ok`, `over_limit`,
+		 *     `overdue` or `on_hold`, in that rising rank). A null `terms_days` or `limit_paise` means the company default; the `effective_*`
 		 *     fields say what applies (a limit of 0 means no limit). A customer nobody set anything for reads
 		 *     as all defaults at version 0. A lead outside the caller's scope is 404 `customer_account_not_found`
 		 *     (ADR 0075). Gate `orders.payments.read`.
@@ -22054,6 +21985,1484 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/orders/receipts': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The receipts, newest first (cursor-paginated)
+		 * @description Apply credit plan 2 T13. Newest first by `(created_at, id)`; keyset. Filters (optional): `customer_lead_id`,
+		 *     `order_id` (the receipts earmarked to an order, its token's included); a filter that is no UUID is 400
+		 *     `invalid_id` (the credit-applications list's rule). Follows the caller's orders lead scope (ADR 0075): a receipt
+		 *     of a customer outside it is never listed. `stalled` is true while a receipt waits past the saga's stall time
+		 *     (pending for its order's answer, held while its order is invoiced, cancelled while its order's step is on its
+		 *     way); pending is never timed out.
+		 *     Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+					customer_lead_id?: string;
+					order_id?: string;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description Receipts page */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListReceiptsResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		/**
+		 * Record money received from a customer (RCT-0001), with or without bills, or a token for an order
+		 * @description Apply credit plan 2 T13. Money received by hand is a receipt (the hand token route and the hand `full` payment
+		 *     are retired). `applications` set it against the customer's invoices and opening bills as it is entered (1 to
+		 *     100 lines, oldest first is the web's suggestion); the rest stays on account (an advance). With `order_id` the
+		 *     receipt is the token of an order waiting for one (`quotation_approved`): it is saved `pending`, whole, with no
+		 *     applications, and the order takes it as its token by event (the token saga; `GET /orders/receipts/{receiptId}`
+		 *     shows the earmark and `stalled` once it waits past the saga's stall time). `method` is a hand method:
+		 *     `order_transfer` is the cancel settlement's alone (422 `validation_failed`, `errors.method = [not_allowed]`) and
+		 *     `cheque` the register's (422 `cheque_payment_use_register`: log it with `POST /orders/cheques`). `reference`
+		 *     (UTR, cheque number) is the company's once when not empty (409 `payment_duplicate_reference`). `received_on`
+		 *     is required, not after the company's business day (422 `date_in_future` on `received_on`; malformed 400
+		 *     `invalid_date`). Ids (`customer_lead_id`, `order_id`, `applications[i].target_id`) that are no UUID are 422
+		 *     `validation_failed` with `errors.<field> = [invalid_id]`, the only 422 before the scope probe. Scope first (F14,
+		 *     ADR 0075): once those ids parse, and before any other check of the body (a missing or malformed date included),
+		 *     an `order_id` outside the caller's lead scope is 404 `order_not_found`, a customer outside it 404
+		 *     `lead_not_found`, and a line's target that is not there or of a customer outside it 404
+		 *     `credit_target_not_found` on `errors["applications[i].target_id"]`. Refusals: 404 `order_not_found`,
+		 *     `credit_target_not_found`; 409 `order_not_awaiting_token` (the order is past its token),
+		 *     `payment_duplicate_reference`, `exceeds_outstanding`, `target_not_open` (a bill that owes nothing), `order_settling` (an invoice of an order that is cancelled and not settled yet), `receivable_opening` (an invoice whose
+		 *     receivable opens a moment later: try again); 422 `not_same_party`, `applied_before_document`, `date_in_future`,
+		 *     `validation_failed` (`errors.applications = [not_allowed]` with an `order_id`, `errors.method`), a text past its
+		 *     limit (`reference_too_long`, `notes_too_long`). A refused line names itself:
+		 *     `errors["applications[i].<field>"] = [code]`. A refusal writes nothing and takes no number. Answers 201
+		 *     `{id, number}`. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RecordReceiptRequest'];
+				};
+			};
+			responses: {
+				/** @description Recorded */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CreatedNumberResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `order_not_found`, `lead_not_found` (outside the caller's lead scope, or not there), `credit_target_not_found` (on its line) */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `order_not_awaiting_token`, `payment_duplicate_reference`, `exceeds_outstanding`, `target_not_open`, `order_settling`, `receivable_opening` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` with `errors` keyed by the field (`errors.method = [not_allowed]` for `order_transfer`, `[invalid]` for a method outside the set; `errors.amount_paise = [too_small]`; `errors["applications[i].target_kind"] = [invalid]`, `errors["applications[i].target_id"] = [duplicate | not_allowed]` (one target twice, the receipt itself); `errors.applications = [not_allowed]` with an `order_id`; `[invalid_id]` on an id; `errors.received_on = [required]`), `cheque_payment_use_register`, `not_same_party`, `applied_before_document`, `date_in_future`, `reference_too_long`, `notes_too_long` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/receipts/{receiptId}': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * One receipt, with its refunds and its cancel's order step
+		 * @description Apply credit plan 2 T13. The receipt, its notes, who recorded it, its cancel (`cancel_reason` and its author:
+		 *     `cancelled_by_membership_id`, or `cancelled_by_support: true` for LeadKart staff in the company's operator
+		 *     scope, never named), `order_effect` (null unless a cancelled token receipt's order has or had a
+		 *     step to take: `pending` while the order still names the receipt and has not answered, then `applied`, or
+		 *     `failed` with `reason` `order_moved_on` | `money_changed` and the `order_state` it left; Go never retries a
+		 *     failed step: the web shows it where the person chose, with the reason and the order state, and offers to act on
+		 *     the order), `from_order_id` / `from_order_number` for an `order_transfer` (money kept from a cancelled order),
+		 *     and `refunds`, oldest first: each advance refund (RFD-0001) and each reversal (no number, `reverses_id` naming
+		 *     the refund it undoes, with its `reason`); a refund undone names its reversal (`reversed_by_id`). Unknown, or its
+		 *     customer outside the caller's lead scope: 404 `receipt_not_found`. Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					receiptId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The receipt */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ReceiptDto'];
+					};
+				};
+				/** @description `invalid_id` — a `receiptId` that is no UUID */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/receipts/{receiptId}/cancellations': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Cancel a receipt entered by mistake
+		 * @description Apply credit plan 2 T9, T13. Every live application from the receipt is reversed with the reason (its bills owe
+		 *     again) and the receipt is cancelled; it keeps its number. A token receipt whose order still takes it as its token
+		 *     asks the person what the order does (`order`): on a `token_paid` order `back_to_quotation` or `cancel_order`, on
+		 *     a `confirmed` or `packed` one `keep` too; none is asked otherwise (422 `validation_failed`, `errors.order =
+		 *     [required]` when one is offered and missing, `[not_allowed]` when none is). The order takes the choice by event:
+		 *     `order_effect` reads `pending` until it answers. `money` and `refund` (the order cancel's money fields) go with
+		 *     `cancel_order` only (422 `errors.money` / `errors.refund = [not_allowed]` otherwise; `[required]` when money is on
+		 *     the order; `errors["refund.refunded_on"] = [before_money]` before the newest of that money came in, `[date_in_future]`
+		 *     after the business day; `errors["refund.method"] = [invalid]`). A choice the order no longer offers (it moved
+		 *     meanwhile) is 409 `order_choice_not_allowed`; cheques for the order still in hand or deposited 409
+		 *     `order_has_cheques_in_hand` with their list. Refusals: 404 `receipt_not_found` (not there, or outside the caller's
+		 *     lead scope, before any 409/422); 409 `already_cancelled`, `receipt_token_pending` (it still waits for its order's
+		 *     answer), `receipt_refunded` (money was refunded from it), `order_transfer_not_returned` (an `order_transfer`
+		 *     receipt, the advance a cancelled order's money became, is cancelled only to undo a cheque of that order the bank
+		 *     returned after the settlement; none has), `payment_duplicate_reference` (the refund's reference),
+		 *     `receivable_opening`. The scope probe answers before any check of the body but its JSON (a malformed
+		 *     `refund.refunded_on`, 400 `invalid_date`, included). Answers 200 the
+		 *     receipt as its GET to a holder of `orders.payments.read` who sees it, else 204. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					receiptId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['CancelReceiptRequest'];
+				};
+			};
+			responses: {
+				/** @description The receipt, as `GET /orders/receipts/{receiptId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ReceiptDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				/** @description `invalid_id` — a `receiptId` that is no UUID; a body that is not JSON */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `already_cancelled`, `receipt_token_pending`, `receipt_refunded`, `order_transfer_not_returned`, `order_choice_not_allowed`, `order_has_cheques_in_hand` (the body then also carries `cheques`: `[{id, number, amount_paise, status}]`, as the order cancel's), `payment_duplicate_reference`, `receivable_opening`, `order_settling` (an application of the receipt is into an invoice of an order that is cancelled and not settled yet: cancel after the settlement) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ChequesInHandProblem'];
+					};
+				};
+				/** @description `validation_failed` (`errors.order`, `errors.money`, `errors.refund`, `errors["refund.method"]`, `errors["refund.refunded_on"]`: `before_money`, `date_in_future`, `required`), `validation_failed` (`errors.reason: [required]`), `reason_too_long`, `reason_invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/receipts/{receiptId}/refunds': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Pay back money on a receipt's account (RFD-0001)
+		 * @description Apply credit plan 2 T9, T13. An advance refund: at most the receipt's money on account (409 `exceeds_credit`);
+		 *     its `on_account_paise` falls and `refunded_paise` rises by it. A receipt cancelled, or pending or held for an
+		 *     order, holds no credit to refund (409 `source_not_credit`). `refunded_on` is required, not after the business
+		 *     day (422 `date_in_future` on `refunded_on`) and not before the money was received (422
+		 *     `applied_before_document`). `method` is how it was paid back (a cheque included; never `order_transfer`, 422
+		 *     `validation_failed`). A refund is never edited: a wrong one is undone by its reversal. Unknown, or its customer
+		 *     outside the caller's lead scope: 404 `receipt_not_found`, before any check of the body but its JSON (a missing
+		 *     or malformed `refunded_on` included) and any 409/422. Answers 201 `{id, number}`. Gate
+		 *     `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					receiptId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RefundAdvanceRequest'];
+				};
+			};
+			responses: {
+				/** @description Refunded */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CreatedNumberResponse'];
+					};
+				};
+				/** @description `invalid_id` — a `receiptId` that is no UUID; a body that is not JSON */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `exceeds_credit`, `source_not_credit` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `date_in_future`, `applied_before_document`, `validation_failed` (`errors.refunded_on = [required]`, `errors.method = [invalid]`, `errors.amount_paise = [too_small]`), `reference_too_long`, `notes_too_long` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/advance-refunds/{advanceRefundId}/reversals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Undo an advance refund
+		 * @description Apply credit plan 2 T9, T13. A reversing row (same receipt and amount, the reason and the author pair): the
+		 *     receipt's money goes back on account and the refund names its reversal (`reversed_by_id`). A reversal is never
+		 *     reversed (409 `reversal_not_reversible`), a refund only once (409 `already_reversed`). Unknown, or its customer
+		 *     outside the caller's lead scope: 404 `advance_refund_not_found`, before any 409/422. Answers 200 the refund's
+		 *     receipt as its GET to a holder of `orders.payments.read` who sees it, else 204. An `advanceRefundId` that is no
+		 *     UUID is 400 `invalid_id`. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					advanceRefundId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['CreditReasonRequest'];
+				};
+			};
+			responses: {
+				/** @description The refund's receipt, as `GET /orders/receipts/{receiptId}` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ReceiptDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `reversal_not_reversible`, `already_reversed` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` (`errors.reason: [required]`), `reason_too_long`, `reason_invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/credit-applications': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * A customer's, a source's or a target's credit applications, newest first (cursor-paginated)
+		 * @description Apply credit plan 2 T14 (plan 1's list, the orders kinds). One customer's credit applications and their
+		 *     reversals (`party_id`), one source's (`source_id`: a receipt, an opening credit or an overpaid invoice) or one
+		 *     target's (`target_id`: an invoice or an opening bill), newest first (keyset on `created_at`, `id`). Exactly one
+		 *     of the three filters: none, or more than one, is 400 `invalid_filter`; a filter that is no UUID is 400
+		 *     `invalid_id` (the purchase list's contract, one body for the same list on both sides); ids are read
+		 *     canonical. Scope first (ADR 0075): the filter's customer is probed before anything
+		 *     is listed: a `party_id` not there or outside the caller's lead scope is 404 `lead_not_found`, a source 404
+		 *     `credit_source_not_found`, a target 404 `credit_target_not_found` (a document not there, or of a customer
+		 *     outside the scope). A reversal names the application it undoes (`reverses_id`), and the application names its
+		 *     reversal (`reversed_by_id`). `source_number` and `target_number` are the documents' numbers as people know them:
+		 *     a receipt's `RCT-0001`, an invoice's number, an opening's own (maybe empty). The author is the member
+		 *     (`created_by_membership_id`) or LeadKart support (`created_by_support: true`, an operator inside the company's
+		 *     operator scope, never named). Gate `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					/** @description The customer lead. */
+					party_id?: string;
+					source_id?: string;
+					target_id?: string;
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description A page of credit applications */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListCreditApplicationsResponse'];
+					};
+				};
+				/** @description `invalid_filter` — not exactly one of `party_id`, `source_id`, `target_id`; `invalid_id` — a filter that is no UUID; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `lead_not_found`, `credit_source_not_found`, `credit_target_not_found` (not there, or outside the caller's lead scope) */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		/**
+		 * Apply a customer's credit to the customer's bills
+		 * @description Apply credit plan 2 T13. Sets a source's credit against invoices and opening bills of the same customer
+		 *     (`party_id`), in one transaction under the customer's money lock. Sources (`source_kind`): `receipt` (its
+		 *     `on_account_paise`; a receipt cancelled, or pending or held for an order, holds none), `opening` (an opening
+		 *     receivable below zero) and `invoice` (an overpaid invoice, below zero); anything that holds no credit is 409
+		 *     `source_not_credit`. Targets (`target_kind`): `invoice`, `opening` (an open bill: outstanding ≥ 1). An invoice of an order that is cancelled and not settled yet is frozen until its settlement runs: neither a source nor a target (409 `order_settling`); once settled the normal rules apply again. Refusals
+		 *     (plan 1's vocabulary): more than the source holds 409 `exceeds_credit`; more than a target owes 409
+		 *     `exceeds_outstanding` (the write-off's 422 stays: its own route); a target that owes nothing 409 `target_not_open`;
+		 *     an invoice whose receivable opens a moment later 409 `receivable_opening`; the source or a target of another
+		 *     customer the caller sees 422 `not_same_party`; `applied_on` before the source's or a target's document date 422
+		 *     `applied_before_document` (a receipt's `received_on`, an opening's `bill_date`, an invoice's business day of
+		 *     issue), after the business day 422 `date_in_future` (omitted it is the business day); the batch's shape (1 to
+		 *     100 lines, distinct targets, each above 0) 422 `validation_failed`. A refused line names itself:
+		 *     `errors["applications[i].<field>"] = [code]`. An id (`party_id`, `source_id`, `applications[i].target_id`) that
+		 *     is no UUID is 422 `validation_failed` `[invalid_id]`, the only 422 before the scope probe. Scope first (F14,
+		 *     ADR 0075): once those ids parse, and before any other check of the body (a malformed `applied_on` included), a
+		 *     `party_id` outside the caller's lead scope is 404 `lead_not_found`; a source not there or of a customer outside
+		 *     it 404 `credit_source_not_found` (a receipt, an opening or an invoice alike); a target not there or of a
+		 *     customer outside it 404 `credit_target_not_found` on its line. A refusal writes nothing. Answers 200 the source
+		 *     as its GET (a receipt `ReceiptDto`, an opening `OpeningReceivableDto`, an invoice `ReceivableDetailDto`) to a
+		 *     holder of `orders.payments.read` who sees it, else 204. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['ApplyCreditRequest'];
+				};
+			};
+			responses: {
+				/** @description The source as its GET returns it, by `source_kind` */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json':
+							| components['schemas']['ReceiptDto']
+							| components['schemas']['OpeningReceivableDto']
+							| components['schemas']['ReceivableDetailDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				/** @description `lead_not_found`, `credit_source_not_found`, `credit_target_not_found` (on its line) */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `exceeds_credit`, `exceeds_outstanding`, `target_not_open`, `order_settling`, `source_not_credit`, `receivable_opening` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `not_same_party`, `applied_before_document`, `date_in_future`, `validation_failed` with `errors` keyed by the field: `errors.applications = [required | too_many]`, `errors.source_kind = [invalid]`, `errors["applications[i].target_kind"] = [invalid]`, `errors["applications[i].target_id"] = [invalid_id | duplicate | not_allowed]` (one target twice, the source itself), `errors["applications[i].amount_paise"] = [too_small]` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/customers/{customerLeadId}/credits': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * A customer's credits still to apply
+		 * @description Apply credit plan 2 T14. What stands to the customer's credit, still to apply: its receipts' money on account
+		 *     (a receipt cancelled, or pending or held for an order, holds none; a token released by its order does), its
+		 *     opening credits (an opening receivable below zero) and its overpaid invoices (below zero). One row per credit,
+		 *     oldest `date` first (a receipt's `received_on`, an opening's bill date, an invoice's business day of issue: the
+		 *     date an application of it is checked against); `credit_to_apply_paise` is their sum, the customer account's
+		 *     `credit_to_apply_paise`. `number`: a receipt's `RCT-0001`, an invoice's number, an opening's own (maybe empty).
+		 *     Read through the live credits only, never the customer's history. 400 `invalid_id` for an id that
+		 *     is no UUID; 404 `lead_not_found` for a customer not there or outside the caller's lead scope (ADR 0075). Gate
+		 *     `orders.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					customerLeadId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The customer's credits */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['CustomerCreditsDto'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				/** @description `lead_not_found` (not there, or outside the caller's lead scope) */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/orders/credit-applications/{applicationId}/reversals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Undo an application of credit
+		 * @description Apply credit plan 2 T13. A reversing entry with the reason and the author pair: the target owes again and the
+		 *     source holds its credit again. A reversal is never reversed (409 `reversal_not_reversible`), an application only
+		 *     once (409 `already_reversed`). An application in or out of an invoice of an order that is cancelled and not
+		 *     settled yet waits for the settlement (409 `order_settling`). Unknown, or its customer outside the caller's lead
+		 *     scope: 404 `credit_application_not_found`, before any 409/422. Answers 200 the source as its GET (as the apply does), else
+		 *     204. An `applicationId` that is no UUID is 400 `invalid_id`. Gate `orders.payments.record`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					applicationId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['CreditReasonRequest'];
+				};
+			};
+			responses: {
+				/** @description The source as its GET returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json':
+							| components['schemas']['ReceiptDto']
+							| components['schemas']['OpeningReceivableDto']
+							| components['schemas']['ReceivableDetailDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `reversal_not_reversible`, `already_reversed`, `order_settling` (the source or the target is an invoice of an order that is cancelled and not settled yet) */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` (`errors.reason: [required]`), `reason_too_long`, `reason_invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/orders/cheques': {
 		parameters: {
 			query?: never;
@@ -22077,7 +23486,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					view?:
@@ -22183,7 +23596,8 @@ export interface paths {
 		 *     Number is 6 digits; `cheque_date` may be after `received_on` (a post-dated cheque). Allocations
 		 *     name the customer's orders it pays; their sum may not exceed the amount. Answers 201 with the
 		 *     cheque. 409 `cheque_duplicate` (the same number on the same bank is already in play), 422
-		 *     `cheque_stale`, `allocation_exceeds_amount`, `allocation_order_invalid`, `validation_failed`.
+		 *     `cheque_stale`, `allocation_exceeds_amount`, `allocation_order_invalid`, `validation_failed`. A customer
+		 *     that is not there, or outside the caller's lead scope, is 404 `lead_not_found` (for a whole-company caller too).
 		 *     Gate `orders.payments.record`.
 		 */
 		post: {
@@ -22319,7 +23733,8 @@ export interface paths {
 		 *     refuses the whole series: 409 `cheque_duplicate` (a number already in play on that bank, or
 		 *     repeated in the series), 422 `cheque_stale`, `allocation_exceeds_amount`, `allocation_order_invalid`,
 		 *     `invalid_date`, `validation_failed` (the detail names the cheque: "cheque 3 of the series").
-		 *     A customer outside the caller's lead scope is 404 `lead_not_found`. Answers 201 `{ids}`, in the
+		 *     A customer that is not there, or outside the caller's lead scope, is 404 `lead_not_found` (for a whole-company
+		 *     caller too). Answers 201 `{ids}`, in the
 		 *     order given (the route's own envelope for a create of many, ADR 0074). Gate `orders.payments.record`.
 		 */
 		post: {
@@ -23107,7 +24522,9 @@ export interface paths {
 		put?: never;
 		/**
 		 * Take a bounced cheque back into hand to present it again
-		 * @description `bounced` to `in_hand`, presentations plus one. 422 `cheque_stale` after the three months.
+		 * @description `bounced` to `in_hand`, presentations plus one. 422 `cheque_stale` after the three months. 409
+		 *     `cheque_order_cancelled` while an order the cheque is allocated to is cancelled: its clearance would bring money
+		 *     onto an order whose cancel was settled, so re-allocate the cheque first (apply credit plan 2 T10).
 		 *     Gate `orders.cheques.reconcile`.
 		 */
 		post: {
@@ -23216,7 +24633,15 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeForbidden'];
 				404: components['responses']['NotFound'];
-				409: components['responses']['Conflict'];
+				/** @description `cheque_order_cancelled` — an order the cheque is allocated to is cancelled: re-allocate the cheque, then present it again. Otherwise `invalid_cheque_transition` (the cheque is not bounced). */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				422: components['responses']['Unprocessable'];
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
@@ -23793,7 +25218,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					status?:
@@ -24012,150 +25441,6 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/orders/orders/{orderId}/token-payment': {
-		parameters: {
-			query?: never;
-			header?: never;
-			path?: never;
-			cookie?: never;
-		};
-		get?: never;
-		put?: never;
-		/** Record the token payment + advance to token_paid */
-		post: {
-			parameters: {
-				query?: never;
-				header?: {
-					/**
-					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
-					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
-					 *     within the retention window (24h, Stripe canon). The scope is the verified
-					 *     tenant + person + membership + impersonation session + acted-on tenant
-					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
-					 *     route, tenant or session is a different command. Only 2xx answers are stored.
-					 *
-					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
-					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
-					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
-					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
-					 *     operations. Per ADR 0031 and ADR 0068 D11.
-					 */
-					'X-Command-Id'?: components['parameters']['XCommandId'];
-					/**
-					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
-					 *     slug-anchored, non-impersonation platform operators whose token and
-					 *     security stamp are valid AND who may select a foreign tenant: a super
-					 *     user, or an operator holding `platform.tenants.view`. The request then
-					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
-					 *     there via the `platform.*` equivalents. A platform-tenant member without
-					 *     that authority who names a foreign tenant gets 403
-					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
-					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
-					 *     validation, no lookup, no audit) for every other caller (tenant members,
-					 *     impersonation tokens) and on routes where it cannot apply: all
-					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
-					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
-					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
-					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
-					 *
-					 *     Writes are read-only under a foreign header by default: a non-read
-					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
-					 *     identity writes the operator scope tree uses (users, roles, role
-					 *     permissions, permission overrides, manager changes) or a
-					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
-					 *     dispatch and inventory mutations are never accepted under a foreign
-					 *     header.
-					 *
-					 *     A scoped request, or a write to another tenant through the URL alone, is
-					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
-					 *     (the operator) with reason `tenant-via-header` (header) or
-					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
-					 *     neither (header-less lifecycle calls, platform person
-					 *     operations, platform-module writes) use reason `platform-route`.
-					 *
-					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
-					 *     a header equal to the path tenant selects nothing: no scope
-					 *     authority is needed and no tenant is looked up, so the answer is the
-					 *     route's own permission gate whether or not the header is sent. The reason
-					 *     below is still needed there when the URL names a company other than the
-					 *     operator's own.
-					 *
-					 *     Entering a company that is not the operator's own, through the header or through
-					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
-					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
-					 *     given once per entry (the
-					 *     web's server keeps it with the scope cookie and sends it on every scoped
-					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
-					 *     decided before any tenant lookup. Every accepted request is then recorded
-					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
-					 *
-					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
-					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
-					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
-					 *     wins), 403
-					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
-					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
-					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
-					 *     suspended tenant on a non-path route; reads and
-					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
-					 *     (routes that act on the caller's own tenant only: permission requests
-					 *     and the marketplace lead purchase).
-					 */
-					'X-Tenant-Id'?: components['parameters']['XTenantId'];
-				};
-				path: {
-					orderId: components['parameters']['OrderId'];
-				};
-				cookie?: never;
-			};
-			requestBody: {
-				content: {
-					'application/json': components['schemas']['RecordTokenPaymentRequest'];
-				};
-			};
-			responses: {
-				/** @description The updated order, as `GET /orders/orders/{orderId}` returns it */
-				200: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['OrderDto'];
-					};
-				};
-				204: components['responses']['MutationCommittedNoBody'];
-				400: components['responses']['BadRequest'];
-				401: components['responses']['Unauthorized'];
-				403: components['responses']['TenantScopeReadOnly'];
-				404: components['responses']['NotFound'];
-				/** @description `token_payment_already_recorded` — the order is already `token_paid`, so its token payment was recorded; nothing is written. `invalid_state_transition` — the order is in any other state (a later one, or cancelled). `payment_duplicate_reference` — the external reference was already recorded. */
-				409: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				/** @description `external_reference_too_long` (over 100 characters), `notes_too_long` (over 2000); otherwise validation (`validation_failed`). Nothing is written. Also `external_reference_invalid_characters` / `notes_invalid_characters` — the value holds the NUL character (U+0000) */
-				422: {
-					headers: {
-						[name: string]: unknown;
-					};
-					content: {
-						'application/json': components['schemas']['ErrorResponse'];
-					};
-				};
-				429: components['responses']['TooManyRequests'];
-				500: components['responses']['InternalServerError'];
-			};
-		};
-		delete?: never;
-		options?: never;
-		head?: never;
-		patch?: never;
-		trace?: never;
-	};
 	'/api/v1/orders/orders/{orderId}/confirm': {
 		parameters: {
 			query?: never;
@@ -24169,12 +25454,15 @@ export interface paths {
 		 * Confirm an order (token_paid → confirmed)
 		 * @description Runs the credit gate first (only when the company turned `credit.enabled` on), inside the
 		 *     confirm transaction with the customer's credit lock held: the customer's exposure (open
-		 *     receivables plus orders confirmed but not yet invoiced, net of their payments) plus what is still
-		 *     UNPAID of this order (its grand total less the payments it already has: an advance or a token is
-		 *     no credit) against the limit, any receivable past due plus `credit.overdue_grace_days` (when
-		 *     `credit.block_on_overdue`), and a manual hold. Under `credit.enforcement=block` a hold is 409
-		 *     `credit_hold` with the `reasons` (`over_limit`, `overdue`, `on_hold`), `exposure_paise` and
-		 *     `limit_paise`; under `warn` the confirm goes ahead and the answer carries `credit_warnings`. The
+		 *     receivables plus orders confirmed but not yet invoiced, net of their payments and, confirmed or
+		 *     packed, the token receipts they hold, less the customer's credit to apply: receipts on account and receivables below
+		 *     zero) plus what is still UNPAID of this order (its grand total less the payments and the token it
+		 *     already has: an advance or a token is no credit) against the limit; the open bills past due before
+		 *     the business day less `credit.overdue_grace_days` (when `credit.block_on_overdue`) hold only when
+		 *     they are more than the credit to apply; and a manual hold. Under `credit.enforcement=block` a hold
+		 *     is 409 `credit_hold` with the `reasons` (`over_limit`, `overdue`, `on_hold`), `exposure_paise`
+		 *     (net of the credit to apply), `limit_paise` and `credit_to_apply_paise`; under `warn` the confirm
+		 *     goes ahead and the answer carries `credit_warnings`. The
 		 *     body is optional: `credit_override_reason` confirms past a hold and needs `orders.credit.override`
 		 *     (a held confirm that carries a reason from a caller without it is 403 `credit_override_denied`);
 		 *     `credit_terms_days` asks for credit terms for this order (else the quotation's), and longer than
@@ -24290,13 +25578,13 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid state transition, or `credit_hold` (the body then also carries `reasons`, `exposure_paise` and `limit_paise`) */
+				/** @description Invalid state transition; `credit_hold` (the body then also carries `reasons`, `exposure_paise` (net of the credit to apply), `limit_paise` and `credit_to_apply_paise`); `order_stock_release_pending` — the order went back to quotation and Inventory has not released its stock yet (the order read shows `stock_release`); try again once it is gone; or `order_token_withdrawn` — the money that paid the token_paid order's token was taken away (its token receipt cancelled, or its cheque line returned after clearance) and the order's own step is still on its way; the order's token money is no longer there, so it cannot be confirmed until a token is in place again or the order is changed; refetch it */
 				409: {
 					headers: {
 						[name: string]: unknown;
 					};
 					content: {
-						'application/json': components['schemas']['ErrorResponse'];
+						'application/json': components['schemas']['CreditHoldProblem'];
 					};
 				};
 				422: components['responses']['Unprocessable'];
@@ -24426,7 +25714,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_state_transition` — the order is not `confirmed`. `order_stock_expired` — the order holds units on a batch past its printed expiry month (judged on the company's business day): expired stock is never sold, so the order stays `confirmed`, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold. */
+				/** @description `invalid_state_transition` — the order is not `confirmed` (an order already `packed` answers 200 as it is: the pack is idempotent, the first pack's carrier, boxes and moment stay, and nothing is published). `order_stock_expired` — the order holds units on a batch past its printed expiry month (judged on the company's business day): expired stock is never sold, so the order stays `confirmed`, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -24661,7 +25949,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description Invalid transition or invoice already exists */
+				/** @description `invoice_already_exists` — the order is invoiced already. `order_not_packed` — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. `order_stock_expired` — a held batch is past its printed expiry. `number_series_full` — the company's invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays `packed`; a shorter `doc.invoice_prefix` leaves room for more. Otherwise `invalid_state_transition`. */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -24698,7 +25986,21 @@ export interface paths {
 		};
 		get?: never;
 		put?: never;
-		/** Cancel an order (with reason) */
+		/**
+		 * Cancel an order (with reason, and what the money on it does)
+		 * @description The person decides what the money on the order does (apply credit plan 2 T10; spec "Cancelling with money
+		 *     on it"): `money` is required while money is on the order (a token receipt pending or held, cleared cheque
+		 *     money, or, invoiced, what the bill took in less any write-off). `keep_as_advance` keeps all of it with the
+		 *     customer as credit to apply; `refund` pays all of it back by `refund` (method, reference, day) and needs
+		 *     `orders.payments.record`. Go never picks one. The check runs under the order's lock and the customer's money
+		 *     lock, so it and the cancel are one step against every money writer. The money moves afterwards, in the
+		 *     cancel's settlement (by `orders.order_cancelled.v1`); the order's `cancellation` shows it pending, then
+		 *     settled (with `kept_paise` / `refunded_paise`) or failed (with `failure_reason`: the invoice is still reversed and
+		 *     the receipts released, only the money choice failed: act by hand).
+		 *     An order outside the caller's lead scope is 404 `order_not_found` before any check of the body but its JSON (a
+		 *     missing `reason`, 400 `reason_required`; a refund without `orders.payments.record`, 403; a malformed
+		 *     `refund.refunded_on`, 400 `invalid_date`) and any 409 or 422.
+		 */
 		post: {
 			parameters: {
 				query?: never;
@@ -24803,10 +26105,8 @@ export interface paths {
 				204: components['responses']['MutationCommittedNoBody'];
 				400: components['responses']['BadRequest'];
 				401: components['responses']['Unauthorized'];
-				403: components['responses']['TenantScopeReadOnly'];
-				404: components['responses']['NotFound'];
-				/** @description `order_dispatch_in_progress` — a dispatch attempt holds the order (state `dispatching`): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to `invoiced` when Inventory refused). Otherwise the order is already terminal (`invalid_state_transition`). */
-				409: {
+				/** @description `permission_required` — `money: refund` without `orders.payments.record` (checked before any lock); otherwise the tenant scope is read-only. */
+				403: {
 					headers: {
 						[name: string]: unknown;
 					};
@@ -24814,7 +26114,17 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `reason_too_long` — over 1000 characters; otherwise validation (`validation_failed`); `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
+				404: components['responses']['NotFound'];
+				/** @description `order_has_cheques_in_hand` — cheques allocated to the order are still in hand or deposited: hand them back or allocate them elsewhere, then cancel; the body then also carries `cheques`: `[{id, number, amount_paise, status}]` (`status` `in_hand` or `deposited`). `order_dispatch_in_progress` — a dispatch attempt holds the order (state `dispatching`): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to `invoiced` when Inventory refused). Otherwise the order is already terminal (`invalid_state_transition`). `payment_duplicate_reference` — `refund.reference` is another payment's reference already (a company's payment references are unique; read before any lock): give another. `receivable_opening` — the order is invoiced and its invoice's receivable has not opened yet (a moment after the invoice), so the money on it is not known: try again in a few seconds. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ChequesInHandProblem'];
+					};
+				};
+				/** @description `reason_too_long` — over 1000 characters; `reason_invalid_characters` — the reason holds the NUL character (U+0000); otherwise `validation_failed`, with the field: `errors.money` = `required` (money is on the order and no choice was made) or `invalid`; `errors.refund` = `required` (refund without its instruction) or `not_allowed` (an instruction without `money: refund`); `errors["refund.method"]` = `invalid` (not a payment method, or `order_transfer`); `errors["refund.refunded_on"]` = `required`, `date_in_future` (after the company's business day) or `before_money` (before the newest money it pays back came in); `errors["refund.reference"]` = `too_long` (over 100 characters once trimmed) or `invalid_characters` (holds the NUL character) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -25070,13 +26380,17 @@ export interface paths {
 		};
 		put?: never;
 		/**
-		 * Record a payment receipt (balance / full / refund)
-		 * @description Kinds `full` and `refund` only. `kind: token` is refused with
-		 *     `422 token_payment_route_required`: a token receipt must advance the
-		 *     order, so it goes through `POST /orders/orders/{orderId}/token-payment`.
+		 * Record money paid back on an order (kind refund)
+		 * @description Kind `refund` only (apply credit plan 2 T13). Money received by hand is a receipt (`POST /orders/receipts`), a
+		 *     token included (a receipt with `order_id`); a `full` payment is written only by a cheque's clearance. Any
+		 *     other kind (`full`, `token`, ...) is `422 validation_failed` and nothing is written.
 		 *     The order must exist in the caller's company: an unknown id, or another
 		 *     company's order, is `404 order_not_found` and nothing is written (it
 		 *     used to answer 201 and store a payment that belonged to no order).
+		 *     A `refund` is capped, under the customer's money lock, at what the order may pay back (apply credit plan 2
+		 *     T10): with an invoice, its credit not yet applied (`max(0, -outstanding)`); never invoiced, its money paid (net
+		 *     payments). More is `409 exceeds_credit`; an invoice whose receivable has not opened yet is `409
+		 *     receivable_opening` (try again in a moment). One credit is never both refunded and applied.
 		 *     Other payment rules (part payments, an amount over the balance, a state
 		 *     check) are not enforced yet: they wait for an owner decision.
 		 */
@@ -25194,7 +26508,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description Duplicate external reference */
+				/** @description `payment_duplicate_reference` — the external reference is the company's already; `exceeds_credit` — a refund past the order's credit not yet applied (or its money paid, never invoiced); `receivable_opening` — a refund on an invoice whose receivable has not opened yet */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -25203,7 +26517,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `token_payment_route_required` — kind is `token`: use POST /orders/orders/{orderId}/token-payment; `external_reference_too_long` (over 100 characters), `notes_too_long` (over 2000); otherwise validation (`validation_failed`); `external_reference_invalid_characters` / `notes_invalid_characters` — the value holds the NUL character (U+0000) */
+				/** @description `validation_failed` — a kind other than `refund` (money received is a receipt: `POST /orders/receipts`); `external_reference_too_long` (over 100 characters), `notes_too_long` (over 2000); otherwise validation (`validation_failed`); `external_reference_invalid_characters` / `notes_invalid_characters` — the value holds the NUL character (U+0000) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -25455,7 +26769,15 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				409: components['responses']['TenantNotActive'];
+				/** @description `tenant_not_active` — the company is suspended (see TenantNotActive); `number_series_full` — the company's credit-note series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is minted; a shorter `doc.credit_note_prefix` leaves room for more. */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				/** @description `credit_note_exceeds_invoice` — the notes on the invoice, this one included, would pass its grand total; `credit_note_limit_reached` — the invoice already carries 50 credit notes (the most allowed); `reason_too_long` — over 1000 characters; `credit_note_invalid` — a field is invalid; `reason_invalid_characters` — the reason holds the NUL character (U+0000) */
 				422: {
 					headers: {
@@ -26112,7 +27434,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -26208,8 +27534,9 @@ export interface paths {
 		 * Write off part or all of an order's unpaid balance
 		 * @description A write-off is a non-GST settlement voucher (Tally's "Bad debts" / "Kasar" journal), never a
 		 *     tax credit note: GSTR-1 does not change. The amount is checked against the invoice's
-		 *     outstanding balance (billed − net payments − credit notes − write-offs) under the order lock:
-		 *     422 `exceeds_outstanding` above it; 409 `no_invoice` before the invoice. Within the caller's
+		 *     outstanding balance (billed − net payments − credit notes − write-offs) under the customer's money lock:
+		 *     422 `exceeds_outstanding` above it; 409 `no_invoice` before the invoice; 409 `receivable_opening`
+		 *     right after the issue, while the invoice's balance is still opening (try again in a few seconds). Within the caller's
 		 *     own limit (their rank tier's `approvals.write_off_limit_paise.*`; the Administrator tier has
 		 *     none) it posts at once (`status: posted`, `id` the write-off); above it a request goes to
 		 *     someone whose limit covers it (`status: pending_approval`, `id` the request), and posts in
@@ -26322,7 +27649,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `no_invoice`, `approval_pending` */
+				/** @description `no_invoice`, `receivable_opening` (the invoice was just issued and its balance is still opening; try again in a few seconds), `approval_pending` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -27007,7 +28334,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					type?: 'callback' | 'mature_lead' | 'manual';
@@ -27415,7 +28746,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 					state?: 'unread' | 'read' | 'dismissed';
@@ -27830,12 +29165,16 @@ export interface paths {
 		 *     A refusal names the setting: `422 validation_failed` with
 		 *     `errors{"<group>.<setting>": [<code>]}` (codes: `out_of_range`, `invalid_type`,
 		 *     `not_an_option`, `required`, `duplicate`, `too_many`, `not_in_allowed`,
-		 *     `value_required`, `value_not_allowed`, `invalid_format`, `in_future`,
-		 *     `unknown_setting`, `managed_elsewhere`) or on `reason` (`required`, `too_long`,
+		 *     `value_required`, `value_not_allowed`, `invalid_format`, `too_long`, `in_future`,
+		 *     `unknown_setting`, `managed_elsewhere`, `series_too_long`) or on `reason` (`required`, `too_long`,
 		 *     `invalid_characters`), `expected_version`, `changes`; nothing is changed. Changing
 		 *     `payment.advance_mode` to `percent` or `fixed` needs `payment.advance_value` in the
 		 *     same patch (`value_required`); the invoice and credit-note prefixes must differ
-		 *     (`duplicate`). The body is read strictly: an unknown key, trailing data, or a group
+		 *     from each other, from the cancellation notes' `CN` and from every prefix the other series
+		 *     printed this financial year (`duplicate`: a printed number is unique across the company's
+		 *     series), and are a letter then letters and digits (`invalid_format`) of at most 4 characters, so
+		 *     `PREFIX/YY-YY/NNNNN` fits the 16 characters of CGST Rule 46(b) (`too_long`); a new prefix under
+		 *     which the series' next number this financial year would not fit is `series_too_long`. The body is read strictly: an unknown key, trailing data, or a group
 		 *     or setting named twice is `400 invalid_body`. Option sets and bounds: `GET` `options`.
 		 */
 		patch: {
@@ -28445,7 +29784,11 @@ export interface paths {
 			parameters: {
 				query?: {
 					page_size?: components['parameters']['PageSize'];
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 				};
 				header?: {
@@ -29685,7 +31028,11 @@ export interface paths {
 					kind?: 'manufacturer' | 'packing' | 'supplier' | 'other';
 					/** @description Keeps the suppliers missing their state (an imported supplier with neither a GSTIN nor a State) or this licence their kind needs (a gap `missing_fields` names). Any other value is 400 `invalid_missing_filter`. */
 					missing?: 'state' | 'drug_licence' | 'mfg_licence';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -31536,12 +32883,16 @@ export interface paths {
 		};
 		/**
 		 * A supplier's statement
-		 * @description Its bills (credit), payments and debit notes (debit), newest first (keyset). Gate `purchase.suppliers.read`.
+		 * @description Its bills (credit), payments and debit notes (debit), newest first (keyset). Gate `purchase.bills.read` or `purchase.payments.read`.
 		 */
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -31640,6 +32991,121 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/purchase/suppliers/{supplierId}/credits': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * A supplier's credits to apply
+		 * @description What stands to the company's credit with the supplier, still to apply: its payments' money on account (a
+		 *     cancelled payment holds none), its opening payables below zero (an advance or an on-account payment of the
+		 *     old books) and its issued debit notes that name no bill with credit not yet applied. One row per credit,
+		 *     oldest `date` first (a payment's `paid_on`, an opening payable's bill date, a debit note's business day);
+		 *     `credit_to_apply_paise` is their sum, the supplier's `on_account_paise`. `number`: `PAY-0001` or `DN-0001` in
+		 *     the company series, an opening payable's own number (maybe empty). Gate `purchase.bills.read` or
+		 *     `purchase.payments.read` (money, as the statement; not the supplier master's read).
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					supplierId: string;
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The supplier's credits */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseSupplierCredits'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/purchase/materials': {
 		parameters: {
 			query?: never;
@@ -31655,7 +33121,11 @@ export interface paths {
 			parameters: {
 				query?: {
 					active?: 'active' | 'inactive';
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -32676,7 +34146,11 @@ export interface paths {
 		get: {
 			parameters: {
 				query?: {
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -32809,7 +34283,11 @@ export interface paths {
 						| 'short_closed'
 						| 'cancelled';
 					supplier_id?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -33007,7 +34485,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first) */
+				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `lines[i].item_id`; read canonical, so an upper-case UUID names the same record) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -33257,7 +34735,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first) */
+				/** @description `invalid_purchase_order`, `validation_failed` with `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line to a `packing` or `other` supplier; a licence gap does not stop an order, only receiving), `supplier_inactive`, `product_not_found`, `product_inactive`, `material_inactive`, `missing_field` (a product line without a GST rate, an imported product: `missing{kind: product, field: gst_rate, action: purchasing}`, set the rate first); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `lines[i].item_id`; read canonical, so an upper-case UUID names the same record) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -33753,7 +35231,11 @@ export interface paths {
 					q?: components['parameters']['PurchaseSearch'];
 					to_bill?: boolean;
 					supplier_id?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -33976,7 +35458,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `validation_failed` with `errors` keyed by the line (0-based): `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line from a `packing` or `other` supplier), `errors['lines[i].manufacturer_name']` or `errors['lines[i].manufacturing_licence_number'] = [required | too_long | invalid_characters]` (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `missing_field` (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, `missing{kind: supplier, record_id, record_name, field, action: receiving_goods}`; a product line without a GST rate: `missing{kind: product, field: gst_rate, action: purchasing}`), `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive` */
+				/** @description `validation_failed` with `errors` keyed by the line (0-based): `errors['lines[i].item_id'] = [supplier_kind_cannot_supply_medicine]` (a medicine line from a `packing` or `other` supplier), `errors['lines[i].manufacturer_name']` or `errors['lines[i].manufacturing_licence_number'] = [required | too_long | invalid_characters]` (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), `invalid_goods_receipt`, `invalid_batch` (a manufacture date after today, a bad batch spec), `missing_field` (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, `missing{kind: supplier, record_id, record_name, field, action: receiving_goods}`; a product line without a GST rate: `missing{kind: product, field: gst_rate, action: purchasing}`), `supplier_inactive`, `supplier_mismatch`, `item_mismatch`, `product_not_found`, `product_inactive`, `material_inactive`; `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `purchase_order_id`, `lines[i].item_id`; read canonical, so an upper-case UUID names the same record) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -34272,7 +35754,11 @@ export interface paths {
 					 */
 					q?: components['parameters']['PurchaseSearch'];
 					supplier_id?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -34482,7 +35968,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, the bill takes its tax heads from it, set it first) */
+				/** @description `invalid_bill`, `invoice_total_mismatch` (carries `invoice_total_paise`, `computed_total_paise` and the company's `tolerance_paise`), `invalid_goods_receipt`, `supplier_inactive`, `supplier_mismatch`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN, the problem the sales side answers too; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, the bill takes its tax heads from it, set it first); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `lines[i].grn_id`; read canonical, so an upper-case UUID names the same record) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -34761,13 +36247,17 @@ export interface paths {
 		};
 		/**
 		 * List supplier payments
-		 * @description Newest first (keyset). Gate `purchase.payments.read`.
+		 * @description Newest first (keyset). A cancelled payment stays listed, with its `cancelled_at`. Gate `purchase.payments.read`.
 		 */
 		get: {
 			parameters: {
 				query?: {
 					supplier_id?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -34858,15 +36348,29 @@ export interface paths {
 		put?: never;
 		/**
 		 * Record a supplier payment
-		 * @description Allocated bill by bill; what is not allocated stays on account (an advance). Each allocation is
-		 *     checked against the bill's outstanding amount under the bill's lock (409 `exceeds_outstanding`),
-		 *     and a bill held for a rate variance takes none (409 `bill_needs_review`). An allocation may name an
-		 *     opening payable (`opening_payable_id`: what was owed at the cut-over to LeadKart) instead of a bill:
-		 *     it is settled the same way under its lock (404 `opening_payable_not_found`; an advance paid takes
-		 *     nothing, 409 `exceeds_outstanding`; an on-account payment of the old books takes nothing, 409
-		 *     `on_account_not_payable`). Cash above 10,000 rupees
-		 *     to one supplier in a day answers a `cash_over_limit` warning, never a refusal (Income Tax Act
-		 *     s.40A(3)). A supplier switched off can still be paid. Gate `purchase.payments.record`.
+		 * @description `applications` set the payment against bills and opening payables at once, each a credit
+		 *     application from it (`target_kind` `bill`, or `opening`: what was owed at the cut-over to LeadKart);
+		 *     what is not applied stays on account and is applied later through `POST /purchase/credit-applications`.
+		 *     Each line is settled under its target's lock: at most what it owes (409 `exceeds_outstanding`), a
+		 *     target that owes nothing it may be settled for (paid, a bill held for a rate variance, an opening that
+		 *     is a credit itself) takes none (409 `target_not_open`), a target of another supplier is 422
+		 *     `not_same_party`, one dated after `paid_on` is 422 `applied_before_document`, an unknown one is 404
+		 *     (`bill_not_found`, `opening_payable_not_found`). A refused line names itself:
+		 *     `errors["applications[i].amount_paise"]` or `errors["applications[i].target_id"]` = `[code]`, `i` the
+		 *     line's index in the request. At most 100 lines and distinct targets (422 `invalid_credit_application`),
+		 *     each above 0 (422 `validation_failed`, `errors["applications[i].amount_paise"]: [too_small]`); their
+		 *     sum at most the amount (422 `invalid_payment`). An id that is no UUID (`supplier_id`, a `target_id`)
+		 *     is 422 `validation_failed` with `errors.<field>: [invalid_id]`; ids are compared canonical. A field
+		 *     its own check refuses is 422 `validation_failed` with `errors.<field>: [code]` (`amount_paise`
+		 *     `[too_small]`); a `reference` over 100 characters is 422 `reference_too_long` (a NUL in it
+		 *     `reference_invalid_characters`). Cash above 10,000 rupees to one supplier in a day answers a
+		 *     `cash_over_limit` warning, never a refusal (Income Tax Act s.40A(3)). A supplier switched off can
+		 *     still be paid. One live payment per reference: a non-empty `reference` (trimmed, compared exactly)
+		 *     that a live (not cancelled) supplier payment of the company already carries is 409
+		 *     `payment_duplicate_reference`, as a customer payment's repeat is; it answers after every other
+		 *     refusal, and the refused payment takes no number. A cancelled payment's reference does not count,
+		 *     so a payment keyed wrong is corrected by cancelling it (`/cancellations`) and recording it again
+		 *     with the same UTR. An empty `reference` repeats freely. Gate `purchase.payments.record`.
 		 */
 		post: {
 			parameters: {
@@ -34971,7 +36475,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `exceeds_outstanding`, `bill_needs_review`, `on_account_not_payable` */
+				/** @description `exceeds_outstanding`, `target_not_open`, `payment_duplicate_reference` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -34980,7 +36484,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_payment`, `supplier_mismatch` */
+				/** @description `invalid_payment`, `invalid_credit_application`, `not_same_party`, `applied_before_document`, `date_in_future`, `validation_failed` (`errors.<field>: [code]`: `invalid_id`, `too_small`, `required`), `reference_too_long`, `reference_invalid_characters` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -35108,7 +36612,7 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
-	'/api/v1/purchase/payments/{paymentId}/allocations': {
+	'/api/v1/purchase/payments/{paymentId}/cancellations': {
 		parameters: {
 			query?: never;
 			header?: never;
@@ -35118,14 +36622,16 @@ export interface paths {
 		get?: never;
 		put?: never;
 		/**
-		 * Apply an on-account advance to bills
-		 * @description Sets money the payment holds on account against bills of its supplier (Tally's Agst Ref from On
-		 *     Account). One transaction: the payment is locked first (the sum is at most `on_account_paise`,
-		 *     else 409 `exceeds_on_account`), then each bill in id order (at most what it owes, else 409
-		 *     `exceeds_outstanding`; a held bill takes none, 409 `bill_needs_review`); an allocation may name an
-		 *     opening payable (`opening_payable_id`) instead, settled after the bills, in id order. An on-account payment
-		 *     of the old books takes none (409 `on_account_not_payable`). Gate
-		 *     `purchase.payments.record`; answers the payment to a holder of `purchase.payments.read` (ADR 0074).
+		 * Cancel a supplier payment entered by mistake
+		 * @description In one transaction every live credit application from the payment is reversed with the `reason`
+		 *     (its bills and opening payables owe again; an application already undone stays as it is) and the
+		 *     payment is cancelled: it keeps its number, answers `cancelled_at` and `cancel_reason`, and its money
+		 *     no longer counts (it leaves the supplier's `on_account_paise` and is no source of credit, 409
+		 *     `source_not_credit`). No field is ever edited: a wrong payment is cancelled and a new one recorded.
+		 *     A second cancel is 409 `already_cancelled`; an unknown payment 404 `payment_not_found`; an empty
+		 *     reason 422 `validation_failed` (`errors.reason: [required]`), one over 500 characters 422
+		 *     `reason_too_long` (a NUL in it `reason_invalid_characters`). Gate `purchase.payments.record`; answers
+		 *     the payment as its GET to a holder of `purchase.payments.read`, else 204 (ADR 0074).
 		 */
 		post: {
 			parameters: {
@@ -35215,9 +36721,7 @@ export interface paths {
 			};
 			requestBody: {
 				content: {
-					'application/json': {
-						allocations: components['schemas']['PurchaseAllocation'][];
-					};
+					'application/json': components['schemas']['PurchaseReasonRequest'];
 				};
 			};
 			responses: {
@@ -35241,7 +36745,7 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				/** @description `exceeds_on_account`, `exceeds_outstanding`, `bill_needs_review`, `on_account_not_payable` */
+				/** @description `already_cancelled` */
 				409: {
 					headers: {
 						[name: string]: unknown;
@@ -35250,7 +36754,466 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_payment`, `supplier_mismatch` */
+				/** @description `validation_failed` (`errors.reason: [required]`), `reason_too_long`, `reason_invalid_characters`, `invalid_payment` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/credit-applications': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * List credit applications
+		 * @description One supplier's credit applications and their reversals (`party_id`), one source's (`source_id`: a payment,
+		 *     an opening credit or a debit note) or one target's (`target_id`: a bill or an opening payable), newest first
+		 *     (keyset on `created_at`, `id`). Exactly one of the three filters: none, or more than one, is 400
+		 *     `invalid_filter`; an id that is no UUID is 400 `invalid_id`; ids are read canonical. A reversal names the
+		 *     application it undoes (`reverses_id`), and the application names its reversal (`reversed_by_id`).
+		 *     `source_number` and `target_number` are the documents' numbers as people know them: `PAY-0001` and
+		 *     `DN-0001` in the company series, a bill's invoice number, an opening payable's own number (maybe empty).
+		 *     The author is the member (`created_by_membership_id`) or LeadKart support (`created_by_support: true`, an
+		 *     operator inside the company's operator scope, never named). Gate `purchase.payments.read`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					party_id?: string;
+					source_id?: string;
+					target_id?: string;
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
+					cursor?: components['parameters']['Cursor'];
+					page_size?: components['parameters']['PageSize'];
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description A page of credit applications */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PurchaseCreditApplicationPage'];
+					};
+				};
+				/** @description `invalid_filter` — not exactly one of `party_id`, `source_id`, `target_id`; `invalid_id` — a filter that is no UUID; `invalid_cursor`; `invalid_page_size` — `page_size` is not a positive integer */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		/**
+		 * Apply a supplier's credit to what the company owes it
+		 * @description Sets a source's credit against bills and opening payables of the same supplier (`party_id`), in one
+		 *     transaction: the source is locked first, then each target (bills, then opening payables, each in id
+		 *     order). Sources (`source_kind`): `payment` (its `on_account_paise`; a cancelled payment holds none),
+		 *     `opening` (an opening payable below zero: an advance or an on-account payment of the old books) and
+		 *     `debit_note` (an `issued` note that names no bill: its `unapplied_paise`); anything else holds no
+		 *     credit, 409 `source_not_credit`. Targets (`target_kind`): `bill` (`review: ok`, owing) and `opening`
+		 *     (a bill or difference that owes). An application from a debit note counts as debited on a bill, one
+		 *     from a payment or an opening credit as paid. Refusals: more than the source holds 409
+		 *     `exceeds_credit`; more than a target owes 409 `exceeds_outstanding`; a target that owes nothing it
+		 *     may be settled for (paid, held for a rate variance, a credit itself) 409 `target_not_open`; the source
+		 *     or a target of another supplier 422 `not_same_party`; `applied_on` before the source's or a target's
+		 *     document date 422 `applied_before_document` (payment `paid_on`, opening `bill_date`, debit note its
+		 *     business day, bill `bill_date`); `applied_on` after the business day 422 `date_in_future`
+		 *     (`?as_of=` never moves it; omitted it is the business day); 1 to 100 lines, distinct targets, a
+		 *     source never applied to itself 422 `invalid_credit_application`; a line of 0 or less 422
+		 *     `validation_failed` (`errors["applications[i].amount_paise"]: [too_small]`); an unknown source 404
+		 *     (`payment_not_found`, `opening_payable_not_found`, `debit_note_not_found`); an unknown target 404
+		 *     `bill_not_found` or `opening_payable_not_found` on its line (`errors["applications[i].target_id"]`). An id
+		 *     that is no UUID (`party_id`, `source_id`, a `target_id`) is 422 `validation_failed` with
+		 *     `errors.<field>: [invalid_id]` (`applications[i].target_id` for a line); ids are compared canonical, so
+		 *     an upper-case UUID names the same record. A refused line names
+		 *     itself: `errors["applications[i].amount_paise"]` or `errors["applications[i].target_id"]` = `[code]`,
+		 *     `i` the line's index in the request. A refusal writes nothing. Gate `purchase.payments.record`;
+		 *     answers the source as its GET (ADR 0074): a payment (`PurchasePayment`) or an opening payable
+		 *     (`OpeningPayableDto`) to a holder of `purchase.payments.read`, a debit note (`PurchaseDebitNote`) to
+		 *     a holder of `purchase.bills.read`, else 204.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PurchaseCreditApplicationRequest'];
+				};
+			};
+			responses: {
+				/** @description The source as its GET returns it, by `source_kind` */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json':
+							| components['schemas']['PurchasePayment']
+							| components['schemas']['OpeningPayableDto']
+							| components['schemas']['PurchaseDebitNote'];
+					};
+				};
+				/** @description Written; the caller may not read the source */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `exceeds_credit`, `exceeds_outstanding`, `target_not_open`, `source_not_credit` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `not_same_party`, `applied_before_document`, `date_in_future`, `invalid_credit_application`, `validation_failed` (`errors.<field>: [code]`: `invalid_id`, `too_small`) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/purchase/credit-applications/{applicationId}/reversals': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Undo a credit application
+		 * @description Undoes one application by a reversing entry (never a delete or an edit): the same supplier, source,
+		 *     target and amount, the `reason`, dated the business day. The source holds the credit again and the
+		 *     target owes it again, whatever was paid on it since (it is never refused for that). An application is
+		 *     undone once: a second time is 409 `already_reversed`; a reversal is never undone itself, 409
+		 *     `reversal_not_reversible`; an unknown application 404 `credit_application_not_found`; an empty reason
+		 *     422 `validation_failed` (`errors.reason: [required]`), one over 500 characters 422 `reason_too_long`
+		 *     (a NUL in it `reason_invalid_characters`). Gate `purchase.payments.record`; answers the
+		 *     source as its GET, as `POST /purchase/credit-applications` does (ADR 0074).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					applicationId: string;
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['PurchaseReasonRequest'];
+				};
+			};
+			responses: {
+				/** @description The source as its GET returns it, by its kind */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json':
+							| components['schemas']['PurchasePayment']
+							| components['schemas']['OpeningPayableDto']
+							| components['schemas']['PurchaseDebitNote'];
+					};
+				};
+				/** @description Written; the caller may not read the source */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `already_reversed`, `reversal_not_reversible` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` (`errors.reason: [required]`), `reason_too_long`, `reason_invalid_characters`, `invalid_credit_application` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -35427,7 +37390,11 @@ export interface paths {
 					bucket?: 'not_due' | '1_15' | '16_30' | '31_60' | 'over_60';
 					supplier_id?: string;
 					as_of?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -35656,7 +37623,11 @@ export interface paths {
 					 */
 					q?: components['parameters']['PurchaseSearch'];
 					supplier_id?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -35868,7 +37839,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, set it first, before any batch is checked) */
+				/** @description `invalid_debit_note`, `supplier_mismatch`, `batch_not_from_supplier`, `item_mismatch`, `bill_line_required`, `missing_field` (`missing{kind: company, field: gstin, action: purchasing}`: record the company GSTIN; `missing{kind: supplier, field: state, action: purchasing}`: a supplier an import brought without its state, set it first, before any batch is checked); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`supplier_id`, `bill_id`, `lines[i].batch_id`, `lines[i].product_id`; read canonical, so an upper-case UUID names the same record), and with `errors.<field>: [code]` for a field its own check refuses (`errors["lines[i].description"]`: `[required]` on an `expired` or `damaged` line, `[too_long]` over 200 characters, `[invalid_characters]` for a NUL; a code never carries the line index) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -36130,7 +38101,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_debit_note` */
+				/** @description `validation_failed` (`errors.supplier_credit_ref: [required]`), `supplier_credit_ref_too_long`, `supplier_credit_ref_invalid_characters`, `invalid_debit_note` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -36317,7 +38288,11 @@ export interface paths {
 					q?: components['parameters']['PurchaseSearch'];
 					open?: boolean;
 					job_worker_id?: string;
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -36524,7 +38499,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_job_work`, `supplier_inactive`, `material_inactive`, `missing_field` (a job worker an import brought without its state: `missing{kind: supplier, record_id, record_name, field: state, action: purchasing}`; ITC-04 reports it, so set the state first) */
+				/** @description `invalid_job_work`, `supplier_inactive`, `material_inactive`, `missing_field` (a job worker an import brought without its state: `missing{kind: supplier, record_id, record_name, field: state, action: purchasing}`; ITC-04 reports it, so set the state first); `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`job_worker_id`, `lines[i].material_id`; read canonical, so an upper-case UUID names the same record) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -37025,7 +39000,7 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `invalid_job_work` */
+				/** @description `invalid_job_work`; `validation_failed` with `errors.<field>: [invalid_id]` for a body id that is no UUID (`grn_id`; read canonical, so an upper-case UUID names the same record) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -37190,7 +39165,11 @@ export interface paths {
 			parameters: {
 				query: {
 					kind: components['schemas']['ImportKind'];
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -37453,7 +39432,11 @@ export interface paths {
 					kind?: components['schemas']['ImportRowKind'][];
 					import_id?: string;
 					status?: components['schemas']['InboxRowStatus'];
-					/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+					/**
+					 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+					 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+					 *     list from its first page.
+					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
 				};
@@ -38028,6 +40011,45 @@ export interface components {
 			active: number;
 			inactive: number;
 		};
+		/** @description The 409 of an order confirm. On `credit_hold` the ErrorResponse problem also carries the four fields below (absent on its other 409 codes): why the credit gate held the order and the position it judged. */
+		CreditHoldProblem: components['schemas']['ErrorResponse'] & {
+			/** @description Only on `credit_hold`: why the order is held. */
+			reasons?: ('over_limit' | 'overdue' | 'on_hold')[];
+			/**
+			 * Format: int64
+			 * @description What the customer owes and has ordered, net of the credit to apply; negative when the credit is more.
+			 */
+			exposure_paise?: number;
+			/**
+			 * Format: int64
+			 * @description The credit limit judged (the account's or the company default); 0 is no limit.
+			 */
+			limit_paise?: number;
+			/**
+			 * Format: int64
+			 * @description The customer's credit not applied to any bill yet; it also covers the overdue part.
+			 */
+			credit_to_apply_paise?: number;
+		};
+		/** @description The 409 of an order cancel, and of a token receipt's cancel with `order: cancel_order`. On `order_has_cheques_in_hand` the ErrorResponse problem also carries `cheques` (absent on the other 409 codes): the cheques allocated to the order not cleared yet, to hand back or allocate elsewhere first. */
+		ChequesInHandProblem: components['schemas']['ErrorResponse'] & {
+			/** @description Only on `order_has_cheques_in_hand`. */
+			cheques?: components['schemas']['ChequeInHandDto'][];
+		};
+		/** @description A cheque allocated to the order that has not cleared yet. */
+		ChequeInHandDto: {
+			/** Format: uuid */
+			id: string;
+			/** @description The cheque's number as written on it. */
+			number: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/**
+			 * @description In hand, or deposited and not cleared yet.
+			 * @enum {string}
+			 */
+			status: 'in_hand' | 'deposited';
+		};
 		/**
 		 * @description RFC 9457 Problem Details + LeadKart legacy fields. Legacy `error`/
 		 *     `message` stay populated for backward compat. Validation failures
@@ -38165,7 +40187,9 @@ export interface components {
 				};
 			};
 			doc: {
+				/** @description Printed before the short financial year and the five-digit serial: INV/26-27/00047 (at most 16 characters, Rule 46(b)). */
 				invoice_prefix: string;
+				/** @description Printed before the short financial year and the five-digit serial: CDN/26-27/00001. */
 				credit_note_prefix: string;
 			};
 			einvoice: {
@@ -41346,7 +43370,10 @@ export interface components {
 			order_number_display: string;
 			/** @description RW2-2: the order's customer (the lead's contact name); empty when the lead is gone, as on OrderDto */
 			customer_name: string;
-			/** @enum {string} */
+			/**
+			 * @description `withdrawn` — the order went back to quotation after the pack this note serves: never dispatched; a note that was `dispatching` when the order went back is withdrawn once the attempt fails, unless a newer pack waits on it (`pending_repack`), which it then serves; the order's next pack makes it `pending` again with that pack's carrier, boxes, weight and delivery date; a cancelled order fails it
+			 * @enum {string}
+			 */
 			status:
 				| 'pending'
 				| 'dispatching'
@@ -41354,7 +43381,8 @@ export interface components {
 				| 'dispatched'
 				| 'in_transit'
 				| 'delivered'
-				| 'failed';
+				| 'failed'
+				| 'withdrawn';
 			carrier_name: string;
 			docket_number?: string;
 			/** Format: int32 */
@@ -41393,6 +43421,28 @@ export interface components {
 					| 'order_stock_expired';
 				/** Format: date-time */
 				failed_at: string;
+			};
+			/**
+			 * Format: date-time
+			 * @description The pack of the order this note serves (apply credit plan 2 T8)
+			 */
+			packed_at: string;
+			/**
+			 * Format: date-time
+			 * @description When the order went back to quotation and withdrew the note; present only while `withdrawn`
+			 */
+			withdrawn_at?: string;
+			/** @description The order was packed again while this note was `dispatching` (after it went back to quotation): that pack waits on the note. If the running attempt fails, the note becomes `pending` with this pack (or `withdrawn` if the order went back to quotation again after it) and the field is gone; if the attempt succeeds, the note stays `dispatched` with its docket and this pack stays as a record ("packed again at …"). On a `failed` note (the order was cancelled) the stored pack stays as a record and is never applied. Absent when none */
+			pending_repack?: {
+				/** Format: date-time */
+				packed_at: string;
+				carrier_name: string;
+				/** Format: int32 */
+				box_count: number;
+				/** Format: int64 */
+				weight_grams: number;
+				/** Format: date-time */
+				expected_delivery_at?: string;
 			};
 			/** Format: date-time */
 			created_at: string;
@@ -41984,7 +44034,7 @@ export interface components {
 					target_paise: number;
 					days_left: number;
 				};
-				/** @description Owner, `orders.payments.read` (the payments list's own permission). The two newest payments received (`kind` `payment_received`), inside the caller's orders scope; other kinds are not produced yet. */
+				/** @description Owner, `orders.payments.read` (the payments list's own permission). The two newest payments received (`kind` `payment_received`), inside the caller's orders scope: receipts (not cancelled, not an order transfer) and payments on an order (cleared cheque money, hand payments; not a refund, a returned cheque or a transfer out), in one order, newest business day first; an item's `id` is the receipt's or the payment's id. Other kinds are not produced yet. */
 				recent_activity?: {
 					items: {
 						/** Format: uuid */
@@ -42060,7 +44110,7 @@ export interface components {
 						temperature: string;
 					}[];
 				};
-				/** @description Accounts, `orders.payments.read`. Seven business days, oldest first, what came in per day (refunds are not collections). */
+				/** @description Accounts, `orders.payments.read`. Seven business days, oldest first, what came in per day: receipts (not cancelled) on the day received, and payments on an order (cleared cheque money on the day the bank took it, hand payments on the day received), less a cheque that came back. Order refunds, advance refunds and an order transfer (its `transfer_out` payment and `order_transfer` receipt: money already counted once) are not collections. */
 				collections?: {
 					/** Format: int64 */
 					today_paise: number;
@@ -42227,6 +44277,20 @@ export interface components {
 			created_at: string;
 			/** @description What the order's invoice owes, from Go's receivables projection: on the single read and the order write answers once the order is invoiced, to a caller holding `orders.invoices.read`; absent from the list. The web shows it and never re-computes it. */
 			receivable?: components['schemas']['OrderReceivableDto'];
+			/** @description The money that pays the order's token: on the single read and the order write answers to a caller holding `orders.payments.read`, once a token receipt was recorded for the order or a cleared cheque line paid it; absent from the list and before any token money. */
+			token?: components['schemas']['OrderTokenDto'];
+			/** @description Every receipt still earmarked to the order that has waited past the saga's stall time (pending, or held while its application to the invoice waits), the token's included: a receipt behind another token, waiting for its refusal, is seen too. Same audience as `token`; absent when none. */
+			stalled_receipts?: components['schemas']['StalledReceiptDto'][];
+			/** @description The failed order steps of the order's receipt cancels (apply credit plan 2 T9, T13; failed rows only): the person chose what the order does when they cancelled its token receipt, and it could not be done: `order_moved_on` (the order moved past the state the choice was made for) or `money_changed` (cancel_order: the money on the order, or a cheque in hand for it, changed since the person was asked). The order is left as `order_state` says. Go never retries one: show it where the person chose, with the reason and the order state, and offer them to act on the order. Same audience as `token`; absent when none. */
+			receipt_effects?: components['schemas']['ReceiptEffectDto'][];
+			/** @description A cancelled order's money and its settlement: on the single read and the order write answers to a caller holding `orders.payments.read`; absent before the cancel. */
+			cancellation?: components['schemas']['CancellationDto'];
+			/** @description Present while the order, sent back to quotation, waits for Inventory to release its stock (apply credit plan 2 T8): it cannot be confirmed until then (409 `order_stock_release_pending`). Pending is visible and never timed out: `stalled` says it has waited past the saga's stall time. On the single read and the order write answers and on the list row (read from the order's own row), so a stalled release shows in the list. */
+			stock_release?: {
+				/** Format: date-time */
+				requested_at: string;
+				stalled: boolean;
+			};
 			/** @description The credit terms the order was confirmed under; the invoice copies them. Absent before confirm. */
 			credit_terms_days?: number;
 			/** @description Set when the order was confirmed past a credit hold: who, why and when. */
@@ -42242,11 +44306,70 @@ export interface components {
 			/** @description On a confirm answer only, when the company warns instead of blocking: why the customer is over its credit rules. */
 			credit_warnings?: ('over_limit' | 'overdue' | 'on_hold')[];
 		};
-		/** @description An order's invoice receivable, on the order: `outstanding_paise` = billed − net received (refunds and cheque returns negative) − credited − written off + bounce charges owed on this order. It can go negative when a cheque clears after a write-off. The receivables list row is `ReceivableDto`. */
+		/** @description The money that pays an order's token (apply credit, the token saga): a receipt earmarked to the order, or a cleared cheque line's payment. A receipt is recorded `pending`; the order takes it as its token by event (`token_paid`) and it is `held`; once the order's invoice is issued it is `applied` to the invoice, up to what the invoice still owes (the rest stays on the customer's account). A receipt the order refused is `released` (its money is the customer's credit) and no longer the order's token. Pending is visible and never timed out: `stalled` says it has waited past the saga's stall time. */
+		OrderTokenDto: {
+			/** @enum {string} */
+			kind: 'receipt' | 'cheque_payment';
+			/**
+			 * Format: uuid
+			 * @description Kind `receipt` only.
+			 */
+			receipt_id?: string;
+			/**
+			 * Format: uuid
+			 * @description Kind `cheque_payment` only: the full payment the cleared cheque line wrote.
+			 */
+			payment_id?: string;
+			/**
+			 * @description The receipt's number, or the cheque's.
+			 * @example RCT-0007
+			 */
+			number: string;
+			/**
+			 * Format: int64
+			 * @description The token's money, from the receipt or the payment rows: the receipt's full amount; 0 for a cheque line the bank took back after it cleared.
+			 */
+			amount_paise: number;
+			/**
+			 * Format: int64
+			 * @description What of an applied receipt reached the order's invoice: less than `amount_paise` when the invoice owed less (the rest stays on the customer's account); 0 before it is applied, and for a cheque line.
+			 */
+			applied_paise: number;
+			/**
+			 * @description Kind `receipt` only: where the receipt stands with the order.
+			 * @enum {string}
+			 */
+			earmark?: 'pending' | 'held' | 'applied' | 'released';
+			/** @description True while the order is invoiced and its receipt is still held: the invoice's money step is applying it. */
+			applying: boolean;
+			/** @description True when a pending receipt, or its application to the invoice, has waited past the saga's stall time (ADR 0086 §5). */
+			stalled: boolean;
+		};
+		/** @description A receipt earmarked to an order that has waited past the saga's stall time (ADR 0086 §5: pending is visible and never timed out). */
+		StalledReceiptDto: {
+			/** Format: uuid */
+			receipt_id: string;
+			/** @example RCT-0008 */
+			number: string;
+			/**
+			 * @description `pending`: the order's answer, or the money side's hold or release of it, has not arrived; `held`: its application to the invoice waits.
+			 * @enum {string}
+			 */
+			earmark: 'pending' | 'held';
+			/**
+			 * Format: date-time
+			 * @description When the wait began: the receipt's recording (pending), or the order's invoicing (held).
+			 */
+			waiting_since: string;
+		};
+		/** @description An order's invoice receivable, on the order: `outstanding_paise` = billed − net received (refunds and cheque returns negative) − credited − written off + bounce charges owed on this order − the customer credit applied to it (`applied_in_paise`, a token receipt included) + its own credit applied to other bills (`applied_out_paise`). It goes negative when more came in than the bill (an overpaid invoice: credit to apply). The receivables list row is `ReceivableDto`. */
 		OrderReceivableDto: {
 			/** Format: int64 */
 			billed_paise: number;
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description Cleared cheque money on the order, net of cheque returns and refunds. Money received by hand is a receipt and reaches the bill as `applied_in_paise`.
+			 */
 			received_paise: number;
 			/** Format: int64 */
 			credited_paise: number;
@@ -42254,10 +44377,23 @@ export interface components {
 			written_off_paise: number;
 			/**
 			 * Format: int64
-			 * @description GOR-M14: the bounce charges owed on this order, on top of the bill. billed − received − credited − written off + charges = outstanding, always.
+			 * @description GOR-M14: the bounce charges owed on this order, on top of the bill.
 			 */
 			charges_paise: number;
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description The customer credit applied to the invoice (a token receipt, a receipt on account, an opening credit, an overpaid invoice), net of reversals; already in `outstanding_paise`.
+			 */
+			applied_in_paise: number;
+			/**
+			 * Format: int64
+			 * @description The invoice's own credit (when overpaid) applied to other bills, net of reversals; already in `outstanding_paise`.
+			 */
+			applied_out_paise: number;
+			/**
+			 * Format: int64
+			 * @description billed − received − credited − written off + charges − applied in + applied out, always.
+			 */
 			outstanding_paise: number;
 		};
 		SalesTargetProduct: {
@@ -42397,17 +44533,6 @@ export interface components {
 			period: string;
 			versions: components['schemas']['SalesTargetVersion'][];
 		};
-		RecordTokenPaymentRequest: {
-			/**
-			 * @description `cheque` is 422 `cheque_payment_use_register`: log the cheque with `POST /orders/cheques` (allocated to this order, it pays the token when it clears).
-			 * @enum {string}
-			 */
-			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
-			/** Format: int64 */
-			amount_paise: number;
-			external_reference?: string;
-			notes?: string;
-		};
 		PackOrderRequest: {
 			carrier_name: string;
 			/** Format: int32 */
@@ -42424,12 +44549,372 @@ export interface components {
 		};
 		CancelOrderRequest: {
 			reason: string;
+			/**
+			 * @description What the money on the order does; required while money is on it (422 `errors.money` = `required`). Go never picks one.
+			 * @enum {string}
+			 */
+			money?: 'keep_as_advance' | 'refund';
+			/** @description How a refund is paid back: with `money: refund` only (required then). */
+			refund?: components['schemas']['RefundInstruction'];
+		};
+		RefundInstruction: {
+			/**
+			 * @description How the money was paid back (a cheque included; never order_transfer).
+			 * @enum {string}
+			 */
+			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
+			/** @description The bank reference (UTR, cheque number); optional. */
+			reference?: string;
+			/**
+			 * Format: date
+			 * @description The day it was paid back: not after the business day, not before the newest money it pays back came in.
+			 */
+			refunded_on: string;
+		};
+		/** @description A failed order step of a receipt cancel, on the order read (apply credit plan 2 T9, T13). Go never retries it: the person acts on the order. */
+		ReceiptEffectDto: {
+			/** Format: uuid */
+			receipt_id: string;
+			/** @example RCT-0007 */
+			receipt_number: string;
+			/** @enum {string} */
+			status: 'failed';
+			/**
+			 * @description `order_moved_on`: the order moved past the state the choice was made for; `money_changed`: cancel_order, and the money on the order (or a cheque in hand for it) changed since the person was asked.
+			 * @enum {string}
+			 */
+			reason: 'order_moved_on' | 'money_changed';
+			/** @description The order's state the step left it in. */
+			order_state: string;
+			/** Format: date-time */
+			occurred_at: string;
+		};
+		ApplicationLineDto: {
+			/** @enum {string} */
+			target_kind: 'invoice' | 'opening';
+			/**
+			 * Format: uuid
+			 * @description The invoice's id, or the opening receivable's.
+			 */
+			target_id: string;
+			/** Format: int64 */
+			amount_paise: number;
+		};
+		RecordReceiptRequest: {
+			/** Format: uuid */
+			customer_lead_id: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/**
+			 * @description A hand method. `cheque` is 422 `cheque_payment_use_register` (the register's); `order_transfer` is 422 `validation_failed`, `errors.method = [not_allowed]` (the cancel settlement's alone).
+			 * @enum {string}
+			 */
+			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cash' | 'card_offline';
+			/** @description UTR, UPI reference: the company's once when not empty (409 `payment_duplicate_reference`). */
+			reference?: string;
+			/**
+			 * Format: date
+			 * @description Not after the business day (422 `date_in_future`).
+			 */
+			received_on: string;
+			notes?: string;
+			/**
+			 * Format: uuid
+			 * @description The order waiting for its token (`quotation_approved`) this receipt is the token of: saved pending, whole; the order takes it by event. No applications then.
+			 */
+			order_id?: string;
+			/** @description The bills the receipt is set against as it is entered; the rest stays on account. */
+			applications?: components['schemas']['ApplicationLineDto'][];
+		};
+		CreatedNumberResponse: {
+			/** Format: uuid */
+			id: string;
+			/** @example RCT-0001 */
+			number: string;
+		};
+		ReceiptRowDto: {
+			/** Format: uuid */
+			id: string;
+			/** @example RCT-0001 */
+			number: string;
+			/** Format: uuid */
+			customer_lead_id: string;
+			/** @description The lead's contact name; empty when the lead is gone. */
+			customer_name: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/**
+			 * Format: int64
+			 * @description What of it is still on account (credit to apply or refund): amount − applied − refunded.
+			 */
+			on_account_paise: number;
+			/** Format: int64 */
+			refunded_paise: number;
+			/**
+			 * @description `order_transfer`: money kept from a cancelled order (the cancel settlement's), never a collection.
+			 * @enum {string}
+			 */
+			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cash' | 'card_offline' | 'order_transfer';
+			reference: string;
+			/** Format: date */
+			received_on: string;
+			/**
+			 * Format: uuid
+			 * @description The order the receipt is earmarked to (its token); absent for none.
+			 */
+			order_id?: string;
+			/**
+			 * @description `pending`: the order has not answered; `held`: the order took it as its token (whole, no credit); `applied`: set against the order's invoice; `released`: the customer's credit again.
+			 * @enum {string}
+			 */
+			earmark: 'none' | 'pending' | 'held' | 'applied' | 'released';
+			/**
+			 * @description Why a released receipt was released.
+			 * @enum {string}
+			 */
+			earmark_reason?:
+				| 'order_cancelled'
+				| 'token_already_recorded'
+				| 'order_not_awaiting_token'
+				| 'receipt_cancelled';
+			/** Format: date-time */
+			cancelled_at?: string;
+			/** @description True while it waits past the saga's stall time (ADR 0086 §5): pending for its order's answer, held while its order is invoiced, or cancelled while its order's step is on its way. Never timed out. */
+			stalled: boolean;
+		};
+		ListReceiptsResponse: {
+			items: components['schemas']['ReceiptRowDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		/** @description One credit application (a customer's credit set against an invoice or an opening bill), or a reversal undoing one (`reverses_id`). Its net effect is `+amount_paise`, a reversal's `-amount_paise`. */
+		CreditApplicationDto: {
+			/** Format: uuid */
+			id: string;
+			/**
+			 * Format: uuid
+			 * @description The customer lead.
+			 */
+			party_id: string;
+			/** @enum {string} */
+			source_kind: 'receipt' | 'opening' | 'invoice';
+			/** Format: uuid */
+			source_id: string;
+			/**
+			 * @description A receipt's `RCT-0001`, an invoice's number, an opening's own number (maybe empty).
+			 * @example RCT-0004
+			 */
+			source_number: string;
+			/** @enum {string} */
+			target_kind: 'invoice' | 'opening';
+			/** Format: uuid */
+			target_id: string;
+			/** @description An invoice's number, or an opening's own number (maybe empty). */
+			target_number: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/** Format: date */
+			applied_on: string;
+			/**
+			 * Format: uuid
+			 * @description Set on a reversal: the application it undoes.
+			 */
+			reverses_id?: string;
+			/**
+			 * Format: uuid
+			 * @description Set on an application that was undone: its reversal.
+			 */
+			reversed_by_id?: string;
+			/** @description Why a reversal undid its application; empty on an application. */
+			reason: string;
+			/** Format: date-time */
+			created_at: string;
+			/**
+			 * Format: uuid
+			 * @description The member who wrote it; absent when LeadKart support did.
+			 */
+			created_by_membership_id?: string;
+			/** @description Written by LeadKart support inside the company's operator scope (the person is never named). */
+			created_by_support: boolean;
+		};
+		ListCreditApplicationsResponse: {
+			items: components['schemas']['CreditApplicationDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		CustomerCreditsDto: {
+			/**
+			 * Format: int64
+			 * @description The sum of the credits: the customer account's `credit_to_apply_paise`.
+			 */
+			credit_to_apply_paise: number;
+			credits: {
+				/** @enum {string} */
+				source_kind: 'receipt' | 'opening' | 'invoice';
+				/** Format: uuid */
+				source_id: string;
+				/** @description A receipt's `RCT-0001`, an invoice's number, an opening's own number (maybe empty). */
+				number: string;
+				/**
+				 * Format: date
+				 * @description A receipt's `received_on`, an opening's bill date, an invoice's business day of issue.
+				 */
+				date: string;
+				/**
+				 * Format: int64
+				 * @description What it still holds to apply.
+				 */
+				available_paise: number;
+			}[];
+		};
+		OrderEffectDto: {
+			/** @enum {string} */
+			status: 'pending' | 'applied' | 'failed';
+			/**
+			 * @description Failed only.
+			 * @enum {string}
+			 */
+			reason?: 'order_moved_on' | 'money_changed';
+			/** @description Applied or failed: the order's state the step left it in. */
+			order_state?: string;
+		};
+		AdvanceRefundDto: {
+			/** Format: uuid */
+			id: string;
+			/**
+			 * @description Absent for a reversal.
+			 * @example RFD-0001
+			 */
+			number?: string;
+			/** Format: int64 */
+			amount_paise: number;
+			/**
+			 * @description How it was paid back (a cheque included; never order_transfer). A reversal carries its refund's.
+			 * @enum {string}
+			 */
+			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
+			reference: string;
+			/**
+			 * Format: date
+			 * @description The day it was paid back (a reversal: the business day it was undone).
+			 */
+			refunded_on: string;
+			/**
+			 * Format: uuid
+			 * @description A reversal: the refund it undoes.
+			 */
+			reverses_id?: string;
+			/**
+			 * Format: uuid
+			 * @description A refund that was undone: its reversal.
+			 */
+			reversed_by_id?: string;
+			/** @description A reversal: why. */
+			reason?: string;
+		};
+		ReceiptDto: components['schemas']['ReceiptRowDto'] & {
+			notes: string;
+			cancel_reason?: string;
+			/**
+			 * Format: uuid
+			 * @description The member who cancelled it; absent when LeadKart support did (`cancelled_by_support`) or it is not cancelled.
+			 */
+			cancelled_by_membership_id?: string;
+			/** @description Cancelled by LeadKart support inside the company's operator scope (the person is never named); false otherwise. */
+			cancelled_by_support: boolean;
+			/** Format: uuid */
+			created_by_membership_id: string;
+			/** Format: date-time */
+			created_at: string;
+			/** @description The outcome of a cancelled token receipt's order step; null when none (not cancelled, or its cancel left the order nothing to do). */
+			order_effect: components['schemas']['OrderEffectDto'] | null;
+			/**
+			 * Format: uuid
+			 * @description An `order_transfer`: the cancelled order the money came from.
+			 */
+			from_order_id?: string;
+			/** @example SO-0042 */
+			from_order_number?: string;
+			/** @description Its advance refunds and their reversals, oldest first. */
+			refunds: components['schemas']['AdvanceRefundDto'][];
+		};
+		CancelReceiptRequest: {
+			reason: string;
+			/**
+			 * @description A token receipt's order: what it does (only the choices its state offers).
+			 * @enum {string}
+			 */
+			order?: 'back_to_quotation' | 'keep' | 'cancel_order';
+			/**
+			 * @description With `order: cancel_order` only: what the money on the order does.
+			 * @enum {string}
+			 */
+			money?: 'keep_as_advance' | 'refund';
+			refund?: components['schemas']['RefundInstruction'];
+		};
+		RefundAdvanceRequest: {
+			/** Format: int64 */
+			amount_paise: number;
+			/** @enum {string} */
+			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
+			reference?: string;
+			/** Format: date */
+			refunded_on: string;
+			notes?: string;
+		};
+		CreditReasonRequest: {
+			reason: string;
+		};
+		ApplyCreditRequest: {
+			/**
+			 * Format: uuid
+			 * @description The customer lead the source and every target belong to.
+			 */
+			party_id: string;
+			/** @enum {string} */
+			source_kind: 'receipt' | 'opening' | 'invoice';
+			/** Format: uuid */
+			source_id: string;
+			/**
+			 * Format: date
+			 * @description Omitted: the business day.
+			 */
+			applied_on?: string;
+			applications: components['schemas']['ApplicationLineDto'][];
+		};
+		/** @description A cancelled order's money (apply credit plan 2 T10). `money` is the person's choice (`none` when no money was on the order). `settlement` is `pending` until the cancel's settlement runs (`stalled` once it has waited past the saga's stall time; never timed out), `settled` with what was kept as an advance (a transfer included) and refunded, or `failed` with why: the invoice is still reversed and the receipts released, but the choice moved no money (nothing kept or refunded); the person refunds or applies the money by hand. `failure_reason`: `refund_dated_before_money`, `refund_exceeds_credit`, or `refund_duplicate_reference` (another payment took the refund's reference between the cancel and its settlement). */
+		CancellationDto: {
+			/** @enum {string} */
+			money: 'none' | 'keep_as_advance' | 'refund';
+			/** @enum {string} */
+			settlement: 'pending' | 'settled' | 'failed';
+			/** @enum {string} */
+			failure_reason?:
+				'refund_dated_before_money' | 'refund_exceeds_credit' | 'refund_duplicate_reference';
+			/** Format: int64 */
+			kept_paise: number;
+			/** Format: int64 */
+			refunded_paise: number;
+			stalled: boolean;
+			/**
+			 * Format: int64
+			 * @description Cheque money the bank returned on the order after its settlement was recorded (a cleared cheque that bounced late). The return is the bank's fact and the settlement is not undone; the person decides. Absent when nothing came back.
+			 */
+			returned_after_settlement_paise?: number;
+			/**
+			 * Format: uuid
+			 * @description With `returned_after_settlement_paise` on a `keep_as_advance` settlement: the order_transfer receipt that kept the money as an advance, while it stands. The return left it unfunded; the person may cancel that receipt (the receipt cancel) to undo the advance.
+			 */
+			transfer_receipt_id?: string;
 		};
 		RecordPaymentRequest: {
-			/** @enum {string} */
-			kind: 'token' | 'full' | 'refund';
 			/**
-			 * @description `cheque` is refused for a receipt (422 `cheque_payment_use_register`): a cheque is logged with `POST /orders/cheques` and becomes a payment when it clears. A refund paid out by cheque is accepted.
+			 * @description Only `refund`: money received is a receipt (`POST /orders/receipts`), and a `full` payment is a cheque clearance's.
+			 * @enum {string}
+			 */
+			kind: 'refund';
+			/**
+			 * @description How the money was paid back; a refund by cheque is accepted.
 			 * @enum {string}
 			 */
 			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
@@ -42466,21 +44951,22 @@ export interface components {
 			credit_note_id: string;
 			number_display: string;
 		};
-		/** @description `order_id` or `opening_receivable_id` names what the receipt pays; exactly one is present. */
 		PaymentDto: {
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
-			order_id?: string;
-			/** Format: uuid */
-			opening_receivable_id?: string;
+			order_id: string;
 			/**
-			 * @description `cheque_return` is a cleared cheque that came back late; it counts negative and is written by the cheque bounce, never recorded by hand.
+			 * @description A cleared cheque line is always `full`; an order waiting for its token takes it as its token a moment after the clearance (by event). `cheque_return` is a cleared cheque that came back late; it counts negative and is written by the cheque bounce, never recorded by hand. `transfer_out` (method `order_transfer`) is the cancel settlement's, on a cancelled order that was never invoiced whose money the person kept as an advance: it counts negative and moves the order's money to the customer's account (a receipt of method `order_transfer` names the order); never a collection.
 			 * @enum {string}
 			 */
-			kind: 'token' | 'full' | 'refund' | 'cheque_return';
-			/** @enum {string} */
-			method: 'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline';
+			kind: 'full' | 'refund' | 'cheque_return' | 'transfer_out';
+			/**
+			 * @description `order_transfer` only on a `transfer_out`.
+			 * @enum {string}
+			 */
+			method:
+				'upi' | 'neft' | 'rtgs' | 'imps' | 'cheque' | 'cash' | 'card_offline' | 'order_transfer';
 			/** Format: int64 */
 			amount_paise: number;
 			external_reference?: string;
@@ -42539,19 +45025,29 @@ export interface components {
 			written_off_paise: number;
 			/**
 			 * Format: int64
-			 * @description GOR-M14: the bounce charges owed on the order, on top of the bill; the row adds up: billed − received − credited − written off + charges = outstanding.
+			 * @description GOR-M14: the bounce charges owed on the order, on top of the bill; the row adds up: billed − received − credited − written off + charges − credit applied (`applied_in_paise`) + applied out (`applied_out_paise`) = outstanding.
 			 */
 			charges_paise: number;
 			/**
 			 * Format: int64
-			 * @description billed − received (refunds and cheque returns negative) − credited − written off + bounce charges owed on the order.
+			 * @description billed − received (refunds and cheque returns negative) − credited − written off + bounce charges owed on the order − the customer credit applied to the bill + the bill's own credit applied to other bills (plan 2 Task 11: the stored settlement).
 			 */
 			outstanding_paise: number;
 			/**
 			 * Format: int64
-			 * @description The part of an opening receivable its customer's opening credits cover, oldest first, read-side; already taken off `outstanding_paise` in the list. 0 for an invoice.
+			 * @description The customer credit applied to the bill (receipts, opening credits, an overpaid invoice), net of reversals; already in `outstanding_paise`. Renamed from `credit_applied_paise` (apply credit plan 2 T13).
 			 */
-			credit_applied_paise: number;
+			applied_in_paise: number;
+			/**
+			 * Format: int64
+			 * @description The bill's own credit (an overpaid invoice, an opening credit) applied to other bills, net of reversals; already in `outstanding_paise`.
+			 */
+			applied_out_paise: number;
+			/**
+			 * Format: int64
+			 * @description What stands to the customer's credit and is not applied to any bill yet (receipts on account, not cancelled and not kept for an order, and receivables below zero); the same on each of the customer's bills. Not in `outstanding_paise`: a credit covers a bill only once it is applied.
+			 */
+			customer_credit_to_apply_paise: number;
 			/**
 			 * Format: int64
 			 * @description Allocated by cheques still in hand or deposited; NOT subtracted from outstanding.
@@ -42592,17 +45088,17 @@ export interface components {
 			open_paise: number;
 			/**
 			 * Format: int64
-			 * @description Payments received less refunds.
+			 * @description The customer credit applied to it, net of reversals (was `credit_applied_paise`).
 			 */
-			received_paise: number;
+			applied_in_paise: number;
 			/**
 			 * Format: int64
-			 * @description The part the customer's opening credits cover, oldest first, read-side.
+			 * @description Its own credit applied to other bills, net of reversals: an opening credit as a source.
 			 */
-			credit_applied_paise: number;
+			applied_out_paise: number;
 			/**
 			 * Format: int64
-			 * @description open − received − credit_applied; negative for an unused credit.
+			 * @description open − applied_in + applied_out (an opening takes no payments); negative for a credit not yet applied.
 			 */
 			outstanding_paise: number;
 			/**
@@ -42620,7 +45116,6 @@ export interface components {
 			import_id: string;
 			/** Format: date-time */
 			created_at: string;
-			payments: components['schemas']['PaymentDto'][];
 			/** @description What the import left missing: `bill_number` for a bill imported without one (it blocks nothing; fill it with PATCH). Empty otherwise. */
 			missing_fields: components['schemas']['MissingFieldGap'][];
 		};
@@ -42655,14 +45150,19 @@ export interface components {
 			open_paise: number;
 			/**
 			 * Format: int64
-			 * @description Supplier payments allocated to it.
+			 * @description Credit applied to it (supplier payments, opening credits, debit notes).
 			 */
 			paid_paise: number;
 			/**
 			 * Format: int64
-			 * @description open − paid; negative for a credit.
+			 * @description open − paid + applied; negative for a credit not yet applied.
 			 */
 			outstanding_paise: number;
+			/**
+			 * Format: int64
+			 * @description Of a credit (open below zero): what is applied from it to bills and opening bills (POST /purchase/credit-applications, `source_kind: opening`); 0 for any other.
+			 */
+			applied_paise: number;
 			/** Format: uuid */
 			import_id: string;
 			/** Format: int64 */
@@ -42719,8 +45219,16 @@ export interface components {
 			customer_lead_id: string;
 			/** @description The lead's contact name; empty when the lead is gone. */
 			customer_name: string;
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description The net balance: open receivables less the credit to apply; negative when the customer is in credit.
+			 */
 			outstanding_paise: number;
+			/**
+			 * Format: int64
+			 * @description What stands to the customer's credit and is not applied yet: receipts on account (not cancelled, not kept for an order) and receivables below zero (opening credits, overpaid invoices).
+			 */
+			credit_to_apply_paise: number;
 			/** Format: int64 */
 			overdue_paise: number;
 			/**
@@ -42774,10 +45282,18 @@ export interface components {
 			version: number;
 			/**
 			 * Format: int64
-			 * @description Open receivables plus orders confirmed but not yet invoiced.
+			 * @description What the limit is judged by: open receivables plus orders confirmed but not yet invoiced (each less its payments; a confirmed or packed one also less the token receipt it holds), less `credit_to_apply_paise`; negative when the credit is more.
 			 */
 			exposure_paise: number;
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description What stands to the customer's credit and is not applied yet: receipts on account (not cancelled, not kept for an order) and receivables below zero (opening credits, overpaid invoices). The exposure is net of it, and it covers `overdue_paise` before the account reads `overdue`.
+			 */
+			credit_to_apply_paise: number;
+			/**
+			 * Format: int64
+			 * @description Bill-wise: the open bills past due after `credit.overdue_grace_days`.
+			 */
 			overdue_paise: number;
 			/** Format: date */
 			oldest_due_on: string | null;
@@ -43159,7 +45675,7 @@ export interface components {
 			order_id: string;
 			/** Format: uuid */
 			invoice_id: string;
-			/** @description gapless, e.g. CDN/2026-27/00001 */
+			/** @description gapless, e.g. CDN/26-27/00001 (the company prefix, the short financial year, at most 16 characters) */
 			number_display: string;
 			/** @enum {string} */
 			kind: 'credit_note' | 'cancellation_note';
@@ -43235,6 +45751,11 @@ export interface components {
 			tax_lines: components['schemas']['InvoiceTaxLineDto'][];
 			/** Format: date-time */
 			issued_at: string;
+			/**
+			 * @description True when LeadKart support issued the invoice inside the company's operator scope (an impersonation
+			 *     session); the person is never named to the company. False for an invoice a member issued.
+			 */
+			issued_by_support: boolean;
 		};
 		InvoiceTaxLineDto: {
 			/** @example 30049099 */
@@ -44060,14 +46581,111 @@ export interface components {
 			/** @description What falls due from today to the next 7 days (overdue excluded) */
 			due_soon: components['schemas']['PurchaseBucket'];
 		};
-		/** @description Set against a bill (`bill_id`) or an opening payable (`opening_payable_id`, what was owed at the cut-over); exactly one. */
-		PurchaseAllocation: {
+		PurchaseCreditApplicationPage: {
+			items: components['schemas']['PurchaseCreditApplication'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		/** @description One credit application (a supplier's credit set against a bill or an opening payable), or a reversal undoing one (`reverses_id`). Its net effect is `+amount_paise`, a reversal's `-amount_paise`. */
+		PurchaseCreditApplication: {
 			/** Format: uuid */
-			bill_id?: string;
+			id: string;
+			/**
+			 * Format: uuid
+			 * @description The supplier.
+			 */
+			party_id: string;
+			/** @enum {string} */
+			source_kind: 'payment' | 'opening' | 'debit_note';
 			/** Format: uuid */
-			opening_payable_id?: string;
+			source_id: string;
+			/**
+			 * @description `PAY-0001` or `DN-0001` in the company series; an opening payable's own number (maybe empty).
+			 * @example PAY-0004
+			 */
+			source_number: string;
+			/** @enum {string} */
+			target_kind: 'bill' | 'opening';
+			/** Format: uuid */
+			target_id: string;
+			/** @description A bill's invoice number, or an opening payable's own number (maybe empty). */
+			target_number: string;
 			/** Format: int64 */
 			amount_paise: number;
+			/** Format: date */
+			applied_on: string;
+			/**
+			 * Format: uuid
+			 * @description Set on a reversal: the application it undoes.
+			 */
+			reverses_id?: string;
+			/**
+			 * Format: uuid
+			 * @description Set on an application that was undone: its reversal.
+			 */
+			reversed_by_id?: string;
+			/** @description Why a reversal undid its application; empty on an application. */
+			reason: string;
+			/** Format: date-time */
+			created_at: string;
+			/**
+			 * Format: uuid
+			 * @description The member who wrote it; absent when LeadKart support did.
+			 */
+			created_by_membership_id?: string;
+			/** @description Written by LeadKart support inside the company's operator scope (the person is never named). */
+			created_by_support: boolean;
+		};
+		PurchaseSupplierCredits: {
+			/**
+			 * Format: int64
+			 * @description The sum of the credits: the supplier's `on_account_paise`.
+			 */
+			credit_to_apply_paise: number;
+			credits: {
+				/** @enum {string} */
+				source_kind: 'payment' | 'opening' | 'debit_note';
+				/** Format: uuid */
+				source_id: string;
+				/** @description `PAY-0001` or `DN-0001` in the company series; an opening payable's own number (maybe empty). */
+				number: string;
+				/**
+				 * Format: date
+				 * @description A payment's `paid_on`, an opening payable's bill date, a debit note's business day.
+				 */
+				date: string;
+				/**
+				 * Format: int64
+				 * @description What it still holds to apply.
+				 */
+				available_paise: number;
+			}[];
+		};
+		/** @description One credit application asked for: an amount set against a bill (`target_kind: bill`) or an opening payable that owes (`target_kind: opening`, what was owed at the cut-over). */
+		PurchaseApplicationLine: {
+			/** @enum {string} */
+			target_kind: 'bill' | 'opening';
+			/** Format: uuid */
+			target_id: string;
+			/** Format: int64 */
+			amount_paise: number;
+		};
+		PurchaseCreditApplicationRequest: {
+			/**
+			 * Format: uuid
+			 * @description The supplier of the source and of every target.
+			 */
+			party_id: string;
+			/** @enum {string} */
+			source_kind: 'payment' | 'opening' | 'debit_note';
+			/** Format: uuid */
+			source_id: string;
+			/**
+			 * Format: date
+			 * @description Defaults to the business day; never after it, never before the source's or a target's document date.
+			 */
+			applied_on?: string;
+			applications: components['schemas']['PurchaseApplicationLine'][];
 		};
 		PurchasePaymentRequest: {
 			/** Format: uuid */
@@ -44076,10 +46694,12 @@ export interface components {
 			amount_paise: number;
 			/** @enum {string} */
 			method: 'neft' | 'rtgs' | 'upi' | 'cheque' | 'cash';
+			/** @description UTR, UPI reference or cheque number. Trimmed; a non-empty one is unique among the company's live (not cancelled) supplier payments (409 `payment_duplicate_reference`). */
 			reference?: string;
 			/** Format: date */
 			paid_on: string;
-			allocations?: components['schemas']['PurchaseAllocation'][];
+			/** @description What the payment settles at once (credit applications from it, dated `paid_on`); the rest is on account. */
+			applications?: components['schemas']['PurchaseApplicationLine'][];
 		};
 		PurchasePayment: {
 			/** Format: uuid */
@@ -44095,9 +46715,23 @@ export interface components {
 			reference: string;
 			/** Format: date */
 			paid_on: string;
-			allocations: components['schemas']['PurchaseAllocation'][];
-			/** Format: int64 */
+			/**
+			 * Format: int64
+			 * @description Not applied to any bill or opening payable: credit to apply.
+			 */
 			on_account_paise: number;
+			/**
+			 * Format: int64
+			 * @description What its live credit applications settle: amount − on account (0 once cancelled).
+			 */
+			applied_paise: number;
+			/**
+			 * Format: date-time
+			 * @description Set when the payment was cancelled (kept with its number, its money no longer counted); null while it stands.
+			 */
+			cancelled_at: string | null;
+			/** @description Why it was cancelled; empty while it stands. */
+			cancel_reason: string;
 			/** Format: date-time */
 			created_at: string;
 		};
@@ -44119,6 +46753,11 @@ export interface components {
 				on_account_paise: number;
 				/** Format: date-time */
 				created_at: string;
+				/**
+				 * Format: date-time
+				 * @description Set when the payment was cancelled: it stays listed with its number, its money no longer counted; null while it stands.
+				 */
+				cancelled_at: string | null;
 			}[];
 			has_more: boolean;
 			next_cursor?: string;
@@ -44211,6 +46850,11 @@ export interface components {
 			 * @description The value with GST, what comes off the bill
 			 */
 			amount_paise: number;
+			/**
+			 * Format: int64
+			 * @description The credit an issued note that names no bill still holds to apply (POST /purchase/credit-applications, `source_kind: debit_note`); 0 for any other note.
+			 */
+			unapplied_paise: number;
 			/** Format: int64 */
 			version?: number;
 			/** Format: date-time */
@@ -44502,7 +47146,7 @@ export interface components {
 			};
 			content?: never;
 		};
-		/** @description Malformed request (invalid body, bad param shape). On a list: `invalid_cursor`, and `invalid_page_size` when `page_size` is not a positive integer. */
+		/** @description Malformed request (invalid body, bad param shape). On a list: `invalid_cursor`, and `invalid_page_size` when `page_size` is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar's codes (ADR 00NN, list sort and filter, §1). */
 		BadRequest: {
 			headers: {
 				[name: string]: unknown;
@@ -44815,7 +47459,11 @@ export interface components {
 		 *     operations. Per ADR 0031 and ADR 0068 D11.
 		 */
 		XCommandId: string;
-		/** @description Opaque base64-encoded keyset cursor. Omit for first page. */
+		/**
+		 * @description Opaque keyset cursor (version 2, ADR 00NN): it names the sort it was issued for. Omit for the first page.
+		 *     A cursor of another sort, from before cursor v2 or tampered with is 400 `invalid_cursor`: restart the
+		 *     list from its first page.
+		 */
 		Cursor: string;
 		PageSize: number;
 		/** @description An Import inbox row (`GET /api/v1/imports/inbox`). */

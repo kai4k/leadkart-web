@@ -1,15 +1,12 @@
 <script lang="ts">
-	/** One supplier payment: how it was paid, the bills it settled and what was left on account. */
-	import { resolve } from '$app/paths';
+	/** One supplier payment: how it was paid, what it settled and what was left on account. */
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
-	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Badge, DescriptionList, type DescriptionItem } from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paymentQuery } from '../queries';
 	import type { SupplierPayment } from '../schemas';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
-	import LinesTable from '#lib/components/data/LinesTable.svelte';
 
 	let { id }: { id: string } = $props();
 	const query = paymentQuery(() => id);
@@ -19,14 +16,9 @@
 		{ label: 'Method', value: paymentMethodLabel(p.method) },
 		{ label: 'Reference', value: p.reference, mono: true },
 		{ label: 'Paid on', value: formatDate(p.paid_on) },
+		{ label: 'Applied to bills', value: formatMoney(p.applied_paise) },
 		{ label: 'On account', value: formatMoney(p.on_account_paise) }
 	];
-	const linked = (p: SupplierPayment) =>
-		p.allocations.map((a) => ({
-			href: resolve('/(app)/purchase/bills/[[id=uuid]]', { id: a.bill_id }),
-			label: `Bill · ${formatMoney(a.amount_paise)}`,
-			app: 'purchase' as const
-		}));
 </script>
 
 <QueryState {query} noun="payment" notFound="This payment doesn't exist or you don't have access.">
@@ -41,15 +33,6 @@
 			{/snippet}
 
 			<DescriptionList items={facts(p)} />
-			{#if p.allocations.length > 0}
-				<LinesTable
-					heading="Bills settled"
-					testId="payment-bills-table"
-					columns={[{ label: 'Bill' }, { label: 'Amount', figure: true }]}
-					rows={p.allocations.map((a, i) => [`Bill ${i + 1}`, formatMoney(a.amount_paise)])}
-				/>
-			{/if}
-			<LinkedRecords label="Bills" items={linked(p)} />
 		</DetailPane>
 	{/snippet}
 </QueryState>

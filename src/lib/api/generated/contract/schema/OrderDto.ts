@@ -5,8 +5,12 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { CancellationDto } from './CancellationDto';
 import { OrderLineItemDto } from './OrderLineItemDto';
 import { OrderReceivableDto } from './OrderReceivableDto';
+import { OrderTokenDto } from './OrderTokenDto';
+import { ReceiptEffectDto } from './ReceiptEffectDto';
+import { StalledReceiptDto } from './StalledReceiptDto';
 
 export const OrderDto = /*#__PURE__*/ z
 	.object({
@@ -52,6 +56,17 @@ export const OrderDto = /*#__PURE__*/ z
 		cancellation_reason: /*#__PURE__*/ z.string().optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		receivable: /*#__PURE__*/ OrderReceivableDto.optional(),
+		token: /*#__PURE__*/ OrderTokenDto.optional(),
+		stalled_receipts: /*#__PURE__*/ z.array(StalledReceiptDto).optional(),
+		receipt_effects: /*#__PURE__*/ z.array(ReceiptEffectDto).optional(),
+		cancellation: /*#__PURE__*/ CancellationDto.optional(),
+		stock_release: /*#__PURE__*/ z
+			.object({
+				requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+				stalled: /*#__PURE__*/ z.boolean()
+			})
+			.passthrough()
+			.optional(),
 		credit_terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365).optional(),
 		credit_override: /*#__PURE__*/ z
 			.object({

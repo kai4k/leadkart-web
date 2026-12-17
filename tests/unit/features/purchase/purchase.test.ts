@@ -59,7 +59,8 @@ import {
 	fakeDebitNote,
 	fakeGoodsReceipt,
 	fakePurchaseBill,
-	fakePurchaseOrder
+	fakePurchaseOrder,
+	fakeCreatedNumber
 } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -125,8 +126,8 @@ describe('gateway', () => {
 	it('a bill, a payment and a variance acceptance go to their plural nouns', async () => {
 		const f = vi
 			.fn()
-			.mockResolvedValueOnce(json({ id: U(7), number: 'PB-0001' }, 201))
-			.mockResolvedValueOnce(json({ id: U(8), number: 'SP-0001' }, 201))
+			.mockResolvedValueOnce(json(fakeCreatedNumber({ id: U(7), number: 'PB-0001' }), 201))
+			.mockResolvedValueOnce(json(fakeCreatedNumber({ id: U(8), number: 'SP-0001' }), 201))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		vi.stubGlobal('fetch', f);
 		await postBill({
@@ -428,12 +429,17 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 			reference: '',
 			paid_on: '2026-11-30',
 			allocations: [
-				{ bill_id: U(7), amount_rupees: 600 },
-				{ bill_id: U(8), amount_rupees: 0 }
+				{ bill_id: U(7), kind: 'bill', amount_rupees: 600 },
+				{ bill_id: U(8), kind: 'bill', amount_rupees: 0 },
+				{ bill_id: U(9), kind: 'opening', amount_rupees: 250 }
 			]
 		});
 		expect(body.amount_paise).toBe(100_000);
-		expect(body.allocations).toEqual([{ bill_id: U(7), amount_paise: 60_000 }]);
+		// an opening bill is sent as an opening, a bill as a bill, only lines with an amount, in order
+		expect(body.applications).toEqual([
+			{ target_kind: 'bill', target_id: U(7), amount_paise: 60_000 },
+			{ target_kind: 'opening', target_id: U(9), amount_paise: 25_000 }
+		]);
 		expect(body.reference).toBeUndefined();
 	});
 });

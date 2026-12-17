@@ -6,7 +6,7 @@
  * `form.errors` here. Anything else passes through unchanged.
  */
 import { lineKey } from '#lib/utils/line-errors.ts';
-import { ApiError, MissingFieldError, ValidationError } from './errors.ts';
+import { ApiError, ConflictError, MissingFieldError, ValidationError } from './errors.ts';
 
 /** The form line of each code that can be said on a field. */
 const FIELD_KEYS: Readonly<Record<string, string>> = {
@@ -22,6 +22,14 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	bill_line_required: 'form.errors.billLineRequired',
 	credit_note_recorded: 'form.errors.creditNoteRecorded',
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',
+	// apply credit: a line of the bills, the date of the money
+	exceeds_credit: 'form.errors.exceedsCredit',
+	target_not_open: 'form.errors.targetNotOpen',
+	source_not_credit: 'form.errors.sourceNotCredit',
+	not_same_party: 'form.errors.notSameParty',
+	applied_before_document: 'form.errors.appliedBeforeDocument',
+	before_money: 'form.errors.beforeMoney',
+	not_allowed: 'form.errors.notAllowed',
 	date_in_future: 'form.errors.dateInFuture',
 	// GOR-I1: a lead's state is a code of Go's one list (a field-less 422 from CRM)
 	state_code_invalid: 'form.errors.stateCodeInvalid'
@@ -33,9 +41,17 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
  * the line editor says it on the line. The form's lines must be sent in their order. Everything else (the other
  * fields, an error that is not a field refusal) is kept as it is. A `missing_field` refusal stays a `MissingFieldError`
  * with the record it names, so a form whose note says it (`says={saidByNote}`) still knows it and says it once.
+ *
+ * A form that sends only some of its lines (the credit lines with an amount) passes `formIndex`: the line of the form a
+ * sent line came from. Go may answer a line refusal as a 409 (`exceeds_outstanding`): it is read the same, and answered
+ * as a `ValidationError` with the 409 and the code it had.
  */
-export function onLines(err: unknown, list: string): unknown {
-	if (!(err instanceof ValidationError)) return err;
+export function onLines(
+	err: unknown,
+	list: string,
+	formIndex: (sent: number) => number = (sent) => sent
+): unknown {
+	if (!(err instanceof ValidationError) && !(err instanceof ConflictError)) return err;
 	const at = new RegExp(`^${list}\\[(\\d+)\\]`);
 	const fields: Record<string, string> = {};
 	let first: string | undefined;
@@ -46,7 +62,7 @@ export function onLines(err: unknown, list: string): unknown {
 			continue;
 		}
 		first ??= code;
-		fields[lineKey(list, Number(index))] ??= code;
+		fields[lineKey(list, formIndex(Number(index)))] ??= code;
 	}
 	if (first === undefined) return err;
 	fields[list] = first;

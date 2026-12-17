@@ -17,7 +17,7 @@ import {
 import type { z } from 'zod';
 import {
 	ChequeAllocationDto,
-	RecordPaymentResponse,
+	CreatedNumberResponse,
 	type ChequeDto,
 	type ReceivableDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
@@ -253,8 +253,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		]);
 	const paid = async () =>
 		(await listMockCalls()).find(
-			(c) =>
-				c.method === 'POST' && c.path === `/api/v1/orders/opening-receivables/${OPENING}/payments`
+			(c) => c.method === 'POST' && c.path === '/api/v1/orders/receipts'
 		);
 
 	test('its Due row opens its own record, not an invoice', async ({ page }) => {
@@ -268,7 +267,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		await expect(page.getByTestId('opening-detail')).toContainText('OB-12');
 	});
 
-	test('its alert opens it, and a payment goes on its own route, never by cheque', async ({
+	test('its alert opens it, and a payment is a receipt set against it, never by cheque', async ({
 		page
 	}) => {
 		await serveOpening();
@@ -284,9 +283,9 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 			]),
 			{
 				method: 'POST',
-				path: `/api/v1/orders/opening-receivables/${OPENING}/payments`,
+				path: '/api/v1/orders/receipts',
 				status: 201,
-				body: fake(RecordPaymentResponse, {})
+				body: fake(CreatedNumberResponse, { number: 'RCT-0001' })
 			}
 		]);
 		await open(page, '/payments/due', [...WRITE, 'notifications.inbox.read']);
@@ -306,7 +305,11 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		);
 		await dialog.getByRole('button', { name: 'Record payment' }).click();
 		await expect.poll(paid).toBeTruthy();
-		expect(JSON.parse((await paid())!.body)).toMatchObject({ kind: 'full', amount_paise: 50_000 });
+		// the receipt is set against the opening bill, up to what it owes
+		expect(JSON.parse((await paid())!.body)).toMatchObject({
+			amount_paise: 50_000,
+			applications: [{ target_kind: 'opening', target_id: OPENING, amount_paise: 50_000 }]
+		});
 		const orderWrites = (await listMockCalls()).filter(
 			(c) => c.method === 'POST' && c.path.startsWith('/api/v1/orders/orders/')
 		);

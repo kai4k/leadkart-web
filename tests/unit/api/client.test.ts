@@ -5,6 +5,8 @@ const pageData = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
 vi.mock('$app/state', () => ({ page: pageData }));
 
 import { z } from 'zod';
+import { CreatedNumberResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+import { fakeCreatedNumber } from '../../support/fake/vitest.ts';
 import { api, apiLegacy, buildQueryString, parseResponse } from '#lib/api/client.ts';
 import { ConflictError, ScopeChangedError, SchemaError, TimeoutError } from '#lib/api/errors.ts';
 
@@ -79,9 +81,9 @@ describe('api client v2', () => {
 	// A create answers the DTO, `201 {"id"}` (the caller cannot read it) or 204 (ADR 0074)
 	describe('createResource', () => {
 		const ID = '8b0f5f64-7a52-4c1c-9d3a-0d0c9f2f6a11';
-		const dto = z.object({ id: z.string(), number: z.string() });
+		const dto = CreatedNumberResponse;
 		it('201 with the DTO: the parsed DTO', async () => {
-			fetchMock.mockResolvedValue(json(201, { id: ID, number: 'DS-1' }));
+			fetchMock.mockResolvedValue(json(201, fakeCreatedNumber({ id: ID, number: 'DS-1' })));
 			await expect(api.createResource('/v1/x', {}, dto)).resolves.toEqual({
 				id: ID,
 				number: 'DS-1'
@@ -97,7 +99,7 @@ describe('api client v2', () => {
 			await expect(api.createResource('/v1/x', {}, dto)).resolves.toBeNull();
 		});
 		it('a DTO that does not match is still a SchemaError', async () => {
-			fetchMock.mockResolvedValue(json(201, { id: ID, number: 7 }));
+			fetchMock.mockResolvedValue(json(201, { ...fakeCreatedNumber({ id: ID }), number: 7 }));
 			await expect(api.createResource('/v1/x', {}, dto)).rejects.toBeInstanceOf(SchemaError);
 		});
 		it('an id that is not a uuid is a SchemaError', async () => {

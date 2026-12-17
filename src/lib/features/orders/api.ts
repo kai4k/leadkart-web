@@ -36,7 +36,6 @@ import {
 	mintCreditNoteResponseSchema,
 	orderSchema,
 	quotationSchema,
-	recordPaymentResponseSchema,
 	type CreateQuotationBody,
 	type CreditNote,
 	type CustomerAccountDto,
@@ -51,8 +50,6 @@ import {
 	pricingRulesSchema,
 	type PricingRules,
 	type QuotationDto,
-	type RecordPaymentBody,
-	type RecordTokenPaymentBody,
 	type ReviseQuotationBody,
 	type SetCustomerAccountBody
 } from './schemas';
@@ -60,7 +57,6 @@ import {
 type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
 type ApproveQuotationResponse = z.output<typeof approveQuotationResponseSchema>;
 type InvoiceOrderResponse = z.output<typeof invoiceOrderResponseSchema>;
-type RecordPaymentResponse = z.output<typeof recordPaymentResponseSchema>;
 type MintCreditNoteResponse = z.output<typeof mintCreditNoteResponseSchema>;
 
 // ── Lists (keyset, newest first) ────────────────────────────────────
@@ -184,12 +180,6 @@ export function rejectQuotation(id: string, reason: string): Promise<QuotationDt
 
 // ── Order writes (each answers the order, or null on a 204) ─────────
 
-export const recordTokenPayment = (
-	id: string,
-	req: RecordTokenPaymentBody
-): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/token-payment`, req, orderSchema);
-
 /**
  * Confirms the order. A customer on credit hold stops it (409 `credit_hold`); a person who holds
  * `orders.credit.override` sends the reason they confirm anyway under, and `credit_terms_days` asks for terms.
@@ -216,27 +206,6 @@ export const completeOrder = (id: string): Promise<OrderDto | null> =>
 /** Issue the invoice: `{ invoice_id, number_display }`. */
 export const generateInvoice = (id: string): Promise<InvoiceOrderResponse | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema);
-
-/** The balance (`full`) or a refund; a token goes through `recordTokenPayment` (422 `token_payment_route_required`). */
-export const recordPayment = (
-	id: string,
-	req: RecordPaymentBody
-): Promise<RecordPaymentResponse | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/payments`, req, recordPaymentResponseSchema);
-
-/**
- * A receipt on an opening receivable (owed before LeadKart, imported): `full` or `refund`, never by cheque (Go: an
- * opening takes payments, not cheque allocations). 201 `{ payment_id }`, 204 `null`.
- */
-export const recordOpeningPayment = (
-	id: string,
-	req: RecordPaymentBody
-): Promise<RecordPaymentResponse | null> =>
-	api.postResource(
-		`/v1/orders/opening-receivables/${seg(id)}/payments`,
-		req,
-		recordPaymentResponseSchema
-	);
 
 /** The credit notes on an invoice may not add up to more than its total (422). */
 export const mintCreditNote = (

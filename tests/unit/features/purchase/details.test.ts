@@ -516,22 +516,21 @@ describe('goods receipt: the saga (X4E-5)', () => {
 });
 
 describe('supplier payment', () => {
-	it('says part on account or settled, and lists the bills it settled', () => {
+	it('says part on account or settled, and how much went to bills', () => {
 		world.data.payment = fakePurchasePayment({
 			number: 'SP-3',
+			amount_paise: 10_000,
 			on_account_paise: 2000,
-			allocations: [{ bill_id: '00000000-0000-4000-8000-0000000000bb', amount_paise: 8000 }]
+			applied_paise: 8000
 		});
 		let root = mountIn(PaymentDetail, { id: ID });
 		expect(root.textContent).toContain('Part on account');
-		expect(root.querySelector('[data-testid="payment-bills-table"]')?.textContent).toContain(
-			'80.00'
-		);
+		expect(root.textContent).toContain('Applied to bills');
+		expect(root.textContent).toContain('₹80.00');
 		cleanup();
-		world.data.payment = fakePurchasePayment({ on_account_paise: 0, allocations: [] });
+		world.data.payment = fakePurchasePayment({ on_account_paise: 0 });
 		root = mountIn(PaymentDetail, { id: ID });
 		expect(root.textContent).toContain('Settled');
-		expect(root.querySelector('[data-testid="payment-bills-table"]')).toBeNull();
 	});
 });
 

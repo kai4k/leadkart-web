@@ -392,30 +392,57 @@ export function discountTray(
 	}
 }
 
-/** What has been received on an order: token and balance in, refunds out. */
+/**
+ * What the payment rows of an order add up to: a payment received adds; a refund, a cheque returned and money moved to
+ * the customer's account (`transfer_out`) subtract. A hand token is no payment row: it is a receipt (`order.token`).
+ */
 export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>): number {
 	return payments.reduce(
-		(sum, p) => sum + (p.kind === 'refund' ? -p.amount_paise : p.amount_paise),
+		(sum, p) => sum + (p.kind === 'full' ? p.amount_paise : -p.amount_paise),
 		0
 	);
 }
 
+/** The token receipt an order has taken or is taking: it holds money although it is no payment row. */
+const tokenHeld = (token: OrderDto['token']): number =>
+	token?.kind === 'receipt' && (token.earmark === 'pending' || token.earmark === 'held')
+		? token.amount_paise
+		: 0;
+
+/**
+ * What the customer has paid on an order. Before the invoice it is the token (a receipt the order holds, or takes by
+ * event) and the payment rows (cheque money). Once invoiced it is Go's own: the cheque money (`received_paise`) and the
+ * customer credit applied to the invoice (`applied_in_paise`, a token receipt included). `undefined` when the caller
+ * cannot know it (no receivable once invoiced; the payments are not read yet).
+ */
+export function orderPaid(
+	order: Pick<OrderDto, 'receivable' | 'token'>,
+	invoiced: boolean,
+	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
+): number | undefined {
+	if (invoiced)
+		return order.receivable
+			? order.receivable.received_paise + order.receivable.applied_in_paise
+			: undefined;
+	return payments ? tokenHeld(order.token) + paidTotal(payments) : undefined;
+}
+
 /**
  * What the customer still owes, never below nothing (APR-I9). Once the order is invoiced it is Go's own figure, the
- * order read's `receivable.outstanding_paise` (billed less what was received, credited and written off, plus any
- * bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
- * off, so it is the order's total less what was received. `undefined` when the caller cannot know it (Go sends no
- * receivable to a caller who may not read invoices; the payments are not read yet).
+ * order read's `receivable.outstanding_paise` (billed less what was received, applied, credited and written off, plus
+ * any bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
+ * off, so it is the order's total less what was paid (`orderPaid`). `undefined` when the caller cannot know it.
  */
 export function amountDue(
-	order: Pick<OrderDto, 'grand_total_paise' | 'receivable'>,
+	order: Pick<OrderDto, 'grand_total_paise' | 'receivable' | 'token'>,
 	invoiced: boolean,
 	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
 ): number | undefined {
 	if (invoiced) {
 		return order.receivable ? Math.max(0, order.receivable.outstanding_paise) : undefined;
 	}
-	return payments ? Math.max(0, order.grand_total_paise - paidTotal(payments)) : undefined;
+	const paid = orderPaid(order, false, payments);
+	return paid === undefined ? undefined : Math.max(0, order.grand_total_paise - paid);
 }
 
 /** The bounce charges inside what is due (GOR-M14), said beside it: Go's figure, never added here. */
@@ -427,10 +454,10 @@ export const chargesNote = (
 		: '';
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
-	token: 'Token',
 	full: 'Payment',
 	refund: 'Refund',
-	cheque_return: 'Cheque returned'
+	cheque_return: 'Cheque returned',
+	transfer_out: 'Kept as an advance'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
 

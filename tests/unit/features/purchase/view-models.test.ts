@@ -583,7 +583,7 @@ describe('forms: what Go is sent', () => {
 			rate_paise: 150
 		});
 	});
-	it('a payment: allocations of nothing are dropped and the reference may be blank', () => {
+	it('a payment: lines of nothing are dropped, an opening bill is sent as an opening, the reference may be blank', () => {
 		const body = toPaymentBody({
 			supplier_id: U(1),
 			amount_rupees: 250.5,
@@ -591,17 +591,21 @@ describe('forms: what Go is sent', () => {
 			reference: '',
 			paid_on: '2026-12-03',
 			allocations: [
-				{ bill_id: U(7), amount_rupees: 100 },
-				{ bill_id: U(8), amount_rupees: 0 }
+				{ bill_id: U(7), kind: 'bill', amount_rupees: 100 },
+				{ bill_id: U(8), kind: 'bill', amount_rupees: 0 },
+				{ bill_id: U(9), kind: 'opening', amount_rupees: 50.5 }
 			]
-		} as never);
+		});
 		expect(body).toEqual({
 			supplier_id: U(1),
 			amount_paise: 25050,
 			method: 'upi',
 			reference: undefined,
 			paid_on: '2026-12-03',
-			allocations: [{ bill_id: U(7), amount_paise: 10000 }]
+			applications: [
+				{ target_kind: 'bill', target_id: U(7), amount_paise: 10000 },
+				{ target_kind: 'opening', target_id: U(9), amount_paise: 5050 }
+			]
 		});
 	});
 	it('a return: a stock line names product and batch; a bill-line note its line, with the difference only on a rate note', () => {

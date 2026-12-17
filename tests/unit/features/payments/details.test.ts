@@ -64,7 +64,6 @@ import {
 	fakeCustomerAccount,
 	fakeDepositSlip,
 	fakeOpeningReceivable,
-	fakePayment,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
 
@@ -152,12 +151,12 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		expect(probe().orderId).toBeUndefined();
 	});
 
-	it('lists the payments received against it', () => {
-		state.opening = owed({
-			payments: [fakePayment({ amount_paise: 20_000, method: 'upi', kind: 'full' })]
-		});
+	it('says the credit applied to it and what it applied to other bills, never a list of payments', () => {
+		state.opening = owed({ applied_in_paise: 20_000, applied_out_paise: 0 });
 		render(OpeningDetail);
+		expect(text()).toContain('Credit applied');
 		expect(text()).toContain('₹200.00');
+		expect(text()).not.toContain('No payment received yet');
 	});
 
 	it('a credit (an advance in the old books) or a paid one offers no payment; a reader sees no step', () => {

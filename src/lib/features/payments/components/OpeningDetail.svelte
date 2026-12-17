@@ -1,8 +1,8 @@
 <script lang="ts">
 	/**
 	 * What a customer owed at the cut-over to LeadKart (an opening receivable, imported from the old books): one open
-	 * bill or the ledger difference, what was received against it, what their opening credits cover and what is still
-	 * owed, with its payments. It is its own resource (`GET /orders/opening-receivables/{id}`), not an invoice: it takes
+	 * bill or the ledger difference, what credit was applied to it and what is still owed.
+	 * It is its own resource (`GET /orders/opening-receivables/{id}`), not an invoice: it takes
 	 * receipts (the footer's one action, for a caller who may record payments), never a cheque, a reminder or a new due
 	 * date. A negative opening is a credit (an advance received): nothing to collect.
 	 */
@@ -10,14 +10,12 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
-	import ListRow from '#lib/components/data/ListRow.svelte';
 	import OpeningBillGaps from '#lib/components/feedback/OpeningBillGaps.svelte';
 	import { openingLine } from '#lib/components/feedback/opening-words.ts';
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { PaymentDialog } from '#lib/features/orders/index.ts';
-	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
+	import { formatDate } from '#lib/utils/format.ts';
 	import { fillOpeningBillNumberMutation, openingReceivableQuery } from '../queries';
 	import { dueDistance, openingFacts, openingStatusView } from '../view-models';
 
@@ -38,7 +36,7 @@
 >
 	{#snippet children(r)}
 		{@const status = openingStatusView(r.status)}
-		<!-- an on-account receipt is a credit (lane OA): never owed, never due, never paid (Go 409 on_account_not_payable) -->
+		<!-- an on-account receipt is a credit (lane OA): never owed, never due, never paid -->
 		{@const owed = r.kind !== 'on_account' && r.outstanding_paise > 0}
 		<DetailPane testId="opening-detail" footer={canRecord && owed ? openingFooter : undefined}>
 			{#snippet title()}{r.customer_name || 'Customer'}{/snippet}
@@ -64,21 +62,6 @@
 				]}
 			/>
 
-			<section class="stack stack-tight" aria-label="Payments" data-testid="opening-payments">
-				<h3 class="h6">Payments</h3>
-				{#each r.payments as p (p.id)}
-					<ListRow>
-						{#snippet title()}{paymentMethodLabel(p.method)}{/snippet}
-						{#snippet sub()}{p.external_reference ||
-								(p.kind === 'refund' ? 'Refund' : 'Receipt')}{/snippet}
-						{#snippet meta()}{formatDateTime(p.received_at)}{/snippet}
-						{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
-					</ListRow>
-				{:else}
-					<p class="text-muted-foreground text-sm">No payment received yet.</p>
-				{/each}
-			</section>
-
 			<LinkedRecords
 				label="Related records"
 				items={session.canAny(P.crmLeadsRead)
@@ -99,6 +82,7 @@
 
 		<PaymentDialog
 			opening={r.id}
+			customer={{ lead_id: r.customer_lead_id, name: r.customer_name }}
 			kind="full"
 			suggested={r.outstanding_paise}
 			open={paying}

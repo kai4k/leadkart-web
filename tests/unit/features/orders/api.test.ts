@@ -14,9 +14,6 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
-	recordOpeningPayment,
-	recordPayment,
-	recordTokenPayment,
 	requestDiscountApproval
 } from '#lib/features/orders/api.ts';
 import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
@@ -50,7 +47,7 @@ const urlOf = (f: ReturnType<typeof answer>) => String(f.mock.calls[0]![0]);
 const bodyOf = (f: ReturnType<typeof answer>) =>
 	JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body));
 
-describe("an order's child writes (invoice, payment, credit note)", () => {
+describe("an order's child writes (invoice, credit note)", () => {
 	it('answers the invoice envelope, or null on a 204', async () => {
 		answer(fake(InvoiceOrderResponse, { invoice_id: U(5), number_display: 'INV-2041' }));
 		await expect(generateInvoice(U(1))).resolves.toEqual({
@@ -59,28 +56,6 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 		});
 		answer(null, 204);
 		await expect(generateInvoice(U(1))).resolves.toBeNull();
-	});
-
-	it("records a payment with Go's body, and reads a 204 as committed (null)", async () => {
-		const f = answer({ payment_id: U(6) }, 201);
-		await expect(
-			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
-		).resolves.toEqual({ payment_id: U(6) });
-		expect(urlOf(f)).toContain(`/api/v1/orders/orders/${U(1)}/payments`);
-		expect(bodyOf(f)).toEqual({ kind: 'full', method: 'neft', amount_paise: 90_000 });
-		answer(null, 204);
-		await expect(
-			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
-		).resolves.toBeNull();
-	});
-
-	it('records a receipt on an opening receivable (owed before LeadKart) on its own route', async () => {
-		const f = answer({ payment_id: U(6) }, 201);
-		await expect(
-			recordOpeningPayment(U(1), { kind: 'full', method: 'upi', amount_paise: 20_000 })
-		).resolves.toEqual({ payment_id: U(6) });
-		expect(urlOf(f)).toContain(`/api/v1/orders/opening-receivables/${U(1)}/payments`);
-		expect(bodyOf(f)).toEqual({ kind: 'full', method: 'upi', amount_paise: 20_000 });
 	});
 
 	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {
@@ -100,12 +75,8 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 });
 
 describe('bodies are the generated requests', () => {
-	it('a token payment and a pack send exactly what Go takes', async () => {
-		let f = answer(null, 204);
-		await recordTokenPayment(U(1), { method: 'upi', amount_paise: 50_000 });
-		expect(urlOf(f)).toContain('/token-payment');
-		expect(bodyOf(f)).toEqual({ method: 'upi', amount_paise: 50_000 });
-		f = answer(null, 204);
+	it('a pack sends exactly what Go takes', async () => {
+		const f = answer(null, 204);
 		await packOrder(U(1), { carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
 		expect(bodyOf(f)).toEqual({ carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
 	});

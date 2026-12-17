@@ -9,6 +9,7 @@
 	import { TextareaField } from '#lib/components/form/index.ts';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
+	import { balanceText } from '#lib/utils/balance-text.ts';
 	import { creditReasonLine } from '../credit-copy';
 
 	type Props = {
@@ -30,9 +31,11 @@
 <Alert variant="tray" tone="danger" data-testid="credit-hold">
 	<p class="font-semibold">Credit hold: {creditReasonLine(hold.reasons)}</p>
 	<p class="text-muted-foreground text-meta">
-		Owes {formatMoney(hold.exposurePaise)}{hold.limitPaise > 0
+		{balanceText(hold.exposurePaise)}{hold.limitPaise > 0
 			? ` against a limit of ${formatMoney(hold.limitPaise)}`
-			: ''}.
+			: ''}.{hold.creditToApplyPaise > 0
+			? ` ${formatMoney(hold.creditToApplyPaise)} credit to apply is already counted.`
+			: ''}
 	</p>
 	{#if canOverride}
 		<form

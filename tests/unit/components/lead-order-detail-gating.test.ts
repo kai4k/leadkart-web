@@ -76,9 +76,6 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,
 	cancelOrderMutation: mutation,
-	recordPaymentMutation: mutation,
-	recordOpeningPaymentMutation: mutation,
-	recordTokenPaymentMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
 }));
@@ -104,6 +101,8 @@ vi.mock('#lib/features/leads/index.ts', () => ({
 }));
 
 import LeadDetail from '#lib/features/leads/components/LeadDetail.svelte';
+vi.mock('#lib/features/credit/index.ts', () => ({ recordReceiptMutation: mutation }));
+
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
 import { fakeLead, fakeOrder, fakeOrderLine } from '../../support/fake/vitest.ts';

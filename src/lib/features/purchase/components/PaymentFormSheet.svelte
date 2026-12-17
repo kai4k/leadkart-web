@@ -48,7 +48,13 @@
 		...paymentFormInitial(bill?.supplier_id ?? supplierId ?? ''),
 		amount_rupees: bill ? paiseToRupees(bill.outstanding_paise) : 0,
 		allocations: bill
-			? [{ bill_id: bill.id, amount_rupees: paiseToRupees(bill.outstanding_paise) }]
+			? [
+					{
+						bill_id: bill.id,
+						kind: 'bill' as const,
+						amount_rupees: paiseToRupees(bill.outstanding_paise)
+					}
+				]
 			: []
 	})}
 	onSubmit={async (v) => {

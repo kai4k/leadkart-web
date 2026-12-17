@@ -60,7 +60,7 @@
 		orderActions,
 		orderStateVariant,
 		orderStones,
-		paidTotal,
+		orderPaid,
 		paymentKindLabel,
 		placeOfSupplyText,
 		TAX_SUMMARY_COLUMNS,
@@ -301,12 +301,13 @@
 			/>
 
 			{#if canSeePayments}
+				{@const paid = orderPaid(order, invoiced, payments.data)}
 				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
 					<div class="flex items-center gap-2">
 						<h3 class="h6 flex-1">Payments</h3>
-						{#if payments.data}
+						{#if payments.data && paid !== undefined}
 							<span class="text-muted-foreground text-meta" data-testid="order-paid">
-								Paid {formatMoney(paidTotal(payments.data))}{due === undefined
+								Paid {formatMoney(paid)}{due === undefined
 									? ''
 									: ` · Due ${formatMoney(due)}${chargesNote(order.receivable)}`}
 							</span>
@@ -425,11 +426,10 @@
 
 		<PaymentDialog
 			orderId={order.id}
+			invoiceId={order.invoice_id}
 			kind={dialog === 'balance' ? 'full' : 'token'}
 			suggested={dialog === 'balance' ? due : undefined}
-			customer={canRecord
-				? { lead_id: order.customer_lead_id, name: order.customer_name }
-				: undefined}
+			customer={{ lead_id: order.customer_lead_id, name: order.customer_name }}
 			open={dialog === 'token' || dialog === 'balance'}
 			onOpenChange={close}
 		/>

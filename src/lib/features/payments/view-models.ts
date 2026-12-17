@@ -10,6 +10,7 @@ import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
+import { balanceText } from '#lib/utils/balance-text.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -153,8 +154,8 @@ export function openingFacts(r: OpeningReceivable): DescriptionItem[] {
 					}
 				]
 			: []),
-		{ label: 'Received', value: money(r.received_paise) },
-		{ label: 'Credits applied', value: money(r.credit_applied_paise) },
+		{ label: 'Credit applied', value: money(r.applied_in_paise) },
+		{ label: 'Applied to bills', value: money(r.applied_out_paise) },
 		...(bill ? [{ label: 'Terms', value: `${r.terms_days} days` }] : []),
 		{ label: 'Mobile', value: r.customer_phone_e164 ?? null }
 	];
@@ -193,7 +194,9 @@ export const customerStanding = (
 			? { label: 'On hold', variant: 'warning' }
 			: r.outstanding_paise > 0
 				? { label: 'Owes', variant: 'info' }
-				: { label: 'Nothing owed', variant: 'neutral' };
+				: r.outstanding_paise < 0
+					? { label: 'In credit', variant: 'neutral' }
+					: { label: 'Nothing owed', variant: 'neutral' };
 
 /** One customer of the Customers list: what they owe, how late, and the terms they buy on. */
 export const customerRow = (r: CustomerAccountRow): PaymentRowVm => ({
@@ -206,9 +209,12 @@ export const customerRow = (r: CustomerAccountRow): PaymentRowVm => ({
 				? r.oldest_due_on
 					? `Next due ${formatDate(r.oldest_due_on)}`
 					: 'Owes, nothing due yet'
-				: 'Nothing owed',
+				: r.outstanding_paise < 0
+					? balanceText(r.outstanding_paise)
+					: 'Nothing owed',
 	meta: `${r.effective_terms_days}-day terms`,
-	amount_paise: r.outstanding_paise,
+	// what is owed; a customer in credit owes nothing, and the line above says what they hold
+	amount_paise: Math.max(0, r.outstanding_paise),
 	status: customerStanding(r)
 });
 

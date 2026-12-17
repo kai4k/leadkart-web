@@ -320,6 +320,7 @@ test.describe('Purchase', () => {
 		const open = bill();
 		await serveBill(open);
 		const owing = fakePayable({
+			kind: 'bill',
 			id: BILL_ID,
 			number: 'PB-0001',
 			supplier_id: SUPPLIER_ID,
@@ -378,8 +379,8 @@ test.describe('Purchase', () => {
 		const sent = (await listMockCalls()).find(
 			(c) => c.method === 'POST' && c.path === `${P}/payments`
 		);
-		expect(JSON.parse(sent?.body ?? '{}').allocations).toEqual([
-			{ bill_id: BILL_ID, amount_paise: open.outstanding_paise }
+		expect(JSON.parse(sent?.body ?? '{}').applications).toEqual([
+			{ target_kind: 'bill', target_id: BILL_ID, amount_paise: open.outstanding_paise }
 		]);
 	});
 
@@ -389,6 +390,7 @@ test.describe('Purchase', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
 		const owing = [
 			fakePayable({
+				kind: 'bill',
 				id: U(0x11),
 				number: 'PB-0002',
 				supplier_id: SUPPLIER_ID,
@@ -400,6 +402,7 @@ test.describe('Purchase', () => {
 				review: 'ok'
 			}),
 			fakePayable({
+				kind: 'opening_bill',
 				id: U(0x12),
 				number: 'PB-0001',
 				supplier_id: SUPPLIER_ID,
@@ -418,7 +421,6 @@ test.describe('Purchase', () => {
 			supplier_name: 'Sun Pharma',
 			amount_paise: 250_000,
 			method: 'cash',
-			allocations: [],
 			on_account_paise: 0
 		});
 		await registerMocks([
@@ -476,11 +478,12 @@ test.describe('Purchase', () => {
 		const body = JSON.parse(sent?.body ?? '{}');
 		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, amount_paise: 250_000, method: 'cash' });
 		// the oldest bill (due 1 Nov) in full, the rest against the next, whatever order the list showed them in
-		expect(body.allocations).toHaveLength(2);
-		expect(body.allocations).toEqual(
+		// (the older one is an opening bill of the old books: Go is told so)
+		expect(body.applications).toHaveLength(2);
+		expect(body.applications).toEqual(
 			expect.arrayContaining([
-				{ bill_id: U(0x12), amount_paise: 200_000 },
-				{ bill_id: U(0x11), amount_paise: 50_000 }
+				{ target_kind: 'opening', target_id: U(0x12), amount_paise: 200_000 },
+				{ target_kind: 'bill', target_id: U(0x11), amount_paise: 50_000 }
 			])
 		);
 	});
@@ -683,7 +686,9 @@ test.describe('Purchase: fit', () => {
 		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await serveOrder(
 				order({ state: 'placed' }),
-				Array.from({ length: 30 }, (_, i) => order({ id: U(0x100 + i), number: `PO-${1000 + i}` }))
+				Array.from({ length: 30 }, (_, i) =>
+					fakePurchaseOrder({ ...order(), id: U(0x100 + i), number: `PO-${1000 + i}` })
+				)
 			);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });

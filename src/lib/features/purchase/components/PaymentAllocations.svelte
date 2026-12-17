@@ -38,7 +38,11 @@
 		const ids = bills.map((b) => b.id).join(',');
 		if (ids === allocations.map((a) => a.bill_id).join(',')) return;
 		const typed = new Map(allocations.map((a) => [a.bill_id, a.amount_rupees]));
-		allocations = bills.map((b) => ({ bill_id: b.id, amount_rupees: typed.get(b.id) ?? 0 }));
+		allocations = bills.map((b) => ({
+			bill_id: b.id,
+			kind: b.kind === 'opening_bill' ? 'opening' : 'bill',
+			amount_rupees: typed.get(b.id) ?? 0
+		}));
 	});
 
 	const byId = $derived(new Map(bills.map((b) => [b.id, b])));

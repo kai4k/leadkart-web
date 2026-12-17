@@ -21,6 +21,7 @@ export const OpeningPayableDto = /*#__PURE__*/ z
 		open_paise: /*#__PURE__*/ z.number().int(),
 		paid_paise: /*#__PURE__*/ z.number().int().gte(0),
 		outstanding_paise: /*#__PURE__*/ z.number().int(),
+		applied_paise: /*#__PURE__*/ z.number().int().gte(0),
 		import_id: /*#__PURE__*/ z.string().uuid(),
 		version: /*#__PURE__*/ z.number().int().gte(1),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),

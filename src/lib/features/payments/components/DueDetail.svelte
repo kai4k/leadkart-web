@@ -166,6 +166,7 @@
 
 		<PaymentDialog
 			orderId={r.order_id}
+			invoiceId={r.invoice_id}
 			kind="full"
 			suggested={r.outstanding_paise > 0 ? r.outstanding_paise : undefined}
 			customer={{ lead_id: r.customer_lead_id, name: r.customer_name }}

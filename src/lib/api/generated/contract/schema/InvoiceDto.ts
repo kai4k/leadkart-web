@@ -24,6 +24,7 @@ export const InvoiceDto = /*#__PURE__*/ z
 		igst_paise: /*#__PURE__*/ z.number().int().gte(0),
 		round_off_paise: /*#__PURE__*/ z.number().int().gte(-50).lte(50),
 		tax_lines: /*#__PURE__*/ z.array(InvoiceTaxLineDto),
-		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		issued_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		issued_by_support: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

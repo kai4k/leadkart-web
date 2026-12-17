@@ -65,12 +65,11 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
-	recordPaymentMutation: mutation,
-	recordOpeningPaymentMutation: mutation,
-	recordTokenPaymentMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
 }));
+
+vi.mock('#lib/features/credit/index.ts', () => ({ recordReceiptMutation: mutation }));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
 import { CreditNoteLineDto, OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
@@ -98,7 +97,7 @@ const order = (state: OrderState) =>
 		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 })]
 	});
 const payment = (amount: number) =>
-	fakePayment({ order_id: U(10), kind: 'token', method: 'card_offline', amount_paise: amount });
+	fakePayment({ order_id: U(10), kind: 'full', method: 'card_offline', amount_paise: amount });
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -154,7 +153,7 @@ describe('payments', () => {
 
 	it('name each payment by its kind and method label', () => {
 		render();
-		expect(section('payments')?.textContent).toContain('Token · Card (machine)');
+		expect(section('payments')?.textContent).toContain('Payment · Card (machine)');
 	});
 });
 
@@ -207,7 +206,8 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
 		q.order = ready({ ...order('delivered'), receivable: undefined });
 		render();
-		expect(text()).toContain('Paid');
+		// what was paid is Go's figure once invoiced: unknown to this caller, so no figure is guessed from the rows
+		expect(text()).not.toContain('Paid');
 		expect(text()).not.toContain('Due');
 		expect(
 			[...target.querySelectorAll('button')].some((b) => /Record payment/.test(b.textContent ?? ''))

@@ -637,6 +637,7 @@ describe('payment form', () => {
 		const b = bill();
 		world.data.owingBills = [
 			fakePayable({
+				kind: 'bill',
 				id: b.id,
 				number: 'PB-2',
 				invoice_no: 'INV-2',
@@ -654,7 +655,9 @@ describe('payment form', () => {
 		);
 		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
 		expect(body).toMatchObject({ supplier_id: SUP, amount_paise: 125000, method: 'neft' });
-		expect(body.allocations).toEqual([{ bill_id: b.id, amount_paise: 125000 }]);
+		expect(body.applications).toEqual([
+			{ target_kind: 'bill', target_id: b.id, amount_paise: 125000 }
+		]);
 	});
 
 	it("paying a bill whose supplier's bills are not read yet keeps the amount against that bill once they arrive (FWR-C1)", async () => {
@@ -664,7 +667,7 @@ describe('payment form', () => {
 		const { dialog } = open(PaymentFormSheet, { bill: b });
 		expect(dialog.querySelector('[role="status"]')?.textContent).toContain('Loading');
 		world.data.owingBills = [
-			fakePayable({ id: b.id, number: 'PB-2', outstanding_paise: 125000 }),
+			fakePayable({ kind: 'bill', id: b.id, number: 'PB-2', outstanding_paise: 125000 }),
 			fakePayable({ id: '00000000-0000-4000-8000-0000000000b9', outstanding_paise: 9000 })
 		];
 		await until(() => {
@@ -674,7 +677,9 @@ describe('payment form', () => {
 		});
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
-		expect(body.allocations).toEqual([{ bill_id: b.id, amount_paise: 125000 }]);
+		expect(body.applications).toEqual([
+			{ target_kind: 'bill', target_id: b.id, amount_paise: 125000 }
+		]);
 	});
 
 	it('a pre-filled bill that no longer owes, once the bills are read, drops its line (FWR-C1)', async () => {
@@ -692,7 +697,7 @@ describe('payment form', () => {
 		});
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		const body = sentTo('recordPayment')[0] as Record<string, unknown>;
-		expect(body.allocations).toEqual([]);
+		expect(body.applications).toEqual([]);
 	});
 
 	it('the supplier is fixed when paying a bill, and an amount is needed', async () => {
@@ -709,6 +714,7 @@ describe('payment form', () => {
 	it('"Settle oldest first" fills the amount against the earliest bills, the rest stays on account', async () => {
 		world.data.owingBills = [
 			fakePayable({
+				kind: 'bill',
 				id: '00000000-0000-4000-8000-0000000000b1',
 				number: 'PB-1',
 				invoice_no: 'A',
@@ -716,6 +722,7 @@ describe('payment form', () => {
 				due_on: '2026-12-20'
 			}),
 			fakePayable({
+				kind: 'opening_bill',
 				id: '00000000-0000-4000-8000-0000000000b2',
 				number: 'PB-0',
 				invoice_no: 'B',
@@ -733,11 +740,20 @@ describe('payment form', () => {
 		});
 		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
 		const body = sentTo('recordPayment')[0] as {
-			allocations: Array<{ bill_id: string; amount_paise: number }>;
+			applications: Array<{ target_kind: string; target_id: string; amount_paise: number }>;
 		};
-		expect(body.allocations).toEqual([
-			{ bill_id: '00000000-0000-4000-8000-0000000000b1', amount_paise: 5000 },
-			{ bill_id: '00000000-0000-4000-8000-0000000000b2', amount_paise: 20000 }
+		// an opening bill (what was owed before LeadKart) is sent as an opening, a bill as a bill
+		expect(body.applications).toEqual([
+			{
+				target_kind: 'bill',
+				target_id: '00000000-0000-4000-8000-0000000000b1',
+				amount_paise: 5000
+			},
+			{
+				target_kind: 'opening',
+				target_id: '00000000-0000-4000-8000-0000000000b2',
+				amount_paise: 20000
+			}
 		]);
 	});
 

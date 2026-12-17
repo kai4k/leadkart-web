@@ -58,6 +58,8 @@ export const DISPATCH_EMPTY: Readonly<
 
 const STATUS: Readonly<Record<ConsignmentStatus, { label: string; variant: BadgeVariant }>> = {
 	pending: { label: 'Pending', variant: 'warning' },
+	// the order went back to quotation after its pack: the note waits for the next pack
+	withdrawn: { label: 'Withdrawn', variant: 'neutral' },
 	dispatching: { label: 'Dispatching', variant: 'info' },
 	dispatch_failed: { label: 'Dispatch failed', variant: 'danger' },
 	dispatched: { label: 'Dispatched', variant: 'info' },
@@ -77,10 +79,11 @@ export type TransitionKind = 'dispatch' | 'in_transit' | 'delivered' | 'failed';
 
 /**
  * What a note in `status` may do next (Go): pending and dispatch_failed -> dispatch (the saga settles it) or failed;
- * dispatching -> nothing by hand; dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
+ * dispatching and withdrawn -> nothing by hand (a withdrawn note is pending again at the order's next pack); dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
  */
 const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
 	pending: ['dispatch', 'failed'],
+	withdrawn: [],
 	dispatching: [],
 	dispatch_failed: ['dispatch', 'failed'],
 	dispatched: ['in_transit', 'delivered', 'failed'],

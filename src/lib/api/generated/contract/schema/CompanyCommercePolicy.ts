@@ -57,8 +57,8 @@ export const CompanyCommercePolicy = /*#__PURE__*/ z
 			.passthrough(),
 		doc: /*#__PURE__*/ z
 			.object({
-				invoice_prefix: /*#__PURE__*/ z.string().regex(/^[A-Z0-9]{1,4}$/),
-				credit_note_prefix: /*#__PURE__*/ z.string().regex(/^[A-Z0-9]{1,4}$/)
+				invoice_prefix: /*#__PURE__*/ z.string().regex(/^[A-Z][A-Z0-9]{0,3}$/),
+				credit_note_prefix: /*#__PURE__*/ z.string().regex(/^[A-Z][A-Z0-9]{0,3}$/)
 			})
 			.passthrough(),
 		einvoice: /*#__PURE__*/ z

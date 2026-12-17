@@ -8,7 +8,7 @@ import { z } from 'zod';
 
 export const RecordPaymentRequest = /*#__PURE__*/ z
 	.object({
-		kind: /*#__PURE__*/ z.enum(['token', 'full', 'refund']),
+		kind: /*#__PURE__*/ z.literal('refund'),
 		method: /*#__PURE__*/ z.enum(['upi', 'neft', 'rtgs', 'imps', 'cheque', 'cash', 'card_offline']),
 		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
 		external_reference: /*#__PURE__*/ z.string().optional(),

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
 	fakeCheque,
+	fakeCustomerAccountRow,
 	fakeChequeLegal,
 	fakeOpeningReceivable,
 	fakeReceivable
@@ -11,6 +12,7 @@ import {
 	chequeSteps,
 	chequeTiming,
 	customerLink,
+	customerRow,
 	dueDistance,
 	dueRow,
 	openingFacts,
@@ -262,14 +264,15 @@ describe('an opening receivable (owed before LeadKart, imported)', () => {
 				bill_amount_paise: null,
 				customer_phone_e164: undefined,
 				open_paise: 90_000,
-				received_paise: 20_000,
-				credit_applied_paise: 5_000,
+				applied_in_paise: 5_000,
+				applied_out_paise: 2_000,
 				outstanding_paise: 65_000
 			})
 		);
 		expect(value(facts, 'What it is')).toBe('Ledger difference from the old books');
 		expect(value(facts, 'Owed')).toBe('₹650.00');
-		expect(value(facts, 'Credits applied')).toBe('₹50.00');
+		expect(value(facts, 'Credit applied')).toBe('₹50.00');
+		expect(value(facts, 'Applied to bills')).toBe('₹20.00');
 		expect(facts.find((f) => f.label === 'Bill amount')).toBeDefined();
 		expect(value(facts, 'Bill amount')).toBeNull();
 		expect(value(facts, 'Mobile')).toBeNull();
@@ -301,5 +304,16 @@ describe('an opening receivable (owed before LeadKart, imported)', () => {
 		);
 		expect(value(facts, 'Opening')).toBe('Credit of ₹50.00');
 		expect(value(facts, 'Owed')).toBe('Nothing');
+	});
+});
+
+describe('a customer in credit', () => {
+	it('is "In credit ₹X", never "Owes -₹X", and owes nothing in the amount column', () => {
+		const row = customerRow(
+			fakeCustomerAccountRow({ outstanding_paise: -20_000, overdue_paise: 0, hold: 'auto' })
+		);
+		expect(row.sub).toBe('In credit ₹200.00');
+		expect(row.status).toEqual({ label: 'In credit', variant: 'neutral' });
+		expect(row.amount_paise).toBe(0);
 	});
 });
