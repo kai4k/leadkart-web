@@ -36,6 +36,9 @@
 	import { demoSavedViews } from './demo-saved-views.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import SortMenu from '#lib/components/data/SortMenu.svelte';
+	import ListRegister from '#lib/components/data/ListRegister.svelte';
+	import type { RegisterColumn } from '#lib/components/data/register.ts';
+	import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
@@ -297,6 +300,45 @@
 		{ id: 'p3', name: 'Karan Thakur' }
 	];
 	const pickList = staticList(pickRows);
+	// ListRegister: a register of bills, sorted by Go (here a stand-in sort), totals of the shown rows
+	const registerBills = staticList([
+		{ id: 'r1', party: 'Shree Medicos', city: 'Indore', amount: 1_850_000 },
+		{ id: 'r2', party: 'Apna Chemist', city: 'Bhopal', amount: 425_050 },
+		{ id: 'r3', party: 'Care Pharma', city: 'Ujjain', amount: 99_900 }
+	]);
+	const registerColumns: RegisterColumn<(typeof registerBills.items)[number]>[] = [
+		{ id: 'party', header: 'Party', cell: (b) => b.party, sortValue: 'party:asc' },
+		{ id: 'city', header: 'City', cell: (b) => b.city },
+		{
+			id: 'amount',
+			header: 'Amount',
+			cell: (b) => b.amount,
+			align: 'end',
+			money: true,
+			total: true,
+			sortValue: 'amount:desc'
+		}
+	];
+	const REGISTER_SORTS = {
+		options: [
+			{ value: 'party:asc', label: 'Party A to Z' },
+			{ value: 'party:desc', label: 'Party Z to A' },
+			{ value: 'amount:desc', label: 'Largest first' }
+		]
+	} as const;
+	let registerSortValue = $state<string>('party:asc');
+	const registerSort: ListSort = {
+		spec: REGISTER_SORTS,
+		get value() {
+			return registerSortValue;
+		},
+		get label() {
+			return REGISTER_SORTS.options.find((o) => o.value === registerSortValue)?.label ?? '';
+		},
+		set: (v) => (registerSortValue = v),
+		applied: () => {}
+	};
+	let registerShown = $state(['party', 'city', 'amount']);
 	const demoHandover: HandoverConfig<{ moved: number }, { id: string; name: string }> = {
 		noun: { one: 'lead', other: 'leads' },
 		formId: 'styleguide-handover',
@@ -673,6 +715,22 @@
 	</ListToolbar>
 
 	<!-- SearchInput is drawn once, inside the ListToolbar above -->
+	{@render row(
+		'ListRegister',
+		"The register layout of a list (the accounts lists): a header sorts by the column's offered sort, a second click its pair; a column Go offers no sort for has no button. Columns shows and hides columns; the footer counts and totals the shown rows only."
+	)}
+	<div data-testid="styleguide-list-register">
+		<ListRegister
+			list={registerBills}
+			columns={registerColumns}
+			sort={registerSort}
+			visibleColumns={registerShown}
+			onColumnsChange={(ids) => (registerShown = ids)}
+			rowHref={() => '#list-register'}
+			noun="bills"
+			caption="Bills register"
+		/>
+	</div>
 	{@render row(
 		'SavedViewsMenu',
 		"A list's views in the toolbar's views slot: the app's presets, the viewer's own, then the team's. A view keeps the URL filters, the member filters, sort and layout; never a typed name or phone. Archive, never delete."

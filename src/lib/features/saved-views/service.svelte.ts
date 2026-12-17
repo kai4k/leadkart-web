@@ -17,10 +17,12 @@ import {
 } from './schemas';
 import { defaultView, isBareListUrl, savedViewSearch, type ListSnapshot } from './view-models';
 
-/** A list's layout switch, when it has one (`ListToolbar`'s `layout`). */
+/** A list's layout switch, when it has one (`ListToolbar`'s `layout`), and its register's shown columns. */
 export interface SavedViewLayout {
 	readonly value: 'list' | 'register';
 	set(value: 'list' | 'register'): void;
+	/** the register's shown column ids (`ListRegister`'s `visibleColumns`), when the list has a register */
+	readonly columns?: { readonly value: string[]; set(ids: string[]): void };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any -- any list's state: the menu reads only its keys
@@ -41,7 +43,8 @@ export function listSnapshot(state: AnyListState, layout?: SavedViewLayout): Lis
 		page: { ...((state.page?.memberValues ?? {}) as PageFiltersBase) },
 		sort: state.sort.value,
 		defaultSort: sortDefault(state),
-		...(layout ? { layout: layout.value } : {})
+		...(layout ? { layout: layout.value } : {}),
+		...(layout?.columns ? { columns: [...layout.columns.value] } : {})
 	};
 }
 
@@ -61,6 +64,7 @@ export function applySavedView(
 		state.page.setMany(payload.page);
 	}
 	if (layout && payload.layout) layout.set(payload.layout);
+	if (layout?.columns && payload.columns) layout.columns.set(payload.columns);
 }
 
 /** Applies the caller's default view once, when the list opened on a bare URL with no page filter set. */

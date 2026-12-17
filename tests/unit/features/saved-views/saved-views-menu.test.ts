@@ -199,3 +199,31 @@ describe('SavedViewsMenu', () => {
 		expect(items(menu)).toEqual(['Team pipeline', 'Save as new view', 'Make default']);
 	});
 });
+
+describe('SavedViewsMenu and the register', () => {
+	it('a view keeps and puts back the layout and the shown columns', async () => {
+		data.value = [];
+		q.create.mutateAsync.mockResolvedValue(null);
+		const layout = {
+			value: 'register' as const,
+			set: vi.fn(),
+			columns: { value: ['party', 'amount'], set: vi.fn() }
+		};
+		const target = document.body.appendChild(document.createElement('div'));
+		component = mount(SavedViewsMenu, { target, props: { list: listState(), layout } as never });
+		flushSync();
+		const menu = await openMenu(target);
+		[...menu.querySelectorAll<HTMLElement>('[role="menuitem"]')].at(-1)!.click();
+		const name = await shown<HTMLInputElement>('input[name="name"]');
+		name.value = 'Register';
+		name.dispatchEvent(new Event('input', { bubbles: true }));
+		(await shown<HTMLButtonElement>('button[type="submit"]', 'Save view')).click();
+		await until(() =>
+			expect(q.create.mutateAsync).toHaveBeenCalledWith(
+				expect.objectContaining({
+					payload: expect.objectContaining({ layout: 'register', columns: ['party', 'amount'] })
+				})
+			)
+		);
+	});
+});

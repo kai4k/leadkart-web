@@ -40,7 +40,9 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		// the one sort contract of every list (W3 lists plan 2)
 		'SortMenu',
 		// a list's saved views: presets, the caller's own and the team's (W3 lists plan 2 Task 6)
-		'SavedViewsMenu'
+		'SavedViewsMenu',
+		// the register layout of a list (W3 lists plan 2 Task 7)
+		'ListRegister'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});

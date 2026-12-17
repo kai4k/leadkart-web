@@ -35,6 +35,7 @@ import type {
 	UrlFiltersSchema
 } from '#lib/hooks/use-url-filters.svelte.ts';
 import type { FilterBarField } from './FilterBar.svelte';
+import type { RegisterColumn } from './register.ts';
 
 export type {
 	ListSort,
@@ -48,7 +49,11 @@ export type ListConfigSort =
 	| ListSortSpec
 	| ((view: string, url: Pick<URLSearchParams, 'get' | 'getAll' | 'has'>) => ListSortSpec);
 
-export interface ListConfig<U extends UrlFiltersBase, P extends PageFiltersBase = PageFiltersBase> {
+export interface ListConfig<
+	U extends UrlFiltersBase,
+	P extends PageFiltersBase = PageFiltersBase,
+	R = never
+> {
 	/** the list key of Go's registry (plan 1 `ListSpec.Key`, e.g. `crm.leads`); web-only lists are registered key-only */
 	key: string;
 	/** the filter bar */
@@ -59,4 +64,6 @@ export interface ListConfig<U extends UrlFiltersBase, P extends PageFiltersBase 
 	/** page-state filters: member keys (a saved view keeps them) and typed text or phone (never saved) */
 	page?: PageFiltersSchema<P>;
 	sort: ListConfigSort;
+	/** the register layout's columns (the accounts lists): the layout switch shows when a list has them */
+	register?: RegisterColumn<R>[];
 }
