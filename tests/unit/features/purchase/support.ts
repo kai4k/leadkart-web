@@ -5,6 +5,7 @@
  * replaced, never the components: every component under test is the real one.
  */
 import { flushSync, mount, unmount } from 'svelte';
+import { openBillOfPayable } from '#lib/features/credit/api.ts';
 import { fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 export const world = {
@@ -13,6 +14,8 @@ export const world = {
 	data: {} as Record<string, unknown>,
 	errors: {} as Record<string, unknown>,
 	sent: [] as Array<[string, unknown]>,
+	/** the command id each money write carried, by write name, in order */
+	commandIds: {} as Record<string, string[]>,
 	answers: {} as Record<string, unknown>,
 	rejects: {} as Record<string, unknown>,
 	pending: false
@@ -24,6 +27,7 @@ export function resetWorld(): void {
 	world.data = {};
 	world.errors = {};
 	world.sent = [];
+	world.commandIds = {};
 	world.answers = {};
 	world.rejects = {};
 	world.pending = false;
@@ -71,6 +75,14 @@ const list = (key: string) => () => {
 	};
 };
 
+/** A money write is `{ req, commandId }`: what was sent is the request, and its id is kept beside it. */
+function record(name: string, v: unknown): void {
+	if (typeof v === 'object' && v !== null && 'commandId' in v && 'req' in v) {
+		(world.commandIds[name] ??= []).push(String(v.commandId));
+		world.sent.push([name, v.req]);
+	} else world.sent.push([name, v]);
+}
+
 const write = (name: string) => () => ({
 	get isPending() {
 		return world.pending;
@@ -82,10 +94,10 @@ const write = (name: string) => () => ({
 		return world.errors[name] ?? null;
 	},
 	mutate: (v: unknown) => {
-		world.sent.push([name, v]);
+		record(name, v);
 	},
 	mutateAsync: (v: unknown) => {
-		world.sent.push([name, v]);
+		record(name, v);
 		if (world.rejects[name] !== undefined) return Promise.reject(world.rejects[name]);
 		// an answer set to null is Go's 204 (the caller may write, not read)
 		return Promise.resolve(
@@ -122,7 +134,6 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		materialOptionsQuery: read('materialOptions'),
 		awaitingOrdersQuery: read('awaitingOrders'),
 		unbilledReceiptsQuery: read('unbilledReceipts'),
-		owingBillsQuery: read('owingBills'),
 		billsOfSupplierQuery: read('billsOfSupplier'),
 		...Object.fromEntries(
 			[
@@ -276,3 +287,27 @@ export const byText = (root: ParentNode, selector: string, text: string | RegExp
 	);
 export const button = (root: ParentNode, text: string | RegExp) =>
 	byText(root, 'button', text) as HTMLButtonElement | undefined;
+
+/**
+ * The credit feature's `openBillsQuery` for the supplier side: answers from `world.data.owingBills` (payables rows, as Go
+ * lists them) as the open bills the gateway reads out of them (`credit/api.ts`), loading while none are set.
+ */
+export function openBillsStub() {
+	const rows = () => world.data.owingBills as Parameters<typeof openBillOfPayable>[0][] | undefined;
+	return () => ({
+		get data() {
+			return rows()?.map(openBillOfPayable);
+		},
+		get isPending() {
+			return rows() === undefined && world.errors.owingBills === undefined;
+		},
+		get isError() {
+			return world.errors.owingBills !== undefined;
+		},
+		get error() {
+			return world.errors.owingBills ?? null;
+		},
+		isFetching: false,
+		refetch: () => Promise.resolve()
+	});
+}

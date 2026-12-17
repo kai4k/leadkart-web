@@ -40,6 +40,7 @@
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
+	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
@@ -284,6 +285,35 @@
 	];
 
 	let handoverOpen = $state(false);
+	let settleLines = $state([
+		{ kind: 'bill' as const, id: 'b1', amount_rupees: 0 },
+		{ kind: 'opening' as const, id: 'b2', amount_rupees: 0 }
+	]);
+	const openBills = {
+		data: [
+			{
+				id: 'b1',
+				kind: 'bill' as const,
+				number: 'PB-0007',
+				reference: 'INV-88',
+				due_on: '2026-12-05',
+				bill_date: '2026-11-05',
+				outstanding_paise: 3_000_000
+			},
+			{
+				id: 'b2',
+				kind: 'opening' as const,
+				number: 'OB-0001',
+				due_on: '2026-12-20',
+				bill_date: '2026-04-01',
+				outstanding_paise: 1_250_000
+			}
+		],
+		isPending: false,
+		isError: false,
+		error: null,
+		refetch: () => Promise.resolve()
+	};
 	// PickTable: a fake one-page list, acting on what is ticked or on all
 	let picked = $state('Nothing picked yet');
 	const pickRows = [
@@ -893,6 +923,20 @@
 			}}
 			caps={null}
 			inTenantContext={false}
+		/>
+	</div>
+
+	{@render row(
+		'OpenBillsSettlement',
+		"The one editor of the bills a payment settles, on either side: every open bill with the rupees put against it, Settle oldest first by Go's rule (at most 100 bills at a time), and what is left on account or beyond the amount."
+	)}
+	<div class="max-w-xl">
+		<OpenBillsSettlement
+			owing={openBills}
+			bind:lines={settleLines}
+			amountPaise={4_000_000}
+			name="applications"
+			emptyText="No bill is owing."
 		/>
 	</div>
 

@@ -12,6 +12,10 @@ vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
 vi.mock('#lib/features/purchase/queries', async (importOriginal) =>
 	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
 );
+vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	openBillsQuery: (await import('./support.ts')).openBillsStub()
+}));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	useQueryClient: () => ({
@@ -757,6 +761,105 @@ describe('payment form', () => {
 		]);
 	});
 
+	const B = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+	const owing = (n: number, paise: number) =>
+		fakePayable({
+			kind: 'bill',
+			id: B(n),
+			number: `PB-${n}`,
+			outstanding_paise: paise,
+			due_on: `2026-12-${String((n % 28) + 1).padStart(2, '0')}`
+		});
+
+	it('command id: a resend of the same submit keeps its id, a changed form or the next submit gets a new one', async () => {
+		world.data.owingBills = [owing(1, 30000)];
+		world.rejects.recordPayment = new Error('answer lost');
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '100');
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
+		// the answer was lost: pressing again is the same command
+		await new Promise((r) => setTimeout(r, 30));
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(2));
+		const ids = world.commandIds.recordPayment!;
+		expect(ids[1]).toBe(ids[0]);
+		// the form was changed: a different payment
+		fill(document, 'amount_rupees', '120');
+		await new Promise((r) => setTimeout(r, 30));
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(3));
+		expect(ids[2]).not.toBe(ids[1]);
+		// that one is answered: the same form sent once more is the next payment
+		delete world.rejects.recordPayment;
+		await new Promise((r) => setTimeout(r, 30));
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(4));
+		await new Promise((r) => setTimeout(r, 30));
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(5));
+		expect(ids[3]).toBe(ids[2]);
+		expect(ids[4]).not.toBe(ids[3]);
+		expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+	});
+
+	it('more put against the bills than the amount paid is said by how much, and is not saved', async () => {
+		world.data.owingBills = [owing(1, 30000)];
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '100');
+		typeInto(fieldByLabel(document, 'Pay against this bill'), '250');
+		await submit('supplier-payment-form', () => expect(invalid()).toBeGreaterThan(0));
+		expect(document.body.textContent).toContain('Beyond the amount');
+		expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('150.00');
+		expect(sentTo('recordPayment')).toEqual([]);
+	});
+
+	it('a line put beyond what its bill owes says so before anything is sent', async () => {
+		world.data.owingBills = [owing(1, 30000)];
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '500');
+		typeInto(fieldByLabel(document, 'Pay against this bill'), '400');
+		await until(() =>
+			expect(document.querySelector('[data-testid="payment-allocations"]')?.textContent).toContain(
+				'more than the bill still owes'
+			)
+		);
+		expect(sentTo('recordPayment')).toEqual([]);
+	});
+
+	it('a refetch keeps what was typed and says which bill was settled meanwhile', async () => {
+		world.data = reactiveProps<Record<string, unknown>>({
+			owingBills: [owing(1, 30000), owing(2, 20000)]
+		});
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '300');
+		const [first, second] = lineRows('payment-allocations');
+		typeInto(fieldByLabel(first!, 'Pay against this bill'), '100');
+		typeInto(fieldByLabel(second!, 'Pay against this bill'), '80');
+		world.data.owingBills = [owing(2, 20000)];
+		await until(() => {
+			expect(lineRows('payment-allocations')).toHaveLength(1);
+			expect(document.body.textContent).toContain(
+				'1 bill was settled meanwhile and is no longer listed.'
+			);
+		});
+		expect(fieldByLabel(lineRows('payment-allocations')[0]!, 'Pay against this bill').value).toBe(
+			'80'
+		);
+	});
+
+	it('settles at most 100 bills and says so', async () => {
+		world.data.owingBills = Array.from({ length: 101 }, (_, i) => owing(i + 1, 1000));
+		open(PaymentFormSheet, { supplierId: SUP });
+		fill(document, 'amount_rupees', '1010');
+		button(document.body, 'Settle oldest first')!.click();
+		await until(() => {
+			expect(document.body.textContent).toContain(
+				'100 bills at a time. Save, then apply the rest.'
+			);
+			expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('10.00');
+		});
+		await submit('supplier-payment-form', () => expect(sentTo('recordPayment')).toHaveLength(1));
+		expect((sentTo('recordPayment')[0] as { applications: unknown[] }).applications).toHaveLength(
+			100
+		);
+	});
+
 	it('a supplier with nothing owing says the payment will wait on account', () => {
 		world.data.owingBills = [];
 		open(PaymentFormSheet, { supplierId: SUP });
@@ -1139,7 +1242,7 @@ describe('what a form does with less than it asked for', () => {
 		fill(document, 'amount_rupees', '100');
 		typeInto(fieldByLabel(document, 'Pay against this bill'), '250');
 		await until(() => {
-			expect(document.body.textContent).toContain('Allocated beyond the amount');
+			expect(document.body.textContent).toContain('Beyond the amount');
 			expect(document.querySelector('[data-testid="on-account"]')!.textContent).toContain('150.00');
 		});
 	});

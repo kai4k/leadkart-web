@@ -4,6 +4,7 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import { toApplications } from '#lib/utils/applications.ts';
 import type { FieldWords } from '#lib/components/feedback/missing-field-words.ts';
 import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
@@ -910,7 +911,7 @@ export const paymentFormInitial = (supplierId = ''): PaymentForm => ({
 	method: 'neft',
 	reference: '',
 	paid_on: todayIso(),
-	allocations: []
+	applications: []
 });
 
 // ── Forms: what a person typed to Go's bodies ───────────────────────
@@ -990,13 +991,7 @@ export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
 	method: f.method,
 	reference: blank(f.reference),
 	paid_on: f.paid_on,
-	applications: f.allocations
-		.filter((a) => a.amount_rupees > 0)
-		.map((a) => ({
-			target_kind: a.kind,
-			target_id: a.bill_id,
-			amount_paise: rupeesToPaise(a.amount_rupees)
-		}))
+	applications: toApplications(f.applications)
 });
 
 /**
@@ -1069,24 +1064,6 @@ export const challanReceiptLines = (c: Challan) =>
 /** The goods a job worker still holds: what a challan's lines say is out. */
 export const challanOutstanding = (c: Challan): number =>
 	c.lines.reduce((s, l) => s + l.balance, 0);
-
-/**
- * Settle the oldest bills first: the amount goes to the bills in due-date order, each up to what it still owes. What is
- * left over (more paid than owing) is not allocated; Go keeps it on account for the supplier. Paise in, paise out.
- */
-export function allocateOldestFirst(
-	amountPaise: number,
-	bills: ReadonlyArray<{ id: string; due_on: string; outstanding_paise: number }>
-): Map<string, number> {
-	const out = new Map<string, number>();
-	let left = Math.max(0, Math.round(amountPaise));
-	for (const b of [...bills].sort((a, c) => a.due_on.localeCompare(c.due_on))) {
-		const take = Math.min(left, b.outstanding_paise);
-		out.set(b.id, take);
-		left -= take;
-	}
-	return out;
-}
 
 /** The rate-difference note: a bill's lines whose rate differs from the order's (Go holds a difference either way). */
 export const varianceNote = (review: string): string | null =>

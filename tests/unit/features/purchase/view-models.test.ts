@@ -8,7 +8,6 @@ import type { z } from 'zod';
 import {
 	activeTone,
 	ageingBands,
-	allocateOldestFirst,
 	billLinesFromReceipt,
 	billRow,
 	billingTone,
@@ -476,7 +475,7 @@ describe('forms: starting values', () => {
 			supplier_id: U(5),
 			amount_rupees: 0,
 			method: 'neft',
-			allocations: []
+			applications: []
 		});
 		expect(paymentFormInitial().supplier_id).toBe('');
 		expect(paymentFormInitial().paid_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -590,10 +589,10 @@ describe('forms: what Go is sent', () => {
 			method: 'upi',
 			reference: '',
 			paid_on: '2026-12-03',
-			allocations: [
-				{ bill_id: U(7), kind: 'bill', amount_rupees: 100 },
-				{ bill_id: U(8), kind: 'bill', amount_rupees: 0 },
-				{ bill_id: U(9), kind: 'opening', amount_rupees: 50.5 }
+			applications: [
+				{ id: U(7), kind: 'bill', amount_rupees: 100 },
+				{ id: U(8), kind: 'bill', amount_rupees: 0 },
+				{ id: U(9), kind: 'opening', amount_rupees: 50.5 }
 			]
 		});
 		expect(body).toEqual({
@@ -691,35 +690,6 @@ describe('job work balances', () => {
 			{ line_no: 1, label: 'Foil', qty_returned: 4, qty_consumed: 0 },
 			{ line_no: 3, label: 'Label', qty_returned: 6, qty_consumed: 0 }
 		]);
-	});
-});
-
-describe('payments: oldest bill first', () => {
-	const bills = [
-		{ id: 'late', due_on: '2026-12-20', outstanding_paise: 500 },
-		{ id: 'early', due_on: '2026-11-01', outstanding_paise: 300 },
-		{ id: 'mid', due_on: '2026-12-01', outstanding_paise: 400 }
-	];
-	it('fills in due-date order, each up to what it owes', () => {
-		const m = allocateOldestFirst(600, bills);
-		expect([...m.entries()]).toEqual([
-			['early', 300],
-			['mid', 300],
-			['late', 0]
-		]);
-	});
-	it('what is paid over the total owing stays unallocated (on account)', () => {
-		const m = allocateOldestFirst(5000, bills);
-		expect([...m.values()].reduce((a, b) => a + b, 0)).toBe(1200);
-	});
-	it('a negative or fractional amount is clamped and rounded in paise', () => {
-		expect([...allocateOldestFirst(-10, bills).values()]).toEqual([0, 0, 0]);
-		expect(allocateOldestFirst(100.4, bills).get('early')).toBe(100);
-	});
-	it('does not reorder the caller list', () => {
-		const copy = [...bills];
-		allocateOldestFirst(100, bills);
-		expect(bills).toEqual(copy);
 	});
 });
 

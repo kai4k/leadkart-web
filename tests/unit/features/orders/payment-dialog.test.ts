@@ -9,16 +9,22 @@ import { until } from '../../helpers/wait.ts';
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
-const sent = vi.hoisted(() => ({ receipts: [] as Array<Record<string, unknown>> }));
+const sent = vi.hoisted(() => ({
+	receipts: [] as Array<Record<string, unknown>>,
+	ids: [] as string[],
+	/** answers lost: the next writes fail */
+	lose: 0
+}));
 vi.mock('#lib/features/credit/index.ts', () => ({
 	recordReceiptMutation: () => ({
 		isPending: false,
 		isError: false,
 		error: null,
 		mutate: () => {},
-		mutateAsync: (v: Record<string, unknown>) => {
-			sent.receipts.push(v);
-			return Promise.resolve(null);
+		mutateAsync: (v: { req: Record<string, unknown>; commandId: string }) => {
+			sent.receipts.push(v.req);
+			sent.ids.push(v.commandId);
+			return sent.lose-- > 0 ? Promise.reject(new Error('lost')) : Promise.resolve(null);
 		},
 		reset: () => {}
 	})
@@ -34,6 +40,8 @@ beforeAll(() => {
 });
 beforeEach(() => {
 	sent.receipts = [];
+	sent.ids = [];
+	sent.lose = 0;
 });
 afterEach(() => {
 	if (component) unmount(component);
@@ -100,5 +108,35 @@ describe('a receipt from the payment dialog', () => {
 			applications: [{ target_kind: 'opening', target_id: 'ob1', amount_paise: 50_000 }]
 		});
 		expect(sent.receipts[0]!.order_id).toBeUndefined();
+	});
+
+	it('command id: a resend of the same submit keeps its id', async () => {
+		show({ orderId: 'o1', kind: 'token', suggested: 50_000 });
+		sent.lose = 1;
+		submit();
+		await until(() => expect(sent.ids).toHaveLength(1));
+		await new Promise((r) => setTimeout(r, 0));
+		submit();
+		await until(() => expect(sent.ids).toHaveLength(2));
+		expect(sent.ids[1]).toBe(sent.ids[0]);
+		expect(sent.ids[0]).toMatch(/^[0-9a-f-]{36}$/);
+	});
+
+	it('command id: a changed amount, or the next submit after a success, is a new command', async () => {
+		show({ orderId: 'o1', kind: 'token', suggested: 50_000 });
+		sent.lose = 1;
+		submit();
+		await until(() => expect(sent.ids).toHaveLength(1));
+		await new Promise((r) => setTimeout(r, 0));
+		type('amount_rupees', '400');
+		submit();
+		await until(() => expect(sent.ids).toHaveLength(2));
+		expect(sent.ids[1]).not.toBe(sent.ids[0]);
+		// that one was answered: the same body again is the next payment, not a resend
+		await new Promise((r) => setTimeout(r, 30));
+		flushSync();
+		submit();
+		await until(() => expect(sent.ids).toHaveLength(3));
+		expect(sent.ids[2]).not.toBe(sent.ids[1]);
 	});
 });

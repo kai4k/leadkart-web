@@ -11,6 +11,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
+import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
@@ -24,6 +25,7 @@ import type {
 	MaterialBody,
 	MaterialMovement,
 	OrderBody,
+	PaymentBody,
 	SupplierBody
 } from './schemas';
 import {
@@ -150,6 +152,8 @@ function touches(kind: DocKind, names = false): QueryKey[] {
 		...OPTIONS_MOVED[kind].map((o) => purchaseKeys.options(o)),
 		[...purchaseKeys.all, 'ledger'],
 		[...purchaseKeys.all, 'movements'],
+		// what a settlement is made against (the open bills, the credits) is read again after any write of the side
+		creditKey('supplier'),
 		...CARRIED_BY[kind].map((k) => purchaseKeys.details(k))
 	];
 }
@@ -311,7 +315,6 @@ export const awaitingOrdersQuery = ofSupplier('of-supplier-orders', api.listOrde
 export const unbilledReceiptsQuery = ofSupplier('of-supplier-receipts', api.listReceipts, {
 	to_bill: 'true'
 });
-export const owingBillsQuery = ofSupplier('of-supplier-payables', api.listPayables);
 export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills);
 
 /** The ledger of a supplier (bills, payments, returns), newest first. */
@@ -510,7 +513,17 @@ export const retryReceiptMutation = () =>
 export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
 export const acceptVarianceMutation = () =>
 	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
-export const recordPaymentMutation = () => creating('payment', api.recordPayment, named('Payment'));
+/** A supplier payment and the id of its submit: a resend of the same submit carries the same one. */
+export interface PaymentSubmit {
+	req: PaymentBody;
+	commandId: string;
+}
+export const recordPaymentMutation = () =>
+	creating(
+		'payment',
+		({ req, commandId }: PaymentSubmit) => api.recordPayment(req, commandId),
+		named('Payment')
+	);
 export const issueDebitNoteMutation = () =>
 	creating('debitNote', api.issueDebitNote, savedOrPending('Return', 'taking stock out'));
 export const retryDebitNoteMutation = () =>

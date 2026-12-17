@@ -5,15 +5,17 @@
 	 * recorded and the warning shown, because the money has already moved.
 	 */
 	import { onField } from '#lib/api/on-field.ts';
+	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
+	import { openBillsQuery, settlementRefusal } from '#lib/features/credit/index.ts';
 	import { DatePicker, FormSheet, NumberInput } from '#lib/components/form/index.ts';
 	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { owingBillsQuery, recordPaymentMutation } from '../queries';
+	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { recordPaymentMutation } from '../queries';
 	import { PAYMENT_METHODS, paymentFormSchema, type PurchaseBillDto } from '../schemas';
 	import { paymentFormInitial, toPaymentBody } from '../view-models';
-	import PaymentAllocations from './PaymentAllocations.svelte';
 	import SupplierSelect from './SupplierSelect.svelte';
-	import { paiseToRupees } from '#lib/utils/money.ts';
+	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 
 	type Props = {
 		open: boolean;
@@ -28,12 +30,14 @@
 
 	const record = recordPaymentMutation();
 	useResetOnChange(() => open, record);
+	// one id per submit: a press sent again after a lost answer records the payment once, a changed form is a new one
+	const ids = createCommandIds();
 
 	let supplier = $state('');
 	$effect(() => {
 		if (open) supplier = bill?.supplier_id ?? supplierId ?? '';
 	});
-	const owing = owingBillsQuery(() => supplier);
+	const owing = openBillsQuery('supplier', () => supplier);
 </script>
 
 <FormSheet
@@ -47,10 +51,10 @@
 	initial={() => ({
 		...paymentFormInitial(bill?.supplier_id ?? supplierId ?? ''),
 		amount_rupees: bill ? paiseToRupees(bill.outstanding_paise) : 0,
-		allocations: bill
+		applications: bill
 			? [
 					{
-						bill_id: bill.id,
+						id: bill.id,
 						kind: 'bill' as const,
 						amount_rupees: paiseToRupees(bill.outstanding_paise)
 					}
@@ -59,11 +63,15 @@
 	})}
 	onSubmit={async (v) => {
 		try {
-			const made = await record.mutateAsync(toPaymentBody(v));
+			const req = toPaymentBody(v);
+			const made = await record.mutateAsync({ req, commandId: ids.idFor(req) });
+			ids.settled();
 			if (made) onCreated?.(made.id, made.warnings ?? []);
 		} catch (e) {
-			// Go names no line of the bills (`exceeds_outstanding` is a code): said under the bills
-			throw onField(e, { date_in_future: 'paid_on', exceeds_outstanding: 'allocations' });
+			// Go names a refused line by its place in what was sent: said on the line of the form it came from
+			throw onField(settlementRefusal(e, v.applications, 'applications'), {
+				date_in_future: 'paid_on'
+			});
 		}
 	}}
 	formId="supplier-payment-form"
@@ -79,7 +87,7 @@
 			onChange={(id) => {
 				supplier = id;
 				form.values.supplier_id = id;
-				form.values.allocations = [];
+				form.values.applications = [];
 			}}
 			disabled={Boolean(bill ?? supplierId)}
 			error={form.errors.supplier_id}
@@ -114,11 +122,13 @@
 			/>
 		</div>
 		{#if form.values.supplier_id}
-			<PaymentAllocations
+			<OpenBillsSettlement
 				{owing}
-				bind:allocations={form.values.allocations}
-				amountRupees={form.values.amount_rupees}
+				bind:lines={form.values.applications}
+				amountPaise={rupeesToPaise(form.values.amount_rupees)}
+				name="applications"
 				errors={form.errors}
+				emptyText="No bill is owing to this supplier. The payment will wait on account."
 			/>
 		{/if}
 	{/snippet}

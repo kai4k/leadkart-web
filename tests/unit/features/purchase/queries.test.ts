@@ -75,7 +75,6 @@ import {
 	materialOptionsQuery,
 	materialQuery,
 	orderQuery,
-	owingBillsQuery,
 	paymentQuery,
 	purchaseKeys,
 	receiptQuery,
@@ -239,16 +238,9 @@ describe('what a form offers from one supplier', () => {
 	it('asks nothing until a supplier is chosen, or while the form says not to', () => {
 		unbilledReceiptsQuery(() => '');
 		expect(lastQuery().enabled).toBe(false);
-		owingBillsQuery(
-			() => 's1',
-			() => false
-		);
-		expect(lastQuery().enabled).toBe(false);
-		owingBillsQuery(() => 's1');
-		expect(lastQuery().enabled).toBe(true);
 	});
 
-	it('receipts to bill and owing bills carry their own filters', async () => {
+	it('receipts to bill carry their own filter', async () => {
 		gw.listReceipts.mockResolvedValue(page([]));
 		unbilledReceiptsQuery(() => 's1');
 		await lastQuery().queryFn({ signal });
@@ -256,10 +248,6 @@ describe('what a form offers from one supplier', () => {
 			expect.objectContaining({ to_bill: 'true' }),
 			signal
 		);
-		gw.listPayables.mockResolvedValue(page([]));
-		owingBillsQuery(() => 's1');
-		await lastQuery().queryFn({ signal });
-		expect(gw.listPayables.mock.calls[0]![0]).not.toHaveProperty('to_bill');
 	});
 });
 

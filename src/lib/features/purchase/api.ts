@@ -198,8 +198,11 @@ export const listPayments = (p: Params = {}, s?: AbortSignal): Promise<Page<Paym
 	listPage('/v1/purchase/payments', paymentPageSchema, p, s);
 export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
-export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
-	api.postResource('/v1/purchase/payments', body, createdSchema);
+/** A supplier payment; `commandId` makes a resend of the same submit record it once (`utils/command-id.ts`). */
+export const recordPayment = (body: PaymentBody, commandId: string): Promise<Created | null> =>
+	api.postResource('/v1/purchase/payments', body, createdSchema, {
+		headers: { 'X-Command-Id': commandId }
+	});
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>

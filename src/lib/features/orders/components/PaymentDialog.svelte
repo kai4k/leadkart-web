@@ -13,6 +13,7 @@
 	import { onField } from '#lib/api/on-field.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { recordReceiptMutation, type RecordReceiptBody } from '#lib/features/credit/index.ts';
+	import { createCommandIds } from '#lib/utils/command-id.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { PAYMENT_METHODS, recordPaymentSchema } from '../schemas';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
@@ -50,6 +51,8 @@
 
 	const receipt = recordReceiptMutation();
 	useResetOnChange(() => open, receipt);
+	// one id per submit: a press sent again after a lost answer records the receipt once, a changed amount is a new one
+	const ids = createCommandIds();
 
 	// a cheque is handed to the register for an order's customer; an opening receivable never takes one
 	const offersCheque = $derived(Boolean(orderId && !opening));
@@ -108,7 +111,8 @@
 			...(bill && applied > 0 ? { applications: [{ ...bill, amount_paise: applied }] } : {})
 		};
 		try {
-			await receipt.mutateAsync(req);
+			await receipt.mutateAsync({ req, commandId: ids.idFor(req) });
+			ids.settled();
 		} catch (e) {
 			// a cheque is a register entry, not a receipt: said on the method
 			throw onField(e, { cheque_payment_use_register: 'method' });

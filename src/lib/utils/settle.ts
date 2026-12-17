@@ -1,12 +1,12 @@
 /**
  * The oldest-first rule, the one place the web says it: a credit is set against open bills by due date, then bill date,
  * then id, each bill taking what it owes (or what is left), the rest staying on account. It is Go's rule
- * (`internal/common/settlement`) and Go's own case table (`generated/oldest-first-cases.json`, pinned with the contract)
+ * (`internal/common/settlement`) and Go's own case table (`api/generated/oldest-first-cases.json`, pinned with the contract)
  * is what the tests run, so the suggestion the web fills in is the one Go would make. Pure.
  */
 
 /** The kinds of bill a credit is set against: a customer's invoice, a supplier's bill, an opening bill either side's. */
-export type BillKind = 'invoice' | 'bill' | 'opening';
+type BillKind = 'invoice' | 'bill' | 'opening';
 
 /** What an open bill is to a settlement, whichever side it is on. */
 export interface OpenBill<K extends BillKind = BillKind> {

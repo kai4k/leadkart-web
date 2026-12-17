@@ -477,25 +477,6 @@ export interface AllocationLine extends AllocationTarget {
 	amount_paise: number;
 }
 
-/**
- * First in, first out: the cheque's amount fills the oldest target first, each up to what it owes, and what is left
- * over stays unallocated (Go shows it on the cheque). Pure; the person can still edit every line.
- */
-export function fifoAllocate(
-	amount_paise: number,
-	targets: readonly AllocationTarget[]
-): Array<{ order_id: string; amount_paise: number }> {
-	let left = Math.max(amount_paise, 0);
-	const out: Array<{ order_id: string; amount_paise: number }> = [];
-	for (const t of targets) {
-		if (left <= 0) break;
-		const part = Math.min(left, t.owed_paise);
-		if (part > 0) out.push({ order_id: t.order_id, amount_paise: part });
-		left -= part;
-	}
-	return out;
-}
-
 /** The steps the caller may take on a cheque in its state (each also needs the reconcile permission). */
 export interface ChequeStepsVm {
 	deposit: boolean;

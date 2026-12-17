@@ -1138,7 +1138,9 @@
 			"stateCode": "Use the two-digit state code, as on the GSTIN.",
 			"batchLine": "Each medicine needs its batch number, manufacturing date, expiry month (MM/YYYY) and MRP.",
 			"returnLine": "Each returned line needs a batch and a quantity. A short or rate-difference note needs the bill line it is about; a rate-difference note also needs the difference per unit.",
-			"returnBill": "A short or rate-difference note is against a bill. Pick the bill."
+			"returnBill": "A short or rate-difference note is against a bill. Pick the bill.",
+			"beyondAmount": "More is put against the bills than the amount paid.",
+			"tooManyBills": "100 bills at a time. Save, then apply the rest."
 		}
 	},
 	"statCard": {

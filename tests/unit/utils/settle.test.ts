@@ -1,7 +1,7 @@
 /** The oldest-first rule: Go's own case table decides, and the web runs the same cases. */
 import { describe, expect, it } from 'vitest';
 import table from '#lib/api/generated/oldest-first-cases.json';
-import { fillInOrder, settleOldestFirst, type OpenBill } from '#lib/features/credit/settle.ts';
+import { fillInOrder, settleOldestFirst, type OpenBill } from '#lib/utils/settle.ts';
 
 describe("Go's oldest-first cases", () => {
 	for (const c of table.cases) {
@@ -16,19 +16,11 @@ describe("Go's oldest-first cases", () => {
 	}
 });
 
-const bill = (
-	id: string,
-	due_on: string,
-	bill_date: string,
-	outstanding_paise: number
-): OpenBill => ({
-	id,
-	kind: 'bill',
-	number: id,
-	due_on,
-	bill_date,
-	outstanding_paise
-});
+const bill = (id: string, due_on: string, bill_date: string, outstanding_paise: number): OpenBill =>
+	Object.assign(
+		{ id, kind: 'bill' as const, number: id },
+		{ due_on, bill_date, outstanding_paise }
+	);
 
 describe('settleOldestFirst', () => {
 	it('compares with < (bytes), never localeCompare, and does not reorder the caller’s list', () => {
