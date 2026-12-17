@@ -72,7 +72,9 @@ const UNGUARDED: Record<string, string> = {
 	'api/[...path]/+server.ts':
 		'The BFF proxy: its own ordered checks (session ended, CSRF, scope fingerprint) run before the call to Go, proven by proxy*.test.ts and proxy-hardening.spec.ts.',
 	'api/operator/scope/+server.ts':
-		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.'
+		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.',
+	'api/client-errors/+server.ts':
+		'Browser error intake: no session needed (a sign-in page breaks too), no Go call, no cookie written; its own ordered checks (CSRF, 30 a minute per address, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.'
 };
 
 /**
@@ -263,6 +265,16 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Is the resolved tenant the caller's own (Go's sameID): pure, no I/O; decides whether a reason is needed.",
 		'src/lib/server/scope.ts#scopeFingerprint': 'The fingerprint the answer carries.',
 		'src/lib/server/scope.ts#setOperatorScope': 'Entering the context writes the signed cookie.'
+	},
+	'api/client-errors/+server.ts': {
+		'src/lib/server/client-errors.ts#clientReportWait':
+			'The rate: 30 reports a minute per client address (in-memory bucket): no I/O, no Go call.',
+		'src/lib/server/client-errors.ts#readClientErrorReport':
+			'Reads the body once, capped at 16 KiB, and parses it against the report schema: no Go call.',
+		'src/lib/server/client-errors.ts#logClientError':
+			'The one log line (log.ts scrubs the message and the stack): no Go call.',
+		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check, first.',
+		'src/lib/server/http.ts#jsonError': 'JSON error answer (403 / 429 / 400).'
 	}
 };
 
@@ -301,7 +313,9 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/api/scope-reason.ts':
 			'The operator reason rule (ADR 0076 P3: trim, 1-500 printable ASCII) and its 400 code: pure, no I/O.',
 		'src/lib/config/nav.ts': 'The nav table the permission check reads: pure data and predicates.'
-	}
+	},
+	// no local value import: everything it uses is under src/lib/server and pinned above
+	'api/client-errors/+server.ts': {}
 };
 
 /**
@@ -475,7 +489,13 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// lk_imp: a refused entry (403, 400 reason, 404, 502) keeps the session (tested). Go calls: capabilities, the
 	// lookup, and that DELETE; DELETE handler unchanged; no new local import; nothing logged. Re-read in full after
 	// prettier; hash computed from the file (sha256, CRLF normalised).
-	'api/operator/scope/+server.ts': 'b1963d76cff076d727462b01'
+	'api/operator/scope/+server.ts': 'b1963d76cff076d727462b01',
+	// New (2026-12-17, production lane Task 4): POST only. In order: assertCsrf (403), clientReportWait (429 with
+	// Retry-After; an in-memory bucket per client address), readClientErrorReport (the body read once, capped at 16 KiB,
+	// zod-strict: 400), logClientError (one error line, kind client), 204 no-store. No Go call, no fetch, no cookie read
+	// but lk_csrf (assertCsrf), none written; no local import. Read in full after prettier; hash computed from the file
+	// (sha256, CRLF normalised).
+	'api/client-errors/+server.ts': 'db1f7492eaa7457882896f99'
 };
 
 /**

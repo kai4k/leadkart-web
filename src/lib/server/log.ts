@@ -28,6 +28,10 @@ export interface LogFields {
 	stack?: string;
 	/** What reported the error: `client` for the browser's reports. */
 	kind?: string;
+	/** A browser report's own kind: `error`, `rejection` or `handle`. */
+	client_kind?: string;
+	/** The reference a page showed (a UUID), so a person's screenshot finds the line. */
+	reference?: string;
 }
 
 const ALLOWED: ReadonlySet<string> = new Set<keyof LogFields>([
@@ -40,7 +44,9 @@ const ALLOWED: ReadonlySet<string> = new Set<keyof LogFields>([
 	'error_name',
 	'error_message',
 	'stack',
-	'kind'
+	'kind',
+	'client_kind',
+	'reference'
 ]);
 
 /** Errors whose message can quote the value that failed (an email included): only their name is written. */

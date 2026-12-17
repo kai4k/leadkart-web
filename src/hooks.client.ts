@@ -5,8 +5,11 @@ import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
  * Client-side hooks per SvelteKit 3 canon. Initialises i18n on first paint.
  * handleError is kind-based: `app` (expected `error()`) errors keep the
  * defaults; `framework` (404s etc.) and unexpected errors are logged and
- * reshaped into a safe message for the nearest +error.svelte. In production
- * this is the integration point for an APM/error-tracking service (Sentry).
+ * reshaped into a safe message for the nearest +error.svelte. An unexpected
+ * one (and a framework 5xx) is reported to the BFF's log (POST
+ * /api/client-errors) under a fresh reference the error page shows; so are an
+ * uncaught error and an unhandled rejection outside Kit (window listeners,
+ * installed by init). At most 10 reports a page load (createErrorReporter).
  *
  * Server-side hooks (silent session refresh, server i18n init) live in
  * hooks.server.ts.
@@ -15,6 +18,27 @@ import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
  */
 import { waitLocale } from 'svelte-i18n';
 import { initI18n, readDocumentLocale } from '#lib/i18n/index.ts';
+import { reportClientError } from '#lib/api/client-errors.ts';
+import {
+	clientErrorReport,
+	createErrorReporter,
+	reportRoute,
+	type ClientErrorKind
+} from '#lib/utils/error-reporter.ts';
+
+// One reporter per page load: a loop that throws every frame sends at most 10 reports.
+const reporter = createErrorReporter({ send: reportClientError });
+
+function reportOutsideKit(error: unknown, kind: ClientErrorKind): void {
+	reporter.report(clientErrorReport(error, kind, reportRoute(window.location.pathname)));
+}
+
+/** A fresh reference for a report the error page shows (none where randomUUID is missing). */
+function newReference(): string | undefined {
+	return typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+		? crypto.randomUUID()
+		: undefined;
+}
 
 // Kit's client `init` hook is awaited before hydration, so the locale is
 // set before first paint (module-level init raced the first format call).
@@ -23,6 +47,12 @@ import { initI18n, readDocumentLocale } from '#lib/i18n/index.ts';
 export const init: ClientInit = async () => {
 	// Start from the language the server rendered the page in (<html lang>), so there is no
 	// English-then-Hindi flash on hydration.
+	window.addEventListener('error', (event) =>
+		reportOutsideKit(event.error ?? event.message, 'error')
+	);
+	window.addEventListener('unhandledrejection', (event) =>
+		reportOutsideKit(event.reason, 'rejection')
+	);
 	initI18n(readDocumentLocale());
 	try {
 		await waitLocale();
@@ -40,14 +70,27 @@ export const handleError: HandleClientError = ({ kind, error, event }) => {
 	const status = kind === 'framework' ? error.status : 500;
 	const message = kind === 'framework' ? error.message : 'Internal Error';
 
-	// In production this is the integration point for Sentry / Datadog RUM.
-	// For now: structured console log so the browser devtools give context.
+	// The devtools still get the whole error.
 	console.error('[handleError]', {
 		status,
 		message,
 		pathname: event.url?.pathname,
 		error
 	});
+
+	// What the person sees as the reference is what the log line carries. A 404 / 4xx is a link or a typo, not a
+	// fault: not reported.
+	const reference = status >= 500 ? newReference() : undefined;
+	if (status >= 500) {
+		reporter.report(
+			clientErrorReport(
+				error,
+				'handle',
+				event.route?.id ?? reportRoute(event.url?.pathname ?? '/'),
+				reference
+			)
+		);
+	}
 
 	// Return a safe error object that SvelteKit passes to the nearest
 	// +error.svelte as `page.error`. Do not expose internal stack traces
@@ -58,6 +101,7 @@ export const handleError: HandleClientError = ({ kind, error, event }) => {
 				? 'Page not found'
 				: status >= 500
 					? 'Something went wrong on our end. Please try again.'
-					: message
+					: message,
+		...(reference ? { reference } : {})
 	};
 };
