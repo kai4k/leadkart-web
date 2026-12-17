@@ -64,6 +64,16 @@ describe('Contact support', () => {
 		expect(target.querySelectorAll('nav a')).toHaveLength(3);
 	});
 
+	it('the app footer grows with its links instead of clipping them, in one text size (review M6)', () => {
+		render(Footer);
+		const footer = target.querySelector('footer')!;
+		const classes = footer.className.split(/\s+/);
+		expect(classes).toContain('min-h-(--shell-footer-height)');
+		expect(classes).not.toContain('h-(--shell-footer-height)');
+		expect(classes).toContain('text-meta');
+		expect(classes).not.toContain('text-sm');
+	});
+
 	it('the link works without JavaScript: it is the WhatsApp chat', () => {
 		render(LegalLinks);
 		expect(supportLink()?.getAttribute('href')).toBe(
