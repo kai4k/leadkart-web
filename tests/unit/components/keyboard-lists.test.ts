@@ -303,6 +303,44 @@ describe('the shortcut registry', () => {
 		]);
 	});
 
+	describe("LineItemsEditor Enter that is not the editor's", () => {
+		function mountEditor() {
+			target = document.body.appendChild(document.createElement('div'));
+			component = mount(LineItemsEditor as never, {
+				target,
+				props: reactiveProps({
+					lines: [{ label: 'Paracip 500', qty: 1, rate: 10 }],
+					columns: [
+						{ key: 'qty', label: 'Quantity', kind: 'integer' },
+						{ key: 'rate', label: 'Rate', kind: 'money' }
+					],
+					label: 'Order lines',
+					title: (l: { label: string }) => l.label
+				})
+			});
+			flushSync();
+			const cells = [
+				...target.querySelectorAll<HTMLInputElement>('[data-part="line-fields"] input')
+			];
+			cells[0]!.focus();
+			return cells;
+		}
+
+		it('is ignored while composing (IME): the key confirms the composition', () => {
+			const cells = mountEditor();
+			const e = press(cells[0]!, 'Enter', { isComposing: true });
+			expect(e.defaultPrevented).toBe(false);
+			expect(document.activeElement).toBe(cells[0]);
+		});
+
+		it('is ignored when a field already used the key (a combobox choosing an option)', () => {
+			const cells = mountEditor();
+			cells[0]!.addEventListener('keydown', (e) => e.preventDefault());
+			press(cells[0]!, 'Enter');
+			expect(document.activeElement).toBe(cells[0]);
+		});
+	});
+
 	it.each(['sheet', 'dialog'] as const)(
 		'a %s registers its form keys only while open',
 		async (surface) => {
