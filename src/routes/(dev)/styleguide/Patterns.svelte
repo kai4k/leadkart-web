@@ -29,7 +29,11 @@
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
-	import { createListSort, createPageFilters, createUrlFilters } from '#lib/hooks/index.ts';
+	import { useQueryClient } from '@tanstack/svelte-query';
+	import { createListState, type UrlFiltersSchema } from '#lib/hooks/index.ts';
+	import { SavedViewsMenu } from '#lib/features/saved-views/menu.ts';
+	import { savedViewKeys } from '#lib/features/saved-views/queries.ts';
+	import { demoSavedViews } from './demo-saved-views.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import SortMenu from '#lib/components/data/SortMenu.svelte';
 	import { staticList } from './static-list';
@@ -69,7 +73,7 @@
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
-	import { P } from '#lib/features/auth/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 	import { catalogueCaps } from './catalogue-caps.ts';
 
@@ -115,6 +119,7 @@
 			span: 2 as const
 		}
 	];
+	const TOOLBAR_LIST_KEY = 'styleguide.demo';
 	const toolbarFields: FilterBarField[] = [
 		{
 			key: 'stage',
@@ -147,36 +152,48 @@
 			member: { component: MemberFilterField, multiple: false }
 		}
 	];
-	const toolbarFilters = createUrlFilters<{
+	type ToolbarUrl = {
 		stage?: string;
 		amount_min?: string;
 		amount_max?: string;
 		expiring_within_days?: string;
 		not_contacted_since?: string;
 		city: string[];
-	}>(
-		{
-			stage: { type: 'string', label: 'Stage' },
-			amount_min: { type: 'string', label: 'Amount from' },
-			amount_max: { type: 'string', label: 'Amount to' },
-			expiring_within_days: { type: 'string', label: 'Expiring within (days)' },
-			not_contacted_since: { type: 'string', label: 'Not contacted since' },
-			city: { type: 'string[]', label: 'City' }
-		},
-		{ accept: filterAccept(toolbarFields) }
-	);
-	const toolbarPageFilters = createPageFilters(
-		{ owner: { type: 'string', label: 'Owner', member: true } },
-		'styleguide.demo'
-	);
-	// the list's offered orders (Go's closed set, `sort=key:dir`); the default stays out of the URL
-	const toolbarSort = createListSort({
-		options: [
-			{ value: 'created:desc', label: 'Newest first' },
-			{ value: 'created:asc', label: 'Oldest first' },
-			{ value: 'name:asc', label: 'Name A to Z' }
-		]
+	};
+	const TOOLBAR_URL_FILTERS: UrlFiltersSchema<ToolbarUrl> = {
+		stage: { type: 'string', label: 'Stage' },
+		amount_min: { type: 'string', label: 'Amount from' },
+		amount_max: { type: 'string', label: 'Amount to' },
+		expiring_within_days: { type: 'string', label: 'Expiring within (days)' },
+		not_contacted_since: { type: 'string', label: 'Not contacted since' },
+		city: { type: 'string[]', label: 'City' }
+	};
+	// one list's state from its config (createListState): the URL filters, the member page filter and the sort
+	const toolbarList = createListState<ToolbarUrl, { owner?: string }>({
+		key: TOOLBAR_LIST_KEY,
+		fields: toolbarFields,
+		url: TOOLBAR_URL_FILTERS,
+		accept: filterAccept(toolbarFields),
+		page: { owner: { type: 'string', label: 'Owner', member: true } },
+		// the list's offered orders (Go's closed set, `sort=key:dir`); the default stays out of the URL
+		sort: {
+			options: [
+				{ value: 'created:desc', label: 'Newest first' },
+				{ value: 'created:asc', label: 'Oldest first' },
+				{ value: 'name:asc', label: 'Name A to Z' }
+			]
+		}
 	});
+	const toolbarFilters = toolbarList.filters;
+	const toolbarPageFilters = toolbarList.page;
+	const toolbarSort = toolbarList.sort;
+	// the demo's saved views, seeded and never re-read (the catalogue calls no Go route the mock does not serve)
+	const catalogueQueries = useQueryClient();
+	catalogueQueries.setQueryDefaults(savedViewKeys.list(TOOLBAR_LIST_KEY), { staleTime: Infinity });
+	catalogueQueries.setQueryData(
+		savedViewKeys.list(TOOLBAR_LIST_KEY),
+		demoSavedViews(TOOLBAR_LIST_KEY, session.principal?.membershipId ?? '')
+	);
 	let ownerChip = $state<PageFilterChip | null>({
 		key: 'owner',
 		label: 'Owner',
@@ -649,9 +666,18 @@
 		fields={toolbarFields}
 		urlFilters={toolbarFilters}
 		chips={ownerChip ? [ownerChip] : []}
-	/>
+	>
+		{#snippet views()}
+			<SavedViewsMenu list={toolbarList} />
+		{/snippet}
+	</ListToolbar>
 
 	<!-- SearchInput is drawn once, inside the ListToolbar above -->
+	{@render row(
+		'SavedViewsMenu',
+		"A list's views in the toolbar's views slot: the app's presets, the viewer's own, then the team's. A view keeps the URL filters, the member filters, sort and layout; never a typed name or phone. Archive, never delete."
+	)}
+	<div data-testid="styleguide-saved-views"><SavedViewsMenu list={toolbarList} /></div>
 	{@render row(
 		'SortMenu',
 		'The order of a list: the options Go offers, the current one checked; the trigger says the order in use. In the URL as sort=key:dir, never the default.'

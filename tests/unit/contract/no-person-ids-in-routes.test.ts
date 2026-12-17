@@ -104,7 +104,62 @@ export function namedSchemaArgs(source: string): string[] {
 		// a literal is read in place, unless it spreads another object into itself
 		if (!arg.startsWith('{') || arg.includes('...')) args.push(arg);
 	}
+	return [...args, ...listConfigUrlArgs(code)];
+}
+
+/**
+ * The `url` schema of every list config (W3 lists: a `ListConfig` constant, or the literal a `createListState` call
+ * takes), which `createListState` hands to `createUrlFilters`: it must be a typed constant the fence reads, like a
+ * schema handed to `createUrlFilters` itself. A config with no `url` key, or a config the fence cannot open, is refused.
+ */
+export function listConfigUrlArgs(code: string): string[] {
+	const args: string[] = [];
+	const opens =
+		/(?::\s*ListConfig\s*<[^=]*>\s*=\s*\{|\bcreateListState\s*(?:<[^(]*>)?\s*\(\s*(\{)?)/g;
+	for (const m of code.matchAll(opens)) {
+		// a config passed by name is read where it is declared (`NAME: ListConfig<…> = {`)
+		if (m[0].includes('createListState') && m[1] === undefined) continue;
+		args.push(
+			topLevelValue(code, m.index + m[0].length, 'url') ?? '<a list config with no url schema>'
+		);
+	}
 	return args;
+}
+
+/** The text of `key`'s value among the top-level entries of the object whose body starts at `from`, or null. */
+function topLevelValue(code: string, from: number, key: string): string | null {
+	const entry = new RegExp(`^\\s*${key}\\s*:`);
+	let depth = 0;
+	let atEntry = true;
+	for (let i = from; i < code.length; i++) {
+		const c = code[i]!;
+		if (depth === 0 && atEntry) {
+			const hit = entry.exec(code.slice(i));
+			if (hit) return code.slice(i + hit[0].length, endOfValue(code, i + hit[0].length)).trim();
+		}
+		atEntry = false;
+		if ('([{'.includes(c)) depth++;
+		else if (')]}'.includes(c)) {
+			if (depth === 0) return null;
+			depth--;
+		} else if (c === ',' && depth === 0) atEntry = true;
+	}
+	return null;
+}
+
+/** Where the value starting at `from` ends: the first top-level comma or closing bracket. */
+function endOfValue(code: string, from: number): number {
+	let depth = 0;
+	let i = from;
+	for (; i < code.length; i++) {
+		const c = code[i]!;
+		if ('([{'.includes(c)) depth++;
+		else if (')]}'.includes(c)) {
+			if (depth === 0) break;
+			depth--;
+		} else if (c === ',' && depth === 0) break;
+	}
+	return i;
 }
 
 const IDENTIFIER = /^[A-Za-z_$][\w$]*$/;
@@ -226,14 +281,32 @@ describe('no person, member, staff or company id in a route', () => {
 	});
 
 	it('every schema a list names is one the fence can read (a typed constant): none escapes it', () => {
-		// the hook itself forwards its own parameter
+		// the hooks forward a parameter: the url filters their own, the list state its config's (fenced at the config)
+		const forwarding = [
+			'src/lib/hooks/use-url-filters.svelte.ts',
+			'src/lib/hooks/use-list-state.svelte.ts'
+		];
 		const sources = globSync('src/**/*.{svelte,ts}')
 			.map((file) => ({ file: file.replaceAll('\\', '/'), source: readFileSync(file, 'utf8') }))
-			.filter(({ file }) => file !== 'src/lib/hooks/use-url-filters.svelte.ts');
+			.filter(({ file }) => !forwarding.includes(file));
 		const unresolved = sources.flatMap(({ file, source }) =>
 			unreadableSchemaArgs(file, source, readSource).map((arg) => `${file}: ${arg}`)
 		);
 		expect(unresolved).toEqual([]);
+	});
+
+	it("the fence reads a list config's url schema, and refuses one it cannot read (W3 lists)", () => {
+		const typed = `const LEADS_URL: UrlFiltersSchema<X> = { stage: { type: 'string', label: 'Stage' } };
+			export const LEADS_LIST: ListConfig<X> = { key: 'crm.leads', fields: [], url: LEADS_URL, accept: {}, sort };
+			const list = createListState({ key: 'k', url: LEADS_URL, fields: [], accept: {}, sort });
+			const named = createListState(LEADS_LIST);`;
+		expect(unreadableSchemaArgs('x.ts', typed, () => null)).toEqual([]);
+		const loose = `const list = createListState({ key: 'k', fields: [], url: { member: { type: 'string', label: 'M' } }, sort });
+			export const L: ListConfig<X> = { key: 'k', fields: [] };`;
+		expect(unreadableSchemaArgs('x.ts', loose, () => null)).toEqual([
+			"{ member: { type: 'string', label: 'M' } }",
+			'<a list config with no url schema>'
+		]);
 	});
 
 	it('the fence finds an unannotated schema a list names', () => {

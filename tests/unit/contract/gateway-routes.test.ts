@@ -13,9 +13,16 @@ import { findEndpoint, normalizePath, segmentsMatch } from '../../e2e/helpers/co
  * per whole area where the area is not yet itemised: crm). A pin that ends in
  * `(\/|$)` would swallow every path under it, so none is allowed for an area itemised below.
  */
-// Empty since the pin to int/g5-staging: Go serves every route the web asks for. A path Go does not serve yet is
-// pinned here again, per path, with the task that re-contracts it.
-const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [];
+// A path Go does not serve yet is pinned here, per path, with the task that re-contracts it (Go served every route
+// from the pin to int/g5-staging until the saved views landed web-first).
+const SAVED_VIEWS =
+	'W3 lists plan 5 Task E3 (saved views; the web gateway lands first, plan 2 Task 6)';
+const KNOWN_DEBT: ReadonlyArray<{ pattern: RegExp; task: string }> = [
+	{ pattern: /^\/api\/v1\/saved-views$/, task: SAVED_VIEWS },
+	{ pattern: /^\/api\/v1\/saved-views\/\{\}$/, task: SAVED_VIEWS },
+	{ pattern: /^\/api\/v1\/saved-views\/\{\}\/archive$/, task: SAVED_VIEWS },
+	{ pattern: /^\/api\/v1\/saved-views\/defaults\/\{\}$/, task: SAVED_VIEWS }
+];
 
 type Call = { file: string; line: number; method: string; path: string };
 
