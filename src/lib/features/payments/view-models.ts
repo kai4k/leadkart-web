@@ -236,7 +236,7 @@ export function whatsappReminderLink(
 	const text =
 		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
 		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
-	return waMeLink(text, r.customer_phone_e164 ?? undefined);
+	return waMeLink(text, r.customer_phone_e164);
 }
 
 // ── Cheques ─────────────────────────────────────────────────────────
