@@ -72,6 +72,32 @@ describe('ListPane keys', () => {
 		expect(selection().isSelected('a')).toBe(false);
 	});
 
+	it('ListPane rows rove: one row is the tab stop, and it follows j / k and focus', () => {
+		const { rows, selection } = renderList();
+		const stops = () => rows().map((r) => r.getAttribute('tabindex'));
+		expect(stops()).toEqual(['0', '-1', '-1']);
+		// the checkbox of a row is not a tab stop of its own: x or Space on the row picks it
+		expect(
+			[...target.querySelectorAll('[data-slot="list-row"] [role="checkbox"]')].map((c) =>
+				c.getAttribute('tabindex')
+			)
+		).toEqual(['-1', '-1', '-1']);
+		rows()[0]!.focus();
+		press(document.activeElement!, 'j');
+		expect(stops()).toEqual(['-1', '0', '-1']);
+		// a click (or Tab) that lands on a row makes it the stop
+		rows()[2]!.focus();
+		rows()[2]!.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+		flushSync();
+		expect(stops()).toEqual(['-1', '-1', '0']);
+		press(document.activeElement!, 'Home');
+		expect(document.activeElement).toBe(rows()[0]);
+		press(document.activeElement!, 'End');
+		expect(document.activeElement).toBe(rows()[2]);
+		press(document.activeElement!, 'x');
+		expect(selection().isSelected('c')).toBe(true);
+	});
+
 	it('slash focuses search', () => {
 		renderList();
 		const outside = target.querySelector<HTMLElement>('[data-testid="outside"]')!;

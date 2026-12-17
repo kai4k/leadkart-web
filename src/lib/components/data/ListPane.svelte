@@ -13,7 +13,11 @@
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import BulkActionBar, { type BulkAction } from './BulkActionBar.svelte';
 	import PagedList from './PagedList.svelte';
-	import SelectableRow from './SelectableRow.svelte';
+	import PaneRow from './PaneRow.svelte';
+	import {
+		createKeyboardListNav,
+		type KeyboardListNav
+	} from '#lib/hooks/use-keyboard-list-nav.svelte.ts';
 	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
 
 	type Props = {
@@ -61,26 +65,17 @@
 		bulkActions = []
 	}: Props = $props();
 
-	// the list's keys (config/shortcuts.ts, 'lists'): j / k and the arrows walk the rows, Enter opens one (the row is a
-	// link or a button), x or Space picks it in a bulk list (ListRow), / goes to the search (n, the app's New, is the
-	// shell's: Topbar)
+	// the list's keys (config/shortcuts.ts, 'lists'), the one list keyboard (createKeyboardListNav, APG roving
+	// tabindex): one row is the tab stop; j / k and the arrows walk the rows, Home / End jump to the ends, Enter opens
+	// one (the row is a link or a button), x picks it in a bulk list (Space too: ListRow), / goes to the search (n, the
+	// app's New, is the shell's: Topbar)
 	let section = $state<HTMLElement | null>(null);
-	const STEP: Record<string, 1 | -1> = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 };
-
-	function onRowsKeydown(e: KeyboardEvent) {
-		const step = STEP[e.key];
-		if (step === undefined || !isPlainShortcut(e) || !(e.target instanceof Element)) return;
-		const rows = [
-			...(section?.querySelectorAll<HTMLElement>('[data-part="rows"] [data-slot="list-row"]') ?? [])
-		];
-		const at = rows.findIndex((r) => r.contains(e.target as Element));
-		const next = rows[at < 0 ? 0 : at + step];
-		const main = next?.querySelector<HTMLElement>(':scope > a, :scope > button');
-		if (!main) return;
-		e.preventDefault();
-		main.focus();
-		main.scrollIntoView?.({ block: 'nearest' });
-	}
+	const nav = createKeyboardListNav<T>({
+		getId: (item) => rowKey(item),
+		onToggleSelect: (item) => selection?.toggle(rowKey(item))
+	});
+	$effect.pre(() => nav.setItems(list.items));
+	const indexOf = $derived(new Map(list.items.map((item, i) => [rowKey(item), i])));
 
 	function onWindowKeydown(e: KeyboardEvent) {
 		if (!isPlainShortcut(e) || inOverlay(document.activeElement)) return;
@@ -92,10 +87,15 @@
 	}
 </script>
 
-{#snippet selectableRow(item: T)}
-	{#if selection}
-		<SelectableRow id={rowKey(item)} {selection}>{@render row(item)}</SelectableRow>
-	{/if}
+{#snippet paneRow(item: T)}
+	<PaneRow
+		id={rowKey(item)}
+		index={indexOf.get(rowKey(item)) ?? -1}
+		nav={nav as KeyboardListNav<unknown>}
+		{selection}
+	>
+		{@render row(item)}
+	</PaneRow>
 {/snippet}
 
 <!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
@@ -125,15 +125,14 @@
 	</header>
 
 	<!-- svelte-ignore a11y_no_static_element_interactions (the rows' own links and buttons take the focus; this only walks it) -->
-	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto" onkeydown={onRowsKeydown}>
-		<PagedList
-			{list}
-			{noun}
-			{empty}
-			row={selection ? selectableRow : row}
-			{rowKey}
-			inset
-			skeletons={4}
-		/>
+	<div
+		data-part="rows"
+		data-roving-root
+		class="min-h-0 flex-1 overflow-y-auto"
+		onkeydown={nav.handleKey}
+		onfocusin={nav.onFocusIn}
+		onfocusout={nav.onFocusOut}
+	>
+		<PagedList {list} {noun} {empty} row={paneRow} {rowKey} inset skeletons={4} />
 	</div>
 </section>

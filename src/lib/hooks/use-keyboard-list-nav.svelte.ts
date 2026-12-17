@@ -105,7 +105,8 @@ export function createKeyboardListNav<TItem = KeyableItem>(
 	}
 
 	function handleKey(event: KeyboardEvent): void {
-		if (event.metaKey || event.ctrlKey || event.altKey) return;
+		// a key something nearer took (a `g` chord's second key, the dock's: Dock) is not the list's
+		if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
 		const target = event.target as HTMLElement | null;
 		if (isTypingTarget(target)) return;
 

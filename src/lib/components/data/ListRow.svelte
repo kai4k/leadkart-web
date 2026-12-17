@@ -14,7 +14,7 @@
 	import { _ } from 'svelte-i18n';
 	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import { getRowSelection } from './row-selection';
+	import { getRowNav, getRowSelection } from './row-selection';
 
 	type Props = {
 		leading?: Snippet;
@@ -53,13 +53,19 @@
 
 	const uid = $props.id();
 	const rowSelection = getRowSelection();
+	// in a ListPane: the pane's roving focus (j / k / x are its keys), one row the tab stop
+	const rowNav = getRowNav();
 
-	/** Space or `x` on a selectable row picks it; the record opens with Enter or a click only. */
+	/** Space on a selectable row picks it (`x` is the pane's); the record opens with Enter or a click only. */
 	function onkeydown(event: KeyboardEvent) {
-		if (!rowSelection || event.ctrlKey || event.metaKey || event.altKey) return;
-		if (event.key !== ' ' && event.key !== 'x') return;
+		if (!rowSelection || event.key !== ' ' || event.ctrlKey || event.metaKey || event.altKey)
+			return;
 		event.preventDefault();
 		rowSelection.toggle();
+	}
+	/** A button activates on Space at keyup: the pick above must not also open the record. */
+	function onkeyup(event: KeyboardEvent) {
+		if (rowSelection && event.key === ' ') event.preventDefault();
 	}
 
 	const clamp = 'line-clamp-2 break-words';
@@ -116,6 +122,7 @@
 			<Checkbox
 				checked={rowSelection.selected}
 				onCheckedChange={() => rowSelection.toggle()}
+				tabindex={rowNav ? -1 : undefined}
 				aria-labelledby="{uid}-select {uid}-title"
 			/>
 		</span>
@@ -126,6 +133,10 @@
 			{href}
 			{onclick}
 			{onkeydown}
+			{onkeyup}
+			tabindex={rowNav?.tabindex}
+			onfocus={rowNav?.focused}
+			{@attach rowNav?.attach}
 			aria-current={current ? 'true' : undefined}
 			class={cn(body, interactive)}
 		>
@@ -136,6 +147,10 @@
 			type="button"
 			{onclick}
 			{onkeydown}
+			{onkeyup}
+			tabindex={rowNav?.tabindex}
+			onfocus={rowNav?.focused}
+			{@attach rowNav?.attach}
 			aria-current={current ? 'true' : undefined}
 			class={cn(body, interactive)}
 		>
