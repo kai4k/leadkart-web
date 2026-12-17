@@ -1121,6 +1121,14 @@
 		"flat": "No change"
 	},
 	"audit": {
+		"filters": {
+			"who": "Who did it",
+			"everyone": "Everyone",
+			"when": "When",
+			"between": "{start} to {end}",
+			"from": "From {start}",
+			"until": "Until {end}"
+		},
 		"request": {
 			"post:/auth/login": "Signed in",
 			"post:/auth/login/companies": "Listed the companies to sign in to",

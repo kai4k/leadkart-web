@@ -17,6 +17,7 @@
 	 * stays): the company is never read whole into a list. The page owns the values and the picker (the audit feature
 	 * does not know who the members are).
 	 */
+	import { _ } from 'svelte-i18n';
 	import type { DayRange } from '#lib/utils/day-range.ts';
 
 	type Props = {
@@ -33,8 +34,8 @@
 
 <div class="cluster" data-testid="activity-filters">
 	<Combobox
-		label="Who did it"
-		placeholder="Everyone"
+		label={$_('audit.filters.who')}
+		placeholder={$_('audit.filters.everyone')}
 		options={picker.options}
 		value={actor}
 		selectedLabel={actorLabel}
@@ -44,5 +45,9 @@
 		emptyState={picker.emptyState}
 		clearable
 	/>
-	<DateRangePicker label="When" valueString={range} onValueStringChange={onRangeChange} />
+	<DateRangePicker
+		label={$_('audit.filters.when')}
+		valueString={range}
+		onValueStringChange={onRangeChange}
+	/>
 </div>
