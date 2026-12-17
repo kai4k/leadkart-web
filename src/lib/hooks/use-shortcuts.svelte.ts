@@ -2,7 +2,7 @@
  * The page's live keyboard shortcuts (W3 lists spec §5): a component that handles a key registers its entry of
  * `config/shortcuts.ts` while it is mounted (`useShortcuts`), and the shortcut sheet lists only what is registered,
  * in the table's order. So the sheet can never advertise a key nothing on the page answers (a record that offers no
- * call has no C). One registry per shell (`AppShell` provides it); without one (a catalogue, a test) registering is a
+ * call has no L). One registry per shell (`AppShell` provides it); without one (a catalogue, a test) registering is a
  * no-op.
  */
 import { getContext, setContext, untrack } from 'svelte';

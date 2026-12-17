@@ -43,7 +43,7 @@
 		 */
 		heading?: HTMLElement | null;
 		/**
-		 * The record's keys while focus is in the pane (`config/shortcuts.ts`, 'record'): `c` call, `w` WhatsApp,
+		 * The record's keys while focus is in the pane (`config/shortcuts.ts`, 'record'):
 		 * `l` log a call, `e` edit; each the same action as its button. Never while typing.
 		 */
 		keys?: Partial<Record<RecordKey, () => void>>;

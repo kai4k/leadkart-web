@@ -116,10 +116,17 @@ describe('ListPane keys', () => {
 });
 
 describe('DetailPane keys', () => {
+	it('the registry offers only the record keys a pane answers: log a call and edit', () => {
+		expect(SHORTCUTS.filter((s) => s.where === 'record').map((s) => s.id)).toEqual([
+			'record-l',
+			'record-e'
+		]);
+	});
+
 	const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
 
 	it('DetailPane record keys do not fire while typing', () => {
-		const call = vi.fn();
+		const log = vi.fn();
 		const edit = vi.fn();
 		target = document.body.appendChild(document.createElement('div'));
 		component = mount(DetailPane as never, {
@@ -127,19 +134,19 @@ describe('DetailPane keys', () => {
 			props: {
 				title: text('<span>Sunrise Pharma</span>'),
 				children: text('<div><button type="button">Act</button><input aria-label="Note" /></div>'),
-				keys: { c: call, e: edit }
+				keys: { l: log, e: edit }
 			}
 		});
 		flushSync();
-		press(target.querySelector('button')!, 'c');
-		expect(call).toHaveBeenCalledTimes(1);
+		press(target.querySelector('button')!, 'l');
+		expect(log).toHaveBeenCalledTimes(1);
 		press(target.querySelector('button')!, 'e');
 		expect(edit).toHaveBeenCalledTimes(1);
-		press(target.querySelector('input')!, 'c');
-		expect(call).toHaveBeenCalledTimes(1);
+		press(target.querySelector('input')!, 'l');
+		expect(log).toHaveBeenCalledTimes(1);
 		// a modifier is the browser's
-		press(target.querySelector('button')!, 'c', { ctrlKey: true });
-		expect(call).toHaveBeenCalledTimes(1);
+		press(target.querySelector('button')!, 'l', { ctrlKey: true });
+		expect(log).toHaveBeenCalledTimes(1);
 	});
 });
 
@@ -259,9 +266,7 @@ describe('the shortcut registry', () => {
 		expect(dialog.textContent).toContain('Search');
 		expect(dialog.textContent).toContain('In a record');
 		expect(dialog.textContent).toContain('Edit');
-		// nothing on this page answers C, W or a list key: the sheet does not offer them
-		expect(dialog.textContent).not.toContain('Call');
-		expect(dialog.textContent).not.toContain('WhatsApp');
+		// nothing on this page answers a list key: the sheet does not offer them
 		expect(dialog.textContent).not.toContain('In a list');
 		off();
 		flushSync();
