@@ -49,8 +49,61 @@ export type ListConfigSort =
 	| ListSortSpec
 	| ((view: string, url: Pick<URLSearchParams, 'get' | 'getAll' | 'has'>) => ListSortSpec);
 
+/** The words of a key whose value is a person, member, staff or company id (CLAUDE.md rule 10). */
+const PERSON_WORDS = [
+	'assignee',
+	'owner',
+	'member',
+	'membership',
+	'person',
+	'user',
+	'staff',
+	'manager',
+	'reports_to',
+	'responsible',
+	'requester',
+	'tenant',
+	'company'
+] as const;
+/** The words a `<thing>_<word>_id` key ends in when its value is one of those ids. */
+const PERSON_ID_WORDS = ['membership', 'person', 'user', 'staff', 'tenant'] as const;
+
+type PersonWord = (typeof PERSON_WORDS)[number];
+type PersonIdWord = (typeof PERSON_ID_WORDS)[number];
+
+/** A URL filter key whose value would be a person, member, staff or company id: `owner`, `assignee_ids`, `x_user_id`. */
+type PersonKey =
+	| PersonWord
+	| `${PersonWord}_id`
+	| `${PersonWord}_ids`
+	| `${string}_${PersonIdWord}_id`
+	| `${string}_${PersonIdWord}_ids`;
+
+const PERSON_KEY = new RegExp(
+	`^(${PERSON_WORDS.join('|')})(_ids?)?$|_(${PERSON_ID_WORDS.join('|')})_ids?$`
+);
+
+/** True for a key `PersonKey` names (the same words at run time). */
+export function isPersonKey(key: string): boolean {
+	return PERSON_KEY.test(key);
+}
+
+declare const personInUrl: unique symbol;
+/** What a person key of a list's URL would have to be: nothing a URL filter field is, so no config compiles with one. */
+interface PersonFiltersArePageFilters {
+	readonly [personInUrl]: 'a person filter is a page filter (`page`, `member: true`), never the URL';
+}
+
+/** The URL filters a list may have: no key holds a person, member, staff or company id (CLAUDE.md rule 10). */
+export type ListUrlFilters = UrlFiltersBase & { readonly [K in PersonKey]?: never };
+
+/**
+ * A list's config. `U` is what its URL may hold and is refused when it has a `PersonKey` (an owner, a requester, a
+ * team): those filters are `page` filters, opaque keys in page state. `createListState` checks the same at run time
+ * under dev and test, for a config the type does not see.
+ */
 export interface ListConfig<
-	U extends UrlFiltersBase,
+	U extends ListUrlFilters,
 	P extends PageFiltersBase = PageFiltersBase,
 	R = never
 > {
@@ -58,8 +111,8 @@ export interface ListConfig<
 	key: string;
 	/** the filter bar */
 	fields: FilterBarField[];
-	/** what the URL holds */
-	url: UrlFiltersSchema<U>;
+	/** what the URL holds: never a person key */
+	url: UrlFiltersSchema<U> & { readonly [K in PersonKey]?: PersonFiltersArePageFilters };
 	accept: UrlFilterAccept;
 	/** page-state filters: member keys (opaque, never in the URL) and typed text or phone */
 	page?: PageFiltersSchema<P>;
