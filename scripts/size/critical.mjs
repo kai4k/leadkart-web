@@ -1,7 +1,7 @@
 /**
- * The first-load measure of the size policy's one hard cap (docs/performance/size-budget-policy.md): for each key route
+ * The first-load measure of the size policy (docs/performance/size-budget-policy.md), report only: for each key route
  * (scripts/size/key-routes.mjs), the gzip bytes of its critical path (scripts/size/areas.mjs `criticalPath`). Pure:
- * `scripts/check-bundle-size.mjs` reads the build and applies the cap.
+ * `scripts/check-bundle-size.mjs` reads the build and prints it.
  */
 import { criticalPath } from './areas.mjs';
 

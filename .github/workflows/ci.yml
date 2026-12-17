@@ -110,7 +110,7 @@ jobs:
     uses: ./.github/workflows/_docker.yml
 
   # ─── Size diff against the base branch (pull requests only; depends on build's size report) ───
-  # Report only, except: any area above +10% or +10 kB fails unless the owner adds the size-approved label.
+  # Report only (owner 2026-12-17): the table is posted, no size fails the job.
   # The policy: docs/performance/size-budget-policy.md.
   size:
     name: Size
