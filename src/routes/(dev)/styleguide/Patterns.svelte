@@ -53,6 +53,8 @@
 	import { boxAt, strip } from '#lib/components/world/iso.ts';
 	import AuthArt from '#lib/layouts/AuthArt.svelte';
 	import ScrollCue from '#lib/layouts/ScrollCue.svelte';
+	import LegalLinks from '#lib/layouts/LegalLinks.svelte';
+	import { LEGAL_DOCUMENTS, LegalDocument } from '#lib/features/legal/index.ts';
 	import { createOverflowScroll } from '#lib/layouts/overflow-scroll.svelte.ts';
 	import { segmentedItem, segmentedTrack } from '#lib/components/ui/segmented/segmented.ts';
 	import { cn } from '#lib/utils/cn.ts';
@@ -831,4 +833,17 @@
 			<ScrollCue scroll={cueDemo} side="forward" controls={cueRowId} label="Show more views" />
 		</div>
 	</div>
+</CatalogueSection>
+
+<CatalogueSection id="legal" title="Legal pages" panel>
+	{@render row(
+		'LegalLinks',
+		'The one row of links to the legal pages: under the sign-in sheet (centred), in the app footer and in the frame of the legal pages (one per screen: it is a named landmark).'
+	)}
+	<LegalLinks />
+	{@render row(
+		'LegalDocument',
+		'A legal page from its typed text (no markdown, no HTML): title, date, sections with paragraphs and lists. Nested here, so its title is an h2.'
+	)}
+	<LegalDocument document={LEGAL_DOCUMENTS.grievance} nested />
 </CatalogueSection>

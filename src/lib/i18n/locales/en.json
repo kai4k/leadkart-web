@@ -1624,5 +1624,15 @@
 			"boxesMin": "Boxes must be at least 1",
 			"linesMax": "At most 200 products"
 		}
+	},
+	"legal": {
+		"updatedOn": "Last updated",
+		"home": "LeadKart home",
+		"links": {
+			"label": "Legal",
+			"privacy": "Privacy policy",
+			"terms": "Terms of service",
+			"grievance": "Grievance officer"
+		}
 	}
 }
