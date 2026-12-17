@@ -5,7 +5,8 @@ import { configSchema, createConfigSchema } from '#lib/server/config.ts';
 const base = { GO_API_URL: 'http://localhost:8080', BODY_SIZE_LIMIT: '1M' };
 // NODE_ENV=test is refused without a localhost ORIGIN.
 const local = { ORIGIN: 'http://localhost:4173' };
-const withSecret = { ...base, SCOPE_COOKIE_SECRET: 'x'.repeat(32) };
+// every deployment names its release (required in production)
+const withSecret = { ...base, SCOPE_COOKIE_SECRET: 'x'.repeat(32), WEB_RELEASE: '1.4.0' };
 // Production also needs a way to know its public origin.
 const prodOrigin = {
 	ORIGIN: 'https://app.example.com',
@@ -315,5 +316,55 @@ describe('configSchema: BODY_SIZE_LIMIT (adapter-node refuses a larger request b
 	it('may be unset outside production (the dev server is not adapter-node)', () => {
 		const { BODY_SIZE_LIMIT: _, ...rest } = withSecret;
 		expect(configSchema.safeParse({ ...rest, NODE_ENV: 'development' }).success).toBe(true);
+	});
+});
+
+describe('WEB_RELEASE (the release every log line names)', () => {
+	const prod = { ...withSecret, ...prodOrigin, NODE_ENV: 'production' };
+
+	it('is the release when set', () => {
+		const out = configSchema.safeParse(prod);
+		expect(out.success && out.data.release).toBe('1.4.0');
+	});
+
+	it('is REQUIRED in production, with a clear message', () => {
+		const out = configSchema.safeParse({ ...prod, WEB_RELEASE: '' });
+		expect(out.success).toBe(false);
+		expect(issuesOf(out).join(' ')).toMatch(/WEB_RELEASE is required in production/);
+	});
+
+	it('is dev when unset outside production', () => {
+		const out = configSchema.safeParse({
+			...withSecret,
+			...local,
+			NODE_ENV: 'test',
+			WEB_RELEASE: undefined
+		});
+		expect(out.success && out.data.release).toBe('dev');
+	});
+
+	it('refuses a value with a space or a control character (it is written into every log line)', () => {
+		expect(configSchema.safeParse({ ...prod, WEB_RELEASE: '1.4.0 beta' }).success).toBe(false);
+		expect(configSchema.safeParse({ ...prod, WEB_RELEASE: '1.4.0\n' }).success).toBe(false);
+		expect(configSchema.safeParse({ ...prod, WEB_RELEASE: 'sha-0c48ffd' }).success).toBe(true);
+	});
+});
+
+describe('ADDRESS_HEADER (read by adapter-node; the BFF trusts the edge only when it is set)', () => {
+	it('is the header name when set, undefined when empty or unset', () => {
+		const set = configSchema.safeParse({
+			...withSecret,
+			...local,
+			NODE_ENV: 'test',
+			ADDRESS_HEADER: 'x-forwarded-for'
+		});
+		expect(set.success && set.data.ADDRESS_HEADER).toBe('x-forwarded-for');
+		const empty = configSchema.safeParse({
+			...withSecret,
+			...local,
+			NODE_ENV: 'test',
+			ADDRESS_HEADER: ''
+		});
+		expect(empty.success && empty.data.ADDRESS_HEADER).toBeUndefined();
 	});
 });

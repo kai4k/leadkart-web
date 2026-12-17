@@ -9,10 +9,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const addr = vi.hoisted(() => ({ read: (() => '203.0.113.7') as () => string }));
 vi.mock('$app/server', () => ({
-	getRequestEvent: () => ({ getClientAddress: () => addr.read() })
+	getRequestEvent: () => ({ getClientAddress: () => addr.read(), locals: {}, route: { id: null } })
 }));
+// ADDRESS_HEADER as config reads it (src/env.ts): unset unless a case sets it.
+const env = vi.hoisted(() => ({ addressHeader: undefined as string | undefined }));
+vi.mock('#lib/server/config.ts', async (importOriginal) => {
+	const real = await importOriginal<typeof ConfigModule>();
+	return {
+		...real,
+		config: new Proxy(real.config, {
+			get: (target, key) =>
+				key === 'ADDRESS_HEADER' ? env.addressHeader : Reflect.get(target, key)
+		})
+	};
+});
 
 import type { Cookies } from '@sveltejs/kit';
+import type * as ConfigModule from '#lib/server/config.ts';
 import { goAuthFetch, goFetch } from '#lib/server/go.ts';
 import { refreshTokens } from '#lib/server/auth-refresh.ts';
 import {
@@ -41,7 +54,9 @@ let warn: ReturnType<typeof vi.spyOn>;
 beforeEach(() => {
 	addr.read = () => '203.0.113.7';
 	resetClientAddressWarning();
-	warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+	env.addressHeader = undefined;
+	// the warnings are log lines on stdout (#lib/server/log.ts)
+	warn = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 });
 afterEach(() => {
 	vi.unstubAllGlobals();
@@ -170,7 +185,7 @@ describe('the warnings are visible while the misconfiguration lasts', () => {
 	});
 
 	it('X-Forwarded-For with no ADDRESS_HEADER is its own warning (the BFF reports the proxy address)', () => {
-		vi.stubEnv('ADDRESS_HEADER', '');
+		env.addressHeader = undefined;
 		const proxied = new Request('http://x/', { headers: { 'x-forwarded-for': '198.51.100.20' } });
 		noteForwardedWithoutAddressHeader(proxied);
 		noteForwardedWithoutAddressHeader(proxied);
@@ -179,23 +194,21 @@ describe('the warnings are visible while the misconfiguration lasts', () => {
 		// ... independent of the "no header sent" warning
 		validClientAddress(() => 'nope');
 		expect(warn).toHaveBeenCalledTimes(2);
-		vi.unstubAllEnvs();
 	});
 
 	it('no warning when ADDRESS_HEADER is set, or when no X-Forwarded-For arrived', () => {
-		vi.stubEnv('ADDRESS_HEADER', 'x-forwarded-for');
+		env.addressHeader = 'x-forwarded-for';
 		noteForwardedWithoutAddressHeader(
 			new Request('http://x/', { headers: { 'x-forwarded-for': '198.51.100.20' } })
 		);
-		vi.stubEnv('ADDRESS_HEADER', '');
+		env.addressHeader = undefined;
 		noteForwardedWithoutAddressHeader(new Request('http://x/'));
 		noteForwardedWithoutAddressHeader(undefined);
 		expect(warn).not.toHaveBeenCalled();
-		vi.unstubAllEnvs();
 	});
 
 	it('the proxy path says it too (setClientAddress is given the request)', () => {
-		vi.stubEnv('ADDRESS_HEADER', '');
+		env.addressHeader = undefined;
 		const h = new Headers();
 		setClientAddress(
 			h,
@@ -204,7 +217,6 @@ describe('the warnings are visible while the misconfiguration lasts', () => {
 		);
 		expect(h.get('x-forwarded-for')).toBe('203.0.113.7');
 		expect(warn).toHaveBeenCalledTimes(1);
-		vi.unstubAllEnvs();
 	});
 });
 

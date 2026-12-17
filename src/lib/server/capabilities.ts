@@ -10,6 +10,8 @@ import { capabilitiesSchema } from '#lib/features/auth/schemas.ts';
 import { discardGoBody, goFetch, readGoJson } from './go.ts';
 import { throwGoRateLimited } from './go-rate-limit.ts';
 import { upstreamStatus } from './proxy.ts';
+import { currentCorrelationId, currentRouteId } from './correlation.ts';
+import { log } from './log.ts';
 
 type Capabilities = z.output<typeof capabilitiesSchema>;
 
@@ -63,8 +65,9 @@ export async function loadCapabilities(
 	// A contract mismatch must be visible, not a silent sign-out loop (signing in again would hit
 	// the same body). Paths and Zod's messages only — never the values (they are the caller's identity).
 	const issues = parsed.error.issues.map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`);
-	console.error(
-		`[capabilities] Go's capabilities response does not match the contract: ${issues.join('; ')}`
-	);
+	log('error', `capabilities answer does not match the contract: ${issues.join('; ')}`, {
+		correlation_id: currentCorrelationId(),
+		route: currentRouteId()
+	});
 	throw error(502, UNREADABLE);
 }

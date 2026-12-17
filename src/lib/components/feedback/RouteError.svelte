@@ -38,6 +38,9 @@
 	let { status, error, homeHref, homeLabel, signInHref }: Props = $props();
 
 	const message = $derived(error?.message);
+	// the request's correlation id (the server's handleError): its first 8 characters are enough for support to find the
+	// logged lines, short enough to read out over the phone
+	const reference = $derived(error?.reference?.slice(0, 8));
 	const retryAfterSeconds = $derived(error?.retryAfterSeconds);
 	const copy = $derived(
 		status === 404
@@ -67,6 +70,12 @@
 		<Alert variant="destructive" title={copy} class="w-full">
 			{#if message && !rateLimited}<p>{message}</p>{/if}
 		</Alert>
+		{#if reference}
+			<p class="text-muted-foreground text-meta" data-testid="route-error-reference">
+				{$_('errors.route.reference')}:
+				<code class="text-foreground font-mono select-all">{reference}</code>
+			</p>
+		{/if}
 		<div class="flex flex-wrap items-center gap-3">
 			<Button href={homeHref}>{homeLabel}</Button>
 			{#if signInHref}

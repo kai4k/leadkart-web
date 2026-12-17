@@ -1,0 +1,133 @@
+/**
+ * One correlation id per request (`#lib/server/correlation.ts`): kept from the edge's `x-request-id` only when it is
+ * a UUID and the deployment sits behind the edge (ADDRESS_HEADER set), else minted here. The handle puts it on
+ * `event.locals` and the response; `goFetch` and `goAuthFetch` send it to Go as `X-Correlation-ID`, and a Go answer
+ * of 500 or more is one warn line with the same id.
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const requestEvent = vi.hoisted(() => ({ current: null as unknown }));
+vi.mock('$app/server', () => ({
+	getRequestEvent: () => {
+		if (!requestEvent.current) throw new Error('not inside a request');
+		return requestEvent.current;
+	}
+}));
+
+import { correlationHandle, correlationIdFor } from '#lib/server/correlation.ts';
+import { goFetch } from '#lib/server/go.ts';
+import { goAuthFetch } from '#lib/server/proxy.ts';
+
+const EDGE_ID = '0f8fad5b-d9cb-469f-a165-70867728950e';
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const req = (headers: Record<string, string> = {}) => new Request('http://app/home', { headers });
+
+describe('correlationIdFor', () => {
+	it('correlation id: a trusted UUID x-request-id is kept, anything else replaced', () => {
+		expect(correlationIdFor(req({ 'x-request-id': EDGE_ID }), true)).toBe(EDGE_ID);
+		expect(correlationIdFor(req({ 'x-request-id': EDGE_ID.toUpperCase() }), true)).toBe(EDGE_ID);
+		// not behind the edge: a browser could choose the id
+		const untrusted = correlationIdFor(req({ 'x-request-id': EDGE_ID }), false);
+		expect(untrusted).not.toBe(EDGE_ID);
+		expect(untrusted).toMatch(UUID);
+		for (const bad of ['abc', `${EDGE_ID} x`, `${EDGE_ID},${EDGE_ID}`, '']) {
+			const id = correlationIdFor(req({ 'x-request-id': bad }), true);
+			expect(id).toMatch(UUID);
+			expect(id).not.toBe(EDGE_ID);
+		}
+		expect(correlationIdFor(req(), true)).toMatch(UUID);
+	});
+});
+
+describe('correlationHandle', () => {
+	it('sets locals.correlationId and the x-correlation-id response header', async () => {
+		const event = { request: req(), locals: {} as Record<string, unknown> };
+		const response = await correlationHandle({
+			event: event as never,
+			resolve: () => Promise.resolve(new Response('ok'))
+		});
+		expect(event.locals.correlationId).toMatch(UUID);
+		expect(response.headers.get('x-correlation-id')).toBe(event.locals.correlationId);
+	});
+
+	it('stamps an immutable response too (a redirect)', async () => {
+		const event = { request: req(), locals: {} as Record<string, unknown> };
+		const response = await correlationHandle({
+			event: event as never,
+			resolve: () => Promise.resolve(Response.redirect('http://app/signin', 303))
+		});
+		expect(response.status).toBe(303);
+		expect(response.headers.get('location')).toBe('http://app/signin');
+		expect(response.headers.get('x-correlation-id')).toBe(event.locals.correlationId);
+	});
+});
+
+describe('Go calls carry the id', () => {
+	let upstream: ReturnType<typeof vi.fn>;
+	let write: ReturnType<typeof vi.spyOn>;
+	const ID = '5d0c2f8e-8c55-4f9e-9a2a-6f5e6a1b2c3d';
+	beforeEach(() => {
+		upstream = vi.fn(() => Promise.resolve(Response.json({ ok: true })));
+		vi.stubGlobal('fetch', upstream);
+		write = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
+		requestEvent.current = {
+			locals: { correlationId: ID },
+			route: { id: '/(app)/home' },
+			request: req(),
+			getClientAddress: () => '203.0.113.9',
+			url: new URL('http://app/home')
+		};
+	});
+	afterEach(() => {
+		requestEvent.current = null;
+		vi.unstubAllGlobals();
+		vi.restoreAllMocks();
+	});
+	const jar = {
+		get: (n: string) => (n === 'lk_access' ? 'token' : undefined),
+		set: () => {},
+		delete: () => {}
+	} as never;
+	const sentHeaders = () =>
+		new Headers((upstream.mock.calls[0]![1] as RequestInit).headers as HeadersInit);
+
+	it('goFetch sends X-Correlation-ID', async () => {
+		await goFetch(jar, '/v1/auth/me/capabilities', { scoped: false });
+		expect(sentHeaders().get('x-correlation-id')).toBe(ID);
+	});
+
+	it('goAuthFetch sends X-Correlation-ID', async () => {
+		await goAuthFetch('/v1/auth/login', { body: {} });
+		expect(sentHeaders().get('x-correlation-id')).toBe(ID);
+	});
+
+	it('a Go answer of 500 or more is one warn line with the id, the route and the status, never the path', async () => {
+		upstream.mockResolvedValueOnce(new Response('{}', { status: 503 }));
+		const resp = await goFetch(jar, '/v1/leads/7f8e', { scoped: false });
+		expect(resp.status).toBe(503);
+		const logged = write.mock.calls.map(
+			(c: unknown[]) => JSON.parse(String(c[0])) as Record<string, unknown>
+		);
+		expect(logged).toHaveLength(1);
+		expect(logged[0]).toMatchObject({
+			level: 'warn',
+			correlation_id: ID,
+			route: '/(app)/home',
+			method: 'GET',
+			upstream_status: 503
+		});
+		expect(JSON.stringify(logged[0])).not.toContain('7f8e');
+	});
+
+	it('a 4xx is not logged', async () => {
+		upstream.mockResolvedValueOnce(new Response('{}', { status: 404 }));
+		await goFetch(jar, '/v1/leads/7f8e', { scoped: false });
+		expect(write).not.toHaveBeenCalled();
+	});
+
+	it('outside a request no id is sent', async () => {
+		requestEvent.current = null;
+		await goAuthFetch('/v1/auth/login', { body: {} });
+		expect(sentHeaders().has('x-correlation-id')).toBe(false);
+	});
+});

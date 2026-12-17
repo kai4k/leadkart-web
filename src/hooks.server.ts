@@ -8,7 +8,12 @@
  * implementation, single-flight).
  */
 import type { RequestEvent } from '@sveltejs/kit';
-import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
+import {
+	sequence,
+	type Handle,
+	type HandleServerError,
+	type ServerInit
+} from '@sveltejs/kit/hooks';
 import { waitLocale } from 'svelte-i18n';
 import { initI18n } from '#lib/i18n/index.ts';
 import { addServerMessages } from '#lib/server/i18n.ts';
@@ -18,6 +23,8 @@ import { isProd, validateConfig } from '#lib/server/config.ts';
 import { ACCESS_COOKIE, readCompanyChoice, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 import { probeNotFoundHandle } from '#lib/server/probe-paths.ts';
 import { applySecurityHeaders } from '#lib/server/security-headers.ts';
+import { correlationHandle } from '#lib/server/correlation.ts';
+import { errorFields, log } from '#lib/server/log.ts';
 
 // Runs once at server start (never during `vite build`).
 // 1. A bad environment must stop the process now, not on the first request.
@@ -72,11 +79,34 @@ const sessionRefresh: Handle = async ({ event, resolve }) => {
 const securityHeadersHandle: Handle = async ({ event, resolve }) =>
 	applySecurityHeaders(await resolve(event), isProd());
 
-// Headers handle first so it wraps (and stamps) every response, including redirects. A probe path (a file no page
+// The correlation id first, so every later handle, load, action and Go call has it, and every response carries it.
+// The headers handle next so it wraps (and stamps) every response, including redirects. A probe path (a file no page
 // owns, `/.well-known/`) is a plain 404 next, before a session refresh, the (app) layout's Go call or a render.
 export const handle: Handle = sequence(
+	correlationHandle,
 	securityHeadersHandle,
 	probeNotFoundHandle,
 	htmlShellHandle,
 	sessionRefresh
 );
+
+/**
+ * Every error but an expected `error()` (whose page says what it says) is one JSON log line: the request's correlation
+ * id, its route id (never the URL), the status and the error's name; an unexpected one adds its message and stack
+ * (`errorFields`: a validation error's message is dropped). Kit's own errors (a not-found, an invalid remote call) are
+ * warn lines with no message: Kit's message names the path, which may carry a record's id. The status and message the
+ * page shows stay Kit's (500 "Internal Error" for an unexpected one); the page gets the id as its `reference`, which
+ * the error page shows and support asks for.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	if (kind === 'app') return;
+	const reference = event.locals.correlationId;
+	const status = kind === 'unknown' ? 500 : error.status;
+	log(status >= 500 ? 'error' : 'warn', kind === 'unknown' ? 'unhandled error' : `${kind} error`, {
+		correlation_id: reference,
+		route: event.route.id ?? undefined,
+		status,
+		...(kind === 'unknown' ? errorFields(error) : { error_name: kind })
+	});
+	return { reference };
+};

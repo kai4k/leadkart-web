@@ -75,6 +75,7 @@ import { assertCsrf } from '#lib/server/csrf.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
 import { forwardedCommandId } from '#lib/server/command-id.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { log } from '#lib/server/log.ts';
 import {
 	buildUpstreamUrl,
 	isTokenEndpoint,
@@ -152,6 +153,10 @@ async function proxy(
 	upstreamHeaders.set('authorization', `Bearer ${asCompany ? held.token : access}`);
 	const contentType = request.headers.get('content-type');
 	if (contentType) upstreamHeaders.set('content-type', contentType);
+	// The request's correlation id (set first in the handle sequence; Go logs the same id): the BFF's own, never a
+	// value the browser sent (the headers are built from scratch).
+	const correlationId = event.locals?.correlationId;
+	if (correlationId) upstreamHeaders.set('x-correlation-id', correlationId);
 
 	// Operator scope is trusted only from the signed cookie. Any
 	// X-Tenant-Id or X-Tenant-Scope-Reason sent by the browser is ignored:
@@ -221,6 +226,17 @@ async function proxy(
 	} finally {
 		// Headers in (or the call failed): stop the clock either way.
 		timeout.headersReceived();
+	}
+	// Go failed: one line with the id, the method, Go's status and the time it took. Never the path (it may carry a
+	// business record's id), the query or a body.
+	if (upstream.status >= 500) {
+		log('warn', 'upstream 5xx', {
+			correlation_id: correlationId,
+			route: 'api/[...path]',
+			method: request.method,
+			upstream_status: upstream.status,
+			duration_ms: Date.now() - sentAt
+		});
 	}
 
 	if (asCompany && upstream.status === 401) {

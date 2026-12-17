@@ -15,6 +15,12 @@ export const variables = defineEnvVars({
 	PROTOCOL_HEADER: { schema: (input) => input },
 	HOST_HEADER: { schema: (input) => input },
 	UPSTREAM_TIMEOUT_MS: { schema: (input) => input },
+	// The web release every log line names (the image tag the deploy runs); config.ts requires it in production.
+	WEB_RELEASE: { schema: (input) => input },
+	// Read by adapter-node itself (the header the client address comes from behind the edge). The BFF reads it too: set,
+	// the deployment sits behind the edge, so the edge's x-request-id is trusted as the correlation id, and an
+	// X-Forwarded-For without it is warned about (client-address.ts).
+	ADDRESS_HEADER: { schema: (input) => input },
 	// read by adapter-node itself; config.ts checks it is at least 1M (a bulk import chunk passes the BFF)
 	BODY_SIZE_LIMIT: { schema: (input) => input },
 	// Public origin for the link-preview tags in src/app.html (%sveltekit.env.PUBLIC_SITE_URL%). Public + dynamic:

@@ -71,7 +71,7 @@ describe('loadCapabilities failures', () => {
 
 describe('loadCapabilities contract mismatch', () => {
 	it('logs once (path + issue message, never the value) and answers 502, not a sign-in loop', async () => {
-		const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const warn = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 		goFetch.mockResolvedValueOnce({ ok: true });
 		readGoJson.mockResolvedValueOnce({ person_id: 'secret-person-value', permissions: 'nope' });
 		const err = await loadCapabilities({} as never).catch((e: unknown) => e);
@@ -91,7 +91,7 @@ describe('loadCapabilities contract mismatch', () => {
 	});
 
 	it('stays quiet when Go simply answered non-2xx', async () => {
-		const warn = vi.spyOn(console, 'error').mockImplementation(() => {});
+		const warn = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 		goFetch.mockResolvedValueOnce({ ok: false });
 		await expect(loadCapabilities({} as never)).resolves.toBeNull();
 		expect(warn).not.toHaveBeenCalled();

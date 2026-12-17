@@ -7,6 +7,7 @@
 import { deadlineSignal } from '../api/abort.ts';
 import { currentClientAddress, FORWARDED_FOR_HEADER } from './client-address.ts';
 import { config } from './config.ts';
+import { CORRELATION_HEADER, currentCorrelationId } from './correlation.ts';
 
 const UPSTREAM_PREFIX = '/api/v1/';
 const SEGMENT_DELIMITERS = new Set(['/', '\\', '?', '#']);
@@ -170,6 +171,9 @@ export async function goAuthFetch(
 		// Go rate-limits login / refresh / reset per client address: tell it whose call this is.
 		const address = currentClientAddress();
 		if (address !== undefined) requestHeaders[FORWARDED_FOR_HEADER] = address;
+		// The request's correlation id (correlation.ts): Go logs the same id.
+		const correlationId = currentCorrelationId();
+		if (correlationId !== undefined) requestHeaders[CORRELATION_HEADER] = correlationId;
 		const resp = await fetchFn(`${config.GO_API_URL}/api${path}`, {
 			method: init.method ?? 'POST',
 			redirect: 'manual',

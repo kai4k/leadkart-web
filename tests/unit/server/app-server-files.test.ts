@@ -215,6 +215,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Writes the create answer's scoped token into lk_imp (httpOnly, SameSite=Strict, Path=/, the session's lifetime).",
 		'src/lib/server/impersonation.ts#readImpersonation':
 			'The held session, bound to the signed-in operator (cookie read only).',
+		'src/lib/server/log.ts#log':
+			"One JSON warn line when Go answers 500 or more: the correlation id, the route id, the method, Go's status and the duration; never the path, query, a header or a body (allow-listed keys only, no I/O but stdout).",
 		'src/lib/server/proxy.ts#buildUpstreamUrl': 'The only way a request path becomes a Go URL.',
 		'src/lib/server/proxy.ts#isTokenEndpoint': 'Token endpoints are never proxied.',
 		'src/lib/server/proxy.ts#pickResponseHeaders': 'Allowlist of response headers.',
@@ -422,7 +424,16 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// helpers no longer pass asOperator (goFetch now refuses it on a write; the session routes need none). No new
 	// import, cookie or answer; the header comment's item 9 says the same. Re-read in full after prettier; hash
 	// computed from the file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': 'f165e6019c31f2e1d419d71c',
+	// Correlation review (2026-12-17, production lane web Task 3, spec call 3, pre-flight F-B1): exactly two additions.
+	// (1) upstreamHeaders gets x-correlation-id = event.locals.correlationId (the BFF's own id, set first in the handle
+	// sequence from crypto.randomUUID() or the edge's UUID x-request-id behind ADDRESS_HEADER), beside the other headers
+	// built from scratch: a browser x-correlation-id is still never copied (tested). (2) After the upstream answers, a
+	// status >= 500 is one log('warn', 'upstream 5xx') line with correlation_id, route 'api/[...path]', method,
+	// upstream_status and duration_ms: never the path (a record id), the query, a header or a body. One new import,
+	// #lib/server/log.ts (pinned callee above; allow-listed keys only, writes to stdout). No new Go call, no cookie read
+	// or written, no token or browser header newly forwarded; the replay after a refresh logs its own answer. Re-read in
+	// full; hash computed from the file (sha256, CRLF normalised).
+	'api/[...path]/+server.ts': '7c4efa1a220d1d1c377999fd',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

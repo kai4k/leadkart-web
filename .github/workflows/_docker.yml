@@ -66,6 +66,7 @@ jobs:
             -e PUBLIC_SITE_URL=https://app.example.test \
             -e SCOPE_COOKIE_SECRET="${secret}" \
             -e BODY_SIZE_LIMIT=1M \
+            -e WEB_RELEASE=ci-${{ github.sha }} \
             "$IMAGE"
 
       - name: GET /healthz answers 200

@@ -22,6 +22,7 @@
  * from a `.svelte` file or anything that ends up in the client graph.
  */
 import {
+	ADDRESS_HEADER,
 	BODY_SIZE_LIMIT,
 	GO_API_URL,
 	HOST_HEADER,
@@ -29,7 +30,8 @@ import {
 	ORIGIN,
 	PROTOCOL_HEADER,
 	SCOPE_COOKIE_SECRET,
-	UPSTREAM_TIMEOUT_MS
+	UPSTREAM_TIMEOUT_MS,
+	WEB_RELEASE
 } from '$app/env/private';
 
 import { PUBLIC_SITE_URL } from '$app/env/public';
@@ -158,7 +160,28 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			UPSTREAM_TIMEOUT_MS: z.preprocess(
 				emptyToUndefined,
 				z.coerce.number().int().positive().default(DEFAULT_UPSTREAM_TIMEOUT_MS)
-			)
+			),
+
+			/**
+			 * The release every log line names (`release`): the image tag the deploy runs (`1.4.0`, `sha-0c48ffd`). It is
+			 * written into each line, so only a plain tag passes. Required in production (superRefine); `dev` elsewhere.
+			 */
+			WEB_RELEASE: z.preprocess(
+				emptyToUndefined,
+				z
+					.string()
+					.regex(
+						/^[\w.+-]{1,64}$/,
+						'WEB_RELEASE must be a release tag (letters, digits, . + - _; at most 64 characters)'
+					)
+					.optional()
+			),
+
+			/**
+			 * adapter-node's: the header the client address comes from behind the edge. Set means the BFF sits behind the
+			 * edge, so the edge's `x-request-id` is trusted as the correlation id (correlation.ts).
+			 */
+			ADDRESS_HEADER: z.preprocess(emptyToUndefined, z.string().optional())
 		})
 		.superRefine((v, ctx) => {
 			if (!v.SCOPE_COOKIE_SECRET && !allowDevSecret) {
@@ -192,6 +215,14 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 				});
 			}
 			if (v.NODE_ENV !== 'production') return;
+			if (!v.WEB_RELEASE) {
+				ctx.addIssue({
+					code: 'custom',
+					path: ['WEB_RELEASE'],
+					message:
+						'WEB_RELEASE is required in production: the release every log line names (the deploy passes the image tag)'
+				});
+			}
 			if (!v.BODY_SIZE_LIMIT) {
 				ctx.addIssue({
 					code: 'custom',
@@ -239,7 +270,11 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 				});
 			}
 		})
-		.transform((v) => ({ ...v, SCOPE_COOKIE_SECRET: v.SCOPE_COOKIE_SECRET ?? DEV_SCOPE_SECRET }));
+		.transform(({ WEB_RELEASE: release, ...v }) => ({
+			...v,
+			SCOPE_COOKIE_SECRET: v.SCOPE_COOKIE_SECRET ?? DEV_SCOPE_SECRET,
+			release: release ?? 'dev'
+		}));
 }
 
 /** Strict default: no dev fallback secret. */
@@ -269,7 +304,9 @@ function load(): Config {
 		PUBLIC_SITE_URL,
 		PROTOCOL_HEADER,
 		HOST_HEADER,
-		UPSTREAM_TIMEOUT_MS
+		UPSTREAM_TIMEOUT_MS,
+		WEB_RELEASE,
+		ADDRESS_HEADER
 	});
 
 	if (!parsed.success) {

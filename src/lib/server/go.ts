@@ -40,6 +40,8 @@ import { bearerFor, readImpersonation, sendsOperatorScope } from './impersonatio
 import { jsonError } from './http.ts';
 import { upstreamTimeout } from './proxy.ts';
 import { clearOperatorScope, readOperatorScope } from './scope.ts';
+import { CORRELATION_HEADER, currentCorrelationId, currentRouteId } from './correlation.ts';
+import { log } from './log.ts';
 
 /**
  * The only headers a caller of `goFetch` may choose. Everything else on the outgoing request is set
@@ -49,6 +51,21 @@ import { clearOperatorScope, readOperatorScope } from './scope.ts';
  * forwarding headers, a command id, anything not yet invented) can never reach Go through a caller.
  */
 const CALLER_HEADERS: ReadonlySet<string> = new Set(['content-type', 'accept']);
+
+/**
+ * A Go answer of 500 or more is one warn line: the request's correlation id (Go logs the same), its route id, the method,
+ * Go's status and how long Go took. Never the path (it may carry a record's id) or a body.
+ */
+function logUpstreamFailure(resp: Response, method: string, sentAt: number): void {
+	if (resp.status < 500) return;
+	log('warn', 'upstream 5xx', {
+		correlation_id: currentCorrelationId(),
+		route: currentRouteId(),
+		method,
+		upstream_status: resp.status,
+		duration_ms: Date.now() - sentAt
+	});
+}
 
 /**
  * A read: when Go refused the held session's token, the render starts over as the operator (303 to the same URL). The
@@ -104,6 +121,9 @@ export async function goFetch(
 	for (const [name, value] of Object.entries(init.headers ?? {})) {
 		if (CALLER_HEADERS.has(name.toLowerCase())) headers[name.toLowerCase()] = value;
 	}
+	// The request's correlation id (correlation.ts): Go logs the same id, the join between the two logs.
+	const correlationId = currentCorrelationId();
+	if (correlationId !== undefined) headers[CORRELATION_HEADER] = correlationId;
 
 	// Where the call came from is the BFF's to say (see client-address.ts): the one address of the
 	// request being served.
@@ -140,9 +160,10 @@ export async function goFetch(
 	// the timeout bounds time-to-first-byte only.
 	const send = async (token: string | undefined, asCompany = false): Promise<Response> => {
 		const timeout = upstreamTimeout(init.signal ?? undefined, config.UPSTREAM_TIMEOUT_MS);
+		const sentAt = Date.now();
 		try {
 			// An explicit set of fields, never `...init`: nothing a caller adds to the init reaches fetch.
-			return await fetch(`${config.GO_API_URL}/api${path}`, {
+			const resp = await fetch(`${config.GO_API_URL}/api${path}`, {
 				method: init.method,
 				body: init.body,
 				redirect: 'manual',
@@ -153,6 +174,8 @@ export async function goFetch(
 					...(token ? { authorization: `Bearer ${token}` } : {})
 				}
 			});
+			logUpstreamFailure(resp, init.method ?? 'GET', sentAt);
+			return resp;
 		} finally {
 			// Headers in (or the call failed): stop the clock either way.
 			timeout.headersReceived();

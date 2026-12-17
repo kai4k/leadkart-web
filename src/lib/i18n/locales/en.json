@@ -452,6 +452,7 @@
 			"rateLimitedWait": "Too many requests. Try again in {seconds, plural, one {# second} other {# seconds}}.",
 			"rateLimitedStatus": "Slow down",
 			"signIn": "Sign in again",
+			"reference": "Reference",
 			"title": {
 				"notFound": "Page not found",
 				"forbidden": "Access denied",
