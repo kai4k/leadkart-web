@@ -7,12 +7,8 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import {
-		supportChannel,
-		supportMessage,
-		whatsappLink,
-		type SupportChannel
-	} from '#lib/config/support.ts';
+	import { supportChannel, supportMessage, type SupportChannel } from '#lib/config/support.ts';
+	import { waMeLink } from '#lib/utils/whatsapp.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
 	let {
@@ -33,7 +29,7 @@
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- an external chat (wa.me), not an app route -->
 	<a
 		bind:this={trigger}
-		href={whatsappLink(channel.whatsapp, supportMessage(reference))}
+		href={waMeLink(supportMessage(reference), channel.whatsapp)}
 		target="_blank"
 		rel="noopener noreferrer"
 		data-contact-support

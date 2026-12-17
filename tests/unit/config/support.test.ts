@@ -4,7 +4,7 @@ import {
 	checkedSupportPhone,
 	checkedSupportWhatsapp
 } from '#lib/config/support-rules.ts';
-import { supportMessage, telLink, whatsappLink } from '#lib/config/support.ts';
+import { supportMessage, telLink } from '#lib/config/support.ts';
 
 describe('the support settings (src/env.ts schemas)', () => {
 	it('env: a malformed PUBLIC_SUPPORT_WHATSAPP refuses to start', () => {
@@ -38,12 +38,6 @@ describe('the support settings (src/env.ts schemas)', () => {
 });
 
 describe('the support links', () => {
-	it('whatsappLink encodes the text', () => {
-		expect(whatsappLink('919876543210', 'Hello LeadKart support. Reference: ab12&cd?')).toBe(
-			'https://wa.me/919876543210?text=Hello%20LeadKart%20support.%20Reference%3A%20ab12%26cd%3F'
-		);
-	});
-
 	it('the message names the reference when there is one; a call is tel:', () => {
 		expect(supportMessage('0b6f4c1e')).toBe('Hello LeadKart support. Reference: 0b6f4c1e');
 		expect(supportMessage()).toBe('Hello LeadKart support.');

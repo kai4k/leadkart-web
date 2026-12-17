@@ -22,11 +22,6 @@ export function supportChannel(): SupportChannel | null {
 	return whatsapp && phone && hours ? { whatsapp, phone, hours } : null;
 }
 
-/** A chat with `digits` on WhatsApp, the message typed in. */
-export function whatsappLink(digits: string, text: string): string {
-	return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
-}
-
 /** A call to `phone` (`+` and digits). */
 export function telLink(phone: string): string {
 	return `tel:${phone}`;

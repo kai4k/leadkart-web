@@ -15,9 +15,9 @@
 		supportChannel,
 		supportMessage,
 		telLink,
-		whatsappLink,
 		type SupportChannel
 	} from '#lib/config/support.ts';
+	import { waMeLink } from '#lib/utils/whatsapp.ts';
 
 	let {
 		open,
@@ -55,7 +55,7 @@
 			</Sheet.Header>
 			<Sheet.Body class="stack">
 				<Button
-					href={whatsappLink(channel.whatsapp, supportMessage(reference))}
+					href={waMeLink(supportMessage(reference), channel.whatsapp)}
 					target="_blank"
 					rel="noopener noreferrer"
 					size="lg"
