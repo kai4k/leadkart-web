@@ -27,6 +27,19 @@ const DEV_PAGES = readdirSync(join(process.cwd(), 'src/routes/(dev)'), { withFil
 /** The two the brief names, whether or not the second one is on this branch yet. */
 const PATHS = [...new Set(['/styleguide', '/data-table-bench', ...DEV_PAGES])];
 
+/** Everything production refuses to start without (src/lib/server/config.ts). */
+const PRODUCTION_ENV = {
+	// not the published e2e secret: config refuses that one in production
+	SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
+	ORIGIN: 'https://app.example.com',
+	PUBLIC_SITE_URL: 'https://app.example.com',
+	BODY_SIZE_LIMIT: '24M',
+	WEB_RELEASE: 'dev-pages-gate',
+	PUBLIC_SUPPORT_WHATSAPP: '919876543210',
+	PUBLIC_SUPPORT_PHONE: '+919876543210',
+	PUBLIC_SUPPORT_HOURS: 'Mon to Sat, 10 am to 7 pm IST'
+};
+
 test.describe('developer pages are served by vite dev and the e2e build only', () => {
 	// Each test starts (and its afterEach stops) its own copy on a free port: no test depends on another.
 	let run: BuiltServer | undefined;
@@ -41,14 +54,9 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 
 	test('a production server answers 404 on every developer page (and still serves /signin)', async () => {
 		run = await spawnBuiltServer(() => ({
+			...PRODUCTION_ENV,
 			GO_API_URL: mockOrigin(),
-			NODE_ENV: 'production',
-			// not the published e2e secret: config refuses that one in production
-			SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
-			ORIGIN: 'https://app.example.com',
-			PUBLIC_SITE_URL: 'https://app.example.com',
-			// production refuses to start without it (src/lib/server/config.ts)
-			BODY_SIZE_LIMIT: '1M'
+			NODE_ENV: 'production'
 		}));
 		await waitUntilUp(run);
 
@@ -66,13 +74,9 @@ test.describe('developer pages are served by vite dev and the e2e build only', (
 
 	test('a server with no NODE_ENV is production: 404 as well', async () => {
 		run = await spawnBuiltServer(() => ({
+			...PRODUCTION_ENV,
 			GO_API_URL: mockOrigin(),
-			NODE_ENV: '',
-			SCOPE_COOKIE_SECRET: 'gate-spec-scope-cookie-secret-0123456789abcdef',
-			ORIGIN: 'https://app.example.com',
-			PUBLIC_SITE_URL: 'https://app.example.com',
-			// production refuses to start without it (src/lib/server/config.ts)
-			BODY_SIZE_LIMIT: '1M'
+			NODE_ENV: ''
 		}));
 		await waitUntilUp(run);
 		expect((await fetch(`http://localhost:${run.port}/styleguide`)).status).toBe(404);

@@ -40,12 +40,14 @@ WORKDIR /src
 
 # The lockfile alone first, so a source change reuses the dependency layer. No install scripts: `prepare` runs
 # `svelte-kit sync` (needs the sources) and husky (needs .git); the build syncs itself.
+# npm 12 (this image) installs no dependency from a URL unless told to; `root` allows only the ones package.json names
+# itself (SheetJS, which npm does not carry), each pinned by its integrity (check-url-dependencies).
 COPY package.json package-lock.json .npmrc ./
 RUN --mount=type=cache,target=/root/.npm \
-    npm ci --ignore-scripts --no-audit --no-fund
+    npm ci --ignore-scripts --allow-remote=root --no-audit --no-fund
 
 COPY . .
-RUN npm run build && npm prune --omit=dev --ignore-scripts
+RUN npm run build && npm prune --omit=dev --ignore-scripts --allow-remote=root
 
 # ===========================================================================
 # Stage 2: runtime
