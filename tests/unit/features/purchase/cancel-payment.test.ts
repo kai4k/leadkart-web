@@ -201,9 +201,8 @@ describe('a supplier’s credit to apply', () => {
 		expect(tray()!.textContent).not.toContain('Some bills are overdue');
 		cleanup();
 		mountIn(CreditToApply, { ...props, overdue: true });
-		await until(() =>
-			expect(tray()?.textContent).toContain('₹800.00 credit not applied. Some bills are overdue.')
-		);
+		await until(() => expect(tray()?.textContent).toContain('Some bills are overdue.'));
+		expect(tray()!.textContent!.match(/₹800\.00/g)).toHaveLength(1);
 	});
 
 	it('draws nothing at zero credit, and no Apply credit for someone who may not record', async () => {

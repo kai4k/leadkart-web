@@ -38,7 +38,7 @@
 		data-testid="credit-to-apply"
 	>
 		{#if overdue}
-			<p>{formatMoney(total)} credit not applied. Some bills are overdue.</p>
+			<p>Some bills are overdue.</p>
 		{/if}
 		<ul class="m-0 flex list-none flex-col gap-2 p-0">
 			{#each credits.data.credits as credit (credit.source_kind + credit.source_id)}
