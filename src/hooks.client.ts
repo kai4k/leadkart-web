@@ -18,7 +18,6 @@ import type { ClientInit, HandleClientError } from '@sveltejs/kit/hooks';
  */
 import { waitLocale } from 'svelte-i18n';
 import { initI18n, readDocumentLocale } from '#lib/i18n/index.ts';
-import { reportClientError } from '#lib/api/client-errors.ts';
 import {
 	clientErrorReport,
 	createErrorReporter,
@@ -26,8 +25,16 @@ import {
 	type ClientErrorKind
 } from '#lib/utils/error-reporter.ts';
 
-// One reporter per page load: a loop that throws every frame sends at most 10 reports.
-const reporter = createErrorReporter({ send: reportClientError });
+// One reporter per page load: a loop that throws every frame sends at most 10 reports. The transport (the API
+// client) is imported on the first report, never statically: a statically imported module that builds a zod schema
+// would be bundled into a chunk that runs before zod-jitless above (a CSP eval violation), and the hooks stay small.
+const reporter = createErrorReporter({
+	send: (report) =>
+		import('#lib/api/client-errors.ts').then(
+			(m) => m.reportClientError(report),
+			() => {}
+		)
+});
 
 function reportOutsideKit(error: unknown, kind: ClientErrorKind): void {
 	reporter.report(clientErrorReport(error, kind, reportRoute(window.location.pathname)));

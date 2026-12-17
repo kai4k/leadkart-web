@@ -2,7 +2,7 @@ import type { HandleClientError } from '@sveltejs/kit/hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('#lib/i18n/index.ts', () => ({ initI18n: () => {} }));
-const reportClientError = vi.hoisted(() => vi.fn(() => Promise.resolve()));
+const reportClientError = vi.hoisted(() => vi.fn((_report: unknown) => Promise.resolve()));
 vi.mock('#lib/api/client-errors.ts', () => ({ reportClientError }));
 
 const { handleError } = await import('../../../src/hooks.client');
@@ -77,18 +77,22 @@ describe('handleError (Kit 3 kind-based)', () => {
 		expect(console.error).toHaveBeenCalledOnce();
 	});
 
-	it('reports an unexpected error once, under the reference the error page shows', () => {
+	it('reports an unexpected error once, under the reference the error page shows', async () => {
 		const out = handleError({ kind: 'unknown', error: new Error('render blew up'), event });
 		const reference = (out as { reference?: string }).reference;
 		expect(reference).toMatch(UUID);
-		expect(reportClientError).toHaveBeenCalledOnce();
-		expect(reportClientError).toHaveBeenCalledWith(
-			expect.objectContaining({
-				kind: 'handle',
-				message: 'render blew up',
-				route: '/(app)/leads/[[id]]',
-				reference
-			})
-		);
+		// the transport is imported on the first report (never statically: hooks.client.ts says why)
+		// (an earlier test's report may still arrive: count this one's)
+		const mine = () =>
+			reportClientError.mock.calls.filter(
+				(c: unknown[]) => (c[0] as { message?: string }).message === 'render blew up'
+			);
+		await vi.waitFor(() => expect(mine()).toHaveLength(1));
+		expect(mine()[0][0]).toMatchObject({
+			kind: 'handle',
+			message: 'render blew up',
+			route: '/(app)/leads/[[id]]',
+			reference
+		});
 	});
 });
