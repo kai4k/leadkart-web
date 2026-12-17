@@ -98,10 +98,10 @@ describe('row 54: the company name comes from the server', () => {
 
 describe('the pin', () => {
 	// the commit is the pin: a branch moves and names nothing a commit does not, so none is recorded
-	it('SOURCE.json records leadkart-go a7bdeb7c (main: apply credit 5ad to 5af, the list framework), its commit only', () => {
+	it('SOURCE.json records leadkart-go 9b24c7ea (main: apply credit 5ah, the credit proposals of an import), its commit only', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(Object.keys(pin).sort()).toEqual(['commit', 'repo', 'spec']);
-		expect(pin.commit.startsWith('a7bdeb7c')).toBe(true);
+		expect(pin.commit.startsWith('9b24c7ea')).toBe(true);
 	});
 
 	it('the oldest-first cases Go tests its rule on are pinned with the spec, as Go has them', () => {
