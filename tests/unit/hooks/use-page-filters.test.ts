@@ -25,6 +25,19 @@ function signInAs(personId: string | null) {
 describe('createPageFilters', () => {
 	beforeEach(() => signInAs('p1'));
 
+	it('two history entries of one mounted list keep their own filters (A-M7)', () => {
+		const f = createPageFilters(SCHEMA, 'crm.leads');
+		f.set('owner', [ASHA]);
+		const entryA = f.snapshot.capture();
+		f.set('owner', ['m-b']);
+		const entryB = f.snapshot.capture();
+		// Back to the A entry: its owner, not the later one
+		f.snapshot.restore(entryA);
+		expect(f.values.owner).toEqual([ASHA]);
+		f.snapshot.restore(entryB);
+		expect(f.values.owner).toEqual(['m-b']);
+	});
+
 	it('holds values in the page, with chips named by what the field resolved', () => {
 		const f = createPageFilters(SCHEMA, 'crm.leads');
 		expect(f.hasActive).toBe(false);

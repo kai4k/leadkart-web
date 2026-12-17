@@ -37,12 +37,13 @@ export interface PersonMemory<V> {
 
 /** One snapshot slot of a list: `list` is what it belongs to (the route, or the list's registry key). */
 export function createPersonMemory<V>(list: string): PersonMemory<V> {
-	const key = crypto.randomUUID();
 	return {
+		// a key per capture: each history entry of a mounted list keeps its own value (Back to an earlier entry restores
+		// that entry's, not the latest); the cap below bounds the memory
 		capture(value) {
+			const key = crypto.randomUUID();
 			const personId = currentPersonId();
 			dropOthers(personId);
-			entries.delete(key);
 			if (personId && value !== undefined) {
 				entries.set(key, { personId, list, value });
 				if (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value as string);
