@@ -16,7 +16,7 @@ vi.mock('@tanstack/svelte-query', async (original) => ({
 	}
 }));
 
-import { InfiniteQueryObserver, QueryClient } from '@tanstack/svelte-query';
+import { InfiniteQueryObserver, QueryClient, type InfiniteData } from '@tanstack/svelte-query';
 import { ValidationError } from '#lib/api/errors.ts';
 import { createInfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 
@@ -34,9 +34,12 @@ describe('createInfiniteList on the real query core', () => {
 		);
 
 		const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-		const observer = new InfiniteQueryObserver(
+		type Pages = InfiniteData<{ items: number[] }, string | undefined>;
+		const observer = new InfiniteQueryObserver<{ items: number[] }, Error, Pages>(
 			client,
-			captured.opts as ConstructorParameters<typeof InfiniteQueryObserver>[1]
+			captured.opts as ConstructorParameters<
+				typeof InfiniteQueryObserver<{ items: number[] }, Error, Pages>
+			>[1]
 		);
 		const unsubscribe = observer.subscribe(() => {});
 		await vi.waitFor(() => expect(observer.getCurrentResult().data?.pages).toHaveLength(1));
