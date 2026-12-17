@@ -5,6 +5,7 @@
 	 * made by approving a quotation, so the app's one create action is "New quotation". The lists are Go's keyset
 	 * reads (status and placed-day filters in the URL; a link from a lead narrows them to one customer).
 	 */
+	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -83,7 +84,9 @@
 	);
 
 	let filtersOpen = $state(false);
-	let quoting = $state(false);
+	// "New quotation" from the New menu lands here with ?new=1
+	const fromMenu = createNewParam();
+	let quoting = $state(fromMenu.asked && session.canAny(...ACTION.quotationManage));
 
 	const pathOf = (k: Kind, recordId?: string) =>
 		resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: k, id: recordId });

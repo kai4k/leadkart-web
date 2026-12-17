@@ -8,6 +8,7 @@
 	 * or the hand-off from "record a payment" / "Pay by cheque" opens the same sheet for a customer and an invoice
 	 * (carried in the page's state, never the address).
 	 */
+	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
@@ -60,7 +61,9 @@
 	const customers = $derived(view === 'customers');
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
-	let recording = $state(false);
+	// "Record cheque" from the New menu lands here with ?new=1
+	const fromMenu = createNewParam();
+	let recording = $state(fromMenu.asked && session.canAny(P.ordersPaymentsRecord));
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
 	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.state) : null);

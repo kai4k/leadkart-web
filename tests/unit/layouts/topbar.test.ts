@@ -134,15 +134,22 @@ describe('New', () => {
 	});
 
 	it('is hidden when the viewer may create nothing', async () => {
-		await render({ caps: SALES_EXECUTIVE });
+		await render({ caps: caps([]) });
 		expect(newButton()).toBeUndefined();
 	});
 
 	it('lists only the creates the viewer may use', async () => {
-		// a company member holds no platform authority, so "New role" (platform.roles.manage) is not offered
-		// (an owner is offered "New purchase order": the one create a company role holds; apps.test covers it)
+		// a sales rep is offered New lead and never New role (platform.roles.manage); new-menu.test covers each entry
 		await render({ caps: SALES_EXECUTIVE });
-		expect(newButton()).toBeUndefined();
+		const rep = newButton();
+		rep.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await until(() => {
+			const items = [...document.querySelectorAll('[role="menuitem"]')].map((i) =>
+				i.textContent?.trim()
+			);
+			expect(items).toContain('New lead');
+			expect(items).not.toContain('New role');
+		});
 		unmountAndReset();
 		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
 		const trigger = newButton();
@@ -153,6 +160,18 @@ describe('New', () => {
 				[...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim())
 			).toEqual(['New role'])
 		);
+	});
+
+	it('groups the creates by app, in the dock order', async () => {
+		await render({ caps: OWNER });
+		newButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await until(() => {
+			const headings = [
+				...document.querySelectorAll('[data-slot="dropdown-menu-group-heading"]')
+			].map((h) => h.textContent?.trim());
+			expect(headings.indexOf('Leads')).toBeGreaterThanOrEqual(0);
+			expect(headings.indexOf('Leads')).toBeLessThan(headings.indexOf('Purchase'));
+		});
 	});
 
 	it("n opens the app's first create", async () => {

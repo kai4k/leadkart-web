@@ -6,6 +6,7 @@
 	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
 	 * state (the owner with a named chip).
 	 */
+	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import type { Component, Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
@@ -158,7 +159,9 @@
 	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
 
 	let filtersOpen = $state(false);
-	let adding = $state(false);
+	// "New lead" from the New menu lands here with ?new=1
+	const fromMenu = createNewParam();
+	let adding = $state(fromMenu.asked && session.canAny(...ACTION.leadManage));
 
 	// the path of this view, and of a lead in it; the filters travel with both, the open lead's tab does not
 	const listPath = $derived(resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view }));
