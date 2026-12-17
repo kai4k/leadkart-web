@@ -29,7 +29,8 @@
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
-	import { useQueryClient } from '@tanstack/svelte-query';
+	import { QueryClientProvider } from '@tanstack/svelte-query';
+	import { renderQueryClient } from '#lib/api/query-client.ts';
 	import { createListState, type UrlFiltersSchema } from '#lib/hooks/index.ts';
 	import { SavedViewsMenu } from '#lib/features/saved-views/menu.ts';
 	import { savedViewKeys } from '#lib/features/saved-views/queries.ts';
@@ -191,7 +192,8 @@
 	const toolbarPageFilters = toolbarList.page;
 	const toolbarSort = toolbarList.sort;
 	// the demo's saved views, seeded and never re-read (the catalogue calls no Go route the mock does not serve)
-	const catalogueQueries = useQueryClient();
+	// the catalogue has no app shell: the menu's queries get the render's client here
+	const catalogueQueries = renderQueryClient();
 	catalogueQueries.setQueryDefaults(savedViewKeys.list(TOOLBAR_LIST_KEY), { staleTime: Infinity });
 	catalogueQueries.setQueryData(
 		savedViewKeys.list(TOOLBAR_LIST_KEY),
@@ -710,7 +712,9 @@
 		chips={ownerChip ? [ownerChip] : []}
 	>
 		{#snippet views()}
-			<SavedViewsMenu list={toolbarList} />
+			<QueryClientProvider client={catalogueQueries}>
+				<SavedViewsMenu list={toolbarList} />
+			</QueryClientProvider>
 		{/snippet}
 	</ListToolbar>
 
@@ -735,7 +739,11 @@
 		'SavedViewsMenu',
 		"A list's views in the toolbar's views slot: the app's presets, the viewer's own, then the team's. A view keeps the URL filters, the member filters, sort and layout; never a typed name or phone. Archive, never delete."
 	)}
-	<div data-testid="styleguide-saved-views"><SavedViewsMenu list={toolbarList} /></div>
+	<div data-testid="styleguide-saved-views">
+		<QueryClientProvider client={catalogueQueries}>
+			<SavedViewsMenu list={toolbarList} />
+		</QueryClientProvider>
+	</div>
 	{@render row(
 		'SortMenu',
 		'The order of a list: the options Go offers, the current one checked; the trigger says the order in use. In the URL as sort=key:dir, never the default.'
