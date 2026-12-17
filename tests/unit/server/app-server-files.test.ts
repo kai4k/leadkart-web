@@ -417,6 +417,10 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// nothing, tested); the revoke, the cookie clearing and the answers are unchanged; no new local import; nothing
 	// logged. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
 	'auth/logout/+server.ts': 'e2013b0fef51262bec9e6f60',
+	// Command-id comment review (2026-12-18, apply-credit web, ruling 5): the whole file re-read (every Go call, cookie and
+	// import). The only change is the comment above forwardedCommandId, which said only bulk import routes forward
+	// x-command-id; it now also names the four money writes the helper allows. No code, import, Go call, cookie or header
+	// changed. Hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
 	// Own-company review (2026-11-26, w5a): x-tenant-scope-reason is now set only when the verified
 	// cookie carries one (null = the caller's own company, which Go asks no reason for); headers still
 	// built from scratch, so a browser value never reaches Go. No new import, call or cookie. Re-read in full.
@@ -499,7 +503,7 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// idleBoundedBody (pinned callee above; timers and the response's own stream, no I/O). No new Go call, cookie, header
 	// or forwarded browser value; the redirect, 401, session and impersonation branches above are untouched. Re-read in
 	// full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
-	'api/[...path]/+server.ts': 'f02880aa2ef719af4feb53c5',
+	'api/[...path]/+server.ts': 'ba8403201f80ab11f73b4e08',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,
