@@ -303,6 +303,23 @@ describe('the shortcut registry', () => {
 		]);
 	});
 
+	it.each(['sheet', 'dialog'] as const)(
+		'a %s registers its form keys only while open',
+		async (surface) => {
+			const { default: Host } = await import('../stubs/FormSurfaceHost.svelte');
+			const registry = host(Host, {
+				surface,
+				open: false,
+				onSubmit: vi.fn(),
+				onOpenChange: vi.fn()
+			});
+			expect(ids(registry)).toEqual([]);
+			hostProps.props = { surface, open: true, onSubmit: vi.fn(), onOpenChange: vi.fn() };
+			flushSync();
+			expect(ids(registry)).toEqual(['form-save', 'form-close']);
+		}
+	);
+
 	it('the line editor says what Enter does after the last field', () => {
 		const line = SHORTCUTS.find((s) => s.id === 'line-next')!;
 		expect(get(_)(line.label)).toBe('Next field of a line; after the last field, go to Add a line');

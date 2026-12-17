@@ -38,8 +38,8 @@
 		done
 	}: FormSurfaceProps<S, R> = $props();
 
-	// Mod Enter saves (FormSurfaceForm), Escape closes: the keys of a page with a form
-	useShortcuts(() => ['form-save', 'form-close']);
+	// Mod Enter saves (FormSurfaceForm), Escape closes: the keys of a page with a form open
+	useShortcuts(() => (open ? ['form-save', 'form-close'] : []));
 	const surface = createFormSurface<S, R>(() => ({
 		open,
 		onOpenChange,
