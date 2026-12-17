@@ -56,7 +56,9 @@ export default defineConfig({
 						'tests/unit/server/**',
 						'tests/unit/contract/**',
 						'tests/unit/scripts/**',
-						'tests/unit/service-worker/precache.test.ts'
+						// the `built` project's (they read build/)
+						'tests/unit/service-worker/precache.test.ts',
+						'tests/unit/built/**'
 					]
 				}
 			},
