@@ -243,7 +243,6 @@
 		"showFilters": "Show filters",
 		"hideFilters": "Hide filters",
 		"resetFilters": "Reset filters",
-		"clearAll": "Clear all filters",
 		"filterCount": "{count} selected",
 		"filterLimit": "Up to {max} values of one filter"
 	},
@@ -255,7 +254,6 @@
 		"layout": "Layout",
 		"layoutList": "List",
 		"layoutRegister": "Register",
-		"columns": "Columns",
 		"shownRows": "Shown rows: {count}",
 		"shownTotal": "Total of shown rows",
 		"selected": "Selected: {count}",

@@ -86,6 +86,15 @@ test('an owner filter survives opening a record and Back, never in the URL or se
 	await expect(page).toHaveURL(/\/leads\/all(\?|$)/);
 	await expect(chip).toBeVisible();
 	expect(page.url()).not.toContain(ASHA);
+
+	// another app unmounts the list: only the snapshot brings the owner back (A-M6)
+	await page.locator('[data-shell="dock"]').getByRole('link', { name: /^Home/ }).click();
+	await expect(page).not.toHaveURL(/\/leads/);
+	await expect(chip).toHaveCount(0);
+	await page.goBack();
+	await expect(page).toHaveURL(/\/leads\/all(\?|$)/);
+	await expect(chip).toBeVisible();
+	expect(page.url()).not.toContain(ASHA);
 	expect(await stored(page)).not.toContain(ASHA);
 	expect(await stored(page)).not.toContain('Asha');
 });

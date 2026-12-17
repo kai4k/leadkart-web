@@ -82,8 +82,14 @@
 		status
 	}: Props = $props();
 
-	const hasFilters = $derived(
-		(fields.length > 0 && urlFilters !== undefined) || Boolean(extraFilters)
+	// the bar's fields it can serve: a member field writes the page filters, every other one the URL
+	const barFields = $derived(
+		fields.filter((f) => (f.type === 'member' ? pageFilters : urlFilters) !== undefined)
+	);
+	const hasFilters = $derived(barFields.length > 0 || Boolean(extraFilters));
+	// the row draws only when something is in it (a list with status chips only has none)
+	const hasRow = $derived(
+		Boolean(search || views || hasFilters || sort || layout || actions || exportAction)
 	);
 	// / goes to the list's search (config/shortcuts.ts, 'lists'), never while typing or under an overlay
 	let searchBox = $state<HTMLElement | null>(null);
@@ -105,60 +111,62 @@
 
 <svelte:window onkeydown={onWindowKeydown} />
 
-<div class="flex flex-wrap items-center gap-2" data-slot="list-toolbar">
-	{#if search}
-		<div class="min-w-40 flex-1" bind:this={searchBox}>
-			<SearchInput
-				value={search.value}
-				onSearch={search.onSearch}
-				label={search.label}
-				placeholder={search.placeholder}
-				maxlength={search.maxlength}
-			/>
-		</div>
-	{:else}
-		<span class="flex-1"></span>
-	{/if}
-	{#if views}{@render views()}{/if}
-	{#if hasFilters}
-		<Button
-			variant="secondary"
-			size="sm"
-			aria-expanded={filtersOpen}
-			onclick={() => (filtersOpen = !filtersOpen)}
-		>
-			<Icon icon={Filter} size="xs" />
-			{$_('list.filters')}
-		</Button>
-	{/if}
-	{#if sort}<SortMenu {sort} />{/if}
-	{#if layout}
-		<!-- one layout is always on: a press on the on one (bits-ui's '') changes nothing -->
-		<ToggleGroup.Root
-			type="single"
-			variant="segmented"
-			size="sm"
-			aria-label={$_('list.layout')}
-			bind:value={
-				() => layout.value,
-				(next) => {
-					const to = layouts.find((l) => l.value === next);
-					if (to && to.value !== layout.value) layout.set(to.value);
+{#if hasRow}
+	<div class="flex flex-wrap items-center gap-2" data-slot="list-toolbar">
+		{#if search}
+			<div class="min-w-40 flex-1" bind:this={searchBox}>
+				<SearchInput
+					value={search.value}
+					onSearch={search.onSearch}
+					label={search.label}
+					placeholder={search.placeholder}
+					maxlength={search.maxlength}
+				/>
+			</div>
+		{:else}
+			<span class="flex-1"></span>
+		{/if}
+		{#if views}{@render views()}{/if}
+		{#if hasFilters}
+			<Button
+				variant="secondary"
+				size="sm"
+				aria-expanded={filtersOpen}
+				onclick={() => (filtersOpen = !filtersOpen)}
+			>
+				<Icon icon={Filter} size="xs" />
+				{$_('list.filters')}
+			</Button>
+		{/if}
+		{#if sort}<SortMenu {sort} />{/if}
+		{#if layout}
+			<!-- one layout is always on: a press on the on one (bits-ui's '') changes nothing -->
+			<ToggleGroup.Root
+				type="single"
+				variant="segmented"
+				size="sm"
+				aria-label={$_('list.layout')}
+				bind:value={
+					() => layout.value,
+					(next) => {
+						const to = layouts.find((l) => l.value === next);
+						if (to && to.value !== layout.value) layout.set(to.value);
+					}
 				}
-			}
-		>
-			{#each layouts as l (l.value)}
-				<ToggleGroup.Item value={l.value}>{$_(l.key)}</ToggleGroup.Item>
-			{/each}
-		</ToggleGroup.Root>
-	{/if}
-	{#if actions}{@render actions()}{/if}
-	{#if exportAction}{@render exportAction()}{/if}
-</div>
+			>
+				{#each layouts as l (l.value)}
+					<ToggleGroup.Item value={l.value}>{$_(l.key)}</ToggleGroup.Item>
+				{/each}
+			</ToggleGroup.Root>
+		{/if}
+		{#if actions}{@render actions()}{/if}
+		{#if exportAction}{@render exportAction()}{/if}
+	</div>
+{/if}
 {#if status}{@render status()}{/if}
 {#if filtersOpen && hasFilters}
-	{#if urlFilters && fields.length > 0}
-		<FilterBar {fields} {urlFilters} {pageFilters} bind:open={filtersOpen} />
+	{#if barFields.length > 0}
+		<FilterBar fields={barFields} {urlFilters} {pageFilters} bind:open={filtersOpen} />
 	{/if}
 	{#if extraFilters}{@render extraFilters()}{/if}
 {/if}

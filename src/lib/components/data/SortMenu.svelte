@@ -18,7 +18,7 @@
 		<Icon icon={ArrowUpDown} size="xs" />
 		{$_('list.sortBy', { values: { label: sort.label } })}
 	</Dropdown.Trigger>
-	<Dropdown.Menu align="end" aria-label={$_('list.sort')}>
+	<Dropdown.Menu align="end">
 		<Dropdown.RadioGroup
 			aria-label={$_('list.sort')}
 			value={sort.value}

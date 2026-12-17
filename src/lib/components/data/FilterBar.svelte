@@ -151,7 +151,8 @@
 
 	type Props = {
 		fields: FilterBarField[];
-		urlFilters: UrlFilters<TFilters>;
+		/** the URL filters every field but a `member` one writes (a bar of member fields only has none) */
+		urlFilters?: UrlFilters<TFilters>;
 		/** the page-state filters the `member` fields write */
 		pageFilters?: PageFilters<PageFiltersBase>;
 		/** Externally controlled open/close state. */
@@ -171,19 +172,19 @@
 	type Value = TFilters[Key];
 
 	function valueOf(key: string): string {
-		const v = urlFilters.filters[key as keyof TFilters];
+		const v = urlFilters?.filters[key as keyof TFilters];
 		return typeof v === 'string' ? v : '';
 	}
 
 	/** The chosen values that are options of the field: an unknown value in the URL is not a choice. */
 	function multiValueOf(field: FilterBarField): string[] {
-		const v = urlFilters.filters[field.key as keyof TFilters];
+		const v = urlFilters?.filters[field.key as keyof TFilters];
 		const known = new Set((field.options ?? []).map((o) => o.value));
 		return Array.isArray(v) ? v.filter((value) => known.has(value)) : [];
 	}
 
 	function setScalar(key: string, value: string) {
-		urlFilters.setFilter(key as Key, value as Value);
+		urlFilters?.setFilter(key as Key, value as Value);
 	}
 
 	function toggleMulti(field: FilterBarField, value: string) {
@@ -191,11 +192,11 @@
 		const chosen = current.includes(value);
 		if (!chosen && current.length >= LIST_FILTER_MAX_VALUES) return;
 		const next = chosen ? current.filter((v) => v !== value) : [...current, value];
-		urlFilters.setFilter(field.key as Key, next as unknown as Value);
+		urlFilters?.setFilter(field.key as Key, next as unknown as Value);
 	}
 
 	function setRange(key: string, range: { start: string; end: string }) {
-		urlFilters.setMany({
+		urlFilters?.setMany({
 			[`${key}_from`]: range.start,
 			[`${key}_to`]: range.end
 		} as Partial<TFilters>);
@@ -216,7 +217,7 @@
 		return isPaise(v) ? paiseToRupees(Number(v)) : null;
 	}
 	function setRupees(key: string, rupees: number | null) {
-		urlFilters.setFilter(
+		urlFilters?.setFilter(
 			key as Key,
 			(rupees === null ? undefined : String(rupeesToPaise(rupees))) as Value
 		);
@@ -228,7 +229,7 @@
 	}
 
 	function entriesOf(key: string): string[] {
-		const v = urlFilters.filters[key as keyof TFilters];
+		const v = urlFilters?.filters[key as keyof TFilters];
 		return Array.isArray(v) ? v : [];
 	}
 
@@ -370,7 +371,7 @@
 						placeholder={field.placeholder}
 						maxTags={LIST_FILTER_MAX_VALUES}
 						bind:value={
-							() => entriesOf(field.key), (v) => urlFilters.setFilter(field.key as Key, v as Value)
+							() => entriesOf(field.key), (v) => urlFilters?.setFilter(field.key as Key, v as Value)
 						}
 					/>
 				{:else if field.type === 'member' && field.member && pageFilters}
@@ -404,7 +405,7 @@
 				variant="ghost"
 				size="sm"
 				onclick={() => {
-					urlFilters.clearAll();
+					urlFilters?.clearAll();
 					pageFilters?.clearAll();
 				}}
 			>

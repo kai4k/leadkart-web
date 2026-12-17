@@ -18,7 +18,8 @@ test('the sort menu opens with the keyboard, Escape closes it, and the URL holds
 
 	await trigger.focus();
 	await page.keyboard.press('Enter');
-	const menu = page.getByRole('menu', { name: 'Sort' });
+	// "Sort" names the radio group, once (A-M11)
+	const menu = page.getByRole('menu').filter({ has: page.getByRole('group', { name: 'Sort' }) });
 	await expect(menu).toBeVisible();
 	await expect(menu.getByRole('menuitemradio', { name: 'Newest first' })).toHaveAttribute(
 		'aria-checked',

@@ -119,7 +119,7 @@
 
 		{#if chips.length >= 2}
 			<Button variant="ghost" size="sm" onclick={clearAll}>
-				{$_('dataList.clearAll')}
+				{$_('list.clearAll')}
 			</Button>
 		{/if}
 	</div>

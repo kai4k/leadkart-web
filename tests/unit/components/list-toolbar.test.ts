@@ -6,6 +6,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
 import ListToolbar from '#lib/components/data/ListToolbar.svelte';
+import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -116,6 +117,46 @@ describe('ListToolbar', () => {
 			urlFilters: urlFilters([{ key: 'status', label: 'Status', value: 'inactive' }]) as never
 		});
 		expect(target.textContent).not.toContain('Status:');
+	});
+
+	it('"Clear all" is the plan\'s copy (A-M10)', () => {
+		render({
+			urlFilters: urlFilters([{ key: 'stage', label: 'Stage', value: 'new' }]) as never,
+			chips: [{ key: 'owner', label: 'Owner', value: 'Asha Rao', onRemove: vi.fn() }]
+		});
+		expect(button(/^Clear all$/)).toBeDefined();
+	});
+
+	it('a toolbar with nothing in its row draws no empty row (A-M14)', () => {
+		render({
+			search: undefined,
+			fields: [],
+			urlFilters: undefined,
+			status: createRawSnippet(() => ({ render: () => '<p data-testid="status">chips</p>' }))
+		});
+		expect(target.querySelector('[data-slot="list-toolbar"]')).toBeNull();
+		expect(target.querySelector('[data-testid="status"]')).not.toBeNull();
+	});
+
+	it('a list whose only filters are page state (an owner) has its Filters toggle and bar (A-M15)', () => {
+		const pageFilters = { values: {}, chips: [], set: vi.fn(), name: vi.fn(), clearAll: vi.fn() };
+		render({
+			fields: [
+				{
+					key: 'owner',
+					label: 'Owner',
+					type: 'member',
+					member: { component: MemberFieldStub, multiple: false }
+				}
+			],
+			urlFilters: undefined,
+			pageFilters
+		});
+		button(/^Filters$/)!.click();
+		flushSync();
+		expect(target.querySelector('[data-testid="member-field"]')).not.toBeNull();
+		target.querySelector<HTMLButtonElement>('[data-testid="member-field"] button')!.click();
+		expect(pageFilters.set).toHaveBeenCalledWith('owner', 'm-asha');
 	});
 
 	it("carries the page's own actions beside the toggle", () => {

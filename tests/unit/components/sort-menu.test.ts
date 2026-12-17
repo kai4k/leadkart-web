@@ -45,8 +45,9 @@ describe('SortMenu', () => {
 		expect(trigger.textContent?.replace(/\s+/g, ' ').trim()).toBe('Sort: Newest first');
 		trigger.click();
 		const menu = await shown('[role="menu"]');
-		const group = menu.querySelector('[role="group"]') ?? menu;
-		expect(group.getAttribute('aria-label') ?? menu.getAttribute('aria-label')).toBe('Sort');
+		// "Sort" is said once: by the radio group, not again by the menu (A-M11)
+		expect(menu.querySelector('[role="group"]')!.getAttribute('aria-label')).toBe('Sort');
+		expect(menu.getAttribute('aria-label')).toBeNull();
 		const items = [...menu.querySelectorAll<HTMLElement>('[role="menuitemradio"]')];
 		expect(items.map((i) => i.textContent?.trim())).toEqual(['Newest first', 'Name A to Z']);
 		expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual(['true', 'false']);
