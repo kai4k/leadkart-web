@@ -116,3 +116,68 @@ describe('createInfiniteList', () => {
 		dispose();
 	});
 });
+
+describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () => {
+	type WithClient = (ctx: {
+		pageParam: string | undefined;
+		signal: AbortSignal;
+		client: { resetQueries: (f: { queryKey: unknown; exact: boolean }) => Promise<void> };
+	}) => Promise<unknown>;
+
+	const refused = async () => {
+		const { ValidationError } = await import('#lib/api/errors.ts');
+		const err = new ValidationError({}, 400, 'cursor of another sort');
+		err.code = 'invalid_cursor';
+		return err;
+	};
+
+	it('createInfiniteList restarts once on invalid_cursor', async () => {
+		const err = await refused();
+		const queryFn = vi.fn().mockRejectedValue(err);
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'deep'], queryFn }) })
+		);
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		// a next page refused after a deploy: the list goes back to its first page, silently
+		const page = await run({ pageParam: 'old', signal, client });
+		expect(page).toEqual({ items: [], has_more: false });
+		await Promise.resolve();
+		expect(client.resetQueries).toHaveBeenCalledTimes(1);
+		expect(client.resetQueries).toHaveBeenCalledWith({ queryKey: ['t', 'deep'], exact: true });
+		dispose();
+	});
+
+	it('createInfiniteList shows the error on a second invalid_cursor', async () => {
+		const err = await refused();
+		const queryFn = vi.fn().mockRejectedValue(err);
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'twice'], queryFn }) })
+		);
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		await run({ pageParam: 'old', signal, client });
+		await expect(run({ pageParam: 'old-again', signal, client })).rejects.toBe(err);
+		await Promise.resolve();
+		expect(client.resetQueries).toHaveBeenCalledTimes(1);
+		dispose();
+	});
+
+	it('a refused first page, or another refusal, is the error state as before', async () => {
+		const err = await refused();
+		const other = new Error('boom');
+		const queryFn = vi.fn().mockRejectedValueOnce(err).mockRejectedValueOnce(other);
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'first'], queryFn }) })
+		);
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		await expect(run({ pageParam: undefined, signal, client })).rejects.toBe(err);
+		await expect(run({ pageParam: 'c', signal, client })).rejects.toBe(other);
+		expect(client.resetQueries).not.toHaveBeenCalled();
+		dispose();
+	});
+});

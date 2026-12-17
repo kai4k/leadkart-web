@@ -12,6 +12,11 @@
  *   page shape = `{ items, has_more, next_cursor? }`
  *   queryFn receives `{ cursor }` derived from `getNextPageParam`.
  *
+ * A cursor Go refuses (`400 invalid_cursor`: issued before a deploy, or for another sort; cursor v2, spec §4.3)
+ * restarts the list from its first page, silently, once per key: the refused next page ends as an empty last page (no
+ * error state) and the query is reset, so its first page is read again. A second refusal on the same key is the
+ * error state.
+ *
  * Svelte canon: a factory closing over `$state` (the sentinel ref).
  * The IntersectionObserver lifecycle is pinned to a `$effect` declared
  * INSIDE the factory body, which means the factory MUST be called from
@@ -21,6 +26,7 @@
  * disconnects the observer on component teardown.
  */
 import { createInfiniteQuery, type CreateInfiniteQueryResult } from '@tanstack/svelte-query';
+import { ApiError } from '#lib/api/errors.ts';
 import type { SeedListRead } from '#lib/api/first-screen.ts';
 import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
@@ -89,6 +95,12 @@ function prefetchMargin(): string {
 	return Number.isFinite(rem) ? `${rem * parseFloat(style.fontSize)}px` : '0%';
 }
 
+const INVALID_CURSOR = 'invalid_cursor';
+
+function refusedCursor(err: unknown): boolean {
+	return err instanceof ApiError && err.code === INVALID_CURSOR;
+}
+
 export function createInfiniteList<T, M = unknown>(
 	options: InfiniteListOptions<T, M>
 ): InfiniteList<T, M> {
@@ -96,12 +108,28 @@ export function createInfiniteList<T, M = unknown>(
 	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
+	// the keys whose list already restarted once on a refused cursor (a second refusal is an error); read only
+	// inside the read, never rendered, so a plain set
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const restarted = new Set<string>();
+
 	const query = createInfiniteQuery(() => {
 		const read = options.read();
 		return {
 			queryKey: read.queryKey,
-			queryFn: ({ pageParam, signal, client }) =>
-				read.queryFn({ cursor: pageParam as string | undefined, signal, client }),
+			queryFn: async ({ pageParam, signal, client }) => {
+				const cursor = pageParam as string | undefined;
+				try {
+					return await read.queryFn({ cursor, signal, client });
+				} catch (err) {
+					const key = JSON.stringify(read.queryKey);
+					if (cursor === undefined || !refusedCursor(err) || restarted.has(key)) throw err;
+					restarted.add(key);
+					queueMicrotask(() => void client.resetQueries({ queryKey: read.queryKey, exact: true }));
+					const last: Page<T, M> = { items: [], has_more: false };
+					return last;
+				}
+			},
 			initialPageParam: undefined as string | undefined,
 			// The shared cursor rule: a cursor already requested (an echo, A -> B -> A) ends the list
 			// instead of re-fetching the same page for as long as the sentinel stays in view.
