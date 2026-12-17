@@ -7,8 +7,9 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { MediaQuery } from 'svelte/reactivity';
-	import * as Sheet from '#lib/components/ui/sheet/index.ts';
-	import { Button } from '#lib/components/ui/button/index.ts';
+	// Through the ui barrel, as every other reader of these primitives: a lazy entry that imports ui/<x>/index.ts
+	// directly makes the bundler split the shared dialog chunk in two, about 4 kB on every key route.
+	import { Button, Sheet } from '#lib/components/ui/index.ts';
 	import { Icon, MessageCircle, Phone } from '#lib/icons/index.ts';
 	import {
 		supportChannel,
