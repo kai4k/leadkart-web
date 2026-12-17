@@ -18,6 +18,15 @@ task names the Go task it waits on.
 land first, it places `ExportAction` in `ListToolbar`'s `actions` and w3 plan 2 Task 4 moves every one of them into
 `export` in its own commit (the owner's reuse rule); the same holds for any list w3 rebuilds after this plan.
 
+**Merge order with w4-reports-performance web-1 (consolidation item 3, written in both plans):** this plan's Tasks 5, 8
+and 9 merge first; w4 web-1 then grows this plan's pieces in place: `REPORTS` / `ReportEntry` gain w4's fields and
+`group` is renamed `family` (type `ReportFamily`) in one commit that migrates every entry; `PeriodPresetKey` gains
+`this-week`; `compareReportRows` replaces `sortValueOf` as each report column's `DataTable` sorting function; `nav.ts`'s
+literal report entries become `reportRoute(key, label, access)` calls. **A task of this plan (10, 11, 12) that merges
+after w4 web-1 Task 2 writes its entries with `family`, registers its routes through `reportRoute()` and sorts through
+`compareReportRows`; one that merges before is migrated by w4 web-1.** Neither plan forks the other's catalogue,
+gateway, route, presets or print rule.
+
 **Architecture:** Go names and builds every file; the web never builds a CSV or XLSX. A download goes through the BFF
 proxy as any read (`api.getFile`, which replaces `api.getBlob` and also returns Go's file name), so the context headers,
 refresh and CSRF stay the BFF's. Go sends the headers right after its count probe and streams the body; the proxy
@@ -136,8 +145,9 @@ Copied from `CLAUDE.md`; every task obeys them, the reviewer checks them.
   the role editor maps groups to headings), each export in its module's group; descriptions plain ("Export the leads
   list", "See the GST returns", "Download the GST returns").
 - `SEEDED` (`tests/support/go-personas.ts`): the grants of Go Task 5, copied (spec call 12: the Accounts Executive
-  holds `reports.{sales.view,gst.*,purchase.*}` and no list export; the Purchase Manager holds list exports and no
-  `reports.purchase.*`).
+  holds `reports.{sales.view,gst.*,purchase.*}` and no list export; the Purchase Manager holds list exports and
+  `reports.purchase.*` (purchase register and purchase lines) but no `reports.gst.*`, so not the ITC summary:
+  controller ruling 2026-12-17, consolidation item 10).
 - The generated contract now carries `Report`, `ReportColumn`, `ReportRef`, `Gstr1Section` and `ExportFormat` (Go
   Task 2), so Task 8 waits only on this task.
 
@@ -505,7 +515,8 @@ it('REPORTS: every entry has a nav route, an export rule and presets that exist'
 - `NAV_ROUTES`: `reportsCatalogue` (`/reports`, access `anyOf(P.reportsSalesView, P.reportsGstView, P.reportsPurchaseView, P.ordersOrdersRead)`),
   `reportsSalesRegister` (`/reports/sales-register`, `anyOf(P.reportsSalesView)`), `reportsDayBook`
   (`/reports/day-book`, same), `reportsGstr1` (`/reports/gstr-1`, `anyOf(P.reportsGstView)`), `reportsGstr3b`,
-  `reportsPurchaseRegister`, `reportsPurchaseLines`, `reportsItcSummary` (`anyOf(P.reportsPurchaseView)`); all
+  `reportsItcSummary` (`anyOf(P.reportsGstView)`: the ITC summary is gated `reports.gst.view`, accounts roles only),
+  `reportsPurchaseRegister`, `reportsPurchaseLines` (`anyOf(P.reportsPurchaseView)`); all
   `section: 'crm'`, `context: 'own'`, `hidden: true` but the catalogue. The `reports` app's `routes` start with
   `reportsCatalogue` (so `appHref` lands there) and list the new keys after it, then the targets.
 - `params.reportkey = oneOf(['sales-register', 'day-book', 'purchase-register', 'purchase-lines', 'itc-summary'])`
@@ -580,7 +591,7 @@ picker), kind, ITC eligible, rate (`#lib/utils/gst-slabs.ts`); item kind), tests
 
 - The routes exist (`[report=reportkey]`); this task is entries, filters, the Held flag column's pill
   (`StatusPill` neutral "Held"), and the ITC summary's FY presets (`this-fy`, `last-fy`, `this-quarter`, `last-quarter`).
-- [ ] **Step 1: Tests**: `it('the purchase register links a bill row to its bill')`, `it('ITC summary keeps month order and offers no sort')`, e2e one case per report.
+- [ ] **Step 1: Tests**: `it('the purchase register links a bill row to its bill')`, `it('ITC summary keeps month order and offers no sort')`, `it('ITC summary entry is guarded by reports.gst.view, its export by reports.gst.export')`, e2e one case per report and `a Purchase Manager opens and exports the purchase register; the catalogue offers no ITC summary` (ruling 2026-12-17).
 - [ ] **Steps 2-4** as Task 10. **Step 5: Commit** `feat(reports): the purchase register, purchase lines and the ITC summary`.
 
 ---
@@ -668,3 +679,10 @@ nothing here), N18 (`member_not_found` handled), N19 (`sortValueOf` feeds DataTa
 
 Counter-rulings: none on the web side. (The Go plan's Self-review holds the Go counter-rulings; S3's refusal code is
 `impersonation_not_allowed`, which the web never matches: it hides Export from `caps.impersonation` instead.)
+
+## Cross-slice hand-overs applied (consolidation)
+
+Consolidation pass, 2026-12-17. Edits made in place:
+
+- Merge order with w4 web-1 (item 3): Tasks 5, 8, 9 first; Tasks 10–12 merging after w4 web-1 Task 2 use its family grouping, this-week, `compareReportRows`, `reportRoute()`.
+- Task 1 / 9 / 11: ITC summary guarded by `reports.gst.*`; purchase register and lines by `reports.purchase.*`; Purchase Manager sees purchase reports, not GST (e2e added).

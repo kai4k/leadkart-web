@@ -7,11 +7,12 @@
 	/**
 	 * SuspendedCard: the screen for a person or a company that cannot sign in right now. Shown ONLY after the right
 	 * password (Go answers these after the password verified, so naming the state tells a stranger nothing). It says
-	 * what is true, that nothing was deleted, and who can fix it; the one way on is back to sign-in.
+	 * what is true, that nothing was deleted, and who can fix it (Contact support); the one way on is back to sign-in.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { Button, AuthCard } from '#lib/components/ui/index.ts';
 	import { Ban, Building2 } from '#lib/icons/index.ts';
+	import ContactSupportLink from '#lib/components/feedback/ContactSupportLink.svelte';
 
 	let { kind, onback }: { kind: Suspension; onback: () => void } = $props();
 
@@ -41,4 +42,6 @@
 	<Button variant="secondary" size="lg" class="w-full" onclick={onback}>
 		{$_('auth.suspended.back')}
 	</Button>
+	<!-- who can fix it: LeadKart support (a link that works without JavaScript; nothing when no channel is configured) -->
+	<p class="text-meta text-center empty:hidden"><ContactSupportLink /></p>
 </AuthCard>

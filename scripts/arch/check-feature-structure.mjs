@@ -37,7 +37,8 @@ function hasNestedApi(dir) {
 // don't ship api.ts but still need index.ts as the public barrel.
 // account-recovery: the shared actions of two screens; the Go routes live in the owning gateways (users/api.ts,
 // operator/people/api.ts), so the gateway-routes and platform-paths gates see them there (review fix wave I1).
-const NO_API_REQUIRED = new Set(['account-recovery']);
+// legal: the legal pages' text, typed data rendered by the (public) routes; nothing to call (production lane Task 8).
+const NO_API_REQUIRED = new Set(['account-recovery', 'legal']);
 
 const errors = [];
 for (const f of features) {

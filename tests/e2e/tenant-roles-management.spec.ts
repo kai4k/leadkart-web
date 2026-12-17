@@ -27,7 +27,7 @@ import { fakeRole } from '../support/fake/playwright';
 
 const MANAGED_NAMES = ['identity.roles.create', 'identity.roles.update', 'identity.roles.manage'];
 
-const READ_ONLY_LINE = 'Roles are set up by LeadKart. Contact support to add or change a role.';
+const READ_ONLY_LINE = 'Roles are set up by LeadKart: support adds or changes a role.';
 
 const SUPER_ADMIN_ROLE = fakeRole({
 	id: '00000000-0000-4000-8000-000000000109',

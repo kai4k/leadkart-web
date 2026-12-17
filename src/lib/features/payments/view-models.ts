@@ -13,6 +13,7 @@ import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
+import { waMeLink } from '#lib/utils/whatsapp.ts';
 import type {
 	ChequeDto,
 	ChequeLegal,
@@ -230,13 +231,12 @@ export function whatsappReminderLink(
 		| 'status'
 	>
 ): string | null {
-	const digits = (r.customer_phone_e164 ?? '').replace(/\D/g, '');
-	if (!digits) return null;
+	if (!r.customer_phone_e164?.replace(/\D/g, '')) return null;
 	const when = r.status === 'overdue' ? 'was due on' : 'is due on';
 	const text =
 		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
 		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
-	return `https://wa.me/${digits}?text=${encodeURIComponent(text)}`;
+	return waMeLink(text, r.customer_phone_e164);
 }
 
 // ── Cheques ─────────────────────────────────────────────────────────

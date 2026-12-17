@@ -36,6 +36,15 @@
  *      none is left open unheld: a create answer that cannot be held, or a create
  *      with no answer, ends what Go opened (best effort, the operator's token). The
  *      session calls never carry the operator scope (sendsOperatorScope).
+ *  10. Body caps (#lib/server/body-limits.ts, the one table): before a body is read, an upload path needs a
+ *      Content-Length (411) within its cap (413 file_too_large) and its body streams to Go unbuffered, so it is
+ *      never replayed after a refresh (503 upload_not_replayed: the browser sends it again); every other body is
+ *      read once, capped at 1 MiB (413 body_too_large), as adapter-node's own limit is the largest upload's.
+ *      An upload goes out with its verified Content-Length and is counted on the way (uploadTransfer): a body that
+ *      is not that length is cut (400 body_length_mismatch). Its clocks are its own: while it sends, no byte for
+ *      30 s ends it (408 upload_stalled), with no total budget; once sent, Go has the path's time to first byte.
+ *      A streamed answer has the same idle limit once its headers are in (idleBoundedBody): no byte from Go for
+ *      30 s ends the stream, a long export that keeps sending is never cut.
  *
  * The browser never reads a JWT, never knows the active tenant UUID,
  * never sees a slug in a URL path it didn't choose to type. The proxy
@@ -75,14 +84,27 @@ import { assertCsrf } from '#lib/server/csrf.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
 import { forwardedCommandId } from '#lib/server/command-id.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
+import { log } from '#lib/server/log.ts';
+import {
+	bodySizeRefusal,
+	bodyTooLarge,
+	DEFAULT_BODY_LIMIT,
+	declaredLength,
+	readBodyCapped,
+	UPLOAD_IDLE_MS,
+	uploadLimit
+} from '#lib/server/body-limits.ts';
 import {
 	buildUpstreamUrl,
 	isTokenEndpoint,
 	pickResponseHeaders,
+	idleBoundedBody,
 	scrubsTokens,
 	stripTokenFields,
 	upstreamStatus,
-	upstreamTimeout
+	upstreamTimeout,
+	uploadTransfer,
+	type UploadTransfer
 } from '#lib/server/proxy.ts';
 
 const MUTATING = new Set(['POST', 'PUT', 'PATCH', 'DELETE']);
@@ -91,10 +113,20 @@ const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 /** A 3xx is relayed only for reads: a 307/308 on a mutation would make the browser replay it elsewhere. */
 const REDIRECTABLE_METHODS = new Set(['GET', 'HEAD']);
 
-/** 504/502 for a failed upstream call, logged without query string, headers or body. */
-function upstreamErrorResponse(err: unknown, method: string, path: string): Response {
-	const status = upstreamStatus(err);
-	console.warn('[bff-proxy]', status, method, `/${path}`);
+/** 504/502 for a failed upstream call: one log line with the correlation id, never the path, query, headers or body. */
+function upstreamErrorResponse(
+	err: unknown,
+	method: string,
+	correlationId: string | undefined,
+	sentAt: number
+): Response {
+	log('warn', 'upstream unreachable', {
+		correlation_id: correlationId,
+		route: 'api/[...path]',
+		method,
+		status: upstreamStatus(err),
+		duration_ms: Date.now() - sentAt
+	});
 	return upstreamJsonError(err);
 }
 
@@ -129,6 +161,9 @@ async function proxy(
 	}
 
 	if (isTokenEndpoint(path)) return jsonError(404, 'not_found', 'Not found');
+	// The body's size against the path's cap, before anything reads it (body-limits.ts).
+	const sizeRefused = bodySizeRefusal(request.method, path, request.headers);
+	if (sizeRefused) return sizeRefused;
 
 	const upstreamUrl = buildUpstreamUrl(config.GO_API_URL, path, new URL(request.url).search);
 	if (!upstreamUrl) return jsonError(400, 'invalid_path', 'Invalid API path');
@@ -152,6 +187,10 @@ async function proxy(
 	upstreamHeaders.set('authorization', `Bearer ${asCompany ? held.token : access}`);
 	const contentType = request.headers.get('content-type');
 	if (contentType) upstreamHeaders.set('content-type', contentType);
+	// The request's correlation id (set first in the handle sequence; Go logs the same id): the BFF's own, never a
+	// value the browser sent (the headers are built from scratch).
+	const correlationId = event.locals?.correlationId;
+	if (correlationId) upstreamHeaders.set('x-correlation-id', correlationId);
 
 	// Operator scope is trusted only from the signed cookie. Any
 	// X-Tenant-Id or X-Tenant-Scope-Reason sent by the browser is ignored:
@@ -192,24 +231,43 @@ async function proxy(
 	const commandId = forwardedCommandId(request.method, path, request.headers);
 	if (commandId) upstreamHeaders.set('x-command-id', commandId);
 
-	// Buffered once so the request can be replayed after a refresh.
-	const body = MUTATING.has(request.method)
-		? (bufferedBody ?? (await request.arrayBuffer()))
-		: undefined;
+	// An upload streams straight to Go (its length was checked against its cap above): never buffered, so never
+	// replayed, and counted on the way to the Content-Length Go is told. Every other body is buffered once, at most
+	// 1 MiB, so the request can be replayed after a refresh.
+	const limit = uploadLimit(request.method, path);
+	const length = declaredLength(request.headers);
+	let transfer: UploadTransfer | null = null;
+	if (limit && length !== undefined && request.body) {
+		upstreamHeaders.set('content-length', String(length));
+		transfer = uploadTransfer(request.body, request.signal, {
+			length,
+			idleMs: UPLOAD_IDLE_MS,
+			ttfbMs: limit.ttfbMs
+		});
+	}
+	const upload = transfer?.body ?? null;
+	let body: ArrayBuffer | undefined;
+	if (limit === undefined && MUTATING.has(request.method)) {
+		const read = bufferedBody ?? (await readBodyCapped(request, DEFAULT_BODY_LIMIT));
+		if (read === null) return bodyTooLarge();
+		body = read;
+	}
 
 	// Redirects are never followed: a 3xx from Go must not make the BFF fetch
-	// another host with the tenant header attached.
-	const timeout = upstreamTimeout(request.signal, config.UPSTREAM_TIMEOUT_MS);
+	// another host with the tenant header attached. An upload keeps its own clocks (uploadTransfer).
+	const timeout = transfer ?? upstreamTimeout(request.signal, config.UPSTREAM_TIMEOUT_MS);
 	const sentAt = Date.now();
 	let upstream: Response;
 	try {
 		upstream = await fetch(upstreamUrl, {
 			method: request.method,
 			headers: upstreamHeaders,
-			body: body ?? null,
+			body: upload ?? body ?? null,
 			redirect: 'manual',
-			signal: timeout.signal
-		});
+			signal: timeout.signal,
+			// a stream body goes out as it arrives (Node's fetch needs this for one)
+			...(upload ? { duplex: 'half' } : {})
+		} as RequestInit);
 	} catch (err) {
 		// A create with no answer may still have opened a session nobody holds: end it (best effort).
 		if (opensSession && body) {
@@ -217,10 +275,29 @@ async function proxy(
 		}
 		// The browser went away: nothing to report and nobody to answer.
 		if (request.signal.aborted) return new Response(null, { status: 499 });
-		return upstreamErrorResponse(err, request.method, path);
+		// The upload itself failed, not Go: its body was not its declared length, or it stopped sending.
+		const failed = transfer?.failure();
+		if (failed === 'length_mismatch') {
+			return jsonError(400, 'body_length_mismatch', 'The body is not the length it declared');
+		}
+		if (failed === 'stalled') {
+			return jsonError(408, 'upload_stalled', 'The upload stopped sending');
+		}
+		return upstreamErrorResponse(err, request.method, correlationId, sentAt);
 	} finally {
 		// Headers in (or the call failed): stop the clock either way.
 		timeout.headersReceived();
+	}
+	// Go failed: one line with the id, the method, Go's status and the time it took. Never the path (it may carry a
+	// business record's id), the query or a body.
+	if (upstream.status >= 500) {
+		log('warn', 'upstream 5xx', {
+			correlation_id: correlationId,
+			route: 'api/[...path]',
+			method: request.method,
+			upstream_status: upstream.status,
+			duration_ms: Date.now() - sentAt
+		});
 	}
 
 	if (asCompany && upstream.status === 401) {
@@ -241,6 +318,14 @@ async function proxy(
 			if (refreshed.ok) {
 				renewedHere.add(event);
 				await upstream.body?.cancel();
+				// A streamed upload is gone: the session is renewed and the browser sends the file again.
+				if (upload) {
+					return jsonError(
+						503,
+						'upload_not_replayed',
+						'Your session renewed. Upload the file again.'
+					);
+				}
 				return proxy(event, 2, body);
 			}
 			if (refreshed.reason === 'unavailable') {
@@ -288,7 +373,12 @@ async function proxy(
 		if (holdImpersonation(cookies, data) === null) {
 			const opened = sessionIdOf(data);
 			if (opened !== null) await endImpersonationSession(cookies, opened);
-			console.warn('[bff-proxy] 502 impersonation answer not held', request.method, `/${path}`);
+			log('warn', 'impersonation answer not held', {
+				correlation_id: correlationId,
+				route: 'api/[...path]',
+				method: request.method,
+				status: 502
+			});
 			return jsonError(
 				502,
 				'upstream_invalid',
@@ -303,8 +393,20 @@ async function proxy(
 		};
 		return Response.json(answer, { status: upstream.status, headers });
 	}
-	// Streamed straight through: no buffering of large exports.
-	return new Response(upstream.body, { status: upstream.status, headers });
+	// Streamed straight through: no buffering of large exports. Bounded by an idle clock, never a total one: no byte
+	// from Go for 30 s ends the stream (the browser sees it fail); one log line, never the path, query or body.
+	const streamed = upstream.body
+		? idleBoundedBody(upstream.body, UPLOAD_IDLE_MS, () =>
+				log('warn', 'upstream response stalled', {
+					correlation_id: correlationId,
+					route: 'api/[...path]',
+					method: request.method,
+					status: upstream.status,
+					duration_ms: Date.now() - sentAt
+				})
+			)
+		: null;
+	return new Response(streamed, { status: upstream.status, headers });
 }
 
 export const GET = (e: RequestEvent) => proxyWithRenewalSignal(e);

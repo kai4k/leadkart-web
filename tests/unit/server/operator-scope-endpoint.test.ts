@@ -52,9 +52,12 @@ function post(
 			headers: opts.headers,
 			body: JSON.stringify(opts.body ?? { slug: 'acme', reason: REASON })
 		}),
-		cookies: { get: (n: string) => jar.get(n) }
+		cookies: { get: (n: string) => jar.get(n) },
+		locals: { correlationId: CORRELATION_ID }
 	} as never);
 }
+
+const CORRELATION_ID = '7d1e2f3a-4b5c-4d6e-8f70-81a2b3c4d5e6';
 
 /** Kit's `error()` throws the HttpError; capture it to reject a mock with. */
 function httpError(status: number, message: string): unknown {
@@ -403,14 +406,17 @@ describe("POST /api/operator/scope: the operator's own company needs no reason",
  */
 describe('POST /api/operator/scope: a scope the cookie code refuses to sign', () => {
 	const logged = (spy: { mock: { calls: unknown[][] } }) => JSON.stringify(spy.mock.calls);
+	/** The JSON lines written to stdout (log.ts). */
+	const lines = (spy: { mock: { calls: unknown[][] } }) =>
+		spy.mock.calls.map((c) => JSON.parse(String(c[0])) as Record<string, unknown>);
 
 	beforeEach(() => {
 		loadCapabilities.mockResolvedValue(PLATFORM);
 		goFetch.mockResolvedValue(Response.json({ tenants: [TENANT] }));
 	});
 
-	it('a tenant that fails the scope schema: "shape mismatch" with the paths only', async () => {
-		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+	it('a tenant that fails the scope schema: one JSON "shape mismatch" line with the paths only', async () => {
+		const spy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 		setOperatorScope.mockImplementationOnce(() => {
 			throw new z.ZodError([{ code: 'custom', path: ['display_name'], message: 'Too long' }]);
 		});
@@ -418,15 +424,21 @@ describe('POST /api/operator/scope: a scope the cookie code refuses to sign', ()
 			status: 502,
 			body: { error: 'tenant_lookup_failed' }
 		});
-		expect(spy).toHaveBeenCalledExactlyOnceWith('[operator-scope] tenant lookup shape mismatch', [
-			'display_name'
-		]);
+		expect(lines(spy)).toHaveLength(1);
+		expect(lines(spy)[0]).toMatchObject({
+			level: 'error',
+			msg: 'tenant lookup shape mismatch',
+			correlation_id: CORRELATION_ID,
+			route: 'api/operator/scope',
+			status: 502,
+			error_message: 'fields: display_name'
+		});
 		expect(logged(spy)).not.toContain('4412');
 		spy.mockRestore();
 	});
 
-	it('the signed-in caller does not match the context: its own line, no fields, no values', async () => {
-		const spy = vi.spyOn(console, 'error').mockImplementation(() => {});
+	it('the signed-in caller does not match the context: its own JSON line, no fields, no values', async () => {
+		const spy = vi.spyOn(process.stdout, 'write').mockImplementation(() => true);
 		setOperatorScope.mockImplementationOnce(() => {
 			throw new Error("only the caller's own company is entered without a reason");
 		});
@@ -434,9 +446,15 @@ describe('POST /api/operator/scope: a scope the cookie code refuses to sign', ()
 			status: 502,
 			body: { error: 'tenant_lookup_failed' }
 		});
-		expect(spy).toHaveBeenCalledExactlyOnceWith(
-			'[operator-scope] scope cookie not signed: the signed-in caller does not match the context'
-		);
+		expect(lines(spy)).toHaveLength(1);
+		expect(lines(spy)[0]).toMatchObject({
+			level: 'error',
+			msg: 'scope cookie not signed: the signed-in caller does not match the context',
+			correlation_id: CORRELATION_ID,
+			route: 'api/operator/scope',
+			status: 502
+		});
+		expect(lines(spy)[0]).not.toHaveProperty('error_message');
 		const text = logged(spy);
 		expect(text).not.toContain('shape mismatch');
 		for (const value of ['4412', TENANT.id, TENANT.slug, TENANT.display_name, 'own company']) {

@@ -26,6 +26,10 @@ export interface ShellContext {
 	/** Where focus goes when it closes: the control that asked (the menu item that did is gone by then). */
 	readonly lookAndFeelReturn: HTMLElement | null;
 	setLookAndFeelOpen(open: boolean, returnTo?: HTMLElement | null): void;
+	/** The support sheet (Contact support, in the user menu and the More sheet), mounted once by AppShell like Look and feel. */
+	readonly supportOpen: boolean;
+	readonly supportReturn: HTMLElement | null;
+	setSupportOpen(open: boolean, returnTo?: HTMLElement | null): void;
 }
 
 export function createShellContext(): ShellContext {
@@ -33,7 +37,19 @@ export function createShellContext(): ShellContext {
 	let crumbs = $state<Crumb[]>([]);
 	let lookAndFeelOpen = $state(false);
 	let lookAndFeelReturn = $state.raw<HTMLElement | null>(null);
+	let supportOpen = $state(false);
+	let supportReturn = $state.raw<HTMLElement | null>(null);
 	return {
+		get supportOpen() {
+			return supportOpen;
+		},
+		get supportReturn() {
+			return supportReturn;
+		},
+		setSupportOpen(open, returnTo) {
+			supportOpen = open;
+			if (open) supportReturn = returnTo ?? null;
+		},
 		get lookAndFeelOpen() {
 			return lookAndFeelOpen;
 		},

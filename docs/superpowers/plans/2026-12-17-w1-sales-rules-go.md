@@ -400,7 +400,7 @@ func TestE2E_PackShortOrderIs409(t *testing.T) // order_stock_not_held; no invoi
 
 ### Task 11 (L1): The order read and list say the stock state
 
-**Files:** Modify `adapters/sql/orders.sql` (`ListOrdersPage`: `stock` arm), `adapters/list_reader_pg.go`, `ports/list_http.go` (`stock=short`, 400 `invalid_stock_filter` otherwise), `app/query` (the order read's `stock`), `ports/dto.go` (`OrderStockDto`, `OrderDto.stock_state` on rows too), `adapters/list_explain_integration_test.go`, openapi, BFF notes.
+**Files:** Modify `adapters/sql/orders.sql` (`ListOrdersPage`: `stock` arm), `adapters/list_reader_pg.go`, `ports/list_http.go` (`stock=short`, 400 `invalid_filter` with `errors.stock` otherwise (the list contract's one filter code, w3 plan 1 `ListQueryProblem`; consolidation sweep: was `invalid_stock_filter`)), `app/query` (the order read's `stock`), `ports/dto.go` (`OrderStockDto`, `OrderDto.stock_state` on rows too), `adapters/list_explain_integration_test.go`, openapi, BFF notes.
 
 **Interfaces (Produces):**
 
@@ -507,7 +507,7 @@ func TestE2E_EwayBillGate(t *testing.T) // block: pack an order over ₹50,000 �
 
 ### Task 17 (L2): The notes list filters by e-way bill; lane heavy run
 
-**Files:** Create `migrations/20261217030003_dispatch_eway_worklist_index.sql`. Modify `adapters/sql/consignment_notes.sql` (both list statements: `eway` arm), `ports/list_http.go` (`eway=missing|recorded`, 400 `invalid_eway_filter`), the list explain test, openapi, BFF notes.
+**Files:** Create `migrations/20261217030003_dispatch_eway_worklist_index.sql`. Modify `adapters/sql/consignment_notes.sql` (both list statements: `eway` arm), `ports/list_http.go` (`eway=missing|recorded`, 400 `invalid_filter` with `errors.eway` (consolidation sweep: was `invalid_eway_filter`)), the list explain test, openapi, BFF notes.
 
 **Interfaces (Produces):** `idx_dispatch_notes_tenant_eway_missing (tenant_id, created_at DESC, id DESC) WHERE eway_value_paise > 5000000 AND eway_bill_number IS NULL AND status IN ('pending','dispatch_failed')`; `missing` reads it; `recorded` = `eway_bill_number IS NOT NULL` over the existing created index (a filter on a mostly-true predicate; prove no Sort, bounded by `LIMIT`).
 
@@ -721,3 +721,9 @@ Pre-flight scan `D:/tmp/product-audit/preflight-w1-sales-rules.md` (100 rows) an
 - Cross-slice R-B1 → Task 8 owns `inventory.order_stock_reserved.v1` with the printed batch facts; R-B2 (controller's deterministic ruling) → Task 9 creates `orders.order_batch_allocations` and its one stock handler writes it in the transaction that sets held; w1-documents only reads it; `order_stock_not_held` the one code; R-B4 → Task 24 sends through `tablehttp.SendFile`.
 - Notes fixed: N1 (Task 6 label; refusal order in Tasks 6 and 25), N3/N21 (lane-merge wording), N4 (one BFF section), N5 (plan 2's names in Depends and Task 4), N7 (withdrawn note closed), N8 (last merger re-checks), N9 (checklist line), N11 (single read carries `stock_state`), N17/N26 (reused codes listed), N18 (`left_without_eway` cleared by a later attempt with an EWB; spec says exactly 15), N22 (Task 3 keeps the handler refusing `quotation_approved`), N23 (advance pre-checked before the gate), N25 (LIKE escaped; `customerNames`), three query bridges.
 - Notes recorded, not changed: N2, N13 (textual merges only); N6 (a cheque token is judged against the advance at confirm only, by design: it arrives cleared by event); N24 (`full_payment` refuses until the receivable opens: a transient refusal the person retries, as the spec's contract says).
+
+## Cross-slice hand-overs applied (consolidation)
+
+Consolidation pass, 2026-12-17. Edits made in place:
+
+- Stock and e-way list refusals use the one list code `invalid_filter` (with `errors.stock` / `errors.eway` field keys), not `invalid_stock_filter` / `invalid_eway_filter`.

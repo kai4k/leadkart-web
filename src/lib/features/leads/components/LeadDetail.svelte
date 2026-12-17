@@ -7,10 +7,9 @@
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
-	import { loadMissingFieldsTray } from '#lib/components/feedback/lazy.ts';
+	import { loadMissingFieldsTray, loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
-	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Select } from '#lib/components/form/index.ts';
 	import {
@@ -48,10 +47,12 @@
 	} from '../view-models';
 	import { phoneLabel } from '#lib/utils/indian-formats.ts';
 	import LeadActivity from './LeadActivity.svelte';
-	import LeadFormSheet from './LeadFormSheet.svelte';
-	import LogCallDialog from './LogCallDialog.svelte';
-	import ReassignDialog from './ReassignDialog.svelte';
-	import ReminderDialog from './ReminderDialog.svelte';
+
+	// the lead's sheets and dialogs, each fetched when it is first opened (LazyComponent): not on the lead's first load
+	const loadLeadFormSheet = () => import('./LeadFormSheet.svelte');
+	const loadLogCallDialog = () => import('./LogCallDialog.svelte');
+	const loadReassignDialog = () => import('./ReassignDialog.svelte');
+	const loadReminderDialog = () => import('./ReminderDialog.svelte');
 
 	let { id, credit }: { id: string; credit?: Snippet<[string]> } = $props();
 	const uid = $props.id();
@@ -272,21 +273,47 @@
 			</Button>
 		{/snippet}
 
-		<LogCallDialog leadId={lead.id} bind:open={logCall} onOpenChange={(o) => (logCall = o)} />
-		<ReminderDialog leadId={lead.id} bind:open={reminder} onOpenChange={(o) => (reminder = o)} />
-		<ReassignDialog leadId={lead.id} bind:open={reassign} onOpenChange={(o) => (reassign = o)} />
-		<LeadFormSheet {lead} bind:open={edit} onOpenChange={(o) => (edit = o)} />
-		<ReasonConfirmDialog
-			bind:open={losing}
-			onOpenChange={(o) => (losing = o)}
-			title="Mark {lead.contact_name} as lost"
-			description="The lead leaves the pipeline. It stays on record and can still be reassigned."
-			confirmLabel="Mark lost"
-			variant="danger"
-			reasonLabel="Why was it lost?"
-			messages={refused}
-			onConfirm={async (reason) => {
-				await lose.mutateAsync({ id: lead.id, req: { reason } });
+		<LazyComponent
+			load={loadLogCallDialog}
+			when={logCall}
+			onerror={() => (logCall = false)}
+			props={{ leadId: lead.id, open: logCall, onOpenChange: (o: boolean) => (logCall = o) }}
+		/>
+		<LazyComponent
+			load={loadReminderDialog}
+			when={reminder}
+			onerror={() => (reminder = false)}
+			props={{ leadId: lead.id, open: reminder, onOpenChange: (o: boolean) => (reminder = o) }}
+		/>
+		<LazyComponent
+			load={loadReassignDialog}
+			when={reassign}
+			onerror={() => (reassign = false)}
+			props={{ leadId: lead.id, open: reassign, onOpenChange: (o: boolean) => (reassign = o) }}
+		/>
+		<LazyComponent
+			load={loadLeadFormSheet}
+			when={edit}
+			onerror={() => (edit = false)}
+			props={{ lead, open: edit, onOpenChange: (o: boolean) => (edit = o) }}
+		/>
+		<LazyComponent
+			load={loadReasonConfirmDialog}
+			when={losing}
+			onerror={() => (losing = false)}
+			props={{
+				open: losing,
+				onOpenChange: (o: boolean) => (losing = o),
+				title: `Mark ${lead.contact_name} as lost`,
+				description:
+					'The lead leaves the pipeline. It stays on record and can still be reassigned.',
+				confirmLabel: 'Mark lost',
+				variant: 'danger',
+				reasonLabel: 'Why was it lost?',
+				messages: refused,
+				onConfirm: async (reason: string) => {
+					await lose.mutateAsync({ id: lead.id, req: { reason } });
+				}
 			}}
 		/>
 		<ConfirmDialog

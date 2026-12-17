@@ -15,7 +15,7 @@
 	 *     TabBar
 	 *   Look and feel          a milk dialog, loaded when first asked for (user menu / More sheet)
 	 */
-	import type { Component, Snippet } from 'svelte';
+	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import Topbar from './Topbar.svelte';
 	import TenantContextBanner from './TenantContextBanner.svelte';
@@ -25,6 +25,7 @@
 	import { bannerIsHeading, TENANT_CONTEXT_TITLE_ID } from './tenant-context.ts';
 	import { PreferencesSync, hasServerCopy } from '#lib/features/preferences/index.ts';
 	import Footer from './Footer.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
 		createShellContext,
 		resetShellOnNavigate,
@@ -76,19 +77,11 @@
 		};
 	}
 
-	// The Look and feel dialog is opened on demand (most sessions never open it): its code and the tiles' CSS
-	// load on the first ask; focus returns to what opened it when it closes.
-	let LookCmp = $state<Component<{
-		open: boolean;
-		onOpenChange: (open: boolean) => void;
-		returnFocusTo: HTMLElement | null;
-	}> | null>(null);
-	$effect(() => {
-		if (!shellContext.lookAndFeelOpen || LookCmp) return;
-		void import('./LookAndFeel.svelte').then((mod) => {
-			LookCmp = mod.default as unknown as typeof LookCmp;
-		});
-	});
+	// The Look and feel dialog and the support sheet are opened on demand from the user menu and the More sheet (most
+	// sessions never open them): LazyComponent fetches each on its first open (Look and feel brings the tiles' CSS);
+	// focus returns to what opened it when it closes, and a chunk that fails to arrive closes it again (shared toast).
+	const loadLookAndFeel = () => import('./LookAndFeel.svelte');
+	const loadSupportSheet = () => import('#lib/components/feedback/SupportSheet.svelte');
 </script>
 
 <div data-shell="desk">
@@ -129,10 +122,23 @@
 	<PreferencesSync {serverCopy} />
 </div>
 
-{#if LookCmp}
-	<LookCmp
-		open={shellContext.lookAndFeelOpen}
-		onOpenChange={(o) => shellContext.setLookAndFeelOpen(o)}
-		returnFocusTo={shellContext.lookAndFeelReturn}
-	/>
-{/if}
+<LazyComponent
+	load={loadLookAndFeel}
+	when={shellContext.lookAndFeelOpen}
+	onerror={() => shellContext.setLookAndFeelOpen(false)}
+	props={{
+		open: shellContext.lookAndFeelOpen,
+		onOpenChange: (o: boolean) => shellContext.setLookAndFeelOpen(o),
+		returnFocusTo: shellContext.lookAndFeelReturn
+	}}
+/>
+<LazyComponent
+	load={loadSupportSheet}
+	when={shellContext.supportOpen}
+	onerror={() => shellContext.setSupportOpen(false)}
+	props={{
+		open: shellContext.supportOpen,
+		onOpenChange: (o: boolean) => shellContext.setSupportOpen(o),
+		returnFocusTo: shellContext.supportReturn
+	}}
+/>

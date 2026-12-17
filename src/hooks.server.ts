@@ -8,7 +8,12 @@
  * implementation, single-flight).
  */
 import type { RequestEvent } from '@sveltejs/kit';
-import { sequence, type Handle, type ServerInit } from '@sveltejs/kit/hooks';
+import {
+	sequence,
+	type Handle,
+	type HandleServerError,
+	type ServerInit
+} from '@sveltejs/kit/hooks';
 import { waitLocale } from 'svelte-i18n';
 import { initI18n } from '#lib/i18n/index.ts';
 import { addServerMessages } from '#lib/server/i18n.ts';
@@ -18,6 +23,9 @@ import { isProd, validateConfig } from '#lib/server/config.ts';
 import { ACCESS_COOKIE, readCompanyChoice, REFRESH_COOKIE } from '#lib/server/cookies.ts';
 import { probeNotFoundHandle } from '#lib/server/probe-paths.ts';
 import { applySecurityHeaders } from '#lib/server/security-headers.ts';
+import { correlationHandle } from '#lib/server/correlation.ts';
+import { bodyLimitHandle } from '#lib/server/body-limits.ts';
+import { errorFields, log } from '#lib/server/log.ts';
 
 // Runs once at server start (never during `vite build`).
 // 1. A bad environment must stop the process now, not on the first request.
@@ -72,11 +80,47 @@ const sessionRefresh: Handle = async ({ event, resolve }) => {
 const securityHeadersHandle: Handle = async ({ event, resolve }) =>
 	applySecurityHeaders(await resolve(event), isProd());
 
-// Headers handle first so it wraps (and stamps) every response, including redirects. A probe path (a file no page
-// owns, `/.well-known/`) is a plain 404 next, before a session refresh, the (app) layout's Go call or a render.
+// The correlation id first, so every later handle, load, action and Go call has it, and every response carries it.
+// The headers handle next so it wraps (and stamps) every response, including redirects. A probe path (a file no page
+// owns, `/.well-known/`) is a plain 404 next, before a session refresh, the (app) layout's Go call or a render. A body
+// too large for its route (body-limits.ts: adapter-node's own limit is the largest upload's) is refused before them.
 export const handle: Handle = sequence(
+	correlationHandle,
 	securityHeadersHandle,
+	bodyLimitHandle,
 	probeNotFoundHandle,
 	htmlShellHandle,
 	sessionRefresh
 );
+
+/**
+ * A line's level by status: 5xx error; a not-found info (a scanner walks paths all day: it must not drown the warn
+ * alerts); any other 4xx warn.
+ */
+function levelOf(status: number): 'error' | 'warn' | 'info' {
+	if (status >= 500) return 'error';
+	return status === 404 ? 'info' : 'warn';
+}
+
+/**
+ * Every error but an expected `error()` (whose page says what it says) is one JSON log line: the request's correlation
+ * id, its route id (never the URL), the status and the error's name; an unexpected one adds its message and stack
+ * (`errorFields`: a validation error's message is dropped). Kit's own errors (a not-found, an invalid remote call) are
+ * warn lines with no message: Kit's message names the path, which may carry a record's id. The status and message the
+ * page shows stay Kit's (500 "Internal Error" for an unexpected one); the page gets the id as its `reference`, which
+ * the error page shows and support asks for.
+ */
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	const status = kind === 'unknown' ? 500 : error.status;
+	// An expected 4xx error() says what it says. The BFF's own 5xx (Go unreachable, a session that could not be renewed,
+	// a tenant read that failed) is an incident: logged, and its page shows the reference like any other.
+	if (kind === 'app' && status < 500) return;
+	const reference = event.locals.correlationId;
+	log(levelOf(status), kind === 'unknown' ? 'unhandled error' : `${kind} error`, {
+		correlation_id: reference,
+		route: event.route.id ?? undefined,
+		status,
+		...(kind === 'unknown' ? errorFields(error) : { error_name: kind })
+	});
+	return { reference };
+};

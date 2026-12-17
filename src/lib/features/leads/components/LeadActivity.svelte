@@ -9,7 +9,8 @@
 	import PagedList from '#lib/components/data/PagedList.svelte';
 	import PagedTimeline from '#lib/components/data/PagedTimeline.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import { loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, Tabs } from '#lib/components/ui/index.ts';
 	import { useUrlTab } from '#lib/hooks/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
@@ -217,22 +218,27 @@
 	</Tabs.Content>
 </Tabs.Root>
 
-<ReasonConfirmDialog
-	open={cancelling !== null}
-	onOpenChange={(o) => {
-		if (!o) cancelling = null;
-	}}
-	title="Cancel this reminder"
-	description="It will not be sent. The reason stays on the lead."
-	confirmLabel="Cancel reminder"
-	variant="danger"
-	reasonLabel="Reason"
-	messages={{
-		failed: 'The reminder could not be cancelled. Try again.',
-		forbidden: 'You cannot cancel this reminder.',
-		notFound: 'This reminder is no longer available.'
-	}}
-	onConfirm={async (reason) => {
-		if (cancelling) await reminderAction.mutateAsync({ id: cancelling.id, cancel: { reason } });
+<LazyComponent
+	load={loadReasonConfirmDialog}
+	when={cancelling !== null}
+	onerror={() => (cancelling = null)}
+	props={{
+		open: cancelling !== null,
+		onOpenChange: (o: boolean) => {
+			if (!o) cancelling = null;
+		},
+		title: 'Cancel this reminder',
+		description: 'It will not be sent. The reason stays on the lead.',
+		confirmLabel: 'Cancel reminder',
+		variant: 'danger',
+		reasonLabel: 'Reason',
+		messages: {
+			failed: 'The reminder could not be cancelled. Try again.',
+			forbidden: 'You cannot cancel this reminder.',
+			notFound: 'This reminder is no longer available.'
+		},
+		onConfirm: async (reason: string) => {
+			if (cancelling) await reminderAction.mutateAsync({ id: cancelling.id, cancel: { reason } });
+		}
 	}}
 />

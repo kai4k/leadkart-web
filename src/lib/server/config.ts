@@ -22,6 +22,7 @@
  * from a `.svelte` file or anything that ends up in the client graph.
  */
 import {
+	ADDRESS_HEADER,
 	BODY_SIZE_LIMIT,
 	GO_API_URL,
 	HOST_HEADER,
@@ -29,13 +30,25 @@ import {
 	ORIGIN,
 	PROTOCOL_HEADER,
 	SCOPE_COOKIE_SECRET,
-	UPSTREAM_TIMEOUT_MS
+	UPSTREAM_TIMEOUT_MS,
+	WEB_RELEASE
 } from '$app/env/private';
 
-import { PUBLIC_SITE_URL } from '$app/env/public';
+import {
+	PUBLIC_SITE_URL,
+	PUBLIC_SUPPORT_HOURS,
+	PUBLIC_SUPPORT_PHONE,
+	PUBLIC_SUPPORT_WHATSAPP
+} from '$app/env/public';
 import { building, dev } from '$app/env';
 import { z } from 'zod';
 import { isPublicOrigin } from '#lib/config/public-origin.ts';
+import {
+	checkedSupportHours,
+	checkedSupportPhone,
+	checkedSupportWhatsapp
+} from '#lib/config/support-rules.ts';
+import { LARGEST_BODY_LIMIT } from './body-limits.ts';
 import {
 	BFF_MAX_UPSTREAM_HOPS,
 	DEFAULT_READ_TIMEOUT_MS,
@@ -59,8 +72,21 @@ function isLocalOrigin(origin: string | undefined): boolean {
 /** Empty env values (`KEY=` in a copied .env file) mean "unset". */
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
 
-/** The request body a bulk import chunk needs (up to 960,000 bytes, `features/imports/chunks.ts`): 1M. */
-const MIN_BODY_BYTES = 1024 * 1024;
+/** A support setting (#lib/config/support-rules.ts, the rule src/env.ts applies too): set, it must follow its rule. */
+const supportSetting = (check: (input: string) => string) =>
+	z.preprocess(
+		emptyToUndefined,
+		z
+			.string()
+			.superRefine((v, ctx) => {
+				try {
+					check(v);
+				} catch (err) {
+					ctx.addIssue({ code: 'custom', message: (err as Error).message });
+				}
+			})
+			.optional()
+	);
 
 /** BODY_SIZE_LIMIT in bytes, read as adapter-node reads it (a number with an optional K, M or G; NaN when not one). */
 function bodyBytes(value: string): number {
@@ -127,17 +153,18 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			),
 
 			/**
-			 * The largest request body adapter-node accepts (its default is 512K). A bulk import sends chunks of up to
-			 * 960,000 bytes through the BFF, so a server that takes them needs at least 1M: set, it is checked in every
-			 * environment; production requires it (superRefine). The dev server is not adapter-node.
+			 * The largest request body adapter-node accepts (its default is 512K). The real limit is per path
+			 * (body-limits.ts: 1 MiB for every route, more for an upload path); adapter-node must let the largest upload
+			 * through, so it is at least that (24M): set, it is checked in every environment; production requires it
+			 * (superRefine). The dev server is not adapter-node.
 			 */
 			BODY_SIZE_LIMIT: z.preprocess(
 				emptyToUndefined,
 				z
 					.string()
 					.refine(
-						(v) => bodyBytes(v) >= MIN_BODY_BYTES,
-						'BODY_SIZE_LIMIT must be at least 1M (adapter-node notation, e.g. 1M): a bulk import chunk is up to 960,000 bytes'
+						(v) => bodyBytes(v) >= LARGEST_BODY_LIMIT,
+						`BODY_SIZE_LIMIT must be at least ${LARGEST_BODY_LIMIT / (1024 * 1024)}M (adapter-node notation): the largest upload (body-limits.ts) passes adapter-node; every other route keeps 1 MiB`
 					)
 					.optional()
 			),
@@ -158,7 +185,36 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			UPSTREAM_TIMEOUT_MS: z.preprocess(
 				emptyToUndefined,
 				z.coerce.number().int().positive().default(DEFAULT_UPSTREAM_TIMEOUT_MS)
-			)
+			),
+
+			/**
+			 * The release every log line names (`release`): the image tag the deploy runs (`1.4.0`, `sha-0c48ffd`). It is
+			 * written into each line, so only a plain tag passes. Required in production (superRefine); `dev` elsewhere.
+			 */
+			WEB_RELEASE: z.preprocess(
+				emptyToUndefined,
+				z
+					.string()
+					.regex(
+						/^[\w.+-]{1,64}$/,
+						'WEB_RELEASE must be a release tag (letters, digits, . + - _; at most 64 characters)'
+					)
+					.optional()
+			),
+
+			/**
+			 * adapter-node's: the header the client address comes from behind the edge. Set means the BFF sits behind the
+			 * edge, so the edge's `x-request-id` is trusted as the correlation id (correlation.ts).
+			 */
+			ADDRESS_HEADER: z.preprocess(emptyToUndefined, z.string().optional()),
+
+			/**
+			 * The support channel (#lib/config/support.ts reads it in the browser): WhatsApp digits, a phone line and the
+			 * hours. Required in production (superRefine); unset elsewhere hides the entry.
+			 */
+			PUBLIC_SUPPORT_WHATSAPP: supportSetting(checkedSupportWhatsapp),
+			PUBLIC_SUPPORT_PHONE: supportSetting(checkedSupportPhone),
+			PUBLIC_SUPPORT_HOURS: supportSetting(checkedSupportHours)
 		})
 		.superRefine((v, ctx) => {
 			if (!v.SCOPE_COOKIE_SECRET && !allowDevSecret) {
@@ -192,13 +248,33 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 				});
 			}
 			if (v.NODE_ENV !== 'production') return;
+			if (!v.WEB_RELEASE) {
+				ctx.addIssue({
+					code: 'custom',
+					path: ['WEB_RELEASE'],
+					message:
+						'WEB_RELEASE is required in production: the release every log line names (the deploy passes the image tag)'
+				});
+			}
 			if (!v.BODY_SIZE_LIMIT) {
 				ctx.addIssue({
 					code: 'custom',
 					path: ['BODY_SIZE_LIMIT'],
-					message:
-						"BODY_SIZE_LIMIT is required in production: at least 1M (e.g. BODY_SIZE_LIMIT=1M); adapter-node's 512K default refuses a bulk import chunk"
+					message: `BODY_SIZE_LIMIT is required in production: at least ${LARGEST_BODY_LIMIT / (1024 * 1024)}M (e.g. BODY_SIZE_LIMIT=${LARGEST_BODY_LIMIT / (1024 * 1024)}M); adapter-node's 512K default refuses an upload and a bulk import chunk`
 				});
+			}
+			for (const key of [
+				'PUBLIC_SUPPORT_WHATSAPP',
+				'PUBLIC_SUPPORT_PHONE',
+				'PUBLIC_SUPPORT_HOURS'
+			] as const) {
+				if (!v[key]) {
+					ctx.addIssue({
+						code: 'custom',
+						path: [key],
+						message: `${key} is required in production: the support channel every refusal and error page offers (README, Deployment)`
+					});
+				}
 			}
 			if (!v.PUBLIC_SITE_URL) {
 				ctx.addIssue({
@@ -239,7 +315,11 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 				});
 			}
 		})
-		.transform((v) => ({ ...v, SCOPE_COOKIE_SECRET: v.SCOPE_COOKIE_SECRET ?? DEV_SCOPE_SECRET }));
+		.transform(({ WEB_RELEASE: release, ...v }) => ({
+			...v,
+			SCOPE_COOKIE_SECRET: v.SCOPE_COOKIE_SECRET ?? DEV_SCOPE_SECRET,
+			release: release ?? 'dev'
+		}));
 }
 
 /** Strict default: no dev fallback secret. */
@@ -269,7 +349,12 @@ function load(): Config {
 		PUBLIC_SITE_URL,
 		PROTOCOL_HEADER,
 		HOST_HEADER,
-		UPSTREAM_TIMEOUT_MS
+		UPSTREAM_TIMEOUT_MS,
+		WEB_RELEASE,
+		ADDRESS_HEADER,
+		PUBLIC_SUPPORT_WHATSAPP,
+		PUBLIC_SUPPORT_PHONE,
+		PUBLIC_SUPPORT_HOURS
 	});
 
 	if (!parsed.success) {

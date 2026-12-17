@@ -141,7 +141,7 @@ const COMPANIES = {
  *   because there's no shell to scope around.
  *
  * Coverage:
- *   - 5 unauthenticated routes
+ *   - 5 unauthenticated routes, and the 3 legal pages
  *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's next visit
  *   - 9 settings routes
  *   - 3 operator routes (Companies with a company open, People with a search and a person open)
@@ -268,6 +268,14 @@ function defineRoutes() {
 			await page.goto('/signin');
 			await expectClean(page);
 		});
+
+		// the legal pages ((public): anyone may read them, signed in or not)
+		for (const path of ['/privacy', '/terms', '/grievance']) {
+			test(`legal ${path}`, async ({ page }) => {
+				await page.goto(path);
+				await expectClean(page);
+			});
+		}
 
 		// ADR 0079: the company picker after the password (a choice parked, two companies)
 		test('choose-company', async ({ page, context }) => {

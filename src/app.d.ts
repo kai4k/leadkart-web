@@ -15,8 +15,15 @@ declare global {
 			 * "Try again in N seconds". Absent on every other error, and on a 429 Go sent no usable wait for.
 			 */
 			retryAfterSeconds?: number;
+			/**
+			 * The request's correlation id, set by the server's `handleError` for an unexpected error: the error page shows
+			 * its first 8 characters ("Reference"), the same id Go and the BFF logged. Absent on an expected `error()`.
+			 */
+			reference?: string;
 		}
 		interface Locals {
+			/** The request's correlation id (`#lib/server/correlation.ts`), set first in the handle sequence. */
+			correlationId: string;
 			/** The decoded `lk_ui` cookie (presentation only), set by htmlShellHandle. */
 			preferences: Preferences;
 			/** The request's language, negotiated from Accept-Language by htmlShellHandle. */

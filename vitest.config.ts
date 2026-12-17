@@ -56,7 +56,9 @@ export default defineConfig({
 						'tests/unit/server/**',
 						'tests/unit/contract/**',
 						'tests/unit/scripts/**',
-						'tests/unit/service-worker/precache.test.ts'
+						// the `built` project's (they read build/)
+						'tests/unit/service-worker/precache.test.ts',
+						'tests/unit/built/**'
 					]
 				}
 			},
@@ -82,7 +84,11 @@ export default defineConfig({
 					name: 'built',
 					environment: 'jsdom',
 					setupFiles: ['./tests/unit/setup.ts'],
-					include: ['tests/unit/service-worker/precache.test.ts']
+					include: [
+						'tests/unit/service-worker/precache.test.ts',
+						// release.yml runs it on a version tag: a release refuses a legal placeholder (O-7)
+						'tests/unit/built/**/*.test.ts'
+					]
 				}
 			}
 		],

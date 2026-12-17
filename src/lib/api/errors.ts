@@ -38,6 +38,8 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	tolerance_paise?: number;
 	/** 422 `import_chunk_refused` (Go's `ImportChunkRefusedProblem`): the verdict of every row; parsed before use. */
 	results?: unknown;
+	/** 413 `file_too_large` (the BFF's own, `#lib/server/body-limits.ts`): the upload path's cap in bytes. */
+	max_bytes?: number;
 	/** 422 `missing_field` (Go's completeness problem): the record and the field the action needs; parsed before use. */
 	missing?: unknown;
 };
@@ -179,6 +181,16 @@ export class ApiError extends Error {
 		}
 		if (response.status === 422 && code === IMPORT_CHUNK_REFUSED_CODE) {
 			return importRefusalOf(response, body, traceId);
+		}
+		if (response.status === 503 && code === UPLOAD_NOT_REPLAYED_CODE) {
+			return new UploadNotReplayedError(traceId);
+		}
+		if (response.status === 413 && code === FILE_TOO_LARGE_CODE) {
+			const max = body?.max_bytes;
+			return new FileTooLargeError(
+				Number.isSafeInteger(max) && (max as number) > 0 ? max : undefined,
+				traceId
+			);
 		}
 		switch (response.status) {
 			case 400:
@@ -405,6 +417,42 @@ export type ResponseHead = Pick<Response, 'status' | 'url' | 'headers'>;
 export interface SchemaIssue {
 	path: string;
 	message: string;
+}
+
+/** The BFF's 413 for an upload above its path's cap (`#lib/server/body-limits.ts`). */
+export const FILE_TOO_LARGE_CODE = 'file_too_large';
+
+/**
+ * An upload larger than its path's cap: the BFF refused it before Go saw it. `maxBytes` is the cap (the file's own
+ * limit plus the multipart envelope), so the form can say how large a file may be; undefined when the answer did not
+ * say.
+ */
+export class FileTooLargeError extends ApiError {
+	declare readonly status: 413;
+	readonly maxBytes: number | undefined;
+	constructor(maxBytes: number | undefined, traceId?: string) {
+		super(413, traceId, FILE_TOO_LARGE_CODE);
+		this.name = 'FileTooLargeError';
+		this.maxBytes = maxBytes;
+		this.message = codeCopy(FILE_TOO_LARGE_CODE) ?? 'This file is too large to upload.';
+	}
+}
+
+/** The proxy's 503 for a streamed upload it could not replay after renewing the session. */
+export const UPLOAD_NOT_REPLAYED_CODE = 'upload_not_replayed';
+
+/**
+ * A streamed upload went out on an expired session: the BFF renewed the session but cannot replay a stream, so the
+ * file is sent again (the form still holds it). Not an outage: Go was reached and the session is fine.
+ */
+export class UploadNotReplayedError extends ApiError {
+	declare readonly status: 503;
+	constructor(traceId?: string) {
+		super(503, traceId, UPLOAD_NOT_REPLAYED_CODE);
+		this.name = 'UploadNotReplayedError';
+		this.message =
+			codeCopy(UPLOAD_NOT_REPLAYED_CODE) ?? 'Your session renewed. Upload the file again.';
+	}
 }
 
 /** The response did not match the schema the web derives from the Go spec. */

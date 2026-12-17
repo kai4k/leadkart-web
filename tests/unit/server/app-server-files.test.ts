@@ -72,7 +72,9 @@ const UNGUARDED: Record<string, string> = {
 	'api/[...path]/+server.ts':
 		'The BFF proxy: its own ordered checks (session ended, CSRF, scope fingerprint) run before the call to Go, proven by proxy*.test.ts and proxy-hardening.spec.ts.',
 	'api/operator/scope/+server.ts':
-		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.'
+		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.',
+	'api/client-errors/+server.ts':
+		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.'
 };
 
 /**
@@ -186,6 +188,19 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/auth-refresh.ts#isAuthExpired':
 			'Decides whether a 401 from Go is an expired session.',
 		'src/lib/server/auth-refresh.ts#refreshSession': 'The one silent renewal, then one replay.',
+		'src/lib/server/body-limits.ts#bodySizeRefusal':
+			"The body's length against the path's cap, before it is read: 411 for an upload without a length, 413 above the cap (pure, reads headers only).",
+		'src/lib/server/body-limits.ts#bodyTooLarge':
+			'413 body_too_large when a body without a length runs past 1 MiB (a fixed JSON answer).',
+		'src/lib/server/body-limits.ts#DEFAULT_BODY_LIMIT': 'The 1 MiB every path but an upload takes.',
+		'src/lib/server/body-limits.ts#declaredLength':
+			"The request's own Content-Length as a number (pure, reads headers only): the length an upload is counted to and forwarded with.",
+		'src/lib/server/body-limits.ts#readBodyCapped':
+			'Reads a non-upload body into memory once, stopping past 1 MiB (the buffer a refresh replays).',
+		'src/lib/server/body-limits.ts#UPLOAD_IDLE_MS':
+			'The 30 s an upload may go without a byte while it sends (a constant).',
+		'src/lib/server/body-limits.ts#uploadLimit':
+			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
 			"The one browser header forwarded: a bulk import chunk's or held-row retry's X-Command-Id (POST, a path ending /bulk or /bulk/retry, a UUID only); pure, no I/O.",
@@ -215,13 +230,19 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Writes the create answer's scoped token into lk_imp (httpOnly, SameSite=Strict, Path=/, the session's lifetime).",
 		'src/lib/server/impersonation.ts#readImpersonation':
 			'The held session, bound to the signed-in operator (cookie read only).',
+		'src/lib/server/log.ts#log':
+			'JSON warn lines: Go answers 500 or more, Go cannot be reached (or timed out), or an impersonation answer cannot be held: the correlation id, the route id, the method, the status and the duration; never the path, query, a header or a body (allow-listed keys only, no I/O but stdout).',
 		'src/lib/server/proxy.ts#buildUpstreamUrl': 'The only way a request path becomes a Go URL.',
+		'src/lib/server/proxy.ts#idleBoundedBody':
+			"Go's streamed answer body with an idle limit (30 s with no byte ends it, a long export that keeps sending is never cut); no I/O of its own (timers and the response's stream).",
 		'src/lib/server/proxy.ts#isTokenEndpoint': 'Token endpoints are never proxied.',
 		'src/lib/server/proxy.ts#pickResponseHeaders': 'Allowlist of response headers.',
 		'src/lib/server/proxy.ts#scrubsTokens': 'Token fields never reach the browser.',
 		'src/lib/server/proxy.ts#stripTokenFields': 'Token fields never reach the browser.',
 		'src/lib/server/proxy.ts#upstreamStatus': 'Maps an upstream failure to a status.',
 		'src/lib/server/proxy.ts#upstreamTimeout': 'Upstream deadline.',
+		'src/lib/server/proxy.ts#uploadTransfer':
+			"An upload's body as Go receives it (counted, cut past its declared length) and its clocks: 30 s idle while sending, then the path's time to first byte; no I/O of its own (timers and the request's stream).",
 		'src/lib/server/scope-context.ts#pageShowsCurrentContext': 'The context fingerprint check.',
 		'src/lib/server/scope.ts#clearOperatorScope':
 			'A session that opens ends the operator scope (the two are exclusive).',
@@ -244,6 +265,8 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check.',
 		'src/lib/server/http.ts#jsonError': 'JSON error answer.',
 		'src/lib/server/http.ts#upstreamJsonError': 'JSON error answer for an outage.',
+		'src/lib/server/log.ts#log':
+			'One JSON error line when a scope is not signed (502): the correlation id, the route id, the status, and for a tenant that fails a schema the failing field paths; never a value, the slug or the reason (allow-listed keys only, no I/O but stdout).',
 		'src/lib/server/scope-context.ts#pageShowsCurrentContext':
 			'The exit needs the fingerprint of the context shown.',
 		'src/lib/server/scope.ts#clearOperatorScope': 'Leaving the context clears the cookie.',
@@ -252,6 +275,17 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"Is the resolved tenant the caller's own (Go's sameID): pure, no I/O; decides whether a reason is needed.",
 		'src/lib/server/scope.ts#scopeFingerprint': 'The fingerprint the answer carries.',
 		'src/lib/server/scope.ts#setOperatorScope': 'Entering the context writes the signed cookie.'
+	},
+	'api/client-errors/+server.ts': {
+		'src/lib/server/client-errors.ts#clientReportWait':
+			'The rate: 30 reports a minute per client (an IPv6 client by its /64) and 300 in all (in-memory buckets; one warn line for what the ceiling refused): no Go call.',
+		'src/lib/server/client-errors.ts#sameOriginReport':
+			"First: 403 unless Sec-Fetch-Site is same-origin (else an Origin equal to the app's), 415 unless the body is declared JSON; reads request headers only.",
+		'src/lib/server/client-errors.ts#readClientErrorReport':
+			'Reads the body once, capped at 16 KiB, and parses it against the report schema: no Go call.',
+		'src/lib/server/client-errors.ts#logClientError':
+			'The one log line (log.ts scrubs the message and the stack): no Go call.',
+		'src/lib/server/http.ts#jsonError': 'JSON error answer (429 / 400).'
 	}
 };
 
@@ -290,7 +324,9 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/api/scope-reason.ts':
 			'The operator reason rule (ADR 0076 P3: trim, 1-500 printable ASCII) and its 400 code: pure, no I/O.',
 		'src/lib/config/nav.ts': 'The nav table the permission check reads: pure data and predicates.'
-	}
+	},
+	// no local value import: everything it uses is under src/lib/server and pinned above
+	'api/client-errors/+server.ts': {}
 };
 
 /**
@@ -422,7 +458,48 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// helpers no longer pass asOperator (goFetch now refuses it on a write; the session routes need none). No new
 	// import, cookie or answer; the header comment's item 9 says the same. Re-read in full after prettier; hash
 	// computed from the file (sha256, CRLF normalised).
-	'api/[...path]/+server.ts': 'f165e6019c31f2e1d419d71c',
+	// Correlation review (2026-12-17, production lane web Task 3, spec call 3, pre-flight F-B1): exactly two additions.
+	// (1) upstreamHeaders gets x-correlation-id = event.locals.correlationId (the BFF's own id, set first in the handle
+	// sequence from crypto.randomUUID() or the edge's UUID x-request-id behind ADDRESS_HEADER), beside the other headers
+	// built from scratch: a browser x-correlation-id is still never copied (tested). (2) After the upstream answers, a
+	// status >= 500 is one log('warn', 'upstream 5xx') line with correlation_id, route 'api/[...path]', method,
+	// upstream_status and duration_ms: never the path (a record id), the query, a header or a body. One new import,
+	// #lib/server/log.ts (pinned callee above; allow-listed keys only, writes to stdout). No new Go call, no cookie read
+	// or written, no token or browser header newly forwarded; the replay after a refresh logs its own answer. Re-read in
+	// full; hash computed from the file (sha256, CRLF normalised).
+	// Body caps review (2026-12-17, program task X1): before the body is read, bodySizeRefusal checks Content-Length
+	// against the path's cap from the one table (body-limits.ts): an upload path (POST v1/files, v1/files/employee-
+	// documents, v1/imports/marg/convert) without a length is 411 and above its cap 413 file_too_large {max_bytes};
+	// any other path's declared length above 1 MiB is 413 body_too_large. An upload's body (request.body) streams to
+	// Go unbuffered (duplex 'half'), so it is never replayed: an expiry 401 still refreshes the session once (cookies as
+	// before) and answers 503 upload_not_replayed instead of the replay. Every other body is read once through
+	// readBodyCapped (1 MiB, a chunked body included; past it 413 body_too_large, Go never called) and replayed as
+	// before. Header comment item 10. New import #lib/server/body-limits.ts (five pinned callees, pure but for reading
+	// the request's own body). No new Go call, cookie, header or log line; nothing of the body is logged. Re-read in
+	// full after prettier; hash computed from the file (sha256, CRLF normalised).
+	// Upload transfer review (2026-12-17, production lane A fix wave: review prodweb-A-bff I1, M2, M3, M7). An upload
+	// (uploadLimit: the one table, now with each path's time to first byte; MARG is POST v1/imports/marg-conversions)
+	// goes to Go with its verified Content-Length (declaredLength, after bodySizeRefusal) and its body through
+	// uploadTransfer (proxy.ts): counted, cut past the declared length or failed short of it (400
+	// body_length_mismatch), no byte for 30 s while sending ends it (408 upload_stalled), and only once the last byte is
+	// out does the path's time to first byte run (10 s; MARG 60 s); headersReceived stops it. No total budget while
+	// sending. Non-upload calls keep upstreamTimeout unchanged. upload_not_replayed reads "Your session renewed. Upload
+	// the file again." The two console.warn lines that wrote the path (a transport failure, an impersonation answer not
+	// held) are now log('warn') lines with correlation_id, route 'api/[...path]', method and status (the transport one
+	// adds duration_ms); never the path, query, a header or a body. New callees: body-limits#declaredLength,
+	// #UPLOAD_IDLE_MS, #uploadLimit (replaces #uploadBodyLimit), proxy#uploadTransfer; no new import module, Go call,
+	// cookie or forwarded browser header (content-length is the BFF's own verified number). Re-read in full after
+	// prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
+	// Response idle review (2026-12-17, production lane web, re-review prodweb-A Minor 2): the only change is the last
+	// statement. Go's answer body, once its headers are in (the path that streams straight through), goes through
+	// idleBoundedBody (proxy.ts, the clock the upload path uses): no byte from Go for 30 s (UPLOAD_IDLE_MS) cancels Go's
+	// side and errors the stream the browser reads, and one log('warn', 'upstream response stalled') line is written with
+	// correlation_id, route 'api/[...path]', method, status (Go's) and duration_ms; never the path, query, a header or a
+	// body. A body that keeps sending is never cut (no total budget). Header comment item 10 says the same. New import
+	// idleBoundedBody (pinned callee above; timers and the response's own stream, no I/O). No new Go call, cookie, header
+	// or forwarded browser value; the redirect, 401, session and impersonation branches above are untouched. Re-read in
+	// full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
+	'api/[...path]/+server.ts': 'f02880aa2ef719af4feb53c5',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,
@@ -445,7 +522,27 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// lk_imp: a refused entry (403, 400 reason, 404, 502) keeps the session (tested). Go calls: capabilities, the
 	// lookup, and that DELETE; DELETE handler unchanged; no new local import; nothing logged. Re-read in full after
 	// prettier; hash computed from the file (sha256, CRLF normalised).
-	'api/operator/scope/+server.ts': 'b1963d76cff076d727462b01'
+	// Log review (2026-12-17, production lane A fix wave, review prodweb-A-bff M7): the three console.error lines of a
+	// scope not signed (Go's lookup answer or the signed tenant fails its schema; the cookie code refuses the caller)
+	// are one log('error') line each through logUnsigned: correlation_id, route 'api/operator/scope', status 502, and
+	// for a schema failure error_message "fields: <paths>" (field paths only, as before; never a value, the slug or the
+	// reason). Same 502 answers; no new Go call, cookie or local import; new callee #lib/server/log.ts#log (pinned).
+	// Re-read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
+	'api/operator/scope/+server.ts': 'e6778117b094a5621b1174a1',
+	// New (2026-12-17, production lane Task 4): POST only. In order: assertCsrf (403), clientReportWait (429 with
+	// Retry-After; an in-memory bucket per client address), readClientErrorReport (the body read once, capped at 16 KiB,
+	// zod-strict: 400), logClientError (one error line, kind client), 204 no-store. No Go call, no fetch, no cookie read
+	// but lk_csrf (assertCsrf), none written; no local import. Read in full after prettier; hash computed from the file
+	// (sha256, CRLF normalised).
+	// Same-origin review (2026-12-17, production lane A fix wave, review prodweb-A-bff I4 and M1): the double-submit
+	// check (assertCsrf) is gone, because lk_csrf exists only after sign-in, so a signed-out page could never report.
+	// It is replaced by sameOriginReport, run first: 403 cross_origin unless Sec-Fetch-Site is same-origin (else, from a
+	// browser without it, an Origin equal to event.url.origin), 415 unless the content type is application/json, which
+	// a cross-site page cannot send without a CORS preflight this app never answers. Then clientReportWait (now 30 a
+	// minute per client, an IPv6 client by its /64, and 300 in all, with one warn line for what the ceiling refused),
+	// the capped body and the one log line, as before. No cookie read or written any more, no Go call, no local import.
+	// Read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
+	'api/client-errors/+server.ts': '83185ad195fd7c44f12a1e56'
 };
 
 /**

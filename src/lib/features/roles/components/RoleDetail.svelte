@@ -9,6 +9,7 @@
 	import { _ } from 'svelte-i18n';
 	import { IdChip } from '#lib/components/data/index.ts';
 	import { ChangedElsewhere, QueryState } from '#lib/components/feedback/index.ts';
+	import ContactSupportLink from '#lib/components/feedback/ContactSupportLink.svelte';
 	import { Select } from '#lib/components/form/index.ts';
 	import DetailPane, { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
 	import { Alert, Badge, Button, Card, Tabs } from '#lib/components/ui/index.ts';
@@ -229,7 +230,10 @@
 					{#if may.lifecycle}Reactivate it to edit it.{/if}
 				</Alert>
 			{:else if !may.update && !session.inTenantContext}
-				<p class="caption text-muted-foreground">{$_('pages.roles.readOnly')}</p>
+				<p class="caption text-muted-foreground">
+					{$_('pages.roles.readOnly')}
+					<ContactSupportLink />
+				</p>
 			{/if}
 			{#if error}<Alert variant="destructive">{error}</Alert>{/if}
 			<!-- The live region is in the pane before its content, so the confirmation is announced (a region inserted together with its text often is not). -->
