@@ -421,7 +421,7 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		expect(tabs()).toHaveLength(0);
 		expect(newButton()).toBeNull();
 		// ONE bulk bar: not also in place, where a second bar would be a second blurred layer
-		expect(text().match(/2 selected/g)).toHaveLength(1);
+		expect(text().match(/Selected: 2/g)).toHaveLength(1);
 		expect(target.querySelectorAll('.material-bar')).toHaveLength(1);
 	});
 
