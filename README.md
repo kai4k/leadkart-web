@@ -95,6 +95,7 @@ Go rate-limits login, refresh and password reset per client address (30 per minu
 - Go: list the BFF's address in `LEADKART_HTTP__TRUSTED_PROXIES`, or Go ignores the header and every user shares the BFF's bucket.
 - `XFF_DEPTH` must equal, never exceed, the number of proxies in front of the BFF that append to `X-Forwarded-For`. adapter-node reads `addresses[addresses.length - XFF_DEPTH]` (counted from the right, the end the proxies append to; `forwardedAddress` in `@sveltejs/adapter-server/runtime.js`, called from `adapter-node/src/handler.js` with `depth: XFF_DEPTH`). **Too small** reads a proxy's own hop: not spoofable, but every user shares one address, so one bucket of login attempts that anyone can fill to lock everyone out. **Too large** reads further left, into hops the client wrote itself: the address is client-spoofable, and the call fails only when the client sent fewer hops than the depth.
 - The BFF warns (at most once per five minutes, with a count) when it sends no address to Go, and when a request carries `X-Forwarded-For` while `ADDRESS_HEADER` is unset (it is probably behind a proxy and reporting the proxy's address for every user).
+- Correlation id: behind the edge (`ADDRESS_HEADER` set) the BFF keeps the edge's `X-Request-Id` as the request's correlation id, only in the edge's own format (a lower-case v4 UUID; anything else is replaced). The edge must overwrite whatever a client sent: Caddy `header_up X-Request-Id {http.request.uuid}` in the `reverse_proxy` block.
 
 ### Cookies
 

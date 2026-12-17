@@ -1,22 +1,25 @@
 /**
  * One correlation id per request, from the edge through the BFF and its proxy to Go (spec call 3). The edge (Caddy)
- * stamps `x-request-id`; the BFF keeps it only when it is a UUID and the deployment sits behind the edge
- * (`ADDRESS_HEADER` set: the same switch that makes adapter-node trust the edge's address), else it mints one. The id
+ * stamps `x-request-id` (`header_up X-Request-Id {http.request.uuid}`, overwriting whatever the client sent); the BFF
+ * keeps it only in that exact format (a lower-case v4 UUID) and only behind the edge (`ADDRESS_HEADER` set: the same
+ * switch that makes adapter-node trust the edge's address), else it mints one. The id
  * is `event.locals.correlationId`, the `x-correlation-id` response header, the `X-Correlation-ID` of every Go call
  * (`goFetch`, `goAuthFetch`, the proxy) and the `reference` an error page shows; Go logs the same id: the join.
  */
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getRequestEvent } from '$app/server';
-import { isUuid } from '#lib/utils/uuid.ts';
 import { config } from './config.ts';
 
 export const CORRELATION_HEADER = 'x-correlation-id';
 const EDGE_REQUEST_ID = 'x-request-id';
 
-/** The edge's `x-request-id` when it is a UUID and `trusted`, lower-cased; else a fresh UUID. */
+/** The one shape the edge mints (`{http.request.uuid}`, like `crypto.randomUUID()`): a lower-case v4 UUID. */
+const EDGE_ID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+
+/** The edge's `x-request-id` when `trusted` and in the edge's strict format; else a fresh UUID. */
 export function correlationIdFor(request: Request, trusted: boolean): string {
 	const edge = request.headers.get(EDGE_REQUEST_ID);
-	if (trusted && edge !== null && isUuid(edge)) return edge.toLowerCase();
+	if (trusted && edge !== null && EDGE_ID_FORMAT.test(edge)) return edge;
 	return crypto.randomUUID();
 }
 

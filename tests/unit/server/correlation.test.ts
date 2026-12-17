@@ -23,9 +23,19 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const req = (headers: Record<string, string> = {}) => new Request('http://app/home', { headers });
 
 describe('correlationIdFor', () => {
-	it('correlation id: a trusted UUID x-request-id is kept, anything else replaced', () => {
+	it("correlation id: a trusted x-request-id in the edge's strict format is kept, anything else replaced", () => {
 		expect(correlationIdFor(req({ 'x-request-id': EDGE_ID }), true)).toBe(EDGE_ID);
-		expect(correlationIdFor(req({ 'x-request-id': EDGE_ID.toUpperCase() }), true)).toBe(EDGE_ID);
+		// the edge mints a lower-case v4 UUID ({http.request.uuid}); any other shape a client could have chosen
+		for (const loose of [
+			EDGE_ID.toUpperCase(),
+			'0f8fad5b-d9cb-169f-a165-70867728950e',
+			'0f8fad5b-d9cb-469f-7165-70867728950e',
+			'00000000-0000-0000-0000-000000000000'
+		]) {
+			expect(correlationIdFor(req({ 'x-request-id': loose }), true), loose).not.toBe(
+				loose.toLowerCase()
+			);
+		}
 		// not behind the edge: a browser could choose the id
 		const untrusted = correlationIdFor(req({ 'x-request-id': EDGE_ID }), false);
 		expect(untrusted).not.toBe(EDGE_ID);
