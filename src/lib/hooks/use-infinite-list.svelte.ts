@@ -108,10 +108,14 @@ export function createInfiniteList<T, M = unknown>(
 	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
-	// the keys whose list already restarted once on a refused cursor (a second refusal is an error); read only
-	// inside the read, never rendered, so a plain set
+	// the keys whose list restarted on a refused cursor and has not landed a first page since (another refusal then is
+	// an error), and every cursor refused (refused again, it is an error: never the same cursor twice). A key's first
+	// page landing gives its budget back, so a tab living through two deploys restarts twice; another filter or sort
+	// is another key with its own. Read only inside the read, never rendered, so plain sets
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const restarted = new Set<string>();
+	// eslint-disable-next-line svelte/prefer-svelte-reactivity
+	const refusedCursors = new Set<string>();
 
 	const query = createInfiniteQuery(() => {
 		const read = options.read();
@@ -119,12 +123,22 @@ export function createInfiniteList<T, M = unknown>(
 			queryKey: read.queryKey,
 			queryFn: async ({ pageParam, signal, client }) => {
 				const cursor = pageParam as string | undefined;
+				const key = JSON.stringify(read.queryKey);
 				try {
-					return await read.queryFn({ cursor, signal, client });
+					const page = await read.queryFn({ cursor, signal, client });
+					if (cursor === undefined) restarted.delete(key);
+					return page;
 				} catch (err) {
-					const key = JSON.stringify(read.queryKey);
-					if (cursor === undefined || !refusedCursor(err) || restarted.has(key)) throw err;
+					const at = `${key} ${cursor}`;
+					if (
+						cursor === undefined ||
+						!refusedCursor(err) ||
+						restarted.has(key) ||
+						refusedCursors.has(at)
+					)
+						throw err;
 					restarted.add(key);
+					refusedCursors.add(at);
 					queueMicrotask(() => void client.resetQueries({ queryKey: read.queryKey, exact: true }));
 					const last: Page<T, M> = { items: [], has_more: false };
 					return last;

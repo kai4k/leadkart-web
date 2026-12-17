@@ -165,6 +165,49 @@ describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () =
 		dispose();
 	});
 
+	it('the restart budget comes back once a first page lands (a tab living through two deploys)', async () => {
+		const err = await refused();
+		const queryFn = vi
+			.fn()
+			.mockRejectedValueOnce(err)
+			.mockResolvedValueOnce({ items: [1], has_more: true, next_cursor: 'new' })
+			.mockRejectedValueOnce(err);
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'deploys'], queryFn }) })
+		);
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		await run({ pageParam: 'old', signal, client });
+		await run({ pageParam: undefined, signal, client });
+		// the next deploy refuses the new cursor: a fresh refusal, a fresh restart
+		expect(await run({ pageParam: 'new', signal, client })).toEqual({ items: [], has_more: false });
+		await Promise.resolve();
+		expect(client.resetQueries).toHaveBeenCalledTimes(2);
+		dispose();
+	});
+
+	it('a cursor refused twice is the error, even after a first page landed (never the same cursor again)', async () => {
+		const err = await refused();
+		const queryFn = vi
+			.fn()
+			.mockRejectedValueOnce(err)
+			.mockResolvedValueOnce({ items: [1], has_more: true, next_cursor: 'old' })
+			.mockRejectedValueOnce(err);
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'same'], queryFn }) })
+		);
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		await run({ pageParam: 'old', signal, client });
+		await run({ pageParam: undefined, signal, client });
+		await expect(run({ pageParam: 'old', signal, client })).rejects.toBe(err);
+		await Promise.resolve();
+		expect(client.resetQueries).toHaveBeenCalledTimes(1);
+		dispose();
+	});
+
 	it('a refused first page, or another refusal, is the error state as before', async () => {
 		const err = await refused();
 		const other = new Error('boom');
