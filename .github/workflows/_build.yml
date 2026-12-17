@@ -40,7 +40,7 @@ jobs:
       - name: Verify built service worker
         run: npx vitest run tests/unit/service-worker
 
-      - name: First-load cap (each key route, entries + layouts + page with static imports + render-blocking CSS; the one hard byte cap)
+      - name: First-load size (each key route, entries + layouts + page with static imports + render-blocking CSS; report only)
         run: npm run size:critical
 
       - name: Size report (every area, report only)

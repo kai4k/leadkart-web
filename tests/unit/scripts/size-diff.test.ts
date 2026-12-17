@@ -1,12 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import {
-	compareReports,
-	FAIL_BYTES,
-	NOISE_AREA_BYTES,
-	NOISE_DELTA_BYTES,
-	renderMarkdown,
-	SIZE_DIFF_MARKER
-} from '../../../scripts/size/diff.mjs';
+import { compareReports, renderMarkdown, SIZE_DIFF_MARKER } from '../../../scripts/size/diff.mjs';
 
 /** A size report (`npm run size:report`) holding only the areas a test names, gzip bytes each. */
 const report = (areas: Record<string, number>) => ({
@@ -27,36 +20,18 @@ describe('size diff: per area, against the base branch', () => {
 		expect(levelOf(100_000, 90_000)).toBe('ok');
 	});
 
-	it('warns above +5% and up to +10%', () => {
-		expect(levelOf(100_000, 105_001)).toBe('warn');
-		expect(levelOf(50_000, 55_000)).toBe('warn');
+	it('marks growth above +5% as grew, never as a failure', () => {
+		expect(levelOf(100_000, 105_001)).toBe('grew');
+		expect(levelOf(50_000, 500_000)).toBe('grew');
 	});
 
-	it('fails above +10%', () => {
-		expect(levelOf(50_000, 55_001)).toBe('fail');
+	it('marks growth above +10 kB as grew even under +5% (a large area)', () => {
+		expect(levelOf(1_000_000, 1_010_000)).toBe('ok');
+		expect(levelOf(1_000_000, 1_010_001)).toBe('grew');
 	});
 
-	it('noise floor: an area under 20 kB does not fail +10% on a change under 1 kB (it warns)', () => {
-		expect(levelOf(9_000, 9_000 + NOISE_DELTA_BYTES - 1)).toBe('warn');
-		expect(levelOf(9_000, 9_000 + NOISE_DELTA_BYTES)).toBe('fail');
-		expect(NOISE_AREA_BYTES).toBe(20_000);
-		expect(NOISE_DELTA_BYTES).toBe(1_000);
-	});
-
-	it('noise floor: +0.9 kB on a 4 kB area (+22.5%) warns and the PR passes without the label', () => {
-		const base = { areas: { a: { label: 'a', gzip: 4_000 } } };
-		const pr = { areas: { a: { label: 'a', gzip: 4_900 } } };
-		expect(compareReports(base, pr)).toMatchObject({ status: 'warn', failed: false });
-	});
-
-	it('fails above +10 kB even under +10% (a large area)', () => {
-		expect(levelOf(500_000, 500_000 + FAIL_BYTES)).toBe('ok');
-		expect(levelOf(500_000, 500_000 + FAIL_BYTES + 1)).toBe('fail');
-	});
-
-	it('a new area warns, and fails only above +10 kB (it has no percentage)', () => {
-		expect(levelOf(null, FAIL_BYTES)).toBe('warn');
-		expect(levelOf(null, FAIL_BYTES + 1)).toBe('fail');
+	it('a new area is marked grew (it has no percentage)', () => {
+		expect(levelOf(null, 2_000)).toBe('grew');
 		const row = compareReports(report({}), report({ a: 2_000 })).rows[0]!;
 		expect(row).toMatchObject({ base: null, pr: 2_000, delta: 2_000, pct: null });
 	});
@@ -67,22 +42,17 @@ describe('size diff: per area, against the base branch', () => {
 	});
 
 	it('an area of zero bytes that grows is judged as new', () => {
-		expect(levelOf(0, 500)).toBe('warn');
+		expect(levelOf(0, 500)).toBe('grew');
 	});
 
-	it('the result fails when one area fails, unless the PR carries the approval', () => {
-		const base = report({ a: 10_000, b: 10_000 });
-		const pr = report({ a: 10_000, b: 12_000 });
-		expect(compareReports(base, pr)).toMatchObject({ status: 'fail', failed: true });
-		expect(compareReports(base, pr, { approved: true })).toMatchObject({
-			status: 'approved',
-			failed: false
-		});
-	});
-
-	it('the result is a warning when the worst area warns, and ok when none moves', () => {
-		expect(compareReports(report({ a: 100 }), report({ a: 106 })).status).toBe('warn');
-		expect(compareReports(report({ a: 100 }), report({ a: 100 })).status).toBe('ok');
+	it('the result says whether any area grew; there is no failing verdict', () => {
+		const grown = compareReports(
+			report({ a: 10_000, b: 10_000 }),
+			report({ a: 10_000, b: 90_000 })
+		);
+		expect(grown.grew).toBe(true);
+		expect(grown).not.toHaveProperty('failed');
+		expect(compareReports(report({ a: 100 }), report({ a: 100 })).grew).toBe(false);
 	});
 
 	it('lists the PR’s areas in its order, then the areas it removed', () => {
@@ -99,16 +69,17 @@ describe('size diff: the PR comment', () => {
 		);
 		expect(md.startsWith(SIZE_DIFF_MARKER)).toBe(true);
 		expect(md).toContain('| Area | main (kB) | PR (kB) | Δ kB | Δ % | Result |');
-		expect(md).toContain('| a label | 100.00 | 112.00 | +12.00 | +12.0% | fail |');
+		expect(md).toContain('| a label | 100.00 | 112.00 | +12.00 | +12.0% | grew |');
 	});
 
-	it('names the approval label when the PR fails, and the approval when it carries it', () => {
-		const base = report({ a: 100_000 });
-		const pr = report({ a: 120_000 });
-		expect(renderMarkdown(compareReports(base, pr), 'main')).toContain('`size-approved`');
-		expect(renderMarkdown(compareReports(base, pr, { approved: true }), 'main')).toMatch(
-			/approved/i
+	it('says sizes are reported, never capped, and names no approval label', () => {
+		const md = renderMarkdown(
+			compareReports(report({ a: 100_000 }), report({ a: 120_000 })),
+			'main'
 		);
+		expect(md).toContain('grew');
+		expect(md).toMatch(/never capped/);
+		expect(md).not.toMatch(/size-approved|approv/i);
 	});
 
 	it('marks a new and a removed area instead of a percentage', () => {
@@ -116,7 +87,7 @@ describe('size diff: the PR comment', () => {
 			compareReports(report({ old: 1_000 }), report({ new: 1_000 })),
 			'main'
 		);
-		expect(md).toContain('| new label | — | 1.00 | +1.00 | new | warn |');
+		expect(md).toContain('| new label | — | 1.00 | +1.00 | new | grew |');
 		expect(md).toContain('| old label | 1.00 | — | -1.00 | removed | ok |');
 	});
 });

@@ -97,8 +97,8 @@ Gateway → Service → ViewModel → Component (`.dependency-cruiser.cjs`):
 - **install** `npm audit` (high+ blocks); **typecheck** `npm run check`.
 - **lint** `lint`, `lint:css`, `lint:deps`, `arch:check` (every `scripts/arch/check-*.mjs`), `lint:dead` (Knip); `npm run verify` runs them all.
 - **test** Vitest projects `server` (`tests/unit/{server,contract,scripts}`) and `client` (jsdom, the rest + co-located `*.test.ts`); components via `mount` / `flushSync`. Coverage floors only rise: statements 73%, branches 72%, functions 67%, lines 75%.
-- **build** + `size:critical` (first load of each key route in `scripts/size/key-routes.mjs`: Kit + app entries, every layout on the route and the page, each with its static imports, + render-blocking CSS; the largest ≤ 408 kB gzip: the one byte cap, the measured size; moved only by an owner-reviewed edit) + `size:report` (per area from Vite's manifest, report only).
-- **size** (PRs): each area against `main` in one sticky comment; warn > +5%, fail > +10% or +10 kB (an area < 20 kB fails +10% only from +1 kB) unless the owner's `size-approved` label (`docs/performance/size-budget-policy.md`).
+- **build** + `size:critical` (first load of each key route in `scripts/size/key-routes.mjs`: Kit + app entries, every layout on the route and the page, each with its static imports, + render-blocking CSS; the largest is printed) + `size:report` (per area from Vite's manifest), both report only: no byte caps (owner 2026-12-17).
+- **size** (PRs): each area against `main` in one sticky comment; report only, an area above +5% or +10 kB is marked `grew`, nothing fails (`docs/performance/size-budget-policy.md`).
 - **e2e** `tests/e2e/` on `server.ts` over the prebuilt `build/` (rebuild first) + `mock-server/`; chromium per PR, firefox + webkit on `main`.
 - **lighthouse** `test:lhci` (the key routes; mobile + desktop, median of 3): LCP > 2.5 s or CLS > 0.1 fails on both presets, TBT > 200 ms warns.
 - **visual** `test:visual`; **a11y** `test:a11y` (zero serious/critical WCAG 2.2 AA; each new route adds a check to `tests/a11y/routes.spec.ts`); **live** `test:live` on real Go.

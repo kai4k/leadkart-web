@@ -1,5 +1,6 @@
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { randomBytes } from 'node:crypto';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -90,16 +91,26 @@ const run = (name: string, cwd: string, args: string[] = [], env: Record<string,
 	spawnSync(process.execPath, [script(name), ...args], {
 		cwd,
 		encoding: 'utf8',
-		env: { ...process.env, SIZE_APPROVED: '', ...env }
+		env: { ...process.env, ...env }
 	});
 
 describe('size:critical (scripts/check-bundle-size.mjs)', () => {
-	it('prints each key route’s JS and CSS and passes under the cap', () => {
+	it('prints each key route’s JS and CSS and the largest, with no cap', () => {
 		const out = run('check-bundle-size.mjs', project());
 		expect(out.status).toBe(0);
 		for (const path of ['/signin', '/home', '/leads/all'])
 			expect(out.stdout).toMatch(new RegExp(`${path.replace('/', '\\/')}\\s+JS .* \\+ CSS .* = `));
-		expect(out.stdout).toMatch(/Largest: [\d.]+ kB {2}\(cap: \d+ kB\) ok/);
+		expect(out.stdout).toMatch(/Largest: [\d.]+ kB\n/);
+		expect(out.stdout).not.toMatch(/cap|OVER/i);
+	});
+
+	it('exits 0 on a build far past the old 408 kB cap, printing its numbers', () => {
+		const root = project();
+		// incompressible bytes: the gzip size stays near 500 kB
+		write(root, 'build/client/_app/immutable/nodes/5.js', randomBytes(500_000).toString('base64'));
+		const out = run('check-bundle-size.mjs', root);
+		expect(out.status).toBe(0);
+		expect(Number(/Largest: ([\d.]+) kB/.exec(out.stdout)?.[1])).toBeGreaterThan(408);
 	});
 
 	it('fails when a key route is gone from the build', () => {
@@ -155,19 +166,16 @@ describe('size:diff (scripts/size-diff.mjs)', () => {
 		return root;
 	};
 
-	it('exits 0 when nothing fails', () => {
+	it('exits 0 and prints the table when nothing grew', () => {
 		const root = reports(100_000, 101_000);
 		expect(run('size-diff.mjs', root, ['base.json', 'pr.json']).status).toBe(0);
 	});
 
-	it('exits 1 on growth past the rule, 0 with SIZE_APPROVED=1', () => {
-		const root = reports(100_000, 120_000);
-		const failed = run('size-diff.mjs', root, ['base.json', 'pr.json']);
-		expect(failed.status).toBe(1);
-		expect(failed.stdout).toContain('`size-approved`');
-		expect(
-			run('size-diff.mjs', root, ['base.json', 'pr.json'], { SIZE_APPROVED: '1' }).status
-		).toBe(0);
+	it('exits 0 on any growth, marking the area grew', () => {
+		const root = reports(100_000, 400_000);
+		const out = run('size-diff.mjs', root, ['base.json', 'pr.json']);
+		expect(out.status).toBe(0);
+		expect(out.stdout).toContain('| Shared | 100.00 | 400.00 | +300.00 | +300.0% | grew |');
 	});
 
 	it('writes the comment to --out, the same as it prints, under the base ref it is given', () => {
@@ -186,7 +194,7 @@ describe('size:diff (scripts/size-diff.mjs)', () => {
 		expect(written).toContain('| Area | release (kB) |');
 	});
 
-	it('exits 2, not 1, on a bad call or an unreadable report', () => {
+	it('exits 2 on a bad call or an unreadable report', () => {
 		const root = reports(1, 1);
 		const usage = run('size-diff.mjs', root, ['base.json']);
 		expect(usage.status).toBe(2);
