@@ -8,18 +8,16 @@
  */
 import type { Handle } from '@sveltejs/kit/hooks';
 import { getRequestEvent } from '$app/server';
+import { isMintedUuid } from '#lib/utils/uuid.ts';
 import { config } from './config.ts';
 
 export const CORRELATION_HEADER = 'x-correlation-id';
 const EDGE_REQUEST_ID = 'x-request-id';
 
-/** The one shape the edge mints (`{http.request.uuid}`, like `crypto.randomUUID()`): a lower-case v4 UUID. */
-const EDGE_ID_FORMAT = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
-
 /** The edge's `x-request-id` when `trusted` and in the edge's strict format; else a fresh UUID. */
 export function correlationIdFor(request: Request, trusted: boolean): string {
 	const edge = request.headers.get(EDGE_REQUEST_ID);
-	if (trusted && edge !== null && EDGE_ID_FORMAT.test(edge)) return edge;
+	if (trusted && edge !== null && isMintedUuid(edge)) return edge;
 	return crypto.randomUUID();
 }
 
