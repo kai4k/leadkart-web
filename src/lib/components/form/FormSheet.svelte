@@ -10,6 +10,7 @@
 		type AnyObjectSchema,
 		type FormSurfaceProps
 	} from './form-surface.svelte.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	/**
 	 * FormSheet: a form in a side sheet (the create / edit / assign pattern). The sheet is the
@@ -40,6 +41,8 @@
 		done
 	}: FormSurfaceProps<S, R> = $props();
 
+	// Mod Enter saves (FormSurfaceForm), Escape closes: the keys of a page with a form open
+	useShortcuts(() => (open ? ['form-save', 'form-close'] : []));
 	const surface = createFormSurface<S, R>(() => ({
 		open,
 		onOpenChange,

@@ -4,9 +4,18 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { readKnownLook, rememberLook } from '#lib/features/preferences/session-look.ts';
-import { DEFAULT_PREFERENCES, type Preferences } from '#lib/features/preferences/schema.ts';
+import {
+	DEFAULT_PREFERENCES,
+	serverPart,
+	type ServerPreferences
+} from '#lib/features/preferences/schema.ts';
 
-const OCEAN: Preferences = { ...DEFAULT_PREFERENCES, palette: 'ocean', mode: 'dark' };
+// what Go holds: the six axes of its contract (the single-key shortcuts are the device's)
+const OCEAN: ServerPreferences = serverPart({
+	...DEFAULT_PREFERENCES,
+	palette: 'ocean',
+	mode: 'dark'
+});
 
 beforeEach(() => window.sessionStorage.clear());
 
@@ -28,7 +37,7 @@ describe('the kept look', () => {
 		expect(readKnownLook('p1')).toBeNull();
 	});
 
-	it('keeps only the six axes', () => {
+	it('keeps only the six axes Go holds', () => {
 		window.sessionStorage.setItem(
 			'lk_read:preferences',
 			JSON.stringify({ person: 'p1', look: { ...OCEAN, extra: 'x' } })

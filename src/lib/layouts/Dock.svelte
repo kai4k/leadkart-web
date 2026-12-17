@@ -26,7 +26,15 @@
 	import type { Capabilities } from '#lib/features/auth/capabilities.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
+	import {
+		dockChord,
+		inOverlay,
+		isTypingTarget,
+		nextIndex,
+		ROVING_KEYS,
+		singleKeysOn
+	} from './dock-keys.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
 	import ScrollCue from './ScrollCue.svelte';
@@ -67,6 +75,7 @@
 	let pinned = $state(false);
 	let lastFocused = $state<number | null>(null);
 	let chordAt = 0;
+	useShortcuts(() => ['dock-move', 'dock-ends', 'help']);
 
 	const currentIndex = $derived(
 		Math.max(
@@ -109,10 +118,16 @@
 		if (to !== at) links[to]?.focus({ preventScroll: true });
 	}
 
-	/** `g` then a letter opens an app; `?` opens the sheet. Both stay out of the way of typing. */
+	/**
+	 * `g` then a letter opens an app; `?` opens the sheet. Both stay out of the way of typing. Heard in the capture
+	 * phase, before any element's keys: the key after a pending `g` is the chord's (taken, chord or not), never a
+	 * record's or a list's (`g c` in a lead is Companies, not Call).
+	 */
 	function onWindowKeydown(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target))
 			return;
+		// the person turned single-key shortcuts off (Look and feel; WCAG 2.1.4)
+		if (!singleKeysOn()) return;
 		// never behind an open modal, menu or list: the keys belong to it
 		if (inOverlay(e.target) || inOverlay(document.activeElement)) return;
 		if (e.key === '?') {
@@ -125,18 +140,17 @@
 		if (waiting) {
 			const key = dockChord(e.key);
 			const app = key ? apps.find((a) => a.key === key) : undefined;
-			if (app) {
-				e.preventDefault();
-				// not-a-guard: the chord opens an app already in the dock; the landing page is picked, not refused
-				void goto(href(app));
-			}
+			// the second key is the chord's: nothing nearer acts on it
+			if (e.key.length === 1) e.preventDefault();
+			// not-a-guard: the chord opens an app already in the dock; the landing page is picked, not refused
+			if (app) void goto(href(app));
 			return;
 		}
 		if (e.key === 'g' && !e.shiftKey) chordAt = Date.now();
 	}
 </script>
 
-<svelte:window onkeydown={onWindowKeydown} />
+<svelte:window onkeydowncapture={onWindowKeydown} />
 
 <div data-shell="dock">
 	<!-- shown only while the dock can slide away (auto-hide, or a very short screen): keeps it in view -->

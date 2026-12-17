@@ -8,7 +8,7 @@
 	 * LeadKart staff's queue of email-change requests is this app's other view (`StaffEmailChanges`, its own route).
 	 */
 	import { _ } from 'svelte-i18n';
-	import { ListPane, ListRow, SearchInput } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Alert, EmptyState } from '#lib/components/ui/index.ts';
 	import { Users } from '#lib/icons/index.ts';
@@ -75,12 +75,14 @@
 				{empty}
 			>
 				{#snippet toolbar()}
-					<SearchInput
-						value={search.value}
-						onSearch={(q) => (search.value = limitSearchBytes(q))}
-						label="Search people by email or name"
-						placeholder="Search by email or name"
-						maxlength={SEARCH_MAX}
+					<ListToolbar
+						search={{
+							value: search.value,
+							onSearch: (q) => (search.value = limitSearchBytes(q)),
+							label: 'Search people by email or name',
+							placeholder: 'Search by email or name',
+							maxlength: SEARCH_MAX
+						}}
 					/>
 					{#if partial && people.items.length > 0}
 						<Alert variant="warning" title={$_('pages.platformUsers.searchSlow.title')}>

@@ -9,7 +9,7 @@ vi.mock('$app/state', () => ({
 	}
 }));
 
-import { createUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
+import { createUrlFilters, readUrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 
 interface F {
 	[k: string]: string | string[] | undefined;
@@ -65,5 +65,20 @@ describe('createUrlFilters: accept', () => {
 		expect(open.filters.status).toEqual(['bogus', 'paid', 'void']);
 		expect(open.filters.placed_from).toBe('notadate');
 		expect(open.filters.kind).toBe('zzz');
+	});
+});
+
+describe('readUrlFilters: at most 25 values of a repeated filter (Go 5ag)', () => {
+	it('a hand-edited URL with 30 values keeps the first 25 distinct ones', () => {
+		const params = new URLSearchParams(
+			[...Array.from({ length: 30 }, (_x, i) => `city=c${i + 1}`), 'city=c1'].join('&')
+		);
+		const read = readUrlFilters<{ city: string[] }>(
+			{ city: { type: 'string[]', label: 'City' } },
+			params
+		);
+		expect(read.city).toHaveLength(25);
+		expect(read.city[0]).toBe('c1');
+		expect(read.city[24]).toBe('c25');
 	});
 });

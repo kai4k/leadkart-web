@@ -22,7 +22,8 @@ const DEFAULTS = {
 	'data-dock': 'bottom',
 	'data-dock-autohide': 'off',
 	'data-density': 'comfortable',
-	'data-transparency': 'glass'
+	'data-transparency': 'glass',
+	'data-shortcuts': 'on'
 } as const;
 
 const attr = (page: Page, name: string) => page.locator('html').getAttribute(name);
@@ -134,6 +135,7 @@ test.describe('Look and feel', () => {
 			['Dock position', 'Side', 'data-dock', 'side'],
 			['Hide the dock', 'Hide until needed', 'data-dock-autohide', 'on'],
 			['Density', 'Compact', 'data-density', 'compact'],
+			['Single-key shortcuts', 'Off', 'data-shortcuts', 'off'],
 			['Mode', 'Auto (follows your device)', 'data-mode', 'auto']
 		] as const;
 		for (const [group, option, name, value] of cases) {
@@ -142,7 +144,7 @@ test.describe('Look and feel', () => {
 		}
 	});
 
-	test('offers exactly six groups: none of the retired layout, navigation, width, sidebar or colour axes', async ({
+	test('offers exactly seven groups: none of the retired layout, navigation, width, sidebar or colour axes', async ({
 		page
 	}) => {
 		await open(page);
@@ -152,13 +154,33 @@ test.describe('Look and feel', () => {
 			'Dock position',
 			'Hide the dock',
 			'Density',
-			'Transparency'
+			'Transparency',
+			'Single-key shortcuts'
 		];
 		// each group's accessible name, in order, as the browser computes it (its heading, by aria-labelledby). Not an
 		// `evaluateAll` over the named dialog: under Playwright 1.65 that crashes the Firefox 159 page every time
 		const groups = page.getByRole('dialog', { name: 'Look and feel' }).getByRole('radiogroup');
 		await expect(groups).toHaveCount(names.length);
 		for (const [i, name] of names.entries()) await expect(groups.nth(i)).toHaveAccessibleName(name);
+	});
+
+	test('Single-key shortcuts Off: ? opens nothing, and the setting survives a reload (WCAG 2.1.4)', async ({
+		page
+	}) => {
+		await open(page);
+		const here = page.url();
+		await pick(page, 'Single-key shortcuts', 'Off');
+		await page.keyboard.press('Escape');
+		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toBeHidden();
+		await page.reload();
+		await page.locator('html[data-hydrated="true"]').waitFor({ state: 'attached' });
+		expect(await attr(page, 'data-shortcuts')).toBe('off');
+		await page.locator('body').click({ position: { x: 1, y: 1 } });
+		await page.keyboard.press('Shift+Slash');
+		await page.keyboard.press('g');
+		await page.keyboard.press('h');
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		expect(page.url()).toBe(here);
 	});
 
 	test('Transparency: Solid updates <html> with no reload, the next server render has it, and the hint is on screen', async ({

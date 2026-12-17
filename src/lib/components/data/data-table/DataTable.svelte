@@ -341,6 +341,7 @@
 					columns={hideableColumns(columns)}
 					{visibility}
 					onToggle={toggleColumn}
+					fixedShown={columns.length - hideableColumns(columns).length}
 				/>
 			</div>
 		{/if}

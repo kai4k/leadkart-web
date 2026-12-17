@@ -6,6 +6,7 @@
 	 * `search`, `category`), read in SQL before the page is cut, never narrowed in the browser. The view and the filters
 	 * live in the URL; the text typed in the search box is page state, never the address bar.
 	 */
+	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
@@ -50,8 +51,13 @@
 	);
 
 	let filtersOpen = $state(false);
-	let adding = $state(false);
 	const canAdd = $derived(session.canAny(...ACTION.catalogManage));
+	// "Add medicine" from the New menu (or n) lands here with ?new=1, under the button's own rule
+	let adding = $state(false);
+	createNewParam(
+		() => (adding = true),
+		() => canAdd
+	);
 
 	// the category names are read once the filter bar is opened
 	const categories = categoriesQuery(() => filtersOpen);

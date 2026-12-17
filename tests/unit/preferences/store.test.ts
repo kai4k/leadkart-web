@@ -25,7 +25,7 @@ describe('createPreferences', () => {
 		expect(storage.write).toHaveBeenCalledWith({ ...DEFAULT_PREFERENCES, mode: 'dark' });
 		expect(el.getAttribute('data-mode')).toBe('dark');
 	});
-	it('reset() writes the defaults and restores all 6 attributes', () => {
+	it('reset() writes the defaults and restores all 7 attributes', () => {
 		const { store, storage, el } = setup();
 		store.set({
 			mode: 'dark',
@@ -42,7 +42,8 @@ describe('createPreferences', () => {
 		expect(el.getAttribute('data-dock')).toBe('bottom');
 		expect(el.getAttribute('data-dock-autohide')).toBe('off');
 		expect(el.getAttribute('data-density')).toBe('comfortable');
-		expect(el.getAttributeNames().filter((n) => n.startsWith('data-'))).toHaveLength(6);
+		expect(el.getAttribute('data-shortcuts')).toBe('on');
+		expect(el.getAttributeNames().filter((n) => n.startsWith('data-'))).toHaveLength(7);
 	});
 	it('writes the palette and the dock axes onto the html element', () => {
 		const { store, el } = setup();

@@ -3,7 +3,7 @@
 	 * One option of the Look and feel panel: a radio tile with a preview and its visible label. A `wireframe`
 	 * preview is a miniature of the shell (bar, screen, dock) built from the colour tokens and picked by
 	 * `data-preview="{group}-{value}"` (pure CSS, no inline style); a `swatch` is the palette's logo tile,
-	 * picked by `data-swatch="{group}-{value}"`. Colours come only from tokens, so the previews follow the
+	 * picked by `data-swatch="{group}-{value}"`; a `plain` tile is its label alone. Colours come only from tokens, so the previews follow the
 	 * page's own mode and palette, except the mode and swatch tiles, which paint what each option looks
 	 * like whatever is selected (`--palette-*`, `--neutral-*`; the one place components read those).
 	 */
@@ -44,7 +44,7 @@
 				<span class="cz-nav"></span>
 			</span>
 		</span>
-	{:else}
+	{:else if kind === 'swatch'}
 		<span
 			class="cz-swatch border-border group-aria-checked/tile:ring-primary-indicator group-aria-checked/tile:ring-offset-popover mx-auto block size-10 rounded-full border group-aria-checked/tile:ring-2 group-aria-checked/tile:ring-offset-2"
 			data-swatch={id}

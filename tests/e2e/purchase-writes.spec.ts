@@ -914,7 +914,7 @@ test.describe('Purchase lists: filters', () => {
 		await expect(list.getByText(/PO-0001/)).toBeVisible();
 	});
 
-	test('?new=1 opens the order sheet once: closing it drops the parameter', async ({ page }) => {
+	test('?new=1 opens the order sheet once and leaves the address', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
 			supplierOptions

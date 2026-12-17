@@ -6,8 +6,8 @@
 	 * person who may do it; a section with a summary (Payables, Job work) shows it in the record pane until a record is
 	 * opened. How a section's list and record work is its entry in `sections.ts`; this component is the frame over them.
 	 */
+	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import { goto } from '$app/navigation';
-	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
@@ -121,15 +121,16 @@
 		path: (recordId) => recordPath(recordId)
 	});
 
-	// "New purchase order" from the New menu lands here with ?new=1
-	let creating = $state(page.url.searchParams.get('new') === '1');
+	// a New menu entry (New purchase order, New supplier, Enter bill, Book goods in) lands here with ?new=1
+	let creating = $state(false);
+	// the section create button's own rule (mayCreate)
+	createNewParam(
+		() => (creating = true),
+		() => mayCreate
+	);
 
-	/** The sheet opens and closes; the one-shot `?new=1` is dropped once it closes, so a reload does not reopen it. */
 	function setCreating(open: boolean) {
 		creating = open;
-		if (open || !page.url.searchParams.has('new')) return;
-		// not-a-guard: removes the one-shot ?new=1 from the address, on the same page
-		void goto(recordPath(id) as ResolvedPathname, { replace: true, reset: false });
 	}
 
 	function created(recordId: string) {

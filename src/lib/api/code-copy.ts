@@ -63,6 +63,12 @@ const CODES = [
 	// every keyset list (4t RG2-M6): a cursor the API did not issue; a filter that does not parse, or `order_id` beside a list parameter
 	'invalid_cursor',
 	'invalid_filter',
+	// the list framework (BFF 5ag, ListQueryRefused): more than 25 values of one filter, a sort that does not parse or
+	// that the list does not offer, a phone search under 4 digits; the field-named bounds are FILTER_BOUNDS below
+	'too_many_values',
+	'invalid_sort',
+	'sort_not_offered',
+	'phone_query_too_short',
 	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
 	'credit_note_limit_reached',
 	// receivables: the credit gate at confirm, and the credit account of a customer
@@ -243,6 +249,14 @@ const SHARED_KEYS: ReadonlyArray<readonly [string, string]> = [
 	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
 ];
 
+/**
+ * The field-named list refusals (BFF 5ag): `invalid_<f>_min`, `_max`, `_range` (an amount in paise) and `_from`,
+ * `_to`, `_range` (a date), whatever the field. One line per kind of bound, never per field; a code the table lists
+ * by name wins (`invalid_date` is no bound).
+ */
+const FILTER_BOUNDS = ['min', 'max', 'range', 'from', 'to'] as const;
+const FILTER_BOUND = new RegExp(`^invalid_[a-z][a-z0-9_]*_(${FILTER_BOUNDS.join('|')})$`);
+
 export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map([
 	...CODES.map((code): [string, string] => [code, `errors.code.${code}`]),
 	...SHARED_KEYS
@@ -250,7 +264,11 @@ export const GO_CODE_KEYS: ReadonlyMap<string, string> = new Map([
 
 /** The i18n key for a code, or undefined when the table does not know it. */
 export function goCodeKey(code: string | undefined): string | undefined {
-	return code === undefined ? undefined : GO_CODE_KEYS.get(code);
+	if (code === undefined) return undefined;
+	const known = GO_CODE_KEYS.get(code);
+	if (known !== undefined) return known;
+	const bound = FILTER_BOUND.exec(code)?.[1];
+	return bound === undefined ? undefined : `errors.filterBound.${bound}`;
 }
 
 /**

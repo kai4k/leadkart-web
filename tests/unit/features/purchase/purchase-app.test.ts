@@ -6,7 +6,9 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { flushSync } from 'svelte';
 
-const h = vi.hoisted(() => ({ goto: undefined as unknown as Mock }));
+const h = vi.hoisted(() => ({
+	goto: undefined as unknown as Mock
+}));
 vi.mock('#lib/features/purchase/queries.ts', async (importOriginal) =>
 	(await import('./support.ts')).queriesStub(await importOriginal<{ purchaseKeys: unknown }>())
 );
@@ -23,7 +25,6 @@ vi.mock('$app/navigation', async (importOriginal) => {
 		...(await importOriginal<Record<string, unknown>>()),
 		goto: h.goto,
 		pushState: vi.fn(),
-		replaceState: vi.fn(),
 		beforeNavigate: vi.fn()
 	};
 });
@@ -194,18 +195,18 @@ describe('the create action', () => {
 		await until(() => expect(h.goto).toHaveBeenCalledWith('/purchase/suppliers/new-id'));
 	});
 
-	it('?new=1 (from the New menu) opens the sheet at once, and closing it drops the one-shot from the address', async () => {
+	it('?new=1 (from the New menu) opens the sheet at once and drops the one-shot from the address', async () => {
 		hold(...ALL_READ, P.purchaseMaterialsManage);
 		world.data.rows = [];
 		(page as { url: URL }).url = new URL('http://localhost/purchase/materials?new=1');
 		mountIn(PurchaseApp, { section: 'materials' });
 		await vi.waitFor(() => expect(document.body.textContent).toContain('New packing material'));
-		const close = [...document.querySelectorAll<HTMLButtonElement>('[role="dialog"] button')].find(
-			(b) => /close|cancel/i.test(`${b.getAttribute('aria-label') ?? ''} ${b.textContent}`)
-		)!;
-		close.click();
+		// once, as the page runs (createNewParam): a reload or Back does not open it again
 		await until(() =>
-			expect(h.goto).toHaveBeenCalledWith('/purchase/materials', { replace: true, reset: false })
+			expect(h.goto).toHaveBeenCalledWith(
+				'/purchase/materials',
+				expect.objectContaining({ shallow: true, replace: true })
+			)
 		);
 	});
 

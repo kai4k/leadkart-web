@@ -26,6 +26,9 @@
 	import { loadCommandPalette } from '#lib/features/search/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { session } from '#lib/features/auth/index.ts';
+	import { inOverlay, isPlainShortcut, singleKeysOn } from '#lib/utils/typing-target.ts';
+	import { openCreate } from '#lib/hooks/use-new-param.svelte.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	const shell = getShellContext();
 
@@ -36,6 +39,21 @@
 	let paletteOpen = $state(false);
 
 	function onKeydown(e: KeyboardEvent) {
+		// n: this app's first New entry (config/shortcuts.ts), never while typing or under an overlay
+		if (
+			e.key === 'n' &&
+			!e.shiftKey &&
+			singleKeysOn() &&
+			isPlainShortcut(e) &&
+			!inOverlay(document.activeElement)
+		) {
+			const entry = creates.find((c) => c.app === app?.key);
+			if (!entry) return;
+			e.preventDefault();
+			// the entry is one visibleCreates offered this viewer
+			openCreate(entry.href);
+			return;
+		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
 			if (!canSearch) return;
 			e.preventDefault();
@@ -51,6 +69,8 @@
 
 	// New: the create entries of the apps the viewer may open, each one only if its own rule allows it
 	const creates = $derived(visibleCreates(session.capabilities, session.inTenantContext));
+	// Mod K, and n while this app has a create for the viewer
+	useShortcuts(() => (creates.some((c) => c.app === app?.key) ? ['search', 'new'] : ['search']));
 
 	// the crumb text is the first thing to go when the bar narrows; `sr-only` keeps it for assistive tech
 	// the phone bar names the page: the last crumb, else the app, else Home

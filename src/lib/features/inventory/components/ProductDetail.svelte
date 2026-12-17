@@ -65,6 +65,7 @@
 		<DetailPane
 			testId="product-detail"
 			footer={canEdit || (canStock && product.is_active) ? productActions : undefined}
+			keys={canEdit ? { e: () => edit.show() } : undefined}
 		>
 			{#snippet title()}<span data-testid="product-title">{product.name}</span>{/snippet}
 			{#snippet meta()}<p>{productMeta(product)}</p>{/snippet}

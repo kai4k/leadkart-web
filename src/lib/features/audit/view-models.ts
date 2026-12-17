@@ -1,11 +1,26 @@
 /** Pure transforms for the activity feeds: what the filters ask of Go. No async, no DOM, no side effects. */
 import { dayRangeInstants, type DayRange } from '#lib/utils/day-range.ts';
+import { formatDate } from '#lib/utils/format.ts';
 import type { ActivityDto } from './schemas';
 import type { ActivityParams } from './types';
 
 /** The feed's filter as Go reads it: who did it, and the chosen days as instants. */
 export function activityParams(actor: string, range: DayRange): ActivityParams {
 	return { actor: actor || undefined, ...dayRangeInstants(range) };
+}
+
+/** The "When" chip of the feed: the chosen days as the app shows a day ("1 Dec 2026"), or null with none. */
+export type WhenChip =
+	| { kind: 'between'; start: string; end: string }
+	| { kind: 'from'; start: string }
+	| { kind: 'until'; end: string };
+
+export function whenChip(range: DayRange): WhenChip | null {
+	if (range.start && range.end)
+		return { kind: 'between', start: formatDate(range.start), end: formatDate(range.end) };
+	if (range.start) return { kind: 'from', start: formatDate(range.start) };
+	if (range.end) return { kind: 'until', end: formatDate(range.end) };
+	return null;
 }
 
 /**

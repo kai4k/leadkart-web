@@ -1,7 +1,8 @@
 import { z } from 'zod';
+import { SINGLE_KEYS_ATTRIBUTE } from '#lib/utils/typing-target.ts';
 
 /**
- * The six look axes (Pebble World, spec 5), one list per axis. This is the only place that knows the
+ * The look axes (Pebble World, spec 5, and the single-key shortcuts of WCAG 2.1.4), one list per axis. This is the only place that knows the
  * legal values: the cookie decoder, the store, the `<html data-*>` writer and the Look and feel panel
  * all read it, so nothing that reaches the document can be anything but a member of these lists.
  */
@@ -13,7 +14,10 @@ export const PREFERENCE_VALUES = {
 	autoHideDock: ['off', 'on'],
 	density: ['comfortable', 'compact'],
 	/** how see-through bars and panels are: glass (the default), reduced ("Tinted"), off ("Solid") */
-	transparency: ['glass', 'reduced', 'off']
+	transparency: ['glass', 'reduced', 'off'],
+	/** the single-key shortcuts (`/`, `n`, `?`, a record's keys, the `g` chords): on, or off for speech input and stray
+	 * key presses (WCAG 2.1.4) */
+	shortcuts: ['on', 'off']
 } as const;
 
 export type PreferenceKey = keyof typeof PREFERENCE_VALUES;
@@ -27,7 +31,8 @@ export const DEFAULT_PREFERENCES: Readonly<Preferences> = Object.freeze({
 	dock: 'bottom',
 	autoHideDock: 'off',
 	density: 'comfortable',
-	transparency: 'glass'
+	transparency: 'glass',
+	shortcuts: 'on'
 });
 
 /** The `<html>` attribute each axis is written to. CSS selects on these. */
@@ -37,8 +42,29 @@ export const PREFERENCE_ATTRIBUTES: Readonly<Record<PreferenceKey, string>> = Ob
 	dock: 'data-dock',
 	autoHideDock: 'data-dock-autohide',
 	density: 'data-density',
-	transparency: 'data-transparency'
+	transparency: 'data-transparency',
+	shortcuts: SINGLE_KEYS_ATTRIBUTE
 });
+
+/**
+ * The axes Go's preferences resource holds (`PreferencesDto`): the sync reads, compares and saves only these. The
+ * single-key shortcuts stay the device's (the `lk_ui` cookie) until Go's contract has a field for them.
+ */
+export const SERVER_PREFERENCE_KEYS = [
+	'palette',
+	'mode',
+	'dock',
+	'autoHideDock',
+	'density',
+	'transparency'
+] as const satisfies readonly PreferenceKey[];
+
+export type ServerPreferences = Pick<Preferences, (typeof SERVER_PREFERENCE_KEYS)[number]>;
+
+/** The part of a look Go holds. */
+export function serverPart(p: ServerPreferences): ServerPreferences {
+	return Object.fromEntries(SERVER_PREFERENCE_KEYS.map((k) => [k, p[k]])) as ServerPreferences;
+}
 
 /** Is `value` a legal value for `key`? The one membership test the store and the codec share. */
 export function isPreferenceValue<K extends PreferenceKey>(
@@ -62,6 +88,7 @@ export const preferencesSchema = z
 		dock: axis('dock'),
 		autoHideDock: axis('autoHideDock'),
 		density: axis('density'),
-		transparency: axis('transparency')
+		transparency: axis('transparency'),
+		shortcuts: axis('shortcuts')
 	})
 	.catch(() => ({ ...DEFAULT_PREFERENCES })) as unknown as z.ZodType<Preferences>;
