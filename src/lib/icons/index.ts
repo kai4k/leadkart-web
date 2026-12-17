@@ -27,7 +27,6 @@ export {
 	AlertTriangle,
 	ArrowDown,
 	ArrowUpDown,
-	Bookmark,
 	ArrowLeftRight,
 	ArrowLeft,
 	ArrowRight,

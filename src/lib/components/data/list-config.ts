@@ -1,6 +1,6 @@
 /**
  * The list config contract (W3 lists, spec §5): what one list declares so the shared toolbar, filter bar, sort menu,
- * saved views and register serve it. A rollout (W3 plans 4 and 6) adopts a list by writing its feature's
+ * and register serve it. A rollout (W3 plans 4 and 6) adopts a list by writing its feature's
  * `list-config.ts` and nothing else shared:
  *
  *   // src/lib/features/<x>/list-config.ts
@@ -9,7 +9,7 @@
  *     fields: ORDER_FILTER_FIELDS,                // the bar: FilterBar kinds, a `member` field injected by the page
  *     url: ORDER_URL_FILTERS,                     // what the URL may hold: statuses, dates, amounts, places, record ids
  *     accept: filterAccept(ORDER_FILTER_FIELDS),
- *     page: ORDER_PAGE_FILTERS,                   // owner / team (member: true, a saved view keeps them), typed text
+ *     page: ORDER_PAGE_FILTERS,                   // owner / team (member: true: opaque keys, never in the URL), typed text
  *     sort: { options: [{ value: 'placed:desc', label: 'Newest first' }, ...] }, // Go's offered sorts, in its order
  *     register: ORDER_REGISTER_COLUMNS            // the register layout (the accounts lists)
  *   };
@@ -21,7 +21,7 @@
  *   // the app: the list's params from the state (a pure view-model, also read by the first screen) plus `sort`
  *   ordersList(() => orderListParams(list.filters.filters, list.page?.values, list.search.value, list.sort.value));
  *   <ListToolbar search=... fields={list.config.fields} urlFilters={list.filters} pageFilters={list.page}
- *                sort={list.sort} views={savedViewsMenu} export={exportAction} />
+ *                sort={list.sort} export={exportAction} />
  *   <ListPane selection={createBulkSelection(() => list.scopeKey)} bulkActions={ORDER_BULK_ACTIONS} ... />
  *
  * `sort` may be a function of the view and the URL: a view or a URL filter served by its own Go statement offers fewer
@@ -61,7 +61,7 @@ export interface ListConfig<
 	/** what the URL holds */
 	url: UrlFiltersSchema<U>;
 	accept: UrlFilterAccept;
-	/** page-state filters: member keys (a saved view keeps them) and typed text or phone (never saved) */
+	/** page-state filters: member keys (opaque, never in the URL) and typed text or phone */
 	page?: PageFiltersSchema<P>;
 	sort: ListConfigSort;
 	/** the register layout's columns (the accounts lists): the layout switch shows when a list has them */

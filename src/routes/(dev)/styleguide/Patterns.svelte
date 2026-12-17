@@ -29,12 +29,7 @@
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
-	import { QueryClientProvider } from '@tanstack/svelte-query';
-	import { renderQueryClient } from '#lib/api/query-client.ts';
 	import { createListState, type UrlFiltersSchema } from '#lib/hooks/index.ts';
-	import { SavedViewsMenu } from '#lib/features/saved-views/menu.ts';
-	import { savedViewKeys } from '#lib/features/saved-views/queries.ts';
-	import { demoSavedViews } from './demo-saved-views.ts';
 	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import SortMenu from '#lib/components/data/SortMenu.svelte';
 	import ListRegister from '#lib/components/data/ListRegister.svelte';
@@ -77,7 +72,7 @@
 	import { FileText, Inbox, ShoppingCart, Users } from '#lib/icons/index.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
-	import { P, session } from '#lib/features/auth/index.ts';
+	import { P } from '#lib/features/auth/index.ts';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 	import { catalogueCaps } from './catalogue-caps.ts';
 
@@ -191,14 +186,6 @@
 	const toolbarFilters = toolbarList.filters;
 	const toolbarPageFilters = toolbarList.page;
 	const toolbarSort = toolbarList.sort;
-	// the demo's saved views, seeded and never re-read (the catalogue calls no Go route the mock does not serve)
-	// the catalogue has no app shell: the menu's queries get the render's client here
-	const catalogueQueries = renderQueryClient();
-	catalogueQueries.setQueryDefaults(savedViewKeys.list(TOOLBAR_LIST_KEY), { staleTime: Infinity });
-	catalogueQueries.setQueryData(
-		savedViewKeys.list(TOOLBAR_LIST_KEY),
-		demoSavedViews(TOOLBAR_LIST_KEY, session.principal?.membershipId ?? '')
-	);
 	let ownerChip = $state<PageFilterChip | null>({
 		key: 'owner',
 		label: 'Owner',
@@ -710,13 +697,7 @@
 		fields={toolbarFields}
 		urlFilters={toolbarFilters}
 		chips={ownerChip ? [ownerChip] : []}
-	>
-		{#snippet views()}
-			<QueryClientProvider client={catalogueQueries}>
-				<SavedViewsMenu list={toolbarList} />
-			</QueryClientProvider>
-		{/snippet}
-	</ListToolbar>
+	/>
 
 	<!-- SearchInput is drawn once, inside the ListToolbar above -->
 	{@render row(
@@ -734,15 +715,6 @@
 			noun="bills"
 			caption="Bills register"
 		/>
-	</div>
-	{@render row(
-		'SavedViewsMenu',
-		"A list's views in the toolbar's views slot: the app's presets, the viewer's own, then the team's. A view keeps the URL filters, the member filters, sort and layout; never a typed name or phone. Archive, never delete."
-	)}
-	<div data-testid="styleguide-saved-views">
-		<QueryClientProvider client={catalogueQueries}>
-			<SavedViewsMenu list={toolbarList} />
-		</QueryClientProvider>
 	</div>
 	{@render row(
 		'SortMenu',

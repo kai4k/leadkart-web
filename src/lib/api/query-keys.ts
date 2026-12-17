@@ -36,9 +36,7 @@ export const queryRoots = {
 	/** The company's import log (each file imported, by kind). */
 	imports: ['imports'],
 	/** What the company's data misses ("Complete your data"): a write that fills a field re-reads it. */
-	completeness: ['completeness'],
-	/** The caller's saved views of each list (their own and the team's) and their default. */
-	savedViews: ['saved-views']
+	completeness: ['completeness']
 } as const;
 
 /**

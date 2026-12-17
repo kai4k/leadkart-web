@@ -9,8 +9,8 @@
 >
 	/**
 	 * ListToolbar: THE toolbar of every list (spec §5: one toolbar), the same in every app, in its list pane's
-	 * `toolbar`. One row that wraps in a narrow pane: the search box, the saved views (`views`, the app renders
-	 * `SavedViewsMenu` into it: a component never imports a feature), the "Filters" toggle (`aria-expanded`, only when
+	 * `toolbar`. One row that wraps in a narrow pane: the search box, the list's views (`views`: ResourceListPage's
+	 * saved-view tabs; a feature renders its own menu into it, a component never imports a feature), the "Filters" toggle (`aria-expanded`, only when
 	 * the list has filter fields), the sort menu (`sort`, `SortMenu`: the one sort contract), the layout switch
 	 * (`layout`, list or register: the accounts lists), the page's own `actions` (a narrowing that is not a chip, "One
 	 * customer") and the `export` slot (the list's `ExportAction`, its params from the list config plus `sort`). Under the
@@ -60,7 +60,7 @@
 		actions?: Snippet;
 		/** the list's order: the sort menu beside Filters */
 		sort?: ListSort;
-		/** the saved views (the app renders `SavedViewsMenu` here) */
+		/** the list's views (ResourceListPage's saved-view tabs) */
 		views?: Snippet;
 		/** the list or register layout (the accounts lists) */
 		layout?: { value: ListLayout; set: (value: ListLayout) => void };
