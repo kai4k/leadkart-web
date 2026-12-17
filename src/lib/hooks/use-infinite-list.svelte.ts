@@ -13,9 +13,9 @@
  *   queryFn receives `{ cursor }` derived from `getNextPageParam`.
  *
  * A cursor Go refuses (`400 invalid_cursor`: issued before a deploy, or for another sort; cursor v2, spec §4.3)
- * restarts the list from its first page, silently, once per key: the refused next page ends as an empty last page (no
- * error state) and the query is reset, so its first page is read again. A second refusal on the same key is the
- * error state.
+ * restarts the list from its first page, silently, once per list identity (key): the refused next page ends as an
+ * empty last page (no error state) and the query is reset, so its first page is read again. A second refusal on the
+ * same identity is the error state, until a page after the first lands or the identity changes.
  *
  * Svelte canon: a factory closing over `$state` (the sentinel ref).
  * The IntersectionObserver lifecycle is pinned to a `$effect` declared
@@ -108,36 +108,41 @@ export function createInfiniteList<T, M = unknown>(
 	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
-	// the keys whose list restarted on a refused cursor and has not landed a first page since (another refusal then is
-	// an error), and every cursor refused (refused again, it is an error: never the same cursor twice). A key's first
-	// page landing gives its budget back, so a tab living through two deploys restarts twice; another filter or sort
-	// is another key with its own. Read only inside the read, never rendered, so plain sets
-	// eslint-disable-next-line svelte/prefer-svelte-reactivity
-	const restarted = new Set<string>();
+	// The list identity (key: filters, sort, search) now read, and the identity that restarted on a refused cursor. One
+	// restart per identity: the budget comes back only when a page AFTER the first lands (the restarted list reads on)
+	// or the identity changes, never on the restarted first page itself, or a Go that refuses a different cursor each
+	// time would restart the list at every scroll. Every cursor refused is kept too (refused again, it is an error).
+	// Read only inside the read, never rendered, so plain values and a plain set
+	let identity: string | undefined;
+	let restartedIdentity: string | undefined;
 	// eslint-disable-next-line svelte/prefer-svelte-reactivity
 	const refusedCursors = new Set<string>();
 
 	const query = createInfiniteQuery(() => {
 		const read = options.read();
+		const key = JSON.stringify(read.queryKey);
+		if (key !== identity) {
+			identity = key;
+			restartedIdentity = undefined;
+		}
 		return {
 			queryKey: read.queryKey,
 			queryFn: async ({ pageParam, signal, client }) => {
 				const cursor = pageParam as string | undefined;
-				const key = JSON.stringify(read.queryKey);
 				try {
 					const page = await read.queryFn({ cursor, signal, client });
-					if (cursor === undefined) restarted.delete(key);
+					if (cursor !== undefined && restartedIdentity === key) restartedIdentity = undefined;
 					return page;
 				} catch (err) {
 					const at = `${key} ${cursor}`;
 					if (
 						cursor === undefined ||
 						!refusedCursor(err) ||
-						restarted.has(key) ||
+						restartedIdentity === key ||
 						refusedCursors.has(at)
 					)
 						throw err;
-					restarted.add(key);
+					restartedIdentity = key;
 					refusedCursors.add(at);
 					queueMicrotask(() => void client.resetQueries({ queryKey: read.queryKey, exact: true }));
 					const last: Page<T, M> = { items: [], has_more: false };

@@ -11,9 +11,15 @@ type Captured = {
 	) => string | undefined;
 	initialPageParam: undefined;
 };
-const captured = vi.hoisted(() => ({ opts: undefined as unknown, data: undefined as unknown }));
+const captured = vi.hoisted(() => ({
+	opts: undefined as unknown,
+	/** the options function itself: a test re-reads it as a list does when its filters change */
+	reread: undefined as undefined | (() => unknown),
+	data: undefined as unknown
+}));
 vi.mock('@tanstack/svelte-query', () => ({
 	createInfiniteQuery: (fn: () => unknown) => {
+		captured.reread = fn;
 		captured.opts = fn();
 		return {
 			get data() {
@@ -165,12 +171,13 @@ describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () =
 		dispose();
 	});
 
-	it('the restart budget comes back once a first page lands (a tab living through two deploys)', async () => {
+	it('the restart budget comes back once a page after the first lands (a tab living through two deploys)', async () => {
 		const err = await refused();
 		const queryFn = vi
 			.fn()
 			.mockRejectedValueOnce(err)
 			.mockResolvedValueOnce({ items: [1], has_more: true, next_cursor: 'new' })
+			.mockResolvedValueOnce({ items: [2], has_more: true, next_cursor: 'newer' })
 			.mockRejectedValueOnce(err);
 		const { dispose } = inRoot(() =>
 			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'deploys'], queryFn }) })
@@ -180,10 +187,64 @@ describe('createInfiniteList and a refused cursor (cursor v2, spec §4.3)', () =
 		const signal = new AbortController().signal;
 		await run({ pageParam: 'old', signal, client });
 		await run({ pageParam: undefined, signal, client });
-		// the next deploy refuses the new cursor: a fresh refusal, a fresh restart
-		expect(await run({ pageParam: 'new', signal, client })).toEqual({ items: [], has_more: false });
+		// the restarted list reads on: a page after the first lands, so the budget is back
+		await run({ pageParam: 'new', signal, client });
+		// the next deploy refuses the next cursor: a fresh refusal, a fresh restart
+		expect(await run({ pageParam: 'newer', signal, client })).toEqual({
+			items: [],
+			has_more: false
+		});
 		await Promise.resolve();
 		expect(client.resetQueries).toHaveBeenCalledTimes(2);
+		dispose();
+	});
+
+	it('Go refusing a different cursor on every second page restarts once, then the error', async () => {
+		const err = await refused();
+		// every list read: a first page that offers a new cursor, then a next page that Go refuses
+		let n = 0;
+		const queryFn = vi.fn(({ cursor }: { cursor?: string }) => {
+			if (cursor !== undefined) throw err;
+			return { items: [1], has_more: true, next_cursor: `c${++n}` };
+		});
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'drift'], queryFn }) })
+		);
+		const run = (captured.opts as { queryFn: WithClient }).queryFn;
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		await run({ pageParam: undefined, signal, client });
+		await run({ pageParam: 'c1', signal, client }); // refused: the one restart
+		await run({ pageParam: undefined, signal, client }); // the restarted first page
+		await expect(run({ pageParam: 'c2', signal, client })).rejects.toBe(err);
+		await run({ pageParam: undefined, signal, client });
+		await expect(run({ pageParam: 'c3', signal, client })).rejects.toBe(err);
+		await Promise.resolve();
+		expect(client.resetQueries).toHaveBeenCalledTimes(1);
+		dispose();
+	});
+
+	it('another list identity (filters, sort, search) has its own restart', async () => {
+		const err = await refused();
+		let key = 'a';
+		const queryFn = vi.fn().mockRejectedValue(err);
+		const { dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t', 'identity', key], queryFn }) })
+		);
+		const client = { resetQueries: vi.fn().mockResolvedValue(undefined) };
+		const signal = new AbortController().signal;
+		const run = () => (captured.opts as { queryFn: WithClient }).queryFn;
+		await run()({ pageParam: 'x', signal, client });
+		// the person changes a filter: the list is another one, its budget is whole
+		key = 'b';
+		captured.opts = captured.reread!();
+		await run()({ pageParam: 'y', signal, client });
+		// and back to the first: it is a new identity again, so it may restart again
+		key = 'a';
+		captured.opts = captured.reread!();
+		await run()({ pageParam: 'z', signal, client });
+		await Promise.resolve();
+		expect(client.resetQueries).toHaveBeenCalledTimes(3);
 		dispose();
 	});
 
