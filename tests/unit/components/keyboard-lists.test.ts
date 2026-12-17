@@ -1,0 +1,185 @@
+/**
+ * Keyboard-first (W3 lists spec §5, 3.17): the keys of a list, a record and a form, one registry for the sheet.
+ * Keys never fire inside a text field, except Ctrl/Cmd+Enter and Escape.
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createRawSnippet, flushSync, mount, unmount } from 'svelte';
+import ListHost from './keyboard-list-host.svelte';
+import DetailPane from '#lib/components/layout/DetailPane.svelte';
+import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
+import ShortcutSheet from '#lib/layouts/ShortcutSheet.svelte';
+import { SHORTCUTS } from '#lib/config/shortcuts.ts';
+import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
+import { shown } from '../helpers/wait.ts';
+
+let target: HTMLElement;
+let component: ReturnType<typeof mount> | undefined;
+afterEach(() => {
+	if (component) unmount(component);
+	component = undefined;
+	target?.remove();
+	document.body.innerHTML = '';
+});
+
+const press = (el: Element, key: string, init: KeyboardEventInit = {}) => {
+	const e = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
+	el.dispatchEvent(e);
+	flushSync();
+	return e;
+};
+
+function renderList() {
+	target = document.body.appendChild(document.createElement('div'));
+	const onOpen = vi.fn();
+	const onNew = vi.fn();
+	let selection!: { isSelected: (id: string) => boolean };
+	component = mount(ListHost, {
+		target,
+		props: {
+			items: [
+				{ id: 'a', name: 'Mahesh Agarwal' },
+				{ id: 'b', name: 'Sunita Jain' },
+				{ id: 'c', name: 'Ravi Nair' }
+			],
+			onOpen,
+			onNew,
+			expose: (s: typeof selection) => (selection = s)
+		}
+	});
+	flushSync();
+	const rows = () => [...target.querySelectorAll<HTMLElement>('[data-slot="list-row"] > button')];
+	return { onOpen, onNew, rows, selection: () => selection };
+}
+
+describe('ListPane keys', () => {
+	it('ListPane: j/k move focus, Enter opens, x toggles', () => {
+		const { rows, onOpen, selection } = renderList();
+		rows()[0]!.focus();
+		press(document.activeElement!, 'j');
+		expect(document.activeElement).toBe(rows()[1]);
+		press(document.activeElement!, 'ArrowDown');
+		expect(document.activeElement).toBe(rows()[2]);
+		press(document.activeElement!, 'k');
+		expect(document.activeElement).toBe(rows()[1]);
+		press(document.activeElement!, 'ArrowUp');
+		expect(document.activeElement).toBe(rows()[0]);
+		// Enter on a button activates it: the browser's own (jsdom does not), the row is a native button
+		rows()[0]!.click();
+		expect(onOpen).toHaveBeenCalledWith('a');
+		press(document.activeElement!, 'x');
+		expect(selection().isSelected('a')).toBe(true);
+		press(document.activeElement!, 'x');
+		expect(selection().isSelected('a')).toBe(false);
+	});
+
+	it('slash focuses search', () => {
+		renderList();
+		const outside = target.querySelector<HTMLElement>('[data-testid="outside"]')!;
+		outside.focus();
+		const e = press(outside, '/');
+		expect(e.defaultPrevented).toBe(true);
+		expect(document.activeElement).toBe(target.querySelector('input[type="search"]'));
+		// typing a slash in the box is a slash
+		const typed = press(document.activeElement!, '/');
+		expect(typed.defaultPrevented).toBe(false);
+	});
+});
+
+describe('DetailPane keys', () => {
+	const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
+
+	it('DetailPane record keys do not fire while typing', () => {
+		const call = vi.fn();
+		const edit = vi.fn();
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(DetailPane as never, {
+			target,
+			props: {
+				title: text('<span>Sunrise Pharma</span>'),
+				children: text('<div><button type="button">Act</button><input aria-label="Note" /></div>'),
+				keys: { c: call, e: edit }
+			}
+		});
+		flushSync();
+		press(target.querySelector('button')!, 'c');
+		expect(call).toHaveBeenCalledTimes(1);
+		press(target.querySelector('button')!, 'e');
+		expect(edit).toHaveBeenCalledTimes(1);
+		press(target.querySelector('input')!, 'c');
+		expect(call).toHaveBeenCalledTimes(1);
+		// a modifier is the browser's
+		press(target.querySelector('button')!, 'c', { ctrlKey: true });
+		expect(call).toHaveBeenCalledTimes(1);
+	});
+});
+
+describe('form keys', () => {
+	it('FormSheet submits on Ctrl+Enter', async () => {
+		const { default: Host } = await import('../stubs/FormSurfaceHost.svelte');
+		const onSubmit = vi.fn().mockResolvedValue(undefined);
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(Host, {
+			target,
+			props: reactiveProps({
+				surface: 'sheet' as const,
+				open: true,
+				seed: 'Asha',
+				onSubmit,
+				onOpenChange: vi.fn()
+			})
+		});
+		flushSync();
+		const input = await shown<HTMLInputElement>('input[name="name"]');
+		press(input, 'Enter', { ctrlKey: true });
+		await vi.waitFor(() => expect(onSubmit).toHaveBeenCalledWith({ name: 'Asha' }));
+	});
+
+	it('LineItemsEditor Enter walks cells and adds a line', () => {
+		const lines = [
+			{ label: 'Paracip 500', qty: 1, rate: 10 },
+			{ label: 'Amoxy 250', qty: 2, rate: 20 }
+		];
+		const adder = createRawSnippet(() => ({
+			render: () => '<div><input aria-label="Add a medicine" data-testid="adder" /></div>'
+		}));
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(LineItemsEditor as never, {
+			target,
+			props: reactiveProps({
+				lines,
+				columns: [
+					{ key: 'qty', label: 'Quantity', kind: 'integer' },
+					{ key: 'rate', label: 'Rate', kind: 'money' }
+				],
+				label: 'Order lines',
+				title: (l: { label: string }) => l.label,
+				adder
+			})
+		});
+		flushSync();
+		const cells = [...target.querySelectorAll<HTMLInputElement>('[data-part="line-fields"] input')];
+		expect(cells).toHaveLength(4);
+		cells[0]!.focus();
+		for (let i = 1; i < cells.length; i++) {
+			const e = press(document.activeElement!, 'Enter');
+			expect(e.defaultPrevented).toBe(true);
+			expect(document.activeElement).toBe(cells[i]);
+		}
+		// the last cell of the last line: on to what adds a line
+		press(document.activeElement!, 'Enter');
+		expect(document.activeElement).toBe(target.querySelector('[data-testid="adder"]'));
+	});
+});
+
+describe('the shortcut registry', () => {
+	it('ShortcutSheet lists every registry entry', async () => {
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(ShortcutSheet, { target, props: { open: true, apps: [] } });
+		flushSync();
+		const dialog = await shown('[role="dialog"]');
+		for (const s of SHORTCUTS) expect(dialog.textContent).toContain(s.label);
+		expect(new Set(SHORTCUTS.map((s) => s.where))).toEqual(
+			new Set(['everywhere', 'lists', 'record', 'forms'])
+		);
+	});
+});

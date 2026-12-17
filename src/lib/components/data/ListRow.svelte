@@ -54,9 +54,10 @@
 	const uid = $props.id();
 	const rowSelection = getRowSelection();
 
-	/** Space on a selectable row picks it; the record opens with Enter or a click only. */
+	/** Space or `x` on a selectable row picks it; the record opens with Enter or a click only. */
 	function onkeydown(event: KeyboardEvent) {
-		if (!rowSelection || event.key !== ' ') return;
+		if (!rowSelection || event.ctrlKey || event.metaKey || event.altKey) return;
+		if (event.key !== ' ' && event.key !== 'x') return;
 		event.preventDefault();
 		rowSelection.toggle();
 	}

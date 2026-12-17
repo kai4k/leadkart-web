@@ -1,6 +1,6 @@
 /**
  * The dock's keyboard rules, pure: the `g` then letter chord for each app, the arithmetic of roving focus
- * along the dock, and the one test for "the person is typing" that every global shortcut shares.
+ * along the dock (the typing test every shortcut shares is `#lib/utils/typing-target.ts`).
  */
 import type { AppKey } from '#lib/config/nav.ts';
 
@@ -60,25 +60,5 @@ export const ROVING_KEYS: readonly string[] = [
 	'End'
 ];
 
-/** True inside an open modal, menu or list box, whose keys are its own (a `g h` there must not navigate behind it). */
-export function inOverlay(el: EventTarget | null): boolean {
-	return (
-		el instanceof Element &&
-		el.closest(
-			'[aria-modal="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]'
-		) !== null
-	);
-}
-
-/** True when keys go into text: a field, a select or editable content. Shortcuts stay out of its way. */
-export function isTypingTarget(el: EventTarget | null): boolean {
-	if (!(el instanceof HTMLElement)) return false;
-	return (
-		el instanceof HTMLInputElement ||
-		el instanceof HTMLTextAreaElement ||
-		el instanceof HTMLSelectElement ||
-		el.isContentEditable ||
-		el.getAttribute('contenteditable') === 'true' ||
-		el.getAttribute('contenteditable') === ''
-	);
-}
+// the typing and overlay tests are every shortcut's: one copy, in utils
+export { inOverlay, isTypingTarget } from '#lib/utils/typing-target.ts';

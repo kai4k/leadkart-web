@@ -155,6 +155,22 @@ describe('New', () => {
 		);
 	});
 
+	it("n opens the app's first create", async () => {
+		const { goto } = await import('$app/navigation');
+		vi.mocked(goto).mockClear();
+		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
+		const press = (el: Element) =>
+			el.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }));
+		press(document.body);
+		expect(goto).toHaveBeenCalledWith('/settings/roles/new');
+		// never while typing
+		vi.mocked(goto).mockClear();
+		const input = document.body.appendChild(document.createElement('input'));
+		press(input);
+		input.remove();
+		expect(goto).not.toHaveBeenCalled();
+	});
+
 	it('still offers New role inside a company (where role creation actually works)', async () => {
 		sessionState.inTenantContext = true;
 		try {

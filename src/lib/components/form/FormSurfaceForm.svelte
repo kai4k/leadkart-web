@@ -34,13 +34,30 @@
 		const name = fieldName(e);
 		if (name) form.validateField(name);
 	}
+	// Ctrl/Cmd+Enter saves from any field (config/shortcuts.ts, 'forms'), as the footer's submit button does
+	let formEl = $state<HTMLFormElement | null>(null);
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.altKey || e.defaultPrevented) return;
+		e.preventDefault();
+		formEl?.requestSubmit();
+	}
 	function oninput(e: Event) {
 		const name = fieldName(e);
 		if (name) form.clearIfValid(name);
 	}
 </script>
 
-<form id={formId} class="stack stack-relaxed" {onsubmit} {onfocusout} {oninput} novalidate>
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Ctrl/Cmd+Enter from any field of the form submits it) -->
+<form
+	bind:this={formEl}
+	id={formId}
+	class="stack stack-relaxed"
+	{onsubmit}
+	{onfocusout}
+	{oninput}
+	{onkeydown}
+	novalidate
+>
 	<FormOutcome error={form.bannerError} />
 	{#key resetKey}
 		{@render fields(form)}

@@ -43,6 +43,7 @@
  *   - meta/ctrl/alt held → bail (browser shortcuts + Cmd+K win)
  */
 import { SvelteMap } from 'svelte/reactivity';
+import { isTypingTarget } from '#lib/utils/typing-target.ts';
 
 export type KeyableItem = { id: string };
 
@@ -69,14 +70,6 @@ export interface KeyboardListNav<TItem> {
 	handleKey(event: KeyboardEvent): void;
 	onFocusIn(): void;
 	onFocusOut(event: FocusEvent): void;
-}
-
-function isTypingTarget(target: EventTarget | null): boolean {
-	if (!(target instanceof HTMLElement)) return false;
-	const tag = target.tagName;
-	if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return true;
-	if (target.isContentEditable) return true;
-	return false;
 }
 
 export function createKeyboardListNav<TItem = KeyableItem>(

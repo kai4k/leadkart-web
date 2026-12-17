@@ -126,16 +126,36 @@
 	const firstColumn = (line: L) => columns.find((c) => !c.when || c.when(line));
 	const errorOf = (col: LineColumn<L>, line: L, i: number): string | undefined =>
 		col.error?.(line) ?? (firstColumn(line) === col ? lineError(i) : undefined);
+
+	// Enter walks the line fields like Tab (config/shortcuts.ts, 'forms'), never submitting half a document; after the
+	// last field of the last line it goes to what adds a line (the caller's adder)
+	let fieldset = $state<HTMLFieldSetElement | null>(null);
+	const CELLS =
+		'[data-part="line-fields"] input:not([disabled]):not([readonly]):not([type="hidden"])';
+	function onkeydown(e: KeyboardEvent) {
+		if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+		const cells = [...(fieldset?.querySelectorAll<HTMLElement>(CELLS) ?? [])];
+		const at = cells.indexOf(e.target as HTMLElement);
+		if (at < 0) return;
+		e.preventDefault();
+		const next =
+			cells[at + 1] ??
+			fieldset?.querySelector<HTMLElement>('[data-part="line-adder"] :is(input, button)');
+		next?.focus();
+	}
 </script>
 
+<!-- svelte-ignore a11y_no_noninteractive_element_interactions (Enter from a line field moves to the next one) -->
 <fieldset
+	bind:this={fieldset}
 	class="stack min-w-0"
+	{onkeydown}
 	{name}
 	aria-describedby={listError ? errorId : undefined}
 	data-testid={testId}
 >
 	<legend class="sr-only">{label}</legend>
-	{#if adder}{@render adder()}{/if}
+	{#if adder}<div data-part="line-adder">{@render adder()}</div>{/if}
 	{#if listError}<p id={errorId} class="text-destructive text-sm" role="alert">{listError}</p>{/if}
 
 	{#each lines as line, i (rowId(line))}
@@ -159,7 +179,10 @@
 			{:else}
 				<span></span>
 			{/if}
-			<div class={['col-span-2 grid gap-3', fieldsPerRow === 3 ? 'grid-cols-3' : 'grid-cols-2']}>
+			<div
+				data-part="line-fields"
+				class={['col-span-2 grid gap-3', fieldsPerRow === 3 ? 'grid-cols-3' : 'grid-cols-2']}
+			>
 				{#each columns as col (col.key)}
 					{#if col.when && !col.when(line)}
 						<!-- the column does not apply to this line -->

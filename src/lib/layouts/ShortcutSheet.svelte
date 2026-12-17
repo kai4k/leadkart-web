@@ -1,12 +1,13 @@
 <script lang="ts">
 	/**
 	 * The keyboard shortcuts, one dialog (milk, like every dialog): the `g` chords for the apps the viewer
-	 * has in the dock (never one they cannot open), then the shortcuts that work anywhere. The Dock opens
+	 * has in the dock (never one they cannot open), then every entry of the registry (`config/shortcuts.ts`) by where it acts. The Dock opens
 	 * it with `?` and owns the chords this lists; the list reads the same chord map, so the two never drift.
 	 */
 	import { _ } from 'svelte-i18n';
 	import { Dialog } from '#lib/components/ui/index.ts';
 	import type { App } from '#lib/config/nav.ts';
+	import { SHORTCUT_PLACES, SHORTCUTS } from '#lib/config/shortcuts.ts';
 	import { chordKeyOf } from './dock-keys.ts';
 
 	let {
@@ -53,37 +54,23 @@
 					{/each}
 				</ul>
 			</section>
-			<section aria-labelledby="shortcuts-any" class="stack stack-tight">
-				<h3 id="shortcuts-any" class="text-sm font-semibold">{$_('shell.shortcuts.anywhere')}</h3>
-				<ul class="stack stack-tight">
-					<li class="flex items-center justify-between gap-4 text-sm">
-						<span>{$_('shell.shortcuts.search')}</span>
-						<span class="inline-flex items-center gap-1">
-							<kbd class={KEY}>{mod}</kbd><kbd class={KEY}>K</kbd>
-						</span>
-					</li>
-					<li class="flex items-center justify-between gap-4 text-sm">
-						<span>{$_('shell.shortcuts.dockMove')}</span>
-						<span class="inline-flex items-center gap-1">
-							<kbd class={KEY}>←</kbd><kbd class={KEY}>→</kbd><kbd class={KEY}>↑</kbd><kbd
-								class={KEY}
-							>
-								↓
-							</kbd>
-						</span>
-					</li>
-					<li class="flex items-center justify-between gap-4 text-sm">
-						<span>{$_('shell.shortcuts.dockEnds')}</span>
-						<span class="inline-flex items-center gap-1">
-							<kbd class={KEY}>Home</kbd><kbd class={KEY}>End</kbd>
-						</span>
-					</li>
-					<li class="flex items-center justify-between gap-4 text-sm">
-						<span>{$_('shell.shortcuts.help')}</span>
-						<kbd class={KEY}>?</kbd>
-					</li>
-				</ul>
-			</section>
+			{#each SHORTCUT_PLACES as place (place.where)}
+				<section aria-labelledby="shortcuts-{place.where}" class="stack stack-tight">
+					<h3 id="shortcuts-{place.where}" class="text-sm font-semibold">{place.heading}</h3>
+					<ul class="stack stack-tight">
+						{#each SHORTCUTS.filter((s) => s.where === place.where) as shortcut (shortcut.label)}
+							<li class="flex items-center justify-between gap-4 text-sm">
+								<span>{shortcut.label}</span>
+								<span class="inline-flex items-center gap-1">
+									{#each shortcut.keys.split(' ') as k, i (i)}
+										<kbd class={KEY}>{k === 'Mod' ? mod : k}</kbd>
+									{/each}
+								</span>
+							</li>
+						{/each}
+					</ul>
+				</section>
+			{/each}
 		</Dialog.Body>
 	</Dialog.Content>
 </Dialog.Root>

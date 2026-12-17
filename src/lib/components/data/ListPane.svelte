@@ -14,6 +14,7 @@
 	import BulkActionBar, { type BulkAction } from './BulkActionBar.svelte';
 	import PagedList from './PagedList.svelte';
 	import SelectableRow from './SelectableRow.svelte';
+	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
 
 	type Props = {
 		list: InfiniteList<T>;
@@ -59,6 +60,36 @@
 		selection,
 		bulkActions = []
 	}: Props = $props();
+
+	// the list's keys (config/shortcuts.ts, 'lists'): j / k and the arrows walk the rows, Enter opens one (the row is a
+	// link or a button), x or Space picks it in a bulk list (ListRow), / goes to the search (n, the app's New, is the
+	// shell's: Topbar)
+	let section = $state<HTMLElement | null>(null);
+	const STEP: Record<string, 1 | -1> = { j: 1, ArrowDown: 1, k: -1, ArrowUp: -1 };
+
+	function onRowsKeydown(e: KeyboardEvent) {
+		const step = STEP[e.key];
+		if (step === undefined || !isPlainShortcut(e) || !(e.target instanceof Element)) return;
+		const rows = [
+			...(section?.querySelectorAll<HTMLElement>('[data-part="rows"] [data-slot="list-row"]') ?? [])
+		];
+		const at = rows.findIndex((r) => r.contains(e.target as Element));
+		const next = rows[at < 0 ? 0 : at + step];
+		const main = next?.querySelector<HTMLElement>(':scope > a, :scope > button');
+		if (!main) return;
+		e.preventDefault();
+		main.focus();
+		main.scrollIntoView?.({ block: 'nearest' });
+	}
+
+	function onWindowKeydown(e: KeyboardEvent) {
+		if (!isPlainShortcut(e) || inOverlay(document.activeElement)) return;
+		if (e.key !== '/') return;
+		const search = section?.querySelector<HTMLElement>('header input[type="search"], header input');
+		if (!search) return;
+		e.preventDefault();
+		search.focus();
+	}
 </script>
 
 {#snippet selectableRow(item: T)}
@@ -69,7 +100,14 @@
 
 <!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
 	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
-<section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
+<svelte:window onkeydown={onWindowKeydown} />
+
+<section
+	bind:this={section}
+	aria-label={title}
+	class="flex h-full min-h-0 flex-col"
+	data-testid={testId}
+>
 	<header class="bg-card border-border flex shrink-0 flex-col gap-2 border-b p-3">
 		<div class="flex items-center gap-2">
 			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />
@@ -86,7 +124,8 @@
 		{#if selection}<BulkActionBar {selection} actions={bulkActions} class="static" />{/if}
 	</header>
 
-	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto">
+	<!-- svelte-ignore a11y_no_static_element_interactions (the rows' own links and buttons take the focus; this only walks it) -->
+	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto" onkeydown={onRowsKeydown}>
 		<PagedList
 			{list}
 			{noun}

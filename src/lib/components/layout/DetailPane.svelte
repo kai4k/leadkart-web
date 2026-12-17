@@ -19,6 +19,8 @@
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
+	import type { RecordKey } from '#lib/config/shortcuts.ts';
+	import { isPlainShortcut } from '#lib/utils/typing-target.ts';
 
 	type Props = {
 		/** the record's name: the pane's heading */
@@ -39,6 +41,11 @@
 		 * started it is gone (WCAG 2.4.3), e.g. the footer action a result removed.
 		 */
 		heading?: HTMLElement | null;
+		/**
+		 * The record's keys while focus is in the pane (`config/shortcuts.ts`, 'record'): `c` call, `w` WhatsApp,
+		 * `l` log a call, `e` edit; each the same action as its button. Never while typing.
+		 */
+		keys?: Partial<Record<RecordKey, () => void>>;
 	};
 	let {
 		title,
@@ -49,8 +56,17 @@
 		footer,
 		footerNote,
 		testId,
-		heading = $bindable(null)
+		heading = $bindable(null),
+		keys
 	}: Props = $props();
+
+	function onkeydown(e: KeyboardEvent) {
+		if (!keys || e.shiftKey || !isPlainShortcut(e)) return;
+		const run = keys[e.key.toLowerCase() as RecordKey];
+		if (!run) return;
+		e.preventDefault();
+		run();
+	}
 	// the body scrolls: a record with no control in it (read-only facts) is still scrolled by keyboard, so while it
 	// scrolls and holds nothing to Tab to, the body takes focus itself, as a region named by the record (WCAG 2.1.1;
 	// axe scrollable-region-focusable). A record that fits, or has a control, adds no tab stop.
@@ -66,7 +82,13 @@
 	</div>
 {/snippet}
 
-<div data-slot="detail-pane" data-testid={testId} class="flex h-full min-h-0 flex-1 flex-col">
+<!-- svelte-ignore a11y_no_static_element_interactions (the record's keys reach it from the controls inside) -->
+<div
+	data-slot="detail-pane"
+	data-testid={testId}
+	class="flex h-full min-h-0 flex-1 flex-col"
+	{onkeydown}
+>
 	<!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 	<div
 		data-part="body"
