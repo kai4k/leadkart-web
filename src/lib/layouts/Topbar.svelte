@@ -28,6 +28,7 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
 	import { goto } from '$app/navigation';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 	import type { ResolvedPathname } from '$app/types';
 
 	const shell = getShellContext();
@@ -63,6 +64,8 @@
 
 	// New: the create entries of the apps the viewer may open, each one only if its own rule allows it
 	const creates = $derived(visibleCreates(session.capabilities, session.inTenantContext));
+	// Mod K, and n while this app has a create for the viewer
+	useShortcuts(() => (creates.some((c) => c.app === app?.key) ? ['search', 'new'] : ['search']));
 
 	// the crumb text is the first thing to go when the bar narrows; `sr-only` keeps it for assistive tech
 	// the phone bar names the page: the last crumb, else the app, else Home

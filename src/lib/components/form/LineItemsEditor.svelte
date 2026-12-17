@@ -47,6 +47,7 @@
 	import NumberInput from './NumberInput.svelte';
 	import TextField from './TextField.svelte';
 	import { lineKey } from '#lib/utils/line-errors.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	type Props = {
 		lines: L[];
@@ -128,12 +129,15 @@
 		col.error?.(line) ?? (firstColumn(line) === col ? lineError(i) : undefined);
 
 	// Enter walks the line fields like Tab (config/shortcuts.ts, 'forms'), never submitting half a document; after the
-	// last field of the last line it goes to what adds a line (the caller's adder)
+	// last field of the last line it goes to what adds a line (the caller's adder). A key a field already used (a
+	// combobox choosing an option) or one still composing (IME input) is not the editor's
+	useShortcuts(() => ['line-next']);
 	let fieldset = $state<HTMLFieldSetElement | null>(null);
 	const CELLS =
 		'[data-part="line-fields"] input:not([disabled]):not([readonly]):not([type="hidden"])';
 	function onkeydown(e: KeyboardEvent) {
-		if (e.key !== 'Enter' || e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
+		if (e.key !== 'Enter' || e.defaultPrevented || e.isComposing) return;
+		if (e.ctrlKey || e.metaKey || e.altKey || e.shiftKey) return;
 		const cells = [...(fieldset?.querySelectorAll<HTMLElement>(CELLS) ?? [])];
 		const at = cells.indexOf(e.target as HTMLElement);
 		if (at < 0) return;

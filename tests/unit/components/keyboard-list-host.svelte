@@ -2,7 +2,7 @@
 	/** A selectable ListPane with a search box and a create action: the keys a list answers to. */
 	import ListPane from '#lib/components/data/ListPane.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import SearchInput from '#lib/components/data/SearchInput.svelte';
+	import ListToolbar from '#lib/components/data/ListToolbar.svelte';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 
 	type Item = { id: string; name: string };
@@ -46,7 +46,7 @@
 		<button type="button" onclick={onNew}>New lead</button>
 	{/snippet}
 	{#snippet toolbar()}
-		<SearchInput value="" onSearch={() => {}} label="Search leads" />
+		<ListToolbar search={{ value: '', onSearch: () => {}, label: 'Search leads' }} />
 	{/snippet}
 	{#snippet row(item: Item)}
 		<ListRow onclick={() => onOpen(item.id)}>

@@ -18,7 +18,7 @@
 		createKeyboardListNav,
 		type KeyboardListNav
 	} from '#lib/hooks/use-keyboard-list-nav.svelte.ts';
-	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	type Props = {
 		list: InfiniteList<T>;
@@ -67,24 +67,21 @@
 
 	// the list's keys (config/shortcuts.ts, 'lists'), the one list keyboard (createKeyboardListNav, APG roving
 	// tabindex): one row is the tab stop; j / k and the arrows walk the rows, Home / End jump to the ends, Enter opens
-	// one (the row is a link or a button), x picks it in a bulk list (Space too: ListRow), / goes to the search (n, the
-	// app's New, is the shell's: Topbar)
-	let section = $state<HTMLElement | null>(null);
+	// one (the row is a link or a button), x picks it in a bulk list (Space too: ListRow); / is the search's
+	// (ListToolbar), n the shell's (Topbar)
 	const nav = createKeyboardListNav<T>({
 		getId: (item) => rowKey(item),
 		onToggleSelect: (item) => selection?.toggle(rowKey(item))
 	});
 	$effect.pre(() => nav.setItems(list.items));
+	useShortcuts(() => [
+		'list-next',
+		'list-prev',
+		'list-ends',
+		'list-open',
+		...(selection ? (['list-select'] as const) : [])
+	]);
 	const indexOf = $derived(new Map(list.items.map((item, i) => [rowKey(item), i])));
-
-	function onWindowKeydown(e: KeyboardEvent) {
-		if (!isPlainShortcut(e) || inOverlay(document.activeElement)) return;
-		if (e.key !== '/') return;
-		const search = section?.querySelector<HTMLElement>('header input[type="search"], header input');
-		if (!search) return;
-		e.preventDefault();
-		search.focus();
-	}
 </script>
 
 {#snippet paneRow(item: T)}
@@ -100,14 +97,8 @@
 
 <!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
 	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
-<svelte:window onkeydown={onWindowKeydown} />
 
-<section
-	bind:this={section}
-	aria-label={title}
-	class="flex h-full min-h-0 flex-col"
-	data-testid={testId}
->
+<section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
 	<header class="bg-card border-border flex shrink-0 flex-col gap-2 border-b p-3">
 		<div class="flex items-center gap-2">
 			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />

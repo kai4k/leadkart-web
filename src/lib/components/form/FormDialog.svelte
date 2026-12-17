@@ -10,6 +10,7 @@
 		type AnyObjectSchema,
 		type FormSurfaceProps
 	} from './form-surface.svelte.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	/**
 	 * FormDialog: a short form in a centred dialog (the same behaviour as FormSheet: reset on open, busy veto, one
@@ -37,6 +38,8 @@
 		done
 	}: FormSurfaceProps<S, R> = $props();
 
+	// Mod Enter saves (FormSurfaceForm), Escape closes: the keys of a page with a form
+	useShortcuts(() => ['form-save', 'form-close']);
 	const surface = createFormSurface<S, R>(() => ({
 		open,
 		onOpenChange,

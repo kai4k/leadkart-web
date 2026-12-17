@@ -19,7 +19,8 @@
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { Skeleton } from '#lib/components/ui/index.ts';
 	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
-	import type { RecordKey } from '#lib/config/shortcuts.ts';
+	import { RECORD_SHORTCUT, type RecordKey } from '#lib/config/shortcuts.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 	import { isPlainShortcut } from '#lib/utils/typing-target.ts';
 
 	type Props = {
@@ -59,6 +60,13 @@
 		heading = $bindable(null),
 		keys
 	}: Props = $props();
+
+	// the sheet lists the keys this record answers, and only those
+	useShortcuts(() =>
+		(Object.keys(keys ?? {}) as RecordKey[])
+			.filter((k) => keys?.[k] !== undefined)
+			.map((k) => RECORD_SHORTCUT[k])
+	);
 
 	function onkeydown(e: KeyboardEvent) {
 		if (!keys || e.shiftKey || !isPlainShortcut(e)) return;

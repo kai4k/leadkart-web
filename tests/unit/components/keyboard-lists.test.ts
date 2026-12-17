@@ -9,6 +9,10 @@ import DetailPane from '#lib/components/layout/DetailPane.svelte';
 import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 import ShortcutSheet from '#lib/layouts/ShortcutSheet.svelte';
 import { SHORTCUTS } from '#lib/config/shortcuts.ts';
+import type { ShortcutRegistry } from '#lib/hooks/use-shortcuts.svelte.ts';
+import ShortcutsHost from './shortcuts-host.svelte';
+import { get } from 'svelte/store';
+import { _ } from 'svelte-i18n';
 import { reactiveProps } from '../helpers/reactive-props.svelte.ts';
 import { shown } from '../helpers/wait.ts';
 
@@ -198,14 +202,71 @@ describe('form keys', () => {
 });
 
 describe('the shortcut registry', () => {
-	it('ShortcutSheet lists every registry entry', async () => {
+	let hostProps: { shown: boolean };
+	function host(child?: unknown, props: Record<string, unknown> = {}) {
 		target = document.body.appendChild(document.createElement('div'));
-		component = mount(ShortcutSheet, { target, props: { open: true, apps: [] } });
+		let registry!: ShortcutRegistry;
+		hostProps = reactiveProps({
+			child: child as never,
+			props,
+			shown: true,
+			expose: (r: ShortcutRegistry) => (registry = r)
+		});
+		component = mount(ShortcutsHost, { target, props: hostProps as never });
+		flushSync();
+		return registry;
+	}
+	const ids = (r: ShortcutRegistry) => r.live.map((s) => s.id);
+
+	it('ShortcutSheet lists only the shortcuts the page registered', async () => {
+		const registry = host(ShortcutSheet, { open: true, apps: [] });
+		const off = registry.add(['search', 'record-e']);
 		flushSync();
 		const dialog = await shown('[role="dialog"]');
-		for (const s of SHORTCUTS) expect(dialog.textContent).toContain(s.label);
-		expect(new Set(SHORTCUTS.map((s) => s.where))).toEqual(
-			new Set(['everywhere', 'lists', 'record', 'forms'])
-		);
+		expect(dialog.textContent).toContain('Search');
+		expect(dialog.textContent).toContain('In a record');
+		expect(dialog.textContent).toContain('Edit');
+		// nothing on this page answers C, W or a list key: the sheet does not offer them
+		expect(dialog.textContent).not.toContain('Call');
+		expect(dialog.textContent).not.toContain('WhatsApp');
+		expect(dialog.textContent).not.toContain('In a list');
+		off();
+		flushSync();
+		expect(dialog.textContent).not.toContain('In a record');
+	});
+
+	it('a record registers the keys it answers, while it is mounted', () => {
+		const text = (html: string) => createRawSnippet(() => ({ render: () => html }));
+		const registry = host(DetailPane, {
+			title: text('<span>Sunrise Pharma</span>'),
+			children: text('<div></div>'),
+			keys: { l: () => {}, e: () => {} }
+		});
+		expect(ids(registry)).toEqual(['record-l', 'record-e']);
+		hostProps.shown = false;
+		flushSync();
+		expect(ids(registry)).toEqual([]);
+	});
+
+	it('a list registers its keys, x only when its rows can be picked', () => {
+		const registry = host(ListHost, {
+			items: [{ id: 'a', name: 'Mahesh Agarwal' }],
+			onOpen: () => {},
+			onNew: () => {},
+			expose: () => {}
+		});
+		expect(ids(registry)).toEqual([
+			'list-next',
+			'list-prev',
+			'list-ends',
+			'list-open',
+			'list-select',
+			'list-search'
+		]);
+	});
+
+	it('the line editor says what Enter does after the last field', () => {
+		const line = SHORTCUTS.find((s) => s.id === 'line-next')!;
+		expect(get(_)(line.label)).toBe('Next field of a line; after the last field, go to Add a line');
 	});
 });

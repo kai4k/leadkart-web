@@ -35,6 +35,8 @@
 	import FilterChips, { type PageFilterChip } from './FilterChips.svelte';
 	import SearchInput from './SearchInput.svelte';
 	import SortMenu from './SortMenu.svelte';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
+	import { inOverlay, isPlainShortcut } from '#lib/utils/typing-target.ts';
 
 	type Props = {
 		/** the search box; a list Go cannot search by text (Purchase's) leaves it out and filters only */
@@ -88,6 +90,16 @@
 	const hasFilters = $derived(
 		(fields.length > 0 && urlFilters !== undefined) || Boolean(extraFilters)
 	);
+	// / goes to the list's search (config/shortcuts.ts, 'lists'), never while typing or under an overlay
+	let searchBox = $state<HTMLElement | null>(null);
+	useShortcuts(() => (search ? ['list-search'] : []));
+	function onWindowKeydown(e: KeyboardEvent) {
+		if (e.key !== '/' || !isPlainShortcut(e) || inOverlay(document.activeElement)) return;
+		const input = searchBox?.querySelector<HTMLElement>('input');
+		if (!input) return;
+		e.preventDefault();
+		input.focus();
+	}
 	const pageChips = $derived([...(pageFilters?.chips ?? []), ...(chips ?? [])]);
 	const layouts: { value: ListLayout; key: string }[] = [
 		{ value: 'list', key: 'list.layoutList' },
@@ -95,9 +107,11 @@
 	];
 </script>
 
+<svelte:window onkeydown={onWindowKeydown} />
+
 <div class="flex flex-wrap items-center gap-2" data-slot="list-toolbar">
 	{#if search}
-		<div class="min-w-40 flex-1">
+		<div class="min-w-40 flex-1" bind:this={searchBox}>
 			<SearchInput
 				value={search.value}
 				onSearch={search.onSearch}

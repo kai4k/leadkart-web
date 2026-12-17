@@ -27,6 +27,7 @@
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { cn } from '#lib/utils/cn.ts';
 	import { dockChord, inOverlay, isTypingTarget, nextIndex, ROVING_KEYS } from './dock-keys.ts';
+	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 	import { FORCED_CURRENT_CUE } from './current-cue.ts';
 	import { createOverflowScroll } from './overflow-scroll.svelte.ts';
 	import ScrollCue from './ScrollCue.svelte';
@@ -67,6 +68,7 @@
 	let pinned = $state(false);
 	let lastFocused = $state<number | null>(null);
 	let chordAt = 0;
+	useShortcuts(() => ['dock-move', 'dock-ends', 'help']);
 
 	const currentIndex = $derived(
 		Math.max(

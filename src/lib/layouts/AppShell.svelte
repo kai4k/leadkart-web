@@ -34,6 +34,7 @@
 	import { appForPath, visibleApps } from '#lib/config/nav.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
+	import { provideShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	let { children, banner }: { children: Snippet; banner?: Snippet } = $props();
 
@@ -43,6 +44,8 @@
 	resetShellOnNavigate(shellContext);
 	// the phone's one bottom place: the tab bar, or the bulk-action bar while rows are selected
 	setShellBottomSlot(createShellBottomSlot());
+	// the keys the mounted page answers: the shortcut sheet lists only these
+	provideShortcuts();
 
 	// the apps this viewer may open, in the catalogue's order; the dock never reads which one is current to
 	// decide anything but the highlight
