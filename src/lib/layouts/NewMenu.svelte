@@ -30,8 +30,8 @@
 			return own.length > 0 ? [{ app: a.key, label: a.label, creates: own }] : [];
 		})
 	);
-	// a plain click on the entry for the page the person is on is handled in place (no navigation); a modified click
-	// (new tab) and a click from another page are the link's own
+	// a plain click goes through openCreate (in place on the entry's own page, else a navigation); a modified click
+	// (new tab) is the link's own
 	function onEntry(e: MouseEvent, menu: unknown, href: string) {
 		(menu as ((e: MouseEvent) => void) | undefined)?.(e);
 		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
