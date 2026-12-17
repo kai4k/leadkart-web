@@ -6,11 +6,14 @@
 	 * `ListRow`); the pane never knows what a row is. Every app built on `AppFrame` has its list here.
 	 */
 	import type { Snippet } from 'svelte';
-	import type { InfiniteList } from '#lib/hooks/index.ts';
+	import type { InfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
+	import type { BulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import AppPebble from '#lib/components/ui/AppPebble.svelte';
 	import type { AppKey } from '#lib/config/nav.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import BulkActionBar, { type BulkAction } from './BulkActionBar.svelte';
 	import PagedList from './PagedList.svelte';
+	import SelectableRow from './SelectableRow.svelte';
 
 	type Props = {
 		list: InfiniteList<T>;
@@ -33,6 +36,13 @@
 		 * started it is gone (WCAG 2.4.3).
 		 */
 		heading?: HTMLElement | null;
+		/**
+		 * Bulk selection (the one bulk path, spec §5): each `ListRow` gets a checkbox (Space toggles it), and while rows
+		 * are selected the bulk bar shows in the pane's head (on a phone, in the tab bar's place).
+		 */
+		selection?: BulkSelection<{ id: string }>;
+		/** every bulk action of the list: an entry of the feature's `bulk-actions.ts` array, never a bar of its own */
+		bulkActions?: BulkAction[];
 	};
 	let {
 		list,
@@ -45,9 +55,17 @@
 		action,
 		toolbar,
 		testId,
-		heading = $bindable(null)
+		heading = $bindable(null),
+		selection,
+		bulkActions = []
 	}: Props = $props();
 </script>
+
+{#snippet selectableRow(item: T)}
+	{#if selection}
+		<SelectableRow id={rowKey(item)} {selection}>{@render row(item)}</SelectableRow>
+	{/if}
+{/snippet}
 
 <!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
 	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
@@ -65,9 +83,18 @@
 			{#if action}{@render action()}{/if}
 		</div>
 		{#if toolbar}{@render toolbar()}{/if}
+		{#if selection}<BulkActionBar {selection} actions={bulkActions} class="static" />{/if}
 	</header>
 
 	<div data-part="rows" class="min-h-0 flex-1 overflow-y-auto">
-		<PagedList {list} {noun} {empty} {row} {rowKey} inset skeletons={4} />
+		<PagedList
+			{list}
+			{noun}
+			{empty}
+			row={selection ? selectableRow : row}
+			{rowKey}
+			inset
+			skeletons={4}
+		/>
 	</div>
 </section>

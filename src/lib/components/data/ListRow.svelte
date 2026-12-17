@@ -6,9 +6,15 @@
 	 * meta that gives way. With `href` the content is one link (an `onclick` beside it sees the click first: a
 	 * pane selection's `linkClick` takes a plain one); with `onclick` alone one button; with neither it is plain. The trailing action is a SIBLING of that link or button (an action inside a link is invalid), so
 	 * it is never part of the row's own hit area.
+	 *
+	 * In a selectable list (`ListPane` with `selection`) the row leads with a checkbox named "Select" and the row's
+	 * title, and Space on the row toggles it without opening the record (Enter still opens).
 	 */
 	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
+	import { Checkbox } from '#lib/components/ui/checkbox/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
+	import { getRowSelection } from './row-selection';
 
 	type Props = {
 		leading?: Snippet;
@@ -45,6 +51,16 @@
 		class: className
 	}: Props = $props();
 
+	const uid = $props.id();
+	const rowSelection = getRowSelection();
+
+	/** Space on a selectable row picks it; the record opens with Enter or a click only. */
+	function onkeydown(event: KeyboardEvent) {
+		if (!rowSelection || event.key !== ' ') return;
+		event.preventDefault();
+		rowSelection.toggle();
+	}
+
 	const clamp = 'line-clamp-2 break-words';
 	// the block padding follows the screen height (Screen fit): 8 px from a ~1000 px tall screen, less below it
 	const body =
@@ -58,6 +74,7 @@
 	{#if leading}<span data-part="leading" class="shrink-0">{@render leading()}</span>{/if}
 	<span class="flex min-w-[8ch] flex-1 flex-col">
 		<span
+			id="{uid}-title"
 			data-part="title"
 			class={cn('text-foreground min-w-[8ch] text-sm font-medium', wrap ? clamp : 'truncate')}
 		>
@@ -87,16 +104,37 @@
 	{/if}
 {/snippet}
 
-<div data-slot="list-row" class={cn('flex items-center', current && 'bg-muted', className)}>
+<div
+	data-slot="list-row"
+	data-selected={rowSelection?.selected ? '' : undefined}
+	class={cn('flex items-center', current && 'bg-muted', className)}
+>
+	{#if rowSelection}
+		<span class="shrink-0 ps-3">
+			<span id="{uid}-select" class="sr-only">{$_('list.select')}</span>
+			<Checkbox
+				checked={rowSelection.selected}
+				onCheckedChange={() => rowSelection.toggle()}
+				aria-labelledby="{uid}-select {uid}-title"
+			/>
+		</span>
+	{/if}
 	<!-- eslint-disable svelte/no-navigation-without-resolve -- the caller passes a resolved path -->
 	{#if href}
-		<a {href} {onclick} aria-current={current ? 'true' : undefined} class={cn(body, interactive)}>
+		<a
+			{href}
+			{onclick}
+			{onkeydown}
+			aria-current={current ? 'true' : undefined}
+			class={cn(body, interactive)}
+		>
 			{@render content()}
 		</a>
 	{:else if onclick}
 		<button
 			type="button"
 			{onclick}
+			{onkeydown}
 			aria-current={current ? 'true' : undefined}
 			class={cn(body, interactive)}
 		>

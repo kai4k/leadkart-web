@@ -19,7 +19,7 @@
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import * as Card from '#lib/components/ui/card/index.ts';
-	import type { InfiniteListState } from '#lib/hooks/index.ts';
+	import { createBulkSelection, type InfiniteListState } from '#lib/hooks/index.ts';
 	import { staticList } from '../static-list';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import SectionFrame from '#lib/layouts/SectionFrame.svelte';
@@ -62,6 +62,12 @@
 	const listState = $derived((page.url.searchParams.get('state') ?? 'ready') as InfiniteListState);
 	// a static list in the state asked for: the pane's states without a query (nothing is fetched)
 	const demoList = $derived(staticList<Row>(rows, listState));
+	// `&select=1`: the pane with bulk selection (a checkbox per row, the bulk bar in its head while rows are picked)
+	const selectable = $derived(page.url.searchParams.get('select') === '1');
+	const demoSelection = createBulkSelection<{ id: string }>();
+	const demoBulk = [
+		{ id: 'dispatch', label: 'Mark dispatched', onClick: () => demoSelection.clear() }
+	];
 	const settingsSections = [
 		{ href: '/styleguide/layout?section=settings', label: 'Profile' },
 		{ href: '/styleguide/layout?section=settings&tab=security', label: 'Security' },
@@ -103,6 +109,8 @@
 					noun="orders"
 					empty={{ title: 'No orders yet', description: 'Orders you place show up here.' }}
 					testId="demo-list"
+					selection={selectable ? demoSelection : undefined}
+					bulkActions={demoBulk}
 				>
 					{#snippet row(r)}
 						<ListRow href="/styleguide/layout?section=list&order={r.id}">

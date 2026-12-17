@@ -101,7 +101,10 @@
 	}
 </script>
 
-<script lang="ts" generics="TFilters extends import('#lib/hooks/index.ts').UrlFiltersBase">
+<script
+	lang="ts"
+	generics="TFilters extends import('#lib/hooks/use-url-filters.svelte.ts').UrlFiltersBase"
+>
 	import { _ } from 'svelte-i18n';
 	import type { UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import type { PageFilters, PageFiltersBase } from '#lib/hooks/use-page-filters.svelte.ts';

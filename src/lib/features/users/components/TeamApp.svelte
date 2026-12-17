@@ -245,13 +245,16 @@
 						{fields}
 						urlFilters={filters}
 						bind:filtersOpen
-					/>
-					<StatusChips
-						label="Filter members by status"
-						options={statusOptions}
-						value={params.status === 'all' ? null : params.status}
-						onChange={setStatus}
-					/>
+					>
+						{#snippet status()}
+							<StatusChips
+								label="Filter members by status"
+								options={statusOptions}
+								value={params.status === 'all' ? null : params.status}
+								onChange={setStatus}
+							/>
+						{/snippet}
+					</ListToolbar>
 				{/snippet}
 				{#snippet row(member)}
 					{@const r = memberRow(member, roleNames)}

@@ -244,7 +244,6 @@
 		"hideFilters": "Hide filters",
 		"resetFilters": "Reset filters",
 		"clearAll": "Clear all filters",
-		"clearSelection": "Clear selection",
 		"filterCount": "{count} selected"
 	},
 	"list": {
@@ -259,13 +258,15 @@
 		"makeDefault": "Make default",
 		"shareWithTeam": "Share with my team",
 		"archiveView": "Archive view",
+		"layout": "Layout",
 		"layoutList": "List",
 		"layoutRegister": "Register",
 		"columns": "Columns",
 		"shownRows": "Shown rows: {count}",
 		"shownTotal": "Total of shown rows",
 		"selected": "Selected: {count}",
-		"clearSelection": "Clear selection"
+		"clearSelection": "Clear selection",
+		"select": "Select"
 	},
 	"reload": {
 		"context": "You switched company or account in another tab, so this page was reloaded. Anything unsaved here was not saved.",

@@ -14,7 +14,7 @@
 	import type { Snippet } from 'svelte';
 	import type { StatusRow } from '#lib/components/data/status-row.ts';
 	import { resolve } from '$app/paths';
-	import { ListPane, StatusChips, StatusListRow } from '#lib/components/data/index.ts';
+	import { ListPane, ListToolbar, StatusChips, StatusListRow } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import { detailSkeleton } from '#lib/components/layout/DetailPane.svelte';
@@ -118,17 +118,21 @@
 				empty={{ title: 'Inbox zero', description: 'No email change is waiting.' }}
 			>
 				{#snippet toolbar()}
-					<StatusChips
-						label="Who decides"
-						allLabel="All"
-						options={[
-							{ value: 'platform', label: 'Staff only' },
-							{ value: 'company', label: 'Company' }
-						]}
-						value={approver}
-						onChange={(next) =>
-							(approver = next === 'platform' || next === 'company' ? next : null)}
-					/>
+					<ListToolbar>
+						{#snippet status()}
+							<StatusChips
+								label="Who decides"
+								allLabel="All"
+								options={[
+									{ value: 'platform', label: 'Staff only' },
+									{ value: 'company', label: 'Company' }
+								]}
+								value={approver}
+								onChange={(next) =>
+									(approver = next === 'platform' || next === 'company' ? next : null)}
+							/>
+						{/snippet}
+					</ListToolbar>
 				{/snippet}
 				{#snippet row(request)}
 					<StatusListRow

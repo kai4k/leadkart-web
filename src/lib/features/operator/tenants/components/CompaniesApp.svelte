@@ -6,7 +6,7 @@
 	 * bar, CLAUDE.md rule 10). Opening a company is `createEnterScope`'s one
 	 * entry, with the reason it asks for; the company's lifecycle is acted on inside that scope.
 	 */
-	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, ListToolbar, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Building2, Icon, Plus, Shield } from '#lib/icons/index.ts';
@@ -40,6 +40,8 @@
 
 	const canCreate = $derived(session.can(P.platformTenantsCreate));
 	const status = $derived(companyStatusOf(filters.filters.status));
+	// the chips' value (the toolbar's `status` snippet shadows the name inside it)
+	const statusValue = $derived(status);
 	const q = $derived(serverSearchText(search.value));
 
 	// Go filters and pages (`status`, `q` from two characters); the list shows what it answered
@@ -103,19 +105,24 @@
 					{/if}
 				{/snippet}
 				{#snippet toolbar()}
-					<SearchInput
-						value={search.value}
-						onSearch={(q) => (search.value = q)}
-						label="Filter companies"
-						placeholder="Filter by name, slug or legal name"
-						maxlength={SEARCH_MAX}
-					/>
-					<StatusChips
-						label="Filter companies by lifecycle status"
-						options={statusOptions}
-						value={status}
-						onChange={(v) => filters.setFilter('status', v ?? undefined)}
-					/>
+					<ListToolbar
+						search={{
+							value: search.value,
+							onSearch: (q) => (search.value = q),
+							label: 'Filter companies',
+							placeholder: 'Filter by name, slug or legal name',
+							maxlength: SEARCH_MAX
+						}}
+					>
+						{#snippet status()}
+							<StatusChips
+								label="Filter companies by lifecycle status"
+								options={statusOptions}
+								value={statusValue}
+								onChange={(v) => filters.setFilter('status', v ?? undefined)}
+							/>
+						{/snippet}
+					</ListToolbar>
 				{/snippet}
 				{#snippet row(company)}
 					{@const s = tenantStatus(company.status)}

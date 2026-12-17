@@ -93,7 +93,7 @@ describe('ResourceListPage', () => {
 		selection.toggle('a');
 		render({ bulk: { selection, actions: [] } });
 		expect(target.textContent).toContain('1');
-		expect(target.textContent).toContain('selected');
+		expect(target.textContent).toContain('Selected: ');
 		const clear = [...target.querySelectorAll('button')].find((b) =>
 			b.textContent?.includes('Clear selection')
 		)!;

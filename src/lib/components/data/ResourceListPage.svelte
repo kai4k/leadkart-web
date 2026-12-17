@@ -2,7 +2,7 @@
 <script lang="ts" module>
 	import type { Component, Snippet } from 'svelte';
 	import BulkActionBar, { type BulkAction } from './BulkActionBar.svelte';
-	import FilterBar, { type FilterBarField } from './FilterBar.svelte';
+	import type { FilterBarField } from './FilterBar.svelte';
 
 	export interface ResourceListAction {
 		label: string;
@@ -21,15 +21,14 @@
 	import { Button } from '#lib/components/ui/index.ts';
 	import { Icon } from '#lib/icons/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
-	import Toolbar from './Toolbar.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
-	import FilterChips from './FilterChips.svelte';
-	import SearchInput from './SearchInput.svelte';
+	import ListToolbar from './ListToolbar.svelte';
 
 	/**
 	 * ResourceListPage — page-level template composing every primitive
-	 * in this folder: title row (PageHeader), toolbar with the search box, saved-view tabs, status
-	 * chips, filter bar, filter chips, list body, sticky bulk-action bar.
+	 * in this folder: title row (PageHeader), the one list toolbar (`ListToolbar`: the search box, the saved-view
+	 * tabs in its views slot, the Filters toggle and bar, the status chips, the filter chips), list body, sticky
+	 * bulk-action bar.
 	 *
 	 * Renders nothing the consumer can't also assemble by hand — the
 	 * point is to remove ~600 lines of boilerplate from each list
@@ -107,18 +106,6 @@
 	{/if}
 {/snippet}
 
-{#snippet searchSlot()}
-	{#if search}
-		<SearchInput
-			value={search.value}
-			onSearch={search.onSearch}
-			label={search.label}
-			placeholder={search.placeholder}
-			maxlength={search.maxlength}
-		/>
-	{/if}
-{/snippet}
-
 {#snippet tabsSlot()}
 	{#if savedViews}
 		<nav aria-label={$_('common.savedViews')}>
@@ -159,17 +146,15 @@
 		{/snippet}
 	</PageHeader>
 
-	{#if search || savedViews}
-		<Toolbar search={search ? searchSlot : undefined} tabs={savedViews ? tabsSlot : undefined} />
-	{/if}
-
-	{#if chips}
-		{@render chips()}
-	{/if}
-
-	{#if filters}
-		<FilterBar fields={filters.config} urlFilters={filters.instance} bind:open={filtersOpen} />
-		<FilterChips urlFilters={filters.instance} />
+	{#if search || savedViews || filters || chips}
+		<ListToolbar
+			{search}
+			fields={filters?.config}
+			urlFilters={filters?.instance}
+			bind:filtersOpen
+			views={savedViews ? tabsSlot : undefined}
+			status={chips}
+		/>
 	{/if}
 
 	{@render children()}

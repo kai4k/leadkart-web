@@ -65,6 +65,8 @@ test.describe('Company activity filters', () => {
 		]);
 		await page.goto('/operator/scope/activity');
 		await page.waitForSelector('html[data-hydrated="true"]');
+		// the filters sit behind the list toolbar's Filters toggle
+		await page.getByRole('button', { name: 'Filters' }).click();
 		// a typeahead over Go's directory search (`q`), leavers included: never the whole company in a list
 		await page.getByRole('combobox', { name: 'Who did it' }).click();
 		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Ravi', { delay: 30 });

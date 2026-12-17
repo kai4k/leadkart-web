@@ -5,7 +5,10 @@
 	export type PageFilterChip = Chip;
 </script>
 
-<script lang="ts" generics="TFilters extends import('#lib/hooks/index.ts').UrlFiltersBase">
+<script
+	lang="ts"
+	generics="TFilters extends import('#lib/hooks/use-url-filters.svelte.ts').UrlFiltersBase"
+>
 	import { _ } from 'svelte-i18n';
 	import type { UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
@@ -27,7 +30,8 @@
 	 * (a status with chips of its own) gets no chip, and "Clear all" clears the bar's filters only, in one navigation.
 	 */
 	type Props = {
-		urlFilters: UrlFilters<TFilters>;
+		/** the URL filters; a list with page-state filters only leaves it out */
+		urlFilters?: UrlFilters<TFilters>;
 		/** chips of filters kept in page state, not the URL */
 		extra?: readonly PageFilterChip[];
 		/** the filter bar's fields: the chips are theirs, read by their option labels */
@@ -63,13 +67,13 @@
 	);
 
 	const chips = $derived([
-		...urlFilters.activeChips
+		...(urlFilters?.activeChips ?? [])
 			.filter((chip) => fieldKeys?.has(chip.key) ?? true)
 			.map((chip) => ({
 				id: `${chip.key}:${chip.value}`,
 				label: chip.label,
 				value: chipValue(chip.key, chip.value),
-				remove: () => urlFilters.clearValue(chip.key as keyof TFilters & string, chip.value)
+				remove: () => urlFilters?.clearValue(chip.key as keyof TFilters & string, chip.value)
 			})),
 		...extra.map((chip) => ({
 			id: `page:${chip.key}:${chip.value}`,
@@ -80,10 +84,11 @@
 	]);
 
 	function clearAll() {
-		if (fieldKeys) {
-			const keys = [...fieldKeys].filter((k) => k in urlFilters.schema);
+		if (urlFilters && fieldKeys) {
+			const schema = urlFilters.schema;
+			const keys = [...fieldKeys].filter((k) => k in schema);
 			urlFilters.setMany(Object.fromEntries(keys.map((k) => [k, undefined])) as Partial<TFilters>);
-		} else urlFilters.clearAll();
+		} else urlFilters?.clearAll();
 		for (const chip of extra) chip.onRemove();
 	}
 </script>
