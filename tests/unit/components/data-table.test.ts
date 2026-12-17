@@ -228,6 +228,29 @@ describe('DataTable core', () => {
 		expect(bodyRows()[0]!.querySelectorAll('td')).toHaveLength(2);
 	});
 
+	it('the only optional column can be hidden while the primary column stays', async () => {
+		render({
+			columnVisibility: true,
+			columns: [
+				{ id: 'name', header: 'Name', accessor: (r: Person) => r.name, primary: true },
+				{ id: 'role', header: 'Role', accessor: (r: Person) => r.role }
+			]
+		});
+		const trigger = [...target.querySelectorAll('button')].find((b) =>
+			b.textContent?.includes('Columns')
+		)!;
+		trigger.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await tick();
+		flushSync();
+		const item = document.body.querySelector<HTMLElement>('[role="menuitemcheckbox"]')!;
+		expect(item.hasAttribute('data-disabled')).toBe(false);
+		item.click();
+		await tick();
+		flushSync();
+		expect(header('Role')).toBeUndefined();
+		expect(header('Name')).toBeDefined();
+	});
+
 	it('columns flagged defaultHidden start hidden and primary columns are not offered', async () => {
 		render({
 			columnVisibility: true,
