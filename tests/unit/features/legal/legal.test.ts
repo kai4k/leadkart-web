@@ -36,6 +36,27 @@ describe('LegalDocument', () => {
 		expect(target.querySelector('time')?.getAttribute('datetime')).toBe(terms.updatedOn);
 	});
 
+	it('is a tab stop only while it scrolls: a sheet at its natural height (short, phone) adds none (review M10)', () => {
+		const height = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'scrollHeight');
+		render(LegalDocument, { document: LEGAL_DOCUMENTS.terms });
+		const article = target.querySelector('article')!;
+		// jsdom lays nothing out: the sheet fits (scrollHeight = clientHeight = 0)
+		expect(article.hasAttribute('tabindex')).toBe(false);
+		unmount(component!);
+		component = undefined;
+		Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+			configurable: true,
+			get: () => 500
+		});
+		try {
+			render(LegalDocument, { document: LEGAL_DOCUMENTS.terms });
+			expect(target.querySelector('article')!.getAttribute('tabindex')).toBe('0');
+		} finally {
+			if (height) Object.defineProperty(HTMLElement.prototype, 'scrollHeight', height);
+			else delete (HTMLElement.prototype as { scrollHeight?: number }).scrollHeight;
+		}
+	});
+
 	it('nested (the catalogue), the title is an h2 and the sections h3', () => {
 		render(LegalDocument, { document: LEGAL_DOCUMENTS.grievance, nested: true });
 		expect(target.querySelectorAll('h1')).toHaveLength(0);

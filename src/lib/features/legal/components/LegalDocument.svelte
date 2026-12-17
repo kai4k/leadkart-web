@@ -4,23 +4,26 @@
 	 * `<h2>` when `nested`, as in the catalogue), each section an `<h2>` (`<h3>` nested) with its paragraphs and an
 	 * optional list. Plain text only: the documents are typed data, never markdown or HTML.
 	 *
-	 * From the screen-fit floor up the sheet fills the room its layout gives it and scrolls inside itself (it is a
-	 * focusable region, so a keyboard scrolls it too); on a `short` screen or a phone it takes its natural height and
-	 * the screen scrolls.
+	 * From the screen-fit floor up the sheet fills the room its layout gives it and scrolls inside itself (a tab stop
+	 * while, and only while, it scrolls, so a keyboard scrolls it too: createScrollFocusStop); on a `short` screen or a
+	 * phone it takes its natural height, adds no tab stop, and the screen scrolls.
 	 */
 	import { _ } from 'svelte-i18n';
+	import { createScrollFocusStop } from '#lib/hooks/use-scroll-focus-stop.svelte.ts';
 	import { formatDate } from '#lib/utils/format.ts';
 	import type { LegalDocument } from '../types.ts';
 
 	let { document, nested = false }: { document: LegalDocument; nested?: boolean } = $props();
 
 	const titleId = $derived(`legal-${document.key}-title`);
+	const scrollStop = createScrollFocusStop({ watchChildren: true });
 </script>
 
 <!-- svelte-ignore a11y_no_noninteractive_tabindex (a scroll region a keyboard user must be able to scroll) -->
 <article
+	{@attach scrollStop.attach}
 	aria-labelledby={titleId}
-	tabindex="0"
+	tabindex={scrollStop.needed ? 0 : undefined}
 	class="material-sheet rounded-sheet text-foreground focus-visible:ring-ring short:flex-none short:overflow-visible phone:flex-none phone:overflow-visible min-h-0 flex-1 overflow-y-auto px-(--space-fluid-card) py-(--space-fit-lg) outline-none focus-visible:ring-2"
 	data-legal-document={document.key}
 >
