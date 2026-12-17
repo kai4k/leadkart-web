@@ -7,7 +7,8 @@
  * snake_case and keeps the dock's auto-hide as a boolean (`auto_hide_dock`); the store keeps camelCase
  * and `'on' | 'off'`. Every other axis has the same name and values on both sides. PUT is a full
  * replace. GET always answers 200: `updated_at` null means the person never saved a look (what comes
- * with it is Go's defaults, not a choice the person made).
+ * with it is Go's defaults, not a choice the person made). Go holds the six look axes, not the single-key shortcuts
+ * (no field in its contract yet): those stay the device's.
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
@@ -15,7 +16,7 @@ import {
 	PreferencesDto,
 	type PreferencesRequest
 } from '#lib/api/generated/contract/preferences.ts';
-import type { Preferences } from './schema';
+import { serverPart, type ServerPreferences } from './schema';
 
 type WirePreferences = z.output<typeof PreferencesRequest>;
 
@@ -23,11 +24,11 @@ const PATH = '/v1/auth/me/preferences';
 
 /** The saved look and when it was saved (null: never). */
 export interface SavedLook {
-	look: Preferences;
+	look: ServerPreferences;
 	savedAt: string | null;
 }
 
-export function preferencesFromWire(w: WirePreferences): Preferences {
+export function preferencesFromWire(w: WirePreferences): ServerPreferences {
 	return {
 		palette: w.palette,
 		mode: w.mode,
@@ -38,7 +39,7 @@ export function preferencesFromWire(w: WirePreferences): Preferences {
 	};
 }
 
-export function preferencesToWire(p: Preferences): WirePreferences {
+export function preferencesToWire(p: ServerPreferences): WirePreferences {
 	return {
 		palette: p.palette,
 		mode: p.mode,
@@ -55,10 +56,10 @@ export async function getServerPreferences(signal?: AbortSignal): Promise<SavedL
 }
 
 /**
- * Replaces the saved look with all six axes; answers what was stored. Go answers the GET's body, or 204
+ * Replaces the saved look with all six of Go's axes; answers what was stored. Go answers the GET's body, or 204
  * in the rare case the read after the save failed: the look that was sent is then what it holds.
  */
-export async function saveServerPreferences(p: Preferences): Promise<Preferences> {
+export async function saveServerPreferences(p: ServerPreferences): Promise<ServerPreferences> {
 	const stored = await api.putResource(PATH, preferencesToWire(p), PreferencesDto);
-	return stored === null ? p : preferencesFromWire(stored);
+	return stored === null ? serverPart(p) : preferencesFromWire(stored);
 }

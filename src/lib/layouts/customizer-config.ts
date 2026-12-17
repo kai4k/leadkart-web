@@ -12,8 +12,9 @@ import {
 	type Preferences
 } from '#lib/features/preferences/index.ts';
 
-/** `wireframe`: a miniature of the shell; `swatch`: the palette's logo tile. */
-export type TileKind = 'wireframe' | 'swatch';
+/** `wireframe`: a miniature of the shell; `swatch`: the palette's logo tile; `plain`: the label alone (a setting
+ * the shell does not show, the keyboard's). */
+export type TileKind = 'wireframe' | 'swatch' | 'plain';
 
 interface CustomizerOption<K extends PreferenceKey = PreferenceKey> {
 	value: Preferences[K];
@@ -35,7 +36,8 @@ const KIND: Record<PreferenceKey, TileKind> = {
 	dock: 'wireframe',
 	autoHideDock: 'wireframe',
 	density: 'wireframe',
-	transparency: 'wireframe'
+	transparency: 'wireframe',
+	shortcuts: 'plain'
 };
 
 /** The panel's order: what a person changes most first. */
@@ -45,12 +47,14 @@ const ORDER: readonly PreferenceKey[] = [
 	'dock',
 	'autoHideDock',
 	'density',
-	'transparency'
+	'transparency',
+	'shortcuts'
 ];
 
-/** The transparency group says what the page cannot read. */
+/** The transparency group says what the page cannot read; the shortcuts group, what the keys are. */
 const HINT: Partial<Record<PreferenceKey, string>> = {
-	transparency: 'customizer.transparency.hint'
+	transparency: 'customizer.transparency.hint',
+	shortcuts: 'customizer.shortcuts.hint'
 };
 
 function groupFor(key: PreferenceKey): CustomizerGroup {

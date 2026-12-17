@@ -29,7 +29,12 @@
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
-	import { createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListState, type UrlFiltersSchema } from '#lib/hooks/index.ts';
+	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
+	import SortMenu from '#lib/components/data/SortMenu.svelte';
+	import ListRegister from '#lib/components/data/ListRegister.svelte';
+	import type { RegisterColumn } from '#lib/components/data/register.ts';
+	import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
@@ -116,6 +121,7 @@
 			span: 2 as const
 		}
 	];
+	const TOOLBAR_LIST_KEY = 'styleguide.demo';
 	const toolbarFields: FilterBarField[] = [
 		{
 			key: 'stage',
@@ -125,12 +131,64 @@
 				{ value: 'new', label: 'New' },
 				{ value: 'contacted', label: 'Contacted' }
 			]
+		},
+		// rupees typed, paise in the URL (`amount_min`, `amount_max`)
+		{ key: 'amount', label: 'Amount', type: 'amount-range' },
+		// one whole number in range
+		{
+			key: 'expiring_within_days',
+			label: 'Expiring within (days)',
+			type: 'number',
+			min: 1,
+			max: 365
+		},
+		// one day, YYYY-MM-DD
+		{ key: 'not_contacted_since', label: 'Not contacted since', type: 'date' },
+		// typed places become chips
+		{ key: 'city', label: 'City', type: 'multi-select', freeEntry: true },
+		// page state: the feature's member field, injected (a component never imports a feature)
+		{
+			key: 'owner',
+			label: 'Owner',
+			type: 'member',
+			member: { component: MemberFilterField, multiple: false }
 		}
 	];
-	const toolbarFilters = createUrlFilters<{ stage?: string }>(
-		{ stage: { type: 'string', label: 'Stage' } },
-		{ accept: filterAccept(toolbarFields) }
-	);
+	type ToolbarUrl = {
+		stage?: string;
+		amount_min?: string;
+		amount_max?: string;
+		expiring_within_days?: string;
+		not_contacted_since?: string;
+		city: string[];
+	};
+	const TOOLBAR_URL_FILTERS: UrlFiltersSchema<ToolbarUrl> = {
+		stage: { type: 'string', label: 'Stage' },
+		amount_min: { type: 'string', label: 'Amount from' },
+		amount_max: { type: 'string', label: 'Amount to' },
+		expiring_within_days: { type: 'string', label: 'Expiring within (days)' },
+		not_contacted_since: { type: 'string', label: 'Not contacted since' },
+		city: { type: 'string[]', label: 'City' }
+	};
+	// one list's state from its config (createListState): the URL filters, the member page filter and the sort
+	const toolbarList = createListState<ToolbarUrl, { owner?: string }>({
+		key: TOOLBAR_LIST_KEY,
+		fields: toolbarFields,
+		url: TOOLBAR_URL_FILTERS,
+		accept: filterAccept(toolbarFields),
+		page: { owner: { type: 'string', label: 'Owner', member: true } },
+		// the list's offered orders (Go's closed set, `sort=key:dir`); the default stays out of the URL
+		sort: {
+			options: [
+				{ value: 'created:desc', label: 'Newest first' },
+				{ value: 'created:asc', label: 'Oldest first' },
+				{ value: 'name:asc', label: 'Name A to Z' }
+			]
+		}
+	});
+	const toolbarFilters = toolbarList.filters;
+	const toolbarPageFilters = toolbarList.page;
+	const toolbarSort = toolbarList.sort;
 	let ownerChip = $state<PageFilterChip | null>({
 		key: 'owner',
 		label: 'Owner',
@@ -234,6 +292,45 @@
 		{ id: 'p3', name: 'Karan Thakur' }
 	];
 	const pickList = staticList(pickRows);
+	// ListRegister: a register of bills, sorted by Go (here a stand-in sort), totals of the shown rows
+	const registerBills = staticList([
+		{ id: 'r1', party: 'Shree Medicos', city: 'Indore', amount: 1_850_000 },
+		{ id: 'r2', party: 'Apna Chemist', city: 'Bhopal', amount: 425_050 },
+		{ id: 'r3', party: 'Care Pharma', city: 'Ujjain', amount: 99_900 }
+	]);
+	const registerColumns: RegisterColumn<(typeof registerBills.items)[number]>[] = [
+		{ id: 'party', header: 'Party', cell: (b) => b.party, sortValue: 'party:asc' },
+		{ id: 'city', header: 'City', cell: (b) => b.city },
+		{
+			id: 'amount',
+			header: 'Amount',
+			cell: (b) => b.amount,
+			align: 'end',
+			money: true,
+			total: true,
+			sortValue: 'amount:desc'
+		}
+	];
+	const REGISTER_SORTS = {
+		options: [
+			{ value: 'party:asc', label: 'Party A to Z' },
+			{ value: 'party:desc', label: 'Party Z to A' },
+			{ value: 'amount:desc', label: 'Largest first' }
+		]
+	} as const;
+	let registerSortValue = $state<string>('party:asc');
+	const registerSort: ListSort = {
+		spec: REGISTER_SORTS,
+		get value() {
+			return registerSortValue;
+		},
+		get label() {
+			return REGISTER_SORTS.options.find((o) => o.value === registerSortValue)?.label ?? '';
+		},
+		set: (v) => (registerSortValue = v),
+		applied: () => {}
+	};
+	let registerShown = $state(['party', 'city', 'amount']);
 	const demoHandover: HandoverConfig<{ moved: number }, { id: string; name: string }> = {
 		noun: { one: 'lead', other: 'leads' },
 		formId: 'styleguide-handover',
@@ -594,9 +691,11 @@
 
 	{@render row(
 		'ListToolbar',
-		"The list pane's toolbar in every app: search, the Filters toggle, the filter bar and the chips (a page-state chip like Owner too)."
+		"The list pane's toolbar in every app: search, the Filters toggle, the sort menu, the filter bar and the chips (a page-state chip like Owner too)."
 	)}
 	<ListToolbar
+		sort={toolbarSort}
+		pageFilters={toolbarPageFilters}
 		search={{ value: search, onSearch: (q) => (search = q), label: 'Search leads by name' }}
 		fields={toolbarFields}
 		urlFilters={toolbarFilters}
@@ -604,6 +703,27 @@
 	/>
 
 	<!-- SearchInput is drawn once, inside the ListToolbar above -->
+	{@render row(
+		'ListRegister',
+		"The register layout of a list (the accounts lists): a header sorts by the column's offered sort, a second click its pair; a column Go offers no sort for has no button. Columns shows and hides columns; the footer counts and totals the shown rows only."
+	)}
+	<div data-testid="styleguide-list-register">
+		<ListRegister
+			list={registerBills}
+			columns={registerColumns}
+			sort={registerSort}
+			visibleColumns={registerShown}
+			onColumnsChange={(ids) => (registerShown = ids)}
+			rowHref={() => '#list-register'}
+			noun="bills"
+			caption="Bills register"
+		/>
+	</div>
+	{@render row(
+		'SortMenu',
+		'The order of a list: the options Go offers, the current one checked; the trigger says the order in use. In the URL as sort=key:dir, never the default.'
+	)}
+	<div data-testid="styleguide-sort-menu"><SortMenu sort={toolbarSort} /></div>
 	{@render row('StatusChips and Pagination')}
 	<div class="stack stack-tight">
 		<StatusChips

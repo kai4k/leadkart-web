@@ -36,7 +36,11 @@ describe('the styleguide draws the shared pieces of the page rebuild', () => {
 		// a settings list of records switched off, never deleted: the bank accounts and the GST rates (GST review I-2)
 		'ActiveListSection',
 		// a page fetched as it opens, whose failure offers Try again (final review I-2)
-		'LazyPage'
+		'LazyPage',
+		// the one sort contract of every list (W3 lists plan 2)
+		'SortMenu',
+		// the register layout of a list (W3 lists plan 2 Task 7)
+		'ListRegister'
 	])('%s', (name) => {
 		expect(catalogue).toMatch(new RegExp(`<${name}\\b`));
 	});

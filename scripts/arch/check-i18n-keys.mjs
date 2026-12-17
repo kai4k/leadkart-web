@@ -49,6 +49,16 @@ export const REGISTRY = [
 			)
 	},
 	{
+		// the field-named list refusals (BFF 5ag): one line per kind of bound
+		template: 'errors.filterBound.${}',
+		expand: (read) =>
+			literalsBetween(
+				read('src/lib/api/code-copy.ts'),
+				/FILTER_BOUNDS\s*=\s*\[/,
+				/\]\s*as const/
+			).map((b) => `errors.filterBound.${b}`)
+	},
+	{
 		// one sentence per write operation of the API (the audit feeds' request rows): `requestKey` in
 		// features/audit/view-models.ts is method + route pattern, params blanked
 		template: 'audit.request.${}:${}',

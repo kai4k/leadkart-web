@@ -8,15 +8,16 @@ const dig = (key: string): unknown =>
 		.split('.')
 		.reduce<unknown>((n, part) => (n as Record<string, unknown> | undefined)?.[part], en);
 
-describe('the look settings are exactly six axes (spec 5)', () => {
-	it('PREFERENCE_VALUES has exactly palette, mode, dock, autoHideDock, density, transparency', () => {
+describe('the look settings are exactly seven axes (spec 5, and WCAG 2.1.4)', () => {
+	it('PREFERENCE_VALUES has exactly palette, mode, dock, autoHideDock, density, transparency, shortcuts', () => {
 		expect(Object.keys(PREFERENCE_VALUES)).toEqual([
 			'palette',
 			'mode',
 			'dock',
 			'autoHideDock',
 			'density',
-			'transparency'
+			'transparency',
+			'shortcuts'
 		]);
 	});
 	it('the retired axes are gone from the defaults too', () => {
@@ -35,7 +36,8 @@ describe('the customizer config is the preference schema', () => {
 			'dock',
 			'autoHideDock',
 			'density',
-			'transparency'
+			'transparency',
+			'shortcuts'
 		]);
 	});
 
@@ -78,6 +80,8 @@ describe('the kinds of group', () => {
 		expect(kind('palette')).toBe('swatch');
 		for (const k of ['dock', 'autoHideDock', 'density', 'transparency'])
 			expect(kind(k)).toBe('wireframe');
+		// the keyboard has no picture in the shell: its tiles are their labels
+		expect(kind('shortcuts')).toBe('plain');
 	});
 	it('no group offers a removed axis or value', () => {
 		const groupKeys = CUSTOMIZER_GROUPS.map((g) => g.key) as string[];

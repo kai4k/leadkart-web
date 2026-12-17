@@ -12,6 +12,13 @@
  *   page shape = `{ items, has_more, next_cursor? }`
  *   queryFn receives `{ cursor }` derived from `getNextPageParam`.
  *
+ * A cursor Go refuses (`400 invalid_cursor`: issued before a deploy, or for another sort; cursor v2, spec §4.3)
+ * restarts the list from its first page, silently, once per list identity (key): the refused next page ends as an
+ * empty last page (no error state) and the query is reset, so its first page is read again. A second refusal on the
+ * same identity is the error state, until a page after the first lands or the identity changes. While the restart
+ * reads its first page the rows stay on screen (no blank flash), then the new first page replaces them and the scroll
+ * goes back to the top of the list.
+ *
  * Svelte canon: a factory closing over `$state` (the sentinel ref).
  * The IntersectionObserver lifecycle is pinned to a `$effect` declared
  * INSIDE the factory body, which means the factory MUST be called from
@@ -22,6 +29,7 @@
  */
 import { createInfiniteQuery, type CreateInfiniteQueryResult } from '@tanstack/svelte-query';
 import type { SeedListRead } from '#lib/api/first-screen.ts';
+import { createRestartBudget, prefetchMargin, scrollToTop } from './infinite-list-support.ts';
 import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
 export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
@@ -79,16 +87,6 @@ export interface InfiniteList<T, M = unknown> {
 	readonly truncated: boolean;
 }
 
-/**
- * The `--infinite-list-prefetch` token (a rem length) in px, from the root font size: an IntersectionObserver reads
- * px or %, never rem. Without the token (no stylesheet) the margin is 0.
- */
-function prefetchMargin(): string {
-	const style = getComputedStyle(document.documentElement);
-	const rem = parseFloat(style.getPropertyValue('--infinite-list-prefetch'));
-	return Number.isFinite(rem) ? `${rem * parseFloat(style.fontSize)}px` : '0%';
-}
-
 export function createInfiniteList<T, M = unknown>(
 	options: InfiniteListOptions<T, M>
 ): InfiniteList<T, M> {
@@ -96,12 +94,34 @@ export function createInfiniteList<T, M = unknown>(
 	const rootMargin = () => options.rootMargin ?? prefetchMargin();
 	const continuesAfter = options.continuesAfter ?? ((page: Page<T, M>) => page.items.length > 0);
 
+	const budget = createRestartBudget();
+
 	const query = createInfiniteQuery(() => {
 		const read = options.read();
+		const key = JSON.stringify(read.queryKey);
+		budget.read(key);
 		return {
 			queryKey: read.queryKey,
-			queryFn: ({ pageParam, signal, client }) =>
-				read.queryFn({ cursor: pageParam as string | undefined, signal, client }),
+			queryFn: async ({ pageParam, signal, client }) => {
+				const cursor = pageParam as string | undefined;
+				try {
+					const page = await read.queryFn({ cursor, signal, client });
+					budget.landed(key, cursor);
+					return page;
+				} catch (err) {
+					if (!budget.restart(key, cursor, err)) throw err;
+					const held = { key, rows: allItems(), done: false };
+					restart = held;
+					queueMicrotask(
+						() =>
+							void client.resetQueries({ queryKey: read.queryKey, exact: true }).finally(() => {
+								if (restart === held) restart = { ...held, done: true };
+							})
+					);
+					const last: Page<T, M> = { items: [], has_more: false };
+					return last;
+				}
+			},
 			initialPageParam: undefined as string | undefined,
 			// The shared cursor rule: a cursor already requested (an echo, A -> B -> A) ends the list
 			// instead of re-fetching the same page for as long as the sentinel stays in view.
@@ -112,6 +132,32 @@ export function createInfiniteList<T, M = unknown>(
 
 	let sentinelRef = $state<HTMLElement | null>(null);
 	let rootRef = $state<HTMLElement | null>(null);
+
+	// A restart resets the query, which empties its data: the rows the person was reading stay (`restart.rows`) until the
+	// reset's first page lands (`done`, set when the reset settled, and the query has data again), then they go.
+	const allItems = (): T[] => (query.data?.pages ?? []).flatMap((p) => p.items);
+	const identityKey = $derived(JSON.stringify(options.read().queryKey));
+	let restart = $state.raw<{ key: string; rows: T[]; done: boolean } | null>(null);
+	/** The rows kept on screen, while a restart waits for its first page; null when the query's own are shown. */
+	const heldRows = (): T[] | null =>
+		restart !== null &&
+		restart.key === identityKey &&
+		!query.isError &&
+		!(restart.done && query.data !== undefined)
+			? restart.rows
+			: null;
+	$effect(() => {
+		if (!restart) return;
+		if (
+			restart.key !== identityKey ||
+			query.isError ||
+			(restart.done && query.data !== undefined)
+		) {
+			const landed = restart.done && query.data !== undefined && restart.key === identityKey;
+			restart = null;
+			if (landed) scrollToTop(rootRef ?? sentinelRef);
+		}
+	});
 
 	// the first page's meta, kept while the next key's first page loads
 	const firstMeta = () => query.data?.pages[0]?.meta;
@@ -163,15 +209,11 @@ export function createInfiniteList<T, M = unknown>(
 			rootRef = el;
 		},
 		get items() {
-			const pages = query.data?.pages ?? [];
-			const out: T[] = [];
-			for (const p of pages) {
-				for (const it of p.items) out.push(it);
-			}
-			return out;
+			return heldRows() ?? allItems();
 		},
 		get state() {
 			// a list switched off has asked nothing yet: that is "nothing to show", not a read that never ends
+			if (heldRows()) return 'ready';
 			if (query.isPending) return enabled() ? 'pending' : 'empty';
 			if (query.isError) return 'error';
 			if (this.items.length === 0) return 'empty';

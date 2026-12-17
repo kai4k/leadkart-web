@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parse } from 'yaml';
 import en from '../../../../src/lib/i18n/locales/en.json';
-import { activityRow, requestKey } from '#lib/features/audit/view-models.ts';
+import { activityRow, requestKey, whenChip } from '#lib/features/audit/view-models.ts';
 import type { ActivityDto } from '#lib/features/audit/schemas.ts';
 import { activityOf } from '../../../support/activity.ts';
 
@@ -151,5 +151,24 @@ describe('the copy table tracks the spec, both ways', () => {
 			.map((k) => `audit.request.${k}`);
 		expect(keys.filter((k) => !known.has(k))).toEqual([]);
 		expect(keys.length).toBe(known.size);
+	});
+});
+
+describe('whenChip (review A-M16)', () => {
+	it('reads a day range as the app shows a day, never the wire YYYY-MM-DD', () => {
+		expect(whenChip({ start: '2026-12-01', end: '2026-12-05' })).toEqual({
+			kind: 'between',
+			start: '1 Dec 2026',
+			end: '5 Dec 2026'
+		});
+		expect(whenChip({ start: '2026-12-01', end: '' })).toEqual({
+			kind: 'from',
+			start: '1 Dec 2026'
+		});
+		expect(whenChip({ start: '', end: '2026-12-05' })).toEqual({
+			kind: 'until',
+			end: '5 Dec 2026'
+		});
+		expect(whenChip({ start: '', end: '' })).toBeNull();
 	});
 });

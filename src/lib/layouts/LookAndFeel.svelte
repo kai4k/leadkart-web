@@ -1,7 +1,7 @@
 <script lang="ts">
 	/**
 	 * Look and feel: one named radio group per axis of the `lk_ui` preferences (palette, mode, dock, hide the
-	 * dock, density, transparency), with a live preview tile on top, in a milk dialog. Every control writes
+	 * dock, density, transparency, single-key shortcuts), with a live preview tile on top, in a milk dialog. Every control writes
 	 * ONE preference through the store, which sets the `<html data-*>` attribute at once and the cookie for
 	 * the next server render; the page re-skins through static CSS, so nothing here injects a style or
 	 * reloads. Groups come from `customizer-config.ts` (derived from the preference schema). Live changes

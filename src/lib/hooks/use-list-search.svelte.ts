@@ -8,14 +8,11 @@
  *   export const snapshot = search.snapshot;
  *   <CompaniesApp {search} />
  *
- * SvelteKit writes a snapshot into `sessionStorage`, and that outlives a sign-out: the next person on
- * the tab would press Back and see (and send) the previous person's search. So the text is NEVER part
- * of the snapshot. It stays in this module's memory, under an opaque key; the snapshot is only that key.
- * An entry belongs to the person who typed it and to the list it was typed in: a restore by anyone
- * else, or on another list, gets an empty box. A full page load (the sign-out path) empties the memory.
+ * The text is NEVER part of the snapshot (it would outlive a sign-out in `sessionStorage`): it stays in memory
+ * for the person who typed it and the list it was typed in (`createPersonMemory`); the snapshot is an opaque key.
  */
 import { page } from '$app/state';
-import { SvelteMap } from 'svelte/reactivity';
+import { createPersonMemory } from './person-memory.svelte';
 
 export interface ListSearch {
 	/** The text last searched for: trimmed, as the box hands it over. */
@@ -24,31 +21,13 @@ export interface ListSearch {
 	readonly snapshot: { capture: () => string; restore: (key: string) => void };
 }
 
-type Entry = { personId: string; list: string; value: string };
-
-/** Plain memory (nothing renders from it): read only when a snapshot is captured or restored. */
-const entries = new SvelteMap<string, Entry>();
-/** A tab that hops through many lists keeps no more than this many remembered searches. */
-const MAX_ENTRIES = 50;
-
-function currentPersonId(): string | null {
-	const data = page.data as { capabilities?: { person_id?: string } } | undefined;
-	return data?.capabilities?.person_id ?? null;
-}
-
 function currentList(): string {
 	return (page as { route?: { id?: string | null } }).route?.id ?? '';
 }
 
-/** Another person is signed in on this tab now: what the earlier one searched for is dropped. */
-function dropOthers(personId: string | null) {
-	for (const [key, entry] of entries) if (entry.personId !== personId) entries.delete(key);
-}
-
 export function createListSearch(): ListSearch {
 	let value = $state('');
-	const list = currentList();
-	const key = crypto.randomUUID();
+	const memory = createPersonMemory<string>(currentList());
 
 	return {
 		get value() {
@@ -58,24 +37,9 @@ export function createListSearch(): ListSearch {
 			value = next;
 		},
 		snapshot: {
-			capture: () => {
-				const personId = currentPersonId();
-				dropOthers(personId);
-				if (personId && value) {
-					entries.delete(key);
-					entries.set(key, { personId, list, value });
-					if (entries.size > MAX_ENTRIES) entries.delete(entries.keys().next().value as string);
-				} else {
-					entries.delete(key);
-				}
-				return key;
-			},
-			// history written by another build may hold anything: only a key we handed out resolves
+			capture: () => memory.capture(value || undefined),
 			restore: (restored) => {
-				const personId = currentPersonId();
-				dropOthers(personId);
-				const entry = typeof restored === 'string' ? entries.get(restored) : undefined;
-				value = entry && entry.personId === personId && entry.list === list ? entry.value : '';
+				value = memory.recall(restored) ?? '';
 			}
 		}
 	};

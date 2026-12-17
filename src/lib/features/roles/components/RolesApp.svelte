@@ -7,7 +7,7 @@
 	 */
 	import type { Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { ListPane, ListRow, SearchInput, StatusChips } from '#lib/components/data/index.ts';
+	import { ListPane, ListRow, ListToolbar, StatusChips } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, buttonVariants, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Shield } from '#lib/icons/index.ts';
@@ -43,6 +43,8 @@
 	const may = createRolePermissions();
 
 	const status = $derived(roleStatusOf(filters.filters.status));
+	// the chips' value (the toolbar's `status` snippet shadows the name inside it)
+	const statusValue = $derived(status === 'all' ? null : status);
 	// Go sends the counts with every listing, whatever its status: the chips read the list's own (one read)
 	const roles = rolesList(() => status);
 
@@ -102,19 +104,24 @@
 					{/if}
 				{/snippet}
 				{#snippet toolbar()}
-					<SearchInput
-						value={search.value}
-						onSearch={(q) => (search.value = q)}
-						label="Search roles"
-						placeholder="Search by name"
-						maxlength={SEARCH_MAX}
-					/>
-					<StatusChips
-						label="Filter roles by status"
-						options={statusOptions}
-						value={status === 'all' ? null : status}
-						onChange={setStatus}
-					/>
+					<ListToolbar
+						search={{
+							value: search.value,
+							onSearch: (q) => (search.value = q),
+							label: 'Search roles',
+							placeholder: 'Search by name',
+							maxlength: SEARCH_MAX
+						}}
+					>
+						{#snippet status()}
+							<StatusChips
+								label="Filter roles by status"
+								options={statusOptions}
+								value={statusValue}
+								onChange={setStatus}
+							/>
+						{/snippet}
+					</ListToolbar>
 				{/snippet}
 				{#snippet row(role)}
 					{@const r = roleRow(role)}

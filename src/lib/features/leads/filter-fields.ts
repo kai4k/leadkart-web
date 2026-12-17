@@ -2,7 +2,7 @@
 import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts';
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import { missingOptions } from '#lib/components/feedback/missing-options.ts';
-import type { UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
+import type { PageFiltersSchema, UrlFilterAccept, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { leadStageSchema } from './schemas';
 import {
 	LEAD_SOURCE_LABEL,
@@ -24,6 +24,15 @@ export type LeadUrlFilters = {
 	handover?: string;
 	/** a customer gap an import left ("Complete your data" links here) */
 	missing?: string;
+};
+
+/** The leads list's key in Go's list registry (one namespace for the list, its saved views and its exports). */
+export const LEAD_LIST_KEY = 'crm.leads';
+
+/** The leads list's page-state filters: the owner (a membership id, never the URL; a saved view may keep it). */
+export type LeadOwnerFilter = { owner: string | undefined };
+export const LEAD_PAGE_FILTERS: PageFiltersSchema<LeadOwnerFilter> = {
+	owner: { type: 'string', label: 'Owner', member: true }
 };
 
 export const LEAD_FILTER_FIELDS: FilterBarField[] = [

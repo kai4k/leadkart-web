@@ -21,7 +21,8 @@ describe('preferences codec', () => {
 			dock: 'side',
 			autoHideDock: 'on',
 			density: 'compact',
-			transparency: 'off'
+			transparency: 'off',
+			shortcuts: 'off'
 		} as const;
 		expect(decodePreferences(encodePreferences(p))).toEqual(p);
 	});
@@ -32,9 +33,10 @@ describe('preferences codec', () => {
 			dock: 'bottom',
 			autoHideDock: 'off',
 			density: 'comfortable',
-			transparency: 'reduced'
+			transparency: 'reduced',
+			shortcuts: 'off'
 		} as const;
-		// 6 axes (the five Domiex layout axes are gone); the decoder rejects anything over 400
+		// 7 axes (the five Domiex layout axes are gone); the decoder rejects anything over 400
 		expect(`lk_ui=${encodePreferences(p)}`.length).toBeLessThanOrEqual(240);
 		expect(encodePreferences(p).length).toBeLessThan(400);
 	});
@@ -102,7 +104,8 @@ describe('preferences codec', () => {
 		const attrs = htmlAttributes(DEFAULT_PREFERENCES);
 		expect(attrs).toBe(
 			'data-palette="iris" data-mode="light" data-dock="bottom" ' +
-				'data-dock-autohide="off" data-density="comfortable" data-transparency="glass"'
+				'data-dock-autohide="off" data-density="comfortable" data-transparency="glass" ' +
+				'data-shortcuts="on"'
 		);
 		expect(attrs).not.toContain('data-colors');
 		expect(attrs).not.toContain('data-dark-palette');
@@ -159,13 +162,14 @@ describe('preferences codec', () => {
 				dock: h,
 				autoHideDock: h,
 				density: h,
-				transparency: h
+				transparency: h,
+				shortcuts: h
 			});
 			const decoded = decodePreferences(raw);
 			expect(decoded).toEqual(DEFAULT_PREFERENCES);
 			const attrs = htmlAttributes(decoded);
 			expect(attrs).not.toMatch(/[<>']/);
-			expect(attrs.match(/="/g)).toHaveLength(6);
+			expect(attrs.match(/="/g)).toHaveLength(7);
 		}
 	});
 });

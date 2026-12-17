@@ -163,7 +163,7 @@
 
 {#snippet bar()}
 	<p class="label text-foreground whitespace-nowrap" role="status" aria-live="polite">
-		<span class="font-semibold">{selection.count}</span> selected
+		{$_('list.selected', { values: { count: selection.count } })}
 	</p>
 
 	<div
@@ -210,7 +210,7 @@
 	</div>
 
 	<Button variant="ghost" size="sm" class="flex-none" onclick={() => selection.clear()}>
-		{$_('dataList.clearSelection')}
+		{$_('list.clearSelection')}
 	</Button>
 {/snippet}
 

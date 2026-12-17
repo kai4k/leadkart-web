@@ -17,6 +17,7 @@ const pageUrl = vi.hoisted(() => ({ value: new URL('http://localhost/home') }));
 vi.mock('$app/state', () => ({
 	page: {
 		data: {},
+		state: {},
 		get url() {
 			return pageUrl.value;
 		}
@@ -134,15 +135,22 @@ describe('New', () => {
 	});
 
 	it('is hidden when the viewer may create nothing', async () => {
-		await render({ caps: SALES_EXECUTIVE });
+		await render({ caps: caps([]) });
 		expect(newButton()).toBeUndefined();
 	});
 
 	it('lists only the creates the viewer may use', async () => {
-		// a company member holds no platform authority, so "New role" (platform.roles.manage) is not offered
-		// (an owner is offered "New purchase order": the one create a company role holds; apps.test covers it)
+		// a sales rep is offered New lead and never New role (platform.roles.manage); new-menu.test covers each entry
 		await render({ caps: SALES_EXECUTIVE });
-		expect(newButton()).toBeUndefined();
+		const rep = newButton();
+		rep.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await until(() => {
+			const items = [...document.querySelectorAll('[role="menuitem"]')].map((i) =>
+				i.textContent?.trim()
+			);
+			expect(items).toContain('New lead');
+			expect(items).not.toContain('New role');
+		});
 		unmountAndReset();
 		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
 		const trigger = newButton();
@@ -153,6 +161,63 @@ describe('New', () => {
 				[...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim())
 			).toEqual(['New role'])
 		);
+	});
+
+	it('groups the creates by app, in the dock order', async () => {
+		await render({ caps: OWNER });
+		newButton().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		await until(() => {
+			const headings = [
+				...document.querySelectorAll('[data-slot="dropdown-menu-group-heading"]')
+			].map((h) => h.textContent?.trim());
+			expect(headings.indexOf('Leads')).toBeGreaterThanOrEqual(0);
+			expect(headings.indexOf('Leads')).toBeLessThan(headings.indexOf('Purchase'));
+		});
+	});
+
+	it("n opens the app's first create", async () => {
+		const { goto } = await import('$app/navigation');
+		vi.mocked(goto).mockClear();
+		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
+		const press = (el: Element) =>
+			el.dispatchEvent(new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true }));
+		press(document.body);
+		expect(goto).toHaveBeenCalledWith('/settings/roles/new');
+		// never while typing
+		vi.mocked(goto).mockClear();
+		const input = document.body.appendChild(document.createElement('input'));
+		press(input);
+		input.remove();
+		expect(goto).not.toHaveBeenCalled();
+	});
+
+	it('n on the create entry page is a shallow replace: no navigation, no extra history entry', async () => {
+		const { goto } = await import('$app/navigation');
+		vi.mocked(goto).mockClear();
+		await render({ path: '/leads/all' });
+		document.body.dispatchEvent(
+			new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true })
+		);
+		expect(goto).toHaveBeenCalledTimes(1);
+		expect(goto).toHaveBeenCalledWith(
+			'/leads/all?new=1',
+			expect.objectContaining({ shallow: true, replace: true })
+		);
+	});
+
+	it('n does nothing while the person has single-key shortcuts off (WCAG 2.1.4)', async () => {
+		const { goto } = await import('$app/navigation');
+		vi.mocked(goto).mockClear();
+		await render({ caps: CAN_CREATE_ROLE, path: '/settings/roles' });
+		document.documentElement.setAttribute('data-shortcuts', 'off');
+		try {
+			document.body.dispatchEvent(
+				new KeyboardEvent('keydown', { key: 'n', bubbles: true, cancelable: true })
+			);
+			expect(goto).not.toHaveBeenCalled();
+		} finally {
+			document.documentElement.removeAttribute('data-shortcuts');
+		}
 	});
 
 	it('still offers New role inside a company (where role creation actually works)', async () => {

@@ -208,7 +208,7 @@ export async function tickBulkRows(page: Page) {
 	await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 	await page.getByLabel('Select row A').check();
 	await page.getByLabel('Select row B').check();
-	await expect(page.getByText('2 selected')).toBeVisible();
+	await expect(page.getByText('Selected: 2')).toBeVisible();
 }
 
 /** The first lead of `leads()` opened beside the list, and its Edit sheet open (an edit sheet on the desktop). */

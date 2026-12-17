@@ -354,11 +354,11 @@ test.describe('the bulk bar takes the tab bar’s place', () => {
 		await page.getByRole('checkbox', { name: 'Select row A' }).click();
 		await page.getByRole('checkbox', { name: 'Select row B' }).click();
 		await expect(tabbar(page)).toHaveAttribute('data-occupant', 'bulk');
-		await expect(tabbar(page).getByText('2 selected')).toBeVisible();
+		await expect(tabbar(page).getByText('Selected: 2')).toBeVisible();
 		await expect(tabs(page)).toHaveCount(0);
 		await expect(newButton(page)).toHaveCount(0);
 		// one bulk bar on screen, in the tab bar's place
-		await expect(page.getByText('2 selected')).toHaveCount(1);
+		await expect(page.getByText('Selected: 2')).toHaveCount(1);
 		const after = await box(tabbar(page));
 		expect(after).toEqual(before);
 		await expect(tabbar(page).getByRole('button', { name: 'Archive' })).toBeVisible();
@@ -367,7 +367,7 @@ test.describe('the bulk bar takes the tab bar’s place', () => {
 			.click();
 		await expect(tabbar(page)).toHaveAttribute('data-occupant', 'tabs');
 		await expect(tabs(page)).toHaveCount(4);
-		await expect(page.getByText('selected')).toHaveCount(0);
+		await expect(page.getByText('Selected:')).toHaveCount(0);
 	});
 
 	test('the bulk bar fits inside the capsule and its buttons are reachable', async ({ page }) => {

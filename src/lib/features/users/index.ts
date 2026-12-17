@@ -14,3 +14,4 @@ export * from './queries';
 export { createMemberPermissions } from './member-permissions.svelte.ts';
 export { createMemberPicker, type MemberPicker } from './member-picker.svelte.ts';
 export { createDirectoryPicker, type DirectoryPicker } from './directory-picker.svelte.ts';
+export { nameMemberFilters } from './member-filter-names.svelte.ts';

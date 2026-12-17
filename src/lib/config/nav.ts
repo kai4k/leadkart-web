@@ -662,13 +662,28 @@ export const APPS: readonly App[] = [
 		routes: ['home', 'homeCompleteness'],
 		phonePriority: 100
 	},
-	{ key: 'leads', label: 'Leads', context: 'both', routes: ['leads'], phonePriority: 90 },
+	{
+		key: 'leads',
+		label: 'Leads',
+		context: 'both',
+		routes: ['leads'],
+		phonePriority: 90,
+		// each create is the app's own button's rule (LeadsApp: ACTION.leadManage), landing with ?new=1 (createNewParam)
+		create: [{ label: 'New lead', href: '/leads/all?new=1', access: anyOf(...ACTION.leadManage) }]
+	},
 	{
 		key: 'orders',
 		label: 'Orders',
 		context: 'both',
 		routes: ['orders', 'quotations'],
-		phonePriority: 80
+		phonePriority: 80,
+		create: [
+			{
+				label: 'New quotation',
+				href: '/orders/quotations?new=1',
+				access: anyOf(...ACTION.quotationManage)
+			}
+		]
 	},
 	{
 		key: 'payments',
@@ -681,14 +696,28 @@ export const APPS: readonly App[] = [
 			'paymentsImportOpenBills',
 			'paymentsImportInbox'
 		],
-		phonePriority: 65
+		phonePriority: 65,
+		create: [
+			{
+				label: 'Record cheque',
+				href: '/payments/post-dated?new=1',
+				access: anyOf(P.ordersPaymentsRecord)
+			}
+		]
 	},
 	{
 		key: 'stock',
 		label: 'Stock',
 		context: 'both',
 		routes: ['inventory', 'inventoryImport', 'stockImportInbox'],
-		phonePriority: 60
+		phonePriority: 60,
+		create: [
+			{
+				label: 'Add medicine',
+				href: '/inventory/medicines?new=1',
+				access: anyOf(...ACTION.catalogManage)
+			}
+		]
 	},
 	{ key: 'dispatch', label: 'Dispatch', context: 'own', routes: ['dispatch'], phonePriority: 55 },
 	{
@@ -717,6 +746,24 @@ export const APPS: readonly App[] = [
 				label: 'New purchase order',
 				href: '/purchase/orders?new=1',
 				access: anyOf(P.purchaseOrdersManage),
+				context: 'own'
+			},
+			{
+				label: 'New supplier',
+				href: '/purchase/suppliers?new=1',
+				access: anyOf(P.purchaseSuppliersManage),
+				context: 'own'
+			},
+			{
+				label: 'Enter bill',
+				href: '/purchase/bills?new=1',
+				access: anyOf(P.purchaseBillsManage),
+				context: 'own'
+			},
+			{
+				label: 'Book goods in',
+				href: '/purchase/receipts?new=1',
+				access: anyOf(P.purchaseReceiptsManage),
 				context: 'own'
 			}
 		]
@@ -815,11 +862,15 @@ export function visibleCreates(
 ): Array<AppLink & { app: AppKey }> {
 	return APPS.flatMap((a) =>
 		(a.create ?? [])
-			.filter(
-				(c) =>
+			.filter((c) => {
+				// the list it lands on must open for this person too (manage without read is refused by the route)
+				const landing = routeForPath(c.href.split('?')[0] ?? c.href);
+				return (
 					contextMatches({ context: c.context ?? a.context }, inTenantContext) &&
-					meetsAccess(caps, c, inTenantContext)
-			)
+					meetsAccess(caps, c, inTenantContext) &&
+					(landing === null || meetsAccess(caps, landing, inTenantContext))
+				);
+			})
 			.map((c) => ({ ...c, app: a.key }))
 	);
 }

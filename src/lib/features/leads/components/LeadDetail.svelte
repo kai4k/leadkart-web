@@ -73,6 +73,16 @@
 	const lose = loseLeadMutation();
 
 	let logCall = $state(false);
+	// the record's keys (DetailPane): the same actions as its Edit and Log call buttons, under the same rules
+	const recordKeys = (lead: {
+		stage: Parameters<typeof isTerminal>[0];
+		phone_e164?: string | null;
+	}) => ({
+		...(canManage ? { e: () => (edit = true) } : {}),
+		...(canManage && !isTerminal(lead.stage) && lead.phone_e164
+			? { l: () => (logCall = true) }
+			: {})
+	});
 	let reminder = $state(false);
 	let reassign = $state(false);
 	let edit = $state(false);
@@ -155,6 +165,7 @@
 		<DetailPane
 			testId="lead-detail"
 			footer={canManage && !isTerminal(lead.stage) ? leadActions : undefined}
+			keys={recordKeys(lead)}
 		>
 			{#snippet title()}<span data-testid="lead-name">{lead.contact_name}</span>{/snippet}
 			{#snippet meta()}

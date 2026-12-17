@@ -1,6 +1,7 @@
 import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { isPersonKey } from '#lib/components/data/list-config.ts';
 
 /**
  * CLAUDE.md rule 10: a person, a member (membership) or a platform staff profile never has an identifier in the
@@ -26,13 +27,6 @@ export function routeDirs(area: string, files: readonly string[]): string[] {
 		)
 	];
 }
-
-/**
- * A list's URL filters (`createUrlFilters`) are query keys in the address bar, so the same rule holds for them: no
- * key whose value is a person, member, staff or company id. A filter on one of those is the page's own state.
- */
-const PERSON_KEY =
-	/^(assignee|owner|member|membership|person|user|staff|manager|reports_to|responsible|requester|tenant|company)(_ids?)?$|_(membership|person|user|staff|tenant)_ids?$/;
 
 /** A key that holds what someone typed in a search box (a name, a phone, free text), not a pick from a list. */
 const FREE_TEXT_KEY = /^(q|search|query|term|text|name|keyword|email|phone)$/;
@@ -177,9 +171,11 @@ describe('no person, member, staff or company id in a route', () => {
 	});
 
 	it('no list filter kept in the URL names a person, member, staff or company (RW2-I5)', () => {
+		// a list's URL filters are query keys in the address bar: a filter on a person, member, staff or company is the
+		// page's own state. The words are the list config's (`isPersonKey`): one list for the ListConfig type and this fence.
 		const offenders = globSync('src/lib/**/*.{svelte,ts}').flatMap((file) =>
 			urlFilterKeys(readFileSync(file, 'utf8'))
-				.filter((key) => PERSON_KEY.test(key))
+				.filter((key) => isPersonKey(key))
 				.map((key) => `${file.replaceAll('\\', '/')}: ?${key}=`)
 		);
 		expect(offenders).toEqual([]);
@@ -214,7 +210,7 @@ describe('no person, member, staff or company id in a route', () => {
 			{ accept }
 		);`;
 		expect(urlFilterKeys(sample)).toEqual(['q', 'assignee']);
-		expect(urlFilterKeys(sample).filter((k) => PERSON_KEY.test(k))).toEqual(['assignee']);
+		expect(urlFilterKeys(sample).filter((k) => isPersonKey(k))).toEqual(['assignee']);
 	});
 
 	it('the query fence sees the keys of a schema declared as a constant', () => {
@@ -226,10 +222,15 @@ describe('no person, member, staff or company id in a route', () => {
 	});
 
 	it('every schema a list names is one the fence can read (a typed constant): none escapes it', () => {
-		// the hook itself forwards its own parameter
+		// the hooks forward a parameter: the url filters their own, the list state its config's, which the ListConfig type
+		// refuses a person key in (and createListState again at run time; tests/unit/hooks/list-config-person-keys.test.ts)
+		const forwarding = [
+			'src/lib/hooks/use-url-filters.svelte.ts',
+			'src/lib/hooks/use-list-state.svelte.ts'
+		];
 		const sources = globSync('src/**/*.{svelte,ts}')
 			.map((file) => ({ file: file.replaceAll('\\', '/'), source: readFileSync(file, 'utf8') }))
-			.filter(({ file }) => file !== 'src/lib/hooks/use-url-filters.svelte.ts');
+			.filter(({ file }) => !forwarding.includes(file));
 		const unresolved = sources.flatMap(({ file, source }) =>
 			unreadableSchemaArgs(file, source, readSource).map((arg) => `${file}: ${arg}`)
 		);

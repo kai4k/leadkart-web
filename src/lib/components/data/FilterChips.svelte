@@ -1,20 +1,17 @@
 <!-- src/lib/components/data/FilterChips.svelte -->
 <script lang="ts" module>
-	/**
-	 * A chip of a filter the page keeps in its own state, not in the URL (a person picked as the owner: a member's
-	 * id never goes into the address bar, CLAUDE.md rule 10). `value` is what the chip reads (the name).
-	 */
-	export interface PageFilterChip {
-		key: string;
-		label: string;
-		value: string;
-		onRemove: () => void;
-	}
+	/** The page-state chip shape lives with `createPageFilters`, which makes them. */
+	import type { PageFilterChip as Chip } from '#lib/hooks/use-page-filters.svelte.ts';
+	export type PageFilterChip = Chip;
 </script>
 
-<script lang="ts" generics="TFilters extends import('#lib/hooks/index.ts').UrlFiltersBase">
+<script
+	lang="ts"
+	generics="TFilters extends import('#lib/hooks/use-url-filters.svelte.ts').UrlFiltersBase"
+>
 	import { _ } from 'svelte-i18n';
-	import type { UrlFilters } from '#lib/hooks/index.ts';
+	import type { UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
+	import { formatMoney } from '#lib/utils/format.ts';
 	import { Icon, X } from '#lib/icons/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { cn } from '#lib/utils/cn.ts';
@@ -33,7 +30,8 @@
 	 * (a status with chips of its own) gets no chip, and "Clear all" clears the bar's filters only, in one navigation.
 	 */
 	type Props = {
-		urlFilters: UrlFilters<TFilters>;
+		/** the URL filters; a list with page-state filters only leaves it out */
+		urlFilters?: UrlFilters<TFilters>;
 		/** chips of filters kept in page state, not the URL */
 		extra?: readonly PageFilterChip[];
 		/** the filter bar's fields: the chips are theirs, read by their option labels */
@@ -43,16 +41,25 @@
 
 	let { urlFilters, extra = [], fields, class: className = '' }: Props = $props();
 
-	// the URL keys of the bar's fields (a date range writes `{key}_from` and `{key}_to`) and each select's labels
-	const fieldKeys = $derived(
-		fields
-			? new Set(
-					fields.flatMap((f) =>
-						f.type === 'date-range' ? [`${f.key}_from`, `${f.key}_to`] : [f.key]
-					)
-				)
-			: null
+	// the URL keys of the bar's fields (a date range writes `{key}_from` and `{key}_to`, an amount range `{key}_min` and
+	// `{key}_max`; a member field is page state, its chips come as `extra`) and each select's labels
+	const urlKeysOf = (f: FilterBarField): string[] => {
+		if (f.type === 'date-range') return [`${f.key}_from`, `${f.key}_to`];
+		if (f.type === 'amount-range') return [`${f.key}_min`, `${f.key}_max`];
+		if (f.type === 'member') return [];
+		return [f.key];
+	};
+	const fieldKeys = $derived(fields ? new Set(fields.flatMap(urlKeysOf)) : null);
+	// the amount keys: their chips read rupees, the URL holds paise
+	const amountKeys = $derived(
+		new Set(
+			(fields ?? [])
+				.filter((f) => f.type === 'amount-range')
+				.flatMap((f) => [`${f.key}_min`, `${f.key}_max`])
+		)
 	);
+	const chipValue = (key: string, value: string): string =>
+		amountKeys.has(key) ? formatMoney(Number(value)) : (optionLabels.get(key)?.get(value) ?? value);
 	const optionLabels = $derived(
 		new Map(
 			(fields ?? []).map((f) => [f.key, new Map((f.options ?? []).map((o) => [o.value, o.label]))])
@@ -60,16 +67,16 @@
 	);
 
 	const chips = $derived([
-		...urlFilters.activeChips
+		...(urlFilters?.activeChips ?? [])
 			.filter((chip) => fieldKeys?.has(chip.key) ?? true)
 			.map((chip) => ({
 				id: `${chip.key}:${chip.value}`,
 				label: chip.label,
-				value: optionLabels.get(chip.key)?.get(chip.value) ?? chip.value,
-				remove: () => urlFilters.clearValue(chip.key as keyof TFilters & string, chip.value)
+				value: chipValue(chip.key, chip.value),
+				remove: () => urlFilters?.clearValue(chip.key as keyof TFilters & string, chip.value)
 			})),
 		...extra.map((chip) => ({
-			id: `page:${chip.key}`,
+			id: `page:${chip.key}:${chip.value}`,
 			label: chip.label,
 			value: chip.value,
 			remove: chip.onRemove
@@ -77,10 +84,11 @@
 	]);
 
 	function clearAll() {
-		if (fieldKeys) {
-			const keys = [...fieldKeys].filter((k) => k in urlFilters.schema);
+		if (urlFilters && fieldKeys) {
+			const schema = urlFilters.schema;
+			const keys = [...fieldKeys].filter((k) => k in schema);
 			urlFilters.setMany(Object.fromEntries(keys.map((k) => [k, undefined])) as Partial<TFilters>);
-		} else urlFilters.clearAll();
+		} else urlFilters?.clearAll();
 		for (const chip of extra) chip.onRemove();
 	}
 </script>
@@ -111,7 +119,7 @@
 
 		{#if chips.length >= 2}
 			<Button variant="ghost" size="sm" onclick={clearAll}>
-				{$_('dataList.clearAll')}
+				{$_('list.clearAll')}
 			</Button>
 		{/if}
 	</div>

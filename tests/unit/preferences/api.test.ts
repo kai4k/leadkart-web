@@ -9,7 +9,7 @@ import { PreferencesRequest } from '#lib/api/generated/index.ts';
 import {
 	DEFAULT_PREFERENCES,
 	PREFERENCE_VALUES,
-	type Preferences
+	type ServerPreferences
 } from '#lib/features/preferences/schema.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -23,7 +23,7 @@ const GO_PREFS: ReturnType<typeof preferencesToWire> = {
 	density: 'compact',
 	transparency: 'reduced'
 };
-const WEB_PREFS: Preferences = {
+const WEB_PREFS: ServerPreferences = {
 	palette: 'ocean',
 	mode: 'dark',
 	dock: 'side',

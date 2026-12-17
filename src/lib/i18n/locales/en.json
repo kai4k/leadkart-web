@@ -243,9 +243,22 @@
 		"showFilters": "Show filters",
 		"hideFilters": "Hide filters",
 		"resetFilters": "Reset filters",
-		"clearAll": "Clear all filters",
+		"filterCount": "{count} selected",
+		"filterLimit": "Up to {max} values of one filter"
+	},
+	"list": {
+		"sort": "Sort",
+		"sortBy": "Sort: {label}",
+		"filters": "Filters",
+		"clearAll": "Clear all",
+		"layout": "Layout",
+		"layoutList": "List",
+		"layoutRegister": "Register",
+		"shownRows": "Shown rows: {count}",
+		"shownTotal": "Total of shown rows",
+		"selected": "Selected: {count}",
 		"clearSelection": "Clear selection",
-		"filterCount": "{count} selected"
+		"select": "Select"
 	},
 	"reload": {
 		"context": "You switched company or account in another tab, so this page was reloaded. Anything unsaved here was not saved.",
@@ -292,11 +305,27 @@
 			"title": "Keyboard shortcuts",
 			"goTo": "Go to an app",
 			"anywhere": "Anywhere",
+			"inList": "In a list",
+			"inRecord": "In a record",
+			"inForm": "In a form",
 			"search": "Search",
+			"new": "The app's New",
 			"help": "Show these shortcuts",
 			"dockMove": "Move along the dock",
 			"dockEnds": "First or last app in the dock",
-			"then": "then"
+			"listNext": "Next row",
+			"listPrev": "Previous row",
+			"listEnds": "First or last row",
+			"listOpen": "Open the row",
+			"listSelect": "Select the row",
+			"listSearch": "Search the list",
+			"recordLogCall": "Log a call",
+			"recordEdit": "Edit",
+			"formSave": "Save the form",
+			"formClose": "Close (asks first when something was typed)",
+			"lineNext": "Next field of a line; after the last field, go to Add a line",
+			"then": "then",
+			"or": "or"
 		},
 		"new": "New",
 		"notifications": "Notifications",
@@ -463,6 +492,13 @@
 			"backToSignIn": "Back to sign in",
 			"backToHome": "Back to home"
 		},
+		"filterBound": {
+			"min": "A filter's lowest amount isn't valid. Enter a whole amount from ₹0.",
+			"max": "A filter's highest amount isn't valid. Enter a whole amount from ₹0.",
+			"range": "A filter ends before it starts. Make the end the same as the start or later.",
+			"from": "A filter's start date isn't a date. Pick it again.",
+			"to": "A filter's end date isn't a date. Pick it again."
+		},
 		"code": {
 			"csrf_mismatch": "Your session token is out of date — reload the page and try again.",
 			"scope_changed": "Your tenant context changed in another tab. Reloading.",
@@ -604,6 +640,10 @@
 			"invalid_page_size": "That page size isn't allowed. Reload the page.",
 			"invalid_cursor": "This page of the list is out of date. Reload the list.",
 			"invalid_filter": "One of the filters isn't valid. Clear the filters and try again.",
+			"too_many_values": "A filter holds more than 25 values. Remove some and try again.",
+			"invalid_sort": "This list can't be sorted that way. Choose another sort.",
+			"sort_not_offered": "This list can't be sorted that way. Choose another sort.",
+			"phone_query_too_short": "Type at least 4 digits of the phone number.",
 			"credit_note_limit_reached": "This invoice already has the most credit notes it can carry (50).",
 			"credit_hold": "This customer is on credit hold, so the order is not confirmed.",
 			"credit_terms_need_manage": "Longer credit terms than the customer's standard need the credit manager's permission.",
@@ -1082,6 +1122,14 @@
 		"flat": "No change"
 	},
 	"audit": {
+		"filters": {
+			"who": "Who did it",
+			"everyone": "Everyone",
+			"when": "When",
+			"between": "{start} to {end}",
+			"from": "From {start}",
+			"until": "Until {end}"
+		},
 		"request": {
 			"post:/auth/login": "Signed in",
 			"post:/auth/login/companies": "Listed the companies to sign in to",
@@ -1435,7 +1483,7 @@
 	},
 	"customizer": {
 		"title": "Look and feel",
-		"description": "Colours, dock and density. Changes apply at once and are remembered on this device.",
+		"description": "Colours, dock, density and keys. Changes apply at once and are remembered on this device.",
 		"reset": "Reset to defaults",
 		"mode": {
 			"title": "Mode",
@@ -1471,6 +1519,12 @@
 			"title": "Density",
 			"comfortable": "Comfortable",
 			"compact": "Compact"
+		},
+		"shortcuts": {
+			"title": "Single-key shortcuts",
+			"hint": "Keys such as N, / and G then a letter act without Ctrl or Cmd. Turn them off if you use speech input or press keys by accident.",
+			"on": "On",
+			"off": "Off"
 		}
 	},
 	"reasonConfirm": {

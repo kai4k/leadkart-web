@@ -3,7 +3,7 @@
  * name, one tab stop with arrow-key roving, `g` chords for the apps the viewer can open, `?` for the
  * shortcut sheet. Its look (position, shape, tuck) is tokens and is covered by tests/e2e/dock.spec.ts.
  */
-import { flushSync, mount, tick, unmount } from 'svelte';
+import { createRawSnippet, flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { APPS, type AppKey } from '#lib/config/nav.ts';
 import { caps } from '../../support/go-personas.ts';
@@ -14,12 +14,14 @@ const nav = vi.hoisted(() => ({ goto: vi.fn() }));
 vi.mock('$app/navigation', () => ({ goto: nav.goto }));
 
 import Dock from '#lib/layouts/Dock.svelte';
+import DetailPane from '#lib/components/layout/DetailPane.svelte';
 
 const pick = (...keys: AppKey[]) => keys.map((k) => APPS.find((a) => a.key === k)!);
 const SIX = pick('home', 'leads', 'orders', 'stock', 'team', 'settings');
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
+let component2: ReturnType<typeof mount> | undefined;
 
 async function render(props: Partial<Parameters<typeof Dock>[1]> = {}) {
 	component = mount(Dock, {
@@ -41,6 +43,8 @@ beforeEach(() => {
 afterEach(() => {
 	if (component) unmount(component);
 	component = undefined;
+	if (component2) unmount(component2);
+	component2 = undefined;
 	document.body.innerHTML = '';
 });
 
@@ -209,6 +213,60 @@ describe('g chords', () => {
 		press('t');
 		expect(nav.goto.mock.calls[0]?.[0]).toBe('/settings/roles');
 		expect(items()[4]?.getAttribute('href')).toBe('/settings/roles');
+	});
+
+	it('a pending g takes the next key before a record key (g c, g l with focus in a record)', async () => {
+		await render({ apps: pick('home', 'leads', 'companies') });
+		const call = vi.fn();
+		const logCall = vi.fn();
+		const record = document.body.appendChild(document.createElement('div'));
+		component2 = mount(DetailPane as never, {
+			target: record,
+			props: {
+				title: createRawSnippet(() => ({ render: () => '<span>Sunrise Pharma</span>' })),
+				children: createRawSnippet(() => ({
+					render: () => '<div><button type="button">Act</button></div>'
+				})),
+				keys: { c: call, l: logCall }
+			}
+		});
+		flushSync();
+		const inner = record.querySelector('button')!;
+		inner.focus();
+		// a real key press is cancelable: what a handler prevents, the next one sees
+		const hit = (key: string) => press(key, { cancelable: true }, inner);
+		hit('g');
+		hit('c');
+		expect(call).not.toHaveBeenCalled();
+		expect(nav.goto).toHaveBeenCalledTimes(1);
+		hit('g');
+		hit('l');
+		expect(logCall).not.toHaveBeenCalled();
+		expect(nav.goto).toHaveBeenCalledTimes(2);
+		// a key that is no chord still belongs to the g: no record key fires
+		hit('g');
+		hit('c');
+		hit('g');
+		hit('w');
+		expect(call).not.toHaveBeenCalled();
+		// with no g pending the record's key is the record's
+		hit('c');
+		expect(call).toHaveBeenCalledTimes(1);
+	});
+
+	it('g chords and ? do nothing while the person has single-key shortcuts off (WCAG 2.1.4)', async () => {
+		await render();
+		document.documentElement.setAttribute('data-shortcuts', 'off');
+		try {
+			press('g');
+			press('t');
+			press('?', { shiftKey: true });
+			await quiet();
+			expect(nav.goto).not.toHaveBeenCalled();
+			expect(document.querySelectorAll('[role="dialog"]')).toHaveLength(0);
+		} finally {
+			document.documentElement.removeAttribute('data-shortcuts');
+		}
 	});
 
 	it('forgets the g after a different key', async () => {
