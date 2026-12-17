@@ -24,7 +24,7 @@ const MiB = 1024 * KiB;
 export const DEFAULT_BODY_LIMIT = MiB;
 
 /** Time to first byte of Go's answer to an upload, counted from its last byte sent (`UploadLimit.ttfbMs`). */
-export const UPLOAD_TTFB_MS = 10_000;
+const UPLOAD_TTFB_MS = 10_000;
 
 /**
  * While an upload is sending, the longest wait for its next byte. No total budget replaces it: a large file on a slow

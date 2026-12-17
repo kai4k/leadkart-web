@@ -24,7 +24,7 @@ import { log } from './log.ts';
 
 export const CLIENT_REPORTS_PER_MINUTE = 30;
 /** Every client together: a flood from many addresses still writes at most this many lines a minute. */
-export const ALL_CLIENT_REPORTS_PER_MINUTE = 300;
+const ALL_CLIENT_REPORTS_PER_MINUTE = 300;
 const MINUTE_MS = 60_000;
 /** A report is a few kilobytes at most (the caps below); anything larger is not one. */
 const MAX_REPORT_BYTES = 16 * 1024;

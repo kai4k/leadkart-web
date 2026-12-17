@@ -146,7 +146,7 @@ export function upstreamTimeout(parent: AbortSignal | undefined, ms: number): Up
 }
 
 /** Why an upload's transfer ended before Go answered, when it was the transfer's fault (not Go's). */
-export type UploadTransferFailure = 'length_mismatch' | 'stalled';
+type UploadTransferFailure = 'length_mismatch' | 'stalled';
 
 export interface UploadTransfer {
 	/** The browser's body as Go receives it: counted, and cut where it runs past its declared length. */
