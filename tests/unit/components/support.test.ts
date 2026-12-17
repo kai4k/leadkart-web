@@ -74,6 +74,20 @@ describe('Contact support', () => {
 		expect(classes).not.toContain('text-sm');
 	});
 
+	it('a modified click (new tab, new window) follows the link; a plain one opens the sheet (review M9)', () => {
+		render(LegalLinks);
+		const click = (init: MouseEventInit) => {
+			const event = new MouseEvent('click', { bubbles: true, cancelable: true, ...init });
+			supportLink()!.dispatchEvent(event);
+			return event.defaultPrevented;
+		};
+		expect(click({ ctrlKey: true })).toBe(false);
+		expect(click({ metaKey: true })).toBe(false);
+		expect(click({ shiftKey: true })).toBe(false);
+		expect(click({ button: 1 })).toBe(false);
+		expect(click({})).toBe(true);
+	});
+
 	it('the link works without JavaScript: it is the WhatsApp chat', () => {
 		render(LegalLinks);
 		expect(supportLink()?.getAttribute('href')).toBe(

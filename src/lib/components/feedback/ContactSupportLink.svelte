@@ -38,6 +38,10 @@
 			className
 		)}
 		onclick={(event) => {
+			// a modified click (a new tab or window) goes to the chat itself, as any link does
+			if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || event.button !== 0) {
+				return;
+			}
 			event.preventDefault();
 			open = true;
 		}}
