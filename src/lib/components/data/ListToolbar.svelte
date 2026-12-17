@@ -24,13 +24,8 @@
 	import type { PageFilters, PageFiltersBase } from '#lib/hooks/use-page-filters.svelte.ts';
 	import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
-	import {
-		segmentedItem,
-		segmentedItemOn,
-		segmentedTrack
-	} from '#lib/components/ui/segmented/segmented.ts';
+	import * as ToggleGroup from '#lib/components/ui/toggle-group/index.ts';
 	import { Filter, Icon } from '#lib/icons/index.ts';
-	import { cn } from '#lib/utils/cn.ts';
 	import FilterBar, { type FilterBarField } from './FilterBar.svelte';
 	import FilterChips, { type PageFilterChip } from './FilterChips.svelte';
 	import SearchInput from './SearchInput.svelte';
@@ -138,22 +133,24 @@
 	{/if}
 	{#if sort}<SortMenu {sort} />{/if}
 	{#if layout}
-		<div role="group" aria-label={$_('list.layout')} class={segmentedTrack}>
+		<!-- one layout is always on: a press on the on one (bits-ui's '') changes nothing -->
+		<ToggleGroup.Root
+			type="single"
+			variant="segmented"
+			size="sm"
+			aria-label={$_('list.layout')}
+			bind:value={
+				() => layout.value,
+				(next) => {
+					const to = layouts.find((l) => l.value === next);
+					if (to && to.value !== layout.value) layout.set(to.value);
+				}
+			}
+		>
 			{#each layouts as l (l.value)}
-				<button
-					type="button"
-					aria-pressed={layout.value === l.value}
-					class={cn(
-						segmentedItem,
-						'px-3 py-1 text-sm',
-						layout.value === l.value && segmentedItemOn
-					)}
-					onclick={() => layout.set(l.value)}
-				>
-					{$_(l.key)}
-				</button>
+				<ToggleGroup.Item value={l.value}>{$_(l.key)}</ToggleGroup.Item>
 			{/each}
-		</div>
+		</ToggleGroup.Root>
 	{/if}
 	{#if actions}{@render actions()}{/if}
 	{#if exportAction}{@render exportAction()}{/if}

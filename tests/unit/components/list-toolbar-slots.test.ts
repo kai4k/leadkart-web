@@ -59,14 +59,35 @@ describe('ListToolbar', () => {
 			expect(target.querySelector(`[data-testid="${id}"]`)).not.toBeNull();
 	});
 
-	it('the layout switch says which layout is on and sets the other', () => {
+	it('the layout switch is the ui toggle group: says which layout is on and sets the other', () => {
 		const set = vi.fn();
 		render({ layout: { value: 'list', set } });
-		const group = target.querySelector('[role="group"][aria-label="Layout"]')!;
-		const [list, register] = [...group.querySelectorAll('button')];
-		expect(list!.getAttribute('aria-pressed')).toBe('true');
-		expect(register!.getAttribute('aria-pressed')).toBe('false');
+		const group = target.querySelector('[data-slot="toggle-group"][aria-label="Layout"]')!;
+		expect(group).not.toBeNull();
+		const [list, register] = [
+			...group.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]')
+		];
+		expect(list!.getAttribute('data-state')).toBe('on');
+		expect(register!.getAttribute('data-state')).toBe('off');
 		register!.click();
 		expect(set).toHaveBeenCalledWith('register');
+	});
+
+	it('the layout switch is one tab stop; the arrow keys move between the layouts; the on one stays on', () => {
+		const set = vi.fn();
+		render({ layout: { value: 'list', set } });
+		const group = target.querySelector('[data-slot="toggle-group"]')!;
+		const [list, register] = [
+			...group.querySelectorAll<HTMLElement>('[data-slot="toggle-group-item"]')
+		];
+		expect(list!.tabIndex).toBe(0);
+		expect(register!.tabIndex).toBe(-1);
+		list!.focus();
+		list!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+		expect(document.activeElement).toBe(register);
+		list!.click();
+		expect(set).not.toHaveBeenCalled();
+		flushSync();
+		expect(list!.getAttribute('data-state')).toBe('on');
 	});
 });
