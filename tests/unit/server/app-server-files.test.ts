@@ -74,7 +74,7 @@ const UNGUARDED: Record<string, string> = {
 	'api/operator/scope/+server.ts':
 		'Enter / exit an operator tenant context: its own ordered checks (session, CSRF, permission), proven by operator-scope-endpoint.test.ts.',
 	'api/client-errors/+server.ts':
-		'Browser error intake: no session needed (a sign-in page breaks too), no Go call, no cookie written; its own ordered checks (CSRF, 30 a minute per address, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.'
+		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.'
 };
 
 /**
@@ -276,13 +276,14 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	},
 	'api/client-errors/+server.ts': {
 		'src/lib/server/client-errors.ts#clientReportWait':
-			'The rate: 30 reports a minute per client address (in-memory bucket): no I/O, no Go call.',
+			'The rate: 30 reports a minute per client (an IPv6 client by its /64) and 300 in all (in-memory buckets; one warn line for what the ceiling refused): no Go call.',
+		'src/lib/server/client-errors.ts#sameOriginReport':
+			"First: 403 unless Sec-Fetch-Site is same-origin (else an Origin equal to the app's), 415 unless the body is declared JSON; reads request headers only.",
 		'src/lib/server/client-errors.ts#readClientErrorReport':
 			'Reads the body once, capped at 16 KiB, and parses it against the report schema: no Go call.',
 		'src/lib/server/client-errors.ts#logClientError':
 			'The one log line (log.ts scrubs the message and the stack): no Go call.',
-		'src/lib/server/csrf.ts#assertCsrf': 'CSRF check, first.',
-		'src/lib/server/http.ts#jsonError': 'JSON error answer (403 / 429 / 400).'
+		'src/lib/server/http.ts#jsonError': 'JSON error answer (429 / 400).'
 	}
 };
 
@@ -522,7 +523,15 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// zod-strict: 400), logClientError (one error line, kind client), 204 no-store. No Go call, no fetch, no cookie read
 	// but lk_csrf (assertCsrf), none written; no local import. Read in full after prettier; hash computed from the file
 	// (sha256, CRLF normalised).
-	'api/client-errors/+server.ts': 'db1f7492eaa7457882896f99'
+	// Same-origin review (2026-12-17, production lane A fix wave, review prodweb-A-bff I4 and M1): the double-submit
+	// check (assertCsrf) is gone, because lk_csrf exists only after sign-in, so a signed-out page could never report.
+	// It is replaced by sameOriginReport, run first: 403 cross_origin unless Sec-Fetch-Site is same-origin (else, from a
+	// browser without it, an Origin equal to event.url.origin), 415 unless the content type is application/json, which
+	// a cross-site page cannot send without a CORS preflight this app never answers. Then clientReportWait (now 30 a
+	// minute per client, an IPv6 client by its /64, and 300 in all, with one warn line for what the ceiling refused),
+	// the capped body and the one log line, as before. No cookie read or written any more, no Go call, no local import.
+	// Read in full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised).
+	'api/client-errors/+server.ts': '83185ad195fd7c44f12a1e56'
 };
 
 /**

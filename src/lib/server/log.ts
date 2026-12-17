@@ -33,6 +33,8 @@ export interface LogFields {
 	client_kind?: string;
 	/** The reference a page showed (a UUID), so a person's screenshot finds the line. */
 	reference?: string;
+	/** How many browser reports the global ceiling refused since the last line that said so. */
+	suppressed?: number;
 }
 
 const ALLOWED: ReadonlySet<string> = new Set<keyof LogFields>([
@@ -47,7 +49,8 @@ const ALLOWED: ReadonlySet<string> = new Set<keyof LogFields>([
 	'stack',
 	'kind',
 	'client_kind',
-	'reference'
+	'reference',
+	'suppressed'
 ]);
 
 /** Errors whose message can quote the value that failed (an email included): only their name is written. */
