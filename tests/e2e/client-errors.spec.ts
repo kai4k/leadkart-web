@@ -12,10 +12,16 @@ test.describe('browser error reports', () => {
 		const report = page.waitForResponse(
 			(res) => new URL(res.url()).pathname === '/api/client-errors'
 		);
+		// a real uncaught error: one thrown by an event listener (a timer would run inside the fixedClock's fake
+		// clock, which catches what its callbacks throw, so the window never sees it)
 		await page.evaluate(() => {
-			setTimeout(() => {
+			const probe = document.createElement('button');
+			probe.addEventListener('click', () => {
 				throw new Error('e2e probe: a signed-out page breaks');
-			}, 0);
+			});
+			document.body.append(probe);
+			probe.click();
+			probe.remove();
 		});
 		const answer = await report;
 		expect(answer.request().method()).toBe('POST');
