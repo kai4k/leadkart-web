@@ -69,13 +69,15 @@ export function readListSort(spec: ListSortSpec, params: Pick<URLSearchParams, '
 
 export function createListSort(spec: ListSortSpec | (() => ListSortSpec)): ListSort {
 	const specOf = typeof spec === 'function' ? spec : () => spec;
-	// the sort Go answered with when it differs from the URL's (cleared by the person's own pick)
-	let served = $state<string | undefined>(undefined);
+	// the sort Go answered with when it differs from the URL's (cleared by the person's own pick), and the search it
+	// holds for: another history entry (Back to one holding its own sort) is read from its URL again
+	let served = $state<{ sort: string; at: string } | undefined>(undefined);
 
 	const urlValue = () => readListSort(specOf(), page.url.searchParams);
 	const current = () => {
 		const s = specOf();
-		return offers(s, served) ? served : urlValue();
+		const kept = served?.at === page.url.search ? served.sort : undefined;
+		return offers(s, kept) ? kept : urlValue();
 	};
 
 	function write(value: string | undefined): void {
@@ -113,7 +115,9 @@ export function createListSort(spec: ListSortSpec | (() => ListSortSpec)): ListS
 				served = undefined;
 				return;
 			}
-			served = serverSort;
+			const next = new SvelteURL(page.url.href);
+			next.searchParams.delete(SORT_PARAM);
+			served = { sort: serverSort, at: next.search };
 			write(undefined);
 		}
 	};

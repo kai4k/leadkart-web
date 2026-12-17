@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { flushSync } from 'svelte';
 import { createReactiveUrlPage } from '../helpers/reactive-page.svelte.ts';
 import { inRoot } from './root.svelte.ts';
 
@@ -15,6 +16,7 @@ vi.mock('$app/state', () => ({
 
 import type { ListConfig } from '#lib/components/data/list-config.ts';
 import { createListState } from '#lib/hooks/use-list-state.svelte.ts';
+import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 
 type Url = { stage: string | undefined; handover: string | undefined };
 type Page = { owner: string | undefined; phone: string | undefined };
@@ -68,6 +70,44 @@ describe('createListState', () => {
 		state.page.url = new URL('http://x/leads/all?stage=lost&sort=name:asc');
 		keys.push(list.scopeKey);
 		expect(new Set(keys).size).toBe(4);
+		dispose();
+	});
+
+	it('a new sort deep in a list keeps the selection and the open record; a new filter clears the selection (A-M5)', () => {
+		at('http://x/leads/all?stage=new');
+		state.page.state = { detail: 'l-9' };
+		const { value, dispose } = inRoot(() => {
+			const list = createListState(CONFIG, () => 'all');
+			return { list, selection: createBulkSelection(() => list.scopeKey) };
+		});
+		const { list, selection } = value;
+		flushSync();
+		selection.toggle('l-1');
+		list.sort.set('name:asc');
+		flushSync();
+		expect(state.page.url.searchParams.get('sort')).toBe('name:asc');
+		expect(goto.mock.calls.at(-1)![1]).toMatchObject({ state: { detail: 'l-9' } });
+		expect(selection.isSelected('l-1')).toBe(true);
+		state.page.url = new URL('http://x/leads/all?stage=lost&sort=name:asc');
+		flushSync();
+		expect(selection.isSelected('l-1')).toBe(false);
+		dispose();
+	});
+
+	it('a URL filter named like the scope parts (page, q) still moves the scope key (A-M13)', () => {
+		type Named = { page: string | undefined; q: string | undefined };
+		const named: ListConfig<Named, Page> = {
+			...CONFIG,
+			url: { page: { type: 'string', label: 'Page' }, q: { type: 'string', label: 'Q' } },
+			sort: { options: [NEWEST] }
+		};
+		at('http://x/leads/all?page=a&q=x');
+		const { value: list, dispose } = inRoot(() => createListState(named));
+		const before = list.scopeKey;
+		state.page.url = new URL('http://x/leads/all?page=b&q=x');
+		const page = list.scopeKey;
+		state.page.url = new URL('http://x/leads/all?page=b&q=y');
+		expect(new Set([before, page, list.scopeKey]).size).toBe(3);
 		dispose();
 	});
 

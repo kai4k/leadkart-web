@@ -16,7 +16,6 @@ import {
 	readListSort,
 	type ListSortSpec
 } from '#lib/hooks/use-list-sort.svelte.ts';
-import { filtersScopeKey } from '#lib/hooks/use-bulk-selection.svelte.ts';
 
 const SPEC: ListSortSpec = {
 	options: [
@@ -76,14 +75,13 @@ describe('createListSort', () => {
 		dispose();
 	});
 
-	it('createListSort: a new sort is a new list key and keeps the selection', () => {
+	it('createListSort: a new sort is a new list key (the selection it keeps: use-list-state.test.ts)', () => {
 		at('http://x/leads/all?stage=new');
 		const { value: sort, dispose } = inRoot(() => createListSort(SPEC));
 		const params = () => ({ stage: 'new', sort: sort.value });
-		const before = { key: JSON.stringify(['leads', params()]), scope: filtersScopeKey(params()) };
+		const before = JSON.stringify(['leads', params()]);
 		sort.set('name:asc');
-		expect(JSON.stringify(['leads', params()])).not.toBe(before.key);
-		expect(filtersScopeKey(params())).toBe(before.scope);
+		expect(JSON.stringify(['leads', params()])).not.toBe(before);
 		dispose();
 	});
 
@@ -101,6 +99,17 @@ describe('createListSort', () => {
 		expect(goto.mock.calls[0]![0]).toBe('/leads/all');
 		// a sort the person picks afterwards is theirs again
 		sort.set('name:asc');
+		expect(sort.value).toBe('name:asc');
+		dispose();
+	});
+
+	it('a sort Go applied does not outlive Back: an entry holding its own sort shows that sort (A-M4)', () => {
+		at('http://x/leads/all?sort=name:asc');
+		const { value: sort, dispose } = inRoot(() => createListSort(SPEC));
+		sort.applied('created:asc');
+		expect(sort.value).toBe('created:asc');
+		// Back to the entry that held sort=name:asc
+		state.page.url = new URL('http://x/leads/all?sort=name:asc');
 		expect(sort.value).toBe('name:asc');
 		dispose();
 	});

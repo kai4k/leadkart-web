@@ -69,9 +69,11 @@ export function createListState<U extends ListUrlFilters, P extends PageFiltersB
 		sort,
 		search,
 		get scopeKey() {
+			// each part under its own name: a URL filter called `page` or `q` is never shadowed (the sort is never in the URL
+			// filters, so it stays out of the scope)
 			return filtersScopeKey({
-				...filters.filters,
-				...(pageFilters ? { page: pageFilters.values } : {}),
+				url: filtersScopeKey(filters.filters),
+				page: pageFilters?.values ?? null,
 				q: search.value
 			});
 		},
