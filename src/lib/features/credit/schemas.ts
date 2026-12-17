@@ -3,8 +3,20 @@
  * payments, purchase and imports features that serve them. A request body is Go's (paise); what a person types is the
  * form of the feature that asks.
  */
-import type { z } from 'zod';
-import { CreatedNumberResponse, RecordReceiptRequest } from '#lib/api/generated/contract/orders.ts';
+import { z } from 'zod';
+import {
+	CreatedNumberResponse,
+	type CreditApplicationDto,
+	CustomerCreditsDto,
+	ListCreditApplicationsResponse,
+	RecordReceiptRequest
+} from '#lib/api/generated/contract/orders.ts';
+import {
+	PurchaseCreditApplicationPage,
+	PurchaseSupplierCredits
+} from '#lib/api/generated/contract/purchase.ts';
+import { rupeesToPaise } from '#lib/utils/money.ts';
+import { MAX_APPLICATIONS } from '#lib/utils/settle.ts';
 
 /** `POST /orders/receipts`: money received from a customer. */
 export type RecordReceiptBody = z.input<typeof RecordReceiptRequest>;
@@ -14,3 +26,95 @@ export const RECEIPT_METHODS = RecordReceiptRequest.shape.method.options;
 /** What a create answers with: the new record's id and its number (`RCT-0001`). */
 export const createdNumberSchema = CreatedNumberResponse;
 export type CreatedNumber = z.output<typeof createdNumberSchema>;
+
+// ── Applying credit (both sides) ─────────────────────────────────────
+
+/** The two sides' answers, one per side: the same shape, each with its own document kinds. */
+export const creditApplicationPageSchemas = {
+	customer: ListCreditApplicationsResponse,
+	supplier: PurchaseCreditApplicationPage
+} as const;
+export const partyCreditsSchemas = {
+	customer: CustomerCreditsDto,
+	supplier: PurchaseSupplierCredits
+} as const;
+
+/** One application of credit, or the reversal that undoes one (`reverses_id`), as either side lists it. */
+export type CreditApplication = Omit<
+	z.output<typeof CreditApplicationDto>,
+	'source_kind' | 'target_kind'
+> & { source_kind: string; target_kind: string };
+/** A party's credits still to apply, one row per credit, oldest first. */
+export interface PartyCredit {
+	/** Go's `source_kind` on this side */
+	source_kind: string;
+	source_id: string;
+	/** the document's number (maybe empty: an opening credit) */
+	number: string;
+	date: string;
+	available_paise: number;
+}
+export interface PartyCredits {
+	credit_to_apply_paise: number;
+	credits: PartyCredit[];
+}
+
+/** The one filter a list of applications takes (Go refuses none or more than one: 400 `invalid_filter`). */
+export type ApplicationFilter =
+	{ source_id: string } | { target_id: string } | { party_id: string };
+
+/** The credit a person sets against bills: what it is, and what is left of it. */
+export interface CreditSource {
+	/** Go's `source_kind` on this side (`payment`, `opening`, `debit_note`; `receipt`, `opening`, `invoice`) */
+	kind: string;
+	id: string;
+	/** the document's number as people know it (maybe empty: an opening credit) */
+	number: string;
+	availablePaise: number;
+}
+
+/** Go's body of `POST .../credit-applications`: one source's credit set against bills, paise. */
+export interface ApplyCreditBody {
+	party_id: string;
+	source_kind: string;
+	source_id: string;
+	applications: { target_kind: string; target_id: string; amount_paise: number }[];
+}
+
+/**
+ * What the apply sheet asks: the amounts put against the bills (rupees), at least one above 0, together no more than the
+ * credit that is left (`left` is read when it is checked, so a refetch that moved the credit is the credit it checks).
+ */
+export const applyCreditFormSchema = (left: () => number) =>
+	z
+		.object({
+			applications: z.array(
+				z.object({
+					kind: z.enum(['invoice', 'bill', 'opening']),
+					id: z.string().min(1),
+					amount_rupees: z.number().min(0).max(100_000_000)
+				})
+			)
+		})
+		.superRefine((v, ctx) => {
+			const taking = v.applications.filter((a) => a.amount_rupees > 0);
+			const put = taking.reduce((sum, a) => sum + rupeesToPaise(a.amount_rupees), 0);
+			if (taking.length === 0)
+				ctx.addIssue({
+					code: 'custom',
+					path: ['applications'],
+					message: 'applyCredit.errors.putSomething'
+				});
+			else if (put > left())
+				ctx.addIssue({
+					code: 'custom',
+					path: ['applications'],
+					message: 'applyCredit.errors.beyondCredit'
+				});
+			else if (taking.length > MAX_APPLICATIONS)
+				ctx.addIssue({
+					code: 'custom',
+					path: ['applications'],
+					message: 'purchase.errors.tooManyBills'
+				});
+		});

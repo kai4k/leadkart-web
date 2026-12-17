@@ -1,8 +1,32 @@
 /**
  * Credit feature barrel: what the orders, payments, purchase and imports features use to receive money and set credit
- * against bills. It imports none of them.
+ * against bills. It imports none of them. It carries no component (`feature-barrels-no-app.test.ts`): the sheets and
+ * lists are fetched through the loaders of `lazy.ts`.
  */
-export { recordReceiptMutation, openBillsQuery, type ReceiptSubmit } from './queries';
-export { RECEIPT_METHODS, type RecordReceiptBody } from './schemas';
+export {
+	recordReceiptMutation,
+	openBillsQuery,
+	partyCreditsQuery,
+	applicationsList,
+	applyCreditMutation,
+	reverseApplicationMutation,
+	type ReceiptSubmit,
+	type ApplySubmit,
+	type UndoSubmit
+} from './queries';
+export {
+	RECEIPT_METHODS,
+	type RecordReceiptBody,
+	type CreditSource,
+	type CreditApplication,
+	type PartyCredits,
+	type PartyCredit
+} from './schemas';
 export { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
 export { settlementRefusal } from './refusal';
+export {
+	loadApplyCreditSheet,
+	loadCreditApplications,
+	type ApplyCreditSheetProps,
+	type CreditApplicationsProps
+} from './lazy';

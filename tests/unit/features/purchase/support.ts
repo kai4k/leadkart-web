@@ -311,3 +311,25 @@ export function openBillsStub() {
 		refetch: () => Promise.resolve()
 	});
 }
+
+/**
+ * The credit feature's `queries.ts` as a stand-in: the open bills answer from `world.data.owingBills`, the credits of a
+ * party from `world.data.partyCredits`, the applications of a record from `world.data.applications`; the writes record what
+ * they were sent (`applyCredit`, `reverseApplication`, `recordReceipt`) and fail with `world.rejects[name]`.
+ */
+export function creditQueriesStub() {
+	return {
+		openBillsQuery: openBillsStub(),
+		partyCreditsQuery: () => read('partyCredits')(),
+		applicationsList: () => list('applications')(),
+		applyCreditMutation: () => write('applyCredit')(),
+		reverseApplicationMutation: () => write('reverseApplication')(),
+		recordReceiptMutation: () => write('recordReceipt')()
+	};
+}
+/** What the members' names read: nobody known. */
+export const membersStub = () => ({
+	attributionName: (_names: unknown, id: string | undefined) =>
+		id ? `Member ${id.slice(-2)}` : '?',
+	memberNamesQuery: () => ({ data: new Map() })
+});

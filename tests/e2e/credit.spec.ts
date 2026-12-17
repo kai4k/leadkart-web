@@ -1,0 +1,262 @@
+import { expect, test } from './helpers/test';
+import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
+import { signInAsTier } from './helpers/sign-in';
+import {
+	fakeOpeningPayable,
+	fakePayable,
+	fakePurchaseCreditApplication,
+	fakePurchasePayment
+} from '../support/fake/playwright';
+
+/**
+ * Credit set against bills, on the supplier side: a payment's money on account is applied to a bill, the application is
+ * listed on both records, undone with a reason (the bill owes again), against the mock Go API. The customer side and the
+ * receipts are the same sheet and list (their specs follow with the Payments app).
+ */
+
+const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const SUPPLIER = U(0xc1);
+const PAYMENT = U(0xd1);
+const BILL = U(0xb1);
+const APPLICATION = U(0xe1);
+const P = '/api/v1/purchase';
+
+const MANAGER = [
+	'purchase.suppliers.read',
+	'purchase.bills.read',
+	'purchase.payments.read',
+	'purchase.payments.record'
+];
+
+const payment = (onAccount: number) =>
+	fakePurchasePayment({
+		id: PAYMENT,
+		number: 'PAY-0007',
+		supplier_id: SUPPLIER,
+		supplier_name: 'Sun Pharma',
+		amount_paise: 500_000,
+		on_account_paise: onAccount,
+		applied_paise: 500_000 - onAccount,
+		cancelled_at: null,
+		cancel_reason: ''
+	});
+const owing = fakePayable({
+	kind: 'bill',
+	id: BILL,
+	number: 'PB-0002',
+	invoice_no: 'INV-2',
+	supplier_id: SUPPLIER,
+	supplier_name: 'Sun Pharma',
+	due_on: '2026-12-30',
+	outstanding_paise: 300_000,
+	review: 'ok'
+});
+const fakeApplication = (over: Record<string, unknown> = {}) =>
+	fakePurchaseCreditApplication({
+		id: APPLICATION,
+		party_id: SUPPLIER,
+		source_kind: 'payment',
+		source_id: PAYMENT,
+		source_number: 'PAY-0007',
+		target_kind: 'bill',
+		target_id: BILL,
+		target_number: 'PB-0002',
+		amount_paise: 300_000,
+		applied_on: '2026-12-10',
+		reverses_id: undefined,
+		reversed_by_id: undefined,
+		reason: '',
+		created_by_support: true,
+		created_by_membership_id: undefined,
+		...over
+	} as never);
+const listOf = (...items: unknown[]) => ({ items, has_more: false });
+const applicationsOf = (query: Record<string, string>, ...items: unknown[]) => ({
+	method: 'GET' as const,
+	path: `${P}/credit-applications`,
+	query,
+	status: 200,
+	body: listOf(...items)
+});
+
+test.describe('apply credit (supplier)', () => {
+	test('a payment’s money on account is set against a bill, listed, then undone with a reason', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(payment(500_000)) },
+			applicationsOf({ source_id: PAYMENT }),
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
+			{ method: 'POST', path: `${P}/credit-applications`, status: 200, body: payment(200_000) }
+		]);
+		await page.goto(`/purchase/payments/${PAYMENT}`);
+		const pane = page.getByTestId('supplier-payment-detail');
+		await expect(pane.getByText('Nothing yet')).toBeVisible();
+
+		await pane.getByRole('button', { name: 'Apply credit' }).click();
+		const sheet = page.getByRole('dialog', { name: 'Apply credit' });
+		await expect(
+			sheet.getByText('Payment PAY-0007 · Sun Pharma · ₹5,000.00 to apply')
+		).toBeVisible();
+		await sheet.getByRole('button', { name: 'Settle oldest first' }).click();
+		await expect(sheet.getByLabel('Set against this bill')).toHaveValue('3000');
+
+		// the answer is the source: the applications are read again and list the new one
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(200_000) },
+			applicationsOf({ source_id: PAYMENT }, fakeApplication())
+		]);
+		await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
+		await expect(sheet).toBeHidden();
+		const row = pane.getByTestId('credit-application');
+		await expect(row).toContainText('Bill PB-0002');
+		await expect(row).toContainText('₹3,000.00');
+		await expect(row).toContainText('LeadKart support');
+
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path === `${P}/credit-applications`
+		);
+		expect(JSON.parse(sent?.body ?? '{}')).toEqual({
+			party_id: SUPPLIER,
+			source_kind: 'payment',
+			source_id: PAYMENT,
+			applications: [{ target_kind: 'bill', target_id: BILL, amount_paise: 300_000 }]
+		});
+
+		// undo it, with a reason: the application stays, struck through, and the money is on account again
+		await registerMock({
+			method: 'POST',
+			path: `${P}/credit-applications/${APPLICATION}/reversals`,
+			status: 200,
+			body: payment(500_000)
+		});
+		await row.getByRole('button', { name: 'Undo' }).click();
+		const dialog = page.getByRole('alertdialog', { name: 'Undo this?' });
+		await expect(dialog.getByText('The bill will owe ₹3,000.00 again.')).toBeVisible();
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
+			applicationsOf(
+				{ source_id: PAYMENT },
+				fakeApplication({
+					id: U(0xe2),
+					reverses_id: APPLICATION,
+					reason: 'Entered on the wrong bill',
+					applied_on: '2026-12-11'
+				}),
+				fakeApplication({ reversed_by_id: U(0xe2) })
+			)
+		]);
+		await dialog.getByLabel(/Reason/).fill('Entered on the wrong bill');
+		await dialog.getByRole('button', { name: 'Undo' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(pane.getByTestId('credit-application')).toHaveCount(1);
+		await expect(pane.getByText(/Undone 11 Dec 2026/)).toBeVisible();
+		await expect(pane.getByText(/Entered on the wrong bill/)).toBeVisible();
+		await expect(pane.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+		await expect(pane.getByRole('button', { name: 'Apply credit' })).toBeVisible();
+		const undo = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path.endsWith('/reversals')
+		);
+		expect(JSON.parse(undo?.body ?? '{}')).toEqual({ reason: 'Entered on the wrong bill' });
+	});
+
+	test('a refusal on the bill is said on its line and what was typed stays', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(payment(500_000)) },
+			applicationsOf({ source_id: PAYMENT }),
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
+			{
+				method: 'POST',
+				path: `${P}/credit-applications`,
+				status: 409,
+				body: {
+					error: 'exceeds_outstanding',
+					message: 'more than the bill owes',
+					errors: { 'applications[0].amount_paise': ['exceeds_outstanding'] }
+				}
+			}
+		]);
+		await page.goto(`/purchase/payments/${PAYMENT}`);
+		await page
+			.getByTestId('supplier-payment-detail')
+			.getByRole('button', { name: 'Apply credit' })
+			.click();
+		const sheet = page.getByRole('dialog', { name: 'Apply credit' });
+		await sheet.getByLabel('Set against this bill').fill('1000');
+		await sheet.getByRole('button', { name: 'Apply', exact: true }).click();
+		await expect(sheet.getByText('That is more than the bill still owes.')).toBeVisible();
+		await expect(sheet.getByLabel('Set against this bill')).toHaveValue('1000');
+		await expect(sheet).toBeVisible();
+	});
+
+	test('an opening credit is applied, and an owing opening bill lists what paid it', async ({
+		page
+	}) => {
+		const OPENING = U(0xf1);
+		const OWING_OPENING = U(0xf2);
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		const fakeOpening = (id: string, over: Record<string, unknown>) =>
+			fakeOpeningPayable({
+				id,
+				supplier_id: SUPPLIER,
+				supplier_name: 'Sun Pharma',
+				number: '',
+				missing_fields: [],
+				...over
+			} as never);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/opening-payables/${OPENING}`,
+				status: 200,
+				body: fakeOpening(OPENING, {
+					kind: 'on_account',
+					open_paise: -80_000,
+					outstanding_paise: -80_000
+				})
+			},
+			{
+				method: 'GET',
+				path: `${P}/opening-payables/${OWING_OPENING}`,
+				status: 200,
+				body: fakeOpening(OWING_OPENING, {
+					kind: 'bill',
+					number: 'OB-1',
+					open_paise: 120_000,
+					outstanding_paise: 120_000
+				})
+			},
+			applicationsOf({ source_id: OPENING }),
+			applicationsOf(
+				{ target_id: OWING_OPENING },
+				fakeApplication({
+					source_kind: 'opening',
+					source_number: '',
+					target_kind: 'opening',
+					target_id: OWING_OPENING,
+					target_number: 'OB-1'
+				})
+			),
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) }
+		]);
+		await page.goto(`/purchase/payables/opening/${OPENING}`);
+		const pane = page.getByTestId('opening-payable-detail');
+		await pane.getByRole('button', { name: 'Apply credit' }).click();
+		await expect(
+			page
+				.getByRole('dialog', { name: 'Apply credit' })
+				.getByText('Opening balance · Sun Pharma · ₹800.00 to apply')
+		).toBeVisible();
+		await page.keyboard.press('Escape');
+
+		await page.goto(`/purchase/payables/opening/${OWING_OPENING}`);
+		const owingPane = page.getByTestId('opening-payable-detail');
+		await expect(owingPane.getByText('Paid by')).toBeVisible();
+		await expect(owingPane.getByTestId('credit-application')).toContainText('Opening balance');
+		await expect(owingPane.getByRole('button', { name: 'Apply credit' })).toHaveCount(0);
+	});
+});

@@ -1,14 +1,24 @@
 /**
  * The credit feature's reads and writes. A receipt changes what customers owe (Payments), the order it is the token of
  * (Orders) and the Home totals, so all three are re-read. The open bills a settlement is made against are read once
- * while a form is open and never from a stale copy.
+ * while a form is open and never from a stale copy. A credit written or undone re-reads the side's whole root: the
+ * answer is the source in one of three shapes, which the side's own detail caches read again.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import { ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
+import { formatMoney, plural } from '#lib/utils/format.ts';
 import * as api from './api';
-import type { RecordReceiptBody } from './schemas';
-import { creditKey, type CreditSide } from './sides';
+import type {
+	ApplicationFilter,
+	ApplyCreditBody,
+	CreditApplication,
+	PartyCredits,
+	RecordReceiptBody
+} from './schemas';
+import { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
 
 /** A receipt and the id of its submit: a resend of the same submit carries the same one (`utils/command-id.ts`). */
 export interface ReceiptSubmit {
@@ -41,4 +51,73 @@ export const openBillsQuery = (side: CreditSide, getPartyId: () => string) =>
 			refetchOnWindowFocus: false,
 			refetchOnReconnect: false
 		};
+	});
+
+/** What a party has to its credit and has not applied: one row per credit, oldest first. */
+export const partyCreditsQuery = (
+	side: CreditSide,
+	getPartyId: () => string,
+	enabled: () => boolean = () => true
+) =>
+	createQuery<PartyCredits>(() => {
+		const partyId = getPartyId();
+		return {
+			queryKey: creditKey(side, 'credits', partyId),
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.getPartyCredits(side, partyId, signal),
+			enabled: Boolean(partyId) && enabled()
+		};
+	});
+
+/** A party's, a source's or a target's applications and their reversals, newest first. */
+export const applicationsList = (
+	side: CreditSide,
+	getFilter: () => ApplicationFilter,
+	enabled: () => boolean = () => true
+): InfiniteList<CreditApplication> =>
+	createInfiniteList<CreditApplication>({
+		read: () => {
+			const filter = getFilter();
+			return {
+				queryKey: creditKey(side, 'applications', filter),
+				queryFn: ({ cursor, signal }) => api.listApplications(side, filter, { cursor }, signal)
+			};
+		},
+		enabled
+	});
+
+/** A credit applied and the id of its submit: a resend of the same submit carries the same one. */
+export interface ApplySubmit {
+	req: ApplyCreditBody;
+	commandId: string;
+}
+
+/** A write that Go refused as a conflict (the credit or a bill moved) read the figures again, whatever it said. */
+const staleOn409 = (side: CreditSide) => (_v: unknown, error: Error) =>
+	error instanceof ConflictError ? CREDIT_SIDES[side].invalidates : [];
+
+export const applyCreditMutation = (side: CreditSide) =>
+	createResourceMutation({
+		fn: ({ req, commandId }: ApplySubmit) => api.applyCredit(side, req, commandId),
+		invalidate: () => CREDIT_SIDES[side].invalidates,
+		invalidateOnError: staleOn409(side),
+		successToast: ({ req }) => {
+			const paise = req.applications.reduce((sum, a) => sum + a.amount_paise, 0);
+			return `${formatMoney(paise)} set against ${plural(req.applications.length, 'bill', 'bills')}`;
+		},
+		inlineErrors: true
+	});
+
+/** An application to undo and why (audited). */
+export interface UndoSubmit {
+	id: string;
+	reason: string;
+}
+
+export const reverseApplicationMutation = (side: CreditSide) =>
+	createResourceMutation({
+		fn: ({ id, reason }: UndoSubmit) => api.reverseApplication(side, id, reason),
+		invalidate: () => CREDIT_SIDES[side].invalidates,
+		invalidateOnError: staleOn409(side),
+		successToast: 'Undone',
+		inlineErrors: true
 	});

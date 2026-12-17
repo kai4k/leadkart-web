@@ -33,6 +33,8 @@
 		emptyText: string;
 		/** what the rest is called (default "Kept on account") */
 		leftLabel?: string;
+		/** what the amount against a bill is called (default "Pay against this bill") */
+		amountLabel?: string;
 	};
 	let {
 		owing,
@@ -41,7 +43,8 @@
 		name,
 		errors = {},
 		emptyText,
-		leftLabel = 'Kept on account'
+		leftLabel = 'Kept on account',
+		amountLabel = 'Pay against this bill'
 	}: Props = $props();
 
 	const bills = $derived(owing.data ?? []);
@@ -76,9 +79,9 @@
 		return over.length > 0 ? { ...errors, ...Object.fromEntries(over) } : errors;
 	});
 
-	const COLUMNS: LineColumn<SettlementLine>[] = [
-		{ key: 'amount_rupees', label: 'Pay against this bill', kind: 'money', optional: true }
-	];
+	const columns = $derived<LineColumn<SettlementLine>[]>([
+		{ key: 'amount_rupees', label: amountLabel, kind: 'money', optional: true }
+	]);
 
 	function settle() {
 		const split = settleOldestFirst(Math.max(0, amountPaise), bills);
@@ -112,7 +115,7 @@
 		{/if}
 		<LineItemsEditor
 			bind:lines
-			columns={COLUMNS}
+			{columns}
 			label="Bills to settle"
 			{name}
 			errors={shown}

@@ -112,6 +112,17 @@ const bill = (over: Record<string, unknown> = {}) =>
 		...over
 	});
 
+// a document's detail reads what was set against it: nothing unless a test serves some
+const serveNoApplications = () =>
+	registerMocks([
+		{
+			method: 'GET',
+			path: `${P}/credit-applications`,
+			status: 200,
+			body: { items: [], has_more: false }
+		}
+	]);
+
 async function serveOrder(open = order(), items: unknown[] = [open]) {
 	await registerMocks([
 		{ method: 'GET', path: `${P}/orders`, status: 200, body: { items, has_more: false } },
@@ -156,6 +167,7 @@ test.describe('Purchase', () => {
 
 	test('a draft order is placed in one step, with no approval', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveOrder();
 		await registerMocks([
 			{
@@ -182,6 +194,7 @@ test.describe('Purchase', () => {
 
 	test('cancelling an order asks why and sends the reason', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveOrder(order({ state: 'placed' }));
 		await registerMocks([
 			{
@@ -217,6 +230,7 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveBill(bill({ review: 'needs_review' }));
 		await registerMocks([
 			{
@@ -260,6 +274,7 @@ test.describe('Purchase', () => {
 
 	test('a bill shows its GST by head, what is paid and what is still owing', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveBill(bill({ paid_paise: 40_000 }));
 		await page.goto(`/purchase/bills/${BILL_ID}`);
 		const detail = page.getByTestId('purchase-bill-detail');
@@ -274,6 +289,7 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const made = fakePurchaseSupplier({
 			id: SUPPLIER_ID,
 			name: 'Sun Pharma',
@@ -317,6 +333,7 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const open = bill();
 		await serveBill(open);
 		const owing = fakePayable({
@@ -388,6 +405,7 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const owing = [
 			fakePayable({
 				kind: 'bill',
@@ -493,6 +511,7 @@ test.describe('Purchase', () => {
 	}) => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveOrder();
 		for (const path of ['/purchase/orders', `/purchase/orders/${ORDER_ID}`]) {
 			await page.goto(path);
@@ -519,6 +538,7 @@ test.describe('Purchase: packing material, returns and job work', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const open = fakePurchaseMaterial({
 			id: MATERIAL_ID,
 			name: 'Carton 10x10',
@@ -567,6 +587,7 @@ test.describe('Purchase: packing material, returns and job work', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const open = fakeDebitNote({
 			id: NOTE_ID,
 			number: 'DN-0001',
@@ -692,6 +713,7 @@ test.describe('Purchase: fit', () => {
 			);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+			await serveNoApplications();
 			await page.goto(`/purchase/orders/${ORDER_ID}`);
 			await screen.expectScreen(page, page.getByTestId('purchase-order-detail'));
 		});

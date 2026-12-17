@@ -617,7 +617,22 @@
 			"impersonation_cannot_decide": "Approvals can't be decided during an impersonation session.",
 			"not_requester": "Only the person who asked can withdraw this request.",
 			"approval_invalid": "The request could not be accepted. Give a reason of at least 10 characters.",
-			"exceeds_outstanding": "That is more than the customer still owes on this order.",
+			"exceeds_outstanding": "That is more than this bill owes.",
+			"credit_target_not_found": "That bill was not found, or is not in your view.",
+			"credit_source_not_found": "That credit was not found, or is not in your view.",
+			"credit_application_not_found": "That credit was not found, or is not in your view.",
+			"payment_duplicate_reference": "This reference is already recorded on another payment.",
+			"reference_too_long": "The reference is too long. Keep it to 100 characters.",
+			"reference_invalid_characters": "The reference has a character that is not allowed.",
+			"notes_too_long": "The notes are too long.",
+			"bill_not_found": "That bill was not found.",
+			"opening_payable_not_found": "That opening balance was not found.",
+			"payment_not_found": "That payment was not found.",
+			"debit_note_not_found": "That return was not found.",
+			"receipt_not_found": "That receipt was not found, or is not in your view.",
+			"invalid_credit_application": "Use at most 100 bills, each once, and never the credit itself.",
+			"invalid_payment": "More is put against the bills than the amount paid.",
+			"invalid_id": "That record could not be found.",
 			"exceeds_credit": "That is more than the credit left. Part of it may have just been used.",
 			"target_not_open": "This bill has nothing left to pay, or is held for review.",
 			"source_not_credit": "There is no credit left here to use.",
@@ -731,6 +746,7 @@
 			"billLineRequired": "Pick the line of the bill each short or rate-difference line is about.",
 			"creditNoteRecorded": "A supplier credit note with another number is already recorded.",
 			"exceedsOutstanding": "That is more than the bill still owes.",
+			"paymentDuplicateReference": "This reference is already recorded on another payment.",
 			"exceedsCredit": "That is more than the credit left. Part of it may have just been used.",
 			"targetNotOpen": "This bill has nothing left to pay, or is held for review.",
 			"sourceNotCredit": "There is no credit left here to use.",
@@ -1141,6 +1157,12 @@
 			"returnBill": "A short or rate-difference note is against a bill. Pick the bill.",
 			"beyondAmount": "More is put against the bills than the amount paid.",
 			"tooManyBills": "100 bills at a time. Save, then apply the rest."
+		}
+	},
+	"applyCredit": {
+		"errors": {
+			"putSomething": "Put an amount against at least one bill.",
+			"beyondCredit": "More is put against the bills than the credit left."
 		}
 	},
 	"statCard": {

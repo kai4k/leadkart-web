@@ -22,6 +22,8 @@ const FIELD_KEYS: Readonly<Record<string, string>> = {
 	bill_line_required: 'form.errors.billLineRequired',
 	credit_note_recorded: 'form.errors.creditNoteRecorded',
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',
+	// a reference already on another payment
+	payment_duplicate_reference: 'form.errors.paymentDuplicateReference',
 	// apply credit: a line of the bills, the date of the money
 	exceeds_credit: 'form.errors.exceedsCredit',
 	target_not_open: 'form.errors.targetNotOpen',

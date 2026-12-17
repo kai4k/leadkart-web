@@ -8,9 +8,26 @@ import { api } from '#lib/api/client.ts';
 import { NetworkError } from '#lib/api/errors.ts';
 import { ListReceivablesResponse } from '#lib/api/generated/contract/orders.ts';
 import { PurchasePayablePage } from '#lib/api/generated/contract/purchase.ts';
-import { cursorQuery, fetchAllPages, MAX_PAGE_SIZE, toPage } from '#lib/api/pagination.ts';
-import { createdNumberSchema, type CreatedNumber, type RecordReceiptBody } from './schemas';
-import type { CreditSide } from './sides';
+import {
+	cursorQuery,
+	fetchAllPages,
+	MAX_PAGE_SIZE,
+	toPage,
+	type Page
+} from '#lib/api/pagination.ts';
+import { seg } from '#lib/utils/path-segment.ts';
+import {
+	createdNumberSchema,
+	creditApplicationPageSchemas,
+	partyCreditsSchemas,
+	type ApplicationFilter,
+	type ApplyCreditBody,
+	type CreatedNumber,
+	type CreditApplication,
+	type PartyCredits,
+	type RecordReceiptBody
+} from './schemas';
+import { CREDIT_SIDES, type CreditSide } from './sides';
 import type { OpenBill } from '#lib/utils/settle.ts';
 
 /** The header Go answers a repeated money command from (`utils/command-id.ts`). */
@@ -105,3 +122,49 @@ export async function listOpenBills(
 	);
 	return rows.filter(isPayable).map(openBillOfPayable);
 }
+
+/**
+ * Set a source's credit against bills (`purchase.payments.record` / `orders.payments.record`): one write, applied whole or
+ * refused whole. Go answers the source as its GET (a payment, an opening payable or a debit note: its kind is the
+ * caller's), which the caller re-reads through the side's keys; `commandId` makes a resend record it once.
+ */
+export const applyCredit = (
+	side: CreditSide,
+	req: ApplyCreditBody,
+	commandId: string
+): Promise<void> =>
+	api.post(`${CREDIT_SIDES[side].base}/credit-applications`, req, {
+		headers: commandHeader(commandId)
+	});
+
+/** Undo one application by a reversing entry (the reason is audited). Answers the source, re-read by the caller. */
+export const reverseApplication = (side: CreditSide, id: string, reason: string): Promise<void> =>
+	api.post(`${CREDIT_SIDES[side].base}/credit-applications/${seg(id)}/reversals`, { reason });
+
+/** Applications and their reversals of one party, source or target, newest first (keyset). */
+export async function listApplications(
+	side: CreditSide,
+	filter: ApplicationFilter,
+	page: { cursor?: string },
+	signal?: AbortSignal
+): Promise<Page<CreditApplication>> {
+	const body = await api.get(
+		`${CREDIT_SIDES[side].base}/credit-applications`,
+		creditApplicationPageSchemas[side],
+		{ query: { ...filter, ...cursorQuery(page) }, signal }
+	);
+	const envelope: { items: CreditApplication[]; has_more: boolean; next_cursor?: string } = body;
+	return toPage(envelope, 'items');
+}
+
+/** What a party has to its credit and has not applied, one row per credit, oldest first. */
+export const getPartyCredits = (
+	side: CreditSide,
+	partyId: string,
+	signal?: AbortSignal
+): Promise<PartyCredits> =>
+	api.get(
+		`${CREDIT_SIDES[side].base}/${CREDIT_SIDES[side].party}s/${seg(partyId)}/credits`,
+		partyCreditsSchemas[side],
+		{ signal }
+	);

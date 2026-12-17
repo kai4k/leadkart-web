@@ -68,6 +68,7 @@ const CODE_KEYS: Record<string, string> = {
 	// Go's refusal of a credit line (`errors["applications[i].amount_paise"]`), the money's date and a choice that does not apply
 	exceeds_outstanding: 'form.errors.exceedsOutstanding',
 	exceeds_credit: 'form.errors.exceedsCredit',
+	payment_duplicate_reference: 'form.errors.paymentDuplicateReference',
 	target_not_open: 'form.errors.targetNotOpen',
 	source_not_credit: 'form.errors.sourceNotCredit',
 	not_same_party: 'form.errors.notSameParty',

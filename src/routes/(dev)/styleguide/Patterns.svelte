@@ -41,6 +41,8 @@
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
 	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
+	import { ApplicationRows, ApplyCreditSheet } from '#lib/features/credit/app.ts';
+	import type { ApplicationRow } from '#lib/features/credit/view-models.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
@@ -285,6 +287,26 @@
 	];
 
 	let handoverOpen = $state(false);
+	let applyOpen = $state(false);
+	const creditRows: ApplicationRow[] = [
+		{
+			id: 'a1',
+			source: { kind: 'payment', id: 'p1', label: 'Payment PAY-0007' },
+			target: { kind: 'bill', id: 'b1', label: 'Bill PB-0007' },
+			amountPaise: 3_000_000,
+			appliedOn: '2026-12-05',
+			by: 'Asha Rao'
+		},
+		{
+			id: 'a2',
+			source: { kind: 'payment', id: 'p1', label: 'Payment PAY-0007' },
+			target: { kind: 'opening', id: 'b2', label: 'Opening balance OB-0001' },
+			amountPaise: 1_000_000,
+			appliedOn: '2026-12-02',
+			by: 'LeadKart support',
+			undone: { on: '2026-12-03', reason: 'Set against the wrong bill', by: 'Asha Rao' }
+		}
+	];
 	let settleLines = $state([
 		{ kind: 'bill' as const, id: 'b1', amount_rupees: 0 },
 		{ kind: 'opening' as const, id: 'b2', amount_rupees: 0 }
@@ -938,6 +960,27 @@
 			name="applications"
 			emptyText="No bill is owing."
 		/>
+	</div>
+
+	{@render row(
+		'ApplyCreditSheet',
+		"Set one credit (a payment, an opening credit, a return; a customer's receipt) against the bills of the same party: the open bills in the one settlement editor, Settle oldest first, and Apply. Opening it reads the bills of the party, so here it asks the catalogue's own server."
+	)}
+	<Button variant="secondary" onclick={() => (applyOpen = true)}>Open the sheet</Button>
+	<ApplyCreditSheet
+		side="supplier"
+		bind:open={applyOpen}
+		onOpenChange={(o) => (applyOpen = o)}
+		party={{ id: 'sup-1', name: 'Alpha Labs' }}
+		source={{ kind: 'payment', id: 'p1', number: 'PAY-0007', availablePaise: 5_000_000 }}
+	/>
+
+	{@render row(
+		'ApplicationRows',
+		'What was set against what, on a payment, an opening credit, a return or a bill: the other document as a link, the amount, the day and who did it; an undone one is struck through with its day and reason.'
+	)}
+	<div class="max-w-xl">
+		<ApplicationRows side="supplier" rows={creditRows} shows="target" canUndo onUndo={() => {}} />
 	</div>
 
 	{@render row(

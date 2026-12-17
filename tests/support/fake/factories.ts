@@ -45,6 +45,7 @@ import {
 	PurchaseBill,
 	PurchaseChallan,
 	PurchaseDebitNote,
+	PurchaseCreditApplication,
 	PurchaseGoodsReceipt,
 	PurchaseMaterial,
 	PurchaseOrder,
@@ -556,6 +557,7 @@ export const fakeDebitNote = factory(PurchaseDebitNote, {
 });
 export const fakeChallan = factory(PurchaseChallan, { include: ['purpose'] });
 export const fakePayable = factory(PurchasePayableRow);
+export const fakePurchaseCreditApplication = factory(PurchaseCreditApplication);
 
 export const fakeTenant = factory(TenantDto, {
 	include: [
