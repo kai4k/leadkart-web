@@ -5,7 +5,9 @@ import {
 	fakeOpeningPayable,
 	fakePayable,
 	fakePurchaseCreditApplication,
-	fakePurchasePayment
+	fakePurchasePayment,
+	fakePurchaseSupplier,
+	fakeSupplierCredits
 } from '../support/fake/playwright';
 
 /**
@@ -258,5 +260,114 @@ test.describe('apply credit (supplier)', () => {
 		await expect(owingPane.getByText('Paid by')).toBeVisible();
 		await expect(owingPane.getByTestId('credit-application')).toContainText('Opening balance');
 		await expect(owingPane.getByRole('button', { name: 'Apply credit' })).toHaveCount(0);
+	});
+});
+
+test.describe('cancel a supplier payment', () => {
+	test('is asked a reason, then the payment stays in the list struck through and offers nothing', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		const cancelled = fakePurchasePayment({
+			...payment(0),
+			cancelled_at: '2026-12-11T10:00:00Z',
+			cancel_reason: 'keyed on the wrong supplier'
+		});
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(0) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(payment(0)) },
+			applicationsOf({ source_id: PAYMENT }),
+			{
+				method: 'POST',
+				path: `${P}/payments/${PAYMENT}/cancellations`,
+				status: 200,
+				body: cancelled
+			}
+		]);
+		await page.goto(`/purchase/payments/${PAYMENT}`);
+		const pane = page.getByTestId('supplier-payment-detail');
+		await pane.getByRole('button', { name: 'Cancel payment' }).click();
+		const dialog = page.getByRole('alertdialog');
+		await expect(
+			dialog.getByText('The bills it paid will owe again. The payment keeps its number.')
+		).toBeVisible();
+		await dialog.getByRole('textbox').fill('keyed on the wrong supplier');
+
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: cancelled },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(cancelled) }
+		]);
+		await dialog.getByRole('button', { name: 'Cancel payment' }).click();
+		await expect(dialog).toBeHidden();
+		await expect(pane.getByText('keyed on the wrong supplier')).toBeVisible();
+		await expect(pane.locator('[data-part="footer"] button')).toHaveCount(0);
+		const sent = (await listMockCalls()).find((c) => c.path.endsWith('/cancellations'));
+		expect(JSON.parse(sent?.body ?? '{}')).toEqual({ reason: 'keyed on the wrong supplier' });
+	});
+});
+
+test.describe('a supplier’s credit to apply', () => {
+	test('shows as a tray in the supplier’s pane, a warning with an overdue bill, and opens the sheet on a credit', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		const supplier = fakePurchaseSupplier({
+			id: SUPPLIER,
+			name: 'Sun Pharma',
+			missing_fields: [],
+			on_account_paise: 800_000
+		});
+		await registerMocks([
+			{ method: 'GET', path: `${P}/suppliers`, status: 200, body: listOf(supplier) },
+			{ method: 'GET', path: `${P}/suppliers/${SUPPLIER}`, status: 200, body: supplier },
+			{
+				method: 'GET',
+				path: `${P}/suppliers/${SUPPLIER}/ledger-entries`,
+				status: 200,
+				body: listOf()
+			},
+			{
+				method: 'GET',
+				path: `${P}/suppliers/${SUPPLIER}/credits`,
+				status: 200,
+				body: fakeSupplierCredits({
+					credit_to_apply_paise: 800_000,
+					credits: [
+						{
+							source_kind: 'payment',
+							source_id: PAYMENT,
+							number: 'PAY-0007',
+							date: '2026-11-07',
+							available_paise: 500_000
+						},
+						{
+							source_kind: 'opening',
+							source_id: U(0xf1),
+							number: '',
+							date: '2026-04-01',
+							available_paise: 300_000
+						}
+					]
+				})
+			},
+			{
+				method: 'GET',
+				path: `${P}/payables`,
+				status: 200,
+				body: listOf(fakePayable({ ...owing, days_past_due: 9 }))
+			}
+		]);
+		await page.goto(`/purchase/suppliers/${SUPPLIER}`);
+		const tray = page.getByTestId('credit-to-apply');
+		await expect(tray).toContainText('Credit to apply ₹8,000.00');
+		await expect(tray).toContainText('Opening credit');
+		await expect(tray).toContainText('₹5,000.00 left');
+		await expect(tray).toContainText('Some bills are overdue');
+		await tray.getByRole('button', { name: 'Apply credit' }).first().click();
+		await expect(
+			page
+				.getByRole('dialog', { name: 'Apply credit' })
+				.getByText('Payment PAY-0007 · Sun Pharma · ₹5,000.00 to apply')
+		).toBeVisible();
 	});
 });

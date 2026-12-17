@@ -83,7 +83,12 @@ describe('a supplier payment', () => {
 		await shown('[data-testid="credit-applications"]', 'Set against');
 		const primary = button(document.body, 'Apply credit')!;
 		expect(primary).toBeDefined();
-		expect(document.querySelectorAll('[data-part="footer"] button')).toHaveLength(1);
+		// Cancel payment at the start, Apply credit the one primary
+		expect(
+			[...document.querySelectorAll('[data-part="footer"] button')].map((b) =>
+				b.textContent?.trim()
+			)
+		).toEqual(['Cancel payment', 'Apply credit']);
 		primary.click();
 		const sheet = await openDialog('Apply credit');
 		expect(sheet.textContent).toContain('Payment PAY-0007 · Alpha Labs · ₹500.00 to apply');

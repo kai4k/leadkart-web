@@ -521,14 +521,15 @@ describe('supplier payment', () => {
 			number: 'SP-3',
 			amount_paise: 10_000,
 			on_account_paise: 2000,
-			applied_paise: 8000
+			applied_paise: 8000,
+			cancelled_at: null
 		});
 		let root = mountIn(PaymentDetail, { id: ID });
 		expect(root.textContent).toContain('Part on account');
 		expect(root.textContent).toContain('Applied to bills');
 		expect(root.textContent).toContain('₹80.00');
 		cleanup();
-		world.data.payment = fakePurchasePayment({ on_account_paise: 0 });
+		world.data.payment = fakePurchasePayment({ on_account_paise: 0, cancelled_at: null });
 		root = mountIn(PaymentDetail, { id: ID });
 		expect(root.textContent).toContain('Settled');
 	});

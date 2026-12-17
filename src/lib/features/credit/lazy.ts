@@ -7,6 +7,7 @@ import type { CreditSide } from './sides';
 import type { ApplicationFilter, CreditSource } from './schemas';
 
 export const loadApplyCreditSheet = () => import('./components/ApplyCreditSheet.svelte');
+export const loadCreditToApply = () => import('./components/CreditToApply.svelte');
 export const loadCreditApplications = () => import('./components/CreditApplications.svelte');
 
 /** What `ApplyCreditSheet` takes (the sheet's own `open` is the caller's dialog state). */
@@ -26,4 +27,14 @@ export interface CreditApplicationsProps {
 	emptyText?: string;
 	/** the caller may record payments (`purchase.payments.record` / `orders.payments.record`) */
 	canUndo: boolean;
+}
+
+/** What `CreditToApply` takes. */
+export interface CreditToApplyProps {
+	side: CreditSide;
+	party: { id: string; name: string };
+	/** a bill of this party is overdue while credit lies unapplied */
+	overdue: boolean;
+	/** the caller may record payments (apply is a write of that permission) */
+	canApply: boolean;
 }

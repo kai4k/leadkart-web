@@ -203,6 +203,9 @@ export const recordPayment = (body: PaymentBody, commandId: string): Promise<Cre
 	api.postResource('/v1/purchase/payments', body, createdSchema, {
 		headers: { 'X-Command-Id': commandId }
 	});
+/** Cancels a wrong supplier payment (kept, with its number): the bills it paid owe again. Answers the payment, or 204. */
+export const cancelPayment = (id: string, reason: string): Promise<SupplierPayment | null> =>
+	api.postResource(`/v1/purchase/payments/${seg(id)}/cancellations`, { reason }, paymentSchema);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>

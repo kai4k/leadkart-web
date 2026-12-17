@@ -174,6 +174,7 @@ describe('rows: one shape for every list', () => {
 	it('a payment row says what is on account, or that it is settled', () => {
 		const onAccount = row(PurchasePaymentPage, {
 			on_account_paise: 25000,
+			cancelled_at: null,
 			method: 'neft',
 			reference: 'UTR9'
 		});
@@ -181,7 +182,11 @@ describe('rows: one shape for every list', () => {
 		expect(vm.badge.label).toContain('on account');
 		expect(vm.badge.variant).toBe('info');
 		expect(vm.sub).toContain('UTR9');
-		const settled = row(PurchasePaymentPage, { on_account_paise: 0, reference: '' });
+		const settled = row(PurchasePaymentPage, {
+			on_account_paise: 0,
+			cancelled_at: null,
+			reference: ''
+		});
 		expect(paymentRow(settled).badge.label).toBe('Settled');
 	});
 

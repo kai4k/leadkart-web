@@ -135,6 +135,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		awaitingOrdersQuery: read('awaitingOrders'),
 		unbilledReceiptsQuery: read('unbilledReceipts'),
 		billsOfSupplierQuery: read('billsOfSupplier'),
+		payablesOfSupplierQuery: read('payablesOfSupplier'),
 		...Object.fromEntries(
 			[
 				'createSupplier',
@@ -148,6 +149,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'editOrder',
 				'placeOrder',
 				'cancelOrder',
+				'cancelPayment',
 				'shortCloseOrder',
 				'postReceipt',
 				'retryReceipt',

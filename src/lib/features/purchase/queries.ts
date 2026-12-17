@@ -315,6 +315,8 @@ export const awaitingOrdersQuery = ofSupplier('of-supplier-orders', api.listOrde
 export const unbilledReceiptsQuery = ofSupplier('of-supplier-receipts', api.listReceipts, {
 	to_bill: 'true'
 });
+/** A supplier's payables rows (what is owed, with how late): the overdue note of its credit reads them. */
+export const payablesOfSupplierQuery = ofSupplier('of-supplier-payables', api.listPayables);
 export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills);
 
 /** The ledger of a supplier (bills, payments, returns), newest first. */
@@ -501,6 +503,15 @@ export const shortCloseOrderMutation = () =>
 		'order',
 		({ id, reason }: { id: string; reason: string }) => api.shortCloseOrder(id, reason),
 		'Purchase order closed short'
+	);
+
+/** Cancels a supplier payment: the payment answers (kept, marked cancelled), and the bills it paid are read again. */
+export const cancelPaymentMutation = () =>
+	changing(
+		'payment',
+		({ id, reason }: { id: string; reason: string }) => api.cancelPayment(id, reason),
+		'Payment cancelled',
+		{ rereadOnError: true }
 	);
 
 export const postReceiptMutation = () =>

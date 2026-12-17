@@ -641,6 +641,8 @@ export interface PurchaseRowVm {
 	meta: string;
 	amount?: string;
 	badge: Tone;
+	/** a record taken back (a cancelled payment): drawn struck through, kept for the books */
+	struck?: true;
 }
 
 const join = (...parts: Array<string | undefined | false>): string =>
@@ -684,16 +686,22 @@ export const payableRow = (b: PayableRow): PurchaseRowVm => ({
 	badge: owingTone(b, b.days_past_due)
 });
 
+/** A supplier payment's pill: cancelled, what is still on account, or settled. */
+export const paymentTone = (p: { cancelled_at: string | null; on_account_paise: number }): Tone =>
+	p.cancelled_at
+		? { label: 'Cancelled', variant: 'neutral' }
+		: p.on_account_paise > 0
+			? { label: `${formatMoney(p.on_account_paise)} on account`, variant: 'info' }
+			: { label: 'Settled', variant: 'success' };
+
 export const paymentRow = (p: PaymentRow): PurchaseRowVm => ({
 	id: p.id,
 	title: join(p.number, p.supplier_name),
 	sub: join(paymentMethodLabel(p.method), p.reference || undefined),
 	meta: formatDate(p.paid_on),
 	amount: formatMoney(p.amount_paise),
-	badge:
-		p.on_account_paise > 0
-			? { label: `${formatMoney(p.on_account_paise)} on account`, variant: 'info' }
-			: { label: 'Settled', variant: 'success' }
+	...(p.cancelled_at ? { struck: true as const } : {}),
+	badge: paymentTone(p)
 });
 
 export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({

@@ -41,7 +41,9 @@
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
 	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
-	import { ApplicationRows, ApplyCreditSheet } from '#lib/features/credit/app.ts';
+	import { useQueryClient } from '@tanstack/svelte-query';
+	import { ApplicationRows, ApplyCreditSheet, CreditToApply } from '#lib/features/credit/app.ts';
+	import { creditKey } from '#lib/features/credit/index.ts';
 	import type { ApplicationRow } from '#lib/features/credit/view-models.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
@@ -288,6 +290,26 @@
 
 	let handoverOpen = $state(false);
 	let applyOpen = $state(false);
+	// the tray reads a party's credits: the catalogue seeds the answer its query would get
+	useQueryClient().setQueryData(creditKey('supplier', 'credits', 'sample-supplier'), {
+		credit_to_apply_paise: 8_000_000,
+		credits: [
+			{
+				source_kind: 'payment',
+				source_id: 'p1',
+				number: 'PAY-0007',
+				date: '2026-11-07',
+				available_paise: 5_000_000
+			},
+			{
+				source_kind: 'opening',
+				source_id: 'o1',
+				number: '',
+				date: '2026-04-01',
+				available_paise: 3_000_000
+			}
+		]
+	});
 	const creditRows: ApplicationRow[] = [
 		{
 			id: 'a1',
@@ -981,6 +1003,25 @@
 	)}
 	<div class="max-w-xl">
 		<ApplicationRows side="supplier" rows={creditRows} shows="target" canUndo onUndo={() => {}} />
+	</div>
+
+	{@render row(
+		'CreditToApply',
+		'The credit a supplier or customer holds and has not applied, one row per credit with what is left and Apply credit; a warning when a bill is overdue; nothing at zero.'
+	)}
+	<div class="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
+		<CreditToApply
+			side="supplier"
+			party={{ id: 'sample-supplier', name: 'Alpha Labs' }}
+			overdue={false}
+			canApply
+		/>
+		<CreditToApply
+			side="supplier"
+			party={{ id: 'sample-supplier', name: 'Alpha Labs' }}
+			overdue
+			canApply
+		/>
 	</div>
 
 	{@render row(

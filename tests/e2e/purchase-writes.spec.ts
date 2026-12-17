@@ -1056,7 +1056,7 @@ test.describe('Reorder suggestions and money on account', () => {
 		page
 	}) => {
 		const settled = fakePurchasePayment(
-			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 50_000 },
+			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 50_000, cancelled_at: null },
 			{ seed: 'purchase-writes: a payment on account' }
 		);
 		await registerMocks([

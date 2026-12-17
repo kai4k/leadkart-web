@@ -6,20 +6,27 @@
 		Badge,
 		Button,
 		DescriptionList,
+		toast,
 		type DescriptionItem
 	} from '#lib/components/ui/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
+	import { isApiError } from '#lib/api/errors.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
-	import { paymentQuery } from '../queries';
+	import { cancelPaymentMutation, paymentQuery } from '../queries';
 	import type { SupplierPayment } from '../schemas';
+	import { paymentTone } from '../view-models';
+	import ReasonAction from './ReasonAction.svelte';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 
 	let { id }: { id: string } = $props();
 	const query = paymentQuery(() => id);
 	const apply = createDialogState();
+	const cancelling = createDialogState();
+	const cancel = cancelPaymentMutation();
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const facts = (p: SupplierPayment): DescriptionItem[] => [
@@ -29,20 +36,47 @@
 		{ label: 'Reference', value: p.reference, mono: true },
 		{ label: 'Paid on', value: formatDate(p.paid_on) },
 		{ label: 'Applied to bills', value: formatMoney(p.applied_paise) },
-		{ label: 'On account', value: formatMoney(p.on_account_paise) }
+		{ label: 'On account', value: formatMoney(p.on_account_paise) },
+		...(p.cancelled_at
+			? [
+					{ label: 'Cancelled', value: formatDate(p.cancelled_at) },
+					{ label: 'Why', value: p.cancel_reason, multiline: true, span: 2 as const }
+				]
+			: [])
 	];
+
+	/** cancelled meanwhile: nothing to ask again; the payment is read again and shows it */
+	async function cancelPayment(reason: string) {
+		try {
+			await cancel.mutateAsync({ id, reason });
+		} catch (e) {
+			if (isApiError(e) && e.code === 'already_cancelled') {
+				toast.info(codeCopy('already_cancelled') ?? 'This was already cancelled.');
+				return;
+			}
+			throw e;
+		}
+	}
 </script>
 
 <QueryState {query} noun="payment" notFound="This payment doesn't exist or you don't have access.">
 	{#snippet children(p)}
-		{@const canApply = mayRecord && p.on_account_paise > 0}
-		<DetailPane testId="supplier-payment-detail" footer={canApply ? paymentFooter : undefined}>
+		{@const cancelled = p.cancelled_at !== null}
+		{@const canApply = mayRecord && !cancelled && p.on_account_paise > 0}
+		<DetailPane
+			testId="supplier-payment-detail"
+			footer={mayRecord && !cancelled ? paymentFooter : undefined}
+		>
 			{#snippet title()}{p.number} · {p.supplier_name}{/snippet}
 			{#snippet meta()}<p>Supplier payment · {formatDate(p.paid_on)}</p>{/snippet}
 			{#snippet badge()}
-				<Badge variant={p.on_account_paise > 0 ? 'info' : 'success'}>
-					{p.on_account_paise > 0 ? 'Part on account' : 'Settled'}
-				</Badge>
+				{@const tone = cancelled
+					? paymentTone(p)
+					: {
+							label: p.on_account_paise > 0 ? 'Part on account' : 'Settled',
+							variant: paymentTone(p).variant
+						}}
+				<Badge variant={tone.variant}>{tone.label}</Badge>
 			{/snippet}
 
 			<DescriptionList items={facts(p)} />
@@ -55,14 +89,17 @@
 						filter: { source_id: p.id },
 						heading: 'Set against',
 						emptyText: 'None of this payment is set against a bill yet.',
-						canUndo: mayRecord
+						canUndo: mayRecord && !cancelled
 					}}
 				/>
 			{/if}
 		</DetailPane>
 
 		{#snippet paymentFooter()}
-			<Button onclick={() => apply.show()}>Apply credit</Button>
+			<Button variant="ghost" onclick={() => cancelling.show()}>Cancel payment</Button>
+			<span class="flex gap-2">
+				{#if canApply}<Button onclick={() => apply.show()}>Apply credit</Button>{/if}
+			</span>
 		{/snippet}
 
 		<LazyComponent
@@ -84,3 +121,12 @@
 		/>
 	{/snippet}
 </QueryState>
+
+<ReasonAction
+	bind:open={cancelling.open}
+	onOpenChange={cancelling.onOpenChange}
+	title="Cancel payment"
+	description="The bills it paid will owe again. The payment keeps its number."
+	confirmLabel="Cancel payment"
+	onConfirm={cancelPayment}
+/>

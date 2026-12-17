@@ -1,6 +1,6 @@
 <script lang="ts">
 	/**
-	 * One supplier, in the detail pane: who they are, what you owe them, what they hold on account, and their ledger
+	 * One supplier, in the detail pane: who they are, what you owe them, what they hold to your credit, and their ledger
 	 * (every bill, payment and return, newest first). A supplier is never deleted: it is made inactive, and an inactive
 	 * supplier cannot be put on a new order but keeps its history.
 	 */
@@ -16,10 +16,16 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { loadCreditToApply } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { stateText } from '#lib/utils/gst-states.ts';
-	import { setSupplierActiveMutation, supplierLedger, supplierQuery } from '../queries';
+	import {
+		payablesOfSupplierQuery,
+		setSupplierActiveMutation,
+		supplierLedger,
+		supplierQuery
+	} from '../queries';
 	import type { Supplier } from '../schemas';
 	import { activeTone, KIND_LABEL, LEDGER_LABEL } from '../view-models';
 
@@ -33,6 +39,12 @@
 		() => id,
 		() => mayReadMoney
 	);
+	// a bill of this supplier is overdue (Go's own count of days past due): the credit tray turns to a warning
+	const payables = payablesOfSupplierQuery(
+		() => id,
+		() => mayReadMoney
+	);
+	const overdue = $derived((payables.data ?? []).some((p) => p.days_past_due > 0));
 	const setActive = setSupplierActiveMutation();
 	const edit = createDialogState();
 	const pay = createDialogState();
@@ -85,10 +97,23 @@
 						</dd>
 					</div>
 					<div class="material-clay rounded-control p-3">
-						<dt class="text-muted-foreground text-meta">Held on account</dt>
+						<dt class="text-muted-foreground text-meta">Credit to apply</dt>
 						<dd class="h5 tabular-nums">{formatMoney(s.on_account_paise)}</dd>
 					</div>
 				</dl>
+			{/if}
+
+			{#if mayReadMoney}
+				<!-- what this supplier holds on account, one row per credit; nothing while there is none -->
+				<LazyComponent
+					load={loadCreditToApply}
+					props={{
+						side: 'supplier' as const,
+						party: { id: s.id, name: s.name },
+						overdue,
+						canApply: mayPay
+					}}
+				/>
 			{/if}
 
 			{#if s.missing_fields.length > 0}

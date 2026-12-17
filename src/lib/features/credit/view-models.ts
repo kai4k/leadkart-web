@@ -21,6 +21,11 @@ export function documentLabel(kind: string, number: string): string {
 	return number ? `${label} ${number}` : label;
 }
 
+/** A credit to apply as a row names it: "Payment PAY-0001"; one of the old books with no number is "Opening credit". */
+export function creditLabel(kind: string, number: string): string {
+	return !number && kind === 'opening' ? 'Opening credit' : documentLabel(kind, number);
+}
+
 /** The document a line names: where it is, for a link. */
 export interface DocumentRef {
 	kind: string;

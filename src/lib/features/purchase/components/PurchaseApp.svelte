@@ -162,12 +162,14 @@
 
 {#snippet recordRow(r: PurchaseRowVm)}
 	<ListRow href={recordPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
-		{#snippet title()}{r.title}{/snippet}
+		{#snippet title()}<span class={r.struck && 'line-through'}>{r.title}</span>{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}
 		{#snippet meta()}{r.meta}{/snippet}
 		{#snippet amount()}
 			<span class="flex flex-col items-end gap-0.5">
-				{#if r.amount}<span class="tabular-nums">{r.amount}</span>{/if}
+				{#if r.amount}<span class={['tabular-nums', r.struck && 'line-through']}>
+						{r.amount}
+					</span>{/if}
 				<Badge variant={r.badge.variant} size="sm">{r.badge.label}</Badge>
 			</span>
 		{/snippet}

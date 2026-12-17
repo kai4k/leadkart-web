@@ -27,6 +27,8 @@ export { settlementRefusal } from './refusal';
 export {
 	loadApplyCreditSheet,
 	loadCreditApplications,
+	loadCreditToApply,
 	type ApplyCreditSheetProps,
-	type CreditApplicationsProps
+	type CreditApplicationsProps,
+	type CreditToApplyProps
 } from './lazy';

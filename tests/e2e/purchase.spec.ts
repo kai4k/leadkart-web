@@ -14,6 +14,7 @@ import {
 	fakePurchaseOrder,
 	fakePurchasePayment,
 	fakePurchaseSupplier,
+	fakeSupplierCredits,
 	type Overrides
 } from '../support/fake/playwright';
 import type { PurchaseOrder } from '../../src/lib/api/generated/openapi-zod';
@@ -308,7 +309,15 @@ test.describe('Purchase', () => {
 				path: `${P}/suppliers/${SUPPLIER_ID}/ledger-entries`,
 				status: 200,
 				body: { items: [], has_more: false }
-			}
+			},
+			// a new supplier has no credit and nothing owing
+			{
+				method: 'GET',
+				path: `${P}/suppliers/${SUPPLIER_ID}/credits`,
+				status: 200,
+				body: fakeSupplierCredits({ credit_to_apply_paise: 0, credits: [] })
+			},
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: { items: [], has_more: false } }
 		]);
 		await page.goto('/purchase/suppliers');
 		await page.getByRole('button', { name: 'New supplier' }).first().click();
