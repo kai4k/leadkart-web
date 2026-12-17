@@ -79,7 +79,15 @@ describe('the dispatch routes', () => {
 		expect(existsSync(route('+page.ts'))).toBe(true);
 		const view = (v: string) =>
 			params.dispatchview['~standard'].validate(v) as { issues?: unknown };
-		for (const ok of ['all', 'pending', 'dispatched', 'in-transit', 'delivered', 'failed'])
+		for (const ok of [
+			'all',
+			'pending',
+			'dispatched',
+			'in-transit',
+			'delivered',
+			'failed',
+			'withdrawn'
+		])
 			expect(view(ok).issues, ok).toBeUndefined();
 		for (const bad of ['in_transit', '', '0b2f6c1e-5d3a-4f7b-9c1d-2e8a7b6c5d4f'])
 			expect(view(bad).issues, bad).toBeDefined();

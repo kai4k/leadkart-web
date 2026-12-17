@@ -44,7 +44,8 @@ export const params = defineParams({
 		'dispatched',
 		'in-transit',
 		'delivered',
-		'failed'
+		'failed',
+		'withdrawn'
 	]),
 	/** The two boxes of the Approvals app: `/approvals/mine/…` (the caller's own) and `/approvals/queue/…` (to decide). */
 	requestbox: oneOf(['mine', 'queue']),

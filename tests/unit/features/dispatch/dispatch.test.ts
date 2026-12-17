@@ -25,7 +25,9 @@ import {
 	noteRow,
 	noteTitle,
 	stampLines,
-	transitionLabel
+	transitionLabel,
+	repackLine,
+	withdrawnTray
 } from '#lib/features/dispatch/view-models.ts';
 import { codeCopy } from '#lib/api/code-copy.ts';
 import { FAKE_NOW } from '../../../support/fake/index.ts';
@@ -145,7 +147,8 @@ describe('view-model', () => {
 			'dispatched',
 			'in-transit',
 			'delivered',
-			'failed'
+			'failed',
+			'withdrawn'
 		]);
 		expect(dispatchViewStatus('all')).toBeUndefined();
 		expect(dispatchViewStatus('in-transit')).toBe('in_transit');
@@ -195,8 +198,54 @@ describe('view-model', () => {
 				delivered_at: '2026-11-23T11:00:00Z'
 			})
 		} as never);
-		expect(lines.map((l) => l.key)).toEqual(['created', 'dispatched', 'in_transit', 'delivered']);
-		expect(stampLines(note() as never).map((l) => l.key)).toEqual(['created']);
+		expect(lines.map((l) => l.key)).toEqual([
+			'created',
+			'packed',
+			'dispatched',
+			'in_transit',
+			'delivered'
+		]);
+		expect(stampLines(note() as never).map((l) => l.key)).toEqual(['created', 'packed']);
+	});
+});
+
+describe('a withdrawn note and a second packing', () => {
+	it('withdrawn has no next step, its own view and the date it was withdrawn', () => {
+		expect(nextTransitions('withdrawn')).toEqual([]);
+		expect(noteActions('withdrawn')).toEqual({ main: undefined, others: [], fail: false });
+		expect(DISPATCH_VIEWS.at(-1)).toMatchObject({ id: 'withdrawn', label: 'Withdrawn' });
+		expect(dispatchViewStatus('withdrawn')).toBe('withdrawn');
+		expect(DISPATCH_EMPTY.withdrawn).toEqual({
+			title: 'No withdrawn notes',
+			description: 'A note is here when its order went back to its quotation before dispatch.'
+		});
+		const withdrawn = note({ status: 'withdrawn', withdrawn_at: '2026-12-10T09:00:00Z' });
+		expect(withdrawnTray(withdrawn)).toBe(
+			'Withdrawn 10 Dec 2026. Its order went back to its quotation, so it must not leave. Packing the order again opens this note again.'
+		);
+		expect(stampLines(withdrawn as never).map((l) => l.key)).toEqual([
+			'created',
+			'packed',
+			'withdrawn'
+		]);
+		expect(withdrawnTray(note({ status: 'pending' }) as never)).toBeNull();
+	});
+
+	it('names the second packing from pending_repack, without replacing the first', () => {
+		const repacked = Object.assign(
+			{ packed_at: '2026-12-11T10:30:00Z', carrier_name: 'Gati' },
+			{ box_count: 2, weight_grams: 8_000 }
+		);
+		const running = note({ status: 'dispatching', pending_repack: repacked });
+		expect(repackLine(running)).toMatch(
+			/^Packed again at .+: 2 boxes, 8 kg, Gati\. Used if this dispatch does not go through\.$/
+		);
+		// on a dispatched or failed note it is a record: the line alone
+		for (const status of ['dispatched', 'failed'] as const)
+			expect(repackLine(note({ status, pending_repack: repacked }))).toMatch(/Gati\.$/);
+		expect(repackLine(note({ status: 'pending', pending_repack: undefined }))).toBeNull();
+		// the first packing stays: the carrier and boxes of the note itself are untouched
+		expect(noteRow(running).sub).toContain('VRL Logistics');
 	});
 });
 
