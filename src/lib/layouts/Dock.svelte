@@ -109,7 +109,11 @@
 		if (to !== at) links[to]?.focus({ preventScroll: true });
 	}
 
-	/** `g` then a letter opens an app; `?` opens the sheet. Both stay out of the way of typing. */
+	/**
+	 * `g` then a letter opens an app; `?` opens the sheet. Both stay out of the way of typing. Heard in the capture
+	 * phase, before any element's keys: the key after a pending `g` is the chord's (taken, chord or not), never a
+	 * record's or a list's (`g c` in a lead is Companies, not Call).
+	 */
 	function onWindowKeydown(e: KeyboardEvent) {
 		if (e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || isTypingTarget(e.target))
 			return;
@@ -125,18 +129,17 @@
 		if (waiting) {
 			const key = dockChord(e.key);
 			const app = key ? apps.find((a) => a.key === key) : undefined;
-			if (app) {
-				e.preventDefault();
-				// not-a-guard: the chord opens an app already in the dock; the landing page is picked, not refused
-				void goto(href(app));
-			}
+			// the second key is the chord's: nothing nearer acts on it
+			if (e.key.length === 1) e.preventDefault();
+			// not-a-guard: the chord opens an app already in the dock; the landing page is picked, not refused
+			if (app) void goto(href(app));
 			return;
 		}
 		if (e.key === 'g' && !e.shiftKey) chordAt = Date.now();
 	}
 </script>
 
-<svelte:window onkeydown={onWindowKeydown} />
+<svelte:window onkeydowncapture={onWindowKeydown} />
 
 <div data-shell="dock">
 	<!-- shown only while the dock can slide away (auto-hide, or a very short screen): keeps it in view -->
