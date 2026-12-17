@@ -648,6 +648,8 @@
 			"order_transfer_not_returned": "This advance is money kept from a cancelled order. It can be refunded, not cancelled.",
 			"order_settling": "This order's cancellation is still being settled. Try again in a moment.",
 			"receivable_opening": "The invoice was issued a moment ago. Try again in a moment.",
+			"nothing_to_apply": "Every credit of this import is already applied.",
+			"import_not_found": "This import was not found.",
 			"order_not_awaiting_token": "This order is no longer waiting for its token.",
 			"order_stock_release_pending": "This order's stock is still being released. Try again in a moment.",
 			"order_token_withdrawn": "This order's token was taken back, so it cannot be confirmed.",

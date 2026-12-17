@@ -203,7 +203,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
-			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment or credit application; a UUID only); pure, no I/O.',
+			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm or a receipt refund; a UUID only); pure, no I/O.',
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#clearImpersonation':

@@ -5,7 +5,9 @@
  */
 import { z } from 'zod';
 import {
+	ApplyImportCreditsResponse as OrdersApplyImportCreditsResponse,
 	CreatedNumberResponse,
+	ImportCreditPreviewDto as OrdersImportCreditPreviewDto,
 	type CreditApplicationDto,
 	CustomerCreditsDto,
 	ListCreditApplicationsResponse,
@@ -160,3 +162,12 @@ export const receiptFormSchema = z
 				message: 'purchase.errors.tooManyBills'
 			});
 	});
+
+// ── An import's credits, applied oldest first for every party ────────
+
+/** What applying an import's credits would do, party by party (nothing is written reading it). */
+export const importCreditPreviewSchema = OrdersImportCreditPreviewDto;
+export type ImportCreditPreview = z.output<typeof OrdersImportCreditPreviewDto>;
+/** What one confirm did: the parties applied and skipped, and what is left when the time budget ran out. */
+export const applyImportCreditsSchema = OrdersApplyImportCreditsResponse;
+export type ApplyImportCreditsResponse = z.output<typeof OrdersApplyImportCreditsResponse>;

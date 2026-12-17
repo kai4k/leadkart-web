@@ -14,7 +14,7 @@ const COMMAND_ID_HEADER = 'x-command-id';
 
 const BULK_TAILS = ['bulk', 'bulk/retry'];
 
-/** The money writes that carry a command id, whole paths: a receipt, a supplier payment, a credit applied. */
+/** The money writes that carry a command id, whole paths: a receipt, a supplier payment, a credit applied, an import credit confirm, a refund. */
 const MONEY_WRITES = new Set([
 	'v1/orders/receipts',
 	'v1/purchase/payments',
@@ -22,11 +22,23 @@ const MONEY_WRITES = new Set([
 	'v1/purchase/credit-applications'
 ]);
 
+/** The money writes whose path holds one id (an import's confirm, a receipt's refund): the shape, whole, and the id a UUID. */
+const MONEY_WRITE_SHAPES = [
+	/^v1\/orders\/imports\/([^/]+)\/credit-applications$/,
+	/^v1\/purchase\/imports\/([^/]+)\/credit-applications$/,
+	/^v1\/orders\/receipts\/([^/]+)\/refunds$/
+];
+const isMoneyWriteShape = (path: string): boolean =>
+	MONEY_WRITE_SHAPES.some((shape) => {
+		const id = shape.exec(path)?.[1];
+		return id !== undefined && isUuid(id);
+	});
+
 /** The browser's command id to send to Go for this request, or null when it must not be sent. */
 export function forwardedCommandId(method: string, path: string, headers: Headers): string | null {
 	if (method !== 'POST') return null;
 	const bulk = BULK_TAILS.some((tail) => path === tail || path.endsWith(`/${tail}`));
-	if (!bulk && !MONEY_WRITES.has(path)) return null;
+	if (!bulk && !MONEY_WRITES.has(path) && !isMoneyWriteShape(path)) return null;
 	const value = headers.get(COMMAND_ID_HEADER);
 	return value !== null && isUuid(value) ? value : null;
 }

@@ -15,7 +15,26 @@ import { landedAnswer, landRows, type LandedRow } from './api.ts';
 import { assumeTakenOf, takenValue } from '../taken.ts';
 import { addKey, assumeKeys, noKeys } from './links.ts';
 import { mergeLanded, routeSheetRows } from './route.ts';
-import type { SheetRow, WorkbookSheet } from './sheets.ts';
+import type { SheetRow, WorkbookSheet, WorkbookSheetKey } from './sheets.ts';
+
+/** One side of an import whose credits can be applied oldest first, under the import id Go knows it by. */
+export interface CreditImport {
+	side: 'customer' | 'supplier';
+	importId: string;
+}
+
+/**
+ * The credit imports a landed sheet holds: the open-bills file lands its customers' bills as `opening_receivables` under
+ * the import's own id and its suppliers' as `opening_payables` under the id derived from it (`landSheetChunk`), so both
+ * sides; every other sheet holds none.
+ */
+export function creditImportsOf(sheetKind: WorkbookSheetKey, importId: string): CreditImport[] {
+	if (sheetKind !== 'open_bills') return [];
+	return [
+		{ side: 'customer', importId },
+		{ side: 'supplier', importId: derivedId(importId, 'opening_payables') }
+	];
+}
 
 /** A UUID derived from `seed` and `salt`: the same pair is always the same id (a hash, not a secret). */
 export function derivedId(seed: string, salt: string): string {

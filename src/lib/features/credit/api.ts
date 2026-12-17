@@ -22,6 +22,10 @@ import {
 	partyCreditsSchemas,
 	type ApplicationFilter,
 	type ApplyCreditBody,
+	type ApplyImportCreditsResponse,
+	applyImportCreditsSchema,
+	importCreditPreviewSchema,
+	type ImportCreditPreview,
 	type CreatedNumber,
 	type CreditApplication,
 	type PartyCredits,
@@ -167,4 +171,34 @@ export const getPartyCredits = (
 		`${CREDIT_SIDES[side].base}/${CREDIT_SIDES[side].party}s/${seg(partyId)}/credits`,
 		partyCreditsSchemas[side],
 		{ signal }
+	);
+
+/** What applying an import's credits oldest first would do for every party: nothing is written. 404 `import_not_found`. */
+export const previewImportCredits = (
+	side: CreditSide,
+	importId: string,
+	signal?: AbortSignal
+): Promise<ImportCreditPreview> =>
+	api.get(
+		`${CREDIT_SIDES[side].base}/imports/${seg(importId)}/credit-application-proposals`,
+		importCreditPreviewSchema,
+		{ signal }
+	);
+
+/**
+ * Apply the preview's credits (`fingerprint` is the preview's): each party in its own transaction. One confirm stops
+ * starting parties after about six seconds and answers `next_fingerprint` for the rest; every confirm, the follow-ups
+ * included, is its own command (`commandId`).
+ */
+export const applyImportCredits = (
+	side: CreditSide,
+	importId: string,
+	fingerprint: string,
+	commandId: string
+): Promise<ApplyImportCreditsResponse> =>
+	api.postJson(
+		`${CREDIT_SIDES[side].base}/imports/${seg(importId)}/credit-applications`,
+		{ fingerprint },
+		applyImportCreditsSchema,
+		{ headers: commandHeader(commandId) }
 	);

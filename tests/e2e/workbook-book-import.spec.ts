@@ -9,7 +9,7 @@ import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
 import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
 import { fake } from '../support/fake/playwright';
-import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
+import { BulkLandedRow, ImportCreditPreviewDto } from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * The company workbook import (importer Task 19): one v1 workbook, every sheet landed in link order through its kind's
@@ -136,9 +136,20 @@ const bulkCalls = async () =>
 const order = (calls: Awaited<ReturnType<typeof bulkCalls>>) =>
 	calls.map((c) => `${c.kind}:${c.body.dry_run ? 'dry' : 'commit'}`);
 
+/** An import with nothing to apply: the credits the result offers are read, and none is proposed. */
+const noCredits = (side: 'orders' | 'purchase'): MockFixture => ({
+	method: 'GET',
+	path: `/api/v1/${side}/imports*`,
+	status: 200,
+	body: fake(ImportCreditPreviewDto, {
+		parties: [],
+		totals: { parties: 0, credits: 0, bills_settled: 0, amount_paise: 0, credit_left_paise: 0 }
+	})
+});
+
 async function openImport(page: Page, extra: MockFixture[] = []) {
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
-	await registerMocks(extra);
+	await registerMocks([noCredits('orders'), noCredits('purchase'), ...extra]);
 	await page.goto('/settings/import');
 	await page.waitForSelector('html[data-hydrated="true"]');
 }

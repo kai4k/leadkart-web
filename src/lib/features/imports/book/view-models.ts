@@ -7,6 +7,7 @@ import { formatCount } from '#lib/utils/format.ts';
 import { MAX_CHUNK_BYTES, type ChunkTooLargeError } from '../chunks.ts';
 import { GST_FIELD } from '../gst-rates.ts';
 import { sheetNames } from '../reasons.ts';
+import type { CreditImport } from '../workbook/land.ts';
 import { heldLinks } from '../workbook/pages.ts';
 import { WORKBOOK_SHEETS, type WorkbookSheetKey } from '../workbook/sheets.ts';
 import { BOOK_SHEETS, type Book, type BookRefusal, type BookSheet } from './book.ts';
@@ -211,4 +212,18 @@ export function bookResult(
 
 export function resultFileName(fileName: string): string {
 	return `${fileName.replace(/\.[^.]*$/, '') || 'workbook'}-result.xlsx`;
+}
+
+/**
+ * The credit imports a finished run holds: the open-bills sheet, once it landed, has its customers' bills as one import
+ * and its suppliers' as another (each kind of a book sheet is its own import). A sheet that is not done holds none.
+ */
+export function bookCreditImports(sheets: readonly SheetRun[]): CreditImport[] {
+	const bills = sheets.find((s) => s.key === 'open_bills' && s.state === 'done');
+	return bills
+		? [
+				{ side: 'customer', importId: bills.importIdOf('opening_receivables') },
+				{ side: 'supplier', importId: bills.importIdOf('opening_payables') }
+			]
+		: [];
 }

@@ -4,7 +4,12 @@
  * these are fetched only when a record that has credit is opened.
  */
 import type { CreditSide } from './sides';
-import type { ApplicationFilter, CreatedNumber, CreditSource } from './schemas';
+import type {
+	ApplicationFilter,
+	CreatedNumber,
+	CreditSource,
+	ImportCreditPreview
+} from './schemas';
 
 export const loadApplyCreditSheet = () => import('./components/ApplyCreditSheet.svelte');
 export const loadCreditToApply = () => import('./components/CreditToApply.svelte');
@@ -59,4 +64,26 @@ export interface RecordReceiptSheetProps {
 	/** where a cheque hand-off opens the register: the address the person is on, when that is Payments */
 	chequeAt?: string;
 	onRecorded?: (made: CreatedNumber) => void;
+}
+
+export const loadImportCreditAction = () => import('./components/ImportCreditAction.svelte');
+
+/** What `ImportCreditAction` takes: one side of one import. */
+export interface ImportCreditActionProps {
+	side: CreditSide;
+	importId: string;
+	/** name the party ("Customers" / "Suppliers") when both sides show beside each other */
+	named?: boolean;
+}
+
+/** What `ImportCreditSheet` takes. */
+export interface ImportCreditSheetProps {
+	side: CreditSide;
+	importId: string;
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	/** the preview as read: the sheet applies exactly its fingerprint and reads it again when asked */
+	preview: { data: ImportCreditPreview | undefined; refetch: () => unknown };
+	/** a confirm is in flight: the owner stops reading the preview meanwhile */
+	onBusy?: (busy: boolean) => void;
 }

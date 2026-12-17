@@ -13,6 +13,7 @@ import {
 	BOOK_READ_COPY,
 	bookGstValues,
 	bookNotes,
+	bookCreditImports,
 	doneLinks,
 	doneNote,
 	refusalText,
@@ -41,6 +42,7 @@ const sheet = (extra: Partial<BookSheet> = {}): BookSheet => ({
 
 const COUNTS = { created: 0, incomplete: 0, alreadyThere: 0, toFix: 0 };
 const run = (extra: Partial<SheetRun>): SheetRun => ({
+	importIdOf: (kind) => `id-of-${kind}`,
 	key: 'suppliers',
 	name: 'Suppliers',
 	sheet: sheet(),
@@ -55,6 +57,15 @@ const run = (extra: Partial<SheetRun>): SheetRun => ({
 });
 
 describe('book view-models', () => {
+	it(`offers an import's credits on a landed open-bills sheet, both sides, and nowhere else`, () => {
+		expect(bookCreditImports([run({ key: 'open_bills', state: 'done' })])).toEqual([
+			{ side: 'customer', importId: 'id-of-opening_receivables' },
+			{ side: 'supplier', importId: 'id-of-opening_payables' }
+		]);
+		expect(bookCreditImports([run({ key: 'open_bills', state: 'failed' })])).toEqual([]);
+		expect(bookCreditImports([run({ key: 'suppliers', state: 'done' })])).toEqual([]);
+	});
+
 	it('says why a workbook is refused', () => {
 		expect(refusalText('no_read_me')).toBe(
 			'This is not a LeadKart workbook: it has no "Read me" sheet.'

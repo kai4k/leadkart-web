@@ -200,6 +200,9 @@ const CODES = [
 	'exceeds_outstanding',
 	// apply credit (5ad, 5ae, 5af): money set against bills, undone, cancelled; an order's money and waits
 	'exceeds_credit',
+	// an import's credits applied for every party (5ah)
+	'nothing_to_apply',
+	'import_not_found',
 	'target_not_open',
 	'credit_target_not_found',
 	'credit_source_not_found',

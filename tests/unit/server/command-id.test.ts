@@ -33,6 +33,16 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/orders/receipts', 'attacker', null],
 		['PUT', 'v1/orders/receipts', UUID, null],
 		['POST', 'v1/orders/receipts/r1/refunds', UUID, null],
+		['POST', `v1/orders/receipts/${UUID}/refunds`, UUID, UUID],
+		['POST', `v1/orders/receipts/${UUID}/refunds/x`, UUID, null],
+		['POST', `v1/orders/imports/${UUID}/credit-applications`, UUID, UUID],
+		['POST', `v1/purchase/imports/${UUID}/credit-applications`, UUID, UUID],
+		['POST', `v1/purchase/imports/${UUID}/credit-applications`, 'attacker', null],
+		['POST', 'v1/orders/imports/i1/credit-applications', UUID, null],
+		['POST', `v1/orders/imports/${UUID}/credit-applications/x`, UUID, null],
+		['POST', `v1/orders/imports/${UUID}/credit-application-proposals`, UUID, null],
+		['GET', `v1/orders/imports/${UUID}/credit-applications`, UUID, null],
+		['POST', `x/v1/orders/imports/${UUID}/credit-applications`, UUID, null],
 		['POST', 'v1/orders/orders/o1/payments', UUID, null],
 		['POST', 'x/v1/purchase/payments', UUID, null]
 	])('%s %s with %j: %j', (method, path, value, expected) => {

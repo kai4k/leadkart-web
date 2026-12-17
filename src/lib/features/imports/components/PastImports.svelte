@@ -9,6 +9,8 @@
 	import { FileSpreadsheet } from '#lib/icons/index.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { pastImportsList } from '../queries.ts';
+	import ImportCredits from './ImportCredits.svelte';
+	import type { CreditImport } from '../workbook/land.ts';
 	import type { ImportKindKey, ImportLogEntry } from '../types.ts';
 	import {
 		actorIds,
@@ -33,6 +35,16 @@
 	const view = (entry: ImportLogEntry): PastImportRow =>
 		views[entry.id] ?? pastImportRow(entry, nameOf);
 
+	// a finished opening-bills import's credits can be applied from its line: the import is Go's own id and kind
+	const SIDE_OF: Partial<Record<ImportKindKey, CreditImport['side']>> = {
+		opening_receivables: 'customer',
+		opening_payables: 'supplier'
+	};
+	const creditsOf = (entry: ImportLogEntry): CreditImport[] => {
+		const side = SIDE_OF[entry.kind];
+		return side && entry.status === 'done' ? [{ side, importId: entry.id }] : [];
+	};
+
 	const columns: DataTableColumn<ImportLogEntry>[] = [
 		{ id: 'when', header: 'When', accessor: (e) => view(e).when, cell: whenCell, primary: true },
 		{ id: 'file', header: 'File', accessor: (e) => view(e).file, class: 'max-w-xs truncate' },
@@ -44,7 +56,10 @@
 			header: 'Status',
 			accessor: (e) => PAST_IMPORT_STATUS_LABELS[view(e).state],
 			cell: statusCell
-		}
+		},
+		...(SIDE_OF[kind]
+			? [{ id: 'credits', header: 'Credits', accessor: () => '', cell: creditsCell }]
+			: [])
 	];
 </script>
 
@@ -56,6 +71,10 @@
 {#snippet statusCell(entry: ImportLogEntry)}
 	{@const row = view(entry)}
 	<StatusPill value={row.state} options={statusOptions} />
+{/snippet}
+
+{#snippet creditsCell(entry: ImportLogEntry)}
+	<ImportCredits imports={creditsOf(entry)} />
 {/snippet}
 
 {#snippet empty()}

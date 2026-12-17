@@ -6,7 +6,11 @@ import { reviewTable } from './helpers/review-table';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
 import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
 import { fake } from '../support/fake/playwright';
-import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
+import {
+	ApplyImportCreditsResponse,
+	BulkLandedRow,
+	ImportCreditPreviewDto
+} from '../../src/lib/api/generated/openapi-zod';
 import {
 	exampleCells,
 	sheetHeaders,
@@ -31,6 +35,9 @@ const PERMISSIONS = [
 	'inventory.catalog.read',
 	'inventory.catalog.import',
 	'orders.payments.read',
+	'orders.payments.record',
+	'purchase.payments.read',
+	'purchase.payments.record',
 	'crm.customers.import',
 	'orders.customers.import'
 ];
@@ -98,10 +105,28 @@ const bulkCalls = async (path: string) =>
 		.filter((c) => c.method === 'POST' && c.path === path)
 		.map((c) => ({ body: JSON.parse(c.body) as Body, commandId: c['x-command-id'] }));
 
-async function openImport(page: Page, path: string, extra: MockFixture[] = []) {
+/** An import with nothing to apply: the credits the result offers are read, and none is proposed. */
+const noCredits = (side: 'orders' | 'purchase'): MockFixture => ({
+	method: 'GET',
+	path: `/api/v1/${side}/imports*`,
+	status: 200,
+	body: fake(ImportCreditPreviewDto, {
+		parties: [],
+		totals: { parties: 0, credits: 0, bills_settled: 0, amount_paise: 0, credit_left_paise: 0 }
+	})
+});
+
+async function openImport(
+	page: Page,
+	path: string,
+	extra: MockFixture[] = [],
+	// a test that names the orders side's credits itself (a wildcard fixture registered first wins)
+	defaults: MockFixture[] = [noCredits('orders'), noCredits('purchase')]
+) {
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMISSIONS });
 	await registerMocks([
 		{ method: 'GET', path: '/api/v1/imports', status: 200, body: { imports: [], has_more: false } },
+		...defaults,
 		...extra
 	]);
 	await page.goto(path);
@@ -609,6 +634,16 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		await page.getByRole('button', { name: 'Approve 2' }).click();
 		await expect(card(page, 'Created')).toHaveText('2');
 
+		// the result asks Go what applying the import's credits would do, once for each side, and offers nothing
+		await expect
+			.poll(
+				async () =>
+					(await listMockCalls()).filter((c) => c.path.endsWith('/credit-application-proposals'))
+						.length
+			)
+			.toBe(2);
+		await expect(page.getByRole('button', { name: /Apply oldest first/ })).toHaveCount(0);
+
 		const [, receivable] = await bulkCalls(RECEIVABLES);
 		const [, payable] = await bulkCalls(PAYABLES);
 		expect(receivable!.body.rows.map((r) => r.source_key)).toEqual(['OB1']);
@@ -616,6 +651,110 @@ test.describe('Workbook kinds: import one kind from a file', () => {
 		// the party kind only chose the route: neither kind's row carries it
 		expect(receivable!.body.rows[0]).not.toHaveProperty('party_kind');
 		expect(payable!.body.rows[0]).not.toHaveProperty('party_kind');
+	});
+
+	test('open bills: the credits of customers are applied oldest first in one confirmed run that follows the next fingerprint', async ({
+		page
+	}) => {
+		const IMPORTS = '/api/v1/orders/imports*';
+		const party = (n: number, name: string) => ({
+			party_id: `00000000-0000-4000-8000-00000000010${n}`,
+			party_name: name,
+			amount_paise: 60_000,
+			credit_left_paise: 0,
+			lines: [
+				fake(ImportCreditPreviewDto.shape.parties.element.shape.lines.element, {
+					source_number: '',
+					target_number: `OB${n}`,
+					target_due_on: '2025-03-01',
+					amount_paise: 60_000
+				})
+			]
+		});
+		await openImport(
+			page,
+			'/payments/import/open-bills',
+			[
+				answer('/api/v1/orders/opening-receivables/bulk', [
+					fake(BulkLandedRow, {
+						index: 0,
+						source_key: 'OB1',
+						state: 'created',
+						missing_fields: [],
+						reasons: [],
+						notes: []
+					})
+				]),
+				{
+					method: 'GET',
+					path: IMPORTS,
+					status: 200,
+					body: fake(ImportCreditPreviewDto, {
+						fingerprint: 'fp-1',
+						totals: {
+							parties: 2,
+							credits: 2,
+							bills_settled: 2,
+							amount_paise: 120_000,
+							credit_left_paise: 5_000
+						},
+						parties: [party(1, 'Sharma Medicals'), party(2, 'Gupta Pharma')]
+					})
+				},
+				// the first confirm answers with one party left; the next, the fallback, finishes (a wildcard registered first answers first)
+				{
+					method: 'POST',
+					path: IMPORTS,
+					times: 1,
+					status: 200,
+					body: fake(ApplyImportCreditsResponse, {
+						applied_parties: 1,
+						applications: 1,
+						amount_paise: 60_000,
+						skipped: [],
+						remaining_parties: 1,
+						next_fingerprint: 'fp-2'
+					})
+				},
+				{
+					method: 'POST',
+					path: IMPORTS,
+					status: 200,
+					body: fake(ApplyImportCreditsResponse, {
+						applied_parties: 1,
+						applications: 1,
+						amount_paise: 60_000,
+						skipped: [],
+						remaining_parties: undefined,
+						next_fingerprint: undefined
+					})
+				}
+			],
+			[noCredits('purchase')]
+		);
+		await toReview(
+			page,
+			csvFile(
+				'open-bills.csv',
+				['Source key', 'Party kind', 'Party key', 'Bill number', 'Bill date', 'Open amount (₹)'],
+				[['OB1', 'Customer', 'C1', 'INV/1', '2025-02-14', '100']]
+			)
+		);
+		await page.getByRole('button', { name: /Approve 1/ }).click();
+		await page.getByRole('button', { name: /Customers: Apply oldest first/ }).click();
+		const sheet = page.getByRole('dialog', { name: 'Apply credits oldest first' });
+		await expect(sheet).toContainText(
+			'₹1,200.00 of credit on 2 bills of 2 customers. ₹50.00 stays on account.'
+		);
+		await expect(sheet).toContainText('Sharma Medicals');
+		await sheet.getByRole('button', { name: 'Apply to 2 customers' }).click();
+		await expect(sheet).toContainText('Applied ₹1,200.00 for 2 customers.');
+		const confirms = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/credit-applications')
+		);
+		expect(confirms.map((c) => JSON.parse(c.body).fingerprint)).toEqual(['fp-1', 'fp-2']);
+		expect(confirms[0]!['x-command-id']).toBeTruthy();
+		expect(confirms[0]!['x-command-id']).not.toBe(confirms[1]!['x-command-id']);
 	});
 
 	test('the customers import needs both customers and accounts: crm alone does not open it', async ({

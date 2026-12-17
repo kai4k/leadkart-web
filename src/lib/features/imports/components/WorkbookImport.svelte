@@ -11,6 +11,8 @@
 	import { workbookImportKind } from '../workbook/kind.ts';
 	import { WORKBOOK_PAGES, appImportPages } from '../workbook/pages.ts';
 	import type { WorkbookSheetKey } from '../workbook/sheets.ts';
+	import { creditImportsOf } from '../workbook/land.ts';
+	import ImportCredits from './ImportCredits.svelte';
 	import ImportWizard from './ImportWizard.svelte';
 
 	let { kind: key }: { kind: WorkbookSheetKey } = $props();
@@ -28,4 +30,15 @@
 	</div>
 {/snippet}
 
-<ImportWizard {kind} back={page.back} actions={pages.length > 1 ? actions : undefined} />
+{#snippet creditLinks({ importId }: { importId: string })}
+	<div class="flex flex-wrap gap-(--space-fit-sm)">
+		<ImportCredits imports={creditImportsOf(key, importId)} />
+	</div>
+{/snippet}
+
+<ImportWizard
+	{kind}
+	back={page.back}
+	actions={pages.length > 1 ? actions : undefined}
+	afterLinks={creditLinks}
+/>

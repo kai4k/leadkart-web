@@ -15,6 +15,7 @@ import type {
 	ApplicationFilter,
 	ApplyCreditBody,
 	CreditApplication,
+	ImportCreditPreview,
 	PartyCredits,
 	RecordReceiptBody
 } from './schemas';
@@ -124,5 +125,45 @@ export const reverseApplicationMutation = (side: CreditSide) =>
 		invalidate: () => CREDIT_SIDES[side].invalidates,
 		invalidateOnError: staleOn409(side),
 		successToast: 'Undone',
+		inlineErrors: true
+	});
+
+/**
+ * What an import's credits would do, read once while it is shown: never from a copy that aged, and read again after
+ * any write of the side (it lives under the side's root).
+ */
+export const importCreditPreviewQuery = (
+	side: CreditSide,
+	getImportId: () => string,
+	enabled: () => boolean = () => true
+) =>
+	createQuery<ImportCreditPreview>(() => {
+		const importId = getImportId();
+		return {
+			queryKey: creditKey(side, 'import-preview', importId),
+			queryFn: ({ signal }: { signal: AbortSignal }) =>
+				api.previewImportCredits(side, importId, signal),
+			enabled: Boolean(importId) && enabled(),
+			staleTime: Infinity,
+			gcTime: 0,
+			refetchOnWindowFocus: false,
+			refetchOnReconnect: false,
+			// an import with nothing to apply is an answer; one the company has no opening of is not worth asking again
+			retry: false
+		};
+	});
+
+/** One confirm of an import's credits and the id of its submit. */
+export interface ImportCreditsSubmit {
+	importId: string;
+	fingerprint: string;
+	commandId: string;
+}
+
+export const applyImportCreditsMutation = (side: CreditSide) =>
+	createResourceMutation({
+		fn: ({ importId, fingerprint, commandId }: ImportCreditsSubmit) =>
+			api.applyImportCredits(side, importId, fingerprint, commandId),
+		invalidate: () => CREDIT_SIDES[side].invalidates,
 		inlineErrors: true
 	});
