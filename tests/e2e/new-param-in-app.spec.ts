@@ -98,3 +98,56 @@ test.describe('?new=1 inside the app it opens', () => {
 		});
 	}
 });
+
+test.describe("?new=1 on the create's own page is shallow", () => {
+	test.use({ allowUnregistered: true });
+
+	test('Leads: n adds no history entry and reads no first screen again', async ({ page }) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['crm.leads.read', 'crm.leads.manage']
+		});
+		// the page before the one under test: Back once, after the sheet closes, must land here
+		await page.goto('/home');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page.goto('/leads/all');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		const sheet = page.getByRole('dialog', { name: 'Add lead' });
+		const entries = await page.evaluate(() => history.length);
+
+		const listReads: string[] = [];
+		page.on('request', (r) => {
+			if (new URL(r.url()).pathname === '/api/v1/leads') listReads.push(r.url());
+		});
+		await page.locator('body').click({ position: { x: 1, y: 1 } });
+		await page.keyboard.press('n');
+		await expect(sheet).toBeVisible();
+		await expect(page).not.toHaveURL(/new=1/);
+		expect(await page.evaluate(() => history.length)).toBe(entries);
+		expect(listReads).toEqual([]);
+
+		await closeSheet(page, 'Add lead');
+		await page.goBack();
+		await expect(page).toHaveURL(/\/home$/);
+	});
+
+	test('a link with ?new=1 opens the create once; a reload does not reopen it', async ({
+		page
+	}) => {
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['crm.leads.read', 'crm.leads.manage']
+		});
+		await page.goto('/leads/all?new=1');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		const sheet = page.getByRole('dialog', { name: 'Add lead' });
+		await expect(sheet).toBeVisible();
+		await expect(page).not.toHaveURL(/new=1/);
+		await closeSheet(page, 'Add lead');
+		await page.reload();
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(sheet).toBeHidden();
+	});
+});

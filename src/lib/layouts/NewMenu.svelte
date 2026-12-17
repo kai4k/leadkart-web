@@ -11,6 +11,7 @@
 	import { AppPebble, Dropdown } from '#lib/components/ui/index.ts';
 	import { APPS, type AppKey } from '#lib/config/nav.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { openCreate } from '#lib/hooks/use-new-param.svelte.ts';
 	import { getShellContext } from './shell-context.svelte.ts';
 
 	let {
@@ -29,6 +30,15 @@
 			return own.length > 0 ? [{ app: a.key, label: a.label, creates: own }] : [];
 		})
 	);
+	// a plain click on the entry for the page the person is on is handled in place (no navigation); a modified click
+	// (new tab) and a click from another page are the link's own
+	function onEntry(e: MouseEvent, menu: unknown, href: string) {
+		(menu as ((e: MouseEvent) => void) | undefined)?.(e);
+		if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey)
+			return;
+		e.preventDefault();
+		openCreate(href);
+	}
 	const variant = $derived(shell.hasPrimaryAction ? 'tonal' : 'primary');
 </script>
 
@@ -67,7 +77,7 @@
 						<Dropdown.Item>
 							{#snippet child({ props })}
 								<!-- eslint-disable-next-line svelte/no-navigation-without-resolve -- the catalogue's own resolved href -->
-								<a {...props} href={c.href}>
+								<a {...props} href={c.href} onclick={(e) => onEntry(e, props.onclick, c.href)}>
 									<AppPebble app={c.app} icon={APP_ICONS[c.app]} size="xs" />
 									{c.label}
 								</a>

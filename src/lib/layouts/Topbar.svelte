@@ -27,9 +27,8 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { session } from '#lib/features/auth/index.ts';
 	import { inOverlay, isPlainShortcut, singleKeysOn } from '#lib/utils/typing-target.ts';
-	import { goto } from '$app/navigation';
+	import { openCreate } from '#lib/hooks/use-new-param.svelte.ts';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
-	import type { ResolvedPathname } from '$app/types';
 
 	const shell = getShellContext();
 
@@ -51,8 +50,8 @@
 			const entry = creates.find((c) => c.app === app?.key);
 			if (!entry) return;
 			e.preventDefault();
-			// not-a-guard: the entry is one visibleCreates offered this viewer
-			void goto(entry.href as ResolvedPathname);
+			// the entry is one visibleCreates offered this viewer
+			openCreate(entry.href);
 			return;
 		}
 		if ((e.metaKey || e.ctrlKey) && e.key === 'k') {

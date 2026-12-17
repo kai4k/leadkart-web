@@ -88,7 +88,7 @@ export { useLeaveGuard, releaseLeaveGuards } from './use-leave-guard.svelte';
 export { createListSearch, type ListSearch } from './use-list-search.svelte';
 
 export { createListState, type ListState } from './use-list-state.svelte';
-export { createNewParam } from './use-new-param.svelte';
+export { createNewParam, openCreate } from './use-new-param.svelte';
 
 export {
 	createPageFilters,
