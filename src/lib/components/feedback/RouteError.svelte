@@ -21,6 +21,7 @@
 	 */
 	import { _ } from 'svelte-i18n';
 	import { Alert, BrandMark, Button, Card } from '#lib/components/ui/index.ts';
+	import ContactSupportLink from './ContactSupportLink.svelte';
 
 	type Props = {
 		status: number;
@@ -76,6 +77,8 @@
 				<code class="text-foreground font-mono select-all">{reference}</code>
 			</p>
 		{/if}
+		<!-- the way to support, the reference in its first message (nothing when no channel is configured) -->
+		<p class="text-meta empty:hidden"><ContactSupportLink reference={error?.reference} /></p>
 		<div class="flex flex-wrap items-center gap-3">
 			<Button href={homeHref}>{homeLabel}</Button>
 			{#if signInHref}

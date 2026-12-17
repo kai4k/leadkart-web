@@ -34,10 +34,20 @@ import {
 	WEB_RELEASE
 } from '$app/env/private';
 
-import { PUBLIC_SITE_URL } from '$app/env/public';
+import {
+	PUBLIC_SITE_URL,
+	PUBLIC_SUPPORT_HOURS,
+	PUBLIC_SUPPORT_PHONE,
+	PUBLIC_SUPPORT_WHATSAPP
+} from '$app/env/public';
 import { building, dev } from '$app/env';
 import { z } from 'zod';
 import { isPublicOrigin } from '#lib/config/public-origin.ts';
+import {
+	checkedSupportHours,
+	checkedSupportPhone,
+	checkedSupportWhatsapp
+} from '#lib/config/support-rules.ts';
 import { LARGEST_BODY_LIMIT } from './body-limits.ts';
 import {
 	BFF_MAX_UPSTREAM_HOPS,
@@ -61,6 +71,22 @@ function isLocalOrigin(origin: string | undefined): boolean {
 
 /** Empty env values (`KEY=` in a copied .env file) mean "unset". */
 const emptyToUndefined = (v: unknown) => (v === '' ? undefined : v);
+
+/** A support setting (#lib/config/support-rules.ts, the rule src/env.ts applies too): set, it must follow its rule. */
+const supportSetting = (check: (input: string) => string) =>
+	z.preprocess(
+		emptyToUndefined,
+		z
+			.string()
+			.superRefine((v, ctx) => {
+				try {
+					check(v);
+				} catch (err) {
+					ctx.addIssue({ code: 'custom', message: (err as Error).message });
+				}
+			})
+			.optional()
+	);
 
 /** BODY_SIZE_LIMIT in bytes, read as adapter-node reads it (a number with an optional K, M or G; NaN when not one). */
 function bodyBytes(value: string): number {
@@ -180,7 +206,15 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 			 * adapter-node's: the header the client address comes from behind the edge. Set means the BFF sits behind the
 			 * edge, so the edge's `x-request-id` is trusted as the correlation id (correlation.ts).
 			 */
-			ADDRESS_HEADER: z.preprocess(emptyToUndefined, z.string().optional())
+			ADDRESS_HEADER: z.preprocess(emptyToUndefined, z.string().optional()),
+
+			/**
+			 * The support channel (#lib/config/support.ts reads it in the browser): WhatsApp digits, a phone line and the
+			 * hours. Required in production (superRefine); unset elsewhere hides the entry.
+			 */
+			PUBLIC_SUPPORT_WHATSAPP: supportSetting(checkedSupportWhatsapp),
+			PUBLIC_SUPPORT_PHONE: supportSetting(checkedSupportPhone),
+			PUBLIC_SUPPORT_HOURS: supportSetting(checkedSupportHours)
 		})
 		.superRefine((v, ctx) => {
 			if (!v.SCOPE_COOKIE_SECRET && !allowDevSecret) {
@@ -228,6 +262,19 @@ export function createConfigSchema({ allowDevSecret }: { allowDevSecret: boolean
 					path: ['BODY_SIZE_LIMIT'],
 					message: `BODY_SIZE_LIMIT is required in production: at least ${LARGEST_BODY_LIMIT / (1024 * 1024)}M (e.g. BODY_SIZE_LIMIT=${LARGEST_BODY_LIMIT / (1024 * 1024)}M); adapter-node's 512K default refuses an upload and a bulk import chunk`
 				});
+			}
+			for (const key of [
+				'PUBLIC_SUPPORT_WHATSAPP',
+				'PUBLIC_SUPPORT_PHONE',
+				'PUBLIC_SUPPORT_HOURS'
+			] as const) {
+				if (!v[key]) {
+					ctx.addIssue({
+						code: 'custom',
+						path: [key],
+						message: `${key} is required in production: the support channel every refusal and error page offers (README, Deployment)`
+					});
+				}
 			}
 			if (!v.PUBLIC_SITE_URL) {
 				ctx.addIssue({
@@ -304,7 +351,10 @@ function load(): Config {
 		HOST_HEADER,
 		UPSTREAM_TIMEOUT_MS,
 		WEB_RELEASE,
-		ADDRESS_HEADER
+		ADDRESS_HEADER,
+		PUBLIC_SUPPORT_WHATSAPP,
+		PUBLIC_SUPPORT_PHONE,
+		PUBLIC_SUPPORT_HOURS
 	});
 
 	if (!parsed.success) {

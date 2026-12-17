@@ -1,5 +1,10 @@
 import { defineEnvVars } from '@sveltejs/kit/env';
 import { checkedPublicOrigin } from '#lib/config/public-origin.ts';
+import {
+	checkedSupportHours,
+	checkedSupportPhone,
+	checkedSupportWhatsapp
+} from '#lib/config/support-rules.ts';
 
 /**
  * Server env contract. Values pass through untouched (`undefined` when
@@ -28,5 +33,9 @@ export const variables = defineEnvVars({
 	// is made safe: exactly an origin passes (#lib/config/public-origin.ts), unset or empty gives '' (the URLs degrade to
 	// root-relative), and anything else THROWS, so the server refuses to start in every environment. Production also
 	// requires a value, and https (src/lib/server/config.ts).
-	PUBLIC_SITE_URL: { public: true, schema: (input) => checkedPublicOrigin(input) }
+	PUBLIC_SITE_URL: { public: true, schema: (input) => checkedPublicOrigin(input) },
+	// the support channel (#lib/config/support.ts): unset or empty is '' (hidden outside production)
+	PUBLIC_SUPPORT_WHATSAPP: { public: true, schema: (input) => checkedSupportWhatsapp(input) },
+	PUBLIC_SUPPORT_PHONE: { public: true, schema: (input) => checkedSupportPhone(input) },
+	PUBLIC_SUPPORT_HOURS: { public: true, schema: (input) => checkedSupportHours(input) }
 });

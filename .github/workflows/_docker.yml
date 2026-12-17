@@ -67,6 +67,9 @@ jobs:
             -e SCOPE_COOKIE_SECRET="${secret}" \
             -e BODY_SIZE_LIMIT=24M \
             -e WEB_RELEASE=ci-${{ github.sha }} \
+            -e PUBLIC_SUPPORT_WHATSAPP=919876543210 \
+            -e PUBLIC_SUPPORT_PHONE=+919876543210 \
+            -e 'PUBLIC_SUPPORT_HOURS=Mon to Sat, 10 am to 7 pm IST' \
             "$IMAGE"
 
       - name: GET /healthz answers 200

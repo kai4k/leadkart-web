@@ -1,5 +1,13 @@
 import { resolve } from '$app/paths';
-import { ArrowLeftRight, LogOut, Palette, User, type LucideIcon } from '#lib/icons/index.ts';
+import {
+	ArrowLeftRight,
+	LifeBuoy,
+	LogOut,
+	Palette,
+	User,
+	type LucideIcon
+} from '#lib/icons/index.ts';
+import { supportChannel } from '#lib/config/support.ts';
 import type { Capabilities } from '#lib/features/auth/index.ts';
 import type { ShellContext } from './shell-context.svelte.ts';
 import { signOut } from './sign-out.ts';
@@ -50,6 +58,14 @@ export const ACCOUNT_ENTRIES: readonly AccountEntry[] = [
 		icon: Palette,
 		labelKey: 'shell.userMenu.lookAndFeel',
 		run: (shell, returnTo) => shell.setLookAndFeelOpen(true, returnTo)
+	},
+	{
+		key: 'contactSupport',
+		icon: LifeBuoy,
+		labelKey: 'support.contact',
+		run: (shell, returnTo) => shell.setSupportOpen(true, returnTo),
+		// no channel outside production: hidden rather than a placeholder number
+		visible: () => supportChannel() !== null
 	},
 	{
 		key: 'signOut',

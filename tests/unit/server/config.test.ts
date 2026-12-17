@@ -5,8 +5,18 @@ import { configSchema, createConfigSchema } from '#lib/server/config.ts';
 const base = { GO_API_URL: 'http://localhost:8080', BODY_SIZE_LIMIT: '24M' };
 // NODE_ENV=test is refused without a localhost ORIGIN.
 const local = { ORIGIN: 'http://localhost:4173' };
-// every deployment names its release (required in production)
-const withSecret = { ...base, SCOPE_COOKIE_SECRET: 'x'.repeat(32), WEB_RELEASE: '1.4.0' };
+// every deployment names its release and its support channel (both required in production)
+const support = {
+	PUBLIC_SUPPORT_WHATSAPP: '919876543210',
+	PUBLIC_SUPPORT_PHONE: '+919876543210',
+	PUBLIC_SUPPORT_HOURS: 'Mon to Sat, 10 am to 7 pm IST'
+};
+const withSecret = {
+	...base,
+	SCOPE_COOKIE_SECRET: 'x'.repeat(32),
+	WEB_RELEASE: '1.4.0',
+	...support
+};
 // Production also needs a way to know its public origin.
 const prodOrigin = {
 	ORIGIN: 'https://app.example.com',
@@ -366,5 +376,30 @@ describe('ADDRESS_HEADER (read by adapter-node; the BFF trusts the edge only whe
 			ADDRESS_HEADER: ''
 		});
 		expect(empty.success && empty.data.ADDRESS_HEADER).toBeUndefined();
+	});
+});
+
+describe('configSchema: the support channel (PUBLIC_SUPPORT_*)', () => {
+	const prod = { ...withSecret, ...prodOrigin, NODE_ENV: 'production' };
+
+	it('config: production requires PUBLIC_SUPPORT_*', () => {
+		expect(configSchema.safeParse(prod).success).toBe(true);
+		for (const key of Object.keys(support)) {
+			const out = configSchema.safeParse({ ...prod, [key]: '' });
+			expect(out.success, key).toBe(false);
+			expect(issuesOf(out).join('\n')).toContain(`${key} is required in production`);
+		}
+	});
+
+	it('outside production the channel may be unset (the entry is hidden)', () => {
+		const dev = { ...withSecret, NODE_ENV: 'development' };
+		expect(
+			configSchema.safeParse({
+				...dev,
+				PUBLIC_SUPPORT_WHATSAPP: '',
+				PUBLIC_SUPPORT_PHONE: '',
+				PUBLIC_SUPPORT_HOURS: ''
+			}).success
+		).toBe(true);
 	});
 });

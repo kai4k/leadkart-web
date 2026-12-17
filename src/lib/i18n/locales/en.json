@@ -44,15 +44,15 @@
 			"back": "Back to sign in",
 			"account": {
 				"title": "Your account is suspended",
-				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. Contact LeadKart support to have it turned back on (your company's admin can ask on your behalf)."
+				"body": "Your LeadKart sign-in has been paused by LeadKart. Nothing has been deleted. LeadKart support can turn it back on (your company's admin can ask on your behalf)."
 			},
 			"company": {
 				"title": "Your company is suspended",
-				"body": "Nobody at this company can sign in for now. Nothing has been deleted. The owner can restore access by contacting LeadKart."
+				"body": "Nobody at this company can sign in for now. Nothing has been deleted. The owner can ask LeadKart support to restore access."
 			},
 			"inactive": {
 				"title": "Your company is not active",
-				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Ask your administrator or contact LeadKart."
+				"body": "Nobody at this company can sign in yet. Nothing has been deleted. Your administrator or LeadKart support can help."
 			}
 		},
 		"errors": {
@@ -1634,5 +1634,14 @@
 			"terms": "Terms of service",
 			"grievance": "Grievance officer"
 		}
+	},
+	"support": {
+		"contact": "Contact support",
+		"title": "Contact support",
+		"description": "Write to LeadKart support on WhatsApp, or call.",
+		"whatsapp": "Chat on WhatsApp",
+		"call": "Call {phone}",
+		"hours": "Open {hours}.",
+		"reference": "Your reference {reference} is in the first message."
 	}
 }

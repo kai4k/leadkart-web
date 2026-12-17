@@ -80,6 +80,21 @@
 		onOpenChange: (open: boolean) => void;
 		returnFocusTo: HTMLElement | null;
 	}> | null>(null);
+	// The support sheet, the same way: from Contact support in the user menu and the More sheet.
+	let SupportCmp = $state<Component<{
+		open: boolean;
+		onOpenChange: (open: boolean) => void;
+		returnFocusTo: HTMLElement | null;
+	}> | null>(null);
+	$effect(() => {
+		if (!shellContext.supportOpen || SupportCmp) return;
+		void import('#lib/components/feedback/SupportSheet.svelte').then(
+			(mod) => {
+				SupportCmp = mod.default as unknown as typeof SupportCmp;
+			},
+			() => shellContext.setSupportOpen(false)
+		);
+	});
 	$effect(() => {
 		if (!shellContext.lookAndFeelOpen || LookCmp) return;
 		void import('./LookAndFeel.svelte').then((mod) => {
@@ -131,5 +146,12 @@
 		open={shellContext.lookAndFeelOpen}
 		onOpenChange={(o) => shellContext.setLookAndFeelOpen(o)}
 		returnFocusTo={shellContext.lookAndFeelReturn}
+	/>
+{/if}
+{#if SupportCmp}
+	<SupportCmp
+		open={shellContext.supportOpen}
+		onOpenChange={(o) => shellContext.setSupportOpen(o)}
+		returnFocusTo={shellContext.supportReturn}
 	/>
 {/if}
