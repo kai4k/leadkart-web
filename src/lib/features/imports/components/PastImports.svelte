@@ -45,7 +45,7 @@
 		return side && entry.status === 'done' ? [{ side, importId: entry.id }] : [];
 	};
 
-	const columns: DataTableColumn<ImportLogEntry>[] = [
+	const columns: DataTableColumn<ImportLogEntry>[] = $derived([
 		{ id: 'when', header: 'When', accessor: (e) => view(e).when, cell: whenCell, primary: true },
 		{ id: 'file', header: 'File', accessor: (e) => view(e).file, class: 'max-w-xs truncate' },
 		{ id: 'by', header: 'By', accessor: (e) => view(e).by, hideBelow: 'md' },
@@ -60,7 +60,7 @@
 		...(SIDE_OF[kind]
 			? [{ id: 'credits', header: 'Credits', accessor: () => '', cell: creditsCell }]
 			: [])
-	];
+	]);
 </script>
 
 {#snippet whenCell(entry: ImportLogEntry)}

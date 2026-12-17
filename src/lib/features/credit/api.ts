@@ -29,7 +29,11 @@ import {
 	type CreatedNumber,
 	type CreditApplication,
 	type PartyCredits,
-	type RecordReceiptBody
+	type RecordReceiptBody,
+	type RefundAdvanceBody,
+	type RefundOrderBody,
+	orderRefundSchema,
+	receiptSchema
 } from './schemas';
 import { CREDIT_SIDES, type CreditSide } from './sides';
 import type { OpenBill } from '#lib/utils/settle.ts';
@@ -200,5 +204,37 @@ export const applyImportCredits = (
 		`${CREDIT_SIDES[side].base}/imports/${seg(importId)}/credit-applications`,
 		{ fingerprint },
 		applyImportCreditsSchema,
+		{ headers: commandHeader(commandId) }
+	);
+
+/**
+ * Money on a receipt's account paid back (`orders.payments.record`): 201 `{ id, number }` (RFD-0001). A refund is never
+ * edited, a wrong one is undone (`undoRefund`). `commandId` makes a resend of the same submit pay it back once.
+ */
+export const refundAdvance = (
+	receiptId: string,
+	req: RefundAdvanceBody,
+	commandId: string
+): Promise<CreatedNumber> =>
+	api.postJson(`/v1/orders/receipts/${seg(receiptId)}/refunds`, req, createdNumberSchema, {
+		headers: commandHeader(commandId)
+	});
+
+/** An order's money paid back (kind refund): 201 the payment, or 204 for a caller who may not read it. */
+export const refundOrder = (
+	orderId: string,
+	req: RefundOrderBody,
+	commandId: string
+): Promise<{ payment_id: string } | null> =>
+	api.postResource(`/v1/orders/orders/${seg(orderId)}/payments`, req, orderRefundSchema, {
+		headers: commandHeader(commandId)
+	});
+
+/** Undo an advance refund by a reversing row (the reason is audited): the refund's receipt, or 204. */
+export const undoRefund = (refundId: string, reason: string, commandId: string) =>
+	api.postResource(
+		`/v1/orders/advance-refunds/${seg(refundId)}/reversals`,
+		{ reason },
+		receiptSchema,
 		{ headers: commandHeader(commandId) }
 	);

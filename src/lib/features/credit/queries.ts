@@ -17,7 +17,9 @@ import type {
 	CreditApplication,
 	ImportCreditPreview,
 	PartyCredits,
-	RecordReceiptBody
+	RecordReceiptBody,
+	RefundAdvanceBody,
+	RefundOrderBody
 } from './schemas';
 import { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
 
@@ -165,5 +167,53 @@ export const applyImportCreditsMutation = (side: CreditSide) =>
 		fn: ({ importId, fingerprint, commandId }: ImportCreditsSubmit) =>
 			api.applyImportCredits(side, importId, fingerprint, commandId),
 		invalidate: () => CREDIT_SIDES[side].invalidates,
+		inlineErrors: true
+	});
+
+/** What a refund of either kind is sent with, and the id of its submit. */
+export interface RefundSubmit<B> {
+	req: B;
+	commandId: string;
+}
+
+/** A refund changes the order's money, the customer's account and what Payments owes. */
+const refundInvalidates = () => [queryRoots.orders, queryRoots.payments, queryRoots.home];
+/** Go refused it as the money moved (paid back or applied meanwhile): the screen reads the money again. */
+const movedOn409 = (_v: unknown, error: Error) =>
+	error instanceof ConflictError ? refundInvalidates() : [];
+
+export const refundAdvanceMutation = (receiptId: () => string) =>
+	createResourceMutation({
+		fn: ({ req, commandId }: RefundSubmit<RefundAdvanceBody>) =>
+			api.refundAdvance(receiptId(), req, commandId),
+		invalidate: refundInvalidates,
+		invalidateOnError: movedOn409,
+		successToast: (_v, made) => `Refund ${made.number} recorded`,
+		inlineErrors: true
+	});
+
+export const refundOrderMutation = (orderId: () => string) =>
+	createResourceMutation({
+		fn: ({ req, commandId }: RefundSubmit<RefundOrderBody>) =>
+			api.refundOrder(orderId(), req, commandId),
+		invalidate: refundInvalidates,
+		invalidateOnError: movedOn409,
+		successToast: 'Refund recorded',
+		inlineErrors: true
+	});
+
+/** A refund to undo and why (audited). */
+export interface UndoRefundSubmit {
+	id: string;
+	reason: string;
+	commandId: string;
+}
+
+export const undoRefundMutation = () =>
+	createResourceMutation({
+		fn: ({ id, reason, commandId }: UndoRefundSubmit) => api.undoRefund(id, reason, commandId),
+		invalidate: refundInvalidates,
+		invalidateOnError: movedOn409,
+		successToast: 'Refund undone',
 		inlineErrors: true
 	});

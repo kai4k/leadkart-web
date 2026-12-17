@@ -22,11 +22,13 @@ const MONEY_WRITES = new Set([
 	'v1/purchase/credit-applications'
 ]);
 
-/** The money writes whose path holds one id (an import's confirm, a receipt's refund): the shape, whole, and the id a UUID. */
+/** The money writes whose path holds one id (an import's confirm, a receipt's refund, an order's refund, a refund's undo): the shape, whole, and the id a UUID. */
 const MONEY_WRITE_SHAPES = [
 	/^v1\/orders\/imports\/([^/]+)\/credit-applications$/,
 	/^v1\/purchase\/imports\/([^/]+)\/credit-applications$/,
-	/^v1\/orders\/receipts\/([^/]+)\/refunds$/
+	/^v1\/orders\/receipts\/([^/]+)\/refunds$/,
+	/^v1\/orders\/orders\/([^/]+)\/payments$/,
+	/^v1\/orders\/advance-refunds\/([^/]+)\/reversals$/
 ];
 const isMoneyWriteShape = (path: string): boolean =>
 	MONEY_WRITE_SHAPES.some((shape) => {

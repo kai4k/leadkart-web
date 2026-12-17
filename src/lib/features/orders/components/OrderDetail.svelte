@@ -12,7 +12,7 @@
 	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
+	import { loadRecordReceiptSheet, loadRecordRefundSheet } from '#lib/features/credit/index.ts';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import {
@@ -107,6 +107,10 @@
 	// What is due is Go's receivable once invoiced (APR-I9); unknown to this caller, the screen says nothing and
 	// pre-fills nothing.
 	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
+	// an invoice that holds more than it bills: what can be paid back to the customer (Go's figure, never re-computed)
+	const overpaid = $derived(
+		invoiced ? Math.max(0, -(detail.data?.receivable?.outstanding_paise ?? 0)) : 0
+	);
 	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	const confirm = confirmOrderMutation();
@@ -114,7 +118,7 @@
 	const makeInvoice = generateInvoiceMutation();
 	const cancel = cancelOrderMutation();
 
-	let dialog = $state<'token' | 'balance' | 'pack' | 'credit' | 'cancel' | null>(null);
+	let dialog = $state<'token' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | null>(null);
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
 	};
@@ -313,6 +317,11 @@
 									: ` · Due ${formatMoney(due)}${chargesNote(order.receivable)}`}
 							</span>
 						{/if}
+						{#if canRecord && overpaid > 0}
+							<Button size="sm" variant="secondary" onclick={() => (dialog = 'refund')}>
+								Refund
+							</Button>
+						{/if}
 						{#if canRecord && more.balance && order.invoice_id && due !== undefined && due > 0}
 							<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
 								<Icon icon={Plus} size="xs" /> Record receipt
@@ -444,6 +453,18 @@
 								orderId: order.id
 							}
 						})
+			}}
+		/>
+		<LazyComponent
+			load={loadRecordRefundSheet}
+			when={dialog === 'refund'}
+			onerror={() => (dialog = null)}
+			props={{
+				open: dialog === 'refund',
+				onOpenChange: close,
+				from: { kind: 'order' as const, id: order.id },
+				customerName: order.customer_name,
+				maxPaise: overpaid
 			}}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />

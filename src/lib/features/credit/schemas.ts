@@ -8,10 +8,15 @@ import {
 	ApplyImportCreditsResponse as OrdersApplyImportCreditsResponse,
 	CreatedNumberResponse,
 	ImportCreditPreviewDto as OrdersImportCreditPreviewDto,
+	type AdvanceRefundDto,
 	type CreditApplicationDto,
+	type RecordPaymentRequest,
 	CustomerCreditsDto,
 	ListCreditApplicationsResponse,
-	RecordReceiptRequest
+	RecordReceiptRequest,
+	RefundAdvanceRequest,
+	ReceiptDto,
+	RecordPaymentResponse
 } from '#lib/api/generated/contract/orders.ts';
 import {
 	PurchaseCreditApplicationPage,
@@ -24,6 +29,12 @@ import { MAX_APPLICATIONS } from '#lib/utils/settle.ts';
 export type RecordReceiptBody = z.input<typeof RecordReceiptRequest>;
 /** The ways a receipt is received by hand; a cheque is the register's (`cheque_payment_use_register`). */
 export const RECEIPT_METHODS = RecordReceiptRequest.shape.method.options;
+
+/** The receipt a refund's undo answers with (to a reader of payments), as its GET. */
+export const receiptSchema = ReceiptDto;
+
+/** What an order's refund answers with (201). */
+export const orderRefundSchema = RecordPaymentResponse;
 
 /** What a create answers with: the new record's id and its number (`RCT-0001`). */
 export const createdNumberSchema = CreatedNumberResponse;
@@ -120,6 +131,37 @@ export const applyCreditFormSchema = (left: () => number) =>
 					message: 'purchase.errors.tooManyBills'
 				});
 		});
+
+// ── Refunds ──────────────────────────────────────────────────────────
+
+/** `POST /orders/receipts/{id}/refunds`: money on a receipt paid back. */
+export type RefundAdvanceBody = z.input<typeof RefundAdvanceRequest>;
+/** `POST /orders/orders/{id}/payments` with kind refund: an order's money paid back. */
+export type RefundOrderBody = z.input<typeof RecordPaymentRequest>;
+/** How money is paid back (a cheque included). */
+const REFUND_METHODS = RefundAdvanceRequest.shape.method.options;
+
+/** What the refund sheet asks (rupees typed): never more than `max` (read when checked), never nothing. */
+export const refundFormSchema = (max: () => number) =>
+	z
+		.object({
+			amount_rupees: z.number().positive('form.required').max(100_000_000),
+			method: z.enum(REFUND_METHODS),
+			reference: z.string().trim().max(100),
+			refunded_on: z.string().min(1, 'form.required'),
+			notes: z.string().max(2000)
+		})
+		.superRefine((v, ctx) => {
+			if (rupeesToPaise(v.amount_rupees) > max())
+				ctx.addIssue({
+					code: 'custom',
+					path: ['amount_rupees'],
+					message: 'refund.errors.beyondCredit'
+				});
+		});
+
+/** One advance refund of a receipt, or the reversal that undid one (`reverses_id`). */
+export type AdvanceRefund = z.output<typeof AdvanceRefundDto>;
 
 // ── Recording a receipt ──────────────────────────────────────────────
 

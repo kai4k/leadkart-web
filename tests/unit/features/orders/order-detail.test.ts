@@ -202,6 +202,25 @@ describe('what is due (APR-I9: Go is the source of truth)', () => {
 		);
 	});
 
+	const refundButton = () =>
+		[...target.querySelectorAll('button')].find((b) => /^\s*Refund\s*$/.test(b.textContent ?? ''));
+
+	it('Refund is offered for an invoice that holds more than it bills', () => {
+		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
+		q.order = ready({
+			...order('delivered'),
+			receivable: { ...receivable, outstanding_paise: -25_000 }
+		});
+		render();
+		expect(refundButton()).toBeDefined();
+	});
+
+	it('Refund is not offered while something is owed', () => {
+		q.order = ready({ ...order('delivered'), receivable });
+		render();
+		expect(refundButton()).toBeUndefined();
+	});
+
 	it('is not said when Go sends no receivable (a caller who cannot read invoices), and Record receipt waits for it', () => {
 		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
 		q.order = ready({ ...order('delivered'), receivable: undefined });

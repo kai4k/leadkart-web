@@ -1167,6 +1167,11 @@
 			"beyondCredit": "More is put against the bills than the credit left."
 		}
 	},
+	"refund": {
+		"errors": {
+			"beyondCredit": "That is more than can be paid back."
+		}
+	},
 	"statCard": {
 		"noData": "No data yet",
 		"up": "Up",

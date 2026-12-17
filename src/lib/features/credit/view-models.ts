@@ -3,7 +3,7 @@
  * rows in Go's log; a person reads one line, the application, struck through once it is undone.
  */
 import { attributedTo } from '#lib/utils/attribution.ts';
-import type { ApplicationFilter, CreditApplication } from './schemas';
+import type { AdvanceRefund, ApplicationFilter, CreditApplication } from './schemas';
 
 /** The documents a credit is set from or against, as people name them. */
 const KIND_LABEL: Readonly<Record<string, string>> = {
@@ -103,3 +103,35 @@ export const authorsOf = (items: readonly CreditApplication[]): string[] =>
 	items.flatMap((i) =>
 		!i.created_by_support && i.created_by_membership_id ? [i.created_by_membership_id] : []
 	);
+
+/** One advance refund as a line: struck through once undone (its reversal is no line of its own). */
+export interface RefundRow {
+	id: string;
+	number: string;
+	method: string;
+	reference: string;
+	amountPaise: number;
+	refundedOn: string;
+	undone?: { on: string; reason: string };
+}
+
+/** The refunds of a receipt, oldest first as Go sends them; a reversal is folded into the refund it undoes. */
+export function refundRows(items: readonly AdvanceRefund[]): RefundRow[] {
+	const reversals = new Map(
+		items.flatMap((i) => (i.reverses_id === undefined ? [] : [[i.reverses_id, i] as const]))
+	);
+	return items
+		.filter((i) => i.reverses_id === undefined)
+		.map((i) => {
+			const reversal = reversals.get(i.id);
+			return {
+				id: i.id,
+				number: i.number ?? '',
+				method: i.method,
+				reference: i.reference,
+				amountPaise: i.amount_paise,
+				refundedOn: i.refunded_on,
+				undone: reversal ? { on: reversal.refunded_on, reason: reversal.reason ?? '' } : undefined
+			};
+		});
+}

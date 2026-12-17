@@ -28,6 +28,7 @@ import {
 	OrderReceivableDto,
 	CreatedNumberResponse,
 	type PaymentDto,
+	RecordPaymentResponse,
 	type QuotationDto,
 	QuotationPricingRulesDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
@@ -829,6 +830,33 @@ test.describe('Orders: the money writes', () => {
 		});
 	});
 
+	test('an overpaid invoice is paid back to its order as a refund, in paise, once', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(-25_000) }), {
+			payments: [payment('full', 50_000)]
+		});
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/payments`,
+				status: 201,
+				body: fake(RecordPaymentResponse, { payment_id: U(84) })
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Refund', exact: true }).first().click();
+		await expect(page.getByLabel('Amount')).toHaveValue(/^250/);
+		await expect(page.getByText('At most ₹250.00').first()).toBeVisible();
+		await page.getByRole('dialog').getByRole('button', { name: 'Refund', exact: true }).click();
+		await expect(page.getByText('Refund recorded')).toBeVisible();
+		const calls = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/payments')
+		);
+		expect(calls).toHaveLength(1);
+		expect(JSON.parse(calls[0]!.body)).toMatchObject({ kind: 'refund', amount_paise: 25_000 });
+	});
+
 	test('a receipt on the balance is a success and closes the dialog (RW2-I1)', async ({ page }) => {
 		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(90_000) }), {
 			payments: [payment('full', 50_000)]
@@ -849,6 +877,8 @@ test.describe('Orders: the money writes', () => {
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await page.getByRole('button', { name: 'Record receipt' }).click();
+		// the sheet is a lazy chunk: its own button is the last one only once it has opened
+		await expect(page.getByLabel('Amount')).toBeVisible();
 		await page.getByRole('button', { name: 'Record receipt' }).last().click();
 		await expect(page.getByText('Receipt RCT-0003 recorded')).toBeVisible();
 		await expect(page.getByRole('dialog')).toHaveCount(0);

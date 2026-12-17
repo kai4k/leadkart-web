@@ -326,7 +326,10 @@ export function creditQueriesStub() {
 		applicationsList: () => list('applications')(),
 		applyCreditMutation: () => write('applyCredit')(),
 		reverseApplicationMutation: () => write('reverseApplication')(),
-		recordReceiptMutation: () => write('recordReceipt')()
+		recordReceiptMutation: () => write('recordReceipt')(),
+		refundAdvanceMutation: () => write('refundAdvance')(),
+		refundOrderMutation: () => write('refundOrder')(),
+		undoRefundMutation: () => write('undoRefund')()
 	};
 }
 /** What the members' names read: nobody known. */

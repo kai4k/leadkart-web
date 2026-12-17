@@ -5,6 +5,7 @@
  */
 import type { CreditSide } from './sides';
 import type {
+	AdvanceRefund,
 	ApplicationFilter,
 	CreatedNumber,
 	CreditSource,
@@ -42,6 +43,27 @@ export interface CreditToApplyProps {
 	overdue: boolean;
 	/** the caller may record payments (apply is a write of that permission) */
 	canApply: boolean;
+}
+
+export const loadReceiptRefunds = () => import('./components/ReceiptRefunds.svelte');
+
+/** What `ReceiptRefunds` takes: the refunds a receipt's read carries. */
+export interface ReceiptRefundsProps {
+	refunds: readonly AdvanceRefund[];
+	/** the caller may record payments (an undo is a write of that permission) */
+	canUndo: boolean;
+}
+
+export const loadRecordRefundSheet = () => import('./components/RecordRefundSheet.svelte');
+
+/** What `RecordRefundSheet` takes: money paid back from a receipt's account or from an overpaid invoice's order. */
+export interface RecordRefundSheetProps {
+	open: boolean;
+	onOpenChange: (open: boolean) => void;
+	from: { kind: 'receipt' | 'order'; id: string };
+	customerName: string;
+	/** the most that can be paid back: the amount starts here */
+	maxPaise: number;
 }
 
 export const loadRecordReceiptSheet = () => import('./components/RecordReceiptSheet.svelte');

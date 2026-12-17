@@ -41,12 +41,15 @@
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
 	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
-	import { useQueryClient } from '@tanstack/svelte-query';
+	import { setQueryClientContext } from '@tanstack/svelte-query';
+	import { renderQueryClient } from '#lib/api/query-client.ts';
 	import {
 		ApplicationRows,
 		ApplyCreditSheet,
 		CreditToApply,
-		RecordReceiptSheet
+		ReceiptRefunds,
+		RecordReceiptSheet,
+		RecordRefundSheet
 	} from '#lib/features/credit/app.ts';
 	import { creditKey } from '#lib/features/credit/index.ts';
 	import type { ApplicationRow } from '#lib/features/credit/view-models.ts';
@@ -296,8 +299,39 @@
 	let handoverOpen = $state(false);
 	let applyOpen = $state(false);
 	let receiptOpen = $state(false);
-	// the tray reads a party's credits: the catalogue seeds the answer its query would get
-	useQueryClient().setQueryData(creditKey('supplier', 'credits', 'sample-supplier'), {
+	let refundOpen = $state(false);
+	const refundsOfReceipt = [
+		{
+			id: 'rf-1',
+			number: 'RFD-0001',
+			amount_paise: 150_000,
+			method: 'neft' as const,
+			reference: 'UTR 4471',
+			refunded_on: '2026-12-10',
+			reversed_by_id: 'rf-2'
+		},
+		{
+			id: 'rf-2',
+			amount_paise: 150_000,
+			method: 'neft' as const,
+			reference: 'UTR 4471',
+			refunded_on: '2026-12-11',
+			reverses_id: 'rf-1',
+			reason: 'Paid to the wrong account'
+		},
+		{
+			id: 'rf-3',
+			number: 'RFD-0002',
+			amount_paise: 50_000,
+			method: 'upi' as const,
+			reference: '',
+			refunded_on: '2026-12-12'
+		}
+	];
+	// the credit pieces read and write through a client: the catalogue has its own, seeded with the answer a query would get
+	const catalogueClient = renderQueryClient();
+	setQueryClientContext(catalogueClient);
+	catalogueClient.setQueryData(creditKey('supplier', 'credits', 'sample-supplier'), {
 		credit_to_apply_paise: 8_000_000,
 		credits: [
 			{
@@ -1013,6 +1047,27 @@
 		onOpenChange={(o) => (receiptOpen = o)}
 		customer={{ lead_id: 'cust-1', name: 'Sharma Medicals' }}
 	/>
+
+	{@render row(
+		'RecordRefundSheet',
+		"Money paid back to a customer: what is on a receipt's account, or what an overpaid invoice holds (sent to its order). The amount starts at the most that can be paid back; Go refuses the rest on the amount, the day or in the banner."
+	)}
+	<Button variant="secondary" onclick={() => (refundOpen = true)}>Open the sheet</Button>
+	<RecordRefundSheet
+		bind:open={refundOpen}
+		onOpenChange={(o) => (refundOpen = o)}
+		from={{ kind: 'receipt', id: 'rcpt-1' }}
+		customerName="Sharma Medicals"
+		maxPaise={250_000}
+	/>
+
+	{@render row(
+		'ReceiptRefunds',
+		'The money paid back from a receipt: number, day, method and amount; an undone refund is struck through with its day and reason; a live one offers Undo to whoever may record payments.'
+	)}
+	<div class="max-w-xl">
+		<ReceiptRefunds refunds={refundsOfReceipt} canUndo />
+	</div>
 
 	{@render row(
 		'ApplicationRows',
