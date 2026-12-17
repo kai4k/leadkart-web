@@ -49,6 +49,7 @@ vi.mock('#lib/features/leads/queries.ts', () => ({
 	})
 }));
 vi.mock('#lib/features/users/index.ts', () => ({
+	nameMemberFilters: () => {},
 	memberNamesQuery: () => ({ data: new Map() }),
 	attributionName: (_m: Map<string, unknown>, id: string) => id,
 	createMemberPicker: () => ({
@@ -74,6 +75,9 @@ vi.mock('$app/state', async () => {
 });
 
 import LeadsApp from '#lib/features/leads/components/LeadsApp.svelte';
+import { LEAD_LIST_KEY, LEAD_PAGE_FILTERS } from '#lib/features/leads/filter-fields.ts';
+import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
+import { createPageFilters } from '#lib/hooks/use-page-filters.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 
 let target: HTMLElement;
@@ -91,7 +95,14 @@ afterEach(() => {
 });
 
 function render(view: string) {
-	component = mount(LeadsApp, { target, props: { view: view as never } });
+	component = mount(LeadsApp, {
+		target,
+		props: {
+			view: view as never,
+			pageFilters: createPageFilters(LEAD_PAGE_FILTERS, LEAD_LIST_KEY),
+			memberField: MemberFieldStub
+		}
+	});
 	flushSync();
 }
 function openFilters() {

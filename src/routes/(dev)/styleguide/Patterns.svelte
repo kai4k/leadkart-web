@@ -29,7 +29,8 @@
 	import ActiveListSection from '#lib/components/data/ActiveListSection.svelte';
 	import type { ActiveListRow } from '#lib/components/data/active-state.ts';
 	import { resolve } from '$app/paths';
-	import { createListSort, createUrlFilters } from '#lib/hooks/index.ts';
+	import { createListSort, createPageFilters, createUrlFilters } from '#lib/hooks/index.ts';
+	import { MemberFilterField } from '#lib/features/users/member-filter.ts';
 	import SortMenu from '#lib/components/data/SortMenu.svelte';
 	import { staticList } from './static-list';
 	import ActionFooter from '#lib/components/form/ActionFooter.svelte';
@@ -123,11 +124,50 @@
 				{ value: 'new', label: 'New' },
 				{ value: 'contacted', label: 'Contacted' }
 			]
+		},
+		// rupees typed, paise in the URL (`amount_min`, `amount_max`)
+		{ key: 'amount', label: 'Amount', type: 'amount-range' },
+		// one whole number in range
+		{
+			key: 'expiring_within_days',
+			label: 'Expiring within (days)',
+			type: 'number',
+			min: 1,
+			max: 365
+		},
+		// one day, YYYY-MM-DD
+		{ key: 'not_contacted_since', label: 'Not contacted since', type: 'date' },
+		// typed places become chips
+		{ key: 'city', label: 'City', type: 'multi-select', freeEntry: true },
+		// page state: the feature's member field, injected (a component never imports a feature)
+		{
+			key: 'owner',
+			label: 'Owner',
+			type: 'member',
+			member: { component: MemberFilterField, multiple: false }
 		}
 	];
-	const toolbarFilters = createUrlFilters<{ stage?: string }>(
-		{ stage: { type: 'string', label: 'Stage' } },
+	const toolbarFilters = createUrlFilters<{
+		stage?: string;
+		amount_min?: string;
+		amount_max?: string;
+		expiring_within_days?: string;
+		not_contacted_since?: string;
+		city: string[];
+	}>(
+		{
+			stage: { type: 'string', label: 'Stage' },
+			amount_min: { type: 'string', label: 'Amount from' },
+			amount_max: { type: 'string', label: 'Amount to' },
+			expiring_within_days: { type: 'string', label: 'Expiring within (days)' },
+			not_contacted_since: { type: 'string', label: 'Not contacted since' },
+			city: { type: 'string[]', label: 'City' }
+		},
 		{ accept: filterAccept(toolbarFields) }
+	);
+	const toolbarPageFilters = createPageFilters(
+		{ owner: { type: 'string', label: 'Owner', member: true } },
+		'styleguide.demo'
 	);
 	// the list's offered orders (Go's closed set, `sort=key:dir`); the default stays out of the URL
 	const toolbarSort = createListSort({
@@ -604,6 +644,7 @@
 	)}
 	<ListToolbar
 		sort={toolbarSort}
+		pageFilters={toolbarPageFilters}
 		search={{ value: search, onSearch: (q) => (search = q), label: 'Search leads by name' }}
 		fields={toolbarFields}
 		urlFilters={toolbarFilters}

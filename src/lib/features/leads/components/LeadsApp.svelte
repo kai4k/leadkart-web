@@ -8,8 +8,13 @@
 	 */
 	import type { Component, Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
-	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
-	import { Combobox } from '#lib/components/form/index.ts';
+	import {
+		ListPane,
+		ListRow,
+		ListToolbar,
+		type FilterBarField
+	} from '#lib/components/data/index.ts';
+	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
@@ -18,14 +23,15 @@
 		createListSearch,
 		createPaneSelection,
 		createUrlFilters,
-		listQuery
+		listQuery,
+		type PageFilters
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,
-		createMemberPicker,
-		memberNamesQuery
+		memberNamesQuery,
+		nameMemberFilters
 	} from '#lib/features/users/index.ts';
 
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -34,6 +40,7 @@
 		LEAD_FILTER_FIELDS,
 		LEAD_URL_ACCEPT,
 		LEAD_URL_FILTERS,
+		type LeadOwnerFilter,
 		type LeadUrlFilters
 	} from '../filter-fields';
 	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
@@ -55,12 +62,18 @@
 	let {
 		view,
 		id,
-		credit
+		credit,
+		pageFilters,
+		memberField
 	}: {
 		view: LeadView;
 		id?: string;
 		/** What the page adds to an open lead's detail: the customer's credit account (the Payments app owns it). */
 		credit?: Snippet<[string]>;
+		/** the owner filter: page state the page owns (its snapshot brings it back on Back), never the URL */
+		pageFilters: PageFilters<LeadOwnerFilter>;
+		/** the member field the owner filter is picked with (`MemberFilterField`, handed in by the page) */
+		memberField: Component<MemberFieldProps>;
 	} = $props();
 
 	const filters = createUrlFilters<LeadUrlFilters>(LEAD_URL_FILTERS, { accept: LEAD_URL_ACCEPT });
@@ -78,23 +91,23 @@
 	const canAdd = $derived(session.canAny(...ACTION.leadManage));
 
 	// the owner filter: page state, never the URL (a member's id stays out of the address bar, CLAUDE.md rule 10). It
-	// is a typeahead over the members Go lets this person assign to, so it is offered only with `crm.leads.assign`,
-	// and only in a view that does not name its own owner; the chosen one is named from its id for its chip
-	let owner = $state<string | undefined>();
+	// is a typeahead over the members Go lets this person assign to (the bar's member field), so it is offered only
+	// with `crm.leads.assign`, and only in a view that does not name its own owner; its chip is named from its id
 	const ownerOffered = $derived(offersOwnerFilter(view, session.canAny(...ACTION.leadAssign)));
-	const picker = createMemberPicker();
-	const chosenOwner = memberNamesQuery(() => (owner && ownerOffered ? [owner] : []));
-	const ownerChip = $derived(
-		owner && ownerOffered
+	const owner = $derived(ownerOffered ? pageFilters.values.owner : undefined);
+	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	const fields = $derived<FilterBarField[]>(
+		ownerOffered
 			? [
+					...LEAD_FILTER_FIELDS,
 					{
 						key: 'owner',
 						label: 'Owner',
-						value: attributionName(chosenOwner.data ?? new Map(), owner),
-						onRemove: () => (owner = undefined)
+						type: 'member',
+						member: { component: memberField, multiple: false }
 					}
 				]
-			: []
+			: LEAD_FILTER_FIELDS
 	);
 
 	// "the book X left" (ADR 0077): a handover's id in the link narrows the list to the leads it moved. An opaque
@@ -134,7 +147,7 @@
 	const leads = leadsList(
 		() =>
 			leadListParams(view, filters.filters, me, {
-				owner: ownerOffered ? owner : undefined,
+				owner,
 				name: search.value
 			}),
 		() => available
@@ -161,21 +174,6 @@
 <svelte:head><title>Leads · LeadKart</title></svelte:head>
 <PageHeader title="Leads" />
 
-{#snippet ownerFilter()}
-	<Combobox
-		label="Owner"
-		placeholder="Type a name"
-		options={picker.options}
-		value={owner ?? ''}
-		selectedLabel={owner ? chosenOwner.data?.get(owner)?.display_name : undefined}
-		clearable
-		onValueChange={(v) => (owner = v || undefined)}
-		onInput={(q) => picker.setQuery(q)}
-		loading={picker.loading}
-		emptyState={picker.emptyState}
-	/>
-{/snippet}
-
 <div data-app-fit>
 	{#if !available}
 		<EmptyState
@@ -196,7 +194,7 @@
 					testId="leads-list"
 					rowKey={(l) => l.id}
 					empty={filters.hasActive ||
-					ownerChip.length > 0 ||
+					owner !== undefined ||
 					bookChip.length > 0 ||
 					search.value !== ''
 						? { title: 'No lead matches', description: 'Try a different filter.' }
@@ -228,11 +226,11 @@
 								placeholder: 'Search by name',
 								maxlength: SEARCH_MAX
 							}}
-							fields={LEAD_FILTER_FIELDS}
+							{fields}
 							urlFilters={filters}
-							chips={[...ownerChip, ...bookChip]}
+							pageFilters={ownerOffered ? pageFilters : undefined}
+							chips={bookChip}
 							bind:filtersOpen
-							extraFilters={ownerOffered ? ownerFilter : undefined}
 						/>
 					{/snippet}
 					{#snippet row(lead)}

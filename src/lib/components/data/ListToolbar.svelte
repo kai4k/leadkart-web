@@ -7,7 +7,8 @@
 	 * (`SortMenu`, the one sort contract). The row wraps in a narrow pane.
 	 */
 	import type { Snippet } from 'svelte';
-	import type { UrlFilters } from '#lib/hooks/index.ts';
+	import type { UrlFilters } from '#lib/hooks/use-url-filters.svelte.ts';
+	import type { PageFilters, PageFiltersBase } from '#lib/hooks/use-page-filters.svelte.ts';
 	import type { ListSort } from '#lib/hooks/use-list-sort.svelte.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
 	import { Filter, Icon } from '#lib/icons/index.ts';
@@ -33,6 +34,8 @@
 		extraFilters?: Snippet;
 		/** chips of filters kept in page state, not the URL */
 		chips?: readonly PageFilterChip[];
+		/** the list's page-state filters (members, typed text): the bar's `member` fields write them, their chips show */
+		pageFilters?: PageFilters<PageFiltersBase>;
 		/** beside the Filters toggle */
 		actions?: Snippet;
 		/** the list's order: the sort menu beside Filters */
@@ -45,6 +48,7 @@
 		filtersOpen = $bindable(false),
 		extraFilters,
 		chips,
+		pageFilters,
 		actions,
 		sort
 	}: Props = $props();
@@ -76,7 +80,7 @@
 	{#if actions}{@render actions()}{/if}
 </div>
 {#if filtersOpen}
-	<FilterBar {fields} {urlFilters} bind:open={filtersOpen} />
+	<FilterBar {fields} {urlFilters} {pageFilters} bind:open={filtersOpen} />
 	{#if extraFilters}{@render extraFilters()}{/if}
 {/if}
-<FilterChips {urlFilters} {fields} extra={chips} />
+<FilterChips {urlFilters} {fields} extra={[...(pageFilters?.chips ?? []), ...(chips ?? [])]} />

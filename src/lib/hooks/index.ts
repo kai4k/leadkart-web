@@ -87,6 +87,16 @@ export { useLeaveGuard, releaseLeaveGuards } from './use-leave-guard.svelte';
 
 export { createListSearch, type ListSearch } from './use-list-search.svelte';
 
+export {
+	createPageFilters,
+	type PageFilterChip,
+	type PageFilters,
+	type PageFiltersBase,
+	type PageFiltersSchema,
+	type PageFilterFieldSchema,
+	type PageFilterValue
+} from './use-page-filters.svelte';
+
 export { createDraft, type Draft } from './use-draft.svelte';
 
 export {
