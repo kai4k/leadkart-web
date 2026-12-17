@@ -19,8 +19,8 @@
 - Plan 2's Global Constraints hold. Leads is a rebuild app: sections go inside `LeadDetail` (`DetailPane`), actions in its `ActionFooter` or the header menu; one primary button per view.
 - Never delete: no remove control for a note, contact or licence; contacts "Deactivate", licences "Replace" or "Deactivate".
 - One notes concept (controller, pre-flight A X6): the lead's append-only Notes; there is no editable profile notes field.
-- Copy (exact, `en.json`): "History", "Notes", "Add note", "Contacts", "Add contact", "Make primary", "Deactivate", "Licences", "Add licence", "Replace", "Expired", "Expires in {days} days", "Expiry not known", "Possible duplicates", "Merge into this lead", "Merged into {name}", "Reopen", "Undo conversion", "Undo requested: checking orders", "Could not undo: this customer already has quotations, orders or dues", "Could not undo: the customer account is not ready yet, try again in a minute", "Lost reason", "Channel", "Campaign", "Call back between", "Next step"; lost reason labels: "Price", "Went with a competitor", "No requirement", "Could not reach", "Wrong contact", "Credit terms", "Product not available", "Duplicate", "Other"; channel labels: "Walk-in", "Phone", "WhatsApp", "Website", "Referral", "Exhibition", "Field", "Other".
-- Error codes matched (never messages): `conversion_too_old`, `conversion_undo_pending`, `merge_loser_converted`, `lead_merged`, `licence_expired`, `customer_not_active`, `invalid_callback_window`; the undo outcome is read from the lead's `conversion_undo` state and `conversion_undo_failed_reason` (`has_commerce`, `account_not_ready`).
+- Copy (exact, `en.json`): "History", "Notes", "Add note", "Contacts", "Add contact", "Make primary", "Deactivate", "Licences", "Add licence", "Replace", "Expired", "Expires in {days} days", "Expiry not known", "Possible duplicates", "Merge into this lead", "Merged into {name}", "Reopen", "Undo conversion", "Undo requested: checking orders", "Could not undo: this customer already has quotations, orders or dues", "Could not undo: the customer account is not ready yet, try again in a minute", "Lost reason", "Channel", "Campaign", "Call back between", "Next step"; lost reason labels: "Price", "Went with a competitor", "No requirement", "Could not reach", "Wrong contact", "Credit terms", "Product not available", "Duplicate", "Other"; channel labels: "Walk-in", "Phone", "WhatsApp", "Website", "Referral", "Exhibition", "Field", "Other"; licence block: "Add this customer's drug licence before ordering Schedule H or H1 medicines" (consolidation item 10).
+- Error codes matched (never messages): `conversion_too_old`, `conversion_undo_pending`, `merge_loser_converted`, `lead_merged`, `licence_expired`, `licence_missing`, `customer_not_active`, `invalid_callback_window`; the undo outcome is read from the lead's `conversion_undo` state and `conversion_undo_failed_reason` (`has_commerce`, `account_not_ready`).
 - The `merged` stage never appears in stage pickers or the stage filter; a merged lead (opened by an old link) shows "Merged into {name}" with a link to the winner.
 
 ## Review Focus
@@ -83,15 +83,15 @@
 
 ### Task 7: Channel and campaign
 
-**Files:** `channels.ts`, `LeadFormSheet.svelte` (channel select, campaign text), `LeadDetail.svelte` (shown in the profile), `features/leads/list-config.ts` (filters `channel` multi, `campaign` text, `lost_reason` multi, `licence` select).
+**Files:** `channels.ts`, `LeadFormSheet.svelte` (channel select, campaign text), `LeadDetail.svelte` (shown in the profile), `features/leads/list-config.ts` (filters `channel` multi, `campaign` text, `lost_reason` multi (options exactly plan 9 Task 2's codes `price, competitor, no_requirement, not_reachable, wrong_contact, credit_terms, product_not_available, duplicate, other`, labelled from `lost-reasons.ts`; the wire sends codes, never the text; consolidation item 2), `licence` select).
 
 - [ ] **Step 1–4.** **Step 5:** Commit `feat(leads): channel and campaign`.
 
 ### Task 8: Licences, and their effect on quotations and orders
 
-**Files:** `licences.ts` (`licenceState(validTo: CalendarDate | null, today)` → `expired` | `expiring` | `valid` | `unknown`; form labels from the generated `DrugLicenceForm` enum of w1-documents' shared vocabulary), `LeadLicences.svelte`, `LicenceSheet.svelte` (number, forms (multi-select, 1–4), valid from and valid to (`CalendarDate`, both optional)), `api.ts`, `queries.ts`; `features/orders` quotation detail shows `licence_warning` (`expired`, `expiring_soon`, `unknown_expiry`, `missing`) as `ui/alert variant="tray"` ("This customer's drug licence expired on {date}", "…expires on {date}", "This customer's drug licence has no expiry date on record", "No drug licence on record for this customer"); order placement maps `licence_expired` to a form message naming the licence with a link to the lead's Licences, and `customer_not_active` to "This customer's account is closed".
+**Files:** `licences.ts` (`licenceState(validTo: CalendarDate | null, today)` → `expired` | `expiring` | `valid` | `unknown`; form labels from the generated `DrugLicenceForm` enum of w1-documents' shared vocabulary), `LeadLicences.svelte`, `LicenceSheet.svelte` (number, forms (multi-select, 1–4), valid from and valid to (`CalendarDate`, both optional)), `api.ts`, `queries.ts`; `features/orders` quotation detail shows `licence_warning` (`expired`, `expiring_soon`, `unknown_expiry`, `missing`) as `ui/alert variant="tray"` ("This customer's drug licence expired on {date}", "…expires on {date}", "This customer's drug licence has no expiry date on record", "No drug licence on record for this customer"); order placement maps `licence_expired` to a form message naming the licence with a link to the lead's Licences, `licence_missing` (a Schedule H/H1 order to a customer with no licence on file is blocked: controller ruling 2026-12-17, plan 9 Task 9) to "Add this customer's drug licence before ordering Schedule H or H1 medicines" with the same link (a licence with no expiry date only warns: the quotation tray, never a block), and `customer_not_active` to "This customer's account is closed".
 
-- [ ] **Step 1–4** (`licenceState on the company day`, e2e `lead-licences.spec.ts`, live `tests/live/lead-depth.live.spec.ts`). **Step 5:** Commit `feat(leads): drug licences, warned on quotations and enforced on Schedule H/H1 orders`.
+- [ ] **Step 1–4** (`licenceState on the company day`, `licence_missing maps to the add-licence message with a link`, e2e `lead-licences.spec.ts` (a Schedule H1 order to a customer with no licence shows the block; an undated licence only warns), live `tests/live/lead-depth.live.spec.ts`). **Step 5:** Commit `feat(leads): drug licences, warned on quotations and enforced on Schedule H/H1 orders`.
 
 ### Task 9: One heavy run
 
@@ -109,3 +109,10 @@
 Applied (`preflight-w3-lists-a.md`, controller pins): A-B2 (pinned: the callback window posts plan 3's fields), A-B3 (pinned: undo convert reads the saga's pending and outcome states), A-X3 (pinned: licence forms and `valid_from` / `valid_to` from w1-documents' vocabulary; unknown expiry warns), A-X6 (pinned: one notes concept; Go notes in plan 3), A-S13 (pinned: the lose dialog sends a code; bulk stage sends text), A-S17 (history rows tagged by `record_id`), A-N6 (channel list without Marketplace and Import), A-N7 (`merged` never offered; a merged lead links to its winner), A-N25 (`HistoryRowVm` in `components/data`).
 
 Countered: none.
+
+## Cross-slice hand-overs applied (consolidation)
+
+Consolidation pass, 2026-12-17. Edits made in place:
+
+- `licence_missing` mapped with its copy and a link to add the licence (item 5); test added.
+- Lost-reason filter options are exactly plan 9's codes (item 2).

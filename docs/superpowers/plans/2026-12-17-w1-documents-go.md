@@ -178,18 +178,18 @@ func TestE2E_Files_OtherCompanyIs404(t *testing.T)
 
 **Files:**
 
-- Create: `internal/documents/adapters/gotenberg.go` (+ `gotenberg_test.go` with `httptest`, `gotenberg_integration_test.go`); `internal/documents/render/{render.go,funcs.go,kit_test.go,testdata/golden/*.html}`; `internal/documents/templates/{base.gohtml,header.gohtml,footer.gohtml,partials.gohtml,a4.css}`; `internal/documents/domain/printdoc/{printdoc.go,printdoc_test.go}`
+- Create: `internal/documents/adapters/gotenberg.go` (+ `gotenberg_test.go` with `httptest`, `gotenberg_integration_test.go`); `internal/documents/render/{render.go,funcs.go,kit_test.go,testdata/golden/*.html}`; `internal/documents/templates/{base.gohtml,header.gohtml,footer.gohtml,partials.gohtml,a4.css,a4-landscape.css}`; `internal/documents/domain/printdoc/{printdoc.go,printdoc_test.go}`
 - Modify: `go.mod` (`rsc.io/qr`)
 
 **Interfaces:**
 
 - Produces:
   - `printdoc` (pure render shapes, no I/O): `Letterhead{ LegalName, DisplayName, AddressLines []string, StateCode, StateName, GSTIN, PAN, Phone, Email, Website string; Licences []Licence; Logo, Signature *Image; SignatoryName, SignatoryTitle string }`, `Licence{ Forms []string; Number string; ValidTo string }`, `Image{ PNG []byte }`, `Party{ Title, Name, ContactPerson string; AddressLines []string; StateCode, StateName, GSTIN, PAN, DrugLicences, Phone, Email string }`, `Line{ No int; Description, HSN string; Unit string /* the UQC the invoice's tax line already carries, e.g. PAC; Rule 46 prints quantity with unit */; Batches []Batch; Quantity int64; UnitMRPPaise, RatePaise int64; DiscountBps int32; GSTRateBps int32; TaxablePaise, CGSTPaise, SGSTPaise, IGSTPaise, AmountPaise int64 }`, `Batch{ Number, ExpiryMonth, ManufacturedOn string; MRPPaise, Quantity int64 }`, `TaxRow{ HSN string; RateBps int32; TaxablePaise, CGSTPaise, SGSTPaise, IGSTPaise, TaxPaise int64 }`, `Totals{ SubtotalPaise, CGSTPaise, SGSTPaise, IGSTPaise, RoundOffPaise, GrandTotalPaise int64 }`, `Payment{ BankLines []string; UPIID string; UPIQR []byte }`, `Meta{ Kind kind.Slug; Number, Title string; Date string; SourceVersion int64; ParamsKey string; CopyLabels []string }`.
-  - `render.Kit` built once: `render.New() (*Kit, error)` parses every template from `templates.FS` (`//go:embed *.gohtml a4.css`); `(*Kit).Page(name string, data any, copyLabel string) (render.Page, error)` → `Page{ Index, Header, Footer []byte; Images map[string][]byte }` where images are referenced as `logo.png`, `signature.png`, `upi-qr.png` (local files only).
+  - `render.Kit` built once: `render.New() (*Kit, error)` parses every template from `templates.FS` (`//go:embed *.gohtml *.css`); `(*Kit).Page(name string, data any, copyLabel string) (render.Page, error)` → `Page{ Index, Header, Footer []byte; Images map[string][]byte; Orientation Orientation }` (`OrientationPortrait` default, `OrientationLandscape`; a template declares its orientation in the kit's template table, and the kit links `a4.css` or `a4-landscape.css` by it; consolidation item 6, consumer w4 go-1 Task 4) where images are referenced as `logo.png`, `signature.png`, `upi-qr.png` (local files only).
   - `render.Funcs`: `money(paise int64) string` (`₹1,23,456.78`, Indian grouping), `words(paise int64) string` (amountwords; negative → `""`), `bps(int32) string` (`18%`), `month(string) string` (`03/27` from `2027-03`), `date(string) string` (`17 Dec 2026`), `stateName(code string) string` (`common/gststate`).
   - `render.UPIQR(upiID, payee string, paise int64, note string) ([]byte, error)`: PNG of `upi://pay?pa=<upiID>&pn=<payee>&am=<rupees.paise>&cu=INR&tn=<note>` (query-escaped) via `rsc.io/qr` level M.
-  - Adapter: `adapters.NewGotenberg(baseURL string, timeout time.Duration, client *http.Client) *Gotenberg` implementing `app.PDFRenderer`: `Convert(ctx context.Context, p render.Page) ([]byte, error)` (POST `/forms/chromium/convert/html`: `index.html`, `header.html`, `footer.html`, images; `paperWidth=8.27`, `paperHeight=11.69`, margins `0.6` in top/bottom, `0.4` sides, `printBackground=true`, `preferCssPageSize=false`) and `Merge(ctx context.Context, pdfs [][]byte) ([]byte, error)` (POST `/forms/pdfengines/merge`, files `001.pdf`…). Errors: `app.ErrRendererUnavailable` (connection refused, timeout, 5xx), anything else wrapped.
-  - Base layout rules (`a4.css`): A4, system font stack `"Noto Sans", "DejaVu Sans", sans-serif` (both carry ₹), 9.5 pt body, line table `thead` repeats on every page (`display: table-header-group`), `tr { break-inside: avoid }`, totals and signature `break-inside: avoid`; header (Gotenberg `header.html`): company display name, document title, number, copy label; footer: "Page <span class=pageNumber></span> of <span class=totalPages></span>" and "This is a computer-generated document."
+  - Adapter: `adapters.NewGotenberg(baseURL string, timeout time.Duration, client *http.Client) *Gotenberg` implementing `app.PDFRenderer`: `Convert(ctx context.Context, p render.Page) ([]byte, error)` (POST `/forms/chromium/convert/html`: `index.html`, `header.html`, `footer.html`, images; `paperWidth=8.27`, `paperHeight=11.69` for portrait and swapped (`11.69` × `8.27`) for `OrientationLandscape`, margins `0.6` in top/bottom, `0.4` sides, `printBackground=true`, `preferCssPageSize=false`) and `Merge(ctx context.Context, pdfs [][]byte) ([]byte, error)` (POST `/forms/pdfengines/merge`, files `001.pdf`…). Errors: `app.ErrRendererUnavailable` (connection refused, timeout, 5xx), anything else wrapped.
+  - Base layout rules (`a4.css`): A4, system font stack `"Noto Sans", "DejaVu Sans", sans-serif` (both carry ₹), 9.5 pt body, line table `thead` repeats on every page (`display: table-header-group`), `tr { break-inside: avoid }`, totals and signature `break-inside: avoid`; header (Gotenberg `header.html`): company display name, document title, number, copy label; footer: "Page <span class=pageNumber></span> of <span class=totalPages></span>" and "This is a computer-generated document." `a4-landscape.css`: the same rules on A4 landscape (`@page { size: A4 landscape }`), for wide tables (w4 report PDFs); no other difference.
   - Partials (named templates): `letterhead`, `party`, `lines`, `taxSummary`, `totals` (with words), `payment`, `terms`, `signature`, `slot` (an empty named block each later feature fills: `einvoice` for 1.22, `eway` for 1.21).
 
 - [ ] **Step 1: Write the failing tests**
@@ -201,6 +201,8 @@ func TestKit_PartialsGolden(t *testing.T) // a sample letterhead + two parties +
 func TestKit_ImagesAreLocalFiles(t *testing.T) // logo set → Index contains src="logo.png", Images["logo.png"] is the PNG; no "http" in any src
 func TestUPIQR_EncodesThePayURI(t *testing.T) // rsc.io/qr has no decoder: test the unexported URI builder ("Acme & Co" → pn=Acme%20%26%20Co, 12345 paise → am=123.45) and that the PNG starts with the PNG signature
 func TestGotenberg_SendsA4AndMapsFailures(t *testing.T) // httptest: asserts form fields paperWidth=8.27, paperHeight=11.69 and the file names; 503 → ErrRendererUnavailable; client timeout → ErrRendererUnavailable; 400 → wrapped error not ErrRendererUnavailable
+func TestGotenberg_LandscapeSwapsThePaper(t *testing.T) // httptest: a Page with OrientationLandscape sends paperWidth=11.69, paperHeight=8.27
+func TestKit_LandscapeTemplateLinksTheLandscapeCSS(t *testing.T) // a test template declared landscape links a4-landscape.css, a portrait one a4.css
 func TestGotenberg_ConvertAndMerge(t *testing.T) // integration (gotenberg container): kit-sample converts to a PDF starting "%PDF-" with "/MediaBox [0 0 595.2" ; two pages merged → page count 2 (count "/Type /Page" not "/Pages")
 ```
 
@@ -394,7 +396,7 @@ func TestE2E_CRM_CreateAndEditCustomerMaster(t *testing.T) // create with GSTIN+
 
 ### Task 11: Letterhead sources and the purchase documents + deposit slip (1.11 part)
 
-**Files:**
+**Files:**; `internal/documents/app/query/render_unarchived.go` (+ test)
 
 - Create: `internal/documents/app/sources/{letterhead.go,purchase_order.go,debit_note.go,job_work_challan.go,deposit_slip.go}` (+ tests with fakes); `internal/documents/templates/{purchase-order,debit-note,job-work-challan,deposit-slip}.gohtml` + golden files; `cmd/internal/bridges/{documents_purchase.go,documents_deposit_slip.go}`; `cmd/api/documents_purchase_e2e_test.go`
 - Modify: `cmd/internal/bridges/documents_company.go` (Task 8 creates it; this task adds the `LetterheadReader` binding), `internal/documents/domain/kind/kinds.go` (four entries), `cmd/api/wire_documents.go`, `cmd/worker/wire_documents.go`, `api/openapi.yaml` (kinds enum), `docs/BFF_API_CHANGES.md`
@@ -402,6 +404,7 @@ func TestE2E_CRM_CreateAndEditCustomerMaster(t *testing.T) // create with GSTIN+
 **Interfaces:**
 
 - Consumes: Task 7 `ValidLicencesHandler`, Identity's company profile read (`identityquery.CompanyGSTHandler` today answers name and state; add `identityquery.CompanyProfileHandler` → `CompanyProfileView{LegalName, DisplayName, Street, City, District, Pincode, StateCode string, GSTIN, PAN string}` in `internal/identity/app/query/company_profile.go` within this task), Task 8 `PrintSettingsHandler`, Task 3 file content (in-module), purchase queries (`GetOrder`, `GetDebitNote`, `GetChallan`, `GetSupplier`, the handlers behind `ports/orders_http.go`, `debit_notes_http.go:28`, `jobwork_http.go:31`, `suppliers_http.go`), orders `GetDepositSlip` (behind `ports/http.go:185`) and companysettings `GetBankAccountHandler`.
+  - `query.RenderUnarchivedHandler.Handle(ctx, RenderUnarchivedQuery{TenantID tenant.ID; Template string; Data any; Day time.Time}) ([]byte, error)`: the one render path that stores nothing (consolidation item 6): builds the letterhead with `sources.Letterhead`, renders `Template` through `(*render.Kit).Page` (the template's own orientation), converts with `app.PDFRenderer.Convert` and returns the bytes; no rendition row, no object, no share link; `app.ErrRendererUnavailable` passes through unchanged (the caller maps it before any byte). It has no HTTP route of its own and no kind entry: its consumer is w4 go-1 Task 4's `RenderReportHandler` (report PDFs on demand, which are exports, not archived business documents).
 - Produces:
   - `sources.LetterheadReader` (documents app port pair): `CompanyProfile(ctx, tenant.ID) (CompanyProfile, error)`, `ValidLicences(ctx, tenant.ID, day time.Time) ([]printdoc.Licence, error)`, `PrintSettings(ctx, tenant.ID) (PrintSettings, error)`; `sources.Letterhead(ctx, r LetterheadReader, files FileBytes, tid tenant.ID, day time.Time) (printdoc.Letterhead, error)` (merges; reads the logo/signature PNGs from storage).
   - Kinds (exact template versions 1): `purchase-order` ("Purchase order", `purchase.orders.read`, no lead scope, labels not configurable, version = the PO's `version`; refused `document_not_ready` while `draft`; a cancelled PO prints with a "Cancelled" band), `debit-note` ("Debit note", `purchase.bills.read`, labels configurable, version = note version; `document_not_ready` while `pending` or `failed`), `job-work-challan` ("Delivery challan for job work", `purchase.jobwork.read`, labels configurable, version 1: what was sent never changes), `deposit-slip` ("Bank deposit slip", `orders.cheques.reconcile`, version = slip version).
@@ -417,6 +420,7 @@ func TestTemplates_PurchaseGolden(t *testing.T) // golden HTML for each of the f
 func TestKindRegistry_EveryEntryIsComplete(t *testing.T) // re-run: four entries
 func TestE2E_PurchaseDocuments(t *testing.T) // integration (minio+gotenberg): place a PO → GET /documents/purchase-order/{id} 200 PDF; cancel it → new version, a new rendition with the band, the old row stays; job-work challan with three labels → print has ≥ 3 pages, share 1; purchase.orders.read missing → 403
 func TestE2E_DepositSlipDocument(t *testing.T) // a slip with two cheques → PDF; without orders.cheques.reconcile → 403
+func TestRenderUnarchived_StoresNothing(t *testing.T) // fakes: the rendition repository and the object store see no call; the bytes are the fake renderer's; a landscape template reaches Convert with OrientationLandscape; ErrRendererUnavailable is returned as is
 ```
 
 - [ ] **Step 2–4:** run FAIL, implement, run PASS (`go test ./internal/documents/... ./cmd/internal/bridges/...`, the e2e, `task test:arch` incl. `TestArch_BridgesImportOnlyQueriesAndPorts`).
@@ -656,3 +660,13 @@ Source: `D:/tmp/product-audit/preflight-w1-documents.md` (71 rows), the controll
 
 - `orders.order_batch_allocations` is created and written by sales-rules Go Task 9; Task 12 only reads it.
 - N14 (D11: merged copies for Print, first copy for Download and WhatsApp) is accepted as the controller's call.
+
+## Cross-slice hand-overs applied (consolidation)
+
+Consolidation pass, 2026-12-17. Edits made in place:
+
+- Task 4 (item 6): owns `a4-landscape.css` and `render.Page.Orientation` (portrait default, landscape swaps the Gotenberg paper); consumer w4 go-1 Task 4.
+- Task 11 (item 6): `query.RenderUnarchivedHandler` renders a template to PDF bytes and stores nothing (no rendition, object or share link); consumer w4 go-1 Task 4.
+- Task 13: `orders.credit_note_issued.v1` stays symmetric with w4 go-2 Task 2: whichever lands second carries `seller_membership_id` and `taxable_paise` (ADR 0082 additive, golden updated by that lander).
+- Task 12 invoice snapshot columns (`buyer_name`, `buyer_gstin`, `seller_gstin`, `customer_lead_id`) are the ones w1-registers Task 12 reads; registers adds no generated columns.
+- ADR number assigned at merge (item 7).

@@ -24,7 +24,7 @@
 - Search boxes send the wire names plan 5 gives each list (not a generic `q` where Go has none): Orders and Quotations: digits or a document-number shape → `number`, else `customer`; Customers: ten digits or a `+91` phone → `phone`, a GSTIN shape → `gstin`, else `customer`. Typed text is page state, never saved in a view.
 - Bulk selection caps match Go's: Approvals 50, Medicines 200, Dispatch 100; selecting past the cap shows "Select up to N at a time" and the select-all selects the first N.
 - New routes add a11y checks: `/inventory/batches`, `/inventory/movements`, `/tasks/mine`, `/tasks/team`, `/tasks/done`.
-- A new dock app (Tasks) gets its `nav.ts` entry, an app colour token `--app-tasks` in `src/styles/theme/*.css` (light and dark, contrast-checked by `check-token-contrast`), and a `scripts/size/key-routes.mjs` entry only if the owner asks (not by default). Its `phonePriority` is the owner's call (see Self-review); until ruled it sits after the four TabBar apps (reachable from More).
+- A new dock app (Tasks) gets its `nav.ts` entry, an app colour token `--app-tasks` in `src/styles/theme/*.css` (light and dark, contrast-checked by `check-token-contrast`), and a `scripts/size/key-routes.mjs` entry only if the owner asks (not by default). Its `phonePriority` sits below the four TabBar apps (today's fourth is 70), so Tasks is reached from More on phones (controller ruling 2026-12-17, consolidation item 10).
 
 ## Review Focus
 
@@ -79,7 +79,7 @@
 
 ### Task 4: Approvals (L22) and bulk approve — after plan 5 A7, A8, E5
 
-**Files:** create `features/approvals/list-config.ts` (two configs: `orders.approvals` (discounts, write-offs) and `identity.permission_requests` (the `permissions` kind): page filter requester (`member` kind), `created` date range; sorts `created:asc` default, `created:desc`), `bulk-actions.ts` (`approvalBulkActions(access): BulkAction[]`: "Approve selected", only in the queue box for the discount and write-off kinds; cap 50); modify `ApprovalsApp.svelte` (joins `ListToolbar`, `ListPane` `selection` + `bulkActions`), `api.ts` (`bulkApprove(ids, note?)` → `{ approved, skipped: { approval_id, code }[] }`), `queries.ts`; the stable `features/permission-requests` list moves onto the same `ListToolbar` and config in this commit (reuse rule).
+**Files:** create `features/approvals/list-config.ts` (two configs: `orders.approvals` (discounts, write-offs) and `identity.permission_requests` (the `permissions` kind): page filter requester (`member` kind), `created` date range; sorts `created:asc` default, `created:desc`), `bulk-actions.ts` (`approvalBulkActions(access): BulkAction[]`: "Approve selected", only in the queue box for the discount and write-off kinds; cap 50); modify `ApprovalsApp.svelte` (joins `ListToolbar`, `ListPane` `selection` + `bulkActions`), `api.ts` (`bulkApprove(ids, note?)` → `{ approved, skipped: { approval_id, code }[] }`), `queries.ts`; the stable `features/permission-requests` list moves onto the same `ListToolbar` and config in this commit (reuse rule). The requester and date toolbar is hidden for w1-purchase-stock's `stock-changes` kind (its Go list, purchase-stock Go T13, takes no requester or date params; consolidation item 5) until Go adds them; test `stock-changes kind shows no requester or date filter`.
 
 - [ ] **Step 1:** Tests `approvals bulk keeps the skipped selected`, `bulk is offered only in the queue for discounts and write-offs`, `permission requests filter by requester and date`. **Step 2–4.** e2e `tests/e2e/approvals-list.spec.ts` (both kinds). **Step 5:** Commit `feat(approvals): filter by requester and date, approve selected`.
 
@@ -99,7 +99,7 @@
 
 ### Task 7: Batch and movement registers (L10a, L10b) — after Task 6
 
-**Files:** `src/params.ts` (`stockview` gains `batches`, `movements`); `features/inventory/views.ts` (two section entries "Batches", "Movements"); create `BatchRegister.svelte`, `MovementRegister.svelte` (each a `ListRegister` with its `ListConfig`: batches `inventory.batches` (wire `product_id`, `status`, `expiring_within_days`, `has_stock`, `expiry_from/_to`, `maker`, `q`; sorts `expiry:asc`, `quantity:desc`, `received:desc`), movements `inventory.movements` (`occurred_from/_to`, `type` multi, `product_id`, `batch_id`; sorts `occurred:desc`, `occurred:asc`)); a batch row opens its product with the batch in view; a movement row opens its product. Under `batches` and `movements`, the route's `[[id]]` is a product id (a business record, allowed in the URL). `api.ts` (`listBatches`, `listMovements`; `exportBatches` gains the register's filters and `sort`, the Batches `ExportAction` moves into this register's `export` slot); `queries.ts`.
+**Files:** `src/params.ts` (`stockview` gains `batches`, `movements`); `features/inventory/views.ts` (two section entries "Batches", "Movements"; this file is also edited by w1-purchase-stock web W10 (the Counts view): additive, whichever lands second rebases and keeps both, consolidation item 5); create `BatchRegister.svelte`, `MovementRegister.svelte` (each a `ListRegister` with its `ListConfig`: batches `inventory.batches` (wire `product_id`, `status`, `expiring_within_days`, `has_stock`, `expiry_from/_to`, `maker`, `q`, `replaced` (plan 5 B4); sorts `expiry:asc`, `quantity:desc`, `received:desc`), movements `inventory.movements` (`occurred_from/_to`, `type` multi (labels for purchase-stock's `purchase_reversal`, `customer_return`, `customer_return_quarantine`, `rebatch_out`, `rebatch_in` beside the existing types), `product_id`, `batch_id`; sorts `occurred:desc`, `occurred:asc`)); a batch row opens its product with the batch in view; a movement row opens its product. Under `batches` and `movements`, the route's `[[id]]` is a product id (a business record, allowed in the URL). `api.ts` (`listBatches`, `listMovements`; `exportBatches` gains the register's filters and `sort`, the Batches `ExportAction` moves into this register's `export` slot); `queries.ts`.
 
 - [ ] **Step 1–4** (`batch register opens the product`, `batches export params equal the register params`, e2e, a11y `/inventory/batches`, `/inventory/movements`). **Step 5:** Commit `feat(stock): batch and movement registers`.
 
@@ -113,7 +113,7 @@
 
 ### Task 9: Purchase lists (L12–L21)
 
-**Files:** create `features/purchase/list-configs.ts` (one `ListConfig` per section: orders, receipts, bills, payables, payments, returns (debit notes), suppliers, materials, reorder, job work; register on bills, payables, payments); modify `components/sections.ts` (each section names its config), `PurchaseApp.svelte` (the Payables `ExportAction` in the `export` slot), `view-models.ts`, `api.ts`.
+**Files:** create `features/purchase/list-configs.ts` (one `ListConfig` per section: orders, receipts, bills, payables, payments, returns (debit notes), suppliers, materials, reorder, job work; register on bills, payables, payments; carrying w1-purchase-stock's filters under Go's names (consolidation item 5): goods in `status` multi (`pending, received, failed, cancelling, cancelled`), bills `status` multi (`live, cancelled`), debit notes `reason` multi (`expired, damaged, short, rate_difference`) and "Supplier credit note received", job work `return_due` multi (`soon, overdue`) with sort `return_due:asc`; purchase-stock web drops its own copies of these filters when this lands second, or this task adopts theirs when it lands second); modify `components/sections.ts` (each section names its config), `PurchaseApp.svelte` (the Payables `ExportAction` in the `export` slot), `view-models.ts`, `api.ts`.
 
 - [ ] **Step 1:** Tests `each purchase section's config matches Go's sorts and x-view-sorts`, `supplier filter stays multi and in the URL (a business record)`, `payables export params equal the list params`. **Step 2–4.** e2e `tests/e2e/purchase-lists.spec.ts` (one flow per section: a filter, a sort, Back). **Step 5:** Commit `feat(purchase): every filter and sort on every purchase list` (split in two commits if the diff is large: money lists, then the rest).
 
@@ -133,9 +133,9 @@
 
 ### Task 12: Tasks app (3.15, T1) — after plan 5 E4
 
-**Files:** `src/params.ts` (`taskview: oneOf(['mine', 'team', 'done'])`; people P-5 later adds `to_review`); `nav.ts` (app entry `tasks`: label "Tasks", routes `tasks`, access the tasks read permission the Home widget checks, `phonePriority` per the owner's ruling (default: after the four TabBar apps); create entry "New task" `/tasks/mine?new=1`); routes `src/routes/(app)/tasks/+page.ts` (redirect to `/tasks/mine`), `tasks/[view=taskview]/[[id=uuid]]/{+page.svelte,+page.ts}` (first screen; Tasks is a path-id app: `CLAUDE.md`'s `createPaneSelection` list gains it in this commit), `+error.svelte` not needed (the `(app)` group's); create `features/tasks/list-config.ts` (T1 key `tasks.work_items`: `state`, `type`, `priority` multi, `due` range, `lead` (record id; the customer a cheque follow-up is about); page filters assignee, team; sorts `due:asc`, `created:desc`, `priority:desc`), `components/TasksApp.svelte` (`AppFrame`, `ListPane`, `DetailPane`, `ActionFooter`), `TaskDetail.svelte` (start, complete, cancel, reassign through the existing gateway's mutations), `TaskFormSheet.svelte` (title, notes, due, priority, assignee), `TaskTiles.svelte` (open, overdue, due today from `GET /tasks/work-items/dashboard`); `src/styles/theme/*.css` (`--app-tasks`).
+**Files:** `src/params.ts` (`taskview: oneOf(['mine', 'team', 'done'])`; people P-5 later adds `to_review`); `nav.ts` (app entry `tasks`: label "Tasks", routes `tasks`, access the tasks read permission the Home widget checks, no `phonePriority` among the four TabBar slots: Tasks sits in More on phones (controller ruling 2026-12-17, consolidation item 10); create entry "New task" `/tasks/mine?new=1`); routes `src/routes/(app)/tasks/+page.ts` (redirect to `/tasks/mine`), `tasks/[view=taskview]/[[id=uuid]]/{+page.svelte,+page.ts}` (first screen; Tasks is a path-id app: `CLAUDE.md`'s `createPaneSelection` list gains it in this commit), `+error.svelte` not needed (the `(app)` group's); create `features/tasks/list-config.ts` (T1 key `tasks.work_items`: `state`, `type`, `priority` multi, `due` range, `lead` (record id; the customer a cheque follow-up is about); page filters assignee, team; sorts `due:asc`, `created:desc`, `priority:desc`), `components/TasksApp.svelte` (`AppFrame`, `ListPane`, `DetailPane`, `ActionFooter`), `TaskDetail.svelte` (start, complete, cancel, reassign through the existing gateway's mutations), `TaskFormSheet.svelte` (title, notes, due, priority, assignee), `TaskTiles.svelte` (open, overdue, due today from `GET /tasks/work-items/dashboard`); `src/styles/theme/*.css` (`--app-tasks`).
 
-- [ ] **Step 1:** Tests `task type filter offers only Go's remaining types`, `team view needs the team read`, `New task opens the sheet once from ?new=1`. **Step 2–4.** e2e `tests/e2e/tasks-app.spec.ts` (create, start, complete; phone layout); a11y three routes; live `tests/live/tasks.live.spec.ts`. **Step 5:** Commit `feat(tasks): the Tasks app`.
+- [ ] **Step 1:** Tests `task type filter offers only Go's remaining types`, `team view needs the team read`, `New task opens the sheet once from ?new=1`, `Tasks is under More on a phone and the TabBar keeps its four apps`. **Step 2–4.** e2e `tests/e2e/tasks-app.spec.ts` (create, start, complete; phone layout); a11y three routes; live `tests/live/tasks.live.spec.ts`. **Step 5:** Commit `feat(tasks): the Tasks app`.
 
 ### Task 13: Record search (3.10)
 
@@ -159,7 +159,7 @@
 
 - Coverage: §6 rows L3–L22, L25, L27, L28 and T1 web; L23 is the people slice's; L24, L26, L29 unchanged by design; 3.9, 3.10, 3.13 (register adoption), 3.14 (Approvals, Stock, Dispatch), 3.15; 3.11 "New task" (Task 12).
 - Order: lanes in parallel. W-A: 1, 4, 5 independent; 2 then 3 (same files; 2 after roadmap 0.3 web if its Receipts view touches `PaymentsApp`). W-B: 6 → 7; 8 independent. W-C: 9, 10, 11 independent. W-D: 12 after plan 5 E4; 13 after plan 7; 14 after X1 and plan 8. Task 15 last per lane.
-- Owner: the Tasks app's `phonePriority` (the TabBar has four slots; Tasks placed in them pushes an app to More).
+- Ruled (controller, 2026-12-17): the Tasks app sits in More on phones; no TabBar slot changes (Task 12).
 
 ### Pre-flight amendments (2026-12-17)
 
@@ -175,3 +175,10 @@ Applied (`preflight-w3-lists-b.md`, controller pins):
 - Search wire names per list (follows B-S4 / S5 in plan 5); `search_query_too_short` (B-S21).
 
 Countered: none.
+
+## Cross-slice hand-overs applied (consolidation)
+
+Consolidation pass, 2026-12-17. Edits made in place:
+
+- Tasks 7 / 9 carry the purchase-stock filters (replaced, movement type labels, goods-in and bill status, debit-note reason and credit note received, job work return due); `views.ts` merges with purchase-stock web W10.
+- Task 12 (item 10, ruling): Tasks has no TabBar slot; it sits under More on phones; test `Tasks is under More on a phone and the TabBar keeps its four apps`.

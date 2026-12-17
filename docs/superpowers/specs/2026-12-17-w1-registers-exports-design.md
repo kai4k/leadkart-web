@@ -103,7 +103,7 @@ framework (4.1) and every later list extend them instead of copying.
 7. **Report period = IST business days** (`from`, `to` inclusive, `YYYY-MM-DD`, ≤ 366 days), turned into instants with
    the company's offset (`expiry.DayStart`, the policy replica's `business_day_utc_offset_minutes`). GST returns take a
    month or a quarter only (`from` the 1st, `to` the month's last day or the quarter's: `422 invalid_return_period`).
-   The period values live in a kernel leaf (`internal/common/reportperiod`, FY arithmetic from `indianfy`) so app
+   The period values live in a kernel leaf (`internal/common/reportperiod`, FY and FY-quarter arithmetic of its own over business-day dates, pinned equal to `invoicenumber.FromDate` by a parity test; `internal/common/indianfy` was deleted on main b03919a0) so app
    queries may take them; the HTTP writers stay in the ports-only `tablehttp`.
 8. **Nil-rated lines (0%) go to GSTR-1 table 8 (`nil`), not B2B/B2CL/B2CS,** and to GSTR-3B 3.1(c). HSN covers every
    line. An invoice with taxable and nil lines appears in both, its invoice value the whole invoice. Reason: 3.1(c)
@@ -129,7 +129,7 @@ framework (4.1) and every later list extend them instead of copying.
 12. **Permissions are per group, not per module**, and exporting needs the list's read plus its export permission.
     Grants exactly: list exports to managers (Senior Manager, Sales Manager, Accounts Manager, Purchase Manager,
     Dispatch Manager) and never to an executive (`HierarchyLevelDefault`), the Accounts Executive included (PA-R5);
-    `reports.gst.*` and `reports.purchase.*` to the Accounts Manager and the Accounts Executive only (tenant.admin
+    `reports.gst.*` (GSTR-1, GSTR-3B and the ITC summary) to the Accounts Manager and the Accounts Executive only; `reports.purchase.*` (purchase register, purchase lines) to both accounts roles and the Purchase Manager (controller ruling 2026-12-17: the Purchase Manager reads and exports the purchase register, not the ITC summary; tenant.admin
     implies all); `reports.sales.view` to the sales chain and both accounts roles, `reports.sales.export` to the
     managers among them. A seed test pins every grant; the "no executive exports" test excludes the `reports.` family,
     which the spec grants the Accounts Executive by name.
@@ -209,16 +209,16 @@ optional: `{kind: order | bill | debit_note, id}` (records that may carry ids in
 `409 gstin_mismatch` (GST), `422 export_too_large` (`max_rows`), `429 export_busy`. `Report`, `ReportColumn`,
 `Gstr1Section` and the shared refusal responses are OpenAPI components from the foundation onward.
 
-| Route                                                         | Permission                                              | Filters                                                                                    |
-| ------------------------------------------------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `GET /orders/reports/sales-register[/export]`                 | `reports.sales.view` [+ `.export`]; orders scope        | `customer_id`, `seller_id`, `kind` (invoice, credit_note), `place_of_supply`, `registered` |
-| `GET /orders/reports/gstr-1?section=`                         | `reports.gst.view`                                      | `section` = summary, b2b, b2cl, b2cs, cdnr, cdnur, nil, hsn-b2b, hsn-b2c, docs             |
-| `GET /orders/reports/gstr-1/export?format=json\|csv\|xlsx`    | `reports.gst.export`                                    | `json` the portal file, `csv` one section (offline tool; `section` required), `xlsx` all   |
-| `GET /orders/reports/gstr-3b[/export]?section=3.1\|3.2`       | `reports.gst.view` [+ `.export`]                        | `section`                                                                                  |
-| `GET /purchase/reports/purchase-register[/export]`            | `reports.purchase.view` [+ `.export`]                   | `supplier_id`, `kind` (bill, debit_note), `itc` (eligible, ineligible), `rate_bps`         |
-| `GET /purchase/reports/purchase-lines[/export]`               | `reports.purchase.view` [+ `.export`]                   | `supplier_id`, `item_kind`                                                                 |
-| `GET /purchase/reports/itc-summary[/export]`                  | `reports.purchase.view` [+ `.export`]                   | none                                                                                       |
-| `GET /{module}/{list}/export?format=csv\|xlsx&<list filters>` | the list's read + `<module>.<group>.export`; list scope | exactly the list's own                                                                     |
+| Route                                                         | Permission                                                                           | Filters                                                                                    |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------ |
+| `GET /orders/reports/sales-register[/export]`                 | `reports.sales.view` [+ `.export`]; orders scope                                     | `customer_id`, `seller_id`, `kind` (invoice, credit_note), `place_of_supply`, `registered` |
+| `GET /orders/reports/gstr-1?section=`                         | `reports.gst.view`                                                                   | `section` = summary, b2b, b2cl, b2cs, cdnr, cdnur, nil, hsn-b2b, hsn-b2c, docs             |
+| `GET /orders/reports/gstr-1/export?format=json\|csv\|xlsx`    | `reports.gst.export`                                                                 | `json` the portal file, `csv` one section (offline tool; `section` required), `xlsx` all   |
+| `GET /orders/reports/gstr-3b[/export]?section=3.1\|3.2`       | `reports.gst.view` [+ `.export`]                                                     | `section`                                                                                  |
+| `GET /purchase/reports/purchase-register[/export]`            | `reports.purchase.view` [+ `.export`]                                                | `supplier_id`, `kind` (bill, debit_note), `itc` (eligible, ineligible), `rate_bps`         |
+| `GET /purchase/reports/purchase-lines[/export]`               | `reports.purchase.view` [+ `.export`]                                                | `supplier_id`, `item_kind`                                                                 |
+| `GET /purchase/reports/itc-summary[/export]`                  | `reports.gst.view` [+ `.export`] (ITC is a tax figure; accounts roles only, call 12) | none                                                                                       |
+| `GET /{module}/{list}/export?format=csv\|xlsx&<list filters>` | the list's read + `<module>.<group>.export`; list scope                              | exactly the list's own                                                                     |
 
 All under `/api/v1`. GST reports answer the whole company; the sales register the caller's orders scope.
 
@@ -322,5 +322,5 @@ pinned until then (no web search was done in writing this).
 
 ## Open questions
 
-None for the owner. For the controller at merge: the ADR number (next free; the Go plan calls it ADR-EXPORT; w1-documents
-holds 0088) and migration versions (assigned at merge).
+None for the owner. For the controller at merge: the ADR number (next free; the Go plan calls it ADR-EXPORT; no slice holds a number in
+advance) and migration versions (assigned at merge).

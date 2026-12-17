@@ -411,9 +411,10 @@ drug-licence register.
   reminders move to the winner one per transaction (`crm.reminder_reassigned.v1` with `from_lead_id`, `lead_id`).
 - **Licences** use the shared `internal/common/druglicence` vocabulary (w1-documents: forms list, `valid_from`,
   `valid_to`, active / inactive). Quotation warns on an expired, unknown-expiry or missing licence; an order with a
-  Schedule H/H1 line is blocked only on a known-expired licence, through an Orders replica (event-carried
-  `crm.lead_licences_changed.v1`, newer `occurred_at_utc` wins). Whether a missing or unknown-expiry licence should
-  block is the owner's call.
+  Schedule H/H1 line is blocked on a known-expired licence (`licence_expired`) and when the customer has no licence on
+  file (`licence_missing`: a sale without the buyer's licence is not allowed; controller ruling 2026-12-17), through an
+  Orders replica (event-carried `crm.lead_licences_changed.v1`, newer `occurred_at_utc` wins); a licence with no expiry
+  date only warns.
 - **Channel** ("how the customer came to the company") is separate from `source` ("how the lead entered LeadKart");
   marketplace and import are sources, not channels.
 
