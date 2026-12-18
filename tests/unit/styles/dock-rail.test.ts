@@ -18,3 +18,15 @@ describe('the side rail', () => {
 		expect(css).toMatch(/--shell-dock-pebble:\s*max\(/);
 	});
 });
+
+describe('the rail reads its measures from tokens', () => {
+	const room = /--dock-rail-room:\s*calc\(([\s\S]*?)\);/.exec(css)?.[1] ?? '';
+	it('has no bare length in its room, only tokens', () => {
+		expect(room).not.toBe('');
+		expect(room).not.toMatch(/\d(rem|px)\b/);
+	});
+	it('the label room and the bottom item floor come from one name floor', () => {
+		expect(css).toMatch(/--dock-label-room:\s*calc\(var\(--dock-name-floor\)/);
+		expect(css).toMatch(/--dock-item-min-w:\s*calc\(var\(--dock-name-floor\)/);
+	});
+});
