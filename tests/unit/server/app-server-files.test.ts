@@ -411,7 +411,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// device_token is parsed by tokenPairSchema and goes no further: the action only redirects, no body reaches the
 	// browser. The 423 copy is words only (en.json). Imports and other callees unchanged; nothing logged. Re-read in
 	// full after prettier; hash computed with a scratch sha256 script (CRLF normalised), not from a failure.
-	'(auth)/signin/+page.server.ts': 'd23ca52bf8c91b33207ba442',
+	// F7 fix wave 1 review (2026-12-18, M-2), re-read in full: the one changed line passes the choice token to
+	// setChoiceRef(cookies, deviceHash, token), which now writes lk_company_choice_ref as `<hash>.<HMAC(hash, token)>`
+	// (the BFF's cookie secret, its own label), so a hash planted by script is never trusted at the picker. Go call,
+	// other cookies, imports and callees unchanged; nothing logged. Hash by scratch sha256 script, not from a failure.
+	'(auth)/signin/+page.server.ts': '90c18ebfd85d95fb5d5781ca',
 	// New (2026-12-07, ADR 0079, BFF_API_CHANGES 5m parts 2 and 3), read in full. Go calls: load, sign-in mode POST
 	// /v1/auth/login/companies (goAuthFetch, the parked token in the body); load, switch mode GET capabilities
 	// (loadCapabilities); action, sign-in mode POST /v1/auth/login/company (goAuthFetch, token + membership_id);
@@ -435,7 +439,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// untouched. On a 200 in sign-in mode establishSession(..., choiceRef) overwrites that email's device cookie from
 	// the answer's device_token. No new cookie name here beyond those two reads. Imports unchanged otherwise; nothing
 	// logged. Re-read in full after prettier; hash computed with a scratch sha256 script, not from a failure.
-	'(auth)/choose-company/+page.server.ts': 'ffba8efe9173771d9bc038f5',
+	// F7 fix wave 1 review (2026-12-18, M-2/I-2), re-read in full: choiceRef is now readChoiceRef(cookies, token): the
+	// parked hash is accepted only when its MAC covers THIS choice token (forged, planted or another choice's: ignored,
+	// so no header, no device cookie, no ref). establishSession now also renews an existing lk_device_ref on a switch
+	// (no new write here). Go calls, imports and callees unchanged; nothing logged. Hash by scratch script, not a failure.
+	'(auth)/choose-company/+page.server.ts': '1681cc375522a56e5d6acd7b',
 	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
 	// pins with them. Each was read in full before it went: forgot-password made one Go call
 	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST
@@ -539,7 +547,12 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// x-device-token is dropped on every route (pinned by device-token.test.ts and the known-browser e2e). No new Go
 	// call, no cookie written, no forwarded browser value; impersonation, scope, redirect, 401 and streaming branches
 	// untouched. Re-read in full after prettier; hash computed with a scratch sha256 script, not from a failure.
-	'api/[...path]/+server.ts': '66503a7fa44c2f8cd6bb417f',
+	// F7 fix wave 1 review (2026-12-18, M-6), re-read in full: the device-header block now also requires !asCompany, so
+	// no X-Device-Token goes out on a call made as an impersonated person (Bearer is the scoped token). Nothing else
+	// changed here: the three login-MFA paths are refused by isTokenEndpoint (proxy.ts, M-1), and deviceHeaders sends a
+	// value only in Go's token spelling (M-3). No new Go call, cookie write or forwarded browser value. Hash by scratch
+	// script, not from a failure.
+	'api/[...path]/+server.ts': '911456822ae7e09c3146c880',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

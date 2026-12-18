@@ -22,7 +22,7 @@
 		},
 		"signin": {
 			"canRetryNow": "You can try again now.",
-			"lockedLater": "Too many attempts. Try again later.",
+			"lockedLater": "Too many wrong passwords for this address from this browser. Try again later, or ask your company's admin to reset your password.",
 			"title": "Sign in",
 			"subtitle": "Use your work email and password.",
 			"note": "Ask your company admin to reset your password.",

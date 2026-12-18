@@ -15,9 +15,9 @@
  * the session's (step-up and the signed-in code routes). The last two are kept as the hash only (`lk_device_ref`,
  * `lk_company_choice_ref`), so no address is stored beside a session. Never log a token, never put one in a URL.
  */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { Cookies } from '@sveltejs/kit';
-import { isProd } from './config';
+import { config, isProd } from './config';
 
 /** Go's header, lowercase as the BFF builds its headers. */
 const DEVICE_HEADER = 'x-device-token';
@@ -27,12 +27,24 @@ const DEVICE_MAX_AGE = 180 * 24 * 3600;
 const HASH_LENGTH = 16;
 const HASH_PATTERN = /^[0-9a-f]{16}$/;
 
-/** The first 16 hex characters of SHA-256 of the canonical (trimmed, lowercased) email. */
+/**
+ * Go's canonical address (leadkart-go internal/common/email `New`): trim, net/mail, lowercase. The sign-in field has no
+ * format check, so what reaches Go can be spelled `<a@b.co>` or `Name<a@b.co>` as well; both are unwrapped here (a
+ * space anywhere is refused by Go before it counts anything). Lowercasing is per code point like Go's unicode.ToLower
+ * (a word-final capital sigma is σ, never ς; İ is i). RFC 5322 comments and quoted local parts are not mirrored: such
+ * a spelling gets a cookie name of its own, which is only an unknown browser for it, never trust for another address.
+ */
+function canonicalEmail(raw: string): string {
+	const trimmed = raw.trim();
+	const angled = /^[^<>\s]*<([^<>\s]+)>$/.exec(trimmed);
+	return [...(angled?.[1] ?? trimmed)]
+		.map((c) => (c === '\u0130' ? 'i' : c.toLowerCase()))
+		.join('');
+}
+
+/** The first 16 hex characters of SHA-256 of the canonical email. */
 export function deviceHashOf(email: string): string {
-	return createHash('sha256')
-		.update(email.trim().toLowerCase())
-		.digest('hex')
-		.slice(0, HASH_LENGTH);
+	return createHash('sha256').update(canonicalEmail(email)).digest('hex').slice(0, HASH_LENGTH);
 }
 
 export const deviceCookieName = (hash: string): string =>
@@ -42,10 +54,21 @@ export const deviceCookieName = (hash: string): string =>
 const validDeviceHash = (value: string | undefined): string | undefined =>
 	value !== undefined && HASH_PATTERN.test(value) ? value : undefined;
 
-/** The browser's token for this email, or undefined when it has none. */
+/**
+ * Go's one spelling of a device token (device_token.go: v1.<id, 22>.<issued at, plain decimal>.<MAC, 43>, base64url,
+ * at most 160 bytes). A cookie value is the browser's to plant, so only this shape ever becomes a header: a CR/LF or
+ * junk value is ignored, never a thrown header error.
+ */
+const TOKEN_SHAPE = /^v1\.[A-Za-z0-9_-]{22}\.[1-9][0-9]{0,11}\.[A-Za-z0-9_-]{43}$/;
+const TOKEN_MAX = 160;
+
+/** The browser's token for this email, or undefined when it has none (or none in Go's spelling). */
 function readDeviceToken(cookies: Cookies, hash: string | undefined): string | undefined {
 	if (hash === undefined) return undefined;
-	return cookies.get(deviceCookieName(hash)) || undefined;
+	const token = cookies.get(deviceCookieName(hash));
+	return token !== undefined && token.length <= TOKEN_MAX && TOKEN_SHAPE.test(token)
+		? token
+		: undefined;
 }
 
 /** Written on every login answer that carries a token: a renewal overwrites. Never deleted by this app. */
@@ -84,7 +107,6 @@ const DEVICE_REF_COOKIE = (): string => (isProd() ? '__Host-lk_device_ref' : 'lk
 /** The same, parked between the password step and the company choice (the picker's path only, five minutes). */
 const CHOICE_REF_COOKIE = 'lk_company_choice_ref';
 const CHOICE_REF_PATH = '/choose-company';
-const REF_MAX_AGE = 14 * 24 * 3600;
 const CHOICE_REF_MAX_AGE = 300;
 
 export const readDeviceRef = (cookies: Cookies): string | undefined =>
@@ -96,7 +118,9 @@ export function setDeviceRef(cookies: Cookies, hash: string): void {
 		httpOnly: true,
 		secure: isProd(),
 		sameSite: 'strict',
-		maxAge: REF_MAX_AGE
+		// as long as the device cookie it points at: a session's refresh cookie rolls and a switch opens a new family, so
+		// the session can outlive any shorter life; it is deleted with the session (clearAuthCookies) and renewed with it
+		maxAge: DEVICE_MAX_AGE
 	});
 }
 
@@ -104,11 +128,35 @@ export function clearDeviceRef(cookies: Cookies): void {
 	cookies.delete(DEVICE_REF_COOKIE(), { path: '/' });
 }
 
-export const readChoiceRef = (cookies: Cookies): string | undefined =>
-	validDeviceHash(cookies.get(CHOICE_REF_COOKIE));
+/**
+ * The choice ref is `<hash>.<MAC>`, the MAC (the BFF's cookie secret, its own label) over the hash AND the choice token:
+ * a hash planted by script or a sibling subdomain, or one minted for another choice, fails and is ignored, so one
+ * person's token can never be written into another email's device cookie.
+ */
+const choiceMac = (hash: string, token: string): string =>
+	createHmac('sha256', config.SCOPE_COOKIE_SECRET)
+		.update(`choice-ref:${hash}:${token}`)
+		.digest('base64url');
 
-export function setChoiceRef(cookies: Cookies, hash: string, maxAge = CHOICE_REF_MAX_AGE): void {
-	cookies.set(CHOICE_REF_COOKIE, hash, {
+/** The hash parked for THIS choice token, or undefined (absent, malformed, forged or another choice's). */
+export function readChoiceRef(cookies: Cookies, token: string): string | undefined {
+	const value = cookies.get(CHOICE_REF_COOKIE);
+	const dot = value?.indexOf('.') ?? -1;
+	if (value === undefined || dot !== HASH_LENGTH) return undefined;
+	const hash = validDeviceHash(value.slice(0, dot));
+	if (hash === undefined) return undefined;
+	const given = Buffer.from(value.slice(dot + 1));
+	const want = Buffer.from(choiceMac(hash, token));
+	return given.length === want.length && timingSafeEqual(given, want) ? hash : undefined;
+}
+
+export function setChoiceRef(
+	cookies: Cookies,
+	hash: string,
+	token: string,
+	maxAge = CHOICE_REF_MAX_AGE
+): void {
+	cookies.set(CHOICE_REF_COOKIE, `${hash}.${choiceMac(hash, token)}`, {
 		path: CHOICE_REF_PATH,
 		httpOnly: true,
 		secure: isProd(),

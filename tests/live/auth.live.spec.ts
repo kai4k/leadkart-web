@@ -173,23 +173,30 @@ test('too many wrong passwords lock the member, and say so', async ({ page, diag
 
 /**
  * The known browser against the real Go (gap audit F7, BFF_API_CHANGES 5ap): a person who signed in once from this
- * browser is not locked out by a stranger's ten wrong passwords; the stranger's browser is. Written to run on the
- * real Go in CI's live lane; it has not been run against one yet.
+ * browser is not locked out by a stranger's ten wrong passwords; the stranger's browser is. Written for the real Go's
+ * live lane; it has not been run against one yet.
  *
- * Precondition (Go's rule, not the web's): the file's person has a SETTLED password, one proved at a sign-in at least
- * 15 minutes after it was set (not a temporary or admin-typed one). `LIVE_PASSWORD_SETTLE_MS` is how long the first
- * sign-in waits for that when the suite has just made the person (CI sets it; a long-lived person needs none).
+ * The person is a dedicated one the setup never re-passwords: Go trusts a browser only when the sign-in proves a
+ * password settled for 15 minutes, and every person this suite makes has just had theirs set (people.ts), the file's
+ * person and the Super Admin included (the Super Admin is never locked by this suite). So the flow runs for a person
+ * the Go bootstrap seed made long enough before the run, given as LK_LIVE_SETTLED_EMAIL and LK_LIVE_SETTLED_PASSWORD;
+ * without them it is skipped. It never touches the file's own person or the victim member: the lock it causes ends by
+ * itself (the stranger's browser only) and no cleanup needs a sign-in, so the file's afterAll is unaffected, and a
+ * rerun inside the lock window skips itself (its fresh browser is a stranger too).
  *
  * Step 1: the owner signs in once (the browser is now known, cookie `lk_device_<h>`).
  * Step 2: a stranger (another browser, another address) sends 10 wrong passwords for the same email: locked.
- * Step 3: the owner's browser signs in with the right password (not locked) and steps up through the proxy.
- * Step 4: a second step without the browser's cookie answers 401 mfa_challenge_expired (sign in again).
+ * Step 3: the owner's browser signs in with the right password (not locked) and the cookie rides on the step-up
+ *   through the proxy: the person has no second factor, so Go's exact answer is 403 mfa_not_offered, never the 423 a
+ *   header-less call gets while the stranger's lock stands.
+ *
+ * Not here (MFA web lane, PL-WebB): "a second step without the cookie answers 401 mfa_challenge_expired" needs an
+ * MFA-enrolled seeded person and a real cookie-bound challenge, and a step-up success needs that person's TOTP.
  */
-
-const ownerEmail = fileCredentials(import.meta.filename).email;
-const DEVICE_COOKIE = `lk_device_${createHash('sha256').update(ownerEmail.trim().toLowerCase()).digest('hex').slice(0, 16)}`;
-const SETTLE_MS = Number(process.env.LIVE_PASSWORD_SETTLE_MS ?? 0);
-const GO = process.env.LIVE_GO_API_URL ?? 'http://localhost:8080';
+const settled = {
+	email: process.env.LK_LIVE_SETTLED_EMAIL,
+	password: process.env.LK_LIVE_SETTLED_PASSWORD
+};
 
 test('the owner’s browser stays known while a stranger is locked', async ({
 	browser,
@@ -197,19 +204,32 @@ test('the owner’s browser stays known while a stranger is locked', async ({
 	page,
 	context
 }) => {
-	test.setTimeout(SETTLE_MS + 180_000);
-	const { email, password } = fileCredentials(import.meta.filename);
-	if (SETTLE_MS > 0) await page.waitForTimeout(SETTLE_MS);
+	test.skip(
+		!settled.email || !settled.password,
+		'needs LK_LIVE_SETTLED_EMAIL and LK_LIVE_SETTLED_PASSWORD: a person seeded by Go whose password is older than 15 minutes (none exists in the suite)'
+	);
+	const email = settled.email!;
+	const password = settled.password!;
+	const deviceCookie = `lk_device_${createHash('sha256').update(email.trim().toLowerCase()).digest('hex').slice(0, 16)}`;
+	test.setTimeout(180_000);
 
 	// 1. the owner signs in once: the BFF keeps Go's device_token httpOnly, per email
-	await signIn(page, email, password);
+	await page.goto('/signin');
 	await hydrated(page);
-	const kept = (await context.cookies()).find((c) => c.name === DEVICE_COOKIE);
+	const first = await submitSignIn(page, email, password);
+	test.skip(
+		first === 423,
+		'a previous run’s stranger lock is still running: this fresh browser is a stranger too'
+	);
+	expect([200, 303]).toContain(first);
+	await page.waitForURL(/\/home$/);
+	await hydrated(page);
+	const kept = (await context.cookies()).find((c) => c.name === deviceCookie);
 	expect(kept?.httpOnly).toBe(true);
 	await page.getByRole('button', { name: 'User menu' }).click();
 	await page.getByRole('menuitem', { name: /sign out/i }).click();
 	await page.waitForURL(/\/signin/);
-	expect((await context.cookies()).find((c) => c.name === DEVICE_COOKIE)?.value).toBe(kept?.value);
+	expect((await context.cookies()).find((c) => c.name === deviceCookie)?.value).toBe(kept?.value);
 
 	// 2. a stranger's browser, another address: ten wrong passwords lock it
 	await inOwnContext(
@@ -229,27 +249,17 @@ test('the owner’s browser stays known while a stranger is locked', async ({
 		}
 	);
 
-	// 3. the owner's browser, same email, right password: not locked, and the cookie steps up through the proxy
-	await signIn(page, email, password);
+	// 3. the owner's browser, same email, right password: not locked, and its cookie rides on the step-up
+	await page.goto('/signin');
+	await hydrated(page);
+	expect([200, 303]).toContain(await submitSignIn(page, email, password));
+	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	const csrf = (await context.cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
 	const stepUp = await page.request.post('/api/v1/auth/step-up', {
 		headers: { 'x-csrf-token': csrf, [SCOPE_CONTEXT_HEADER]: await currentFingerprint(context) },
 		data: { code: '000000' }
 	});
-	// Go answers it (a person with no second factor gets its own refusal); the BFF neither 404s it nor 5xxs
-	expect(stepUp.status()).toBeLessThan(500);
-	expect(stepUp.status()).not.toBe(404);
-});
-
-test('a second step without the browser’s cookie answers 401 mfa_challenge_expired', async () => {
-	// Go itself: the BFF never lets a browser reach /auth/login/mfa. A challenge bound to a known browser answers the
-	// same without its X-Device-Token; a malformed token is the form this check can mint without an enrolled person.
-	const answer = await fetch(`${GO}/api/v1/auth/login/mfa`, {
-		method: 'POST',
-		headers: { 'content-type': 'application/json' },
-		body: JSON.stringify({ mfa_token: 'not-a-challenge', code: '000000' })
-	});
-	expect(answer.status).toBe(401);
-	expect(((await answer.json()) as { error?: string }).error).toBe('mfa_challenge_expired');
+	expect(stepUp.status()).toBe(403);
+	expect(((await stepUp.json()) as { error?: string }).error).toBe('mfa_not_offered');
 });

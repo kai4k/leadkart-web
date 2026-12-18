@@ -224,7 +224,8 @@ async function proxy(
 	}
 	// The known browser (F7): the routes that read it get the cookie of the session's email, from the BFF's own
 	// cookies; a browser-sent x-device-token is dropped like every header (the headers above are built from scratch).
-	if (readsDeviceToken(request.method, path)) {
+	// Never while impersonating: the call is the impersonated person's and the operator's own token can never count there.
+	if (!asCompany && readsDeviceToken(request.method, path)) {
 		for (const [name, value] of Object.entries(deviceHeaders(cookies, readDeviceRef(cookies)))) {
 			upstreamHeaders.set(name, value);
 		}

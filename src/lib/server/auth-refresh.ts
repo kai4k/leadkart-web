@@ -29,7 +29,7 @@ import {
 	setSigninNotice
 } from './cookies.ts';
 import { goAuthFetch } from './proxy.ts';
-import { setDeviceRef, setDeviceToken } from './device.ts';
+import { readDeviceRef, setDeviceRef, setDeviceToken } from './device.ts';
 import { clearOperatorScope } from './scope.ts';
 
 export const tokenPairSchema = z.object({
@@ -160,9 +160,10 @@ export function establishSession(cookies: Cookies, tokens: TokenPair, deviceHash
 	setMustChangePassword(cookies, tokens.must_change_password === true);
 	// The known browser (device.ts): a full sign-in's token overwrites this email's cookie; the session remembers
 	// which email it was (the hash only). A company switch passes no hash and keeps the session's.
-	if (deviceHash !== undefined) {
-		setDeviceRef(cookies, deviceHash);
-		if (tokens.device_token !== undefined) setDeviceToken(cookies, deviceHash, tokens.device_token);
+	const ref = deviceHash ?? readDeviceRef(cookies);
+	if (ref !== undefined) setDeviceRef(cookies, ref);
+	if (deviceHash !== undefined && tokens.device_token !== undefined) {
+		setDeviceToken(cookies, deviceHash, tokens.device_token);
 	}
 	clearSigninNotice(cookies);
 	clearCompanyChoice(cookies);
@@ -233,6 +234,9 @@ export async function refreshSession(
 		setAuthCookies(cookies, result.tokens.access_token, result.tokens.refresh_token, {
 			keepCsrf: true
 		});
+		// the ref lives with the session cookies: renewed with them, so it never lapses under a live session
+		const ref = readDeviceRef(cookies);
+		if (ref !== undefined) setDeviceRef(cookies, ref);
 		// Go's refresh body says whether the password must change, like the login body: follow it, so
 		// the gate appears when an admin reset the password meanwhile and lifts when it no longer
 		// applies. A body without the field keeps what the session had. Setting it also renews the

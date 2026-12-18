@@ -140,7 +140,7 @@ export const actions: Actions = {
 				clearAuthCookies(cookies);
 				setCompanyChoice(cookies, choice.data.company_choice_token, choice.data.expires_at);
 				// the choice step sends the same email's cookie (the hash only is parked with the token)
-				setChoiceRef(cookies, deviceHash);
+				setChoiceRef(cookies, deviceHash, choice.data.company_choice_token);
 				const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
 				throw redirect(303, withNext('/choose-company', next));
 			}

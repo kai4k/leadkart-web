@@ -69,7 +69,11 @@ const TOKEN_ENDPOINTS = new Set([
 	'v1/auth/refresh',
 	'v1/auth/login/companies',
 	'v1/auth/login/company',
-	'v1/auth/company-switches'
+	'v1/auth/company-switches',
+	// the second step of a sign-in (F7 review M-1): the BFF's own server routes own these, never the browser
+	'v1/auth/login/mfa',
+	'v1/auth/login/mfa/enrolment',
+	'v1/auth/login/mfa/enrolment/confirmation'
 ]);
 export function isTokenEndpoint(path: string): boolean {
 	return TOKEN_ENDPOINTS.has(path);

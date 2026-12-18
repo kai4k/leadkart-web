@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, resetMock } from './helpers/mock';
+import { E2E_DEVICE_TOKEN } from './helpers/fake-jwt';
 import { signInAsTier } from './helpers/sign-in';
 import { currentFingerprint } from './helpers/scope-fingerprint';
 
@@ -23,14 +24,14 @@ test.describe('the known browser', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', email: EMAIL });
 		const kept = (await context.cookies()).find((c) => c.name === NAME);
 		expect(kept).toMatchObject({
-			value: 'e2e-device-token',
+			value: E2E_DEVICE_TOKEN,
 			httpOnly: true,
 			sameSite: 'Lax',
 			path: '/'
 		});
 		// no script on the page can read it, and nothing of it is in the markup
 		expect(await page.evaluate(() => document.cookie)).not.toContain('lk_device');
-		expect(await page.content()).not.toContain('e2e-device-token');
+		expect(await page.content()).not.toContain(E2E_DEVICE_TOKEN);
 
 		let logins = (await listMockCalls()).filter((c) => c.path === '/api/v1/auth/login');
 		expect(logins).toHaveLength(1);
@@ -40,14 +41,14 @@ test.describe('the known browser', () => {
 		await page.getByRole('button', { name: 'User menu' }).click();
 		await page.getByRole('menuitem', { name: /sign out/i }).click();
 		await page.waitForURL(/\/signin/);
-		expect((await context.cookies()).find((c) => c.name === NAME)?.value).toBe('e2e-device-token');
+		expect((await context.cookies()).find((c) => c.name === NAME)?.value).toBe(E2E_DEVICE_TOKEN);
 
 		await page.getByRole('textbox', { name: /email/i }).fill(EMAIL);
 		await page.getByRole('textbox', { name: /password/i }).fill('Test1234!');
 		await page.getByRole('button', { name: /sign in/i }).click();
 		await page.waitForURL(/\/home$/);
 		logins = (await listMockCalls()).filter((c) => c.path === '/api/v1/auth/login');
-		expect(logins[1]['x-device-token']).toBe('e2e-device-token');
+		expect(logins[1]['x-device-token']).toBe(E2E_DEVICE_TOKEN);
 	});
 
 	test('a browser-sent X-Device-Token never reaches Go', async ({ page, context }) => {

@@ -29,6 +29,7 @@
 import type { z } from 'zod';
 import {
 	CapabilitiesDto as GoCapabilitiesDto,
+	LoginResponse as GoLoginResponse,
 	SessionDto as GoSessionDto,
 	type TenantDto as GoTenantDto,
 	type UserDto as GoUserDto
@@ -131,23 +132,27 @@ export function fakeRefreshToken(familyId: string = TEST_FAMILY_ID): string {
  * (e.g. `{ is_platform: true }` for Platform-tier tests, or
  * `{ permission: ['tenant.admin'] }` for tenant-admin tier).
  */
-export function fakeLoginResponse(claimOverrides: Record<string, unknown> = {}): {
-	must_change_password: boolean;
-	access_token: string;
-	refresh_token: string;
-	access_token_expires_at: string;
-	token_type: string;
-	device_token: string;
-} {
-	return {
-		access_token: fakeAccessToken(claimOverrides),
-		refresh_token: fakeRefreshToken(),
-		access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
-		token_type: 'Bearer',
-		must_change_password: false,
-		// a full sign-in answers the known-browser token (F7, BFF_API_CHANGES 5ap)
-		device_token: 'e2e-device-token'
-	};
+/** A device token in Go's one spelling (device_token.go): the BFF sends a cookie value on only when it has this shape. */
+export const E2E_DEVICE_TOKEN = `v1.${'e2eDeviceId'.padEnd(22, 'A')}.1766000000.${'e2eDeviceMac'.padEnd(43, 'B')}`;
+
+export function fakeLoginResponse(
+	claimOverrides: Record<string, unknown> = {}
+): z.infer<typeof GoLoginResponse> {
+	// the schema faker fills what Go requires; only what the specs read is pinned (the tokens, the Bearer type, the
+	// known-browser token of a full sign-in: BFF_API_CHANGES 5ap)
+	return fake(
+		GoLoginResponse,
+		{
+			access_token: fakeAccessToken(claimOverrides),
+			refresh_token: fakeRefreshToken(),
+			access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
+			token_type: 'Bearer',
+			must_change_password: false,
+			device_token: E2E_DEVICE_TOKEN
+		},
+		// callable at import time (a spec's module-level body): a fixed seed, not the running test's
+		{ seed: 'fakeLoginResponse' }
+	);
 }
 
 function base64url(s: string): string {

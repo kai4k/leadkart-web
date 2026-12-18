@@ -130,7 +130,7 @@ export const actions: Actions = {
 		if (!parsed.success) return failForm(422, { formErrorKey: NOT_AVAILABLE });
 		const { membership_id } = parsed.data;
 
-		const choiceRef = readChoiceRef(cookies);
+		const choiceRef = token !== null ? readChoiceRef(cookies, token) : undefined;
 		const call = await callGoForAction(() =>
 			token !== null
 				? goAuthFetch('/v1/auth/login/company', {
