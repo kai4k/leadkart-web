@@ -171,6 +171,7 @@ describe('the filtered static list, compared with an independently written expec
 			'android-chrome-512x512.png',
 			'import-templates/batches.xlsx',
 			'import-templates/customers.xlsx',
+			'import-templates/leads.xlsx',
 			'import-templates/medicines.xlsx',
 			'import-templates/open-bills.xlsx',
 			'import-templates/suppliers.xlsx',
