@@ -12,6 +12,7 @@ export const LoginResponse = /*#__PURE__*/ z
 		refresh_token: /*#__PURE__*/ z.string(),
 		access_token_expires_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		token_type: /*#__PURE__*/ z.literal('Bearer'),
-		must_change_password: /*#__PURE__*/ z.boolean()
+		must_change_password: /*#__PURE__*/ z.boolean(),
+		device_token: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

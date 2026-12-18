@@ -182,6 +182,10 @@ import { AssignLeadResponse } from './contract/schema/AssignLeadResponse';
 import { HandoverSummaryResponse } from './contract/schema/HandoverSummaryResponse';
 import { BulkAssignLeadsRequest } from './contract/schema/BulkAssignLeadsRequest';
 import { BulkAssignLeadsResponse } from './contract/schema/BulkAssignLeadsResponse';
+import { BulkChangeStageRequest } from './contract/schema/BulkChangeStageRequest';
+import { BulkChangeResponse } from './contract/schema/BulkChangeResponse';
+import { BulkChangeTemperatureRequest } from './contract/schema/BulkChangeTemperatureRequest';
+import { BulkAddRemindersRequest } from './contract/schema/BulkAddRemindersRequest';
 import { ChangeStageRequest } from './contract/schema/ChangeStageRequest';
 import { ChangeTemperatureRequest } from './contract/schema/ChangeTemperatureRequest';
 import { LeadAssignmentDto } from './contract/schema/LeadAssignmentDto';
@@ -194,6 +198,10 @@ import { LeadCallDto } from './contract/schema/LeadCallDto';
 import { ListLeadCallsResponse } from './contract/schema/ListLeadCallsResponse';
 import { LogCallRequest } from './contract/schema/LogCallRequest';
 import { LogCallResponse } from './contract/schema/LogCallResponse';
+import { LeadNoteDto } from './contract/schema/LeadNoteDto';
+import { ListLeadNotesResponse } from './contract/schema/ListLeadNotesResponse';
+import { AddLeadNoteRequest } from './contract/schema/AddLeadNoteRequest';
+import { AddLeadNoteResponse } from './contract/schema/AddLeadNoteResponse';
 import { CreateWorkItemRequest } from './contract/schema/CreateWorkItemRequest';
 import { CreateWorkItemResponse } from './contract/schema/CreateWorkItemResponse';
 import { WorkItemDto } from './contract/schema/WorkItemDto';
@@ -337,6 +345,10 @@ import { CreateReminderRequest } from './contract/schema/CreateReminderRequest';
 import { CreateReminderResponse } from './contract/schema/CreateReminderResponse';
 import { CustomerImportRow } from './contract/schema/CustomerImportRow';
 import { BulkImportCustomersRequest } from './contract/schema/BulkImportCustomersRequest';
+import { LeadImportRow } from './contract/schema/LeadImportRow';
+import { BulkImportLeadsRequest } from './contract/schema/BulkImportLeadsRequest';
+import { FollowUpImportRow } from './contract/schema/FollowUpImportRow';
+import { BulkImportFollowUpsRequest } from './contract/schema/BulkImportFollowUpsRequest';
 import { sort__2 } from './contract/schema/sort__2';
 import { CancelReminderRequest } from './contract/schema/CancelReminderRequest';
 import { RescheduleReminderRequest } from './contract/schema/RescheduleReminderRequest';
@@ -623,6 +635,10 @@ export {
 	HandoverSummaryResponse,
 	BulkAssignLeadsRequest,
 	BulkAssignLeadsResponse,
+	BulkChangeStageRequest,
+	BulkChangeResponse,
+	BulkChangeTemperatureRequest,
+	BulkAddRemindersRequest,
 	ChangeStageRequest,
 	ChangeTemperatureRequest,
 	LeadAssignmentDto,
@@ -635,6 +651,10 @@ export {
 	ListLeadCallsResponse,
 	LogCallRequest,
 	LogCallResponse,
+	LeadNoteDto,
+	ListLeadNotesResponse,
+	AddLeadNoteRequest,
+	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
 	WorkItemDto,
@@ -778,6 +798,10 @@ export {
 	CreateReminderResponse,
 	CustomerImportRow,
 	BulkImportCustomersRequest,
+	LeadImportRow,
+	BulkImportLeadsRequest,
+	FollowUpImportRow,
+	BulkImportFollowUpsRequest,
 	sort__2,
 	CancelReminderRequest,
 	RescheduleReminderRequest,
@@ -1065,6 +1089,10 @@ export const schemas = {
 	HandoverSummaryResponse,
 	BulkAssignLeadsRequest,
 	BulkAssignLeadsResponse,
+	BulkChangeStageRequest,
+	BulkChangeResponse,
+	BulkChangeTemperatureRequest,
+	BulkAddRemindersRequest,
 	ChangeStageRequest,
 	ChangeTemperatureRequest,
 	LeadAssignmentDto,
@@ -1077,6 +1105,10 @@ export const schemas = {
 	ListLeadCallsResponse,
 	LogCallRequest,
 	LogCallResponse,
+	LeadNoteDto,
+	ListLeadNotesResponse,
+	AddLeadNoteRequest,
+	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
 	WorkItemDto,
@@ -1220,6 +1252,10 @@ export const schemas = {
 	CreateReminderResponse,
 	CustomerImportRow,
 	BulkImportCustomersRequest,
+	LeadImportRow,
+	BulkImportLeadsRequest,
+	FollowUpImportRow,
+	BulkImportFollowUpsRequest,
 	sort__2,
 	CancelReminderRequest,
 	RescheduleReminderRequest,
@@ -1557,6 +1593,11 @@ account, unknown email, locked account) answers this the same way.
 				name: 'body',
 				type: 'Body',
 				schema: LoginRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
@@ -1589,6 +1630,13 @@ is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;. A person wit
 sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 counts, the countdown goes on, and on the tenth try it is the &#x60;423&#x60;. Only a
 login&#x27;s own successful sign-in, or that company&#x27;s admin reset of it, clears its count.
+A KNOWN browser (a valid &#x60;X-Device-Token&#x60;, see the header) keeps its own count of wrong
+passwords, with the same ten and the same 15 minutes: it neither reads nor writes the
+login&#x27;s count or lock, so a stranger&#x27;s wrong guesses lock only browsers that never
+signed in (&#x60;423 account_locked&#x60; means &quot;new browsers are paused&quot;, not &quot;you are locked
+out&quot;). A right password clears only the count it was counted on; the unknown browsers&#x27;
+count clears only through an unknown browser&#x27;s sign-in or the admin reset, which clears
+the login&#x27;s own count and every known browser&#x27;s of that login, never another login&#x27;s.
 Every answer of this route costs the same work: at least three password verifies.
 `,
 				schema: ErrorResponse
@@ -1794,6 +1842,11 @@ Limited per PERSON, shared with &#x60;POST /api/v1/auth/login/companies&#x60; (s
 				name: 'body',
 				type: 'Body',
 				schema: CompanyChoiceRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
@@ -1899,6 +1952,11 @@ Limited per PERSON (&#x60;rate_limit.mfa&#x60;, default 6/min burst 10).
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
@@ -2043,6 +2101,11 @@ without codes. A wrong code is &#x60;401 mfa_code_invalid {attempts_left}&#x60;,
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: MfaEnrolmentConfirmationResponse,
@@ -2292,6 +2355,13 @@ pending one. Confirm with &#x60;.../enrolment/confirmation&#x60;. &#x60;Cache-Co
 captured for replay (the answer is a secret).
 `,
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
 		response: MfaSecretResponse,
 		errors: [
 			{
@@ -2344,6 +2414,11 @@ the session login&#x27;s lockout, and the held factor is untouched. Never captur
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeOnlyRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: RecoveryCodesResponse,
@@ -2398,6 +2473,13 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 a step-up in the last 5 minutes (&#x60;403 step_up_required&#x60;); no body. Never captured for replay.
 `,
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
 		response: RecoveryCodesResponse,
 		errors: [
 			{
@@ -2790,6 +2872,11 @@ token).
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeOnlyRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: StepUpResponse,
@@ -4190,7 +4277,7 @@ Every row ends in one state:
 A commit is one transaction: its leads, the source keys they claim, its to-fix rows held in the inbox and one
 &#x60;crm.customers_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;customers&#x60;). A key or phone another import
 took meanwhile is 409 &#x60;import_conflict&#x60;, nothing written. &#x60;X-Command-Id&#x60; is required on a commit (400
-&#x60;import_command_id_required&#x60; without it) and replays the stored 200 to a retry. Every chunk spends one token of
+&#x60;command_id_required&#x60; without it) and replays the stored 200 to a retry. Every chunk spends one token of
 the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;).
 
 Gate &#x60;crm.customers.import&#x60; (admin tier). LeadKart staff import through an impersonation session; under
@@ -4218,7 +4305,7 @@ Gate &#x60;crm.customers.import&#x60; (admin tier). LeadKart staff import throug
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -4283,7 +4370,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 &#x60;POST /crm/customers/bulk&#x60;). It spends none of the company&#x27;s bulk budget. The answer is the row&#x27;s outcome; the
 inbox row itself changes asynchronously, typically within 2 s.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200 to a repeat.
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60; without it) and replays the stored 200 to a repeat.
 404 &#x60;inbox_row_not_found&#x60; (no such row, or one of another kind); 409 &#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; or
 &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60; (always with &#x60;errors&#x60;); a body over 1 KiB is 400 &#x60;import_request_invalid&#x60;.
 
@@ -4311,7 +4398,7 @@ Gate &#x60;crm.customers.import&#x60; (admin tier). Impersonation sessions retry
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -4343,6 +4430,202 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 422,
 				description: `&#x60;inbox_payload_invalid&#x60;: the held payload is not a row of this kind; &#x60;errors&#x60; always names the member (&#x60;unknown_field&#x60;, &#x60;invalid&#x60;, or &#x60;payload: invalid&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/follow-ups/bulk',
+		alias: 'postApiv1crmfollowUpsbulk',
+		description: `Leads workbook importer (&#x60;docs/import/leads-workbook-v1.md&#x60;, sheet Follow-ups). CRM owns the &#x60;lead_follow_ups&#x60; kind:
+each row is a call already made on a lead of the Leads sheet (&#x60;lead_key&#x60;, its &#x60;source_key&#x60;), landing in the lead&#x27;s
+call history (&#x60;GET /crm/leads/{id}/calls&#x60;). The chunk contract is the customers one (&#x60;POST /crm/customers/bulk&#x60;).
+
+A row whose lead&#x27;s key has not landed yet is &#x60;to_fix&#x60; with &#x60;waiting_for&#x60; (&#x60;ref&#x60; names the lead, kind &#x60;leads&#x60;) and
+holds in the Import inbox; it lands when the owner retries it after the lead has landed (a commit never releases waiting rows; a retry of a held lead row does). A dry run takes the lead keys in
+&#x60;assume_keys.leads&#x60; as landed. Every row ends &#x60;created&#x60;, &#x60;already_there&#x60; (its &#x60;source_key&#x60; landed before) or
+&#x60;to_fix&#x60;: &#x60;required&#x60; on &#x60;source_key&#x60; or &#x60;lead_key&#x60;, &#x60;required&#x60; / &#x60;invalid&#x60; on &#x60;date&#x60; (&#x60;YYYY-MM-DD&#x60;, read as 10:00
+India time, today allowed; &#x60;YYYY-MM-DD HH:MM&#x60; India time; or RFC 3339; never in the future), &#x60;waiting_for&#x60; on &#x60;lead_key&#x60;.
+
+&#x60;outcome&#x60; is a label of the call catalogue (Connected, No answer, Busy, Wrong number, Not interested, Interested,
+Callback requested, Converted, Other, in any case); another label lands as &#x60;other&#x60; with a &#x60;mapped_to_other&#x60; note.
+The call is filed under the member &#x60;by_mobile&#x60; or &#x60;by_email&#x60; names (matched as an owner is), else under the lead&#x27;s current owner, else the lead&#x27;s creator, else the importer (held &#x60;required&#x60; on &#x60;by_mobile&#x60; only when all four are empty);
+&#x60;by_name&#x60; is kept on it when nobody matched. A past call makes no reminder and no callback; the chunk raises each
+lead&#x27;s last contact (&#x60;last_contacted_at&#x60;), asynchronously.
+
+A commit is one transaction: its calls, the keys they claim, its held rows and one &#x60;crm.lead_follow_ups_imported.v1&#x60; event
+(the import log, &#x60;GET /imports?kind&#x3D;lead_follow_ups&#x60;). &#x60;X-Command-Id&#x60; is required on a commit.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier). LeadKart staff import through an impersonation session.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportFollowUpsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: a key was taken under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/follow-ups/bulk/retry',
+		alias: 'postApiv1crmfollowUpsbulkretry',
+		description: `The retry of a &#x60;lead_follow_ups&#x60; row the Import inbox holds, as &#x60;POST /crm/leads/bulk/retry&#x60; does for a lead. It spends
+none of the company&#x27;s bulk budget. &#x60;X-Command-Id&#x60; is required. 404 &#x60;inbox_row_not_found&#x60;; 409 &#x60;inbox_row_closed&#x60;,
+&#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60;.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkRetryRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkRetryAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;inbox_row_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;inbox_payload_invalid&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -5550,6 +5833,185 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/notes',
+		alias: 'getApiv1crmleadsLeadIdnotes',
+		description: `Newest first, cursor-paginated (ADR 0038); each row names the member who wrote it by membership id, a
+member who has left included; a note an import carried also names its author as the file wrote it
+(&#x60;by_name&#x60;). Notes are append-only: there is no route that edits or removes one. Gate &#x60;crm.leads.read&#x60;; a
+lead outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;. A &#x60;page_size&#x60; that is not a positive integer
+is 400 &#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListLeadNotesResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/:leadId/notes',
+		alias: 'postApiv1crmleadsLeadIdnotes',
+		description: `Adds one note and emits &#x60;crm.lead_note_added.v1&#x60;. A lead in ANY stage takes a note, a lost or a converted
+lead included. A note is never edited or removed (ADR 0071). Gate &#x60;crm.leads.manage&#x60;; single-lead access
+follows the list rule: a lead outside the caller&#x27;s scope answers 404 &#x60;lead_not_found&#x60;, exactly like a lead
+that does not exist.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ body: z.string().min(1).max(2000) }).passthrough()
+			},
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors.body &#x3D; [required]&#x60; — the body is empty or blank; &#x60;body_too_long&#x60; — over 2000 characters; &#x60;body_invalid_characters&#x60; — the body holds the NUL character (U+0000)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/crm/leads/:leadId/reminder-assignments',
 		alias: 'getApiv1crmleadsLeadIdreminderAssignments',
 		description: `ADR 0076 W7 and A2. When a lead is reassigned its pending reminders follow it; every follow
@@ -5929,6 +6391,116 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/crm/leads/bulk',
+		alias: 'postApiv1crmleadsbulk',
+		description: `Leads workbook importer (&#x60;docs/import/leads-workbook-v1.md&#x60;, sheet Leads). CRM owns the &#x60;leads&#x60; kind: each row
+lands as a lead of source &#x60;imported&#x60; at the stage and temperature it names (stage blank: &#x60;new&#x60;, temperature
+blank: &#x60;warm&#x60;), carrying the import and the row&#x27;s &#x60;source_key&#x60;. The chunk contract is the customers one
+(&#x60;POST /crm/customers/bulk&#x60;): 1 to 500 rows under the 1 MiB body limit, a dry run first, &#x60;import_id&#x60; on every later
+chunk, 200 &#x60;{import_id, results}&#x60; for a dry run and a commit alike, a row problem never refuses the chunk.
+
+Every row ends in one state:
+- &#x60;created&#x60; / &#x60;incomplete&#x60;: a lead (&#x60;incomplete&#x60; misses &#x60;phone&#x60;, &#x60;pincode&#x60;, &#x60;address&#x60;, &#x60;state_code&#x60; or &#x60;owner&#x60;;
+  &#x60;missing_fields&#x60; names each). Its owner is matched by &#x60;owner_mobile&#x60; or &#x60;owner_email&#x60;, never by name; nobody
+  holding them yet leaves the lead waiting for that member. A value that cannot be kept is left out with a note
+  (&#x60;invalid&#x60;, &#x60;too_long&#x60;). A lost row without &#x60;lost_reason&#x60; lands with the reason &#x60;Not given (imported)&#x60; and a
+  &#x60;defaulted&#x60; note on &#x60;lost_reason&#x60;.
+- &#x60;already_there&#x60;: its source key was imported before as a lead (customers have their own key space); skipped.
+- &#x60;to_fix&#x60;: &#x60;reasons&#x60; say why; a commit holds the row in the Import inbox. &#x60;required&#x60; / &#x60;too_long&#x60; on
+  &#x60;source_key&#x60; or &#x60;name&#x60;; &#x60;duplicate_in_workbook&#x60;; &#x60;invalid&#x60; on &#x60;stage&#x60; or &#x60;temperature&#x60; (an unknown value);
+  &#x60;clashes_with&#x60; on &#x60;phone&#x60; (a lead of the company holds it, &#x60;record_id&#x60;, or an earlier row of the import,
+  &#x60;ref&#x60;): one phone is one lead.
+
+&#x60;notes&#x60; becomes the lead&#x27;s note and &#x60;next_follow_up&#x60; (&#x60;YYYY-MM-DD&#x60;, 10:00 of the company day, or
+&#x60;YYYY-MM-DD HH:MM&#x60;) one reminder for the lead&#x27;s owner (the importer when nobody owns it yet), written
+asynchronously after the commit; a lost lead takes no reminder (&#x60;lead_terminal&#x60; note).
+
+A commit is one transaction: its leads, the keys they claim, its to-fix rows held in the inbox and one
+&#x60;crm.leads_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;leads&#x60;). &#x60;X-Command-Id&#x60; is required on a commit and
+replays the stored 200 to a retry. Every chunk spends one token of the company&#x27;s bulk import budget.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier). LeadKart staff import through an impersonation session.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportLeadsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: a key or phone was taken under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/crm/leads/bulk-assign',
 		alias: 'postApiv1crmleadsbulkAssign',
 		description: `ADR 0076 L6. Name exactly one of &#x60;lead_ids&#x60; (up to 500), &#x60;from_assignee_membership_id&#x60;
@@ -6021,6 +6593,100 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/crm/leads/bulk/retry',
+		alias: 'postApiv1crmleadsbulkretry',
+		description: `The retry of a leads row the Import inbox holds: CRM reads the held row at the &#x60;version&#x60; the caller read and lands its
+payload under the row&#x27;s import, as a one-row chunk (the rules of &#x60;POST /crm/leads/bulk&#x60;). It spends none of the
+company&#x27;s bulk budget. &#x60;X-Command-Id&#x60; is required. 404 &#x60;inbox_row_not_found&#x60;; 409 &#x60;inbox_row_closed&#x60;,
+&#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60;.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkRetryRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkRetryAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;inbox_row_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;inbox_payload_invalid&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/crm/leads/handover-summary',
 		alias: 'getApiv1crmleadshandoverSummary',
@@ -6065,6 +6731,260 @@ decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decid
 lookup and is identical for existing, unknown and suspended tenants, so it cannot
 be used to probe which tenants exist.
 (Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/reminder-additions',
+		alias: 'postApiv1crmleadsreminderAdditions',
+		description: `Up to 200 &#x60;lead_ids&#x60;, one &#x60;due_at&#x60;: each lead gets one manual reminder, for the lead&#x27;s owner, or for the
+caller when it has none. A lost lead takes none (skipped as &#x60;lead_terminal&#x60;); a lead the caller cannot see
+is skipped as &#x60;lead_not_found&#x60;. Each lead is its own transaction. &#x60;X-Command-Id&#x60; is required: each reminder&#x27;s
+id is derived from the lead and the command id, so the same call sent again after a failure part-way
+(or twice at once) adds nothing twice, and the call&#x27;s &#x60;batch_id&#x60; is its command id; &#x60;crm.reminder_created.v1&#x60;
+carries it. Gate &#x60;crm.leads.manage&#x60;. Answers: 400 malformed body, no &#x60;lead_ids&#x60;, a bad id,
+&#x60;command_id_required&#x60;, &#x60;too_many_leads&#x60; (over 200 distinct ids, counted after de-duplication); 422
+&#x60;invalid_due_at&#x60; (missing), &#x60;notes_too_long&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkAddRemindersRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkChangeResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_due_at&#x60;; &#x60;notes_too_long&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/stage-changes',
+		alias: 'postApiv1crmleadsstageChanges',
+		description: `Up to 200 &#x60;lead_ids&#x60;, one stage: each lead goes through the same rules as &#x60;POST /crm/leads/{leadId}/stage&#x60;
+(a forward step), or converts (&#x60;converted&#x60;) or is lost
+(&#x60;lost&#x60;, which needs &#x60;lost_reason&#x60;). Each lead is its own transaction and emits its own event naming who
+changed it. A lead the caller cannot see (or that does not exist) is skipped as &#x60;lead_not_found&#x60;, a lost
+or converted lead as &#x60;lead_terminal&#x60;, a stage the lead cannot move to (a backtrack or a skip) as
+&#x60;stage_not_allowed&#x60;, a lead already at the stage as &#x60;unchanged&#x60; (nothing written, not counted in &#x60;changed&#x60;);
+the rest of the call stands. Events the call writes (&#x60;crm.lead_stage_changed.v1&#x60;, &#x60;crm.lead_converted.v1&#x60;, &#x60;crm.lead_lost.v1&#x60;) carry the call&#x27;s &#x60;batch_id&#x60;. Retried with the same &#x60;X-Command-Id&#x60; it replays the
+stored answer and changes nothing twice. Gate &#x60;crm.leads.manage&#x60;.
+
+Answers: 400 malformed body, no &#x60;lead_ids&#x60;, an id that is not a UUID, &#x60;invalid_stage&#x60;, &#x60;too_many_leads&#x60;
+(over 200 distinct ids, counted after de-duplication); 422 &#x60;reason_required&#x60; (lost without &#x60;lost_reason&#x60;), &#x60;reason_too_long&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkChangeStageRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkChangeResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;reason_required&#x60;; &#x60;reason_too_long&#x60;; &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/temperature-changes',
+		alias: 'postApiv1crmleadstemperatureChanges',
+		description: `Up to 200 &#x60;lead_ids&#x60;, one temperature. Each lead is its own transaction. A lead the caller cannot see is
+skipped as &#x60;lead_not_found&#x60;, a lost or converted lead as &#x60;lead_terminal&#x60;, a lead already at the temperature as
+&#x60;unchanged&#x60; (nothing written, not counted in &#x60;changed&#x60;). Events the call writes
+(&#x60;crm.lead_temperature_changed.v1&#x60;) carry the call&#x27;s &#x60;batch_id&#x60;. Retried with the same &#x60;X-Command-Id&#x60; it
+replays the stored answer. Gate &#x60;crm.leads.manage&#x60;. Answers: 400 malformed body, no &#x60;lead_ids&#x60;, a bad id,
+&#x60;invalid_temperature&#x60;, &#x60;too_many_leads&#x60; (over 200 distinct ids, counted after de-duplication).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkChangeTemperatureRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkChangeResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
 `,
 				schema: ErrorResponse
 			},
@@ -7840,7 +8760,7 @@ that drove it is gone). Lines are never deleted.
 &#x60;kind&#x60; is required (400 &#x60;invalid_filter&#x60; without it or for a value outside &#x60;ImportKind&#x60;); reading a kind
 needs that kind&#x27;s import permission (&#x60;users&#x60;: &#x60;identity.users.import&#x60;; &#x60;suppliers&#x60;, &#x60;opening_payables&#x60;:
 &#x60;purchase.suppliers.import&#x60;; &#x60;products&#x60;, &#x60;batches&#x60;: &#x60;inventory.catalog.import&#x60;; &#x60;customers&#x60;:
-&#x60;crm.customers.import&#x60;; &#x60;customer_accounts&#x60;, &#x60;opening_receivables&#x60;: &#x60;orders.customers.import&#x60;), else 403
+&#x60;crm.customers.import&#x60;; &#x60;leads&#x60;, &#x60;lead_follow_ups&#x60;: &#x60;crm.leads.import&#x60;; &#x60;customer_accounts&#x60;, &#x60;opening_receivables&#x60;: &#x60;orders.customers.import&#x60;), else 403
 &#x60;forbidden&#x60;. The route admits a caller holding the import permission of any kind. LeadKart staff read a
 company&#x27;s &#x60;users&#x60; log inside its operator scope (&#x60;X-Tenant-Id&#x60;) through the platform equivalents
 (&#x60;platform.users.create&#x60;, &#x60;platform.users.manage&#x60;); the workbook kinds have none: staff import and read them
@@ -7860,6 +8780,8 @@ staff person) is answered to a platform operator only, never to the company (ADR
 					'batches',
 					'users',
 					'customers',
+					'leads',
+					'lead_follow_ups',
 					'customer_accounts',
 					'opening_receivables',
 					'opening_payables'
@@ -8007,7 +8929,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `The Import inbox (ADR 0081): the rows a workbook import held to fix (&#x60;to_fix&#x60;), newest first, keyset-paginated
 (&#x60;cursor&#x60;, &#x60;page_size&#x60;) on the time each was held. &#x60;kind&#x60; (repeatable) keeps the rows of those workbook kinds; each
 needs that kind&#x27;s import permission (&#x60;suppliers&#x60;, &#x60;opening_payables&#x60;: &#x60;purchase.suppliers.import&#x60;; &#x60;products&#x60;,
-&#x60;batches&#x60;: &#x60;inventory.catalog.import&#x60;; &#x60;customers&#x60;: &#x60;crm.customers.import&#x60;; &#x60;customer_accounts&#x60;,
+&#x60;batches&#x60;: &#x60;inventory.catalog.import&#x60;; &#x60;customers&#x60;: &#x60;crm.customers.import&#x60;; &#x60;leads&#x60;, &#x60;lead_follow_ups&#x60;: &#x60;crm.leads.import&#x60;; &#x60;customer_accounts&#x60;,
 &#x60;opening_receivables&#x60;: &#x60;orders.customers.import&#x60;), else 403
 &#x60;forbidden&#x60;. Without &#x60;kind&#x60; the list holds every kind the caller may import. &#x60;import_id&#x60; keeps one import&#x27;s
 rows; &#x60;status&#x60; keeps &#x60;open&#x60; (the default), &#x60;resolved&#x60; or &#x60;dismissed&#x60; rows. The route admits a caller holding the
@@ -8796,7 +9718,7 @@ stays. A batch without a licence is incomplete, never refused.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -8870,7 +9792,7 @@ key is landed.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_body&#x60; or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;invalid_body&#x60; or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -9952,7 +10874,7 @@ exactly one supplier carries puts the supplier&#x27;s name in &#x60;manufacturer
 blocks on the manufacturer. &#x60;hsn_code&#x60;, &#x60;dosage_form&#x60;, &#x60;pack_size&#x60;, &#x60;category&#x60;, &#x60;composition&#x60; that are not
 valid are dropped with a note.
 
-&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60;). Every chunk spends one token of the
+&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;command_id_required&#x60;). Every chunk spends one token of the
 company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A commit the company changed under
 (a SKU or key taken meanwhile) is 409 &#x60;import_conflict&#x60;, nothing written. A body over 1 MiB is 413
 &#x60;import_chunk_too_large&#x60;. &#x60;assume_keys&#x60; (dry runs only) names keys earlier chunks of this run are taken to land;
@@ -9982,7 +10904,7 @@ or LeadKart staff inside the company&#x27;s operator scope (the product then nam
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -10058,7 +10980,7 @@ on what lands (batches waiting on a product key) are released by the Imports mod
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_body&#x60; (not one JSON object of the request&#x27;s members; &#x60;row_id&#x60; or &#x60;version&#x60; missing) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;invalid_body&#x60; (not one JSON object of the request&#x27;s members; &#x60;row_id&#x60; or &#x60;version&#x60; missing) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -12858,7 +13780,7 @@ value Go cannot keep is left empty with a &#x60;notes&#x60; entry.
 &#x60;to_fix&#x60; reasons: &#x60;required&#x60; / &#x60;too_long&#x60; (&#x60;source_key&#x60;), &#x60;duplicate_in_workbook&#x60; (the key is on an earlier row
 of the import), &#x60;waiting_for&#x60; (&#x60;ref&#x60; the customer not landed yet).
 
-A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;import_command_id_required&#x60; without it, nothing read); a chunk retried
+A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;command_id_required&#x60; without it, nothing read); a chunk retried
 under it replays the stored 200. An account written by someone else during the commit is 409 &#x60;import_conflict&#x60;
 when it persists; a fresh dry run names the row. Every chunk spends one token of the company&#x27;s bulk import
 budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
@@ -12887,7 +13809,7 @@ operator is recorded as the author).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -12958,7 +13880,7 @@ chunk does (&#x60;BulkRetryAnswer&#x60;). A customer not landed yet leaves the r
 event, typically within 2 s: a read right after may still show it &#x60;open&#x60;. Rows of other kinds waiting on
 what this retry lands are released for their owners to retry, for the kinds the caller may import.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60;); a retry repeated under it replays the stored
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60;); a retry repeated under it replays the stored
 200. 404 &#x60;inbox_row_not_found&#x60; (no such row, or another kind&#x27;s); 409 &#x60;inbox_row_closed&#x60; (resolved or
 dismissed), &#x60;version_conflict&#x60; (edited since read) or &#x60;import_conflict&#x60; (the company changed under the
 retry); 422 &#x60;inbox_payload_invalid&#x60; (the held payload is not the kind&#x27;s row; &#x60;errors&#x60; names the member).
@@ -12986,7 +13908,7 @@ Members holding &#x60;orders.customers.import&#x60; retry; LeadKart staff inside
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -14282,7 +15204,7 @@ opening difference; &#x60;record_id&#x60; the opening already posted with that n
 of the chunk names it in &#x60;ref&#x60; and, on a commit, its new opening in &#x60;record_id&#x60;), &#x60;waiting_for&#x60; (&#x60;field&#x60;
 &#x60;party_key&#x60;, &#x60;ref&#x60; the customer account not landed yet).
 
-A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;import_command_id_required&#x60;); a chunk retried under it replays the stored
+A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;command_id_required&#x60;); a chunk retried under it replays the stored
 200. A key, or an opening of the same natural key, another commit posted meanwhile is 409 &#x60;import_conflict&#x60;.
 Every chunk spends one token of the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;). A body over
 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
@@ -14311,7 +15233,7 @@ operator is recorded as the author).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -14382,7 +15304,7 @@ chunk does (&#x60;BulkRetryAnswer&#x60;). A customer account not landed yet leav
 event, typically within 2 s: a read right after may still show it &#x60;open&#x60;. Rows of other kinds waiting on
 what this retry lands are released for their owners to retry, for the kinds the caller may import.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60;); a retry repeated under it replays the stored
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60;); a retry repeated under it replays the stored
 200. 404 &#x60;inbox_row_not_found&#x60; (no such row, or another kind&#x27;s); 409 &#x60;inbox_row_closed&#x60; (resolved or
 dismissed), &#x60;version_conflict&#x60; (edited since read) or &#x60;import_conflict&#x60; (the company changed under the
 retry); 422 &#x60;inbox_payload_invalid&#x60; (the held payload is not the kind&#x27;s row; &#x60;errors&#x60; names the member).
@@ -14410,7 +15332,7 @@ Members holding &#x60;orders.customers.import&#x60; retry; LeadKart staff inside
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -22997,7 +23919,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import t
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -23086,7 +24008,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -25186,7 +26108,7 @@ status) is left empty and named in the row&#x27;s &#x60;notes&#x60; (&#x60;inval
 A commit is one transaction: its created and incomplete suppliers, the source keys they claim, its to-fix rows
 held in the inbox and one &#x60;purchase.suppliers_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;suppliers&#x60;).
 A key or GSTIN another import took meanwhile is 409 &#x60;import_conflict&#x60;, nothing written; dry run the chunk again.
-&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200
+&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;command_id_required&#x60; without it) and replays the stored 200
 to a retry. Every chunk spends one token of the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;).
 
 Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import through an impersonation session; under
@@ -25214,7 +26136,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import t
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -25280,7 +26202,7 @@ as &#x60;POST /purchase/suppliers/bulk&#x60;; the row may land, wait or stay to 
 budget. When it lands, rows of the kinds the caller may import that wait on its key are released in turn. The
 answer is the row&#x27;s outcome; the inbox row itself changes asynchronously, typically within 2 s.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200 to a repeat.
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60; without it) and replays the stored 200 to a repeat.
 404 &#x60;inbox_row_not_found&#x60; (no such row, or one of another kind); 409 &#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; (the
 row was edited or dismissed since the caller read it) or &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60; (always with &#x60;errors&#x60;); a body over 1 KiB is 400 &#x60;import_request_invalid&#x60;.
 
@@ -25308,7 +26230,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). Impersonation sessions 
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -30712,7 +31634,7 @@ history and one &#x60;identity.members_imported.v1&#x60; event), or nothing is w
 &#x60;import_chunk_refused&#x60; carrying the per-row &#x60;results&#x60;. A commit the company changed under (the same email added
 by hand between the dry run and the commit) is 409 &#x60;import_conflict&#x60;, nothing written; check the file again.
 
-&#x60;X-Command-Id&#x60; is required on a commit: without it the answer is 400 &#x60;import_command_id_required&#x60;
+&#x60;X-Command-Id&#x60; is required on a commit: without it the answer is 400 &#x60;command_id_required&#x60;
 (&#x60;errors: {&quot;X-Command-Id&quot;: [&quot;required&quot;]}&#x60;), nothing judged or written; a dry run may omit it. It makes a chunk
 retried after a lost answer replay the stored 200 (&#x60;X-Idempotent-Replay: true&#x60;), nothing created twice, and a
 refused chunk retried under it count once in the import log. A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;
@@ -30755,7 +31677,7 @@ the reason); the new members then record no creator, and the operator is named i
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60; or &#x60;rows&#x60;), &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;; &#x60;errors&#x60; names the header) or &#x60;tenant_scope_reason_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60; or &#x60;rows&#x60;), &#x60;command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;; &#x60;errors&#x60; names the header) or &#x60;tenant_scope_reason_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{

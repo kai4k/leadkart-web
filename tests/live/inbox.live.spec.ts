@@ -311,11 +311,11 @@ test('edit and retry refuse what Go refuses: a repeat of an open row, a stale ve
 	expect(wrongKind.status).toBe(404);
 	expect(asRecord(wrongKind.body).error).toBe('inbox_row_not_found');
 
-	// a retry without a command id is refused before anything lands (retry.go:79-82: 400 import_command_id_required)
+	// a retry without a command id is refused before anything lands (retry.go:79-82: 400 command_id_required)
 	const bare = await retry('suppliers', d, null);
 	expect(bare.status).toBe(400);
 	expect(asRecord(bare.body)).toMatchObject({
-		error: 'import_command_id_required',
+		error: 'command_id_required',
 		errors: { 'X-Command-Id': ['required'] }
 	});
 

@@ -11,6 +11,8 @@ export const ImportRowKind = /*#__PURE__*/ z.enum([
 	'products',
 	'batches',
 	'customers',
+	'leads',
+	'lead_follow_ups',
 	'customer_accounts',
 	'opening_receivables',
 	'opening_payables'

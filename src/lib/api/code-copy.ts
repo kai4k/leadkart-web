@@ -130,7 +130,7 @@ const CODES = [
 	// without its X-Command-Id (400), the team changed between the check and the commit (409, nothing written)
 	'import_rate_limited',
 	'import_chunk_too_large',
-	'import_command_id_required',
+	'command_id_required',
 	'import_conflict',
 	// The Import inbox (BFF 5r Task 11): a row gone from the caller's inbox, one resolved or dismissed meanwhile, and an
 	// edit that makes it another open row (409 with `twin_row_id`)
