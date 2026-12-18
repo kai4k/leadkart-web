@@ -10,7 +10,12 @@ import { fakePage } from '../support/fake/playwright.ts';
  */
 async function open(page: Page) {
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: fakePage(() => null, 0) },
+		{
+			method: 'GET',
+			path: '/api/v1/crm/leads',
+			status: 200,
+			body: fakePage(() => null, 0, { sort: 'created:desc' })
+		},
 		{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
 	]);
 	await signInAsTier(page, {

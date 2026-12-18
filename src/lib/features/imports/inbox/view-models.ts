@@ -174,6 +174,8 @@ const READ_CELL: Readonly<Record<RowInput, (cell: string, field: RowField) => st
 		money: (cell) => cell,
 		month: (cell) => parseExpiryMonth(cell),
 		date: (cell) => (fromDateOnly(cell.trim()) ? cell.trim() : undefined),
+		// a day, or a day and a time: the day must be a real one (Go reads the time)
+		datetime: (cell) => (fromDateOnly(cell.trim().slice(0, 10)) ? cell.trim() : undefined),
 		choice: (cell, field) => fieldChoices(field).find((c) => choiceKey(c) === choiceKey(cell)),
 		yesno: (cell, field) => fieldChoices(field).find((c) => choiceKey(c) === choiceKey(cell))
 	};

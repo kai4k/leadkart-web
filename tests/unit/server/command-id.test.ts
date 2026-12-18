@@ -1,6 +1,6 @@
 /**
  * The one browser header the proxy ever forwards: `X-Command-Id`, the per-chunk idempotency key of a bulk import. Go
- * replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` and only when it
+ * replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk`, `/bulk/retry` or one of the leads' bulk changes (`/crm/leads/stage-changes`, `/temperature-changes`, `/reminder-additions`) and only when it
  * is a UUID; every other route keeps dropping it (a replayed answer elsewhere could show a temporary password twice).
  */
 import { describe, expect, it } from 'vitest';
@@ -24,7 +24,15 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/users/bulky', UUID, null],
 		['PUT', 'v1/users/bulk', UUID, null],
 		['GET', 'v1/users/bulk', UUID, null],
-		['POST', 'v1/users/u1/reactivate', UUID, null]
+		['POST', 'v1/users/u1/reactivate', UUID, null],
+		// the three bulk changes on leads: reminder-additions needs the id (400 command_id_required), the others replay on it
+		['POST', 'v1/crm/leads/stage-changes', UUID, UUID],
+		['POST', 'v1/crm/leads/temperature-changes', UUID, UUID],
+		['POST', 'v1/crm/leads/reminder-additions', UUID, UUID],
+		['POST', 'v1/crm/leads/reminder-additions', 'attacker', null],
+		['GET', 'v1/crm/leads/reminder-additions', UUID, null],
+		['POST', 'v1/crm/leads/reminder-additions/x', UUID, null],
+		['POST', 'v1/crm/leads/bulk-assign', UUID, null]
 	])('%s %s with %j: %j', (method, path, value, expected) => {
 		expect(forwardedCommandId(method, path, new Headers({ 'x-command-id': value }))).toBe(expected);
 	});

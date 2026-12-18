@@ -83,7 +83,9 @@ const INBOX: Readonly<Record<ToFixKind, { one: string; many: string; app: AppKey
 	customers: { one: 'customer', many: 'customers', app: 'payments' },
 	customer_accounts: { one: 'customer account', many: 'customer accounts', app: 'payments' },
 	opening_receivables: { one: 'customer bill', many: 'customer bills', app: 'payments' },
-	opening_payables: { one: 'supplier bill', many: 'supplier bills', app: 'purchase' }
+	opening_payables: { one: 'supplier bill', many: 'supplier bills', app: 'purchase' },
+	leads: { one: 'lead', many: 'leads', app: 'leads' },
+	lead_follow_ups: { one: 'follow-up', many: 'follow-ups', app: 'leads' }
 };
 
 /** The rows waiting in an Import inbox, most first (Go's order). */

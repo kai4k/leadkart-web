@@ -127,6 +127,20 @@ function digits(value: number): string {
 
 const pad = (n: number, width = 2) => String(n).padStart(width, '0');
 
+/** A date cell's text: its day, and ` HH:MM` when its format shows a time and the cell holds one (a follow-up's moment). */
+function dateText(
+	year: number,
+	month: number,
+	day: number,
+	hour: number,
+	minute: number,
+	code?: string
+) {
+	const date = `${pad(year, 4)}-${pad(month)}-${pad(day)}`;
+	const shown = code !== undefined && /[hs]/.test(formatCode(code));
+	return shown && (hour > 0 || minute > 0) ? `${date} ${pad(hour)}:${pad(minute)}` : date;
+}
+
 /** A cell's value with Excel's formatting undone (`CellReading` `values`). */
 export function valueOf(cell: CellObject | undefined, date1904: boolean): string {
 	if (!cell || cell.v === undefined || cell.v === null || cell.t === 'e' || cell.t === 'z')
@@ -136,12 +150,19 @@ export function valueOf(cell: CellObject | undefined, date1904: boolean): string
 	// Greenwich)
 	if (cell.t === 'd' && cell.v instanceof Date) {
 		const day = cell.v;
-		return `${pad(day.getUTCFullYear(), 4)}-${pad(day.getUTCMonth() + 1)}-${pad(day.getUTCDate())}`;
+		return dateText(
+			day.getUTCFullYear(),
+			day.getUTCMonth() + 1,
+			day.getUTCDate(),
+			day.getUTCHours(),
+			day.getUTCMinutes(),
+			cell.z === undefined ? undefined : String(cell.z)
+		);
 	}
 	if (cell.t === 'n' && typeof cell.v === 'number') {
 		if (cell.z && isDateFormat(String(cell.z))) {
 			const date = SSF.parse_date_code(cell.v, { date1904 });
-			if (date) return `${pad(date.y, 4)}-${pad(date.m)}-${pad(date.d)}`;
+			if (date) return dateText(date.y, date.m, date.d, date.H, date.M, String(cell.z));
 		}
 		return digits(cell.z && formatCode(String(cell.z)).includes('%') ? cell.v * 100 : cell.v);
 	}

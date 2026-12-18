@@ -17,7 +17,9 @@ export type LandingPath =
 	| '/v1/crm/customers/bulk'
 	| '/v1/orders/customer-accounts/bulk'
 	| '/v1/orders/opening-receivables/bulk'
-	| '/v1/purchase/opening-payables/bulk';
+	| '/v1/purchase/opening-payables/bulk'
+	| '/v1/crm/leads/bulk'
+	| '/v1/crm/follow-ups/bulk';
 
 /** One row as Go landed it (or would: a dry run): its state, record, reasons, notes and gaps. */
 export type LandedRow = ReturnType<typeof BulkLandingAnswer.parse>['results'][number];

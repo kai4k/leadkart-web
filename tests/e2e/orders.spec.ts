@@ -85,7 +85,8 @@ const quotation = (
 	over: Overrides<typeof QuotationDto> = {}
 ) => fakeQuotation({ id: U(n), tenant_id: TEST_TENANT_ID, state, items: [item], ...over });
 /** Go's keyset page of exactly these rows. */
-const listOf = <T>(...rows: T[]) => fakePage((i) => rows[i] as T, rows.length);
+const listOf = <T>(...rows: T[]) =>
+	fakePage((i) => rows[i] as T, rows.length, { sort: 'created:desc' });
 const empty = listOf();
 /** The invoice of order `orderId`: INV-2041, the one line (the generator totals it as the order does). */
 const invoice = (orderId: string) =>
@@ -1296,7 +1297,7 @@ test.describe('Orders: fit', () => {
 					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
-					body: fakePage((i) => order(i + 1, 'confirmed'), 30)
+					body: fakePage((i) => order(i + 1, 'confirmed'), 30, { sort: 'created:desc' })
 				},
 				{
 					method: 'GET',

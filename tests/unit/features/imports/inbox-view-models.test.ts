@@ -41,8 +41,10 @@ describe('INBOX_KINDS', () => {
 		expect(INBOX_KINDS).toEqual({
 			purchase: ['suppliers', 'opening_payables'],
 			stock: ['products', 'batches'],
-			payments: ['customers', 'customer_accounts', 'opening_receivables']
+			payments: ['customers', 'customer_accounts', 'opening_receivables'],
+			leads: ['leads', 'lead_follow_ups']
 		});
+		expect(KIND_APP.lead_follow_ups).toBe('leads');
 		expect(KIND_APP.opening_payables).toBe('purchase');
 		expect(KIND_APP.customers).toBe('payments');
 	});
@@ -235,6 +237,7 @@ describe('the typed editors', () => {
 			money: 'text',
 			month: 'text',
 			date: 'date',
+			datetime: 'text',
 			choice: 'select',
 			yesno: 'select'
 		});

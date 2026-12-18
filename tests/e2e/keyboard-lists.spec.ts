@@ -17,9 +17,9 @@ test('a list walks with j and k, x picks a row, Enter opens it', async ({ page }
 	await expect(rows.first()).toBeFocused();
 	await page.keyboard.press('x');
 	await expect(pane.locator('[data-slot="list-row"]').first()).toHaveAttribute('data-selected', '');
-	await expect(pane.getByText('Selected: 1')).toBeVisible();
+	await expect(pane.getByText('1 selected')).toBeVisible();
 	await page.keyboard.press('x');
-	await expect(pane.getByText('Selected: 1')).toBeHidden();
+	await expect(pane.getByText('1 selected')).toBeHidden();
 	await page.keyboard.press('Enter');
 	await expect(page).toHaveURL(/[?&]order=/);
 });
@@ -37,7 +37,7 @@ test('Space on a row picks it and opens nothing; one row is the tab stop', async
 	// a link row: Space is the pick, never a click (nor a scroll of the list)
 	await page.keyboard.press('Space');
 	await expect(pane.locator('[data-slot="list-row"]').first()).toHaveAttribute('data-selected', '');
-	await expect(pane.getByText('Selected: 1')).toBeVisible();
+	await expect(pane.getByText('1 selected')).toBeVisible();
 	expect(page.url()).toBe(before);
 	// the next Tab leaves the rows: the other rows are no stops of their own
 	await page.keyboard.press('Tab');

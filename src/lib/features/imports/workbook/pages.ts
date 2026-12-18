@@ -7,7 +7,7 @@
 import type { ResolvedPathname } from '$app/types';
 import { resolve } from '$app/paths';
 import { INBOX_PATHS, KIND_APP, type InboxApp } from '../inbox/paths.ts';
-import type { WorkbookSheetKey } from './sheets.ts';
+import type { V1SheetKey } from './sheets.ts';
 
 export interface WorkbookPage {
 	/** The page's path, and its name beside the app's other import page. */
@@ -26,7 +26,8 @@ export const COMPLETE_YOUR_DATA = resolve('/(app)/home/complete-your-data');
 const APP_NAMES: Readonly<Record<InboxApp, string>> = {
 	purchase: 'Purchase',
 	stock: 'Stock',
-	payments: 'Payments'
+	payments: 'Payments',
+	leads: 'Leads'
 };
 
 /**
@@ -50,7 +51,7 @@ export function heldLinks(
 const STOCK = { key: 'stock', label: 'Stock imports' } as const;
 const PAYMENTS = { key: 'payments', label: 'Payments imports' } as const;
 
-export const WORKBOOK_PAGES: Readonly<Record<WorkbookSheetKey, WorkbookPage>> = {
+export const WORKBOOK_PAGES: Readonly<Record<V1SheetKey, WorkbookPage>> = {
 	suppliers: {
 		href: resolve('/(app)/purchase/import/suppliers'),
 		label: 'Suppliers',
@@ -101,7 +102,7 @@ export const WORKBOOK_PAGES: Readonly<Record<WorkbookSheetKey, WorkbookPage>> = 
 };
 
 /** The import pages of `key`'s app, in link order (one page: the app imports one sheet). */
-export function appImportPages(key: WorkbookSheetKey): WorkbookPage[] {
+export function appImportPages(key: V1SheetKey): WorkbookPage[] {
 	const app = WORKBOOK_PAGES[key].app.key;
 	return Object.values(WORKBOOK_PAGES).filter((page) => page.app.key === app);
 }

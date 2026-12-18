@@ -6,6 +6,7 @@ import {
 	callEntry,
 	leadListParams,
 	leadRow,
+	leadRowSub,
 	leadStateText,
 	leadViews,
 	locationLabel,
@@ -101,6 +102,26 @@ describe('a list row', () => {
 		const nameOf = (id: string) => names.get(id) ?? 'Someone';
 		expect(leadRow(lead({ assignee_membership_id: U(7) }), nameOf).owner).toBe('Neha Verma');
 		expect(leadRow(lead(), nameOf).owner).toBe('Unassigned');
+	});
+
+	it('the one sub-line leads with the owner and the next follow-up, so a narrow pane cuts the phone, not them', () => {
+		const row = leadRow(
+			lead({
+				assignee_membership_id: U(7),
+				phone_e164: '+919876500001',
+				next_follow_up_at: '2026-12-19T04:30:00Z',
+				last_contacted_at: '2026-12-17T04:30:00Z'
+			}),
+			() => 'Neha Verma',
+			new Date('2026-12-18T04:30:00Z')
+		);
+		const parts = leadRowSub(row).split(' · ');
+		expect(parts[0]).toBe('Neha Verma');
+		expect(parts[1]).toBe(row.nextFollowUp);
+		expect(parts).toContain(row.lastContacted);
+		expect(leadRowSub(row)).toContain(row.sub);
+		// no follow-up: nothing empty in the line
+		expect(leadRowSub({ ...row, nextFollowUp: undefined })).not.toContain(' ·  · ');
 	});
 
 	it('carries the stage label and its colour for the row pill', () => {

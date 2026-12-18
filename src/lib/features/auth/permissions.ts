@@ -72,6 +72,8 @@ export const P = {
 	crmLeadsReadUnassigned: 'crm.leads.read_unassigned',
 	crmLeadsAssign: 'crm.leads.assign',
 	crmLeadsManage: 'crm.leads.manage',
+	/** Import the company's leads and their follow-ups (admin tier). */
+	crmLeadsImport: 'crm.leads.import',
 
 	// Orders.
 	ordersQuotationsRead: 'orders.quotations.read',

@@ -42,7 +42,8 @@ export const ROW_INPUTS: Readonly<
 	yesno: { inputmode: 'text' },
 	money: { inputmode: 'decimal', hint: 'Rupees, as 1250.50' },
 	month: { inputmode: 'numeric', hint: 'As 2027-09, or as printed: 09/2027' },
-	date: { inputmode: 'numeric' }
+	date: { inputmode: 'numeric' },
+	datetime: { inputmode: 'numeric', hint: 'As 2027-01-15, or with a time: 2027-01-15 11:30' }
 };
 
 /** The editor of each input kind. */
@@ -53,6 +54,7 @@ export const ROW_EDITORS: Readonly<Record<RowInput, RowEditor>> = {
 	money: 'text',
 	month: 'text',
 	date: 'date',
+	datetime: 'text',
 	choice: 'select',
 	yesno: 'select'
 };

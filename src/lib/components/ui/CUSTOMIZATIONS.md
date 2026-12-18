@@ -42,6 +42,12 @@ touch `components.json`, `src/app.css` or `package.json` of this repo.
   Portal takes its place at the end of `<body>` when it MOUNTS, so a page-level dialog mounted with the page sat
   under a sheet opened later (the reason dialog under the company sheet). Keyed, each opening mounts a fresh place
   at the end of `<body>`: open order is stacking order. A close keeps the place, so the exit animation plays.
+  The count is bumped in `$effect.pre` and the Portal renders nothing (`layer.ready`) in the one pass between
+  "told to open" and "counted", so the content mounts once under its own key (no impure derived): re-keyed after a
+  first mount, bits-ui's `ScrollLock` of that first mount registered its lock but its
+  teardown never ran, and the body kept `pointer-events: none` after an alert dialog over a form dialog closed
+  (Escape, Discard). Covered by `tests/e2e/leads-bulk.spec.ts` ("Escape, then Discard"). Dialog, Sheet and
+  AlertDialog share the helper, so `FormSheet`'s leave guard is the same path.
 - `dialog/dialog-body.svelte`, `sheet/sheet-body.svelte`: LeadKart additions (scrolling body).
   Dialog body `px-5 py-5`; sheet body `flex-1 overflow-y-auto px-6 py-4`.
 - `dialog/dialog-content.svelte`: scrolling layout (`flex max-h-[90vh] flex-col gap-0 overflow-hidden

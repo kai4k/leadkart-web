@@ -76,7 +76,7 @@ describe('RescheduleDialog', () => {
 		await vi.waitFor(() =>
 			expect(document.body.textContent).toContain('Pick a time that has not passed yet.')
 		);
-		expect(document.querySelector('input[name="due_time"]')?.getAttribute('aria-invalid')).toBe(
+		expect(document.querySelector('select[name="due_time"]')?.getAttribute('aria-invalid')).toBe(
 			'true'
 		);
 	});

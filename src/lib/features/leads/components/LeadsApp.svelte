@@ -18,9 +18,11 @@
 		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Badge, Button, EmptyState, toast } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
 	import {
 		createContactText,
@@ -28,6 +30,8 @@
 		listQuery,
 		type ListState
 	} from '#lib/hooks/index.ts';
+	import { createCommandIds } from '#lib/utils/command-ids.ts';
+	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { leadSearchParams, searchHint } from '../search';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
@@ -45,15 +49,21 @@
 		type LeadUrlFilters
 	} from '../filter-fields';
 	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
-	import { leadBookHandover } from '../handover/config';
+	import { leadBookHandover, leadHandover } from '../handover/config';
+	import { leadBulkActions, keepSkipped, type LeadBulkKind } from '../bulk-actions';
 	import type { HandoverLead } from '../handover/schemas';
-	import { leadNavHref, leadViewsFor } from '../views';
+	import type { BulkChangeResult } from '../schemas';
+	import { LEADS_NAV_LABEL, leadSectionViews, leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,
+		BULK_CHANGE_LIMIT,
+		BULK_REASSIGN_LIMIT,
 		bookIdOf,
+		bulkLimitError,
 		leadListParams,
 		leadRow,
+		leadRowSub,
 		offersOwnerFilter,
 		type LeadView
 	} from '../view-models';
@@ -86,10 +96,7 @@
 	const me = $derived(session.principal?.membershipId ?? '');
 	const offered = $derived(leadViewsFor(session.canAny));
 	const views = $derived(
-		offered.map((v) => ({
-			href: leadNavHref(v.id),
-			label: v.label
-		}))
+		leadSectionViews(session.canAny, session.capabilities, session.inTenantContext)
 	);
 	// a view this person may not read (a typed link) is not shown: the same answer as a view that does not exist
 	const available = $derived(offered.some((v) => v.id === view));
@@ -138,6 +145,12 @@
 				]
 			: []
 	);
+	// the empty state's way out: every filter on, the typed search too
+	function clearFilters() {
+		filters.clearAll();
+		if (ownerOffered) pageFilters?.clearAll();
+		search.value = '';
+	}
 	const canAssignBook = $derived(Boolean(bookId) && session.canAny(...ACTION.leadAssign));
 	let assigningBook = $state(false);
 	// the book's handover dialog, fetched when first opened: typed by what it is handed here, so the generic dialog
@@ -163,6 +176,51 @@
 			),
 		() => available
 	);
+	// the ticked leads (cleared when the filters or the search change) and the bulk change being asked for
+	const picked = createBulkSelection<{ id: string }>(() => listState.scopeKey);
+	let bulk = $state<LeadBulkKind>();
+	// the ids of the bulk commands live with the list, so a dialog closed and opened again with the same request sends the same command
+	const commandIds = createCommandIds();
+	const pickedIds = $derived([...picked.selected]);
+	// a lead that left the list (reassigned away, or gone) is no longer ticked
+	$effect(() => {
+		const here = new Set(leads.items.map((l) => l.id));
+		for (const id of picked.selected) if (!here.has(id)) picked.toggle(id);
+	});
+	const openBulk = (kind: LeadBulkKind) => {
+		const refused = bulkLimitError(
+			picked.count,
+			kind === 'reassign' ? BULK_REASSIGN_LIMIT : BULK_CHANGE_LIMIT
+		);
+		if (refused) toast.error(refused);
+		else bulk = kind;
+	};
+	const bulkActions = $derived(
+		leadBulkActions(
+			{
+				manage: session.canAny(...ACTION.leadManage),
+				assign: session.canAny(...ACTION.leadAssign)
+			},
+			openBulk
+		)
+	);
+	const closeBulk = (o: boolean) => {
+		if (!o) bulk = undefined;
+	};
+	const bulkDone = (result: BulkChangeResult) => keepSkipped(picked, result.skipped);
+	const loadBulkStage = () => import('./BulkStageDialog.svelte');
+	const loadBulkTemperature = () => import('./BulkTemperatureDialog.svelte');
+	const loadBulkReminder = () => import('./BulkReminderDialog.svelte');
+	const loadLeadHandover = (): Promise<{
+		default: Component<{
+			open: boolean;
+			onOpenChange: (open: boolean) => void;
+			config: typeof leadHandover;
+			selection: HandoverSelection;
+			rows: ReadonlyArray<HandoverLead>;
+		}>;
+	}> => import('#lib/components/data/HandoverDialog.svelte');
+
 	const names = memberNamesQuery(() =>
 		leads.items.map((l) => l.assignee_membership_id).filter((m): m is string => Boolean(m))
 	);
@@ -188,7 +246,7 @@
 </script>
 
 <svelte:head><title>Leads · LeadKart</title></svelte:head>
-<PageHeader title="Leads" />
+<PageHeader title={offered.find((v) => v.id === view)?.label ?? 'Leads'} />
 
 <div data-app-fit>
 	{#if !available}
@@ -199,7 +257,7 @@
 		/>
 	{:else}
 		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
-			{#snippet nav()}<SectionNav items={views} label="Lead views" />{/snippet}
+			{#snippet nav()}<SectionNav items={views} label={LEADS_NAV_LABEL} />{/snippet}
 
 			{#snippet list()}
 				<ListPane
@@ -209,11 +267,17 @@
 					noun="leads"
 					testId="leads-list"
 					rowKey={(l) => l.id}
+					selection={bulkActions.length > 0 ? picked : undefined}
+					{bulkActions}
 					empty={filters.hasActive ||
 					(ownerOffered && pageFilters?.hasActive) ||
 					bookChip.length > 0 ||
 					search.value !== ''
-						? { title: 'No lead matches', description: 'Try a different filter.' }
+						? {
+								title: 'No lead matches',
+								description: 'Try a different filter.',
+								clear: clearFilters
+							}
 						: view === 'handover'
 							? {
 									title: 'Nothing to hand over',
@@ -227,6 +291,14 @@
 								Assign the whole book
 							</Button>
 						{/if}
+						<!-- the company's leads from a workbook (crm.leads.import, the page's own rule) -->
+						<ImportAction
+							route={NAV_ROUTES.leadsImport}
+							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
+							href={resolve('/(app)/leads/import')}
+							label="Import leads"
+						/>
 						{#if canAdd}
 							<Button size="sm" onclick={() => (adding = true)}>
 								<Icon icon={Plus} size="xs" /> Add lead
@@ -260,9 +332,7 @@
 						>
 							{#snippet title()}{r.title}{/snippet}
 							<!-- one line under the name, so the name keeps its room beside the badge and the two taps -->
-							{#snippet sub()}{[r.sub, r.owner, r.lastContacted, r.nextFollowUp]
-									.filter(Boolean)
-									.join(' · ')}{/snippet}
+							{#snippet sub()}{leadRowSub(r)}{/snippet}
 							{#snippet amount()}<Badge variant={r.stageVariant}>{r.stageLabel}</Badge>{/snippet}
 							{#snippet trailing()}
 								<ContactActions
@@ -308,6 +378,60 @@
 		}}
 	/>
 {/if}
+
+<!-- the bulk dialogs are fetched when first asked for -->
+<LazyComponent
+	load={loadBulkStage}
+	when={bulk === 'stage'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		ids: pickedIds,
+		commandIds,
+		open: bulk === 'stage',
+		onOpenChange: closeBulk,
+		onDone: bulkDone
+	}}
+/>
+<LazyComponent
+	load={loadBulkTemperature}
+	when={bulk === 'temperature'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		ids: pickedIds,
+		commandIds,
+		open: bulk === 'temperature',
+		onOpenChange: closeBulk,
+		onDone: bulkDone
+	}}
+/>
+<LazyComponent
+	load={loadBulkReminder}
+	when={bulk === 'follow-up'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		ids: pickedIds,
+		commandIds,
+		open: bulk === 'follow-up',
+		onOpenChange: closeBulk,
+		onDone: bulkDone
+	}}
+/>
+<LazyComponent
+	load={loadLeadHandover}
+	when={bulk === 'reassign'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		open: bulk === 'reassign',
+		onOpenChange: closeBulk,
+		config: leadHandover,
+		selection: {
+			kind: 'ids',
+			ids: pickedIds,
+			name: `${pickedIds.length} selected leads`
+		},
+		rows: leads.items
+	}}
+/>
 
 <LazyComponent
 	load={loadLeadFormSheet}

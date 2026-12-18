@@ -62,6 +62,12 @@ declare global {
 			 * the address bar (CLAUDE.md rule 10).
 			 */
 			chequeHandoff?: ChequeHandoff;
+			/**
+			 * Home's "View all" of the caller's own reminders opens the follow-ups worklist as the card read them:
+			 * Go's `responsible=me` (the reminders that remind the caller, a leaver's they hold included). In the state, never
+			 * the URL.
+			 */
+			followUpsResponsible?: 'me';
 		}
 		// interface Platform {}
 	}

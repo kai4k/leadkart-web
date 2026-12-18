@@ -47,8 +47,10 @@ describe('ListPane selection', () => {
 		flushSync();
 		expect(selection().isSelected('b')).toBe(true);
 		const header = target.querySelector('[data-testid="selectable-list"] header')!;
+		// the bar takes the toolbar's footprint in the header: no extra row
 		expect(header.contains(bar())).toBe(true);
-		expect(bar()!.textContent).toContain('Selected: 1');
+		expect(target.querySelector('[data-testid="host-toolbar"]')).toBeNull();
+		expect(bar()!.textContent).toContain('1 selected');
 		[...bar()!.querySelectorAll('button')]
 			.find((b) => b.textContent?.includes('Reassign'))!
 			.click();
@@ -56,6 +58,37 @@ describe('ListPane selection', () => {
 		selection().clear();
 		flushSync();
 		expect(bar()).toBeNull();
+		// clearing brings the toolbar back
+		expect(target.querySelector('[data-testid="host-toolbar"]')).not.toBeNull();
+	});
+
+	it('one polite live region outlives the bar and carries the count; the bar itself does not announce', () => {
+		const { selection } = render();
+		const region = target.querySelector('[data-testid="selectable-list"] > [role="status"]')!;
+		expect(region).not.toBeNull();
+		expect(region.getAttribute('aria-live')).toBe('polite');
+		expect(region.textContent?.trim()).toBe('');
+		boxes()[0]!.click();
+		flushSync();
+		// the same element, now with the count
+		expect(target.querySelector('[data-testid="selectable-list"] > [role="status"]')).toBe(region);
+		expect(region.textContent?.trim()).toBe('Selected: 1');
+		expect(bar()!.querySelector('[role="status"]')).toBeNull();
+		selection().clear();
+		flushSync();
+		expect(region.textContent?.trim()).toBe('');
+	});
+
+	it('focus goes to the rows when the bar leaves with the selection while focus was in it', async () => {
+		const { selection } = render();
+		boxes()[0]!.click();
+		flushSync();
+		bar()!.querySelector<HTMLElement>('[data-bulk-clear]')!.focus();
+		selection().clear();
+		flushSync();
+		await vi.waitFor(() =>
+			expect(document.activeElement).toBe(target.querySelector('[data-roving-root]'))
+		);
 	});
 
 	it('the checkbox is named Select and the row title', () => {

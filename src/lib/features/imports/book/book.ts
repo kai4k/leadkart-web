@@ -19,8 +19,10 @@ import {
 	V1_BOOK,
 	WORKBOOK_SHEETS,
 	type BookLookupSpec,
+	type BookFinish,
 	type BookSheetSpec,
 	type BookSpec,
+	type FinishContext,
 	type SheetColumn,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
@@ -197,6 +199,24 @@ function lookupOf(spec: BookLookupSpec, raw: RawSheet): BookLookup {
 	return { sheet: spec.sheet, rows };
 }
 
+/** A sheet after its book's own last step (keys it makes, members a lookup gives); a refused sheet has none. */
+function finished(
+	sheet: BookSheet,
+	finish: BookFinish | undefined,
+	context: FinishContext
+): BookSheet {
+	if (!finish || sheet.refused) return sheet;
+	const out = finish(sheet.rows, context);
+	return {
+		...sheet,
+		rows: sheet.rows.map((row, i) => ({
+			...row,
+			row: out[i]?.row ?? row.row,
+			warnings: out[i]?.warnings ?? row.warnings
+		}))
+	};
+}
+
 /**
  * The workbook `raw` by the rules of `spec` (the v1 workbook unless a book says otherwise); `may` says which kinds the
  * person may import. A lookup sheet of the spec is read and handed back in `lookups`, never as a sheet to send.
@@ -211,7 +231,7 @@ export function readBook(
 	if (version === '') return { refused: 'no_version' };
 	if (Number(version) !== Number(spec.version)) return { refused: { version } };
 
-	const known = bookSheetNames(spec);
+	const known = [...bookSheetNames(spec), ...(spec.ignored ?? [])];
 	const warnings = raw.sheetNames
 		.filter((name) => name !== spec.readme && !known.includes(name))
 		.map((name) => `sheet ${quote(name)} is not a v1 sheet: ignored`);
@@ -219,14 +239,21 @@ export function readBook(
 	if (cutOver !== '' && !isCutOver(cutOver))
 		warnings.push(`the cut-over date ${quote(cutOver)} is not a date (YYYY-MM-DD)`);
 
-	const sheets = spec.sheets.flatMap((sheetSpec) => {
-		const found = raw.sheets.find((sheet) => sheet.name === sheetSpec.sheet);
-		return found ? [sheetOf(sheetSpec, found, may)] : [];
-	});
-	if (sheets.length === 0) return { refused: 'no_sheets' };
 	const lookups = (spec.lookups ?? []).flatMap((lookup) => {
 		const found = raw.sheets.find((sheet) => sheet.name === lookup.sheet);
 		return found ? [lookupOf(lookup, found)] : [];
 	});
+	const context: FinishContext = {
+		lookups: new Map(lookups.map((lookup) => [lookup.sheet, lookup.rows])),
+		sheets: new Map()
+	};
+	const sheets = spec.sheets.flatMap((sheetSpec) => {
+		const found = raw.sheets.find((sheet) => sheet.name === sheetSpec.sheet);
+		if (!found) return [];
+		const sheet = finished(sheetOf(sheetSpec, found, may), sheetSpec.finish, context);
+		(context.sheets as Map<WorkbookSheetKey, BookRow[]>).set(sheet.key, [...sheet.rows]);
+		return [sheet];
+	});
+	if (sheets.length === 0) return { refused: 'no_sheets' };
 	return { sheets, warnings, ...(lookups.length > 0 ? { lookups } : {}) };
 }

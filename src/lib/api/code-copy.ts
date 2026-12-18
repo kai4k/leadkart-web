@@ -58,6 +58,12 @@ const CODES = [
 	// follow-ups (Go 3.4): a reminder already done or cancelled cannot move; a lost lead takes no new reminder
 	'reminder_not_pending',
 	'lead_terminal',
+	// bulk changes on leads (Go 5at): more than 200 distinct leads, none, a malformed id, a bad due time, a note over 2000 characters
+	'too_many_leads',
+	'invalid_selection',
+	'invalid_lead_id',
+	'invalid_due_at',
+	'notes_too_long',
 	// ADR 0076 G4e: every bulk transfer (leads, tasks, reports) refuses a blank reason and a target already holding the work (422)
 	'reason_required',
 	'same_assignee',
@@ -130,7 +136,7 @@ const CODES = [
 	// without its X-Command-Id (400), the team changed between the check and the commit (409, nothing written)
 	'import_rate_limited',
 	'import_chunk_too_large',
-	'import_command_id_required',
+	'command_id_required',
 	'import_conflict',
 	// The Import inbox (BFF 5r Task 11): a row gone from the caller's inbox, one resolved or dismissed meanwhile, and an
 	// edit that makes it another open row (409 with `twin_row_id`)
@@ -243,13 +249,16 @@ const CODES = [
 ] as const;
 
 /**
- * A code whose one sentence lives under another key, because a server-rendered page says it too: the sign-in form and
+ * A code whose line lives under another key: a server-rendered page says it too, or the code is not a valid key segment: the sign-in form and
  * its notice say the expired temporary password with `auth.errors.temporaryPasswordExpired`, so the change-password
  * forms read that same key (one sentence, one key).
  */
 const SHARED_KEYS: ReadonlyArray<readonly [string, string]> = [
 	// an admin-set password past its 24 hours cannot be changed from a live session either (403)
-	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired']
+	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired'],
+	// the same command id sent with another body (Go 422): the first one was already carried out; nothing changed now.
+	// The code has a dot, which a locale key cannot carry, so its line is flat under errors.code
+	['idempotency.key_reuse', 'errors.code.idempotency_key_reuse']
 ];
 
 /**

@@ -7,9 +7,17 @@
 	 * the members, the team and the typed phone or name (page state, brought back with Back by the page's snapshot).
 	 * Go's pages may be short or empty and still have more: the list goes on loading (`followUpsList`).
 	 */
-	import type { Component, Snippet } from 'svelte';
+	import { untrack, type Component, type Snippet } from 'svelte';
+	import { replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ListPane, ListToolbar, type FilterBarField } from '#lib/components/data/index.ts';
+	import type { ResolvedPathname } from '$app/types';
+	import {
+		ListPane,
+		ListToolbar,
+		type FilterBarField,
+		type PageFilterChip
+	} from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
@@ -28,11 +36,12 @@
 	import LeadDetail from '../../components/LeadDetail.svelte';
 	import { followUpsList, reminderMutation } from '../../queries';
 	import { leadSearchParams, searchHint } from '../../search';
-	import { leadNavHref, leadViewsFor } from '../../views';
+	import { LEADS_NAV_LABEL, leadSectionViews } from '../../views';
 	import { FOLLOW_UP_FILTER_FIELDS } from '../list-config';
 	import {
 		followUpListParams,
 		followUpRow,
+		responsibleMe,
 		type FollowUpPageFilters,
 		type FollowUpRowVm,
 		type FollowUpUrlFilters
@@ -61,14 +70,46 @@
 	const search = $derived(listState.search);
 
 	const views = $derived(
-		leadViewsFor(session.canAny).map((v) => ({ href: leadNavHref(v.id), label: v.label }))
+		leadSectionViews(session.canAny, session.capabilities, session.inTenantContext)
 	);
 	const canAct = $derived(session.canAny(...ACTION.leadManage));
-	// who reads no team's leads sees the reminders that remind them
-	const mine = $derived(!session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll));
 	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	// who reads no team's leads sees the reminders that remind them; so does one Home's "View all" of My reminders sent
+	// here (page state, never the URL). It is a filter like the others: a chip says so, removing the chip lifts it, and
+	// choosing an owner or a team replaces it (`responsibleMe`). Back or a refresh keeps the hand-over unless the chip was
+	// removed (the history entry's state is cleared with it); a rep's default is the capability rule, so it returns.
+	const handedMine = $derived(page.state.followUpsResponsible === 'me');
+	let mineLifted = $state(false);
+	// a new hand-over from Home starts the mode again, whatever was lifted before
+	$effect(() => {
+		if (handedMine) untrack(() => (mineLifted = false));
+	});
+	const mine = $derived(
+		!mineLifted && (handedMine || !session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll))
+	);
+	const mineOn = $derived(responsibleMe(owners, mine));
+	function liftMine() {
+		mineLifted = true;
+		if (handedMine)
+			replaceState(`${page.url.pathname}${page.url.search}` as ResolvedPathname, {
+				...page.state,
+				followUpsResponsible: undefined
+			});
+	}
+	const mineChips = $derived<PageFilterChip[]>(
+		mineOn
+			? [
+					{
+						key: 'responsible',
+						label: 'Responsible',
+						value: 'me',
+						onRemove: liftMine
+					}
+				]
+			: []
+	);
 	const fields = $derived<FilterBarField[]>(
 		ownerOffered
 			? [
@@ -88,6 +129,15 @@
 				]
 			: FOLLOW_UP_FILTER_FIELDS
 	);
+
+	// the empty state's way out: every filter the person set, the typed search too; the Responsible chip only when it was
+	// a hand-over (a rep's capability default is not theirs to clear)
+	function clearFilters() {
+		filters.clearAll();
+		if (ownerOffered) pageFilters?.clearAll();
+		if (handedMine) liftMine();
+		search.value = '';
+	}
 
 	const followUps = followUpsList(() =>
 		followUpListParams(
@@ -115,11 +165,11 @@
 </script>
 
 <svelte:head><title>Follow-ups · Leads · LeadKart</title></svelte:head>
-<PageHeader title="Leads" />
+<PageHeader title="Follow-ups" />
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
-		{#snippet nav()}<SectionNav items={views} label="Lead views" />{/snippet}
+		{#snippet nav()}<SectionNav items={views} label={LEADS_NAV_LABEL} />{/snippet}
 
 		{#snippet list()}
 			<ListPane
@@ -129,8 +179,15 @@
 				noun="follow-ups"
 				testId="follow-ups-list"
 				rowKey={(r) => r.id}
-				empty={filters.hasActive || (ownerOffered && pageFilters?.hasActive) || search.value !== ''
-					? { title: 'No follow-up matches', description: 'Try a different filter.' }
+				empty={filters.hasActive ||
+				(ownerOffered && pageFilters?.hasActive) ||
+				(handedMine && mineOn) ||
+				search.value !== ''
+					? {
+							title: 'No follow-up matches',
+							description: 'Try a different filter.',
+							clear: clearFilters
+						}
 					: {
 							title: 'Nothing to follow up',
 							description: 'Follow-ups you set on a lead show up here when they are due.'
@@ -149,6 +206,7 @@
 						{fields}
 						urlFilters={filters}
 						pageFilters={ownerOffered ? pageFilters : undefined}
+						chips={mineChips}
 						sort={listState.sort}
 						bind:filtersOpen
 					/>

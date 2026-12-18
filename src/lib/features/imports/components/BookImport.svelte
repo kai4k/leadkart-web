@@ -5,18 +5,19 @@
 	 * last (its run, its result) leaks into the next. The company's own page (Settings → Import a workbook; an operator
 	 * impersonates the company's admin); `may` is the kinds the person may import.
 	 */
-	import type { WorkbookKindKey } from '../workbook/sheets.ts';
+	import type { BookSpec, WorkbookKindKey } from '../workbook/sheets.ts';
 	import BookFlow from './BookFlow.svelte';
 
 	type Props = {
 		may: readonly WorkbookKindKey[];
+		spec?: BookSpec;
 		back: { href: string; label: string };
 	};
-	let { may, back }: Props = $props();
+	let { may, spec, back }: Props = $props();
 
 	let round = $state(0);
 </script>
 
 {#key round}
-	<BookFlow {may} {back} restarted={round > 0} onRestart={() => round++} />
+	<BookFlow {may} {spec} {back} restarted={round > 0} onRestart={() => round++} />
 {/key}

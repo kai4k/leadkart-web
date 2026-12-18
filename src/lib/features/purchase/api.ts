@@ -7,7 +7,13 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import {
+	cursorQuery,
+	nextCursor,
+	toPage,
+	type CursorParams,
+	type Page
+} from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	ageingSchema,
@@ -200,17 +206,33 @@ export const listPayments = (p: Params = {}, s?: AbortSignal): Promise<Page<Paym
 	listPage('/v1/purchase/payments', paymentPageSchema, p, s);
 export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
-/** The bills and opening payables a payment was set against (and any reversal of them), newest first. */
-export const listPaymentApplications = (
+/** The most pages one payment's applications are read over (a payment set against more is a warning sign, not a list). */
+const APPLICATION_PAGES_MAX = 20;
+const APPLICATION_PAGE_SIZE = 200;
+
+/**
+ * The bills and opening payables a payment was set against (and any reversal of them), newest first. Every page is read
+ * (`next_cursor` is followed, bounded), so a payment set against many bills shows all of them.
+ */
+export async function listPaymentApplications(
 	paymentId: string,
 	signal?: AbortSignal
-): Promise<PaymentApplication[]> =>
-	api
-		.get('/v1/purchase/credit-applications', applicationPageSchema, {
-			query: { source_id: paymentId },
+): Promise<PaymentApplication[]> {
+	const items: PaymentApplication[] = [];
+	let cursor: string | undefined;
+	for (let n = 0; n < APPLICATION_PAGES_MAX; n++) {
+		const page = await listPage(
+			'/v1/purchase/credit-applications',
+			applicationPageSchema,
+			{ source_id: paymentId, page_size: APPLICATION_PAGE_SIZE, cursor },
 			signal
-		})
-		.then((page) => page.items);
+		);
+		items.push(...page.items);
+		cursor = nextCursor(page);
+		if (!cursor) break;
+	}
+	return items;
+}
 export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/payments', body, createdSchema);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>

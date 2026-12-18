@@ -1,7 +1,8 @@
 /**
  * What the follow-ups worklist reads on the server (`#lib/api/first-screen.ts`): its first page, with the filters and
  * the sort the URL holds, so the rows are in the HTML. The members, the team and the typed search are page state, empty
- * on a first load.
+ * on a first load. A mode held in page state (Home's "View all" of My reminders, `responsible=me` for a manager) is not
+ * in the seed: a load cannot read `page.state`, so that list's seed misses and the client query takes over.
  */
 import { seedList, type FirstScreenContext, type Seed } from '#lib/api/first-screen.ts';
 import { canAny, P, type Capabilities } from '#lib/features/auth/index.ts';

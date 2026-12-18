@@ -48,7 +48,9 @@ const LANDS_IN: Readonly<Record<InboxKind, readonly QueryKey[]>> = {
 	customers: [queryRoots.crmLeads],
 	customer_accounts: [queryRoots.crmLeads, queryRoots.orders, queryRoots.payments],
 	opening_receivables: [queryRoots.payments],
-	opening_payables: [queryRoots.purchase]
+	opening_payables: [queryRoots.purchase],
+	leads: [queryRoots.crmLeads, queryRoots.tasks],
+	lead_follow_ups: [queryRoots.crmLeads]
 };
 
 /** Every page of the rows of `kinds()` in `status()`, newest first. */

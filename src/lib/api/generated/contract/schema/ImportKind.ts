@@ -12,6 +12,8 @@ export const ImportKind = /*#__PURE__*/ z.enum([
 	'batches',
 	'users',
 	'customers',
+	'leads',
+	'lead_follow_ups',
 	'customer_accounts',
 	'opening_receivables',
 	'opening_payables'

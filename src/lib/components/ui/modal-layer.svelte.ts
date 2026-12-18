@@ -8,27 +8,42 @@
  * is keyed on that count, so each opening mounts a fresh place at the end of `<body>`. A close keeps the place
  * (the exit animation plays out where it is).
  */
-import { getContext, setContext } from 'svelte';
+import { getContext, setContext, untrack } from 'svelte';
 
 const KEY = Symbol('modal-layer');
 
 export interface ModalLayer {
 	/** How many times the modal has opened: the Portal remounts (at the end of `<body>`) when it changes. */
 	readonly generation: number;
+	/**
+	 * False in the one pass where the modal has been told to open but its opening is not counted yet. The Portal renders
+	 * nothing then, so its content mounts once, under the key of this opening. Mounted under the old key and then
+	 * re-keyed, bits-ui's content was torn down before its own effects had run: its `ScrollLock` had registered the body
+	 * lock but never its teardown, the lock leaked and the body kept `pointer-events: none` after the modal closed.
+	 */
+	readonly ready: boolean;
 }
 
 /** In a Root wrapper, while it initialises: counts each opening for its Portal. */
 export function provideModalLayer(open: () => boolean): void {
 	let generation = $state(0);
-	let wasOpen = false;
+	let counted = $state(false);
 	$effect.pre(() => {
-		const now = open();
-		if (now && !wasOpen) generation += 1;
-		wasOpen = now;
+		if (open()) {
+			if (!untrack(() => counted)) {
+				untrack(() => (generation += 1));
+				counted = true;
+			}
+		} else if (untrack(() => counted)) {
+			counted = false;
+		}
 	});
 	setContext<ModalLayer>(KEY, {
 		get generation() {
 			return generation;
+		},
+		get ready() {
+			return !open() || counted;
 		}
 	});
 }

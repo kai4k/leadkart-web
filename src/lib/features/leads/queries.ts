@@ -12,7 +12,13 @@ import { queryRoots } from '#lib/api/query-keys.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
+import { bulkChangeToast, bulkRequestKey } from './view-models';
+import type { CommandIds } from '#lib/utils/command-ids.ts';
 import type {
+	BulkChangeResult,
+	BulkRemindersRequest,
+	BulkStageRequest,
+	BulkTemperatureRequest,
 	ChangeStageRequest,
 	CreateLeadRequest,
 	CreateReminderRequest,
@@ -296,3 +302,29 @@ export function rescheduleReminderMutation() {
 		inlineErrors: true
 	});
 }
+
+// ── Bulk changes on the selected leads ──────────────────────────────
+
+/**
+ * One bulk change: the lists re-read once, one toast naming changed and skipped; a refused call stays in the dialog.
+ * Its command id belongs to the request (`bulkRequestKey`), not to a dialog opening: the same body sent again after a
+ * failure is the same command, and the id is dropped only after a 2xx.
+ */
+function bulkChangeMutation<TReq extends { lead_ids: readonly string[] }>(
+	send: (req: TReq, commandId: string) => Promise<BulkChangeResult>
+) {
+	return createResourceMutation({
+		fn: (v: { req: TReq; commandIds: CommandIds }) =>
+			v.commandIds.run(bulkRequestKey(v.req), (commandId) => send(v.req, commandId)),
+		invalidate: () => [leadsKeys.all],
+		successToast: (_v, data) => bulkChangeToast(data),
+		successToastVariant: (_v, data) => (data.skipped.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}
+
+export const bulkStageMutation = () => bulkChangeMutation<BulkStageRequest>(api.bulkStage);
+export const bulkTemperatureMutation = () =>
+	bulkChangeMutation<BulkTemperatureRequest>(api.bulkTemperature);
+export const bulkReminderMutation = () =>
+	bulkChangeMutation<BulkRemindersRequest>(api.bulkReminders);

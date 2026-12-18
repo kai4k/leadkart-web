@@ -55,9 +55,10 @@ const OWN_ALL_TENANT_PAGES = [
 	'/settings/users',
 	'/settings/roles',
 	'/leads',
+	// each app's Import inbox (the workbook importer's held rows), by its import permission
+	'/leads/import-inbox',
 	'/orders',
 	'/payments',
-	// each app's Import inbox (the workbook importer's held rows), by its import permission
 	'/payments/import-inbox',
 	'/inventory',
 	'/inventory/import-inbox',
@@ -169,6 +170,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/settings/users',
 				'/settings/roles',
 				'/leads',
+				'/leads/import-inbox',
 				'/orders',
 				'/payments',
 				'/payments/import-inbox',
@@ -504,7 +506,8 @@ describe('the Import inbox of each app (workbook importer)', () => {
 	const CASES = [
 		['purchase', 'purchaseImportInbox', '/purchase/import-inbox', P.purchaseSuppliersImport],
 		['stock', 'stockImportInbox', '/inventory/import-inbox', P.inventoryCatalogImport],
-		['payments', 'paymentsImportInbox', '/payments/import-inbox', P.ordersCustomersImport]
+		['payments', 'paymentsImportInbox', '/payments/import-inbox', P.ordersCustomersImport],
+		['leads', 'leadsImportInbox', '/leads/import-inbox', P.crmLeadsImport]
 	] as const;
 
 	it.each(CASES)(

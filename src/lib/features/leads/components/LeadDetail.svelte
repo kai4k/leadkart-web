@@ -219,6 +219,7 @@
 			{#if offerLog && canManage && !isTerminal(lead.stage) && lead.phone_e164}
 				<div class="flex flex-wrap items-center gap-2" role="status" data-testid="log-call-offer">
 					<Button
+						variant="secondary"
 						size="sm"
 						onclick={() => {
 							offerLog = false;

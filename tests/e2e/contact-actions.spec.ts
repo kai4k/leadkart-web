@@ -23,13 +23,18 @@ test('a lead is one tap from a call and a chat; coming back offers to log the ca
 	page
 }) => {
 	await registerMocks([
-		{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: fakePage(() => lead, 1) },
+		{
+			method: 'GET',
+			path: '/api/v1/crm/leads',
+			status: 200,
+			body: fakePage(() => lead, 1, { sort: 'created:desc' })
+		},
 		{ method: 'GET', path: `/api/v1/crm/leads/${ID}`, status: 200, body: lead },
 		{
 			method: 'GET',
 			path: `/api/v1/crm/leads/${ID}/calls`,
 			status: 200,
-			body: fakePage(() => lead, 0)
+			body: fakePage(() => lead, 0, { sort: 'created:desc' })
 		},
 		{
 			method: 'GET',
@@ -74,6 +79,10 @@ test('a lead is one tap from a call and a chat; coming back offers to log the ca
 	});
 	const offer = page.getByTestId('log-call-offer');
 	await expect(offer).toBeVisible();
+	// one primary per view: the pane's footer has Log call, so the offer is secondary
+	await expect(offer.getByRole('button', { name: 'Log this call' })).not.toHaveClass(
+		/(^|\s)bg-primary(\s|$)/
+	);
 	await offer.getByRole('button', { name: 'Log this call' }).click();
 	await expect(page.getByRole('dialog', { name: 'Log call' })).toBeVisible();
 });

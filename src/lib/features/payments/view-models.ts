@@ -14,7 +14,6 @@ import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
-import { waMeLink } from '#lib/utils/whatsapp.ts';
 import type {
 	ChequeDto,
 	ChequeLegal,
@@ -240,17 +239,6 @@ export function paymentReminderText(r: ReminderFacts): string {
 		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
 		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`
 	);
-}
-
-/**
- * A WhatsApp click-to-chat link with the reminder text prefilled, on the customer's number (no provider, no cost): the
- * person sends it, then logs the reminder. `null` when the lead has no phone.
- */
-export function whatsappReminderLink(
-	r: ReminderFacts & Pick<ReceivableDto, 'customer_phone_e164'>
-): string | null {
-	if (!r.customer_phone_e164?.replace(/\D/g, '')) return null;
-	return waMeLink(paymentReminderText(r), r.customer_phone_e164);
 }
 
 // ── Cheques ─────────────────────────────────────────────────────────

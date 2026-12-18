@@ -925,6 +925,43 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('leads import — Upload', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin', 'crm.leads.read', 'crm.leads.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				}
+			]);
+			await page.goto('/leads/import');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('leads import inbox — nothing to fix', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['crm.leads.read', 'crm.leads.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/leads/import-inbox');
+			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('roles — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([
@@ -1355,6 +1392,29 @@ function defineRoutes() {
 			]);
 			await page.goto(`/leads/all/${id}`);
 			await expect(page.getByTestId('lead-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('leads — bulk bar showing', async ({ page }) => {
+			const items = [1, 2, 3, 4].map((n) =>
+				fakeLead({ contact_name: `Lead number ${n}`, stage: 'new' })
+			);
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/leads',
+					status: 200,
+					body: { items, has_more: false, sort: 'created:desc' }
+				},
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
+			await page.goto('/leads/all');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			const boxes = page.getByRole('checkbox', { name: /Lead number [12]\b/ });
+			await boxes.nth(0).check();
+			await boxes.nth(1).check();
+			await expect(page.locator('[data-slot="bulk-bar"]')).toBeVisible();
 			await expectClean(page, 'main');
 		});
 

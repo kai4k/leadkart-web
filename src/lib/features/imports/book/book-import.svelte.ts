@@ -11,7 +11,7 @@
 import { describeError } from '#lib/api/errors.ts';
 import { readBookFile, ReadFileError, writeResultFile } from '../read-file.ts';
 import { landRows } from '../workbook/api.ts';
-import { kindRoute, V1_BOOK, type WorkbookKindKey } from '../workbook/sheets.ts';
+import { kindRoute, V1_BOOK, type BookSpec, type WorkbookKindKey } from '../workbook/sheets.ts';
 import { bookSheetNames, readBook, type Book } from './book.ts';
 import {
 	createBookLanding,
@@ -46,6 +46,8 @@ export interface BookImport {
 
 export function createBookImport(opts: {
 	may: (kind: WorkbookKindKey) => boolean;
+	/** The workbook it reads (the v1 workbook unless a page says otherwise). */
+	spec?: BookSpec;
 	/** One chunk to its kind's bulk endpoint (default: the kind's per-row gateway). */
 	land?: LandChunk;
 	read?: typeof readBookFile;
@@ -53,6 +55,7 @@ export function createBookImport(opts: {
 }): BookImport {
 	const {
 		may,
+		spec = V1_BOOK,
 		land = (key, body, commandId) => landRows(kindRoute(key).path, body, commandId),
 		read = readBookFile,
 		write = writeResultFile
@@ -92,10 +95,13 @@ export function createBookImport(opts: {
 			const mine = new AbortController();
 			reading = mine;
 			try {
-				const raw = await read(file, bookSheetNames(V1_BOOK), mine.signal);
-				const taken = readBook(raw, may, V1_BOOK);
+				const raw = await read(file, bookSheetNames(spec), mine.signal);
+				const taken = readBook(raw, may, spec);
 				if ('refused' in taken) {
-					error = refusalText(taken.refused);
+					error = refusalText(
+						taken.refused,
+						spec.sheets.map((sheet) => sheet.sheet)
+					);
 					return;
 				}
 				fileName = file.name;
