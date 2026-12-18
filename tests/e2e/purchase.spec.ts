@@ -689,7 +689,7 @@ test.describe('Purchase: fit', () => {
 		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
 			await serveOrder(
 				order({ state: 'placed' }),
-				Array.from(fakeCreatedNumber({ length: 30 }), (_, i) =>
+				Array.from({ length: 30 }, (_, i) =>
 					order(fakeCreatedNumber({ id: U(0x100 + i), number: `PO-${1000 + i}` }))
 				)
 			);
