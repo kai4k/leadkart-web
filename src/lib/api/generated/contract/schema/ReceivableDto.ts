@@ -31,7 +31,9 @@ export const ReceivableDto = /*#__PURE__*/ z
 		written_off_paise: /*#__PURE__*/ z.number().int(),
 		charges_paise: /*#__PURE__*/ z.number().int().gte(0),
 		outstanding_paise: /*#__PURE__*/ z.number().int(),
-		credit_applied_paise: /*#__PURE__*/ z.number().int().gte(0),
+		applied_in_paise: /*#__PURE__*/ z.number().int().gte(0),
+		applied_out_paise: /*#__PURE__*/ z.number().int().gte(0),
+		customer_credit_to_apply_paise: /*#__PURE__*/ z.number().int().gte(0),
 		in_cheques_paise: /*#__PURE__*/ z.number().int(),
 		last_reminded_at: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()])
 	})

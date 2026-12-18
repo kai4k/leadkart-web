@@ -10,6 +10,8 @@ import { MissingFieldGap } from './MissingFieldGap';
 
 export const CrmLeadDto = /*#__PURE__*/ z
 	.object({
+		last_contacted_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		next_follow_up_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
 		source: /*#__PURE__*/ z.enum(['purchased', 'manual', 'imported']),

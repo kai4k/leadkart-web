@@ -23,6 +23,7 @@ export const PurchaseDebitNote = /*#__PURE__*/ z
 		sgst_paise: /*#__PURE__*/ z.number().int().optional(),
 		igst_paise: /*#__PURE__*/ z.number().int().optional(),
 		amount_paise: /*#__PURE__*/ z.number().int(),
+		unapplied_paise: /*#__PURE__*/ z.number().int().gte(0),
 		version: /*#__PURE__*/ z.number().int().optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
 		status: /*#__PURE__*/ z.enum(['pending', 'issued', 'failed']),

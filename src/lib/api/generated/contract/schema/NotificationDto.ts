@@ -30,7 +30,8 @@ export const NotificationDto = /*#__PURE__*/ z
 			'purchase_bill_due',
 			'email_change',
 			'members_added',
-			'member_signed_in_elsewhere'
+			'member_signed_in_elsewhere',
+			'account_security'
 		]),
 		title: /*#__PURE__*/ z.string(),
 		body: /*#__PURE__*/ z.string().optional(),

@@ -25,6 +25,7 @@ const SAVED = {
 	auto_hide_dock: true,
 	density: 'compact',
 	transparency: 'reduced',
+	shortcuts: true,
 	updated_at: '2026-11-20T10:00:00Z'
 };
 const NEVER_SAVED = {
@@ -34,6 +35,7 @@ const NEVER_SAVED = {
 	auto_hide_dock: false,
 	density: 'comfortable',
 	transparency: 'glass',
+	shortcuts: true,
 	updated_at: null
 };
 

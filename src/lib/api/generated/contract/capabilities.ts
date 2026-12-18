@@ -8,5 +8,6 @@ export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
 export { CapabilityRoleDto } from './schema/CapabilityRoleDto';
 export { PasswordRulesDto } from './schema/PasswordRulesDto';
+export { CapabilitiesMfa } from './schema/CapabilitiesMfa';
 export { ImpersonationContextDto } from './schema/ImpersonationContextDto';
 export { CapabilitiesDto } from './schema/CapabilitiesDto';

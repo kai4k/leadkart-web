@@ -16,6 +16,7 @@ export const PersonDto = /*#__PURE__*/ z
 		is_globally_suspended: /*#__PURE__*/ z.boolean(),
 		global_suspension_reason: /*#__PURE__*/ z.string().optional(),
 		globally_suspended_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
-		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		mfa_enrolled: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

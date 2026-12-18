@@ -10,7 +10,8 @@ export const CustomerAccountRowDto = /*#__PURE__*/ z
 	.object({
 		customer_lead_id: /*#__PURE__*/ z.string().uuid(),
 		customer_name: /*#__PURE__*/ z.string(),
-		outstanding_paise: /*#__PURE__*/ z.number().int().gte(0),
+		outstanding_paise: /*#__PURE__*/ z.number().int(),
+		credit_to_apply_paise: /*#__PURE__*/ z.number().int().gte(0),
 		overdue_paise: /*#__PURE__*/ z.number().int().gte(0),
 		oldest_due_on: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		terms_days: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
