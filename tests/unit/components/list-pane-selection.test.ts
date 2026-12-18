@@ -47,7 +47,9 @@ describe('ListPane selection', () => {
 		flushSync();
 		expect(selection().isSelected('b')).toBe(true);
 		const header = target.querySelector('[data-testid="selectable-list"] header')!;
-		expect(header.contains(bar())).toBe(true);
+		// its own row under the header (the header's 60% cap clipped wrapped actions), above the rows
+		expect(header.contains(bar())).toBe(false);
+		expect(header.nextElementSibling).toBe(bar());
 		expect(bar()!.textContent).toContain('Selected: 1');
 		[...bar()!.querySelectorAll('button')]
 			.find((b) => b.textContent?.includes('Reassign'))!

@@ -115,8 +115,15 @@
 			{#if action}{@render action()}{/if}
 		</div>
 		{#if toolbar}{@render toolbar()}{/if}
-		{#if selection}<BulkActionBar {selection} actions={bulkActions} class="static" />{/if}
 	</header>
+	<!-- the bar is its own row under the header: inside it, the header's 60% cap clipped the actions that wrapped -->
+	{#if selection}
+		<BulkActionBar
+			{selection}
+			actions={bulkActions}
+			class="static mx-3 my-2 w-auto shrink-0 gap-1 rounded-lg px-3 py-2"
+		/>
+	{/if}
 
 	<!-- svelte-ignore a11y_no_static_element_interactions (the rows' own links and buttons take the focus; this only walks it) -->
 	<div
