@@ -5,6 +5,7 @@
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
+import { until } from '../../helpers/wait.ts';
 
 const held = vi.hoisted(() => ({ set: new Set<string>(), account: undefined as unknown }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
@@ -24,7 +25,6 @@ vi.mock(
 	async () => (await import('./queries-double.ts')).queriesDouble
 );
 vi.mock('#lib/features/orders/index.ts', async () => ({
-	PaymentDialog: (await import('../../stubs/PropsProbe.svelte')).default,
 	CREDIT_STATE_LABEL: (await import('#lib/features/orders/credit-copy.ts')).CREDIT_STATE_LABEL,
 	customerAccountQuery: () => ({
 		get data() {
@@ -37,6 +37,12 @@ vi.mock('#lib/features/orders/index.ts', async () => ({
 		isPending: false,
 		error: null
 	})
+}));
+vi.mock('#lib/features/credit/index.ts', () => ({
+	loadRecordReceiptSheet: () => import('../../stubs/PropsJson.svelte'),
+	loadApplyCreditSheet: () => import('../../stubs/PropsJson.svelte'),
+	loadCreditApplications: () => import('../../stubs/PropsJson.svelte'),
+	loadCreditToApply: () => import('../../stubs/PropsJson.svelte')
 }));
 const handoff = vi.hoisted(() => ({ openChequeHandoff: vi.fn() }));
 vi.mock('#lib/utils/cheque-handoff.ts', async (importOriginal) => ({
@@ -104,7 +110,13 @@ const click = (label: string) => {
 	flushSync();
 };
 const probe = () =>
-	JSON.parse(document.querySelector('[data-probe]')?.getAttribute('data-probe') ?? '{}');
+	JSON.parse(document.querySelector('[data-probe-json]')?.getAttribute('data-probe-json') ?? '{}');
+
+/** Every stand-in the pane drew for a lazy piece, as the props it was handed. */
+const probes = () =>
+	[...document.querySelectorAll('[data-probe-json]')].map((e) =>
+		JSON.parse(e.getAttribute('data-probe-json') ?? '{}')
+	);
 
 // ── An opening receivable ───────────────────────────────────────────
 
@@ -143,26 +155,37 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		expect(document.querySelector('[data-testid="opening-detail"]')).not.toBeNull();
 	});
 
-	it('"Record payment" opens the payment dialog for this opening, never for an order, with what is owed', () => {
+	it('"Record receipt" opens the receipt sheet for this opening bill, never for an order, with what is owed', async () => {
 		render(OpeningDetail);
-		click('Record payment');
-		expect(probe()).toMatchObject({
-			leadId: LEAD,
-			target: { kind: 'opening', openingId: ID },
-			suggested: 70_000,
-			open: true
-		});
+		click('Record receipt');
+		await until(() =>
+			expect(probe()).toMatchObject({
+				open: true,
+				customer: { lead_id: LEAD },
+				prefill: { amountPaise: 70_000, target: { kind: 'opening', id: ID } }
+			})
+		);
+		expect(probe().prefill.orderId).toBeUndefined();
+		expect(probe().earmarkOrderId).toBeUndefined();
+	});
+
+	it('says the credit applied to it and what it applied to other bills, never a list of payments', () => {
+		state.opening = owed({ applied_in_paise: 20_000, applied_out_paise: 0 });
+		render(OpeningDetail);
+		expect(text()).toContain('Credit applied');
+		expect(text()).toContain('₹200.00');
+		expect(text()).not.toContain('No payment received yet');
 	});
 
 	it('a credit (an advance in the old books) or a paid one offers no payment; a reader sees no step', () => {
 		state.opening = owed({ open_paise: -5_000, outstanding_paise: -5_000, status: 'paid' });
 		render(OpeningDetail);
-		expect(button('Record payment')).toBeUndefined();
+		expect(button('Record receipt')).toBeUndefined();
 		cleanupOpening();
 		held.set = new Set();
 		state.opening = owed();
 		render(OpeningDetail);
-		expect(button('Record payment')).toBeUndefined();
+		expect(button('Record receipt')).toBeUndefined();
 	});
 
 	// lane OA (BFF 5ab): a bill landed without its number takes one, once, from whoever imports Open bills
@@ -214,7 +237,7 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 		render(OpeningDetail);
 		expect(text()).toContain('On-account receipt');
 		expect(text()).toContain('On account');
-		expect(button('Record payment')).toBeUndefined();
+		expect(button('Record receipt')).toBeUndefined();
 		expect(text()).not.toContain('days late');
 	});
 
@@ -279,6 +302,21 @@ describe('an invoice that is owed', () => {
 		expect(t).toContain('No reminder sent yet.');
 	});
 
+	it('says the credit applied to the invoice and the credit it applied to other bills, beside what was received', () => {
+		state.receivable = owed({ applied_in_paise: 30_000, applied_out_paise: 12_000 });
+		render(DueDetail);
+		const t = text().replace(/\s+/g, ' ');
+		expect(t).toContain('Credit applied ₹300.00');
+		expect(t).toContain('Applied to bills ₹120.00');
+	});
+
+	it('leaves the applied lines out when nothing was applied', () => {
+		state.receivable = owed({ applied_in_paise: 0, applied_out_paise: 0 });
+		render(DueDetail);
+		expect(text()).not.toContain('Credit applied');
+		expect(text()).not.toContain('Applied to bills');
+	});
+
 	it('explains what is owed with the bounce charges owed on top of the bill (GOR-M14)', () => {
 		state.receivable = owed({ charges_paise: 50_000, outstanding_paise: 150_000 });
 		render(DueDetail);
@@ -312,15 +350,16 @@ describe('an invoice that is owed', () => {
 		});
 	});
 
-	it('"Record payment" opens the payment dialog for this order with the amount owed suggested', () => {
+	it('"Record receipt" opens the receipt sheet for this invoice, with the amount owed and its order', async () => {
 		render(DueDetail);
-		expect(probe()).toMatchObject({ open: false });
-		click('Record payment');
-		expect(probe()).toMatchObject({
-			target: { kind: 'invoice', invoiceId: ID, orderId: ORDER },
-			suggested: 100_000,
-			open: true
-		});
+		expect(probe()).toEqual({});
+		click('Record receipt');
+		await until(() =>
+			expect(probe()).toMatchObject({
+				open: true,
+				prefill: { amountPaise: 100_000, orderId: ORDER, target: { kind: 'invoice' } }
+			})
+		);
 	});
 
 	it('opens the due-date and reminder dialogs from the buttons beside the facts', () => {
@@ -357,7 +396,7 @@ describe('an invoice that is owed', () => {
 	it('a caller who may only read sees the facts and no step', () => {
 		held.set = new Set();
 		render(DueDetail);
-		for (const label of ['Record payment', 'Pay by cheque', 'Change due date', 'Log a reminder'])
+		for (const label of ['Record receipt', 'Pay by cheque', 'Change due date', 'Log a reminder'])
 			expect(button(label)).toBeUndefined();
 		expect(text()).toContain('Sharma Medicos');
 	});
@@ -365,7 +404,7 @@ describe('an invoice that is owed', () => {
 	it('an invoice that is paid offers no step to anyone', () => {
 		state.receivable = owed({ outstanding_paise: 0, status: 'paid' });
 		render(DueDetail);
-		for (const label of ['Record payment', 'Pay by cheque', 'Change due date', 'Log a reminder'])
+		for (const label of ['Record receipt', 'Pay by cheque', 'Change due date', 'Log a reminder'])
 			expect(button(label)).toBeUndefined();
 		expect(text()).toContain('Paid');
 	});
@@ -505,6 +544,20 @@ describe('a cheque', () => {
 		expect(document.querySelector('[data-testid="cheque-allocations"]')!.textContent).toContain(
 			'Order SO-7'
 		);
+	});
+
+	it('says so, beside what it pays, when the order it was for was cancelled', () => {
+		muts.clearCheque.error = new ApiError(409, undefined, 'cheque_order_cancelled');
+		render(ChequeDetail);
+		expect(
+			document.querySelector('[data-testid="cheque-order-cancelled"]')?.textContent
+		).toBeTruthy();
+		expect(button('Change what it pays')).toBeDefined();
+	});
+
+	it('says nothing of a cancelled order while no step was refused for it', () => {
+		render(ChequeDetail);
+		expect(document.querySelector('[data-testid="cheque-order-cancelled"]')).toBeNull();
 	});
 
 	it('says when it pays nothing yet, and what is not allocated', () => {
@@ -827,5 +880,140 @@ describe('a deposit slip', () => {
 		state.readError = new NotFoundError('deposit slip');
 		render(SlipDetail);
 		expect(text()).toContain('This deposit slip is no longer available.');
+	});
+});
+
+describe('credit on the customer side of an invoice', () => {
+	const bill = (over: Parameters<typeof fakeReceivable>[0] = {}) => ({
+		...fakeReceivable({
+			invoice_id: ID,
+			order_id: ORDER,
+			customer_lead_id: LEAD,
+			customer_name: 'Sharma Medicos',
+			invoice_number: 'INV-41',
+			status: 'overdue',
+			outstanding_paise: 100_000,
+			customer_credit_to_apply_paise: 0,
+			settling: false,
+			...over
+		}),
+		reminders: [] as unknown[]
+	});
+	beforeEach(() => {
+		held.set = new Set([P.ordersPaymentsRecord, P.ordersPaymentsRead]);
+	});
+
+	it('lists what paid the bill under "Paid by"', async () => {
+		state.receivable = bill();
+		render(DueDetail);
+		await until(() => expect(probes().find((p) => p.heading === 'Paid by')).toBeTruthy());
+		expect(probes().find((p) => p.heading === 'Paid by')).toMatchObject({
+			side: 'customer',
+			filter: { target_id: ID }
+		});
+	});
+
+	it('shows the credit the customer holds, as a warning while the bill is overdue', async () => {
+		state.receivable = bill({ customer_credit_to_apply_paise: 30_000 });
+		render(DueDetail);
+		await until(() => expect(probes().find((p) => p.party)).toBeTruthy());
+		expect(probes().find((p) => p.party)).toMatchObject({
+			side: 'customer',
+			party: { id: LEAD },
+			overdue: true,
+			canApply: true
+		});
+	});
+
+	it('draws no credit tray while the customer holds none', async () => {
+		state.receivable = bill();
+		render(DueDetail);
+		await until(() => expect(probes().length).toBeGreaterThan(0));
+		expect(probes().find((p) => p.party)).toBeUndefined();
+	});
+
+	describe('an invoice paid more than it billed', () => {
+		beforeEach(() => {
+			state.receivable = bill({ outstanding_paise: -20_000, status: 'paid' });
+		});
+
+		it('says it is in credit, never that it is owed', () => {
+			render(DueDetail);
+			expect(text()).toContain('In credit');
+			expect(text()).toContain('₹200.00');
+			expect(text()).not.toContain('Owed');
+		});
+
+		it('offers Apply credit as the one action, with the invoice as the source', async () => {
+			render(DueDetail);
+			expect(button('Record receipt')).toBeUndefined();
+			click('Apply credit');
+			await until(() => expect(probes().find((p) => p.source)).toBeTruthy());
+			expect(probes().find((p) => p.source)).toMatchObject({
+				side: 'customer',
+				source: { kind: 'invoice', id: ID, number: 'INV-41', availablePaise: 20_000 }
+			});
+		});
+
+		it('lists where the credit was set under "Set against"', async () => {
+			render(DueDetail);
+			await until(() => expect(probes().find((p) => p.heading === 'Set against')).toBeTruthy());
+			expect(probes().find((p) => p.heading === 'Set against')).toMatchObject({
+				filter: { source_id: ID }
+			});
+		});
+
+		it('says it waits while the order it came from is settling, and offers no Apply credit', () => {
+			state.receivable = bill({ outstanding_paise: -20_000, status: 'paid', settling: true });
+			render(DueDetail);
+			expect(button('Apply credit')).toBeUndefined();
+			expect(document.querySelector('[data-testid="credit-settling"]')).not.toBeNull();
+		});
+	});
+});
+
+describe('credit on an opening receivable', () => {
+	const fakeOpening = (over: Parameters<typeof fakeOpeningReceivable>[0] = {}) =>
+		fakeOpeningReceivable({
+			id: ID,
+			customer_lead_id: LEAD,
+			number: 'OB-7',
+			...over
+		});
+	beforeEach(() => {
+		held.set = new Set([P.ordersPaymentsRecord, P.ordersPaymentsRead]);
+	});
+
+	it('an on-account receipt offers Apply credit with itself as the source, never Record receipt', async () => {
+		state.opening = fakeOpening({
+			kind: 'on_account',
+			status: 'on_account',
+			open_paise: -50_000,
+			outstanding_paise: -50_000
+		});
+		render(OpeningDetail);
+		expect(button('Record receipt')).toBeUndefined();
+		click('Apply credit');
+		await until(() => expect(probes().find((p) => p.source)).toBeTruthy());
+		expect(probes().find((p) => p.source)).toMatchObject({
+			side: 'customer',
+			source: { kind: 'opening', id: ID, availablePaise: 50_000 }
+		});
+	});
+
+	it('a bill that is owed offers Record receipt and lists what paid it under "Paid by"', async () => {
+		state.opening = fakeOpening({
+			kind: 'bill',
+			status: 'overdue',
+			open_paise: 90_000,
+			outstanding_paise: 70_000
+		});
+		render(OpeningDetail);
+		expect(button('Record receipt')).toBeDefined();
+		expect(button('Apply credit')).toBeUndefined();
+		await until(() => expect(probes().find((p) => p.heading === 'Paid by')).toBeTruthy());
+		expect(probes().find((p) => p.heading === 'Paid by')).toMatchObject({
+			filter: { target_id: ID }
+		});
 	});
 });

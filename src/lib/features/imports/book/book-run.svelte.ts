@@ -68,6 +68,8 @@ interface SheetCounts {
 }
 
 export interface SheetRun {
+	/** The import id of one kind of the sheet (made on first ask: ask only of a kind the sheet landed). */
+	importIdOf(kind: WorkbookKindKey): string;
 	readonly key: WorkbookSheetKey;
 	readonly name: string;
 	readonly sheet: BookSheet;
@@ -199,11 +201,11 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 		);
 	}
 
+	const importIdOf = (kind: WorkbookKindKey): string => (importIds[kind] ??= crypto.randomUUID());
+
 	return {
 		/** One import per kind of the sheet. */
-		importIdOf(kind: WorkbookKindKey): string {
-			return (importIds[kind] ??= crypto.randomUUID());
-		},
+		importIdOf,
 		fileName,
 		/** The sheet's requests, cut once: the commits send the dry runs' chunks. */
 		plan(): PlanChunk[] {
@@ -312,6 +314,7 @@ function createSheetRun(sheet: BookSheet, fileName: string) {
 		},
 		clearOutcomes: forget,
 		view: {
+			importIdOf,
 			key: sheet.key,
 			name: sheet.name,
 			sheet,

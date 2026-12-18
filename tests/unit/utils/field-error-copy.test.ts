@@ -124,3 +124,15 @@ describe('every field code of a 409 in the contract has its copy', () => {
 		expect(text(code)).not.toBe(GENERIC);
 	});
 });
+
+describe('the credit and receipt refusals Go puts on a field', () => {
+	it.each([
+		['order_settling', en.form.errors.orderSettling],
+		['receivable_opening', en.form.errors.receivableOpening],
+		['credit_target_not_found', en.form.errors.creditTargetNotFound]
+	])('%s says its own line, never the generic one', (code, line) => {
+		expect(line).toBeTruthy();
+		expect(text(code)).toBe(line);
+		expect(text(code)).not.toBe(GENERIC);
+	});
+});

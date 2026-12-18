@@ -23,6 +23,7 @@ import {
 	quotationListParams,
 	orderStones,
 	packBody,
+	orderPaid,
 	paidTotal,
 	paymentKindLabel,
 	quotationRow,
@@ -30,7 +31,7 @@ import {
 } from '#lib/features/orders/view-models.ts';
 import { rupeesToPaise } from '#lib/utils/money.ts';
 import { paymentMethodLabel, paymentMethodOptions } from '#lib/utils/payment-method.ts';
-import { OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
+import { OrderReceivableDto, OrderTokenDto } from '#lib/api/generated/openapi-zod.ts';
 import {
 	fake,
 	fakeOrder,
@@ -305,6 +306,7 @@ describe('what an order can do next (ADR 0074 writes, Go decides the rest)', () 
 		expect(orderActions('packed').creditNote).toBe(false);
 		expect(orderActions('invoiced').creditNote).toBe(true);
 		expect(orderActions('delivered').balance).toBe(true);
+		expect(orderActions('invoiced').balance).toBe(true);
 		expect(orderActions('confirmed').balance).toBe(false);
 	});
 });
@@ -313,16 +315,50 @@ describe('payments', () => {
 	const pay = (kind: Payment['kind'], amount: number): Payment =>
 		fakePayment({ id: U(9), order_id: U(1), kind, method: 'upi', amount_paise: amount });
 
-	it('counts receipts in and refunds out', () => {
-		expect(paidTotal([pay('full', 50_000), pay('full', 90_000), pay('refund', 10_000)])).toBe(
-			130_000
-		);
+	it('counts payments in, and refunds, returned cheques and money moved to an advance out', () => {
+		expect(
+			paidTotal([
+				pay('full', 90_000),
+				pay('refund', 10_000),
+				pay('cheque_return', 5_000),
+				pay('transfer_out', 20_000)
+			])
+		).toBe(55_000);
+	});
+
+	it('counts a held token in what is paid before the invoice, although it is no payment row', () => {
+		const token = (earmark: 'pending' | 'held' | 'applied' | 'released') =>
+			fake(OrderTokenDto, { kind: 'receipt', amount_paise: 50_000, earmark });
+		expect(orderPaid({ token: token('held') }, false, [pay('full', 10_000)])).toBe(60_000);
+		expect(orderPaid({ token: token('pending') }, false, [])).toBe(50_000);
+		// a receipt the order refused is the customer's credit, no longer the order's money
+		expect(orderPaid({ token: token('released') }, false, [])).toBe(0);
+		expect(orderPaid({ token: undefined }, false, [])).toBe(0);
+		expect(orderPaid({ token: token('held') }, false, undefined)).toBeUndefined();
+	});
+
+	it('counts applied credit in what is paid on an invoiced order', () => {
+		const receivable = fake(OrderReceivableDto, {
+			received_paise: 30_000,
+			applied_in_paise: 50_000
+		});
+		expect(orderPaid({ receivable, token: undefined }, true, [])).toBe(80_000);
+		expect(orderPaid({ receivable: undefined, token: undefined }, true, [])).toBeUndefined();
 	});
 
 	it('before the invoice, says what is still due from the total and the receipts, never less than nothing', () => {
 		expect(amountDue(order(), false, [pay('full', 50_000)])).toBe(97_500);
 		expect(amountDue(order(), false, [pay('full', 200_000)])).toBe(0);
 		expect(amountDue(order(), false, undefined)).toBeUndefined();
+		const token = fake(OrderTokenDto, { kind: 'receipt', amount_paise: 50_000, earmark: 'held' });
+		expect(amountDue({ ...order(), token }, false, [])).toBe(97_500);
+		// a token the order has not taken yet is already what the customer paid: what is due is shown after it
+		const waiting = fake(OrderTokenDto, {
+			kind: 'receipt',
+			amount_paise: 50_000,
+			earmark: 'pending'
+		});
+		expect(amountDue({ ...order(), token: waiting }, false, [])).toBe(97_500);
 	});
 
 	it("once invoiced, says Go's outstanding (never less than nothing), or nothing without a receivable", () => {
@@ -344,7 +380,7 @@ describe('payments', () => {
 	});
 
 	it('names a payment by its kind and its method as people say them', () => {
-		expect(paymentKindLabel('transfer_out')).toBe('Moved to account');
+		expect(paymentKindLabel('transfer_out')).toBe('Kept as an advance');
 		expect(paymentKindLabel('full')).toBe('Payment');
 		expect(paymentKindLabel('refund')).toBe('Refund');
 		expect(paymentMethodLabel('card_offline')).toBe('Card (machine)');
@@ -459,6 +495,17 @@ describe('list rows', () => {
 
 	it("names a record whose lead is gone (Go sends customer_name: '') by its number", () => {
 		expect(orderRow(order({ customer_name: '', number_display: 'SO-1042' })).title).toBe('SO-1042');
+		expect(orderRow(order({ number_display: 'SO-1042', stock_release: undefined })).sub).toBe(
+			'SO-1042'
+		);
+		expect(
+			orderRow(
+				order({
+					number_display: 'SO-1042',
+					stock_release: { requested_at: '2026-12-01T10:00:00Z', stalled: false }
+				})
+			).sub
+		).toBe('SO-1042 · Releasing stock');
 		expect(recordTitle({ customer_name: '', number_display: 'QT-0935' })).toBe('QT-0935');
 		expect(recordTitle({ customer_name: 'Gupta Pharma', number_display: 'QT-0935' })).toBe(
 			'Gupta Pharma'
@@ -482,5 +529,19 @@ describe('list rows', () => {
 			sub: 'QT-0935 · Revision 2 · 1 line',
 			amount_paise: 140_000
 		});
+	});
+});
+
+describe('a cancelled order owes and has been paid nothing the screen can state', () => {
+	it('answers neither the due nor the paid figure (its money is settled by the cancellation)', () => {
+		const cancelled = {
+			state: 'cancelled' as const,
+			grand_total_paise: 100_000,
+			receivable: undefined,
+			token: undefined
+		};
+		expect(amountDue(cancelled, false, [])).toBeUndefined();
+		expect(orderPaid(cancelled, false, [])).toBeUndefined();
+		expect(amountDue({ ...cancelled, state: 'confirmed' }, false, [])).toBe(100_000);
 	});
 });

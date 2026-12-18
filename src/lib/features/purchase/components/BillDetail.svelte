@@ -18,6 +18,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { acceptVarianceMutation, billQuery } from '../queries';
@@ -33,6 +34,7 @@
 	const giveBack = createDialogState();
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
 	const mayPay = $derived(session.canAny(P.purchasePaymentsRecord));
+	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	// releasing a held bill is the checker's step: its own permission, and never the member who entered it (Go: 403
 	// own_bill)
 	const mayAccept = (b: PurchaseBillDto) =>
@@ -121,6 +123,19 @@
 
 			<DescriptionList items={totals(b)} />
 			<LinkedRecords label="Related records" items={linked(b)} />
+
+			{#if mayRead}
+				<LazyComponent
+					load={loadCreditApplications}
+					props={{
+						side: 'supplier' as const,
+						filter: { target_id: b.id },
+						heading: 'Paid by',
+						emptyText: 'No payment or credit is set against this bill yet.',
+						canUndo: mayPay
+					}}
+				/>
+			{/if}
 		</DetailPane>
 
 		{#snippet billFooter()}

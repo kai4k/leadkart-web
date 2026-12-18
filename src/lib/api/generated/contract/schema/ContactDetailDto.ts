@@ -13,6 +13,8 @@ export const ContactDetailDto = /*#__PURE__*/ UnverifiedContactDto.and(
 	/*#__PURE__*/ z
 		.object({
 			rejection_reason: /*#__PURE__*/ z.string(),
+			rejection_reason_code: /*#__PURE__*/ z.string(),
+			publishing: /*#__PURE__*/ z.boolean(),
 			email: /*#__PURE__*/ z.string(),
 			pincode: /*#__PURE__*/ z.string(),
 			district: /*#__PURE__*/ z.string(),

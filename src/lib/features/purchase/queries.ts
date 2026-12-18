@@ -11,6 +11,7 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { nextCursor, type Page } from '#lib/api/pagination.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
+import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
@@ -24,6 +25,9 @@ import type {
 	MaterialBody,
 	MaterialMovement,
 	OrderBody,
+	PaymentBody,
+	PaymentsMeta,
+	PaymentsParams,
 	SupplierBody
 } from './schemas';
 import {
@@ -150,6 +154,8 @@ function touches(kind: DocKind, names = false): QueryKey[] {
 		...OPTIONS_MOVED[kind].map((o) => purchaseKeys.options(o)),
 		[...purchaseKeys.all, 'ledger'],
 		[...purchaseKeys.all, 'movements'],
+		// what a settlement is made against (the open bills, the credits) is read again after any write of the side
+		creditKey('supplier'),
 		...CARRIED_BY[kind].map((k) => purchaseKeys.details(k))
 	];
 }
@@ -163,7 +169,7 @@ const stockSlices = (): QueryKey[] => [
 
 // ── Lists and details ───────────────────────────────────────────────
 
-type Filters = Record<string, string | undefined>;
+type Filters = Record<string, string | string[] | undefined>;
 
 /**
  * A section's list: the keyset pages of one document, each page's items read as list rows (the pane never knows a
@@ -197,7 +203,19 @@ export const sectionRows: Readonly<
 	receipts: (f) => rowsList('receipts', api.listReceipts, receiptRow, f),
 	bills: (f) => rowsList('bills', api.listBills, billRow, f),
 	payables: (f) => rowsList('payables', api.listPayables, payableRow, f),
-	payments: (f) => rowsList('payments', api.listPayments, paymentRow, f),
+	payments: (f) =>
+		createInfiniteList<PurchaseRowVm, PaymentsMeta>({
+			read: () => {
+				const params = (f?.() ?? {}) as PaymentsParams;
+				return {
+					queryKey: purchaseKeys.list('payments', { ...params }),
+					queryFn: async ({ cursor, signal }) => {
+						const page = await api.listPayments({ ...params, cursor }, signal);
+						return { ...page, items: page.items.map(paymentRow) };
+					}
+				};
+			}
+		}),
 	returns: (f) => rowsList('debit-notes', api.listDebitNotes, debitNoteRow, f),
 	suppliers: (f) => rowsList('suppliers', api.listSuppliers, supplierRow, f),
 	materials: (f) => rowsList('materials', api.listMaterials, materialRow, f),
@@ -256,16 +274,6 @@ export const orderQuery = detail('order', api.getOrder);
 export const receiptQuery = settling('receipt', api.getReceipt);
 export const billQuery = detail('bill', api.getBill);
 export const paymentQuery = detail('payment', api.getPayment);
-/** What a payment settled: under the payment's own key, so a write that touches the payment re-reads it. */
-export const paymentApplicationsQuery = (getId: () => string) =>
-	createQuery(() => {
-		const id = getId();
-		return {
-			queryKey: [...purchaseKeys.detail('payment', id), 'applications'] as const,
-			queryFn: ({ signal }: { signal: AbortSignal }) => api.listPaymentApplications(id, signal),
-			enabled: Boolean(id)
-		};
-	});
 export const debitNoteQuery = settling('debitNote', api.getDebitNote);
 export const challanQuery = detail('challan', api.getChallan);
 /** A payables row of the old books (`kind: opening_bill`): its own resource, never a bill. */
@@ -321,7 +329,8 @@ export const awaitingOrdersQuery = ofSupplier('of-supplier-orders', api.listOrde
 export const unbilledReceiptsQuery = ofSupplier('of-supplier-receipts', api.listReceipts, {
 	to_bill: 'true'
 });
-export const owingBillsQuery = ofSupplier('of-supplier-payables', api.listPayables);
+/** A supplier's payables rows (what is owed, with how late): the overdue note of its credit reads them. */
+export const payablesOfSupplierQuery = ofSupplier('of-supplier-payables', api.listPayables);
 export const billsOfSupplierQuery = ofSupplier('of-supplier-bills', api.listBills);
 
 /** The ledger of a supplier (bills, payments, returns), newest first. */
@@ -510,6 +519,16 @@ export const shortCloseOrderMutation = () =>
 		'Purchase order closed short'
 	);
 
+/** Cancels a supplier payment: the payment answers (kept, marked cancelled), and the bills it paid are read again. */
+export const cancelPaymentMutation = () =>
+	changing(
+		'payment',
+		({ id, reason, commandId }: { id: string; reason: string; commandId: string }) =>
+			api.cancelPayment(id, reason, commandId),
+		'Payment cancelled',
+		{ rereadOnError: true }
+	);
+
 export const postReceiptMutation = () =>
 	creating('receipt', api.postReceipt, savedOrPending('Goods in', 'taking stock in'));
 /** Sends a stalled receipt to Inventory again: the answer fills its detail, whose poll then watches it settle. */
@@ -520,7 +539,17 @@ export const retryReceiptMutation = () =>
 export const postBillMutation = () => creating('bill', api.postBill, named('Bill'));
 export const acceptVarianceMutation = () =>
 	changing('bill', (v: { id: string }) => api.acceptVariance(v.id), 'Rate difference accepted');
-export const recordPaymentMutation = () => creating('payment', api.recordPayment, named('Payment'));
+/** A supplier payment and the id of its submit: a resend of the same submit carries the same one. */
+export interface PaymentSubmit {
+	req: PaymentBody;
+	commandId: string;
+}
+export const recordPaymentMutation = () =>
+	creating(
+		'payment',
+		({ req, commandId }: PaymentSubmit) => api.recordPayment(req, commandId),
+		named('Payment')
+	);
 export const issueDebitNoteMutation = () =>
 	creating('debitNote', api.issueDebitNote, savedOrPending('Return', 'taking stock out'));
 export const retryDebitNoteMutation = () =>

@@ -4,6 +4,7 @@
  * Go's bodies (paise, ISO dates). Go decides every rule (GST split, three-way match, MSMED due date, cash limit); the
  * web only decides what to OFFER and what to call things.
  */
+import { toApplications } from '#lib/utils/applications.ts';
 import type { FieldWords } from '#lib/components/feedback/missing-field-words.ts';
 import { missingOptions } from '#lib/components/feedback/missing-options.ts';
 import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
@@ -363,13 +364,14 @@ export function filterFields(
 /**
  * The lists Go searches by text (`q`): a document number of the list's kind (`PO-0012`, `12`) or the start of the
  * supplier's name. What is typed is the page's, never the URL's (a name is not an address); the other lists (payables,
- * payments, packing material, reorder) have no search.
+ * packing material, reorder) have no search.
  */
 export const SECTION_SEARCH: Readonly<Partial<Record<PurchaseSection, { label: string }>>> = {
 	orders: { label: 'Search by order number or supplier' },
 	receipts: { label: 'Search by receipt number or supplier' },
 	bills: { label: 'Search by bill number or supplier' },
 	returns: { label: 'Search by return number or supplier' },
+	payments: { label: 'Search by payment number, reference or supplier' },
 	suppliers: { label: 'Search by supplier name' },
 	'job-work': { label: 'Search by challan number or job worker' }
 };
@@ -641,6 +643,8 @@ export interface PurchaseRowVm {
 	meta: string;
 	amount?: string;
 	badge: Tone;
+	/** a record taken back (a cancelled payment): drawn struck through, kept for the books */
+	struck?: true;
 	/** call and WhatsApp the supplier (a row with a number a phone can call) */
 	contact?: RowContact;
 }
@@ -680,11 +684,26 @@ export const payableRow = (b: PayableRow): PurchaseRowVm => ({
 	id: b.id,
 	...(b.kind === 'opening_bill' && { opening: true as const }),
 	title: join(b.number, b.supplier_name),
-	sub: join(`Invoice ${b.invoice_no}`, `due ${formatDate(b.due_on)}`),
+	sub: join(
+		`Invoice ${b.invoice_no}`,
+		`due ${formatDate(b.due_on)}`,
+		// money the supplier holds for the company, to set against this bill (never taken off the figure shown)
+		b.supplier_credit_paise > 0
+			? `${formatMoney(b.supplier_credit_paise)} credit available`
+			: undefined
+	),
 	meta: formatDate(b.bill_date),
 	amount: formatMoney(b.outstanding_paise),
 	badge: owingTone(b, b.days_past_due)
 });
+
+/** A supplier payment's pill: cancelled, what is still on account, or settled. */
+export const paymentTone = (p: { cancelled_at: string | null; on_account_paise: number }): Tone =>
+	p.cancelled_at
+		? { label: 'Cancelled', variant: 'neutral' }
+		: p.on_account_paise > 0
+			? { label: `${formatMoney(p.on_account_paise)} on account`, variant: 'info' }
+			: { label: 'Settled', variant: 'success' };
 
 export const paymentRow = (p: PaymentRow): PurchaseRowVm => ({
 	id: p.id,
@@ -692,10 +711,8 @@ export const paymentRow = (p: PaymentRow): PurchaseRowVm => ({
 	sub: join(paymentMethodLabel(p.method), p.reference || undefined),
 	meta: formatDate(p.paid_on),
 	amount: formatMoney(p.amount_paise),
-	badge:
-		p.on_account_paise > 0
-			? { label: `${formatMoney(p.on_account_paise)} on account`, variant: 'info' }
-			: { label: 'Settled', variant: 'success' }
+	...(p.cancelled_at ? { struck: true as const } : {}),
+	badge: paymentTone(p)
 });
 
 export const debitNoteRow = (n: DebitNoteRow): PurchaseRowVm => ({
@@ -914,7 +931,7 @@ export const paymentFormInitial = (supplierId = ''): PaymentForm => ({
 	method: 'neft',
 	reference: '',
 	paid_on: todayIso(),
-	allocations: []
+	applications: []
 });
 
 // ── Forms: what a person typed to Go's bodies ───────────────────────
@@ -994,13 +1011,7 @@ export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
 	method: f.method,
 	reference: blank(f.reference),
 	paid_on: f.paid_on,
-	applications: f.allocations
-		.filter((a) => a.amount_rupees > 0)
-		.map((a) => ({
-			target_kind: 'bill' as const,
-			target_id: a.bill_id,
-			amount_paise: rupeesToPaise(a.amount_rupees)
-		}))
+	applications: toApplications(f.applications)
 });
 
 /**
@@ -1073,24 +1084,6 @@ export const challanReceiptLines = (c: Challan) =>
 /** The goods a job worker still holds: what a challan's lines say is out. */
 export const challanOutstanding = (c: Challan): number =>
 	c.lines.reduce((s, l) => s + l.balance, 0);
-
-/**
- * Settle the oldest bills first: the amount goes to the bills in due-date order, each up to what it still owes. What is
- * left over (more paid than owing) is not allocated; Go keeps it on account for the supplier. Paise in, paise out.
- */
-export function allocateOldestFirst(
-	amountPaise: number,
-	bills: ReadonlyArray<{ id: string; due_on: string; outstanding_paise: number }>
-): Map<string, number> {
-	const out = new Map<string, number>();
-	let left = Math.max(0, Math.round(amountPaise));
-	for (const b of [...bills].sort((a, c) => a.due_on.localeCompare(c.due_on))) {
-		const take = Math.min(left, b.outstanding_paise);
-		out.set(b.id, take);
-		left -= take;
-	}
-	return out;
-}
 
 /** The rate-difference note: a bill's lines whose rate differs from the order's (Go holds a difference either way). */
 export const varianceNote = (review: string): string | null =>

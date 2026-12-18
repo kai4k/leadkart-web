@@ -6,19 +6,21 @@
  * answers something other than the record (a payment, an invoice, an approval) invalidates every read it changes.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
-import { isApiError } from '#lib/api/errors.ts';
+import { ConflictError, isApiError, ValidationError } from '#lib/api/errors.ts';
 import * as api from './api';
+import { orderStatus, orderWait } from './order-money';
 import type {
 	CustomerAccountRow,
 	ListOrdersParams,
 	ListQuotationsParams,
+	CancelOrderBody,
 	MintCreditNoteBody,
 	OrderDto,
 	QuotationDto,
-	RecordReceiptBody,
 	SetCustomerAccountBody
 } from './schemas';
 
@@ -109,13 +111,31 @@ export const setCustomerAccountMutation = () =>
 		inlineErrors: true
 	});
 
-/** `enabled` holds the read back from a caller who may not read orders (Go: 403). */
-export function orderQuery(getId: () => string, enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: ordersKeys.order(getId()),
-		queryFn: ({ signal }) => api.getOrder(getId(), signal),
-		enabled: enabled() && Boolean(getId())
-	}));
+/**
+ * One order, read again while it waits for an event (its token, its stock, its money's settlement, its invoice's
+ * balance: `orderWait`), and when the wait ends the lists and the money it moved are read again.
+ * `readsInvoices` is whether the caller would see the invoice's balance (the wait for it is theirs to watch).
+ */
+export function orderQuery(getId: () => string, readsInvoices: () => boolean = () => false) {
+	return createSettlingQuery<OrderDto>({
+		getId,
+		queryKey: ordersKeys.order,
+		read: (id, signal) => api.getOrder(id, signal),
+		statusOf: orderStatus,
+		isMoving: (o) => o !== undefined && orderWait(o, readsInvoices()) !== null,
+		onSettle: (qc, o) => {
+			for (const queryKey of [
+				ordersKeys.orderLists(),
+				ordersKeys.payments(o.id),
+				ordersKeys.invoice(o.id),
+				ordersKeys.creditNotes(o.id),
+				ordersKeys.writeOffs(o.id),
+				queryRoots.payments,
+				queryRoots.home
+			])
+				void qc.invalidateQueries({ queryKey });
+		}
+	});
 }
 
 export function quotationQuery(getId: () => string) {
@@ -189,15 +209,18 @@ export function pricingRulesQuery(enabled: () => boolean) {
 /** An order write: the order is written into its entry (re-read on a 204) and the lists refresh. */
 function orderWrite<V extends { id: string }>(
 	fn: (vars: V) => Promise<OrderDto | null>,
-	successToast: string,
+	successToast: string | ((v: V, order: OrderDto | null) => string),
 	extra: (id: string) => ReadonlyArray<readonly unknown[]> = () => [],
 	/** a form or dialog shows the failure itself; a bare button leaves it to the global toast */
-	inlineErrors = true
+	inlineErrors = true,
+	/** a refusal that means the screen is behind (the order is read again) */
+	behind: (error: Error) => boolean = () => false
 ) {
 	return createResourceMutation({
 		fn,
 		writes: (v: V, order) => [[ordersKeys.order(v.id), order]],
 		invalidate: (v) => [ordersKeys.orderLists(), ...extra(v.id)],
+		invalidateOnError: (v, error) => (behind(error) ? [ordersKeys.order(v.id)] : []),
 		successToast,
 		inlineErrors
 	});
@@ -213,7 +236,11 @@ export const confirmOrderMutation = () =>
 		'Order confirmed',
 		() => [],
 		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
-		true
+		true,
+		// its stock is still being released, or its token was taken back: the order is behind the screen
+		(error) =>
+			isApiError(error) &&
+			(error.code === 'order_stock_release_pending' || error.code === 'order_token_withdrawn')
 	);
 
 export const packOrderMutation = () =>
@@ -222,11 +249,49 @@ export const packOrderMutation = () =>
 		'Order packed'
 	);
 
+/** An order to cancel, what it sends (the reason, and the money's choice when Go offered one) and the id of its submit. */
+export interface CancelOrderSubmit {
+	id: string;
+	body: CancelOrderBody;
+	commandId: string;
+}
+
 export const cancelOrderMutation = () =>
 	orderWrite(
-		(v: { id: string; reason: string }) => api.cancelOrder(v.id, v.reason),
+		({ id, body, commandId }: CancelOrderSubmit) => api.cancelOrder(id, body, commandId),
 		'Order cancelled',
-		(id) => [ordersKeys.invoice(id), ordersKeys.creditNotes(id), ordersKeys.payments(id)]
+		(id) => [
+			ordersKeys.invoice(id),
+			ordersKeys.creditNotes(id),
+			ordersKeys.payments(id),
+			// the money it held is kept or refunded: the receipts, the customer's credit and the Home totals follow
+			queryRoots.payments,
+			queryRoots.home
+		],
+		true,
+		// the choice Go offered, or the money on the order, is not what the screen showed (the order is read again)
+		(error) =>
+			error instanceof ValidationError
+				? error.fields.money !== undefined
+				: error instanceof ConflictError
+	);
+
+/** A step the order waits for, asked again under the id of its press; the answer is the order (null: done, read again). */
+export interface OrderStepSubmit {
+	id: string;
+	commandId: string;
+}
+
+export const retryOrderCancellationMutation = () =>
+	orderWrite(
+		({ id, commandId }: OrderStepSubmit) => api.retryOrderCancellation(id, commandId),
+		(_v, order) => (order ? 'Sent again' : '')
+	);
+
+export const retryStockReleaseMutation = () =>
+	orderWrite(
+		({ id, commandId }: OrderStepSubmit) => api.retryStockRelease(id, commandId),
+		(_v, order) => (order ? 'Sent again' : '')
 	);
 
 export const completeOrderMutation = () =>
@@ -263,19 +328,6 @@ export function generateInvoiceMutation() {
 		invalidate: (v) => orderRecords(v.id),
 		successToast: (_v, r) => issued('Invoice', r),
 		// a refusal is said on the order itself (a record the invoice needs misses a field: the note names it)
-		inlineErrors: true
-	});
-}
-
-/**
- * A receipt (the token of an order, or money set against bills): the answer is `{ id, number }`, so the orders (the
- * token saga moves the order on by event) and what customers owe (the Payments app) are re-read.
- */
-export function recordReceiptMutation() {
-	return createResourceMutation({
-		fn: (v: RecordReceiptBody) => api.recordReceipt(v),
-		invalidate: () => [queryRoots.orders, queryRoots.payments],
-		successToast: (_v, r) => (r ? `Receipt ${r.number} recorded` : 'Receipt recorded'),
 		inlineErrors: true
 	});
 }

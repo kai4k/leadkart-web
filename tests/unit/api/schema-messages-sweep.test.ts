@@ -12,12 +12,12 @@ import {
 	denyPermissionRequestSchema
 } from '#lib/features/permission-requests/schemas.ts';
 import { reassignLeadSchema, updateLeadSchema } from '#lib/features/leads/schemas.ts';
+import { receiptFormSchema } from '#lib/features/credit/schemas.ts';
 import {
 	createQuotationSchema,
 	creditNoteFormSchema,
 	packOrderSchema,
 	reasonSchema,
-	recordPaymentSchema,
 	reviseQuotationSchema
 } from '#lib/features/orders/schemas.ts';
 import {
@@ -180,11 +180,19 @@ const cases: [string, z.ZodType, Record<string, unknown>[]][] = [
 	['packOrder', packOrderSchema, [{ carrier_name: '', box_count: 0, weight_kg: 0 }]],
 	['cancelOrder', reasonSchema, [{ reason: '' }, { reason: long(2000) }]],
 	[
-		'recordPayment',
-		recordPaymentSchema,
+		'recordReceipt',
+		receiptFormSchema,
 		[
-			{ method: 'cash', amount_rupees: 0 },
-			{ method: 'nope', amount_rupees: -5, external_reference: long(300) }
+			{ customer_lead_id: '', amount_rupees: 0, method: 'cash', applications: [] },
+			{
+				customer_lead_id: 'x',
+				amount_rupees: 1,
+				method: 'cash',
+				reference: '',
+				received_on: '2026-12-01',
+				notes: '',
+				applications: [{ kind: 'invoice', id: 'i', amount_rupees: 5 }]
+			}
 		]
 	],
 	[

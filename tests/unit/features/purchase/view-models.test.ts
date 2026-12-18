@@ -8,7 +8,6 @@ import type { z } from 'zod';
 import {
 	activeTone,
 	ageingBands,
-	allocateOldestFirst,
 	billLinesFromReceipt,
 	billRow,
 	billingTone,
@@ -175,6 +174,7 @@ describe('rows: one shape for every list', () => {
 	it('a payment row says what is on account, or that it is settled', () => {
 		const onAccount = row(PurchasePaymentPage, {
 			on_account_paise: 25000,
+			cancelled_at: null,
 			method: 'neft',
 			reference: 'UTR9'
 		});
@@ -182,7 +182,11 @@ describe('rows: one shape for every list', () => {
 		expect(vm.badge.label).toContain('on account');
 		expect(vm.badge.variant).toBe('info');
 		expect(vm.sub).toContain('UTR9');
-		const settled = row(PurchasePaymentPage, { on_account_paise: 0, reference: '' });
+		const settled = row(PurchasePaymentPage, {
+			on_account_paise: 0,
+			cancelled_at: null,
+			reference: ''
+		});
 		expect(paymentRow(settled).badge.label).toBe('Settled');
 	});
 
@@ -476,7 +480,7 @@ describe('forms: starting values', () => {
 			supplier_id: U(5),
 			amount_rupees: 0,
 			method: 'neft',
-			allocations: []
+			applications: []
 		});
 		expect(paymentFormInitial().supplier_id).toBe('');
 		expect(paymentFormInitial().paid_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
@@ -583,25 +587,29 @@ describe('forms: what Go is sent', () => {
 			rate_paise: 150
 		});
 	});
-	it('a payment: allocations of nothing are dropped and the reference may be blank', () => {
+	it('a payment: lines of nothing are dropped, an opening bill is sent as an opening, the reference may be blank', () => {
 		const body = toPaymentBody({
 			supplier_id: U(1),
 			amount_rupees: 250.5,
 			method: 'upi',
 			reference: '',
 			paid_on: '2026-12-03',
-			allocations: [
-				{ bill_id: U(7), amount_rupees: 100 },
-				{ bill_id: U(8), amount_rupees: 0 }
+			applications: [
+				{ id: U(7), kind: 'bill', amount_rupees: 100 },
+				{ id: U(8), kind: 'bill', amount_rupees: 0 },
+				{ id: U(9), kind: 'opening', amount_rupees: 50.5 }
 			]
-		} as never);
+		});
 		expect(body).toEqual({
 			supplier_id: U(1),
 			amount_paise: 25050,
 			method: 'upi',
 			reference: undefined,
 			paid_on: '2026-12-03',
-			applications: [{ target_kind: 'bill', target_id: U(7), amount_paise: 10000 }]
+			applications: [
+				{ target_kind: 'bill', target_id: U(7), amount_paise: 10000 },
+				{ target_kind: 'opening', target_id: U(9), amount_paise: 5050 }
+			]
 		});
 	});
 	it('a return: a stock line names product and batch; a bill-line note its line, with the difference only on a rate note', () => {
@@ -687,35 +695,6 @@ describe('job work balances', () => {
 			{ line_no: 1, label: 'Foil', qty_returned: 4, qty_consumed: 0 },
 			{ line_no: 3, label: 'Label', qty_returned: 6, qty_consumed: 0 }
 		]);
-	});
-});
-
-describe('payments: oldest bill first', () => {
-	const bills = [
-		{ id: 'late', due_on: '2026-12-20', outstanding_paise: 500 },
-		{ id: 'early', due_on: '2026-11-01', outstanding_paise: 300 },
-		{ id: 'mid', due_on: '2026-12-01', outstanding_paise: 400 }
-	];
-	it('fills in due-date order, each up to what it owes', () => {
-		const m = allocateOldestFirst(600, bills);
-		expect([...m.entries()]).toEqual([
-			['early', 300],
-			['mid', 300],
-			['late', 0]
-		]);
-	});
-	it('what is paid over the total owing stays unallocated (on account)', () => {
-		const m = allocateOldestFirst(5000, bills);
-		expect([...m.values()].reduce((a, b) => a + b, 0)).toBe(1200);
-	});
-	it('a negative or fractional amount is clamped and rounded in paise', () => {
-		expect([...allocateOldestFirst(-10, bills).values()]).toEqual([0, 0, 0]);
-		expect(allocateOldestFirst(100.4, bills).get('early')).toBe(100);
-	});
-	it('does not reorder the caller list', () => {
-		const copy = [...bills];
-		allocateOldestFirst(100, bills);
-		expect(bills).toEqual(copy);
 	});
 });
 

@@ -33,10 +33,11 @@ const CASES: Case[] = [
 	},
 	{
 		app: 'Payments',
-		start: '/payments/post-dated',
+		// n opens the app's first New entry: the receipt (the cheque is the second, in the New menu)
+		start: '/payments/customers',
 		permissions: ['orders.payments.read', 'orders.payments.record'],
-		entry: 'Record cheque',
-		dialog: 'Log a cheque'
+		entry: 'Record receipt',
+		dialog: 'Record receipt'
 	},
 	{
 		app: 'Stock',

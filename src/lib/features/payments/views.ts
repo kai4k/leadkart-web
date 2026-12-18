@@ -10,6 +10,7 @@ import type { PaymentView } from './schemas';
 export const PAYMENT_VIEWS: ReadonlyArray<{ view: PaymentView; label: string }> = [
 	{ view: 'due', label: 'Due' },
 	{ view: 'customers', label: 'Customers' },
+	{ view: 'receipts', label: 'Receipts' },
 	{ view: 'to-deposit', label: 'To deposit' },
 	{ view: 'post-dated', label: 'Post-dated' },
 	{ view: 'stale', label: 'Stale' },

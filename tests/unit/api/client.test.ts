@@ -5,10 +5,10 @@ const pageData = vi.hoisted(() => ({ data: {} as Record<string, unknown> }));
 vi.mock('$app/state', () => ({ page: pageData }));
 
 import { z } from 'zod';
+import { CreatedNumberResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
+import { fakeCreatedNumber } from '../../support/fake/vitest.ts';
 import { api, apiLegacy, buildQueryString, parseResponse } from '#lib/api/client.ts';
 import { ConflictError, ScopeChangedError, SchemaError, TimeoutError } from '#lib/api/errors.ts';
-import { fakeCreatedNumber } from '../../support/fake/vitest.ts';
-import { CreatedNumberResponse } from '../../../src/lib/api/generated/openapi-zod.ts';
 
 const fetchMock = vi.fn();
 vi.stubGlobal('fetch', fetchMock);

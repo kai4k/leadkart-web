@@ -15,7 +15,6 @@ import {
 	PurchaseBillPage,
 	PurchaseChallan,
 	PurchaseChallanPage,
-	PurchaseCreditApplicationPage,
 	PurchaseDebitNote,
 	PurchaseDebitNotePage,
 	PurchaseGoodsReceipt,
@@ -105,44 +104,6 @@ describe('lists: a keyset page of the plural noun', () => {
 		const moves = stub(() => json(page(PurchaseMovementPage)));
 		await gw.listMaterialMovements(ID);
 		expect(moves().url.pathname).toBe(`/api/v1/purchase/materials/${ID}/movements`);
-	});
-});
-
-describe('what a payment was set against', () => {
-	const applicationPage = (cursor: string | null) =>
-		json({
-			...fake(PurchaseCreditApplicationPage, { has_more: cursor !== null }),
-			...(cursor ? { next_cursor: cursor } : {})
-		});
-
-	it('follows next_cursor, so a payment set against many bills shows every one', async () => {
-		const pages = ['c1', 'c2', null];
-		const calls: string[] = [];
-		vi.stubGlobal(
-			'fetch',
-			vi.fn().mockImplementation((input: string) => {
-				calls.push(new URL(String(input), 'http://x').searchParams.get('cursor') ?? '');
-				return Promise.resolve(applicationPage(pages[calls.length - 1]!));
-			})
-		);
-		const all = await gw.listPaymentApplications(ID);
-		expect(calls).toEqual(['', 'c1', 'c2']);
-		expect(all.length).toBeGreaterThan(0);
-	});
-
-	it('stops after a bounded number of pages, however many the server offers', async () => {
-		const f = vi.fn().mockImplementation(() => Promise.resolve(applicationPage('more')));
-		vi.stubGlobal('fetch', f);
-		await gw.listPaymentApplications(ID);
-		expect(f.mock.calls.length).toBeLessThanOrEqual(20);
-		expect(f.mock.calls.length).toBeGreaterThan(1);
-	});
-
-	it('reads the credit applications whose source is the payment, as its items', async () => {
-		const last = stub(() => json({ items: [], has_more: false }));
-		await expect(gw.listPaymentApplications(ID)).resolves.toEqual([]);
-		expect(last().url.pathname).toBe('/api/v1/purchase/credit-applications');
-		expect(last().url.searchParams.get('source_id')).toBe(ID);
 	});
 });
 

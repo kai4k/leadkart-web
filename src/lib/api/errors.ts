@@ -29,6 +29,9 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	reasons?: readonly string[];
 	exposure_paise?: number;
 	limit_paise?: number;
+	credit_to_apply_paise?: number;
+	/** 409 `order_has_cheques_in_hand` (Go's `ChequesInHandProblem`): the cheques still with the company; parsed before use. */
+	cheques?: unknown;
 	/** 409 `cheque_on_open_slip` (Go's `ChequeOnOpenSlipProblem`): the draft slip holding the cheque, `DS-0007`. */
 	slip_number?: string;
 	/** 409 `duplicate_receipt`: the goods receipt that already books this delivery, `GRN-0007`. */
@@ -49,6 +52,16 @@ export interface CreditHold {
 	readonly reasons: readonly Exclude<components['schemas']['CustomerAccountDto']['state'], 'ok'>[];
 	readonly exposurePaise: number;
 	readonly limitPaise: number;
+	/** The customer's credit the exposure already counts as paid (a receipt not yet set against a bill). */
+	readonly creditToApplyPaise: number;
+}
+
+/** A cheque allocated to an order that is still with the company (409 `order_has_cheques_in_hand`). */
+export interface ChequeInHand {
+	readonly id: string;
+	readonly number: string;
+	readonly amountPaise: number;
+	readonly status: 'in_hand' | 'deposited';
 }
 
 export const CORRELATION_ID_HEADER = 'x-correlation-id';
@@ -223,7 +236,8 @@ export class ApiError extends Error {
 						existingLeadOf(body),
 						code === 'credit_hold' ? creditHoldOf(body) : undefined,
 						twinRowOf(body),
-						flattenFieldErrors(body?.errors)
+						flattenFieldErrors(body?.errors),
+						code === 'order_has_cheques_in_hand' ? chequesOf(body) : undefined
 					);
 				}
 				break;
@@ -261,12 +275,12 @@ export class ApiError extends Error {
 }
 
 export class ValidationError extends ApiError {
-	declare readonly status: 400 | 422;
+	declare readonly status: 400 | 409 | 422;
 	readonly fields: Record<string, string>;
 	readonly detail: string | undefined;
 	constructor(
 		fields: Record<string, string>,
-		status: 400 | 422,
+		status: 400 | 409 | 422,
 		detail?: string,
 		traceId?: string
 	) {
@@ -315,7 +329,8 @@ export function conflictCodeOnField(
 		err.existingLeadId,
 		err.creditHold,
 		err.twinRowId,
-		{ ...err.fields, [field]: code }
+		{ ...err.fields, [field]: code },
+		err.chequesInHand
 	);
 	named.code = err.code;
 	return named;
@@ -593,6 +608,8 @@ export class ConflictError extends ApiError {
 	readonly twinRowId: string | undefined;
 	/** The field a conflict is on, as Go names it (`errors{mobile: [mobile_taken]}`): its first code per field. */
 	readonly fields: Record<string, string>;
+	/** 409 `order_has_cheques_in_hand`: the cheques still with the company; undefined for any other conflict. */
+	readonly chequesInHand: readonly ChequeInHand[] | undefined;
 
 	constructor(
 		copy?: string,
@@ -602,7 +619,8 @@ export class ConflictError extends ApiError {
 		existingLeadId?: string,
 		creditHold?: CreditHold,
 		twinRowId?: string,
-		fields: Record<string, string> = {}
+		fields: Record<string, string> = {},
+		chequesInHand?: readonly ChequeInHand[]
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -613,6 +631,7 @@ export class ConflictError extends ApiError {
 		this.creditHold = creditHold;
 		this.twinRowId = twinRowId;
 		this.fields = fields;
+		this.chequesInHand = chequesInHand;
 		this.message = copy ?? CONFLICT_COPY;
 	}
 }
@@ -649,11 +668,33 @@ function creditHoldOf(body: ApiErrorBody | null): CreditHold | undefined {
 		: [];
 	if (reasons.length === 0) return undefined;
 	const paise = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 ? v : 0);
+	// a customer in credit has a negative exposure: the only figure of the hold that may be below nothing
+	const exposure = body?.exposure_paise;
 	return {
 		reasons,
-		exposurePaise: paise(body?.exposure_paise),
-		limitPaise: paise(body?.limit_paise)
+		exposurePaise: typeof exposure === 'number' && Number.isFinite(exposure) ? exposure : 0,
+		limitPaise: paise(body?.limit_paise),
+		creditToApplyPaise: paise(body?.credit_to_apply_paise)
 	};
+}
+
+/** The cheques an `order_has_cheques_in_hand` body lists, typed; one without an id, a number, an amount or a known status is dropped. */
+function chequesOf(body: ApiErrorBody | null): readonly ChequeInHand[] {
+	if (!Array.isArray(body?.cheques)) return [];
+	const out: ChequeInHand[] = [];
+	for (const c of body.cheques as Record<string, unknown>[]) {
+		const { id, number, amount_paise: paise, status } = c ?? {};
+		if (
+			typeof id === 'string' &&
+			isUuid(id) &&
+			text(number) &&
+			typeof paise === 'number' &&
+			Number.isSafeInteger(paise) &&
+			(status === 'in_hand' || status === 'deposited')
+		)
+			out.push({ id, number, amountPaise: paise, status });
+	}
+	return out;
 }
 
 /** The holder fields of a `role_in_use` body, typed; anything malformed is dropped. */

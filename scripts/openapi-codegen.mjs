@@ -27,6 +27,9 @@ const SNAPSHOT = `${OUT}/openapi.yaml`;
 /** `git show` of the full spec; spawnSync's 1 MB default would reject a large one. */
 const MAX_OUTPUT_BYTES = 64 * 1024 * 1024;
 const SPEC_PATH_IN_REPO = 'api/openapi.yaml';
+/** Go's oldest-first table: the web's settleOldestFirst is tested against the same cases. Pinned like the spec. */
+const CASES_PATH_IN_REPO = 'internal/common/settlement/testdata/oldest_first_cases.json';
+const CASES_SNAPSHOT = `${OUT}/oldest-first-cases.json`;
 const goDir = resolve(process.env.LEADKART_GO_DIR ?? '../leadkart-go');
 const hasGo = existsSync(join(goDir, '.git'));
 const args = new Set(process.argv.slice(2));
@@ -86,10 +89,16 @@ if (update) {
 	if (show.status !== 0)
 		fail(`cannot read ${source.spec} at ${source.commit}: ${show.stderr.trim()}`);
 	writeFileSync(SNAPSHOT, show.stdout);
+	const cases = git('show', `${source.commit}:${CASES_PATH_IN_REPO}`);
+	if (cases.status !== 0)
+		fail(`cannot read ${CASES_PATH_IN_REPO} at ${source.commit}: ${cases.stderr.trim()}`);
+	writeFileSync(CASES_SNAPSHOT, cases.stdout);
 } else {
 	if (!existsSync(SOURCE_FILE)) fail(`${SOURCE_FILE} not found; run with --update to pin a commit`);
 	if (!existsSync(SNAPSHOT)) fail(`${SNAPSHOT} not found; run with --update to take it`);
 	source = JSON.parse(readFileSync(SOURCE_FILE, 'utf8'));
+	if (!existsSync(CASES_SNAPSHOT))
+		fail(`${CASES_SNAPSHOT} not found; run with --update to take it`);
 	if (hasGo) {
 		const show = git('show', `${source.commit}:${source.spec}`);
 		if (show.status !== 0) {
@@ -102,6 +111,9 @@ if (update) {
 					`Restore it (git checkout -- ${SNAPSHOT}) or re-pin with: npm run openapi:codegen -- --update`
 			);
 		}
+		const cases = git('show', `${source.commit}:${CASES_PATH_IN_REPO}`);
+		if (cases.status === 0 && cases.stdout !== readFileSync(CASES_SNAPSHOT, 'utf8'))
+			fail(`${CASES_SNAPSHOT} is not ${CASES_PATH_IN_REPO} at ${source.commit.slice(0, 12)}.`);
 	}
 }
 

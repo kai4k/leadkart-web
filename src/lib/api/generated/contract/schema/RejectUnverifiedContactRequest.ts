@@ -7,5 +7,15 @@
 import { z } from 'zod';
 
 export const RejectUnverifiedContactRequest = /*#__PURE__*/ z
-	.object({ reason: /*#__PURE__*/ z.string().min(1) })
+	.object({
+		reason_code: /*#__PURE__*/ z.enum([
+			'wrong_number',
+			'not_a_buyer',
+			'no_consent',
+			'duplicate',
+			'unreachable',
+			'other'
+		]),
+		reason: /*#__PURE__*/ z.string().min(1)
+	})
 	.passthrough();

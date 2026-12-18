@@ -8,6 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { onField } from '#lib/api/on-field.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
 		Badge,
@@ -20,6 +21,7 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { FormDialog, TextField } from '#lib/components/form/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
+	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
@@ -39,8 +41,11 @@
 	const query = debitNoteQuery(() => id);
 	const credit = recordCreditNoteMutation();
 	const dialog = createDialogState();
+	const apply = createDialogState();
 	useResetOnChange(() => dialog.open, credit);
 	const mayManage = $derived(session.canAny(P.purchaseBillsManage));
+	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
+	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const again = retryDebitNoteMutation();
 
 	// Try again: the same request, to Inventory, under the same id; a refusal is said in the tray
@@ -93,7 +98,12 @@
 		{@const status = debitNoteStatus(n.status)}
 		{@const mayCredit = mayManage && n.status === 'issued' && !n.supplier_credit_ref}
 		{@const retry = mayManage && canRetrySettling(n)}
-		<DetailPane testId="debit-note-detail" footer={mayCredit || retry ? noteFooter : undefined}>
+		<!-- Go's own figure: what an issued note that names no bill still holds to apply (0 for any other) -->
+		{@const canApply = mayRecord && n.unapplied_paise > 0}
+		<DetailPane
+			testId="debit-note-detail"
+			footer={mayCredit || retry || canApply ? noteFooter : undefined}
+		>
 			{#snippet title()}{n.number} · {n.supplier_name}{/snippet}
 			{#snippet meta()}<p>Return to supplier · {formatDate(n.created_at)}</p>{/snippet}
 			{#snippet badge()}
@@ -127,15 +137,49 @@
 				rows={n.lines.map((l) => [l.description || 'Item', l.qty, formatMoney(l.rate_paise)])}
 			/>
 			<LinkedRecords label="Related records" items={linked(n)} />
+
+			{#if mayRead && !n.bill_id && n.status === 'issued'}
+				<LazyComponent
+					load={loadCreditApplications}
+					props={{
+						side: 'supplier' as const,
+						filter: { source_id: n.id },
+						heading: 'Set against',
+						emptyText: 'None of this return is set against a bill yet.',
+						canUndo: mayRecord
+					}}
+				/>
+			{/if}
 		</DetailPane>
 
 		{#snippet noteFooter()}
 			{#if retry}
 				<Button loading={again.isPending} onclick={tryAgain}>Try again</Button>
-			{:else}
-				<Button onclick={() => dialog.show()}>Record supplier's credit note</Button>
+			{:else if mayCredit}
+				<Button variant={canApply ? 'secondary' : 'primary'} onclick={() => dialog.show()}>
+					Record supplier's credit note
+				</Button>
 			{/if}
+			{#if canApply}<Button onclick={() => apply.show()}>Apply credit</Button>{/if}
 		{/snippet}
+
+		<LazyComponent
+			load={loadApplyCreditSheet}
+			when={apply.open}
+			onerror={() => (apply.open = false)}
+			props={{
+				side: 'supplier' as const,
+				open: apply.open,
+				onOpenChange: apply.onOpenChange,
+				party: { id: n.supplier_id, name: n.supplier_name },
+				source: {
+					kind: 'debit_note',
+					id: n.id,
+					number: n.number,
+					availablePaise: n.unapplied_paise
+				}
+			}}
+		/>
 	{/snippet}
 </QueryState>
 

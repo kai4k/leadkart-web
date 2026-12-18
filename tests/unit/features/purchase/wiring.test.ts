@@ -121,10 +121,18 @@ describe('reorder suggestions', () => {
 });
 
 describe('purchase list search (q)', () => {
-	it('is asked on the six lists Go searches, from two characters, never on the others', () => {
-		for (const s of ['orders', 'receipts', 'bills', 'returns', 'suppliers', 'job-work'] as const)
+	it('is asked on the seven lists Go searches, from two characters, never on the others', () => {
+		for (const s of [
+			'orders',
+			'receipts',
+			'bills',
+			'returns',
+			'payments',
+			'suppliers',
+			'job-work'
+		] as const)
 			expect(searchToQuery(s, '  PO-12 '), s).toEqual({ q: 'PO-12' });
-		for (const s of ['payables', 'payments', 'materials', 'reorder'] as const)
+		for (const s of ['payables', 'materials', 'reorder'] as const)
 			expect(searchToQuery(s, 'zenith'), s).toEqual({});
 		// one character is shorter than Go takes: the list shows everyone instead of a 400
 		expect(searchToQuery('orders', 'z')).toEqual({ q: undefined });

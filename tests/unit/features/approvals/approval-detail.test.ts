@@ -167,7 +167,7 @@ describe('the approval detail', () => {
 		fakeApproval({ id: U(1), kind: 'write_off', state: 'pending', can_decide: true, ...over });
 
 	it.each([
-		[422, 'exceeds_outstanding', 'more than the customer still owes'],
+		[422, 'exceeds_outstanding', 'more than this bill owes'],
 		[403, 'over_your_limit', 'above your own limit'],
 		[409, 'invalid_state_transition', 'has just been decided'],
 		[409, 'write_off_outlived', 'nothing is written off']

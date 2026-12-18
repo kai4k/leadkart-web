@@ -745,6 +745,11 @@ export const APPS: readonly App[] = [
 		phonePriority: 65,
 		create: [
 			{
+				label: 'Record receipt',
+				href: '/payments/customers?new=1',
+				access: anyOf(P.ordersPaymentsRecord)
+			},
+			{
 				label: 'Record cheque',
 				href: '/payments/post-dated?new=1',
 				access: anyOf(P.ordersPaymentsRecord)

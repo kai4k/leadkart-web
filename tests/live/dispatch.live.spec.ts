@@ -115,7 +115,20 @@ test('a dispatch settles on Go: Dispatching, then Dispatched, and the order read
 			'order_id'
 		);
 		const orderPath = `/api/v1/orders/orders/${orderId}`;
-		await call('POST', `${orderPath}/token-payment`, { method: 'cash', amount_paise: 10_000 });
+		// the token is a receipt for the order; the order takes it by event (`token_paid`), so confirm waits for that
+		await call('POST', '/api/v1/orders/receipts', {
+			customer_lead_id: leadId,
+			order_id: orderId,
+			method: 'cash',
+			amount_paise: 10_000,
+			received_on: new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' })
+		});
+		await expect
+			.poll(async () => (await read(orderPath)).state, {
+				message: 'the order takes the receipt as its token',
+				timeout: 20_000
+			})
+			.toBe('token_paid');
 		await call('POST', `${orderPath}/confirm`, {});
 		await call('POST', `${orderPath}/pack`, {
 			carrier_name: 'Live Logistics',

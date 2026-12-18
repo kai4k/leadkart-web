@@ -14,6 +14,7 @@ export const VerificationCallDto = /*#__PURE__*/ z
 		notes: /*#__PURE__*/ z.string(),
 		callback_window: /*#__PURE__*/ CallbackWindowDto.nullable(),
 		logged_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		logged_by_membership_id: /*#__PURE__*/ z.string().uuid()
+		logged_by_membership_id: /*#__PURE__*/ z.string().uuid(),
+		consent_given: /*#__PURE__*/ z.boolean().nullable()
 	})
 	.passthrough();

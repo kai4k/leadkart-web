@@ -67,6 +67,21 @@ const CODE_KEYS: Record<string, string> = {
 	credit_note_exceeds_invoice: 'form.errors.creditNoteExceedsLine',
 	credit_note_invalid: 'form.errors.creditNoteLineInvalid',
 	invalid_batch: 'form.errors.invalidBatch',
+	// Go's refusal of a credit line (`errors["applications[i].amount_paise"]`), the money's date and a choice that does not apply
+	exceeds_outstanding: 'form.errors.exceedsOutstanding',
+	exceeds_credit: 'form.errors.exceedsCredit',
+	payment_duplicate_reference: 'form.errors.paymentDuplicateReference',
+	target_not_open: 'form.errors.targetNotOpen',
+	// an invoice of a cancelled order still settling, an invoice whose balance is still opening, a bill that is gone
+	order_settling: 'form.errors.orderSettling',
+	receivable_opening: 'form.errors.receivableOpening',
+	credit_target_not_found: 'form.errors.creditTargetNotFound',
+	source_not_credit: 'form.errors.sourceNotCredit',
+	not_same_party: 'form.errors.notSameParty',
+	applied_before_document: 'form.errors.appliedBeforeDocument',
+	before_money: 'form.errors.beforeMoney',
+	conflicts_with_received_at: 'form.errors.conflictsWithReceivedAt',
+	not_allowed: 'form.errors.notAllowed',
 	// `revoked` of the permission overrides: a name listed in both arrays
 	also_granted: 'form.errors.alsoGranted',
 	// a breached or common password (Go's field-less 422, put on the password field by its gateway: `codeOnField`)

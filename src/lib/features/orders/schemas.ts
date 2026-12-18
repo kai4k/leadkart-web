@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import {
+	type CancelOrderRequest,
 	ApproveQuotationResponse,
 	CreateQuotationResponse,
 	type CreateQuotationRequest,
@@ -29,8 +30,6 @@ import {
 	type PaymentDto,
 	QuotationDto as GoQuotation,
 	RecordPaymentRequest,
-	type RecordReceiptRequest,
-	CreatedNumberResponse,
 	type ReviseQuotationRequest,
 	CreatedIdResponse,
 	ListWriteOffsResponse,
@@ -47,6 +46,9 @@ export const orderSchema = GoOrder;
 export type OrderDto = z.output<typeof orderSchema>;
 export const quotationSchema = GoQuotation;
 export type QuotationDto = z.output<typeof quotationSchema>;
+
+/** What the cancel of an order sends: the reason, and (when Go offered a choice) what happens to the money. */
+export type CancelOrderBody = z.input<typeof CancelOrderRequest>;
 
 export const listOrdersResponseSchema = GoListOrdersResponse;
 export const listQuotationsResponseSchema = GoListQuotationsResponse;
@@ -81,13 +83,10 @@ export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
 export type CreateQuotationBody = z.input<typeof CreateQuotationRequest>;
 export type ReviseQuotationBody = z.input<typeof ReviseQuotationRequest>;
-/** Money received by hand is a receipt (`POST /orders/receipts`): the token of an order, or set against bills. */
-export type RecordReceiptBody = z.input<typeof RecordReceiptRequest>;
-export const createdNumberSchema = CreatedNumberResponse;
 export type PackOrderBody = z.input<typeof PackOrderRequest>;
 export type MintCreditNoteBody = z.input<typeof MintCreditNoteRequest>;
 
-/** The ways a payment is received, in Go's order. */
+/** The ways a customer pays, in Go's order: a receipt's hand methods, and a cheque, which is the register's. */
 export const PAYMENT_METHODS = RecordPaymentRequest.shape.method.options;
 
 /** `GET /orders/orders/{id}/credit-notes`: what was minted, newest first. */
@@ -166,14 +165,6 @@ export const reasonSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000)
 });
 
-/** A receipt: the token on a quoted order, or money set against an invoice or an opening bill. */
-export const recordPaymentSchema = z.object({
-	method: RecordPaymentRequest.shape.method,
-	amount_rupees: rupees,
-	external_reference: z.string().max(100).optional(),
-	notes: z.string().max(2000).optional()
-});
-
 /** Pack: carrier, boxes, weight (kilograms typed, grams sent) and a delivery date that is in the future. */
 export const packOrderSchema = z.object({
 	carrier_name: z.string().trim().min(1, 'form.required').max(200),
@@ -233,3 +224,22 @@ export type WriteOff = z.output<typeof WriteOffDto>;
  */
 export const pricingRulesSchema = QuotationPricingRulesDto;
 export type PricingRules = z.output<typeof pricingRulesSchema>;
+
+/**
+ * What the cancel dialog asks: the reason, and (only while Go offers a choice) what happens to the money and, for a
+ * refund, how and when. `asked` is read when it is checked, so a choice Go began to offer after the screen was drawn is
+ * required from then on; the choice itself is never preselected.
+ */
+export const cancelOrderFormSchema = (asked: () => boolean) =>
+	z
+		.object({
+			reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong'),
+			money: z.string(),
+			refund_method: z.string(),
+			refund_reference: z.string().max(100, 'form.tooLong'),
+			refund_day: z.string()
+		})
+		.superRefine((v, ctx) => {
+			if (asked() && v.money === '')
+				ctx.addIssue({ code: 'custom', path: ['money'], message: 'form.errors.chooseMoney' });
+		});

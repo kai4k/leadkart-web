@@ -392,30 +392,62 @@ export function discountTray(
 	}
 }
 
-/** What has been received on an order: token and balance in, refunds out. */
+/**
+ * What the payment rows of an order add up to: a payment received adds; a refund, a cheque returned and money moved to
+ * the customer's account (`transfer_out`) subtract. A hand token is no payment row: it is a receipt (`order.token`).
+ */
 export function paidTotal(payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>>): number {
 	return payments.reduce(
-		(sum, p) => sum + (p.kind === 'refund' ? -p.amount_paise : p.amount_paise),
+		(sum, p) => sum + (p.kind === 'full' ? p.amount_paise : -p.amount_paise),
 		0
 	);
 }
 
+/** The token receipt an order has taken or is taking: it holds money although it is no payment row. */
+const tokenHeld = (token: OrderDto['token']): number =>
+	token?.kind === 'receipt' && (token.earmark === 'pending' || token.earmark === 'held')
+		? token.amount_paise
+		: 0;
+
 /**
- * What the customer still owes, never below nothing (APR-I9). Once the order is invoiced it is Go's own figure, the
- * order read's `receivable.outstanding_paise` (billed less what was received, credited and written off, plus any
- * bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
- * off, so it is the order's total less what was received. `undefined` when the caller cannot know it (Go sends no
- * receivable to a caller who may not read invoices; the payments are not read yet).
+ * What the customer has paid on an order. Before the invoice it is the token (a receipt the order holds, or takes by
+ * event) and the payment rows (cheque money). Once invoiced it is Go's own: the cheque money (`received_paise`) and the
+ * customer credit applied to the invoice (`applied_in_paise`, a token receipt included). `undefined` when the caller
+ * cannot know it (no receivable once invoiced; the payments are not read yet).
  */
-export function amountDue(
-	order: Pick<OrderDto, 'grand_total_paise' | 'receivable'>,
+export function orderPaid(
+	order: Pick<OrderDto, 'receivable' | 'token'> & { state?: OrderDto['state'] },
 	invoiced: boolean,
 	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
 ): number | undefined {
+	// a cancelled order's money is settled by its cancellation: no figure of paid or due is stated for it
+	if (order.state === 'cancelled') return undefined;
+	if (invoiced)
+		return order.receivable
+			? order.receivable.received_paise + order.receivable.applied_in_paise
+			: undefined;
+	return payments ? tokenHeld(order.token) + paidTotal(payments) : undefined;
+}
+
+/**
+ * What the customer still owes, never below nothing (APR-I9). Once the order is invoiced it is Go's own figure, the
+ * order read's `receivable.outstanding_paise` (billed less what was received, applied, credited and written off, plus
+ * any bounce charges): the web never re-computes Go's receivables. Before the invoice nothing can be credited or written
+ * off, so it is the order's total less what was paid (`orderPaid`). `undefined` when the caller cannot know it.
+ */
+export function amountDue(
+	order: Pick<OrderDto, 'grand_total_paise' | 'receivable' | 'token'> & {
+		state?: OrderDto['state'];
+	},
+	invoiced: boolean,
+	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
+): number | undefined {
+	if (order.state === 'cancelled') return undefined;
 	if (invoiced) {
 		return order.receivable ? Math.max(0, order.receivable.outstanding_paise) : undefined;
 	}
-	return payments ? Math.max(0, order.grand_total_paise - paidTotal(payments)) : undefined;
+	const paid = orderPaid(order, false, payments);
+	return paid === undefined ? undefined : Math.max(0, order.grand_total_paise - paid);
 }
 
 /** The bounce charges inside what is due (GOR-M14), said beside it: Go's figure, never added here. */
@@ -430,7 +462,7 @@ const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
 	full: 'Payment',
 	refund: 'Refund',
 	cheque_return: 'Cheque returned',
-	transfer_out: 'Moved to account'
+	transfer_out: 'Kept as an advance'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
 
@@ -481,7 +513,7 @@ export const orderStones = (state: OrderState): Stone<OrderState>[] =>
 export type OrderActionKey = 'token' | 'confirm' | 'pack' | 'invoice' | 'complete';
 
 const NEXT: Partial<Record<OrderState, { key: OrderActionKey; label: string }>> = {
-	quotation_approved: { key: 'token', label: 'Record token payment' },
+	quotation_approved: { key: 'token', label: 'Record token' },
 	token_paid: { key: 'confirm', label: 'Confirm order' },
 	confirmed: { key: 'pack', label: 'Pack order' },
 	packed: { key: 'invoice', label: 'Generate invoice' },
@@ -499,7 +531,7 @@ export interface OrderActions {
 	cancel: boolean;
 	/** Cancel is shown but cannot be pressed: Go refuses it while the dispatch is in flight (`order_dispatch_in_progress`) */
 	cancelBlocked: boolean;
-	/** the balance can be received (after delivery) */
+	/** money can be received against its invoice (customers pay before delivery): once it is invoiced */
 	balance: boolean;
 	creditNote: boolean;
 }
@@ -512,12 +544,12 @@ const INVOICED_ON: ReadonlyArray<OrderState> = [
 	'complete'
 ];
 
-/** The secondary actions: cancel until the order is finished, the balance once delivered, credit notes once invoiced. */
+/** The secondary actions: cancel until the order is finished, receipts and credit notes once invoiced. */
 export function orderActions(state: OrderState): OrderActions {
 	return {
 		cancel: state !== 'complete' && state !== 'cancelled',
 		cancelBlocked: state === 'dispatching',
-		balance: state === 'delivered',
+		balance: INVOICED_ON.includes(state),
 		creditNote: INVOICED_ON.includes(state)
 	};
 }
@@ -643,7 +675,8 @@ export function orderRow(o: OrderDto): RecordRowVm {
 	return {
 		id: o.id,
 		title: recordTitle(o),
-		sub: o.number_display,
+		// an order sent back to quotation says its stock is still coming back (Go's `stock_release`)
+		sub: o.stock_release ? `${o.number_display} · Releasing stock` : o.number_display,
 		stateLabel: ORDER_STATE_LABEL[o.state],
 		stateVariant: ORDER_STATE_VARIANT[o.state],
 		amount_paise: o.grand_total_paise,
@@ -662,3 +695,36 @@ export function quotationRow(q: QuotationDto): RecordRowVm {
 		createdAt: q.created_at
 	};
 }
+
+// ── Cancelling an order ─────────────────────────────────────────────
+
+/**
+ * What cancelling does to the order's own records, by where it stands: stock held for it comes back before the invoice,
+ * an invoice not yet delivered is reversed by a credit note, and a delivered order keeps its invoice. Said above the
+ * form; what happens to the money is Go's choice list (`held_money`), never decided here.
+ */
+export function cancelEffect(state: OrderState): string {
+	if (state === 'delivered') return 'Its invoice stays. Make a credit note if goods came back.';
+	if (state === 'invoiced' || state === 'dispatching' || state === 'dispatched')
+		return 'Its invoice is reversed by a credit note.';
+	return 'Stock held for it is released.';
+}
+
+/** The question over the money choice: what came in for the order, in Go's figure. */
+export const heldMoneyHeading = (amountPaise: number): string =>
+	amountPaise > 0
+		? `${formatMoney(amountPaise)} has come in for this order`
+		: 'Money has come in for this order';
+
+/** Where a cheque with the company stands, in a word. */
+export const CHEQUE_IN_HAND_LABEL: Readonly<Record<'in_hand' | 'deposited', string>> = {
+	in_hand: 'In hand',
+	deposited: 'Deposited'
+};
+
+/** Why a cancelled order's money did not move, as Go names it (`cancellation.failure_reason`). */
+export const SETTLEMENT_FAILURE_TEXT: Readonly<Record<string, string>> = {
+	refund_dated_before_money: "the refund's date is before the money came in",
+	refund_exceeds_credit: 'more was asked than is left',
+	refund_duplicate_reference: 'this reference is already used'
+};

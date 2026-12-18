@@ -15,10 +15,10 @@ import {
 	fakeOrderLine,
 	fakePage,
 	fakePayment,
+	fakeReceivable,
 	fakeProduct,
 	fakeQuotation,
-	type Overrides,
-	fakeCreatedNumber
+	type Overrides
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
 import {
@@ -26,7 +26,9 @@ import {
 	MintCreditNoteResponse,
 	type OrderDto,
 	OrderReceivableDto,
+	CreatedNumberResponse,
 	type PaymentDto,
+	RecordPaymentResponse,
 	type QuotationDto,
 	QuotationPricingRulesDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
@@ -94,6 +96,21 @@ const invoice = (orderId: string) =>
 
 async function open(page: Page, path: string, permissions = PERMS) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	// an order holds its receipts and what was set against its invoice: empty unless the test serves them first
+	await registerMocks([
+		{
+			method: 'GET',
+			path: '/api/v1/orders/receipts',
+			status: 200,
+			body: { items: [], has_more: false, sort: 'date:desc' }
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/orders/credit-applications',
+			status: 200,
+			body: { items: [], has_more: false }
+		}
+	]);
 	await page.goto(path);
 	await page.waitForSelector('html[data-hydrated="true"]');
 }
@@ -569,6 +586,16 @@ const owing = (outstanding: number) =>
 		written_off_paise: 0,
 		outstanding_paise: outstanding
 	});
+/** The customer's open invoice the receipt sheet lists: order 1's, owing `outstanding`. */
+const openInvoice = (outstanding: number) =>
+	fakeReceivable({
+		document_id: U(70),
+		document_kind: 'invoice',
+		invoice_number: 'INV-2041',
+		issued_at: '2026-11-01T10:00:00+05:30',
+		due_on: '2026-12-01',
+		outstanding_paise: outstanding
+	});
 /** A credit note against order 1's invoice, for `amount`. */
 const creditNote = (amount: number) =>
 	fakeCreditNote({ id: U(81), order_id: U(1), invoice_id: U(70), amount_paise: amount });
@@ -579,29 +606,43 @@ const sentTo = async (suffix: string) =>
 
 // RW2-M24: every money write of an order, each with the body Go takes and the answer it gives (ADR 0074)
 test.describe('Orders: the money writes', () => {
-	test('a token is a receipt for the order, in paise: Go takes it by event', async ({ page }) => {
-		await serveOrder(order(1, 'quotation_approved', { customer_lead_id: U(4) }));
+	test('a token is a receipt for the order, in paise, and the order Go moves by event fills the page', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'quotation_approved'));
 		await registerMocks([
 			{
 				method: 'POST',
 				path: '/api/v1/orders/receipts',
 				status: 201,
-				body: fakeCreatedNumber({ id: U(83), number: 'RCT-0001' })
+				body: fake(CreatedNumberResponse, { id: U(83), number: 'RCT-0001' })
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByRole('button', { name: 'Record token' }).click();
 		await page.getByLabel('Amount').fill('500');
 		await page.getByLabel('Reference (UTR or transaction number)').fill('UTR-1');
-		await page.getByRole('button', { name: 'Record payment' }).click();
+		// the order takes the receipt as its token a moment later: the next read of it is token_paid
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `/api/v1/orders/orders/${U(1)}`,
+				status: 200,
+				body: order(1, 'token_paid')
+			}
+		]);
+		await page.getByRole('button', { name: 'Record receipt' }).click();
 		await expect(page.getByText('Receipt RCT-0001 recorded')).toBeVisible();
-		expect(await sentTo('/orders/receipts')).toMatchObject({
-			customer_lead_id: U(4),
+		const sent = await sentTo('/orders/receipts');
+		expect(sent).toMatchObject({
+			customer_lead_id: order(1, 'quotation_approved').customer_lead_id,
 			order_id: U(1),
 			method: 'upi',
 			amount_paise: 50_000,
 			reference: 'UTR-1'
 		});
+		expect(sent.applications).toBeUndefined();
+		await expect(page.getByRole('button', { name: 'Confirm order' })).toBeVisible();
 	});
 
 	test('choosing Cheque hands the customer to the cheque register, and neither the name nor the amount is in the address', async ({
@@ -613,9 +654,9 @@ test.describe('Orders: the money writes', () => {
 			{ method: 'GET', path: '/api/v1/orders/cheques', status: 200, body: listOf() }
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
-		await page.getByRole('button', { name: 'Record token payment' }).click();
+		await page.getByRole('button', { name: 'Record token' }).click();
 		await page.getByLabel('Amount').fill('500');
-		await page.getByRole('heading', { name: 'Record token payment' }).click(); // leave the field: its amount is read
+		await page.getByRole('heading', { name: 'Record token' }).click(); // leave the field: its amount is read
 		await page.getByRole('dialog').getByLabel('Method').selectOption('cheque');
 		const sheet = page.getByRole('dialog', { name: 'Log a cheque' });
 		await expect(sheet).toBeVisible();
@@ -773,7 +814,7 @@ test.describe('Orders: the money writes', () => {
 	test("the balance is offered at what is due: Go's receivable (RW2-I3, APR-I9)", async ({
 		page
 	}) => {
-		await serveOrder(order(1, 'delivered', { receivable: owing(70_000), invoice_id: U(70) }), {
+		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(70_000) }), {
 			payments: [payment('full', 50_000)],
 			credit_notes: [creditNote(20_000)]
 		});
@@ -782,20 +823,117 @@ test.describe('Orders: the money writes', () => {
 				method: 'POST',
 				path: '/api/v1/orders/receipts',
 				status: 201,
-				body: fakeCreatedNumber({ id: U(82), number: 'RCT-0002' })
+				body: fake(CreatedNumberResponse, { id: U(82), number: 'RCT-0002' })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				status: 200,
+				body: listOf(openInvoice(70_000))
 			}
 		]);
 		await open(page, `/orders/orders/${U(1)}`);
 		await expect(page.getByTestId('order-paid')).toContainText('Due ₹700');
-		await page.getByRole('button', { name: 'Record payment' }).click();
+		await page.getByRole('button', { name: 'Record receipt' }).click();
 		await expect(page.getByLabel('Amount')).toHaveValue(/^700/);
-		await page.getByRole('button', { name: 'Record payment' }).last().click();
+		await page.getByRole('button', { name: 'Record receipt' }).last().click();
 		await expect(page.getByText('Receipt RCT-0002 recorded')).toBeVisible();
+		// the whole receipt is set against the order's invoice: it owes exactly what was typed
 		expect(await sentTo('/orders/receipts')).toMatchObject({
 			method: 'upi',
 			amount_paise: 70_000,
-			applications: [{ target_kind: 'invoice', target_id: U(70), amount_paise: 70_000 }]
+			applications: [{ target_kind: 'invoice', amount_paise: 70_000 }]
 		});
+	});
+
+	test('an overpaid invoice is paid back to its order as a refund, in paise, once', async ({
+		page
+	}) => {
+		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(-25_000) }), {
+			payments: [payment('full', 50_000)]
+		});
+		await registerMocks([
+			{
+				method: 'POST',
+				path: `/api/v1/orders/orders/${U(1)}/payments`,
+				status: 201,
+				body: fake(RecordPaymentResponse, { payment_id: U(84) })
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Refund', exact: true }).first().click();
+		await expect(page.getByLabel('Amount')).toHaveValue(/^250/);
+		await expect(page.getByText('At most ₹250.00').first()).toBeVisible();
+		await page.getByRole('dialog').getByRole('button', { name: 'Refund', exact: true }).click();
+		await expect(page.getByText('Refund recorded')).toBeVisible();
+		const calls = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path.endsWith('/payments')
+		);
+		expect(calls).toHaveLength(1);
+		// the refund names the day it was paid, never the instant
+		const sent = JSON.parse(calls[0]!.body);
+		expect(sent).toMatchObject({ kind: 'refund', amount_paise: 25_000 });
+		expect(sent.paid_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		expect(sent.received_at).toBeUndefined();
+	});
+
+	for (const [code, said] of [
+		['date_in_future', "That date can't be after today."],
+		['before_money', 'This is before the money came in.'],
+		['conflicts_with_received_at', 'This day does not match the time it was paid.']
+	] as const) {
+		test(`a refund Go dates wrongly (${code}) is said on its day, and nothing else is cleared`, async ({
+			page
+		}) => {
+			await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(-25_000) }), {
+				payments: [payment('full', 50_000)]
+			});
+			await registerMocks([
+				{
+					method: 'POST',
+					path: `/api/v1/orders/orders/${U(1)}/payments`,
+					status: 422,
+					body: {
+						error: 'validation_failed',
+						message: 'invalid',
+						errors: { paid_on: [code] }
+					}
+				}
+			]);
+			await open(page, `/orders/orders/${U(1)}`);
+			await page.getByRole('button', { name: 'Refund', exact: true }).first().click();
+			const dialog = page.getByRole('dialog');
+			await dialog.getByRole('button', { name: 'Refund', exact: true }).click();
+			await expect(dialog.getByText(said)).toBeVisible();
+			await expect(dialog.getByLabel('Amount')).toHaveValue(/^250/);
+		});
+	}
+
+	test('a receipt on the balance is a success and closes the dialog (RW2-I1)', async ({ page }) => {
+		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(90_000) }), {
+			payments: [payment('full', 50_000)]
+		});
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/orders/receipts',
+				status: 201,
+				body: fake(CreatedNumberResponse, { id: U(82), number: 'RCT-0003' })
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receivables',
+				status: 200,
+				body: listOf(openInvoice(90_000))
+			}
+		]);
+		await open(page, `/orders/orders/${U(1)}`);
+		await page.getByRole('button', { name: 'Record receipt' }).click();
+		// the sheet is a lazy chunk: its own button is the last one only once it has opened
+		await expect(page.getByLabel('Amount')).toBeVisible();
+		await page.getByRole('button', { name: 'Record receipt' }).last().click();
+		await expect(page.getByText('Receipt RCT-0003 recorded')).toBeVisible();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
 	});
 
 	test('a credit note credits invoice lines by taxable value, packs at the sale rate, and is named by the number Go answers (GOR-I6)', async ({

@@ -10,6 +10,7 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import {
+		Alert,
 		Badge,
 		Button,
 		ConfirmDialog,
@@ -43,8 +44,10 @@
 		formatWeight,
 		noteActions,
 		noteTitle,
+		repackLine,
 		stampLines,
 		transitionLabel,
+		withdrawnTray,
 		type TransitionKind
 	} from '../view-models';
 
@@ -150,6 +153,8 @@
 		{@const steps = noteActions(note.status)}
 		{@const failure = dispatchFailure(note)}
 		{@const retry = canRetryDispatch(note)}
+		{@const withdrawn = withdrawnTray(note)}
+		{@const repack = repackLine(note)}
 		<DetailPane
 			testId="consignment-note-detail"
 			footer={mayManage && (steps.main || steps.fail || retry) ? noteFooter : undefined}
@@ -173,7 +178,15 @@
 				errorFallback="The dispatch could not be sent. Try again."
 			/>
 
+			{#if withdrawn}
+				<Alert variant="tray" tone="info" data-testid="dispatch-withdrawn">{withdrawn}</Alert>
+			{/if}
+
 			<DescriptionList items={facts(note)} />
+
+			{#if repack}
+				<p class="text-muted-foreground text-sm" data-testid="dispatch-repack">{repack}</p>
+			{/if}
 
 			<section class="stack stack-tight" aria-label="Progress">
 				<h3 class="h6">Progress</h3>

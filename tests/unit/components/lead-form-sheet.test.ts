@@ -79,12 +79,12 @@ describe('adding a lead', () => {
 			undefined,
 			LEAD
 		);
-		const link = render().querySelector<HTMLAnchorElement>('a.link');
+		const link = render().querySelector<HTMLAnchorElement>('a[href*="/leads/"]');
 		expect(link?.getAttribute('href')).toContain(LEAD);
 	});
 
 	it('names no lead when Go does not (the caller may not read it)', () => {
 		m.error = new ConflictError('Another lead already has this mobile number.');
-		expect(render().querySelector('a.link')).toBeNull();
+		expect(render().querySelector('a[href*="/leads/"]')).toBeNull();
 	});
 });

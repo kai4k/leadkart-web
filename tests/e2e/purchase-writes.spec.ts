@@ -170,6 +170,15 @@ const sentTo = async (path: string, method = 'POST') => {
 test.describe('Purchase writes', () => {
 	test.beforeEach(async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		// a document's detail reads what was set against it: nothing unless a test serves some
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/credit-applications`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
+		]);
 	});
 
 	test('goods in: a medicine needs its batch fields, and the expiry month goes as its last day', async ({
@@ -821,6 +830,15 @@ test.describe('Purchase writes', () => {
 test.describe('Purchase lists: filters', () => {
 	test.beforeEach(async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		// a document's detail reads what was set against it: nothing unless a test serves some
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/credit-applications`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
+		]);
 	});
 
 	test('payables are filtered by how late and by supplier, in the URL, and the records keep the filters', async ({
@@ -842,7 +860,7 @@ test.describe('Purchase lists: filters', () => {
 				method: 'GET',
 				path: `${P}/payables`,
 				status: 200,
-				body: listOf(late, fakeCreatedNumber({ ...late, id: U(0x32), number: 'PB-0010' }))
+				body: listOf(late, fakePayable({ ...late, id: U(0x32), number: 'PB-0010' }))
 			},
 			{
 				method: 'GET',
@@ -957,8 +975,8 @@ test.describe('Purchase lists: filters', () => {
 		expect(page.url()).not.toContain('PO-0001');
 		expect(page.url()).not.toContain('q=');
 		// the lists Go does not search have no box
-		await registerMocks([{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 }]);
-		await page.goto('/purchase/payments');
+		await registerMocks([{ method: 'GET', path: `${P}/materials`, status: 200, body: page0 }]);
+		await page.goto('/purchase/materials');
 		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	});
 });
@@ -981,6 +999,15 @@ test.describe('Reorder suggestions and money on account', () => {
 
 	test.beforeEach(async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		// a document's detail reads what was set against it: nothing unless a test serves some
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/credit-applications`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
+		]);
 	});
 
 	test('a suggestion starts an order to its last supplier at its last rate', async ({ page }) => {
@@ -1025,13 +1052,20 @@ test.describe('Reorder suggestions and money on account', () => {
 		]);
 	});
 
-	test('a payment holding money on account offers no way to apply it', async ({ page }) => {
+	test('a payment holding money on account offers Apply credit, not a way to use it on a new payment', async ({
+		page
+	}) => {
 		const settled = fakePurchasePayment(
-			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 50_000 },
+			{ id: PAYMENT_ID, supplier_id: SUPPLIER_ID, on_account_paise: 50_000, cancelled_at: null },
 			{ seed: 'purchase-writes: a payment on account' }
 		);
 		await registerMocks([
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/payments`,
+				status: 200,
+				body: { ...page0, sort: 'date:desc' }
+			},
 			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled },
 			{
 				method: 'GET',
@@ -1043,12 +1077,22 @@ test.describe('Reorder suggestions and money on account', () => {
 		await page.goto(`/purchase/payments/${PAYMENT_ID}`);
 		await expect(page.getByTestId('supplier-payment-detail')).toBeVisible();
 		await expect(page.getByRole('button', { name: 'Use money on account' })).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Apply credit' })).toBeVisible();
 	});
 });
 
 test.describe('Purchase summaries: fit and the sheets under axe', () => {
 	test.beforeEach(async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: PERMS });
+		// a document's detail reads what was set against it: nothing unless a test serves some
+		await registerMocks([
+			{
+				method: 'GET',
+				path: `${P}/credit-applications`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
+		]);
 	});
 
 	for (const screen of SCREEN_SAMPLES) {

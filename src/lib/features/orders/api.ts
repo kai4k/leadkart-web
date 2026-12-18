@@ -16,6 +16,9 @@ import {
 	type CursorParams,
 	type Page
 } from '#lib/api/pagination.ts';
+import { whileInProgress } from '#lib/api/in-progress.ts';
+import { orAlreadyDone } from '#lib/api/not-pending.ts';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
@@ -36,7 +39,6 @@ import {
 	mintCreditNoteResponseSchema,
 	orderSchema,
 	quotationSchema,
-	createdNumberSchema,
 	type CreateQuotationBody,
 	type CreditNote,
 	type CustomerAccountDto,
@@ -45,13 +47,13 @@ import {
 	type ListOrdersParams,
 	type ListQuotationsParams,
 	type MintCreditNoteBody,
+	type CancelOrderBody,
 	type OrderDto,
 	type PackOrderBody,
 	type Payment,
 	pricingRulesSchema,
 	type PricingRules,
 	type QuotationDto,
-	type RecordReceiptBody,
 	type ReviseQuotationBody,
 	type SetCustomerAccountBody
 } from './schemas';
@@ -59,7 +61,6 @@ import {
 type CreateQuotationResponse = z.output<typeof createQuotationResponseSchema>;
 type ApproveQuotationResponse = z.output<typeof approveQuotationResponseSchema>;
 type InvoiceOrderResponse = z.output<typeof invoiceOrderResponseSchema>;
-type CreatedNumber = z.output<typeof createdNumberSchema>;
 type MintCreditNoteResponse = z.output<typeof mintCreditNoteResponseSchema>;
 
 // ── Lists (keyset, newest first) ────────────────────────────────────
@@ -196,8 +197,17 @@ export const confirmOrder = (
 export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);
 
-export const cancelOrder = (id: string, reason: string): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/cancel`, { reason }, orderSchema);
+/** Cancel an order; the money it holds is kept or refunded as chosen (`held_money`), once per command id. */
+export const cancelOrder = (
+	id: string,
+	body: CancelOrderBody,
+	commandId: string
+): Promise<OrderDto | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/orders/orders/${seg(id)}/cancel`, body, orderSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 export const completeOrder = (id: string): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/complete`, {}, orderSchema);
@@ -209,13 +219,6 @@ export const completeOrder = (id: string): Promise<OrderDto | null> =>
 /** Issue the invoice: `{ invoice_id, number_display }`. */
 export const generateInvoice = (id: string): Promise<InvoiceOrderResponse | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/invoice`, {}, invoiceOrderResponseSchema);
-
-/**
- * Money received by hand is a receipt: the token of an order (`order_id`, the order takes it by event), or set against
- * invoices and opening bills (`applications`). 201 `{ id, number }`, 204 `null`.
- */
-export const recordReceipt = (req: RecordReceiptBody): Promise<CreatedNumber | null> =>
-	api.postResource('/v1/orders/receipts', req, createdNumberSchema);
 
 /** The credit notes on an invoice may not add up to more than its total (422). */
 export const mintCreditNote = (
@@ -273,3 +276,25 @@ export async function listWriteOffs(orderId: string, signal?: AbortSignal): Prom
 	);
 	return all.items;
 }
+
+// ── Try again of a step that waits for an event (the order answers; 409 `not_pending` is done) ──
+
+/** The cancelled order's money settlement, sent again (`orders.orders.manage`). */
+export const retryOrderCancellation = (id: string, commandId: string): Promise<OrderDto | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(`/v1/orders/orders/${seg(id)}/cancellations/retry`, {}, orderSchema, {
+				headers: commandHeader(commandId)
+			})
+		)
+	);
+
+/** The stock release of an order sent back to quotation, asked of Inventory again (`orders.orders.manage`). */
+export const retryStockRelease = (id: string, commandId: string): Promise<OrderDto | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(`/v1/orders/orders/${seg(id)}/stock-releases/retry`, {}, orderSchema, {
+				headers: commandHeader(commandId)
+			})
+		)
+	);

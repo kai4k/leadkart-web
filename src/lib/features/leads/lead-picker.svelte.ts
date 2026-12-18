@@ -13,9 +13,13 @@ import { locationLabel, STATE_NOT_SET } from './view-models';
 import type { CrmLeadDto } from './schemas';
 
 /**
- * Go's `name=` filter takes any text (a contains match), so the typeahead's rule is the one every picker uses:
+ * Go's `name=` filter is the start of the contact's name, any case, so the typeahead's rule is the one every picker uses:
  * asked from two characters, counted as Go counts them, cut at 100 (`serverSearchText`). `withState`: an option says
  * when its lead has no state (the quotation's customer, whose GST is worked out from it; not the cheque's).
+ *
+ * One page is the whole answer here, so the search asks for the name sort: under it Go walks the name index from the
+ * prefix and the page is full; under any other sort the name is a filter of that walk and a page may be short or
+ * empty with more behind it (BFF 5bb).
  */
 export function createLeadPicker(opts: { withState?: boolean } = {}) {
 	return createTypeahead(() => ({
@@ -25,7 +29,7 @@ export function createLeadPicker(opts: { withState?: boolean } = {}) {
 				return {
 					queryKey: [...leadsKeys.all, 'picker', name] as const,
 					queryFn: ({ signal }: { signal: AbortSignal }) =>
-						listLeads({ name, page_size: 20 }, signal),
+						listLeads({ name, sort: 'name:asc', page_size: 20 }, signal),
 					enabled: name !== '',
 					staleTime: 30_000
 				};

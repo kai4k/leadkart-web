@@ -8,6 +8,7 @@
 import { createQuery } from '@tanstack/svelte-query';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { creditKey } from '#lib/features/credit/index.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
 import type {
@@ -197,6 +198,8 @@ export function depositSlipQuery(getId: () => string) {
 const MONEY_KEYS = [
 	paymentsKeys.receivableLists(),
 	[...root, 'receivable'],
+	// the bills a settlement is made against (the open bills, the credits) move with the money
+	creditKey('customer'),
 	queryRoots.orders
 ] as const;
 
@@ -328,10 +331,14 @@ export const depositChequeMutation = () =>
 		inlineErrors: false
 	});
 export const clearChequeMutation = () =>
-	chequeWrite((v: { id: string }) => api.clearCheque(v.id), 'Cheque cleared', {
-		money: true,
-		inlineErrors: false
-	});
+	chequeWrite(
+		(v: { id: string }) => api.clearCheque(v.id),
+		'Cheque cleared. An order waiting for its token moves on in a moment.',
+		{
+			money: true,
+			inlineErrors: false
+		}
+	);
 export const representChequeMutation = () =>
 	chequeWrite((v: { id: string }) => api.representCheque(v.id), 'Cheque back in hand', {
 		money: true,

@@ -5,6 +5,7 @@
  * replaced, never the components: every component under test is the real one.
  */
 import { flushSync, mount, unmount } from 'svelte';
+import { openBillOfPayable } from '#lib/features/credit/api.ts';
 import { fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 export const world = {
@@ -13,9 +14,13 @@ export const world = {
 	data: {} as Record<string, unknown>,
 	errors: {} as Record<string, unknown>,
 	sent: [] as Array<[string, unknown]>,
+	/** the command id each money write carried, by write name, in order */
+	commandIds: {} as Record<string, string[]>,
 	answers: {} as Record<string, unknown>,
 	rejects: {} as Record<string, unknown>,
-	pending: false
+	pending: false,
+	/** the query of each section's list as its page last asked for it, by section */
+	asked: {} as Record<string, () => unknown>
 };
 
 export function resetWorld(): void {
@@ -24,9 +29,11 @@ export function resetWorld(): void {
 	world.data = {};
 	world.errors = {};
 	world.sent = [];
+	world.commandIds = {};
 	world.answers = {};
 	world.rejects = {};
 	world.pending = false;
+	world.asked = {};
 }
 
 /** The sent steps of one kind, in order. */
@@ -71,6 +78,14 @@ const list = (key: string) => () => {
 	};
 };
 
+/** A money write is `{ req, commandId }`: what was sent is the request, and its id is kept beside it. */
+function record(name: string, v: unknown): void {
+	if (typeof v === 'object' && v !== null && 'commandId' in v && 'req' in v) {
+		(world.commandIds[name] ??= []).push(String(v.commandId));
+		world.sent.push([name, v.req]);
+	} else world.sent.push([name, v]);
+}
+
 const write = (name: string) => () => ({
 	get isPending() {
 		return world.pending;
@@ -82,10 +97,10 @@ const write = (name: string) => () => ({
 		return world.errors[name] ?? null;
 	},
 	mutate: (v: unknown) => {
-		world.sent.push([name, v]);
+		record(name, v);
 	},
 	mutateAsync: (v: unknown) => {
-		world.sent.push([name, v]);
+		record(name, v);
 		if (world.rejects[name] !== undefined) return Promise.reject(world.rejects[name]);
 		// an answer set to null is Go's 204 (the caller may write, not read)
 		return Promise.resolve(
@@ -107,14 +122,21 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		receiptQuery: () => read('receipt')(),
 		billQuery: () => read('bill')(),
 		paymentQuery: () => read('payment')(),
-		paymentApplicationsQuery: () => read('paymentApplications')(),
 		debitNoteQuery: () => read('debitNote')(),
 		challanQuery: () => read('challan')(),
 		openingPayableQuery: () => read('openingPayable')(),
 		reorderQuery: () => read('reorder')(),
 		supplierLedger: list('ledger'),
 		materialMovements: list('movements'),
-		sectionRows: new Proxy({}, { get: () => list('rows') }),
+		sectionRows: new Proxy(
+			{},
+			{
+				get: (_t, section) => (getFilters?: () => unknown) => {
+					if (getFilters) world.asked[String(section)] = getFilters;
+					return list('rows')();
+				}
+			}
+		),
 		ageingQuery: read('ageing'),
 		balancesQuery: read('balances'),
 		itc04Query: read('itc04'),
@@ -123,8 +145,8 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		materialOptionsQuery: read('materialOptions'),
 		awaitingOrdersQuery: read('awaitingOrders'),
 		unbilledReceiptsQuery: read('unbilledReceipts'),
-		owingBillsQuery: read('owingBills'),
 		billsOfSupplierQuery: read('billsOfSupplier'),
+		payablesOfSupplierQuery: read('payablesOfSupplier'),
 		...Object.fromEntries(
 			[
 				'createSupplier',
@@ -138,6 +160,7 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 				'editOrder',
 				'placeOrder',
 				'cancelOrder',
+				'cancelPayment',
 				'shortCloseOrder',
 				'postReceipt',
 				'retryReceipt',
@@ -277,3 +300,52 @@ export const byText = (root: ParentNode, selector: string, text: string | RegExp
 	);
 export const button = (root: ParentNode, text: string | RegExp) =>
 	byText(root, 'button', text) as HTMLButtonElement | undefined;
+
+/**
+ * The credit feature's `openBillsQuery` for the supplier side: answers from `world.data.owingBills` (payables rows, as Go
+ * lists them) as the open bills the gateway reads out of them (`credit/api.ts`), loading while none are set.
+ */
+export function openBillsStub() {
+	const rows = () => world.data.owingBills as Parameters<typeof openBillOfPayable>[0][] | undefined;
+	return () => ({
+		get data() {
+			return rows()?.map(openBillOfPayable);
+		},
+		get isPending() {
+			return rows() === undefined && world.errors.owingBills === undefined;
+		},
+		get isError() {
+			return world.errors.owingBills !== undefined;
+		},
+		get error() {
+			return world.errors.owingBills ?? null;
+		},
+		isFetching: false,
+		refetch: () => Promise.resolve()
+	});
+}
+
+/**
+ * The credit feature's `queries.ts` as a stand-in: the open bills answer from `world.data.owingBills`, the credits of a
+ * party from `world.data.partyCredits`, the applications of a record from `world.data.applications`; the writes record what
+ * they were sent (`applyCredit`, `reverseApplication`, `recordReceipt`) and fail with `world.rejects[name]`.
+ */
+export function creditQueriesStub() {
+	return {
+		openBillsQuery: openBillsStub(),
+		partyCreditsQuery: () => read('partyCredits')(),
+		applicationsList: () => list('applications')(),
+		applyCreditMutation: () => write('applyCredit')(),
+		reverseApplicationMutation: () => write('reverseApplication')(),
+		recordReceiptMutation: () => write('recordReceipt')(),
+		refundAdvanceMutation: () => write('refundAdvance')(),
+		refundOrderMutation: () => write('refundOrder')(),
+		undoRefundMutation: () => write('undoRefund')()
+	};
+}
+/** What the members' names read: nobody known. */
+export const membersStub = () => ({
+	attributionName: (_names: unknown, id: string | undefined) =>
+		id ? `Member ${id.slice(-2)}` : '?',
+	memberNamesQuery: () => ({ data: new Map() })
+});

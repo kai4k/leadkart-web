@@ -10,6 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
+	import { untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
 		ContactActions,
@@ -26,8 +27,11 @@
 	import {
 		createContactText,
 		createListSearch,
+		createListState,
 		createPaneSelection,
-		createUrlFilters
+		createUrlFilters,
+		type UrlFilters,
+		type UrlFiltersBase
 	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
@@ -35,6 +39,8 @@
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import type { PaymentsMeta } from '../schemas';
+	import { SUPPLIER_PAYMENTS_LIST, paymentListParams, supplierPaymentFields } from '../list-config';
 	import { sectionRows, supplierOptionsQuery } from '../queries';
 	import {
 		filterFields,
@@ -74,29 +80,51 @@
 	const filterDefs = SECTION_FILTERS[section];
 	// svelte-ignore state_referenced_locally
 	const supplierKeys = supplierFilterKeys(section);
-	const urlFilters = createUrlFilters<Record<string, string | undefined>>(
-		Object.fromEntries(filterDefs.map((d) => [d.key, { type: 'string' as const, label: d.label }])),
-		{
-			accept: {
-				...filterAccept(filterFields(section, [])),
-				...Object.fromEntries(supplierKeys.map((k) => [k, isUuid]))
+	// the payments list is the framework's: its sorts, filters and search come from its config; the others keep the
+	// section's own filters (`SECTION_FILTERS`)
+	// svelte-ignore state_referenced_locally
+	const listState = section === 'payments' ? createListState(SUPPLIER_PAYMENTS_LIST) : undefined;
+	const urlFilters: UrlFilters<UrlFiltersBase> =
+		listState?.filters ??
+		createUrlFilters<Record<string, string | undefined>>(
+			Object.fromEntries(
+				filterDefs.map((d) => [d.key, { type: 'string' as const, label: d.label }])
+			),
+			{
+				accept: {
+					...filterAccept(untrack(() => filterFields(section, []))),
+					...Object.fromEntries(supplierKeys.map((k) => [k, isUuid]))
+				}
 			}
-		}
-	);
+		);
 	// the supplier choices are read once the filter bar is opened
 	let filtersOpen = $state(false);
 	const suppliers = supplierOptionsQuery(() => filtersOpen && supplierKeys.length > 0);
-	const fields = $derived(filterFields(section, suppliers.data ?? []));
+	const fields = $derived(
+		listState
+			? supplierPaymentFields(suppliers.data ?? [])
+			: filterFields(section, suppliers.data ?? [])
+	);
 	// the text searched for (a document number or the start of a supplier's name) is the page's, never the URL's: Go
-	// searches the six lists that have a `q`, from two characters
-	const search = createListSearch();
+	// searches the lists that have a `q`, from two characters
+	const search = listState?.search ?? createListSearch();
 	// svelte-ignore state_referenced_locally
 	const searchable = SECTION_SEARCH[section];
 	// svelte-ignore state_referenced_locally
-	const rows = sectionRows[section](() => ({
-		...filtersToQuery(section, urlFilters.filters),
-		...searchToQuery(section, search.value)
-	}));
+	const rows = sectionRows[section](() =>
+		listState
+			? { ...paymentListParams(listState.filters.filters, search.value, listState.sort.value) }
+			: {
+					...filtersToQuery(section, urlFilters.filters as Record<string, string | undefined>),
+					...searchToQuery(section, search.value)
+				}
+	);
+	// the order Go applied is read back, so the menu shows it when the address did not say
+	listState?.readBack(() => rows as { isFetching: boolean; meta?: Partial<PaymentsMeta> });
+	function clearFilters() {
+		urlFilters.clearAll();
+		search.value = '';
+	}
 
 	// the rows of the old books (Go keys a payables row by its document): each opens its own record
 	const openings = $derived(new Set(rows.items.filter((r) => r.opening).map((r) => r.id)));
@@ -121,7 +149,8 @@
 	// the list's own filters travel with every path of this section's list and records (the open record's id does not)
 	function filterQuery(): string {
 		const q = new SvelteURLSearchParams();
-		for (const [key, value] of Object.entries(urlFilters.filters)) if (value) q.set(key, value);
+		for (const [key, value] of Object.entries(urlFilters.filters))
+			for (const v of [value ?? []].flat()) if (v) q.append(key, v);
 		const text = q.toString();
 		return text ? `?${text}` : '';
 	}
@@ -174,12 +203,14 @@
 
 {#snippet recordRow(r: PurchaseRowVm)}
 	<ListRow href={recordPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
-		{#snippet title()}{r.title}{/snippet}
+		{#snippet title()}<span class={r.struck && 'line-through'}>{r.title}</span>{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}
 		{#snippet meta()}{r.meta}{/snippet}
 		{#snippet amount()}
 			<span class="flex flex-col items-end gap-0.5">
-				{#if r.amount}<span class="tabular-nums">{r.amount}</span>{/if}
+				{#if r.amount}<span class={['tabular-nums', r.struck && 'line-through']}>
+						{r.amount}
+					</span>{/if}
 				<Badge variant={r.badge.variant} size="sm">{r.badge.label}</Badge>
 			</span>
 		{/snippet}
@@ -220,7 +251,9 @@
 					testId="purchase-list"
 					rowKey={(r) => r.id}
 					action={newRecord}
-					empty={urlFilters.hasActive || search.value ? NO_MATCH : meta.empty}
+					empty={urlFilters.hasActive || search.value
+						? { ...NO_MATCH, clear: clearFilters }
+						: meta.empty}
 				>
 					{#snippet toolbar()}
 						{#if searchable || filterDefs.length > 0}
@@ -236,6 +269,7 @@
 									: undefined}
 								{fields}
 								{urlFilters}
+								sort={listState?.sort}
 								bind:filtersOpen
 							/>
 						{/if}

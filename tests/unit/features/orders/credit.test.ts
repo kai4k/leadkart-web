@@ -170,7 +170,8 @@ describe('the credit hold tray', () => {
 	const hold = {
 		reasons: ['over_limit', 'overdue'],
 		exposurePaise: 150_000,
-		limitPaise: 100_000
+		limitPaise: 100_000,
+		creditToApplyPaise: 0
 	} as const;
 	const render = (props: Record<string, unknown>) => {
 		component = mount(CreditHoldTray, {

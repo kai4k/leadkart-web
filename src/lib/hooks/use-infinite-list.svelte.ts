@@ -4,32 +4,27 @@
  * `items` getter is the flattened page array; consumer renders `items`
  * and binds the `sentinelRef` to a `<div bind:this>` placed at the
  * bottom of the list. When the sentinel scrolls into view we call
- * `query.fetchNextPage()`. After each page lands the observer is rebuilt, so a sentinel that
- * is still in view fetches again, until the list ends, a cursor repeats (`nextPage`) or a page
- * comes back empty.
+ * `query.fetchNextPage()`. After each page lands the observer is rebuilt, so a sentinel still in view fetches again,
+ * until the list ends, a cursor repeats (`nextPage`) or a page comes back empty.
  *
  * Cursor-based pagination contract (leadkart-go):
  *   page shape = `{ items, has_more, next_cursor? }`
  *   queryFn receives `{ cursor }` derived from `getNextPageParam`.
  *
- * A cursor Go refuses (`400 invalid_cursor`: issued before a deploy, or for another sort; cursor v2, spec §4.3)
- * restarts the list from its first page, silently, once per list identity (key): the refused next page ends as an
- * empty last page (no error state) and the query is reset, so its first page is read again. A second refusal on the
- * same identity is the error state, until a page after the first lands or the identity changes. While the restart
- * reads its first page the rows stay on screen (no blank flash), then the new first page replaces them and the scroll
- * goes back to the top of the list.
+ * A cursor Go refuses (`400 invalid_cursor`: issued before a deploy, or for another sort; cursor v2, spec §4.3) restarts
+ * the list from its first page, silently, once per list identity (key): the refused page ends as an empty last page and
+ * the query is reset. A second refusal on the same identity is the error state, until a page after the first lands or
+ * the identity changes. The rows stay on screen meanwhile, then the new first page replaces them (scroll to the top).
  *
- * Svelte canon: a factory closing over `$state` (the sentinel ref).
- * The IntersectionObserver lifecycle is pinned to a `$effect` declared
- * INSIDE the factory body, which means the factory MUST be called from
- * a component-mounted context (a `.svelte` file or a function called
- * during a component setup). The `$effect` tears down + rebuilds the
- * observer whenever the sentinel ref changes, and Svelte's runtime
- * disconnects the observer on component teardown.
+ * A short page is searched past (`use-short-page-search.svelte.ts`: `searching`, `paused`, `keepSearching`).
+ *
+ * Svelte canon: a factory closing over `$state`; its `$effect`s (the observer, rebuilt when the sentinel ref changes and
+ * disconnected on teardown) need a component setup context.
  */
 import { createInfiniteQuery, type CreateInfiniteQueryResult } from '@tanstack/svelte-query';
 import type { SeedListRead } from '#lib/api/first-screen.ts';
 import { createRestartBudget, prefetchMargin, scrollToTop } from './infinite-list-support.ts';
+import { createShortPageSearch, type ShortPageSearch } from './use-short-page-search.svelte.ts';
 import { nextPageParam, stoppedEarly, type Page } from '#lib/api/pagination.ts';
 
 export type InfiniteListState = 'pending' | 'error' | 'empty' | 'ready';
@@ -55,6 +50,8 @@ export interface InfiniteListOptions<T, M = unknown> {
 	 * (check-no-px), so the next page is requested that far before the user reaches the sentinel.
 	 */
 	rootMargin?: string;
+	/** Rows that make a full page: fewer than this, with more to come, is a short page to search past. Defaults to 20. */
+	pageRows?: number;
 }
 
 /**
@@ -67,7 +64,7 @@ export type InfiniteListQuery<T, M = unknown> = CreateInfiniteQueryResult<
 	Error
 >;
 
-export interface InfiniteList<T, M = unknown> {
+export interface InfiniteList<T, M = unknown> extends ShortPageSearch {
 	readonly query: InfiniteListQuery<T, M>;
 	/**
 	 * What the first page carried beside its items (the status chips' counts): the last one known while another
@@ -137,6 +134,12 @@ export function createInfiniteList<T, M = unknown>(
 	// reset's first page lands (`done`, set when the reset settled, and the query has data again), then they go.
 	const allItems = (): T[] => (query.data?.pages ?? []).flatMap((p) => p.items);
 	const identityKey = $derived(JSON.stringify(options.read().queryKey));
+	const search = createShortPageSearch({
+		query,
+		rows: () => allItems().length,
+		identity: () => identityKey,
+		pageRows: options.pageRows ?? 20
+	});
 	let restart = $state.raw<{ key: string; rows: T[]; done: boolean } | null>(null);
 	/** The rows kept on screen, while a restart waits for its first page; null when the query's own are shown. */
 	const heldRows = (): T[] | null =>
@@ -232,6 +235,13 @@ export function createInfiniteList<T, M = unknown>(
 		get hasNextPage() {
 			return query.hasNextPage ?? false;
 		},
+		get searching() {
+			return search.searching;
+		},
+		get paused() {
+			return search.paused;
+		},
+		keepSearching: () => search.keepSearching(),
 		get truncated() {
 			return stoppedEarly(query.data?.pages.at(-1), query.hasNextPage ?? false);
 		}

@@ -9,8 +9,15 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
-	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import {
+		loadCreditApplications,
+		loadRecordReceiptSheet,
+		loadRecordRefundSheet,
+		retryReceiptMutation
+	} from '#lib/features/credit/index.ts';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import {
@@ -31,10 +38,9 @@
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
-	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import {
-		cancelOrderMutation,
 		completeOrderMutation,
 		confirmOrderMutation,
 		creditNotesQuery,
@@ -42,12 +48,15 @@
 		invoiceQuery,
 		orderQuery,
 		paymentsQuery,
+		retryOrderCancellationMutation,
+		retryStockReleaseMutation,
 		writeOffsQuery
 	} from '../queries';
+	import { invoiceCredit } from '#lib/utils/invoice-credit.ts';
+	import { orderWait, orderWaitStalled, orderWaitText } from '../order-money';
 	import type { OrderDto } from '../schemas';
 	import {
 		amountDue,
-		chargesNote,
 		CREDIT_NOTE_COLUMNS,
 		creditNoteFooter,
 		creditNoteRows,
@@ -60,8 +69,7 @@
 		orderActions,
 		orderStateVariant,
 		orderStones,
-		paidTotal,
-		paymentKindLabel,
+		orderPaid,
 		placeOfSupplyText,
 		TAX_SUMMARY_COLUMNS,
 		taxSummaryRows,
@@ -71,14 +79,21 @@
 	import { creditReasonLine } from '../credit-copy';
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteSheet from './CreditNoteSheet.svelte';
+	import OrderMoney from './OrderMoney.svelte';
+	import OrderSettlement from './OrderSettlement.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
-	import PaymentDialog from './PaymentDialog.svelte';
+
+	// the cancel dialog, fetched when first opened
+	const loadCancelOrderDialog = () => import('./CancelOrderDialog.svelte');
 
 	let { id }: { id: string } = $props();
 	const cancelBlockedId = $props.id();
 
-	const detail = orderQuery(() => id);
+	const detail = orderQuery(
+		() => id,
+		() => canSeeInvoice
+	);
 	const canManage = $derived(session.canAny(...ACTION.orderManage));
 	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canSeePayments = $derived(session.canAny(P.ordersPaymentsRead));
@@ -106,14 +121,48 @@
 	// What is due is Go's receivable once invoiced (APR-I9); unknown to this caller, the screen says nothing and
 	// pre-fills nothing.
 	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
+	// an invoice that holds more than it bills: what can be paid back to the customer (Go's figure, never re-computed)
+	const overpaid = $derived(invoiced ? invoiceCredit(detail.data?.receivable) : 0);
 	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
+
+	// what the order waits for by event, and Try again for the step that has stalled (the step's own permission)
+	const wait = $derived(detail.data ? orderWait(detail.data, canSeeInvoice) : null);
+	// while the token is set against the invoice, or the invoice's balance opens, the figure is not final: no balance
+	// receipt, no prefill and no write-off sum from it
+	const dueNow = $derived(wait === 'applying' || wait === 'receivable' ? undefined : due);
+	const stalled = $derived(detail.data && wait ? orderWaitStalled(detail.data, wait) : false);
+	const againToken = retryReceiptMutation();
+	const againStock = retryStockReleaseMutation();
+	const againSettle = retryOrderCancellationMutation();
+	const submitToken = createCommandSubmit(againToken);
+	const submitStock = createCommandSubmit(againStock);
+	const submitSettle = createCommandSubmit(againSettle);
+	const retry = $derived.by(() => {
+		const o = detail.data;
+		if (!o || !wait) return undefined;
+		if ((wait === 'token' || wait === 'applying') && o.token?.receipt_id && canRecord)
+			return { mutation: againToken, send: submitToken, req: { id: o.token.receipt_id } };
+		if (wait === 'stock' && canManage)
+			return { mutation: againStock, send: submitStock, req: { id: o.id } };
+		if (wait === 'settlement' && canManage)
+			return { mutation: againSettle, send: submitSettle, req: { id: o.id } };
+		return undefined;
+	});
+	async function tryAgain() {
+		const step = retry;
+		if (!step) return;
+		try {
+			await step.send(step.req);
+		} catch {
+			/* said in the tray */
+		}
+	}
 
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
 	const makeInvoice = generateInvoiceMutation();
-	const cancel = cancelOrderMutation();
 
-	let dialog = $state<'token' | 'balance' | 'pack' | 'credit' | 'cancel' | null>(null);
+	let dialog = $state<'token' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | null>(null);
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
 	};
@@ -219,13 +268,6 @@
 				: [])
 		];
 	}
-
-	const refused = {
-		failed: 'The order could not be cancelled. Try again.',
-		forbidden: 'You cannot cancel this order.',
-		notFound: 'This order is no longer available to you.',
-		conflict: 'This order has just changed. Reload it and try again.'
-	};
 </script>
 
 {#snippet rows()}
@@ -257,6 +299,32 @@
 					/>
 				{/each}
 			</Stepper.Root>
+
+			{#if wait}
+				<SettlingTray
+					testId="order"
+					moving
+					{stalled}
+					canRetry={retry !== undefined}
+					waiting={orderWaitText(wait)}
+					error={retry?.mutation.error}
+					errorFallback="It could not be sent again. Try again."
+				/>
+				{#if stalled && retry}
+					<div>
+						<Button
+							size="sm"
+							variant="secondary"
+							loading={retry.mutation.isPending}
+							onclick={tryAgain}
+						>
+							Try again
+						</Button>
+					</div>
+				{/if}
+			{/if}
+
+			<OrderSettlement {order} />
 
 			{#if creditHold}
 				<CreditHoldTray
@@ -301,40 +369,21 @@
 			/>
 
 			{#if canSeePayments}
-				<section class="stack stack-tight" aria-label="Payments" data-testid="order-payments">
-					<div class="flex items-center gap-2">
-						<h3 class="h6 flex-1">Payments</h3>
-						{#if payments.data}
-							<span class="text-muted-foreground text-meta" data-testid="order-paid">
-								Paid {formatMoney(paidTotal(payments.data))}{due === undefined
-									? ''
-									: ` · Due ${formatMoney(due)}${chargesNote(order.receivable)}`}
-							</span>
-						{/if}
-						{#if canRecord && more.balance && due !== undefined}
-							<Button size="sm" variant="secondary" onclick={() => (dialog = 'balance')}>
-								<Icon icon={Plus} size="xs" /> Record payment
-							</Button>
-						{/if}
-					</div>
-					<QueryState query={payments} noun="payments" skeleton={rows}>
-						{#snippet children(received)}
-							{#each received as p (p.id)}
-								<ListRow>
-									{#snippet title()}{paymentKindLabel(p.kind)} · {paymentMethodLabel(
-											p.method
-										)}{/snippet}
-									{#snippet sub()}{formatDateTime(p.received_at)}{p.external_reference
-											? ` · ${p.external_reference}`
-											: ''}{/snippet}
-									{#snippet amount()}{formatMoney(p.amount_paise)}{/snippet}
-								</ListRow>
-							{:else}
-								<p class="text-muted-foreground text-sm">Nothing received yet.</p>
-							{/each}
-						{/snippet}
-					</QueryState>
-				</section>
+				<OrderMoney
+					{order}
+					{payments}
+					paid={orderPaid(order, invoiced, payments.data)}
+					{due}
+					waiting={wait === 'token' || wait === 'applying' || wait === 'receivable'}
+					{overpaid}
+					canReceiveBalance={more.balance &&
+						Boolean(order.invoice_id) &&
+						dueNow !== undefined &&
+						dueNow > 0}
+					{canRecord}
+					onRefund={() => (dialog = 'refund')}
+					onReceiveBalance={() => (dialog = 'balance')}
+				/>
 			{/if}
 
 			{#if invoiced && canSeeInvoice}
@@ -387,10 +436,22 @@
 							{/each}
 						{/snippet}
 					</QueryState>
+					{#if canSeePayments && order.invoice_id}
+						<LazyComponent
+							load={loadCreditApplications}
+							props={{
+								side: 'customer' as const,
+								filter: { target_id: order.invoice_id },
+								heading: 'Paid by',
+								emptyText: 'No receipt or credit is set against this invoice yet.',
+								canUndo: canRecord
+							}}
+						/>
+					{/if}
 					<OrderWriteOffs
 						orderId={order.id}
 						query={writeOffs}
-						{due}
+						due={dueNow}
 						canWriteOff={canWriteOff && more.creditNote}
 					/>
 				</section>
@@ -419,21 +480,55 @@
 				{/if}
 			{/if}
 			{#if next && (next.key === 'token' ? canRecord : canManage)}
-				<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>
+				{#if next.key === 'token' && wait === 'token'}
+					<!-- a token is being taken: a second one would be a second receipt -->
+					<span class="caption text-muted-foreground" data-testid="token-waiting">
+						{orderWaitText(wait)}
+					</span>
+				{:else if next.key === 'confirm' && order.stock_release}
+					<!-- the order went back to quotation and its stock is still being released: Go would refuse the confirm -->
+					<span class="caption text-muted-foreground" data-testid="confirm-blocked">
+						Stock is still being released
+					</span>
+					<Button disabled>{next.label}</Button>
+				{:else}
+					<Button loading={busy} onclick={() => act(next.key)}>{next.label}</Button>
+				{/if}
 			{/if}
 		{/snippet}
 
-		<PaymentDialog
-			leadId={order.customer_lead_id}
-			target={dialog === 'balance' && order.invoice_id
-				? { kind: 'invoice', invoiceId: order.invoice_id, orderId: order.id }
-				: { kind: 'token', orderId: order.id }}
-			suggested={dialog === 'balance' ? due : undefined}
-			customer={canRecord
-				? { lead_id: order.customer_lead_id, name: order.customer_name }
-				: undefined}
-			open={dialog === 'token' || dialog === 'balance'}
-			onOpenChange={close}
+		<LazyComponent
+			load={loadRecordReceiptSheet}
+			when={dialog === 'token' || dialog === 'balance'}
+			onerror={() => (dialog = null)}
+			props={{
+				open: dialog === 'token' || dialog === 'balance',
+				onOpenChange: close,
+				customer: { lead_id: order.customer_lead_id, name: order.customer_name },
+				...(dialog === 'token'
+					? { earmarkOrderId: order.id }
+					: {
+							prefill: {
+								amountPaise: dueNow,
+								target: order.invoice_id
+									? { kind: 'invoice' as const, id: order.invoice_id }
+									: undefined,
+								orderId: order.id
+							}
+						})
+			}}
+		/>
+		<LazyComponent
+			load={loadRecordRefundSheet}
+			when={dialog === 'refund'}
+			onerror={() => (dialog = null)}
+			props={{
+				open: dialog === 'refund',
+				onOpenChange: close,
+				from: { kind: 'order' as const, id: order.id },
+				customerName: order.customer_name,
+				maxPaise: overpaid
+			}}
 		/>
 		<PackDialog orderId={order.id} open={dialog === 'pack'} onOpenChange={close} />
 		<CreditNoteSheet
@@ -443,17 +538,14 @@
 			open={dialog === 'credit'}
 			onOpenChange={close}
 		/>
-		<ReasonConfirmDialog
-			open={dialog === 'cancel'}
-			onOpenChange={close}
-			title="Cancel this order"
-			description="Stock held for it is released. What was invoiced or paid is reversed by credit notes and refunds."
-			confirmLabel="Cancel order"
-			variant="danger"
-			reasonLabel="Why is it cancelled?"
-			messages={refused}
-			onConfirm={async (reason) => {
-				await cancel.mutateAsync({ id: order.id, reason });
+		<LazyComponent
+			load={loadCancelOrderDialog}
+			when={dialog === 'cancel'}
+			onerror={() => (dialog = null)}
+			props={{
+				order,
+				open: dialog === 'cancel',
+				onOpenChange: close
 			}}
 		/>
 	{/snippet}

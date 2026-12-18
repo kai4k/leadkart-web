@@ -11,6 +11,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { CREDIT_STATE_LABEL, customerAccountQuery } from '#lib/features/orders/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
+	import { balanceText } from '#lib/utils/balance-text.ts';
 
 	let { leadId }: { leadId: string } = $props();
 
@@ -31,7 +32,7 @@
 				{CREDIT_STATE_LABEL[a.state]}
 			</p>
 			<p class="text-muted-foreground text-meta">
-				Owes {formatMoney(a.exposure_paise)}{a.effective_limit_paise > 0
+				{balanceText(a.exposure_paise)}{a.effective_limit_paise > 0
 					? ` of ${formatMoney(a.effective_limit_paise)}`
 					: ' (no limit)'}
 				· {a.effective_terms_days}-day terms{a.overdue_paise > 0

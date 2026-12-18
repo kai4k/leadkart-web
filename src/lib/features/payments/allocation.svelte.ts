@@ -1,12 +1,13 @@
 /**
  * The allocation editor's state: one line per thing the cheque can pay, each its own `$state` object that the form's
- * inputs bind to. The lines are seeded once, first in first out, when the customer's targets or the cheque's amount
+ * inputs bind to. The lines are seeded once, in the order the targets come, when the customer's targets or the cheque's amount
  * change; a line the person types into is theirs from then on, and what they type never rebuilds the list, so the
  * focus and the caret stay where they are. A refetch of what the customer owes with the same orders only updates
  * what each owes.
  */
 import { untrack } from 'svelte';
-import { fifoAllocate, type AllocationLine, type AllocationTarget } from './view-models';
+import { fillInOrder } from '#lib/utils/settle.ts';
+import type { AllocationLine, AllocationTarget } from './view-models';
 
 export interface Allocation {
 	readonly lines: AllocationLine[];
@@ -30,12 +31,18 @@ export function createAllocation(o: {
 
 	const seed = (targets: readonly AllocationTarget[], amount: number) => {
 		const have = o.initial?.();
-		const auto = have ? [] : fifoAllocate(amount, targets);
+		// the cheque's own order, then due dates, then tokens: the order the targets come in (`allocationTargets`)
+		const auto = have
+			? []
+			: fillInOrder(
+					amount,
+					targets.map((t) => ({ id: t.order_id, outstanding_paise: t.owed_paise }))
+				).takes;
 		return targets.map((t) => ({
 			...t,
 			amount_paise: have
 				? (have[t.order_id] ?? 0)
-				: (auto.find((a) => a.order_id === t.order_id)?.amount_paise ?? 0)
+				: (auto.find((a) => a.id === t.order_id)?.amount_paise ?? 0)
 		}));
 	};
 

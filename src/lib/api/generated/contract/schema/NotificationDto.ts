@@ -31,7 +31,8 @@ export const NotificationDto = /*#__PURE__*/ z
 			'email_change',
 			'members_added',
 			'member_signed_in_elsewhere',
-			'account_security'
+			'account_security',
+			'marketplace_allowance'
 		]),
 		title: /*#__PURE__*/ z.string(),
 		body: /*#__PURE__*/ z.string().optional(),
@@ -65,7 +66,8 @@ export const NotificationDto = /*#__PURE__*/ z
 					'staff_email_change_request',
 					'team_member',
 					'opening_receivable',
-					'opening_payable'
+					'opening_payable',
+					'marketplace'
 				]),
 				id: /*#__PURE__*/ z.string().uuid().optional()
 			})

@@ -88,6 +88,12 @@
 			{/if}
 		{/snippet}
 	</EmptyState>
+{:else if list.searching && list.items.length === 0}
+	<LoadingState label={$_('common.list.searching')} class={cn('gap-1', pad)}>
+		{#each Array.from({ length: skeletons }, (_x, i) => i) as i (i)}
+			<Skeleton class="h-12 w-full rounded-md" />
+		{/each}
+	</LoadingState>
 {:else}
 	{#if body}
 		{@render body(list.items)}

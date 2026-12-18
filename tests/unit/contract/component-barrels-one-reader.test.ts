@@ -59,8 +59,10 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'form:LineItemsEditor': {
 		file: 'form/LineItemsEditor.svelte',
-		// the documents with lines: quotations and credit notes, the purchase documents, the targets grid
+		// the documents with lines: quotations and credit notes, the purchase documents, the targets grid, and the
+		// bills a credit is set against (credit, through OpenBillsSettlement)
 		readers: [
+			'src/lib/features/credit/**',
 			'src/lib/features/orders/**',
 			'src/lib/features/purchase/**',
 			'src/lib/features/targets/**',
@@ -77,7 +79,14 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'form:PaymentFields': {
 		file: 'form/PaymentFields.svelte',
-		readers: ['src/lib/features/orders/**', 'src/lib/features/purchase/**', DEV]
+		readers: [
+			'src/lib/features/credit/**',
+			// the cancel dialogs of an order and a receipt, through MoneyChoiceFields (its refund fields)
+			'src/lib/features/orders/**',
+			'src/lib/features/payments/**',
+			'src/lib/features/purchase/**',
+			DEV
+		]
 	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	// the register layout of a list: the catalogue until the accounts lists adopt it (W3 lists plans 4 and 6)
@@ -95,7 +104,9 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	// company settings (Leads, Purchase and the settings fetch it lazily), and an opening bill without its number (Payments, through OpeningBillGaps)
 	'feedback:MissingFieldsTray': {
 		file: 'feedback/MissingFieldsTray.svelte',
+		// (credit: the reason-asking dialog's loader sits in the same lazy file)
 		readers: [
+			'src/lib/features/credit/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/leads/**',
 			'src/lib/features/payments/**',

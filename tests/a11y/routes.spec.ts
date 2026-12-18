@@ -40,6 +40,8 @@ import {
 	fakeConsignmentNote,
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
+	fakeReceipt,
+	fakeReceiptRow,
 	fakeDepositSlip,
 	fakeGstRate,
 	fakeInboxRow,
@@ -58,10 +60,25 @@ import {
 	fakePurchaseOrder,
 	fakeQuotation,
 	fakeReceivable,
-	fakeRole
+	fakeRole,
+	fakeCustomerCredits
 } from '../support/fake/playwright';
 
 /** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
+/** A record that can take credit reads what was set against it and the party's credit: none, unless a test serves some. */
+const noApplications = (base: 'orders' | 'purchase') => ({
+	method: 'GET' as const,
+	path: `/api/v1/${base}/credit-applications`,
+	status: 200,
+	body: { items: [], has_more: false }
+});
+const noCredit = (leadId: string) => ({
+	method: 'GET' as const,
+	path: `/api/v1/orders/customers/${leadId}/credits`,
+	status: 200,
+	body: fakeCustomerCredits({ credit_to_apply_paise: 0, credits: [] })
+});
+
 function companyWorkbook() {
 	const wb = utils.book_new();
 	utils.book_append_sheet(wb, utils.aoa_to_sheet([['Workbook version', 1]]), 'Read me');
@@ -1553,6 +1570,8 @@ function defineRoutes() {
 				]
 			});
 			await registerMocks([
+				noCredit(invoice.customer_lead_id),
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
@@ -1598,6 +1617,7 @@ function defineRoutes() {
 				]
 			});
 			await registerMocks([
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
@@ -1627,6 +1647,8 @@ function defineRoutes() {
 				permissions: ['orders.payments.read', 'orders.credit.manage', 'crm.leads.read']
 			});
 			await registerMocks([
+				noCredit(row.customer_lead_id),
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/customer-accounts',
@@ -1644,6 +1666,28 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/payments/customers/${row.customer_lead_id}`);
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — the Receipts list (/payments/receipts)', async ({ page }) => {
+			const row = fakeReceiptRow(
+				{ number: 'RCT-0007', customer_name: 'Sharma Medicos', cancelled_at: undefined },
+				{ seed: 'a11y-payments-receipts' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.payments.record', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [row], has_more: false, sort: 'date:desc' }
+				}
+			]);
+			await page.goto('/payments/receipts');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -1886,6 +1930,13 @@ function defineRoutes() {
 			await registerMocks([
 				{
 					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [], has_more: false, sort: 'date:desc' }
+				},
+				noApplications('orders'),
+				{
+					method: 'GET',
 					path: '/api/v1/orders/orders',
 					status: 200,
 					body: { items: [ORDER], has_more: false }
@@ -1918,6 +1969,112 @@ function defineRoutes() {
 			]);
 			await page.goto(`/orders/orders/${ORDER.id}`);
 			await expect(page.getByTestId('order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('orders — a cancelled order whose money is settling', async ({ page }) => {
+			const cancelled = fakeOrder({
+				id: RECORD(1),
+				tenant_id: TEST_TENANT_ID,
+				state: 'cancelled',
+				items: [LINE],
+				invoice_id: undefined,
+				token: undefined,
+				held_money: undefined,
+				cancellation: {
+					money: 'refund',
+					settlement: 'pending',
+					kept_paise: 0,
+					refunded_paise: 0,
+					stalled: false
+				}
+			} as never);
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: { items: [cancelled], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${cancelled.id}`,
+					status: 200,
+					body: cancelled
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${cancelled.id}/payments`,
+					status: 200,
+					body: { payments: [] }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [], has_more: false, sort: 'date:desc' }
+				}
+			]);
+			await page.goto(`/orders/orders/${cancelled.id}`);
+			await expect(page.getByTestId('order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a receipt open beside the Receipts list', async ({ page }) => {
+			const row = fakeReceiptRow(
+				{ number: 'RCT-0007', customer_name: 'Sharma Medicos', cancelled_at: undefined },
+				{ seed: 'a11y-payments-receipt' }
+			);
+			const receipt = fakeReceipt(
+				{
+					...row,
+					earmark: 'none',
+					stalled: false,
+					order_effect: null,
+					refunds: [],
+					cancel: { order_choices: [] }
+				} as never,
+				{ seed: 'a11y-payments-receipt-detail' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.payments.record', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [row], has_more: false, sort: 'date:desc' }
+				},
+				{ method: 'GET', path: `/api/v1/orders/receipts/${row.id}`, status: 200, body: receipt },
+				{
+					method: 'GET',
+					path: '/api/v1/orders/credit-applications',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto(`/payments/receipts/${row.id}`);
+			await expect(page.getByTestId('receipt-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('dispatch — the Withdrawn view', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/dispatch/consignment-notes',
+					status: 200,
+					body: { items: [{ ...NOTE, status: 'withdrawn' }], has_more: false }
+				}
+			]);
+			await page.goto('/dispatch/withdrawn');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
@@ -2107,7 +2264,12 @@ function defineRoutes() {
 						method: 'GET',
 						path: `/api/v1/purchase/${endpoint}`,
 						status: 200,
-						body: { items: [], has_more: false }
+						// the payments list says the sort it applied
+						body: {
+							items: [],
+							has_more: false,
+							...(section === 'payments' ? { sort: 'date:desc' } : {})
+						}
 					},
 					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))
 				]);
@@ -2144,6 +2306,7 @@ function defineRoutes() {
 			await signInAsTier(page, BUYER);
 			const BILL = fakePurchaseBill({ id: RECORD(61), number: 'PB-0001', review: 'needs_review' });
 			await registerMocks([
+				noApplications('purchase'),
 				{
 					method: 'GET',
 					path: '/api/v1/purchase/bills',
@@ -2176,6 +2339,7 @@ function defineRoutes() {
 				{ seed: 'a11y-purchase-opening' }
 			);
 			await registerMocks([
+				noApplications('purchase'),
 				{
 					method: 'GET',
 					path: '/api/v1/purchase/payables',

@@ -7,12 +7,12 @@ import { fake, fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../supp
 import {
 	allocationTargets,
 	chequeSection,
-	fifoAllocate,
 	promisedByOrder,
 	slipPickerRows,
 	slipRow,
 	slipStateView
 } from '../../../../src/lib/features/payments/view-models';
+import { allocationRig } from './allocation-state.svelte.ts';
 import type { DepositSlipDto } from '../../../../src/lib/features/payments/schemas';
 
 // a generated invoice row; the pure functions under test key on the order, named here 'o1', 'o2' to read the tables
@@ -38,20 +38,47 @@ describe('allocating a cheque, first in first out', () => {
 		]);
 	});
 
+	// the cheque seeds its lines through the shared oldest-first fill, in the order the targets come
+	const seeded = (amount: number) => {
+		const rig = allocationRig(targets, amount);
+		const got = rig.allocation.lines
+			.filter((l) => l.amount_paise > 0)
+			.map((l) => [l.order_id, l.amount_paise]);
+		rig.dispose();
+		return got;
+	};
+
 	it('fills the oldest first, each up to what it owes, and keeps the rest unallocated', () => {
-		expect(fifoAllocate(100_000, targets)).toEqual([
-			{ order_id: 'o1', amount_paise: 60_000 },
-			{ order_id: 'o2', amount_paise: 30_000 },
-			{ order_id: 'o9', amount_paise: 10_000 }
+		expect(seeded(100_000)).toEqual([
+			['o1', 60_000],
+			['o2', 30_000],
+			['o9', 10_000]
 		]);
-		expect(fifoAllocate(40_000, targets)).toEqual([{ order_id: 'o1', amount_paise: 40_000 }]);
-		expect(fifoAllocate(500_000, targets).reduce((s, a) => s + a.amount_paise, 0)).toBe(180_000);
+		expect(seeded(40_000)).toEqual([['o1', 40_000]]);
+		expect(seeded(500_000).reduce((n, [, p]) => n + (p as number), 0)).toBe(180_000);
+	});
+
+	it('a cheque still pays its own order first, then due dates, then tokens', () => {
+		const own = allocationTargets(
+			[due('o1', 'INV-1', 60_000), due('o2', 'INV-2', 50_000)],
+			[{ id: 'o9', number_display: 'SO-0912', grand_total_paise: 90_000 }],
+			{ first: 'o2' }
+		);
+		const rig = allocationRig(own, 70_000);
+		expect(rig.allocation.lines.map((l) => [l.order_id, l.amount_paise])).toEqual([
+			['o2', 50_000],
+			['o1', 20_000],
+			['o9', 0]
+		]);
+		rig.dispose();
 	});
 
 	it('allocates nothing for no amount or no target', () => {
-		expect(fifoAllocate(0, targets)).toEqual([]);
-		expect(fifoAllocate(-5, targets)).toEqual([]);
-		expect(fifoAllocate(1_000, [])).toEqual([]);
+		expect(seeded(0)).toEqual([]);
+		expect(seeded(-5)).toEqual([]);
+		const rig = allocationRig([], 1_000);
+		expect(rig.allocation.lines).toEqual([]);
+		rig.dispose();
 	});
 });
 

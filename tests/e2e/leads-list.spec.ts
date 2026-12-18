@@ -139,19 +139,121 @@ test.describe('Leads: filters and sort', () => {
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
 
-	test('a search that matches too many leads says to type more', async ({ page }) => {
-		await open(page, '/leads/all');
+	// Go 5bb: a name search is a filter of the sort's walk (or of the name index), never refused as too broad; under
+	// any sort but the name sorts the walk may answer pages with no match yet and more to come
+	test('a name search under the newest-first sort searches past short pages to the match', async ({
+		page
+	}) => {
+		const ASHA = { name: 'asha' };
+		const empty = (next: string) => ({
+			items: [],
+			has_more: true,
+			next_cursor: next,
+			sort: 'created:desc'
+		});
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leadsPage(3) },
+			{ method: 'GET', path: '/api/v1/users/names', status: 200, body: names.body },
+			{ method: 'GET', path: '/api/v1/crm/leads', query: ASHA, status: 200, body: empty('c1') },
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { ...ASHA, cursor: 'c1' },
+				status: 200,
+				body: empty('c2')
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { ...ASHA, cursor: 'c2' },
+				status: 200,
+				body: {
+					items: [lead(9, { contact_name: 'Asha Medicals' })],
+					has_more: false,
+					sort: 'created:desc'
+				}
+			}
+		]);
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		await page.goto('/leads/all');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page.getByRole('searchbox').fill('asha');
+		await expect(page.getByTestId('leads-list')).toContainText('Asha Medicals');
+		await expect(page.getByText('No lead matches')).toHaveCount(0);
+		const reads = (await leadReads()).filter((q) => q.get('name') === 'asha');
+		expect(reads.map((q) => q.get('cursor'))).toEqual([null, 'c1', 'c2']);
+		// the name sort was never swapped in for the typed sort
+		expect(reads.every((q) => q.get('sort') !== 'name:asc')).toBe(true);
+	});
+
+	test('an empty page that has more is searched past, and "No lead matches" waits for the real end', async ({
+		page
+	}) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: leadsPage(3) },
+			{ method: 'GET', path: '/api/v1/users/names', status: 200, body: names.body },
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { name: 'zzz' },
+				status: 200,
+				body: { items: [], has_more: true, next_cursor: 'z1', sort: 'created:desc' }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { name: 'zzz', cursor: 'z1' },
+				status: 200,
+				body: { items: [], has_more: false, sort: 'created:desc' }
+			}
+		]);
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		await page.goto('/leads/all');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page.getByRole('searchbox').fill('zzz');
+		await expect(page.getByText('No lead matches')).toBeVisible();
+		expect((await leadReads()).filter((q) => q.get('name') === 'zzz')).toHaveLength(2);
+	});
+
+	test('a cursor Go no longer takes (another sort or filter set) restarts the list without an error', async ({
+		page
+	}) => {
 		await registerMocks([
 			{
 				method: 'GET',
 				path: '/api/v1/crm/leads',
-				query: { name: 'asha' },
+				status: 200,
+				body: { ...leadsPage(25), has_more: true, next_cursor: 'old1' }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { cursor: 'old1' },
 				status: 400,
-				body: { error: 'search_too_broad', message: 'raw' }
-			}
+				body: { error: 'invalid_cursor', message: 'raw' },
+				// Go refuses it once; the restarted list is never refused twice
+				times: 1
+			},
+			{ method: 'GET', path: '/api/v1/users/names', status: 200, body: names.body }
 		]);
-		await page.getByRole('searchbox').fill('asha');
-		await expect(page.getByText('Type more to narrow it', { exact: false })).toBeVisible();
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		await page.goto('/leads/all');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByTestId('leads-list')).toContainText('Lead number 1');
+		// The next page loads by itself once the list's end comes near; a click on "Load more" races it (the
+		// restart takes the button away mid-click), so scroll to the end and let the list ask.
+		await page
+			.getByTestId('leads-list')
+			.getByRole('button', { name: 'Load more' })
+			.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+		await expect
+			.poll(async () => (await leadReads()).filter((q) => q.get('cursor') === 'old1').length)
+			.toBeGreaterThan(0);
+		await expect
+			.poll(async () => (await leadReads()).filter((q) => !q.has('cursor')).length)
+			.toBeGreaterThan(1);
+		await expect(page.getByTestId('leads-list')).toContainText('Lead number 1');
+		await expect(page.getByText("Couldn't load leads")).toHaveCount(0);
 	});
 });
 

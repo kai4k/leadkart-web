@@ -12,7 +12,14 @@
 	import { Alert, Button, Progress } from '#lib/components/ui/index.ts';
 	import { formatCount } from '#lib/utils/format.ts';
 	import type { BookRun } from '../book/book-run.svelte.ts';
-	import { doneLinks, doneNote, runSheets, type RunSheet } from '../book/view-models.ts';
+	import {
+		bookCreditImports,
+		doneLinks,
+		doneNote,
+		runSheets,
+		type RunSheet
+	} from '../book/view-models.ts';
+	import ImportCredits from './ImportCredits.svelte';
 
 	type Props = {
 		run: BookRun;
@@ -28,6 +35,7 @@
 
 	const rows = $derived(runSheets(run.sheets, describeError));
 	const links = $derived(run.state === 'done' ? doneLinks(run.sheets) : []);
+	const credits = $derived(run.state === 'done' ? bookCreditImports(run.sheets) : []);
 	const note = $derived(run.state === 'done' ? doneNote(run.sheets) : undefined);
 	const count = (key: 'created' | 'incomplete' | 'alreadyThere' | 'toFix') => (row: RunSheet) =>
 		formatCount(row[key]);
@@ -77,11 +85,12 @@
 		/>
 	</div>
 
-	{#if links.length > 0}
+	{#if links.length > 0 || credits.length > 0}
 		<div class="flex shrink-0 flex-wrap gap-(--space-fit-sm)">
 			{#each links as link (link.href)}
 				<Button variant="secondary" href={link.href}>{link.label}</Button>
 			{/each}
+			<ImportCredits imports={credits} />
 		</div>
 	{/if}
 
