@@ -19,12 +19,17 @@ export interface ModalLayer {
 
 /** In a Root wrapper, while it initialises: counts each opening for its Portal. */
 export function provideModalLayer(open: () => boolean): void {
-	let generation = $state(0);
+	// A derived, not an effect: the count is read by the Portal in the same pass that mounts the content. An effect
+	// moved the key AFTER the content had mounted once, so bits-ui's content was torn down before its own effects
+	// had run; its body lock (`ScrollLock`) was already registered and its teardown never was, so the lock leaked and
+	// the body kept `pointer-events: none` after the modal closed (an alert dialog opened over a form dialog).
+	let count = 0;
 	let wasOpen = false;
-	$effect.pre(() => {
+	const generation = $derived.by(() => {
 		const now = open();
-		if (now && !wasOpen) generation += 1;
+		if (now && !wasOpen) count += 1;
 		wasOpen = now;
+		return count;
 	});
 	setContext<ModalLayer>(KEY, {
 		get generation() {

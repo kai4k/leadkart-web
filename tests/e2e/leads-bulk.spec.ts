@@ -344,3 +344,24 @@ test.describe('Leads: bulk changes', () => {
 		expect(ids[2]).not.toBe(ids[0]);
 	});
 });
+
+test.describe('Dialogs: leaving with unsaved input', () => {
+	test('Escape, then Discard, leaves the page answering clicks', async ({ page }) => {
+		await open(page);
+		await tick(page, 1);
+		await page.getByRole('button', { name: 'Change stage' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Change stage' });
+		await dialog.getByLabel('Stage').selectOption('interested');
+		await page.keyboard.press('Escape');
+		await page
+			.getByRole('alertdialog')
+			.getByRole('button', { name: 'Discard', exact: true })
+			.click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await expect(page.getByRole('alertdialog')).toHaveCount(0);
+		// the page takes a real click again: nothing left a body that ignores the pointer
+		await tick(page, 2);
+		await expect(page.getByRole('checkbox', { name: /Lead number 2\b/ })).toBeChecked();
+		expect(await page.evaluate(() => document.body.style.pointerEvents)).toBe('');
+	});
+});
