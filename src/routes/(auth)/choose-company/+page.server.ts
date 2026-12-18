@@ -153,7 +153,7 @@ export const actions: Actions = {
 			// the same cookies as a sign-in (the operator scope ends with the old session); establishSession also
 			// forgets the parked token, which is used once
 			// sign-in mode: this email's token is stored and the session remembers the email; a switch passes none (no new token)
-			establishSession(cookies, tokens.data, token !== null ? choiceRef : undefined);
+			establishSession(cookies, tokens.data, token !== null ? (choiceRef ?? null) : undefined);
 			redirect(303, landingAfterSignIn(tokens.data.must_change_password, nextOf(url)));
 		}
 

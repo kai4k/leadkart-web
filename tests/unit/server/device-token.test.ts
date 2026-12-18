@@ -549,7 +549,11 @@ describe('M-4: the email canonicalisation is Go’s (email.New: trim, net/mail, 
 		['Owner<Owner@Acme.example>', 'owner@acme.example'],
 		// Go's unicode.ToLower maps per rune: Σ -> σ (never the word-final ς), İ -> i
 		['ΟΔΥΣΣΕΑΣ@example.gr', 'οδυσσεασ@example.gr'.replace('ασ', 'ασ')],
-		['İ@example.tr', 'i@example.tr']
+		['İ@example.tr', 'i@example.tr'],
+		// Go's TrimSpace (unicode.IsSpace) strips U+0085 and keeps U+FEFF; JS trim does the opposite
+		['\u0085Owner@Acme.example\u0085', 'owner@acme.example'],
+		['\u00a0\u2003Owner@Acme.example\u3000', 'owner@acme.example'],
+		['\uFEFFowner@acme.example', '\uFEFFowner@acme.example']
 	])('%s hashes as %s', (raw, canonical) => {
 		expect(deviceHashOf(raw)).toBe(hashOf(canonical));
 	});
@@ -603,6 +607,30 @@ describe('M-6: no device header while impersonating', () => {
 			`Bearer ${imp}`
 		);
 		expect(headerOf(upstream)).toBeNull();
+	});
+});
+
+describe('a stale session ref is never reused by a new session', () => {
+	it('a sign-in choice whose parked ref fails its MAC leaves no lk_device_ref (the old one is deleted)', async () => {
+		const f = stubFetch(() => Promise.resolve(json(200, session({ device_token: tok('9') }))));
+		const cookies = jar({
+			lk_company_choice: 'choice-tok',
+			lk_company_choice_ref: hashOf('b@x.co'), // forged
+			lk_device_ref: hashOf('old-session@x.co') // the previous session's email
+		});
+		await thrown(
+			(chooseActions.default as (e: never) => Promise<unknown>)({
+				cookies,
+				request: new Request('http://x/choose-company', {
+					method: 'POST',
+					body: new URLSearchParams({ membership_id: '00000000-0000-4000-8000-00000000000a' })
+				}),
+				url: new URL('http://x/choose-company'),
+				locals: {}
+			} as never)
+		);
+		expect(headerOf(f)).toBeNull();
+		expect(cookies.store.get('lk_device_ref')).toBeUndefined();
 	});
 });
 

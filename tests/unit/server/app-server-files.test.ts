@@ -443,7 +443,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// parked hash is accepted only when its MAC covers THIS choice token (forged, planted or another choice's: ignored,
 	// so no header, no device cookie, no ref). establishSession now also renews an existing lk_device_ref on a switch
 	// (no new write here). Go calls, imports and callees unchanged; nothing logged. Hash by scratch script, not a failure.
-	'(auth)/choose-company/+page.server.ts': '1681cc375522a56e5d6acd7b',
+	// F7 re-review nits (2026-12-18), re-read in full: the one changed expression passes `choiceRef ?? null` to
+	// establishSession in sign-in mode, so a choice whose parked ref failed its MAC deletes a leftover lk_device_ref
+	// instead of carrying it onto the new session (a switch still passes undefined and keeps its own). No new Go call,
+	// cookie name or import. Hash by scratch sha256 script, not from a failure.
+	'(auth)/choose-company/+page.server.ts': 'bcc879e4c9800428599b0135',
 	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
 	// pins with them. Each was read in full before it went: forgot-password made one Go call
 	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST

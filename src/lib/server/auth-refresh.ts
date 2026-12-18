@@ -29,7 +29,7 @@ import {
 	setSigninNotice
 } from './cookies.ts';
 import { goAuthFetch } from './proxy.ts';
-import { readDeviceRef, setDeviceRef, setDeviceToken } from './device.ts';
+import { clearDeviceRef, readDeviceRef, setDeviceRef, setDeviceToken } from './device.ts';
 import { clearOperatorScope } from './scope.ts';
 
 export const tokenPairSchema = z.object({
@@ -153,16 +153,23 @@ function endedNotice(token: string): SigninNotice | undefined {
  * choice belonged to the sign-in that just finished (or to someone else's): it never outlives it, and
  * neither does an operator scope or a held impersonation token (they rode on the last session).
  */
-export function establishSession(cookies: Cookies, tokens: TokenPair, deviceHash?: string): void {
+export function establishSession(
+	cookies: Cookies,
+	tokens: TokenPair,
+	deviceHash?: string | null
+): void {
 	clearOperatorScope(cookies);
 	clearImpersonation(cookies);
 	setAuthCookies(cookies, tokens.access_token, tokens.refresh_token);
 	setMustChangePassword(cookies, tokens.must_change_password === true);
 	// The known browser (device.ts): a full sign-in's token overwrites this email's cookie; the session remembers
 	// which email it was (the hash only). A company switch passes no hash and keeps the session's.
-	const ref = deviceHash ?? readDeviceRef(cookies);
-	if (ref !== undefined) setDeviceRef(cookies, ref);
-	if (deviceHash !== undefined && tokens.device_token !== undefined) {
+	// undefined: the same session continues (a company switch), its ref is renewed; null: a NEW session whose email is
+	// unknown here (a choice whose parked ref failed its MAC), so a leftover ref is deleted, never carried over
+	const ref = deviceHash === undefined ? readDeviceRef(cookies) : deviceHash;
+	if (ref === null) clearDeviceRef(cookies);
+	else if (ref !== undefined) setDeviceRef(cookies, ref);
+	if (typeof deviceHash === 'string' && tokens.device_token !== undefined) {
 		setDeviceToken(cookies, deviceHash, tokens.device_token);
 	}
 	clearSigninNotice(cookies);

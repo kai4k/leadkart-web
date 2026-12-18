@@ -34,8 +34,17 @@ const HASH_PATTERN = /^[0-9a-f]{16}$/;
  * (a word-final capital sigma is σ, never ς; İ is i). RFC 5322 comments and quoted local parts are not mirrored: such
  * a spelling gets a cookie name of its own, which is only an unknown browser for it, never trust for another address.
  */
+/**
+ * Go's strings.TrimSpace (unicode.IsSpace): tab, LF, VT, FF, CR, space, U+0085, U+00A0 and every Z-category space. Not
+ * JS `trim`, which also strips U+FEFF and lacks U+0085.
+ */
+const GO_SPACE =
+	'[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const goTrim = (s: string): string =>
+	s.replace(new RegExp(`^${GO_SPACE}+|${GO_SPACE}+$`, 'gu'), '');
+
 function canonicalEmail(raw: string): string {
-	const trimmed = raw.trim();
+	const trimmed = goTrim(raw);
 	const angled = /^[^<>\s]*<([^<>\s]+)>$/.exec(trimmed);
 	return [...(angled?.[1] ?? trimmed)]
 		.map((c) => (c === '\u0130' ? 'i' : c.toLowerCase()))
