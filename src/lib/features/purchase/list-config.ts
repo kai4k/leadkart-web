@@ -69,8 +69,8 @@ const URL_FILTERS: UrlFiltersSchema<PaymentUrlFilters> = {
 };
 
 export const SUPPLIER_PAYMENTS_LIST: ListConfig<PaymentUrlFilters> = {
-	// Go's list registry names it purchase.supplier_payments; written without the dot, which i18n-keys would read as a key
-	key: 'supplier-payments',
+	// Go's list registry key (`x-list-key`)
+	key: 'purchase.supplier_payments',
 	fields: supplierPaymentFields(),
 	url: URL_FILTERS,
 	accept: { ...filterAccept(supplierPaymentFields()), supplier_id: isUuid },

@@ -57,8 +57,8 @@ const RECEIPT_URL_FILTERS: UrlFiltersSchema<ReceiptUrlFilters> = {
 };
 
 export const RECEIPTS_LIST: ListConfig<ReceiptUrlFilters> = {
-	// Go's list registry names it orders.receipts; written without the dot, which i18n-keys would read as a message key
-	key: 'receipts',
+	// Go's list registry key (`x-list-key`)
+	key: 'orders.receipts',
 	fields: RECEIPT_FILTER_FIELDS,
 	url: RECEIPT_URL_FILTERS,
 	accept: filterAccept(RECEIPT_FILTER_FIELDS),

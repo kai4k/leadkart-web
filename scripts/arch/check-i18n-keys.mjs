@@ -188,6 +188,22 @@ export const NOT_KEYS = {
 	strings: ['auth.refresh_failed'] // REFRESH_FAILED: a client sentinel code, never shown
 };
 
+/** Where the pinned contract is: its `x-list-key` values are Go's list registry keys (`orders.receipts`). */
+const SPEC = 'src/lib/api/generated/openapi.yaml';
+
+/**
+ * Every `x-list-key: <key>` of the contract. A list config's `key` is exactly this string, and its first segment can be
+ * an en.json namespace (`orders`, `purchase`), so the gate would read it as a message key: these exact strings, from
+ * the contract and never written by hand, are not keys. A spec with none is a read gone wrong: it fails loudly.
+ * @param {string} yaml
+ * @returns {Set<string>}
+ */
+export function listKeysOf(yaml) {
+	const keys = new Set([...yaml.matchAll(/^\s*x-list-key:\s*(\S+)\s*$/gm)].map((m) => m[1]));
+	if (keys.size === 0) throw new Error(`no x-list-key in ${SPEC}: the contract could not be read`);
+	return keys;
+}
+
 const KEY_SHAPE = /^[a-z][A-Za-z0-9]*(\.[A-Za-z0-9_-]+)+$/;
 const LITERAL_CALL = /(?<![\w.$])(?:\$_|\$t|_|get\(_\))\(\s*(['"])([^'"\n]+)\1/g;
 const STRING_LITERAL = /(['"])((?:(?!\1)[^\\\n])*)\1/g;
@@ -196,10 +212,10 @@ const CONCAT = /(['"])([a-z][A-Za-z0-9]*\.[A-Za-z0-9_.-]*)\1\s*\+/g;
 const TEMPLATE = /`([a-z][A-Za-z0-9]*\.[^`\n]*\$\{[^`\n]*)`/g;
 
 /**
- * @param {{ files: Map<string,string>, en: object, read: (p: string) => string, registry?: typeof REGISTRY }} input
+ * @param {{ files: Map<string,string>, en: object, read: (p: string) => string, registry?: typeof REGISTRY, listKeys?: Set<string> }} input
  * @returns {{ problems: string[], used: Set<string>, checked: number, unused: string[] }}
  */
-export function checkI18nKeys({ files, en, read, registry = REGISTRY }) {
+export function checkI18nKeys({ files, en, read, registry = REGISTRY, listKeys = new Set() }) {
 	const keys = flatten(en);
 	const namespaces = new Set(Object.keys(en));
 	const used = new Set();
@@ -229,7 +245,8 @@ export function checkI18nKeys({ files, en, read, registry = REGISTRY }) {
 		}
 		for (const m of src.matchAll(STRING_LITERAL)) {
 			const text = m[2];
-			if (NOT_KEYS.files.includes(path) || NOT_KEYS.strings.includes(text)) continue;
+			if (NOT_KEYS.files.includes(path) || NOT_KEYS.strings.includes(text) || listKeys.has(text))
+				continue;
 			if (!KEY_SHAPE.test(text) || !namespaces.has(text.split('.')[0])) continue;
 			if (keys.has(text)) {
 				used.add(text);
@@ -289,7 +306,14 @@ function main() {
 	}
 	const en = JSON.parse(readFileSync(join(ROOT, 'src/lib/i18n/locales/en.json'), 'utf8'));
 	const read = (p) => readFileSync(join(ROOT, p), 'utf8');
-	const { problems, checked, unused } = checkI18nKeys({ files, en, read });
+	let listKeys;
+	try {
+		listKeys = listKeysOf(read(SPEC));
+	} catch (e) {
+		console.error(`✗ check-i18n-keys: ${e instanceof Error ? e.message : e}`);
+		process.exit(1);
+	}
+	const { problems, checked, unused } = checkI18nKeys({ files, en, read, listKeys });
 	if (unused.length > 0)
 		console.log(
 			`  note: ${unused.length} key(s) of en.json are referenced nowhere (reported only): ${unused.slice(0, 8).join(', ')}${unused.length > 8 ? ', ...' : ''}`

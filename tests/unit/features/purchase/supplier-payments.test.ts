@@ -86,7 +86,7 @@ describe('the config', () => {
 	});
 
 	it('is the web’s own key, filters on status, method, the paid days and the supplier', () => {
-		expect(SUPPLIER_PAYMENTS_LIST.key).toBe('supplier-payments');
+		expect(SUPPLIER_PAYMENTS_LIST.key).toBe('purchase.supplier_payments');
 		expect(Object.keys(SUPPLIER_PAYMENTS_LIST.url)).toEqual([
 			'status',
 			'method',
