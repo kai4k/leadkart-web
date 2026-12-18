@@ -11,14 +11,12 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
-	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
-		dismissOrderEffectMutation,
 		earmarkText,
 		loadApplyCreditSheet,
 		loadCreditApplications,
@@ -46,6 +44,7 @@
 	const cancelling = createDialogState();
 	let dismissing = $state(false);
 	const loadCancelReceiptDialog = () => import('./CancelReceiptDialog.svelte');
+	const loadDismissEffectDialog = () => import('./DismissEffectDialog.svelte');
 
 	// who recorded it, and who cancelled it: LeadKart support is never named
 	const names = memberNamesQuery(() => {
@@ -62,8 +61,6 @@
 	const again = retryReceiptMutation();
 	const againCancel = retryReceiptCancellationMutation();
 	const ids = createCommandIds();
-	const dismiss = dismissOrderEffectMutation();
-	const dismissIds = createCommandIds();
 	async function tryAgain(cancelled: boolean) {
 		const req = { id };
 		try {
@@ -287,24 +284,11 @@
 				onOpenChange: cancelling.onOpenChange
 			}}
 		/>
-		<ReasonConfirmDialog
-			bind:open={dismissing}
-			onOpenChange={(o) => (dismissing = o)}
-			title="Dismiss this step"
-			description="The order stays as it is. Say why, for the record."
-			confirmLabel="Dismiss"
-			variant="default"
-			reasonLabel="Why is it dismissed?"
-			messages={{
-				failed: 'It could not be dismissed. Try again.',
-				forbidden: 'You cannot dismiss this step.',
-				notFound: 'This receipt is no longer available to you.'
-			}}
-			onConfirm={async (reason) => {
-				const req = { id: r.id, reason };
-				await dismiss.mutateAsync({ ...req, commandId: dismissIds.idFor(req) });
-				dismissIds.settled();
-			}}
+		<LazyComponent
+			load={loadDismissEffectDialog}
+			when={dismissing}
+			onerror={() => (dismissing = false)}
+			props={{ receiptId: r.id, open: dismissing, onOpenChange: (o: boolean) => (dismissing = o) }}
 		/>
 		<LazyComponent
 			load={loadApplyCreditSheet}

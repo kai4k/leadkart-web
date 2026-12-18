@@ -364,13 +364,14 @@ export function filterFields(
 /**
  * The lists Go searches by text (`q`): a document number of the list's kind (`PO-0012`, `12`) or the start of the
  * supplier's name. What is typed is the page's, never the URL's (a name is not an address); the other lists (payables,
- * payments, packing material, reorder) have no search.
+ * packing material, reorder) have no search.
  */
 export const SECTION_SEARCH: Readonly<Partial<Record<PurchaseSection, { label: string }>>> = {
 	orders: { label: 'Search by order number or supplier' },
 	receipts: { label: 'Search by receipt number or supplier' },
 	bills: { label: 'Search by bill number or supplier' },
 	returns: { label: 'Search by return number or supplier' },
+	payments: { label: 'Search by payment number, reference or supplier' },
 	suppliers: { label: 'Search by supplier name' },
 	'job-work': { label: 'Search by challan number or job worker' }
 };
@@ -683,7 +684,14 @@ export const payableRow = (b: PayableRow): PurchaseRowVm => ({
 	id: b.id,
 	...(b.kind === 'opening_bill' && { opening: true as const }),
 	title: join(b.number, b.supplier_name),
-	sub: join(`Invoice ${b.invoice_no}`, `due ${formatDate(b.due_on)}`),
+	sub: join(
+		`Invoice ${b.invoice_no}`,
+		`due ${formatDate(b.due_on)}`,
+		// money the supplier holds for the company, to set against this bill (never taken off the figure shown)
+		b.supplier_credit_paise > 0
+			? `${formatMoney(b.supplier_credit_paise)} credit available`
+			: undefined
+	),
 	meta: formatDate(b.bill_date),
 	amount: formatMoney(b.outstanding_paise),
 	badge: owingTone(b, b.days_past_due)

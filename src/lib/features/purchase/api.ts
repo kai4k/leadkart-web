@@ -69,6 +69,8 @@ import {
 	type PayableRow,
 	type PaymentBody,
 	type PaymentRow,
+	type PaymentsMeta,
+	type PaymentsParams,
 	type PurchaseBillDto,
 	type PurchaseOrderDto,
 	type ReceiptBody,
@@ -195,8 +197,18 @@ export const acceptVariance = (id: string): Promise<PurchaseBillDto | null> =>
 
 // ── Payments and payables ───────────────────────────────────────────
 
-export const listPayments = (p: Params = {}, s?: AbortSignal): Promise<Page<PaymentRow>> =>
-	listPage('/v1/purchase/payments', paymentPageSchema, p, s);
+/** The payments in the sort asked (`purchase.supplier_payments`); the first page says the sort Go applied. */
+export async function listPayments(
+	params: PaymentsParams & CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<PaymentRow, PaymentsMeta>> {
+	const { cursor, page_size, ...filters } = params;
+	const body = await api.get('/v1/purchase/payments', paymentPageSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage<'items', PaymentRow, PaymentsMeta>(body, 'items'), meta: { sort: body.sort } };
+}
 export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
 /** A supplier payment; `commandId` makes a resend of the same submit record it once (`utils/command-id.ts`). */

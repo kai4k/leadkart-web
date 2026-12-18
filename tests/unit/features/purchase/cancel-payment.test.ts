@@ -248,3 +248,21 @@ describe('a supplier’s credit to apply', () => {
 		expect(tray()).toBeNull();
 	});
 });
+
+describe('who recorded a payment', () => {
+	it('says LeadKart support when staff recorded it for the company', async () => {
+		hold(...WRITER);
+		world.data.payment = payment({ created_by_support: true });
+		const root = mountIn(PaymentDetail, { id: ID });
+		await shown('[data-testid="credit-applications"]', 'Set against');
+		expect(root.textContent?.replace(/\s+/g, ' ')).toContain('Recorded by LeadKart support');
+	});
+
+	it('names nobody when a member of the company recorded it', async () => {
+		hold(...WRITER);
+		world.data.payment = payment({ created_by_support: false });
+		const root = mountIn(PaymentDetail, { id: ID });
+		await shown('[data-testid="credit-applications"]', 'Set against');
+		expect(root.textContent).not.toContain('Recorded by');
+	});
+});

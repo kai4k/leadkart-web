@@ -460,3 +460,21 @@ export const challanReceiptFormSchema = z.object({
 	fg_qty: z.number().int().min(0).max(100_000_000),
 	lines: z.array(challanReceiptLineFormSchema).min(1)
 });
+
+/** The query of the Supplier payments list: Go's names, a repeatable one an array (`purchase.supplier_payments`). */
+export interface PaymentsParams {
+	sort?: string;
+	status?: string[];
+	method?: string[];
+	paid_from?: string;
+	paid_to?: string;
+	supplier_id?: string;
+	/** a payment number as printed, a reference or the start of a supplier's name: 2 to 100 characters */
+	q?: string;
+}
+
+/** What the first page of payments carries beside its rows. */
+export interface PaymentsMeta {
+	/** the sort Go applied: shown when it differs from the address's */
+	sort: string;
+}

@@ -15,6 +15,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
+	import { SUPPORT_NAME } from '#lib/utils/attribution.ts';
 	import { createCommandIds } from '#lib/utils/command-id.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { cancelPaymentMutation, paymentQuery } from '../queries';
@@ -38,6 +39,8 @@
 		{ label: 'Method', value: paymentMethodLabel(p.method) },
 		{ label: 'Reference', value: p.reference, mono: true },
 		{ label: 'Paid on', value: formatDate(p.paid_on) },
+		// only LeadKart support is named: the payment carries no member
+		...(p.created_by_support ? [{ label: 'Recorded by', value: SUPPORT_NAME }] : []),
 		{ label: 'Applied to bills', value: formatMoney(p.applied_paise) },
 		{ label: 'On account', value: formatMoney(p.on_account_paise) },
 		...(p.cancelled_at

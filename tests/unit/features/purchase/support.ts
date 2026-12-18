@@ -18,7 +18,9 @@ export const world = {
 	commandIds: {} as Record<string, string[]>,
 	answers: {} as Record<string, unknown>,
 	rejects: {} as Record<string, unknown>,
-	pending: false
+	pending: false,
+	/** the query of each section's list as its page last asked for it, by section */
+	asked: {} as Record<string, () => unknown>
 };
 
 export function resetWorld(): void {
@@ -31,6 +33,7 @@ export function resetWorld(): void {
 	world.answers = {};
 	world.rejects = {};
 	world.pending = false;
+	world.asked = {};
 }
 
 /** The sent steps of one kind, in order. */
@@ -125,7 +128,15 @@ export function queriesStub(actual: { purchaseKeys: unknown }) {
 		reorderQuery: () => read('reorder')(),
 		supplierLedger: list('ledger'),
 		materialMovements: list('movements'),
-		sectionRows: new Proxy({}, { get: () => list('rows') }),
+		sectionRows: new Proxy(
+			{},
+			{
+				get: (_t, section) => (getFilters?: () => unknown) => {
+					if (getFilters) world.asked[String(section)] = getFilters;
+					return list('rows')();
+				}
+			}
+		),
 		ageingQuery: read('ageing'),
 		balancesQuery: read('balances'),
 		itc04Query: read('itc04'),

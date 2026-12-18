@@ -26,6 +26,8 @@ import type {
 	MaterialMovement,
 	OrderBody,
 	PaymentBody,
+	PaymentsMeta,
+	PaymentsParams,
 	SupplierBody
 } from './schemas';
 import {
@@ -167,7 +169,7 @@ const stockSlices = (): QueryKey[] => [
 
 // ── Lists and details ───────────────────────────────────────────────
 
-type Filters = Record<string, string | undefined>;
+type Filters = Record<string, string | string[] | undefined>;
 
 /**
  * A section's list: the keyset pages of one document, each page's items read as list rows (the pane never knows a
@@ -201,7 +203,19 @@ export const sectionRows: Readonly<
 	receipts: (f) => rowsList('receipts', api.listReceipts, receiptRow, f),
 	bills: (f) => rowsList('bills', api.listBills, billRow, f),
 	payables: (f) => rowsList('payables', api.listPayables, payableRow, f),
-	payments: (f) => rowsList('payments', api.listPayments, paymentRow, f),
+	payments: (f) =>
+		createInfiniteList<PurchaseRowVm, PaymentsMeta>({
+			read: () => {
+				const params = (f?.() ?? {}) as PaymentsParams;
+				return {
+					queryKey: purchaseKeys.list('payments', { ...params }),
+					queryFn: async ({ cursor, signal }) => {
+						const page = await api.listPayments({ ...params, cursor }, signal);
+						return { ...page, items: page.items.map(paymentRow) };
+					}
+				};
+			}
+		}),
 	returns: (f) => rowsList('debit-notes', api.listDebitNotes, debitNoteRow, f),
 	suppliers: (f) => rowsList('suppliers', api.listSuppliers, supplierRow, f),
 	materials: (f) => rowsList('materials', api.listMaterials, materialRow, f),

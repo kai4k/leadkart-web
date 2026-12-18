@@ -8,6 +8,7 @@
  * (paise).
  */
 import { z } from 'zod';
+import { DISMISS_REASON_MAX, DISMISS_REASON_MIN } from '#lib/features/credit/index.ts';
 import type { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import {
 	type BounceChequeRequest,
@@ -246,3 +247,12 @@ export const cancelReceiptFormSchema = (askOrder: () => boolean, askMoney: () =>
 			if (askOrder() && v.order === 'cancel_order' && askMoney() && v.money === '')
 				ctx.addIssue({ code: 'custom', path: ['money'], message: 'form.errors.chooseMoney' });
 		});
+
+/** Why a failed order step is dismissed: Go's own limits, 10 to 500 characters (its 422 on `reason` still shows on the field). */
+export const dismissEffectFormSchema = z.object({
+	reason: z
+		.string()
+		.trim()
+		.min(DISMISS_REASON_MIN, 'form.tooShort')
+		.max(DISMISS_REASON_MAX, 'form.tooLong')
+});

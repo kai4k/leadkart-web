@@ -266,19 +266,21 @@ describe('what a cancelled receipt did to its order', () => {
 		expect(button('Dismiss')).toBeDefined();
 	});
 
-	it('dismissing sends the reason under a command id', async () => {
+	const dismissWith = async (text: string) => {
 		held.receipt = cancelled({ status: 'failed', reason: 'order_moved_on' });
 		render();
 		button('Dismiss')!.click();
 		await until(() => expect(document.querySelector('textarea')).not.toBeNull());
 		const reason = document.querySelector<HTMLTextAreaElement>('textarea')!;
-		reason.value = 'The customer paid by cash instead';
+		reason.value = text;
 		reason.dispatchEvent(new Event('input', { bubbles: true }));
 		flushSync();
-		[...document.querySelectorAll<HTMLElement>('button')]
-			.filter((b) => b.textContent?.trim() === 'Dismiss')
-			.at(-1)!
-			.click();
+		document.querySelector<HTMLFormElement>('#dismiss-effect-form')!.requestSubmit();
+		flushSync();
+	};
+
+	it('dismissing sends the reason under a command id', async () => {
+		await dismissWith('The customer paid by cash instead');
 		await until(() =>
 			expect((held.dismiss as ReturnType<typeof mutation>).mutateAsync).toHaveBeenCalledWith({
 				id: ID,
@@ -286,6 +288,18 @@ describe('what a cancelled receipt did to its order', () => {
 				commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
 			})
 		);
+	});
+
+	it('a reason under 10 characters is not sent: the form says it is too short', async () => {
+		await dismissWith('too short');
+		await until(() => expect(text()).toContain('This is too short.'));
+		expect((held.dismiss as ReturnType<typeof mutation>).mutateAsync).not.toHaveBeenCalled();
+	});
+
+	it('a reason over 500 characters is not sent', async () => {
+		await dismissWith('x'.repeat(501));
+		await until(() => expect(text()).toContain('This is too long.'));
+		expect((held.dismiss as ReturnType<typeof mutation>).mutateAsync).not.toHaveBeenCalled();
 	});
 
 	it('a dismissed step shows who and why, and offers no second dismissal; support is never named', () => {
