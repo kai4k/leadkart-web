@@ -17,7 +17,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -65,6 +79,13 @@ export interface paths {
 				 *     sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 				 *     counts, the countdown goes on, and on the tenth try it is the `423`. Only a
 				 *     login's own successful sign-in, or that company's admin reset of it, clears its count.
+				 *     A KNOWN browser (a valid `X-Device-Token`, see the header) keeps its own count of wrong
+				 *     passwords, with the same ten and the same 15 minutes: it neither reads nor writes the
+				 *     login's count or lock, so a stranger's wrong guesses lock only browsers that never
+				 *     signed in (`423 account_locked` means "new browsers are paused", not "you are locked
+				 *     out"). A right password clears only the count it was counted on; the unknown browsers'
+				 *     count clears only through an unknown browser's sign-in or the admin reset, which clears
+				 *     the login's own count and every known browser's of that login, never another login's.
 				 *     Every answer of this route costs the same work: at least three password verifies.
 				 */
 				401: {
@@ -116,6 +137,14 @@ export interface paths {
 				 *     reveals a company, and `companies` lists only those whose password this sign-in
 				 *     proved. A password that proves one such company signs straight in (`200`).
 				 *
+				 *     `mfa_required` / `mfa_enrolment_required` (staff two-step sign-in, ADR staff-two-step):
+				 *     the password was CORRECT and the person must give a second factor first (a person with
+				 *     a factor is always asked; with `staff_mfa = required` a staff member with none enrols).
+				 *     Asked before any company choice. The body (`MfaChallengeProblem`) carries `mfa_token`
+				 *     (valid 5 minutes) and `expires_at`; send them to `POST /api/v1/auth/login/mfa` or,
+				 *     to enrol, `POST /api/v1/auth/login/mfa/enrolment` then `.../enrolment/confirmation`.
+				 *     The attempt stays counted until the factor is given.
+				 *
 				 *     `membership_switched_off` (review M7, 2026-12-08): the password was CORRECT for no
 				 *     Active membership's login but for at least one switched-off (Inactive) one's: that
 				 *     company switched their sign-in off. Answered only after the password was verified,
@@ -127,6 +156,8 @@ export interface paths {
 				 */
 				403: {
 					headers: {
+						/** @description On the answers that carry a token (`company_choice_required`, `mfa_required`, `mfa_enrolment_required`); absent on the others. */
+						'Cache-Control'?: 'no-store';
 						[name: string]: unknown;
 					};
 					content: {
@@ -284,7 +315,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -345,6 +390,647 @@ export interface paths {
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/login/mfa': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Answer a sign-in's MFA challenge with a code
+		 * @description Staff two-step sign-in (ADR staff-two-step). Takes the `mfa_token` of a `403 mfa_required`
+		 *     login and a `code`: a TOTP code (six digits) or one of the person's recovery codes
+		 *     (`xxxxx-xxxxx`; case, spaces and the dash ignored). Go tells them apart by format. A right
+		 *     code goes on exactly as a password-only sign-in: one company answers `200 LoginResponse`
+		 *     (with `must_change_password`), several answer `403 company_choice_required`. The access
+		 *     token's `amr` is `["pwd","otp"]`. A recovery code is spent (the person is told in their
+		 *     inbox). An auth write: no `X-Command-Id` replay capture (the answer holds tokens).
+		 *
+		 *     The password's attempt stays counted while the factor is asked, and each code attempt is
+		 *     counted like a password attempt on the same 10-try sign-in lockout (15 minutes); a right code
+		 *     clears the count. Wrong codes are also counted per PERSON, across their companies, sign-in and
+		 *     step-up, authenticator and recovery codes, with no time window: every tenth wrong code in a row
+		 *     locks the codes (`423`) for 15 minutes, then 30, then an hour, doubling up to 24 hours, and the
+		 *     person is told once per lock. While locked no code is checked, a right one included. Only a right
+		 *     code, or LeadKart staff resetting the factor, takes that count back to zero: neither waiting
+		 *     nor a password change or reset does. `attempts_left` is the fewer tries of the two counts.
+		 *     `POST /api/v1/auth/login` never reports the code lock: a right password answers `mfa_required`.
+		 *     A right code that ends five or more wrong ones no lock told also tells the person, with how many.
+		 *     One challenge allows five code attempts, then `401 mfa_challenge_expired`. A challenge out of date
+		 *     (the person signed in since, their password changed or their factor was reset) is
+		 *     `401 mfa_challenge_expired` too: its code is neither checked nor counted. `mfa_token` is opaque.
+		 *     Limited per PERSON (`rate_limit.mfa`, default 6/min burst 10).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MfaCodeRequest'];
+				};
+			};
+			responses: {
+				/** @description Tokens issued (one company). */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['LoginResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/**
+				 * @description `mfa_code_invalid` with `attempts_left` (a wrong code, counted toward the lockout), or
+				 *     `mfa_challenge_expired` (the token is malformed, expired, spent or stale: sign in again).
+				 */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/**
+				 * @description `company_choice_required` (`CompanyChoiceRequiredProblem`) for a person whose password
+				 *     proved several companies; else as the login after the password: `account_suspended`,
+				 *     `temporary_password_expired`, `tenant_suspended`, `tenant_not_active`.
+				 */
+				403: {
+					headers: {
+						/** @description On `company_choice_required`, which carries a token; absent on the others. */
+						'Cache-Control'?: 'no-store';
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description The person's codes are locked, or the sign-in is (the 10-try sign-in lockout, which codes share); a code is not checked meanwhile. Retry-After carries the seconds until a code may be tried. */
+				423: {
+					headers: {
+						/** @description Seconds until a code may be tried again. */
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/login/mfa/enrolment': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * The authenticator secret of a sign-in's enrolment challenge
+		 * @description Takes the `mfa_token` of a `403 mfa_enrolment_required` login (a staff member with no
+		 *     factor, `staff_mfa = required`) and answers the challenge's unconfirmed factor: its base32
+		 *     `secret` and `otpauth_uri` (the QR code). Created on the first call, the SAME factor on every
+		 *     later call with that token (a reload shows the same QR); an unconfirmed factor of an earlier
+		 *     challenge is revoked. An auth write: no `X-Command-Id` replay capture (the answer holds the
+		 *     secret). Limited per PERSON (`rate_limit.mfa`).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MfaTokenRequest'];
+				};
+			};
+			responses: {
+				/** @description The factor's secret. */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MfaSecretResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/** @description `mfa_challenge_expired`: the token is malformed, expired or not an enrolment challenge, or the person enrolled meanwhile. Sign in again. */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/login/mfa/enrolment/confirmation': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Confirm a sign-in enrolment with the first code
+		 * @description The first TOTP code of the challenge's factor confirms it. One `200`: always the ten
+		 *     `recovery_codes` (shown once; never stored plain), plus exactly one of `session` (the login
+		 *     session, with `must_change_password`) or `company_choice` (send its token to
+		 *     `POST /api/v1/auth/login/company`). Never codes without a continuation, never a continuation
+		 *     without codes. A wrong code is `401 mfa_code_invalid {attempts_left}`, counted like
+		 *     `POST /api/v1/auth/login/mfa`. An auth write: no `X-Command-Id` replay capture.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MfaCodeRequest'];
+				};
+			};
+			responses: {
+				/** @description Factor confirmed; recovery codes and the continuation. */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MfaEnrolmentConfirmationResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				/** @description `mfa_code_invalid` with `attempts_left`, or `mfa_challenge_expired`. */
+				401: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description As the login after the password: `account_suspended`, `temporary_password_expired`, `tenant_suspended`, `tenant_not_active`. */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description The sign-in is locked (the 10-try sign-in lockout, which codes share); Retry-After carries the seconds until it unlocks. */
+				423: {
+					headers: {
+						/** @description Seconds until the account unlocks. */
+						'Retry-After'?: number;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+				503: components['responses']['ServiceBusy'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/step-up': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Step up with a second-factor code (staff two-step sign-in)
+		 * @description Production lane Task 15, ADR staff-two-step. The code of the caller's confirmed factor (TOTP or
+		 *     a recovery code) records a step-up on the session: the answer is the session's access token
+		 *     again with `step_up_at`, expiring when the presented one did (no refresh token; every refresh
+		 *     carries `step_up_at`). Starting impersonation needs a step-up in the last 5 minutes; every
+		 *     request into another company needs one in the last 8 hours (`403 step_up_required`).
+		 *     A wrong code is `403 mfa_code_invalid` with `attempts_left` and NO `WWW-Authenticate` (never
+		 *     refresh and replay it); it counts toward the session login's 10-try lockout and toward the
+		 *     person's own count of wrong codes, the one `POST /api/v1/auth/login/mfa` counts on: every tenth
+		 *     wrong code in a row locks the codes (`423`) for 15 minutes, doubling up to 24 hours, and neither
+		 *     waiting nor a password change or reset takes the count back, only a right code or a factor reset.
+		 *     A right code that ends five or more wrong ones no lock told tells the person, with how many.
+		 *     Refused to an impersonation token. Never captured for `X-Command-Id` replay (its answer is a
+		 *     token).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MfaCodeOnlyRequest'];
+				};
+			};
+			responses: {
+				/** @description The access token with `step_up_at`. */
+				200: {
+					headers: {
+						'Cache-Control'?: 'no-store';
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['StepUpResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description `mfa_code_invalid` with `attempts_left` (no `WWW-Authenticate`), `mfa_not_offered` (no confirmed factor), or `impersonation_not_allowed`. */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description The person's codes are locked, or the sign-in is (the 10-try lockout codes share); a code is not checked meanwhile. Retry-After carries the seconds until a code may be tried. */
+				423: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/me/mfa': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The caller's second factor
+		 * @description `required`: the staff mode requires a factor of the caller (a member of LeadKart's own company
+		 *     with `staff_mfa = required`); `enrolled`: they hold a confirmed one, since `confirmed_at`;
+		 *     `recovery_codes_left`: its live recovery codes. Refused to an impersonation token.
+		 */
+		get: {
+			parameters: {
+				query?: never;
+				header?: never;
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The second factor. */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MeMfaResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+			};
+		};
+		put?: never;
+		post?: never;
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/me/mfa/enrolment': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Start replacing the held second factor (staff only)
+		 * @description Self-enrolment is a replacement, offered only to LeadKart staff (an Active member of the
+		 *     platform company) who hold a confirmed factor. Anyone else is `403 mfa_not_offered`: a company
+		 *     member is never offered a factor, and staff without one enrol at sign-in. It needs a step-up in
+		 *     the last 5 minutes proven with the held factor, by a TOTP code or a recovery code (`403
+		 *     step_up_required`). The answer is a pending factor's `{secret, otpauth_uri}` for the
+		 *     authenticator app. The held factor stays live, and keeps signing in, until the replacement is
+		 *     confirmed, so an abandoned replacement changes nothing; starting again replaces the earlier
+		 *     pending one. Confirm with `.../enrolment/confirmation`. `Cache-Control: no-store`; never
+		 *     captured for replay (the answer is a secret).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The secret, shown once. */
+				200: {
+					headers: {
+						'Cache-Control'?: 'no-store';
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['MfaSecretResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `mfa_not_offered` (not staff, or no factor held), `step_up_required` or `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/me/mfa/enrolment/confirmation': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Confirm the replacement factor (staff only)
+		 * @description The first code of the caller's pending replacement confirms it. In the same transaction the
+		 *     held factor and its recovery codes end; the answer is ten new recovery codes, shown once, and
+		 *     NO token: this session is unchanged and keeps its `step_up_at` (pre-flight F-B4), every other
+		 *     session of the person ends, and the person is sent a security notice. Like the start, it needs
+		 *     a step-up in the last 5 minutes proven with the held factor (`403 step_up_required`). A wrong
+		 *     code is `403 mfa_code_invalid` with `attempts_left` and no `WWW-Authenticate`; it counts toward
+		 *     the session login's lockout, and the held factor is untouched. Never captured for replay.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MfaCodeOnlyRequest'];
+				};
+			};
+			responses: {
+				/** @description The recovery codes. */
+				200: {
+					headers: {
+						'Cache-Control'?: 'no-store';
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RecoveryCodesResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				/** @description `mfa_code_invalid` with `attempts_left`, `step_up_required`, `mfa_not_offered` (no replacement waiting for confirmation), or `impersonation_not_allowed`. */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description The sign-in is locked; Retry-After carries the seconds until it unlocks. */
+				423: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/auth/me/mfa/recovery-codes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Replace the recovery codes
+		 * @description Ten new recovery codes for the caller's confirmed factor; every earlier one stops working. Needs
+		 *     a step-up in the last 5 minutes (`403 step_up_required`); no body. Never captured for replay.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description The recovery codes, shown once. */
+				200: {
+					headers: {
+						'Cache-Control'?: 'no-store';
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['RecoveryCodesResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				/** @description `step_up_required`, `mfa_not_offered` (no confirmed factor), or `impersonation_not_allowed`. */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
 			};
 		};
 		delete?: never;
@@ -4255,7 +4941,7 @@ export interface paths {
 		 *     `import_chunk_refused` carrying the per-row `results`. A commit the company changed under (the same email added
 		 *     by hand between the dry run and the commit) is 409 `import_conflict`, nothing written; check the file again.
 		 *
-		 *     `X-Command-Id` is required on a commit: without it the answer is 400 `import_command_id_required`
+		 *     `X-Command-Id` is required on a commit: without it the answer is 400 `command_id_required`
 		 *     (`errors: {"X-Command-Id": ["required"]}`), nothing judged or written; a dry run may omit it. It makes a chunk
 		 *     retried after a lost answer replay the stored 200 (`X-Idempotent-Replay: true`), nothing created twice, and a
 		 *     refused chunk retried under it count once in the import log. A body over 1 MiB is 413 `import_chunk_too_large`
@@ -4282,7 +4968,7 @@ export interface paths {
 				header: {
 					/**
 					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
-					 *     without it, 400 `import_command_id_required`. A dry run may omit it. Reuse the id only to retry the same
+					 *     without it, 400 `command_id_required`. A dry run may omit it. Reuse the id only to retry the same
 					 *     attempt; mint a new one for the next chunk.
 					 */
 					'X-Command-Id': string;
@@ -4368,7 +5054,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkImportAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name` or `rows`), `import_command_id_required` (a commit without `X-Command-Id`; `errors` names the header) or `tenant_scope_reason_required` */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name` or `rows`), `command_id_required` (a commit without `X-Command-Id`; `errors` names the header) or `tenant_scope_reason_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -7606,6 +8292,109 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/platform/persons/{personId}/mfa-resets': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Reset a person's second factor (LeadKart staff)
+		 * @description A lost phone. Revokes the person's factor and its recovery codes, rotates every login's stamp
+		 *     and ends every session of the person, in one step; the next sign-in enrols again where the
+		 *     mode asks. The person is told in their inbox (`account_security`). Requires
+		 *     `platform.users.manage`; never the caller's own person; another staff member's factor is a
+		 *     super user's only. Replays through `X-Command-Id`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+				};
+				path: {
+					personId: components['parameters']['PersonId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['MfaResetRequest'];
+				};
+			};
+			responses: {
+				/** @description The person, as `GET /platform/persons/{personId}` returns it (`mfa_enrolled` false) */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['PersonDto'];
+					};
+				};
+				204: components['responses']['MutationCommittedNoBody'];
+				400: components['responses']['BadRequest'];
+				/** @description `forbidden`, `self_modification_forbidden`, `insufficient_rank`, or `impersonation_not_allowed` */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `person_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `mfa_not_enrolled`: the person holds no second factor */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `validation_failed` with `errors.reason: [length]` (10 to 500 characters) */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/platform/email-change-requests': {
 		parameters: {
 			query?: never;
@@ -8141,7 +8930,15 @@ export interface paths {
 					};
 				};
 				400: components['responses']['BadRequest'];
-				403: components['responses']['Forbidden'];
+				/** @description `forbidden`, or `step_up_required`: the operator holds a second factor (or the staff mode is required) and their last step-up is over 5 minutes old; step up (`POST /auth/step-up`) and retry. Asked last, after the target and reason checks. */
+				403: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				/** @description Target tenant not found */
 				404: {
 					headers: {
@@ -10912,7 +11709,7 @@ export interface paths {
 		 *     blocks on the manufacturer. `hsn_code`, `dosage_form`, `pack_size`, `category`, `composition` that are not
 		 *     valid are dropped with a note.
 		 *
-		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required`). Every chunk spends one token of the
+		 *     `X-Command-Id` is required on a commit (400 `command_id_required`). Every chunk spends one token of the
 		 *     company's bulk import budget (429 `import_rate_limited` with `Retry-After`). A commit the company changed under
 		 *     (a SKU or key taken meanwhile) is 409 `import_conflict`, nothing written. A body over 1 MiB is 413
 		 *     `import_chunk_too_large`. `assume_keys` (dry runs only) names keys earlier chunks of this run are taken to land;
@@ -10924,7 +11721,7 @@ export interface paths {
 			parameters: {
 				query?: never;
 				header: {
-					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `import_command_id_required`. A dry run may omit it. */
+					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `command_id_required`. A dry run may omit it. */
 					'X-Command-Id': string;
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -11008,7 +11805,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -11100,7 +11897,7 @@ export interface paths {
 			parameters: {
 				query?: never;
 				header: {
-					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `import_command_id_required`. A dry run may omit it. */
+					/** @description The chunk's idempotency key (UUID). Required on a commit (`dry_run: false`): without it, 400 `command_id_required`. A dry run may omit it. */
 					'X-Command-Id': string;
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -11184,7 +11981,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -11258,7 +12055,7 @@ export interface paths {
 			parameters: {
 				query?: never;
 				header: {
-					/** @description The retry's idempotency key (UUID); without it, 400 `import_command_id_required`. */
+					/** @description The retry's idempotency key (UUID); without it, 400 `command_id_required`. */
 					'X-Command-Id': string;
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -11340,7 +12137,7 @@ export interface paths {
 						'application/json': components['schemas']['RetryHeldRowAnswer'];
 					};
 				};
-				/** @description `invalid_body` (not one JSON object of the request's members; `row_id` or `version` missing) or `import_command_id_required` */
+				/** @description `invalid_body` (not one JSON object of the request's members; `row_id` or `version` missing) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -11421,7 +12218,7 @@ export interface paths {
 			parameters: {
 				query?: never;
 				header: {
-					/** @description The retry's idempotency key (UUID); without it, 400 `import_command_id_required`. */
+					/** @description The retry's idempotency key (UUID); without it, 400 `command_id_required`. */
 					'X-Command-Id': string;
 					/**
 					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
@@ -11503,7 +12300,7 @@ export interface paths {
 						'application/json': components['schemas']['RetryHeldRowAnswer'];
 					};
 				};
-				/** @description `invalid_body` or `import_command_id_required` */
+				/** @description `invalid_body` or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -13195,22 +13992,32 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List CRM leads (cursor-paginated, filterable)
-		 * @description Returns a cursor-paginated page of CRM leads in the caller's tenant.
+		 * List CRM leads (cursor-paginated, filterable, sortable)
+		 * @description Returns a cursor-paginated page of CRM leads in the caller's tenant, in the order `sort` names
+		 *     (the shared list grammar, ADR 0089). Repeatable filters (`stage`, `temperature`, `source`, `city`,
+		 *     `district`, `state`, `pincode`, `business_type`, `medicine_system`) OR their values within one
+		 *     parameter; different parameters AND. `product_range` and `dosage_form` (also repeatable) are the
+		 *     exception: they match leads holding ALL the values named, never any of them. `name`, `phone` and `gstin` are
+		 *     search boxes: at most one of them per request (400 `invalid_filter`). `name` is a case-insensitive
+		 *     prefix of the contact name; `phone` takes the digits typed: ten digits are an exact match on the
+		 *     number, fewer a prefix of it; `gstin` is the full 15 characters. Date params are `YYYY-MM-DD`
+		 *     civil dates on the company's business day, inclusive at both ends.
 		 *
-		 *     Filters (all optional): stage, temperature, assignee, city, pincode,
-		 *     business_type, medicine_system, name (pg_trgm partial match),
-		 *     product_range (repeatable — AND semantics on text[] GIN), dosage_form
-		 *     (repeatable).
+		 *     `follow_up` buckets the lead's next pending reminder: `overdue` (due before today), `today`,
+		 *     `week` (today through six days on) and `none` (no pending reminder). `not_contacted_since` keeps
+		 *     the leads last contacted before that date, and those never contacted.
 		 *
-		 *     Lead scope (ADR 0075), by permission: callers with neither `crm.leads.read_team`
-		 *     nor `crm.leads.read_all` see only leads assigned to themselves; `crm.leads.read_team`
-		 *     adds everyone under the caller in the reporting hierarchy; `crm.leads.read_all`
-		 *     (or `tenant.admin`, operator reach) sees the full tenant set. `?assignee=` outside
-		 *     the caller's scope is 403 `forbidden`. A lead outside it is 404 on the detail.
-		 *     The team includes members who have left and everyone under them (ADR 0076 H4).
-		 *     `crm.leads.read_unassigned` adds the pool of leads with no assignee yet (V5), which
-		 *     the holder may assign (within the assignment target rule).
+		 *     Owner: `owner` (repeatable member id, or `none` for the unassigned pool) and `team` (a member:
+		 *     the leads of everyone under them, the member included) are a union, narrowed by the caller's
+		 *     lead scope (ADR 0075): an owner outside the scope is an empty page, never 403. Nothing asked is
+		 *     the caller's own scope. The old `assignee` and `unassigned` params are gone: sending either is 400
+		 *     `invalid_filter`. `crm.leads.read_unassigned` adds the pool of leads with no assignee yet (V5).
+		 *
+		 *     Sorts: `created`, `last_contacted`, `next_follow_up`, `name` and `temperature`; a nullable sort
+		 *     (`last_contacted`, `next_follow_up`) puts leads with no value in one block (never-contacted
+		 *     first on `last_contacted:asc`, last on `:desc`; no reminder last on `next_follow_up:asc`). The
+		 *     pool, manual, missing and handover views offer `created:desc` only (400 `sort_not_offered`
+		 *     otherwise). A cursor belongs to the sort that issued it (400 `invalid_cursor` otherwise).
 		 */
 		get: {
 			parameters: {
@@ -13222,49 +14029,67 @@ export interface paths {
 					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
-					stage?: 'new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost';
-					temperature?: 'hot' | 'warm' | 'cold' | 'dead';
-					assignee?: string;
+					sort?: components['schemas']['ListSort'] &
+						(
+							| 'created:desc'
+							| 'created:asc'
+							| 'last_contacted:desc'
+							| 'last_contacted:asc'
+							| 'next_follow_up:asc'
+							| 'name:asc'
+							| 'name:desc'
+							| 'temperature:desc'
+						);
+					stage?: ('new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost')[];
+					temperature?: ('hot' | 'warm' | 'cold' | 'dead')[];
+					/** @description Where the lead came from (LB-2). `purchased`: minted from a marketplace purchase; `imported`: by a workbook import; `manual`: entered by hand. */
+					source?: ('purchased' | 'manual' | 'imported')[];
+					city?: string[];
+					district?: string[];
+					/** @description A GST state code (`GstStateCode`). */
+					state?: string[];
+					pincode?: string[];
+					business_type?: ('PCD' | 'ThirdParty')[];
+					medicine_system?: ('Allopathic' | 'Ayurvedic')[];
+					product_range?: string[];
+					dosage_form?: string[];
+					name?: string;
+					phone?: string;
+					gstin?: string;
+					created_from?: string;
+					created_to?: string;
+					converted_from?: string;
+					converted_to?: string;
+					last_contacted_from?: string;
+					last_contacted_to?: string;
+					not_contacted_since?: string;
+					follow_up?: 'overdue' | 'today' | 'week' | 'none';
+					has_phone?: boolean;
+					has_gst?: boolean;
+					has_drug_licence?: boolean;
+					/** @description A member id, or `none` for the unassigned pool; repeatable. */
+					owner?: string[];
+					/** @description A member id; the leads of that member and everyone under them. */
+					team?: string;
 					/**
 					 * @description `left` is the handover queue (ADR 0076): the leads held by members who have
 					 *     left, within the caller's scope (every leaver of the company for an all-scope
-					 *     caller, the leavers of the team for a team lead, none otherwise). Any other value is 400.
+					 *     caller, the leavers of the team for a team lead, none otherwise). Any other value is 400
+					 *     `invalid_assignee_status`. Not with `owner=none`.
 					 */
 					assignee_status?: 'left';
-					/**
-					 * @description `true` lists only leads with no assignee (the pool, LB-1), filtered in SQL before the
-					 *     keyset page is cut, newest first. A caller without `crm.leads.read_unassigned` (or an
-					 *     all-scope read) gets an empty page, never another member's leads. Cannot be combined
-					 *     with `assignee` or `assignee_status` (400 `invalid_filter`); a value that is not a
-					 *     boolean is 400 `invalid_filter`. `false` is no filter.
-					 */
-					unassigned?: boolean;
 					/**
 					 * @description The id of a handover (a leaver's `UserDto.handover.id`) or of a bulk call (its
 					 *     `batch_id`): lists the leads that batch moved, "the book X left", wherever they sit
 					 *     now, within the caller's scope (ADR 0077). Combines with the other filters; not with
-					 *     `unassigned` (400 `invalid_filter`); not a UUID is 400 `invalid_filter`.
+					 *     `owner=none` (400 `invalid_filter`); not a UUID is 400 `invalid_filter`.
 					 */
 					handover?: string;
-					/**
-					 * @description Where the lead came from (LB-2): `purchased` leads were minted from a marketplace
-					 *     purchase, `imported` ones by a workbook import, `manual` ones were entered by hand.
-					 *     Any other value is 400 `invalid_source`.
-					 */
-					source?: 'purchased' | 'manual' | 'imported';
 					/**
 					 * @description Keeps the customers (leads at stage `converted`) missing this field (a gap
 					 *     `missing_fields` names). Any other value is 400 `invalid_missing_filter`.
 					 */
 					missing?: 'phone' | 'pincode' | 'address' | 'state_code' | 'owner';
-					city?: string;
-					pincode?: string;
-					business_type?: 'PCD' | 'ThirdParty';
-					medicine_system?: 'Allopathic' | 'Ayurvedic';
-					/** @description pg_trgm partial-match on contact_name */
-					name?: string;
-					product_range?: string[];
-					dosage_form?: string[];
 				};
 				header?: {
 					/**
@@ -13343,7 +14168,7 @@ export interface paths {
 						'application/json': components['schemas']['ListLeadsResponse'];
 					};
 				};
-				400: components['responses']['BadRequest'];
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeForbidden'];
 				404: components['responses']['NotFound'];
@@ -14142,6 +14967,421 @@ export interface paths {
 					};
 				};
 				/** @description `reason_required`; `reason_too_long`; `reason_invalid_characters`; `same_assignee`; `assignee_not_eligible` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/stage-changes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Move many leads to one stage
+		 * @description Up to 200 `lead_ids`, one stage: each lead goes through the same rules as `POST /crm/leads/{leadId}/stage`
+		 *     (a forward step), or converts (`converted`) or is lost
+		 *     (`lost`, which needs `lost_reason`). Each lead is its own transaction and emits its own event naming who
+		 *     changed it. A lead the caller cannot see (or that does not exist) is skipped as `lead_not_found`, a lost
+		 *     or converted lead as `lead_terminal`, a stage the lead cannot move to (a backtrack or a skip) as
+		 *     `stage_not_allowed`, a lead already at the stage as `unchanged` (nothing written, not counted in `changed`);
+		 *     the rest of the call stands. Events the call writes (`crm.lead_stage_changed.v1`, `crm.lead_converted.v1`, `crm.lead_lost.v1`) carry the call's `batch_id`. Retried with the same `X-Command-Id` it replays the
+		 *     stored answer and changes nothing twice. Gate `crm.leads.manage`.
+		 *
+		 *     Answers: 400 malformed body, no `lead_ids`, an id that is not a UUID, `invalid_stage`, `too_many_leads`
+		 *     (over 200 distinct ids, counted after de-duplication); 422 `reason_required` (lost without `lost_reason`), `reason_too_long`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkChangeStageRequest'];
+				};
+			};
+			responses: {
+				/** @description What changed and what was skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkChangeResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `reason_required`; `reason_too_long`; `reason_invalid_characters` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/temperature-changes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Set the temperature of many leads
+		 * @description Up to 200 `lead_ids`, one temperature. Each lead is its own transaction. A lead the caller cannot see is
+		 *     skipped as `lead_not_found`, a lost or converted lead as `lead_terminal`, a lead already at the temperature as
+		 *     `unchanged` (nothing written, not counted in `changed`). Events the call writes
+		 *     (`crm.lead_temperature_changed.v1`) carry the call's `batch_id`. Retried with the same `X-Command-Id` it
+		 *     replays the stored answer. Gate `crm.leads.manage`. Answers: 400 malformed body, no `lead_ids`, a bad id,
+		 *     `invalid_temperature`, `too_many_leads` (over 200 distinct ids, counted after de-duplication).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkChangeTemperatureRequest'];
+				};
+			};
+			responses: {
+				/** @description What changed and what was skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkChangeResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/reminder-additions': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Add a follow-up reminder to many leads
+		 * @description Up to 200 `lead_ids`, one `due_at`: each lead gets one manual reminder, for the lead's owner, or for the
+		 *     caller when it has none. A lost lead takes none (skipped as `lead_terminal`); a lead the caller cannot see
+		 *     is skipped as `lead_not_found`. Each lead is its own transaction. `X-Command-Id` is required: each reminder's
+		 *     id is derived from the lead and the command id, so the same call sent again after a failure part-way
+		 *     (or twice at once) adds nothing twice, and the call's `batch_id` is its command id; `crm.reminder_created.v1`
+		 *     carries it. Gate `crm.leads.manage`. Answers: 400 malformed body, no `lead_ids`, a bad id,
+		 *     `command_id_required`, `too_many_leads` (over 200 distinct ids, counted after de-duplication); 422
+		 *     `invalid_due_at` (missing), `notes_too_long`.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkAddRemindersRequest'];
+				};
+			};
+			responses: {
+				/** @description What was added and what was skipped */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkChangeResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `invalid_due_at`; `notes_too_long` */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -15059,7 +16299,246 @@ export interface paths {
 						'application/json': components['schemas']['ErrorResponse'];
 					};
 				};
-				/** @description `notes_too_long` — over 4000 bytes; `notes_invalid_characters` — the notes hold the NUL character (U+0000); `missing_field` — the lead has no phone: the body names it (`missing{kind, record_id, record_name, field, action}`), fill the phone first */
+				/** @description `notes_too_long` — over 4000 bytes; `notes_invalid_characters` — the notes hold the NUL character (U+0000); `missing_field` — the lead has no phone: the body names it (`missing{kind, record_id, record_name, field, action}`), fill the phone first; `invalid_callback_window` — one of the two callback times alone, or the end not after the start */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/{leadId}/notes': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		/**
+		 * The notes on a lead
+		 * @description Newest first, cursor-paginated (ADR 0038); each row names the member who wrote it by membership id, a
+		 *     member who has left included; a note an import carried also names its author as the file wrote it
+		 *     (`by_name`). Notes are append-only: there is no route that edits or removes one. Gate `crm.leads.read`; a
+		 *     lead outside the caller's lead scope is 404 `lead_not_found`. A `page_size` that is not a positive integer
+		 *     is 400 `invalid_page_size`.
+		 */
+		get: {
+			parameters: {
+				query?: {
+					cursor?: string;
+					page_size?: number;
+				};
+				header?: {
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					leadId: components['parameters']['LeadId'];
+				};
+				cookie?: never;
+			};
+			requestBody?: never;
+			responses: {
+				/** @description One page of notes */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ListLeadNotesResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeForbidden'];
+				404: components['responses']['NotFound'];
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		put?: never;
+		/**
+		 * Write a note on a lead
+		 * @description Adds one note and emits `crm.lead_note_added.v1`. A lead in ANY stage takes a note, a lost or a converted
+		 *     lead included. A note is never edited or removed (ADR 0071). Gate `crm.leads.manage`; single-lead access
+		 *     follows the list rule: a lead outside the caller's scope answers 404 `lead_not_found`, exactly like a lead
+		 *     that does not exist.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					leadId: components['parameters']['LeadId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['AddLeadNoteRequest'];
+				};
+			};
+			responses: {
+				/** @description Note written */
+				201: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['AddLeadNoteResponse'];
+					};
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `validation_failed` with `errors.body = [required]` — the body is empty or blank; `body_too_long` — over 2000 characters; `body_invalid_characters` — the body holds the NUL character (U+0000) */
 				422: {
 					headers: {
 						[name: string]: unknown;
@@ -15260,7 +16739,7 @@ export interface paths {
 					/** @description `true` keeps only open tasks (pending, in_progress, overdue). */
 					open?: boolean;
 					state?: 'pending' | 'in_progress' | 'completed' | 'overdue' | 'cancelled';
-					type?: 'manual' | 'callback_reminder' | 'reorder_reminder' | 'follow_up' | 'custom';
+					type?: 'manual' | 'follow_up' | 'custom';
 					priority?: 'low' | 'medium' | 'high' | 'urgent';
 					assignee?: string;
 					batch_id?: string;
@@ -21347,7 +22826,7 @@ export interface paths {
 		 *     `to_fix` reasons: `required` / `too_long` (`source_key`), `duplicate_in_workbook` (the key is on an earlier row
 		 *     of the import), `waiting_for` (`ref` the customer not landed yet).
 		 *
-		 *     A commit needs `X-Command-Id` (400 `import_command_id_required` without it, nothing read); a chunk retried
+		 *     A commit needs `X-Command-Id` (400 `command_id_required` without it, nothing read); a chunk retried
 		 *     under it replays the stored 200. An account written by someone else during the commit is 409 `import_conflict`
 		 *     when it persists; a fresh dry run names the row. Every chunk spends one token of the company's bulk import
 		 *     budget (429 `import_rate_limited` with `Retry-After`). A body over 1 MiB is 413 `import_chunk_too_large`.
@@ -21360,7 +22839,7 @@ export interface paths {
 				header: {
 					/**
 					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
-					 *     without it, 400 `import_command_id_required`. A dry run may omit it.
+					 *     without it, 400 `command_id_required`. A dry run may omit it.
 					 */
 					'X-Command-Id': string;
 					/**
@@ -21445,7 +22924,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` (a commit without `X-Command-Id`) */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -21502,7 +22981,7 @@ export interface paths {
 		 *     event, typically within 2 s: a read right after may still show it `open`. Rows of other kinds waiting on
 		 *     what this retry lands are released for their owners to retry, for the kinds the caller may import.
 		 *
-		 *     `X-Command-Id` is required (400 `import_command_id_required`); a retry repeated under it replays the stored
+		 *     `X-Command-Id` is required (400 `command_id_required`); a retry repeated under it replays the stored
 		 *     200. 404 `inbox_row_not_found` (no such row, or another kind's); 409 `inbox_row_closed` (resolved or
 		 *     dismissed), `version_conflict` (edited since read) or `import_conflict` (the company changed under the
 		 *     retry); 422 `inbox_payload_invalid` (the held payload is not the kind's row; `errors` names the member).
@@ -21596,7 +23075,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkRetryAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not `{row_id, version}`, or is over 1 KiB: never a 413; `errors` names `row_id` or `version` as `required` or `invalid`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (the body is not `{row_id, version}`, or is over 1 KiB: never a 413; `errors` names `row_id` or `version` as `required` or `invalid`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -21688,7 +23167,7 @@ export interface paths {
 		 *     of the chunk names it in `ref` and, on a commit, its new opening in `record_id`), `waiting_for` (`field`
 		 *     `party_key`, `ref` the customer account not landed yet).
 		 *
-		 *     A commit needs `X-Command-Id` (400 `import_command_id_required`); a chunk retried under it replays the stored
+		 *     A commit needs `X-Command-Id` (400 `command_id_required`); a chunk retried under it replays the stored
 		 *     200. A key, or an opening of the same natural key, another commit posted meanwhile is 409 `import_conflict`.
 		 *     Every chunk spends one token of the company's bulk import budget (429 `import_rate_limited`). A body over
 		 *     1 MiB is 413 `import_chunk_too_large`.
@@ -21701,7 +23180,7 @@ export interface paths {
 				header: {
 					/**
 					 * @description The chunk's idempotency key (UUID; see the XCommandId component). Required on a commit (`dry_run: false`):
-					 *     without it, 400 `import_command_id_required`. A dry run may omit it.
+					 *     without it, 400 `command_id_required`. A dry run may omit it.
 					 */
 					'X-Command-Id': string;
 					/**
@@ -21786,7 +23265,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` (a commit without `X-Command-Id`) */
+				/** @description `import_request_invalid` (the body is not one chunk; `errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` (a commit without `X-Command-Id`) */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -21843,7 +23322,7 @@ export interface paths {
 		 *     event, typically within 2 s: a read right after may still show it `open`. Rows of other kinds waiting on
 		 *     what this retry lands are released for their owners to retry, for the kinds the caller may import.
 		 *
-		 *     `X-Command-Id` is required (400 `import_command_id_required`); a retry repeated under it replays the stored
+		 *     `X-Command-Id` is required (400 `command_id_required`); a retry repeated under it replays the stored
 		 *     200. 404 `inbox_row_not_found` (no such row, or another kind's); 409 `inbox_row_closed` (resolved or
 		 *     dismissed), `version_conflict` (edited since read) or `import_conflict` (the company changed under the
 		 *     retry); 422 `inbox_payload_invalid` (the held payload is not the kind's row; `errors` names the member).
@@ -21937,7 +23416,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkRetryAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (the body is not `{row_id, version}`, or is over 1 KiB: never a 413; `errors` names `row_id` or `version` as `required` or `invalid`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (the body is not `{row_id, version}`, or is over 1 KiB: never a 413; `errors` names `row_id` or `version` as `required` or `invalid`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -28269,7 +29748,15 @@ export interface paths {
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeReadOnly'];
 				404: components['responses']['NotFound'];
-				409: components['responses']['TenantNotActive'];
+				/** @description `lead_terminal` — the lead is lost: a lost lead takes no reminder (a converted lead does); or `tenant_not_active` — the company is suspended */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				/** @description `invalid_due_at` — due_at missing or invalid; `notes_too_long` — notes over 2000 characters (it used to be reported as `invalid_due_at`); `notes_invalid_characters` — the notes hold the NUL character (U+0000) */
 				422: {
 					headers: {
@@ -28319,7 +29806,7 @@ export interface paths {
 		 *     A commit is one transaction: its leads, the source keys they claim, its to-fix rows held in the inbox and one
 		 *     `crm.customers_imported.v1` event (the import log, `GET /imports?kind=customers`). A key or phone another import
 		 *     took meanwhile is 409 `import_conflict`, nothing written. `X-Command-Id` is required on a commit (400
-		 *     `import_command_id_required` without it) and replays the stored 200 to a retry. Every chunk spends one token of
+		 *     `command_id_required` without it) and replays the stored 200 to a retry. Every chunk spends one token of
 		 *     the company's bulk import budget (429 `import_rate_limited`).
 		 *
 		 *     Gate `crm.customers.import` (admin tier). LeadKart staff import through an impersonation session; under
@@ -28413,7 +29900,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -28468,7 +29955,7 @@ export interface paths {
 		 *     `POST /crm/customers/bulk`). It spends none of the company's bulk budget. The answer is the row's outcome; the
 		 *     inbox row itself changes asynchronously, typically within 2 s.
 		 *
-		 *     `X-Command-Id` is required (400 `import_command_id_required` without it) and replays the stored 200 to a repeat.
+		 *     `X-Command-Id` is required (400 `command_id_required` without it) and replays the stored 200 to a repeat.
 		 *     404 `inbox_row_not_found` (no such row, or one of another kind); 409 `inbox_row_closed`, `version_conflict` or
 		 *     `import_conflict`; 422 `inbox_payload_invalid` (always with `errors`); a body over 1 KiB is 400 `import_request_invalid`.
 		 *
@@ -28573,7 +30060,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkRetryAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -28621,6 +30108,660 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/crm/leads/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import leads in chunks, row by row (the Leads sheet of the leads workbook)
+		 * @description Leads workbook importer (`docs/import/leads-workbook-v1.md`, sheet Leads). CRM owns the `leads` kind: each row
+		 *     lands as a lead of source `imported` at the stage and temperature it names (stage blank: `new`, temperature
+		 *     blank: `warm`), carrying the import and the row's `source_key`. The chunk contract is the customers one
+		 *     (`POST /crm/customers/bulk`): 1 to 500 rows under the 1 MiB body limit, a dry run first, `import_id` on every later
+		 *     chunk, 200 `{import_id, results}` for a dry run and a commit alike, a row problem never refuses the chunk.
+		 *
+		 *     Every row ends in one state:
+		 *     - `created` / `incomplete`: a lead (`incomplete` misses `phone`, `pincode`, `address`, `state_code` or `owner`;
+		 *       `missing_fields` names each). Its owner is matched by `owner_mobile` or `owner_email`, never by name; nobody
+		 *       holding them yet leaves the lead waiting for that member. A value that cannot be kept is left out with a note
+		 *       (`invalid`, `too_long`). A lost row without `lost_reason` lands with the reason `Not given (imported)` and a
+		 *       `defaulted` note on `lost_reason`.
+		 *     - `already_there`: its source key was imported before as a lead (customers have their own key space); skipped.
+		 *     - `to_fix`: `reasons` say why; a commit holds the row in the Import inbox. `required` / `too_long` on
+		 *       `source_key` or `name`; `duplicate_in_workbook`; `invalid` on `stage` or `temperature` (an unknown value);
+		 *       `clashes_with` on `phone` (a lead of the company holds it, `record_id`, or an earlier row of the import,
+		 *       `ref`): one phone is one lead.
+		 *
+		 *     `notes` becomes the lead's note and `next_follow_up` (`YYYY-MM-DD`, 10:00 of the company day, or
+		 *     `YYYY-MM-DD HH:MM`) one reminder for the lead's owner (the importer when nobody owns it yet), written
+		 *     asynchronously after the commit; a lost lead takes no reminder (`lead_terminal` note).
+		 *
+		 *     A commit is one transaction: its leads, the keys they claim, its to-fix rows held in the inbox and one
+		 *     `crm.leads_imported.v1` event (the import log, `GET /imports?kind=leads`). `X-Command-Id` is required on a commit and
+		 *     replays the stored 200 to a retry. Every chunk spends one token of the company's bulk import budget.
+		 *
+		 *     Gate `crm.leads.import` (admin tier). LeadKart staff import through an impersonation session.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit; a dry run may omit it. */
+					'X-Command-Id'?: string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportLeadsRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's outcome, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` or `command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_conflict`: a key or phone was taken under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/leads/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land one held lead row of the Import inbox again
+		 * @description The retry of a leads row the Import inbox holds: CRM reads the held row at the `version` the caller read and lands its
+		 *     payload under the row's import, as a one-row chunk (the rules of `POST /crm/leads/bulk`). It spends none of the
+		 *     company's bulk budget. `X-Command-Id` is required. 404 `inbox_row_not_found`; 409 `inbox_row_closed`,
+		 *     `version_conflict` or `import_conflict`; 422 `inbox_payload_invalid`.
+		 *
+		 *     Gate `crm.leads.import` (admin tier).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` or `command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/follow-ups/bulk': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Import the calls made on imported leads in chunks, row by row (the Follow-ups sheet of the leads workbook)
+		 * @description Leads workbook importer (`docs/import/leads-workbook-v1.md`, sheet Follow-ups). CRM owns the `lead_follow_ups` kind:
+		 *     each row is a call already made on a lead of the Leads sheet (`lead_key`, its `source_key`), landing in the lead's
+		 *     call history (`GET /crm/leads/{id}/calls`). The chunk contract is the customers one (`POST /crm/customers/bulk`).
+		 *
+		 *     A row whose lead's key has not landed yet is `to_fix` with `waiting_for` (`ref` names the lead, kind `leads`) and
+		 *     holds in the Import inbox; it lands when the owner retries it after the lead has landed (a commit never releases waiting rows; a retry of a held lead row does). A dry run takes the lead keys in
+		 *     `assume_keys.leads` as landed. Every row ends `created`, `already_there` (its `source_key` landed before) or
+		 *     `to_fix`: `required` on `source_key` or `lead_key`, `required` / `invalid` on `date` (`YYYY-MM-DD`, read as 10:00
+		 *     India time, today allowed; `YYYY-MM-DD HH:MM` India time; or RFC 3339; never in the future), `waiting_for` on `lead_key`.
+		 *
+		 *     `outcome` is a label of the call catalogue (Connected, No answer, Busy, Wrong number, Not interested, Interested,
+		 *     Callback requested, Converted, Other, in any case); another label lands as `other` with a `mapped_to_other` note.
+		 *     The call is filed under the member `by_mobile` or `by_email` names (matched as an owner is), else under the lead's current owner, else the lead's creator, else the importer (held `required` on `by_mobile` only when all four are empty);
+		 *     `by_name` is kept on it when nobody matched. A past call makes no reminder and no callback; the chunk raises each
+		 *     lead's last contact (`last_contacted_at`), asynchronously.
+		 *
+		 *     A commit is one transaction: its calls, the keys they claim, its held rows and one `crm.lead_follow_ups_imported.v1` event
+		 *     (the import log, `GET /imports?kind=lead_follow_ups`). `X-Command-Id` is required on a commit.
+		 *
+		 *     Gate `crm.leads.import` (admin tier). LeadKart staff import through an impersonation session.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/** @description The chunk's idempotency key (UUID). Required on a commit; a dry run may omit it. */
+					'X-Command-Id'?: string;
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkImportFollowUpsRequest'];
+				};
+			};
+			responses: {
+				/** @description Every row's outcome, in row order */
+				200: {
+					headers: {
+						/** @description `true` when the answer is the stored one of an earlier chunk with the same `X-Command-Id`. */
+						'X-Idempotent-Replay'?: string;
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkLandingAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` or `command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `import_conflict`: a key was taken under the commit; nothing was written */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `import_chunk_too_large`: the body is over 1 MiB; send fewer rows */
+				413: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
+	'/api/v1/crm/follow-ups/bulk/retry': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Land one held follow-up row of the Import inbox again
+		 * @description The retry of a `lead_follow_ups` row the Import inbox holds, as `POST /crm/leads/bulk/retry` does for a lead. It spends
+		 *     none of the company's bulk budget. `X-Command-Id` is required. 404 `inbox_row_not_found`; 409 `inbox_row_closed`,
+		 *     `version_conflict` or `import_conflict`; 422 `inbox_payload_invalid`.
+		 *
+		 *     Gate `crm.leads.import` (admin tier).
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path?: never;
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['BulkRetryRequest'];
+				};
+			};
+			responses: {
+				/** @description The row's outcome */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['BulkRetryAnswer'];
+					};
+				};
+				/** @description `import_request_invalid` or `command_id_required` */
+				400: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['Forbidden'];
+				/** @description `inbox_row_not_found` */
+				404: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_row_closed`, `version_conflict` or `import_conflict` */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `inbox_payload_invalid` */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+				500: components['responses']['InternalServerError'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/crm/reminders': {
 		parameters: {
 			query?: never;
@@ -28629,15 +30770,18 @@ export interface paths {
 			cookie?: never;
 		};
 		/**
-		 * List pending reminders (cursor-paginated)
-		 * @description Returns a cursor-paginated page of pending reminders in the
-		 *     caller's tenant, sorted by `due_at` ASC (overdue first,
-		 *     upcoming after). Filters: `type`, `assignee`, `lead_id`.
+		 * The follow-ups worklist (pending reminders, cursor-paginated, filterable, sortable)
+		 * @description Returns a cursor-paginated page of pending reminders in the caller's tenant, in the order `sort`
+		 *     names (default `due:asc`: overdue first), each row naming its lead (`lead_name`, `lead_phone_e164`,
+		 *     `lead_city`). `due` buckets on the company's business day: `overdue` is before now, `today` from now
+		 *     to the end of the day, `upcoming` after it; `due_from` / `due_to` are inclusive civil dates on that
+		 *     day. `owner` (repeatable) and `team` name the member a reminder reminds (the reminder's
+		 *     `assigned_to`), `owner=none` is refused `invalid_filter`; `phone` and `name` find the lead (one at a
+		 *     time) and answer `422 search_too_broad` when they name more than 500 leads. `assignee` is gone:
+		 *     `400 invalid_filter`.
 		 *
-		 *     A reminder is visible exactly when its LEAD is (ADR 0076 V6): the list holds
-		 *     the reminders on leads in the caller's lead scope, whoever each reminds. The
-		 *     reminder's own assignee (`assignee`) only narrows the list further; naming a
-		 *     member outside the scope is not an error, it just finds nothing. The route
+		 *     A reminder is visible exactly when its LEAD is (ADR 0076 V6): the list holds the reminders on leads
+		 *     in the caller's lead scope, whoever each reminds; every filter only narrows it further. The route
 		 *     honours `X-Tenant-Id` (reads only), so it can also answer the scope errors below.
 		 */
 		get: {
@@ -28650,8 +30794,19 @@ export interface paths {
 					 */
 					cursor?: components['parameters']['Cursor'];
 					page_size?: components['parameters']['PageSize'];
-					type?: 'callback' | 'mature_lead' | 'manual';
-					assignee?: string;
+					sort?: components['schemas']['ListSort'] & ('due:asc' | 'due:desc');
+					due?: 'overdue' | 'today' | 'upcoming';
+					due_from?: string;
+					due_to?: string;
+					type?: ('callback' | 'mature_lead' | 'manual')[];
+					/** @description A member id; repeatable. The member a reminder reminds. */
+					owner?: string[];
+					/** @description A member id; the reminders of that member and everyone under them. */
+					team?: string;
+					/** @description The lead's number, whole or its first 4 to 9 digits, as typed. */
+					phone?: string;
+					/** @description The lead's name starts with this. */
+					name?: string;
 					/**
 					 * @description `me` lists the reminders that remind the caller plus those of every leaver in the
 					 *     caller's scope whose effective manager (the nearest active member above them)
@@ -28738,10 +30893,19 @@ export interface paths {
 						'application/json': components['schemas']['ListRemindersResponse'];
 					};
 				};
-				400: components['responses']['TenantScopeInvalid'];
+				400: components['responses']['ListQueryRefused'];
 				401: components['responses']['Unauthorized'];
 				403: components['responses']['TenantScopeForbidden'];
 				404: components['responses']['NotFound'];
+				/** @description `search_too_broad`: the `name` or `phone` search names more than 500 leads */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
 				429: components['responses']['TooManyRequests'];
 				500: components['responses']['InternalServerError'];
 			};
@@ -29037,6 +31201,165 @@ export interface paths {
 		patch?: never;
 		trace?: never;
 	};
+	'/api/v1/crm/reminders/{reminderId}/reschedule': {
+		parameters: {
+			query?: never;
+			header?: never;
+			path?: never;
+			cookie?: never;
+		};
+		get?: never;
+		put?: never;
+		/**
+		 * Move a pending reminder to a later time
+		 * @description Moves a PENDING reminder to `due_at` (which must be after now) and, when `notes` is present, replaces
+		 *     its note; an absent `notes` keeps it. The reminder's due notice re-arms: it notifies again at the new
+		 *     time. Rescheduling to the time it already has changes nothing and raises nothing. A sent or cancelled
+		 *     reminder answers 409 `reminder_not_pending`. Emits `crm.reminder_rescheduled.v1`.
+		 *     The answer (ADR 0074) is the reminder as its row in `GET /crm/reminders` (the lead's name, phone and
+		 *     city included; there is no single-reminder GET).
+		 *     A caller without `crm.leads.read_all` (and without operator reach) reaches only a reminder whose lead
+		 *     is theirs to see; any other reminder answers 404 `reminder_not_found`, before any 409 or 422.
+		 */
+		post: {
+			parameters: {
+				query?: never;
+				header?: {
+					/**
+					 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
+					 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response
+					 *     within the retention window (24h, Stripe canon). The scope is the verified
+					 *     tenant + person + membership + impersonation session + acted-on tenant
+					 *     (`X-Tenant-Id`, operators only) + method and path, so the same key on another
+					 *     route, tenant or session is a different command. Only 2xx answers are stored.
+					 *
+					 *     The header is IGNORED (not rejected, nothing stored or replayed) on every
+					 *     operation under `/api/v1/auth/` (login and refresh answers carry plaintext refresh
+					 *     tokens and their request bodies carry passwords), on anonymous requests, and on
+					 *     safe methods (GET, HEAD, OPTIONS, TRACE); it is therefore not declared on those
+					 *     operations. Per ADR 0031 and ADR 0068 D11.
+					 */
+					'X-Command-Id'?: components['parameters']['XCommandId'];
+					/**
+					 * @description Operator tenant scope (ADR 0039, ADR 0068 D7). Honoured ONLY for
+					 *     slug-anchored, non-impersonation platform operators whose token and
+					 *     security stamp are valid AND who may select a foreign tenant: a super
+					 *     user, or an operator holding `platform.tenants.view`. The request then
+					 *     runs in that tenant (RLS `app.tenant_id`) and permissions are evaluated
+					 *     there via the `platform.*` equivalents. A platform-tenant member without
+					 *     that authority who names a foreign tenant gets 403
+					 *     `tenant_scope_forbidden`, decided before any tenant lookup and identical
+					 *     for existing, unknown and suspended tenants. The header is IGNORED (no
+					 *     validation, no lookup, no audit) for every other caller (tenant members,
+					 *     impersonation tokens) and on routes where it cannot apply: all
+					 *     `/api/v1/auth/*` routes, `/api/v1/notifications*` (the caller's own
+					 *     inbox), `/api/v1/platform/*` routes other than the lead-credit balance
+					 *     read, `POST /api/v1/tenants`, `GET /api/v1/tenants`
+					 *     and `GET /api/v1/search`. Without it, operators act in their own tenant.
+					 *
+					 *     Writes are read-only under a foreign header by default: a non-read
+					 *     request is 403 `tenant_scope_read_only` unless the route is one of the
+					 *     identity writes the operator scope tree uses (users, roles, role
+					 *     permissions, permission overrides, manager changes) or a
+					 *     `/api/v1/tenants/{tenantId}/...` path-tenant route. crm, orders, tasks,
+					 *     dispatch and inventory mutations are never accepted under a foreign
+					 *     header.
+					 *
+					 *     A scoped request, or a write to another tenant through the URL alone, is
+					 *     attributed durably: its outbox and audit rows carry `act_operator_id`
+					 *     (the operator) with reason `tenant-via-header` (header) or
+					 *     `tenant-via-path` (URL path only). Platform-gated routes that carry
+					 *     neither (header-less lifecycle calls, platform person
+					 *     operations, platform-module writes) use reason `platform-route`.
+					 *
+					 *     On a path-tenant route (`/api/v1/tenants/{tenantId}/...`, lifecycle)
+					 *     a header equal to the path tenant selects nothing: no scope
+					 *     authority is needed and no tenant is looked up, so the answer is the
+					 *     route's own permission gate whether or not the header is sent. The reason
+					 *     below is still needed there when the URL names a company other than the
+					 *     operator's own.
+					 *
+					 *     Entering a company that is not the operator's own, through the header or through
+					 *     the URL of a path-tenant route, needs a reason (ADR 0076 P3):
+					 *     `X-Tenant-Scope-Reason`, 1 to 500 characters without control or format characters,
+					 *     given once per entry (the
+					 *     web's server keeps it with the scope cookie and sends it on every scoped
+					 *     call). Without one the request is 400 `tenant_scope_reason_required`,
+					 *     decided before any tenant lookup. Every accepted request is then recorded
+					 *     in the platform-access trail (`GET /api/v1/platform/audit/access`) with that reason.
+					 *
+					 *     Errors for an honoured header: 400 `invalid_tenant_scope` (not a UUID,
+					 *     or supplied more than once), 400 `tenant_scope_reason_required`, 400 `tenant_scope_conflict` (differs from
+					 *     the path tenant on `/api/v1/tenants/{tenantId}` routes, where the path
+					 *     wins), 403
+					 *     `tenant_scope_forbidden` (caller lacks scope authority), 403
+					 *     `tenant_scope_read_only` (see above), 404 `tenant_scope_not_found`
+					 *     (unknown tenant), 409 `tenant_not_active` (a write into a
+					 *     suspended tenant on a non-path route; reads and
+					 *     path-tenant routes are allowed), 403 `tenant_scope_not_supported`
+					 *     (routes that act on the caller's own tenant only: permission requests
+					 *     and the marketplace lead purchase).
+					 */
+					'X-Tenant-Id'?: components['parameters']['XTenantId'];
+				};
+				path: {
+					reminderId: components['parameters']['ReminderId'];
+				};
+				cookie?: never;
+			};
+			requestBody: {
+				content: {
+					'application/json': components['schemas']['RescheduleReminderRequest'];
+				};
+			};
+			responses: {
+				/** @description The reminder, as a row of `GET /crm/reminders` returns it */
+				200: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ReminderDto'];
+					};
+				};
+				/** @description The write committed but the caller may not read the reminder (no `crm.leads.read`), or the follow-up read failed (ADR 0074) */
+				204: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content?: never;
+				};
+				400: components['responses']['BadRequest'];
+				401: components['responses']['Unauthorized'];
+				403: components['responses']['TenantScopeReadOnly'];
+				404: components['responses']['NotFound'];
+				/** @description `reminder_not_pending` — the reminder is sent or cancelled */
+				409: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				/** @description `due_in_past` — `due_at` is not after now; `invalid_due_at` — `due_at` missing; `notes_too_long`, `notes_invalid_characters` — the note */
+				422: {
+					headers: {
+						[name: string]: unknown;
+					};
+					content: {
+						'application/json': components['schemas']['ErrorResponse'];
+					};
+				};
+				429: components['responses']['TooManyRequests'];
+			};
+		};
+		delete?: never;
+		options?: never;
+		head?: never;
+		patch?: never;
+		trace?: never;
+	};
 	'/api/v1/notifications': {
 		parameters: {
 			query?: never;
@@ -29086,7 +31409,8 @@ export interface paths {
 						| 'purchase_bill_due'
 						| 'email_change'
 						| 'members_added'
-						| 'member_signed_in_elsewhere';
+						| 'member_signed_in_elsewhere'
+						| 'account_security';
 				};
 				header?: never;
 				path?: never;
@@ -31618,7 +33942,7 @@ export interface paths {
 		 *     A commit is one transaction: its created and incomplete suppliers, the source keys they claim, its to-fix rows
 		 *     held in the inbox and one `purchase.suppliers_imported.v1` event (the import log, `GET /imports?kind=suppliers`).
 		 *     A key or GSTIN another import took meanwhile is 409 `import_conflict`, nothing written; dry run the chunk again.
-		 *     `X-Command-Id` is required on a commit (400 `import_command_id_required` without it) and replays the stored 200
+		 *     `X-Command-Id` is required on a commit (400 `command_id_required` without it) and replays the stored 200
 		 *     to a retry. Every chunk spends one token of the company's bulk import budget (429 `import_rate_limited`).
 		 *
 		 *     Gate `purchase.suppliers.import` (admin tier). LeadKart staff import through an impersonation session; under
@@ -31712,7 +34036,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -31768,7 +34092,7 @@ export interface paths {
 		 *     budget. When it lands, rows of the kinds the caller may import that wait on its key are released in turn. The
 		 *     answer is the row's outcome; the inbox row itself changes asynchronously, typically within 2 s.
 		 *
-		 *     `X-Command-Id` is required (400 `import_command_id_required` without it) and replays the stored 200 to a repeat.
+		 *     `X-Command-Id` is required (400 `command_id_required` without it) and replays the stored 200 to a repeat.
 		 *     404 `inbox_row_not_found` (no such row, or one of another kind); 409 `inbox_row_closed`, `version_conflict` (the
 		 *     row was edited or dismissed since the caller read it) or `import_conflict`; 422 `inbox_payload_invalid` (always with `errors`); a body over 1 KiB is 400 `import_request_invalid`.
 		 *
@@ -31873,7 +34197,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkRetryAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -32323,7 +34647,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkRetryAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `row_id` or `version`; a body over 1 KiB, an unknown member or trailing data answers it too, without `errors`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -32513,7 +34837,7 @@ export interface paths {
 						'application/json': components['schemas']['BulkLandingAnswer'];
 					};
 				};
-				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `import_command_id_required` */
+				/** @description `import_request_invalid` (`errors` names `import_id`, `file_name`, `rows`, `assume_keys` or `assume_taken`) or `command_id_required` */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -39764,7 +42088,7 @@ export interface paths {
 		 *     `kind` is required (400 `invalid_filter` without it or for a value outside `ImportKind`); reading a kind
 		 *     needs that kind's import permission (`users`: `identity.users.import`; `suppliers`, `opening_payables`:
 		 *     `purchase.suppliers.import`; `products`, `batches`: `inventory.catalog.import`; `customers`:
-		 *     `crm.customers.import`; `customer_accounts`, `opening_receivables`: `orders.customers.import`), else 403
+		 *     `crm.customers.import`; `leads`, `lead_follow_ups`: `crm.leads.import`; `customer_accounts`, `opening_receivables`: `orders.customers.import`), else 403
 		 *     `forbidden`. The route admits a caller holding the import permission of any kind. LeadKart staff read a
 		 *     company's `users` log inside its operator scope (`X-Tenant-Id`) through the platform equivalents
 		 *     (`platform.users.create`, `platform.users.manage`); the workbook kinds have none: staff import and read them
@@ -40031,7 +42355,7 @@ export interface paths {
 		 * @description The Import inbox (ADR 0081): the rows a workbook import held to fix (`to_fix`), newest first, keyset-paginated
 		 *     (`cursor`, `page_size`) on the time each was held. `kind` (repeatable) keeps the rows of those workbook kinds; each
 		 *     needs that kind's import permission (`suppliers`, `opening_payables`: `purchase.suppliers.import`; `products`,
-		 *     `batches`: `inventory.catalog.import`; `customers`: `crm.customers.import`; `customer_accounts`,
+		 *     `batches`: `inventory.catalog.import`; `customers`: `crm.customers.import`; `leads`, `lead_follow_ups`: `crm.leads.import`; `customer_accounts`,
 		 *     `opening_receivables`: `orders.customers.import`), else 403
 		 *     `forbidden`. Without `kind` the list holds every kind the caller may import. `import_id` keeps one import's
 		 *     rows; `status` keeps `open` (the default), `resolved` or `dismissed` rows. The route admits a caller holding the
@@ -40618,6 +42942,8 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
 	schemas: {
+		/** @description A list sort as `key` or `key:dir` (`asc` | `desc`); the keys a list offers are the enum on its `sort` parameter. */
+		ListSort: string;
 		/** @description First page only (no cursor). The whole company's records per status, whatever the `status` filter is, for the status chips. */
 		StatusCounts: {
 			active: number;
@@ -40700,7 +43026,9 @@ export interface components {
 			/** @description Only on 409 `role_in_use`: display names of up to 5 of the holders. */
 			holder_names?: string[];
 			/**
-			 * @description Only on `401 invalid_credentials` of the login: how many more wrong passwords may be
+			 * @description On `mfa_code_invalid`: how many more wrong second-factor codes may be tried before a `423`,
+			 *     the fewer of what the sign-in lockout and the person's count of wrong codes leave.
+			 *     On `401 invalid_credentials` of the login: how many more wrong passwords may be
 			 *     tried before the account pauses (`423`). Present on EVERY `401 invalid_credentials`
 			 *     of the login, for every address, with the same countdown. A right password that
 			 *     cannot become a session (no active membership, the credential changed meanwhile)
@@ -40740,6 +43068,8 @@ export interface components {
 			product_id?: string;
 			/** @description Only on `403 company_choice_required` of the login (ADR 0079): opaque, valid 5 minutes, for this person only; never an access token. */
 			company_choice_token?: string;
+			/** @description Only on `403 mfa_required` / `mfa_enrolment_required` of the login: opaque, valid 5 minutes, for this person only; never an access token. */
+			mfa_token?: string;
 			/**
 			 * Format: date-time
 			 * @description Only on `403 company_choice_required` of the login: UTC expiry of `company_choice_token`.
@@ -40956,6 +43286,8 @@ export interface components {
 			| 'batches'
 			| 'users'
 			| 'customers'
+			| 'leads'
+			| 'lead_follow_ups'
 			| 'customer_accounts'
 			| 'opening_receivables'
 			| 'opening_payables';
@@ -40968,6 +43300,8 @@ export interface components {
 			| 'products'
 			| 'batches'
 			| 'customers'
+			| 'leads'
+			| 'lead_follow_ups'
 			| 'customer_accounts'
 			| 'opening_receivables'
 			| 'opening_payables';
@@ -41231,6 +43565,13 @@ export interface components {
 			 *     front-end that lost its own gate restores it from here).
 			 */
 			must_change_password: boolean;
+			/**
+			 * @description The known-browser token (ADR 0079 amendment): present only when a full sign-in opened the
+			 *     session (password, second step, company choice), new or the same browser's renewed one
+			 *     (valid 180 days). Absent on a refresh, a company switch, impersonation and step-up. A SECRET:
+			 *     the BFF keeps it in an httpOnly cookie and sends it back as `X-Device-Token`; never log it.
+			 */
+			device_token?: string;
 		};
 		/** @description One company a person may sign in to (ADR 0079). */
 		CompanyOptionDto: {
@@ -41264,6 +43605,70 @@ export interface components {
 			membership_id: string;
 			/** @description Optional. When empty, derived from User-Agent → RemoteAddr → "Unknown device". */
 			device_label?: string;
+		};
+		/** @description A TOTP code (six digits) or a recovery code (`xxxxx-xxxxx`; case, spaces and the dash ignored). Go tells them apart by format. */
+		MfaCode: string | unknown | unknown;
+		MfaCodeRequest: {
+			/** @description The `mfa_token` of the login's `403 mfa_required` / `mfa_enrolment_required`. */
+			mfa_token: string;
+			code: components['schemas']['MfaCode'];
+		};
+		MfaTokenRequest: {
+			mfa_token: string;
+		};
+		MfaSecretResponse: {
+			/** @description The TOTP secret, base32 without padding, for typing in. */
+			secret: string;
+			/** @description otpauth://totp/LeadKart:<email>?secret=…&issuer=LeadKart&algorithm=SHA1&digits=6&period=30 (the QR code). */
+			otpauth_uri: string;
+		};
+		/** @description The `403 mfa_required` / `mfa_enrolment_required` body of the login — `ErrorResponse` with `mfa_token` and `expires_at`. */
+		MfaChallengeProblem: components['schemas']['ErrorResponse'] & Record<string, never>;
+		CompanyChoiceDto: {
+			company_choice_token: string;
+			/** Format: date-time */
+			expires_at: string;
+			companies: components['schemas']['CompanyOptionDto'][];
+		};
+		/** @description Always the ten recovery codes, plus exactly one of `session` or `company_choice`. */
+		MfaEnrolmentConfirmationResponse: {
+			recovery_codes: string[];
+			session?: components['schemas']['LoginResponse'];
+			company_choice?: components['schemas']['CompanyChoiceDto'];
+		};
+		MfaCodeOnlyRequest: {
+			code: components['schemas']['MfaCode'];
+		};
+		StepUpResponse: {
+			access_token: string;
+			/** Format: date-time */
+			access_token_expires_at: string;
+			/** @enum {string} */
+			token_type: 'Bearer';
+		};
+		MeMfaResponse: {
+			required: boolean;
+			enrolled: boolean;
+			/** Format: date-time */
+			confirmed_at: string | null;
+			recovery_codes_left: number;
+		};
+		RecoveryCodesResponse: {
+			recovery_codes: string[];
+		};
+		MfaResetRequest: {
+			reason: string;
+		};
+		CapabilitiesMfa: {
+			/** @description The staff mode requires a factor of the caller. */
+			required: boolean;
+			/** @description The caller holds a confirmed factor. */
+			enrolled: boolean;
+			/**
+			 * Format: date-time
+			 * @description The session's last step-up (null: none).
+			 */
+			step_up_at: string | null;
 		};
 		SwitchCompanyRequest: {
 			/**
@@ -41396,6 +43801,8 @@ export interface components {
 			 * @enum {string}
 			 */
 			transparency: 'glass' | 'reduced' | 'off';
+			/** @description Single-key shortcuts on or off; on by default. */
+			shortcuts: boolean;
 		};
 		/**
 		 * @description The look as GET and PUT answer it. The enum lists are also CHECK constraints in the
@@ -41440,6 +43847,8 @@ export interface components {
 			 */
 			tier: 'owner' | 'admin' | 'manager' | 'team_lead' | 'user';
 			password_policy: components['schemas']['PasswordRulesDto'];
+			/** @description The caller's second factor and the session's last step-up (staff two-step sign-in); an impersonation token reads false, false, null. */
+			mfa: components['schemas']['CapabilitiesMfa'];
 			/**
 			 * @description ADR 0079. Every company the session may switch to now: an Active membership whose password the
 			 *     session's sign-in proved and whose login is unchanged since (ADR 0079 amendment, 2026-12-09), in
@@ -41938,6 +44347,119 @@ export interface components {
 			};
 			assume_taken?: components['schemas']['BulkAssumeTaken'];
 			rows: components['schemas']['CustomerImportRow'][];
+		};
+		/**
+		 * @description One lead as the Leads sheet has it, for the `leads` kind (CRM, `POST /crm/leads/bulk`, permission `crm.leads.import`):
+		 *     every value a string, parsed by Go. The profile members read as the customer's do (`CustomerImportRow`).
+		 */
+		LeadImportRow: {
+			/** @description The exporter's stable key of the lead (at most 200 characters); required. Leads have their own key space: a customer with the same key does not count. */
+			source_key?: string;
+			/** @description The lead's name (at most 200 characters); required. */
+			name?: string;
+			contact_person?: string;
+			/** @description An Indian mobile, as people write it. One phone is one lead: a clash is `to_fix`. */
+			phone?: string;
+			email?: string;
+			address_line1?: string;
+			address_line2?: string;
+			city?: string;
+			district?: string;
+			pincode?: string;
+			state?: string;
+			gstin?: string;
+			pan?: string;
+			drug_licence_numbers?: string;
+			/** @description Yes or No. */
+			has_drug_licence?: string;
+			/** @description Yes or No. */
+			has_gst?: string;
+			/** @description PCD or Third party. */
+			business_type?: string;
+			/** @description Allopathic or Ayurvedic. */
+			medicine_system?: string;
+			/** @description Below 5000, Upto 25000, Upto 50000 or Above 50000. */
+			order_value?: string;
+			/** @description Within week, Within 15 days or Within month. */
+			buy_timeline?: string;
+			/** @description Up to 20 values split by `;` or `,`. */
+			product_ranges?: string;
+			/** @description Up to 20 values split by `;` or `,`. */
+			dosage_forms?: string;
+			/** @description new, contacted, interested, negotiation, converted or lost; blank is new; any other value is `to_fix` (`invalid`). */
+			stage?: string;
+			/** @description hot, warm, cold or dead; blank is warm; any other value is `to_fix` (`invalid`). */
+			temperature?: string;
+			/** @description Of a lost lead; blank lands `Not given (imported)` with a `defaulted` note. */
+			lost_reason?: string;
+			/** @description `YYYY-MM-DD` (10:00 of the company day) or `YYYY-MM-DD HH:MM`; becomes one reminder, none for a lost lead. */
+			next_follow_up?: string;
+			/** @description Becomes one note on the lead (at most 2000 characters). */
+			notes?: string;
+			/** @description The owner by the mobile on their membership; matched as the customers' `owner_mobile`. */
+			owner_mobile?: string;
+			/** @description The owner by sign-in email; matched as the customers' `owner_email`. */
+			owner_email?: string;
+		};
+		BulkImportLeadsRequest: {
+			/** @description Each row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the first dry run and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys the run takes as landed; at most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['LeadImportRow'][];
+		};
+		/**
+		 * @description One call as the Follow-ups sheet has it, for the `lead_follow_ups` kind (CRM, `POST /crm/follow-ups/bulk`, permission
+		 *     `crm.leads.import`): every value a string, parsed by Go.
+		 */
+		FollowUpImportRow: {
+			/** @description The exporter's stable key of the call (at most 200 characters); required. */
+			source_key?: string;
+			/** @description The `source_key` of the lead the call was on (kind `leads`); required. A key that has not landed yet makes the row wait for it. */
+			lead_key?: string;
+			/** @description When the call happened: `YYYY-MM-DD` (10:00 India time; today is allowed), `YYYY-MM-DD HH:MM` (India time) or RFC 3339; required, never in the future. */
+			date?: string;
+			/** @description Connected, No answer, Busy, Wrong number, Not interested, Interested, Callback requested, Converted or Other; another label lands as `other` with a `mapped_to_other` note. */
+			outcome?: string;
+			/** @description At most 4000 bytes; longer is left out with a note. */
+			notes?: string;
+			/** @description The member who made the call, by the mobile on their membership; matched as an owner is. */
+			by_mobile?: string;
+			/** @description The member who made the call, by sign-in email. */
+			by_email?: string;
+			/** @description The name the file gave of who made the call; kept on the call when no member matched (at most 200 characters). */
+			by_name?: string;
+		};
+		BulkImportFollowUpsRequest: {
+			/** @description Each row's state only: nothing is written. */
+			dry_run: boolean;
+			/**
+			 * Format: uuid
+			 * @description Go's: minted on the first dry run and sent on every later chunk. A commit must send it.
+			 */
+			import_id?: string;
+			/** @description The file the rows came from (trimmed). */
+			file_name: string;
+			/** @description This is the import's final chunk. */
+			last_chunk: boolean;
+			/** @description Dry runs only: per kind, the keys the run takes as landed (the `leads` keys the rows' `lead_key` names); at most 1,500 in all. */
+			assume_keys?: {
+				[key: string]: string[];
+			};
+			assume_taken?: components['schemas']['BulkAssumeTaken'];
+			rows: components['schemas']['FollowUpImportRow'][];
 		};
 		/**
 		 * @description One customer's credit terms as the Customers sheet has them, for the `customer_accounts` kind (Orders,
@@ -42474,6 +44996,8 @@ export interface components {
 			globally_suspended_at?: string;
 			/** Format: date-time */
 			created_at: string;
+			/** @description The person holds a confirmed second factor. */
+			mfa_enrolled: boolean;
 		};
 		ListAllTenantsResponse: {
 			tenants: components['schemas']['TenantDto'][];
@@ -42749,6 +45273,16 @@ export interface components {
 		};
 		/** @description A customer (a lead at stage `converted`) a workbook import created (`source` `imported`) may be INCOMPLETE: `phone_e164` is then null, and `missing_fields` names each gap with the actions it blocks (no `phone` blocks calling, `POST /crm/leads/{leadId}/calls` answers 422 `missing_field`; no `pincode` or `address` blocks dispatch; no `state_code` blocks quoting and invoicing). A lead at ANY stage names the gaps its actions enforce, since calling, quoting, invoicing and dispatch refuse on them at any stage (an order's customer need not be converted); `GET /crm/leads?missing=` and the counts keep the customers (stage `converted`) only. The PATCH fills a gap; a lead that has a phone keeps one. */
 		CrmLeadDto: {
+			/**
+			 * Format: date-time
+			 * @description The latest logged call; absent when never contacted.
+			 */
+			last_contacted_at?: string;
+			/**
+			 * Format: date-time
+			 * @description The earliest pending reminder; absent when none.
+			 */
+			next_follow_up_at?: string;
 			/** Format: uuid */
 			id: string;
 			/** Format: uuid */
@@ -42929,6 +45463,8 @@ export interface components {
 			items: components['schemas']['CrmLeadDto'][];
 			has_more: boolean;
 			next_cursor?: string;
+			/** @description The sort the page is in, as `key:dir`; its cursor belongs to it. */
+			sort: string;
 		};
 		AssignLeadRequest: {
 			/** Format: uuid */
@@ -43009,6 +45545,35 @@ export interface components {
 			}[];
 			remaining: number;
 		};
+		BulkChangeStageRequest: {
+			lead_ids: string[];
+			/** @enum {string} */
+			stage: 'new' | 'contacted' | 'interested' | 'negotiation' | 'converted' | 'lost';
+			/** @description Required when `stage` is `lost` */
+			lost_reason?: string;
+		};
+		BulkChangeTemperatureRequest: {
+			lead_ids: string[];
+			/** @enum {string} */
+			temperature: 'hot' | 'warm' | 'cold' | 'dead';
+		};
+		BulkAddRemindersRequest: {
+			lead_ids: string[];
+			/** Format: date-time */
+			due_at: string;
+			notes?: string;
+		};
+		BulkChangeResponse: {
+			/** Format: uuid */
+			batch_id: string;
+			changed: number;
+			skipped: {
+				/** Format: uuid */
+				lead_id: string;
+				/** @enum {string} */
+				code: 'lead_not_found' | 'lead_terminal' | 'stage_not_allowed' | 'unchanged';
+			}[];
+		};
 		LeadAssignmentDto: {
 			/** Format: uuid */
 			id: string;
@@ -43060,6 +45625,32 @@ export interface components {
 		};
 		ListLeadCallsResponse: {
 			items: components['schemas']['LeadCallDto'][];
+			has_more: boolean;
+			next_cursor?: string;
+		};
+		AddLeadNoteRequest: {
+			/** @description The note's text, 1 to 2000 characters after trimming; no U+0000 */
+			body: string;
+		};
+		AddLeadNoteResponse: {
+			/** Format: uuid */
+			id: string;
+		};
+		LeadNoteDto: {
+			/** Format: uuid */
+			id: string;
+			/** Format: uuid */
+			lead_id: string;
+			body: string;
+			/** Format: uuid */
+			created_by_membership_id: string;
+			/** @description The author's name as an imported workbook wrote it; absent on a note a member typed */
+			by_name?: string;
+			/** Format: date-time */
+			created_at: string;
+		};
+		ListLeadNotesResponse: {
+			items: components['schemas']['LeadNoteDto'][];
 			has_more: boolean;
 			next_cursor?: string;
 		};
@@ -43151,6 +45742,13 @@ export interface components {
 				| 'converted'
 				| 'other';
 			notes?: string;
+			/**
+			 * Format: date-time
+			 * @description The window the contact asked to be called back in (RFC 3339). Both or neither; the end after the start, else 422 `invalid_callback_window`. A window makes the lead's one callback reminder, due at the start.
+			 */
+			callback_window_start_at?: string;
+			/** Format: date-time */
+			callback_window_end_at?: string;
 		};
 		LogCallResponse: {
 			/** Format: uuid */
@@ -43193,6 +45791,10 @@ export interface components {
 			/** Format: uuid */
 			cancelled_by_membership_id?: string;
 			cancel_reason?: string;
+			/** @description The lead the reminder belongs to; named by the follow-ups list and a reschedule */
+			lead_name?: string;
+			lead_phone_e164?: string;
+			lead_city?: string;
 			/** Format: date-time */
 			created_at: string;
 		};
@@ -43200,6 +45802,8 @@ export interface components {
 			items: components['schemas']['ReminderDto'][];
 			has_more: boolean;
 			next_cursor?: string;
+			/** @description The order the page is in, as the request's sort */
+			sort: string;
 		};
 		CreateReminderRequest: {
 			/** Format: uuid */
@@ -43214,6 +45818,15 @@ export interface components {
 		};
 		CancelReminderRequest: {
 			reason: string;
+		};
+		RescheduleReminderRequest: {
+			/**
+			 * Format: date-time
+			 * @description The new time; must be after now
+			 */
+			due_at: string;
+			/** @description Replaces the reminder's note when present; absent keeps it */
+			notes?: string;
 		};
 		VerifyUnverifiedContactResponse: {
 			/** Format: uuid */
@@ -43892,7 +46505,7 @@ export interface components {
 			/** Format: uuid */
 			tenant_id: string;
 			/** @enum {string} */
-			type: 'manual' | 'callback_reminder' | 'reorder_reminder' | 'follow_up' | 'custom';
+			type: 'manual' | 'follow_up' | 'custom';
 			/** @enum {string} */
 			priority: 'low' | 'medium' | 'high' | 'urgent';
 			/** @enum {string} */
@@ -43932,7 +46545,7 @@ export interface components {
 		};
 		CreateWorkItemRequest: {
 			/** @enum {string} */
-			type: 'manual' | 'callback_reminder' | 'reorder_reminder' | 'follow_up' | 'custom';
+			type: 'manual' | 'follow_up' | 'custom';
 			/** @enum {string} */
 			priority?: 'low' | 'medium' | 'high' | 'urgent';
 			title: string;
@@ -46493,7 +49106,8 @@ export interface components {
 				| 'purchase_bill_due'
 				| 'email_change'
 				| 'members_added'
-				| 'member_signed_in_elsewhere';
+				| 'member_signed_in_elsewhere'
+				| 'account_security';
 			title: string;
 			body?: string;
 			/** @enum {string} */
@@ -47825,6 +50439,15 @@ export interface components {
 			};
 			content?: never;
 		};
+		/** @description A list query the shared grammar refused (ADR 0089, list sort and filter): `invalid_filter`, `invalid_sort`, `sort_not_offered`, `invalid_cursor`, `invalid_page_size`, `too_many_values` (more than 25 values of one repeated filter), `invalid_<field>_from`, `invalid_<field>_to` and `invalid_<field>_range` (a date range that is unreadable or ends before it starts), `invalid_<field>_min`, `invalid_<field>_max` (an amount range), `phone_query_too_short`, `search_query_too_short` and `search_query_too_long`. The body is an ErrorResponse. */
+		ListQueryRefused: {
+			headers: {
+				[name: string]: unknown;
+			};
+			content: {
+				'application/json': components['schemas']['ErrorResponse'];
+			};
+		};
 		/** @description Malformed request (invalid body, bad param shape). On a list: `invalid_cursor`, and `invalid_page_size` when `page_size` is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar's codes (ADR 0089, list sort and filter, §1). */
 		BadRequest: {
 			headers: {
@@ -48123,6 +50746,19 @@ export interface components {
 		};
 	};
 	parameters: {
+		/**
+		 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+		 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+		 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+		 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+		 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+		 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+		 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+		 *     settled password, and only while that password stands (a change, a reset or a temporary password
+		 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+		 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+		 */
+		XDeviceToken: string;
 		/**
 		 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
 		 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response

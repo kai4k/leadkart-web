@@ -30,11 +30,13 @@ import {
 	kindColumns,
 	sheetHeaders,
 	sheetRequiredHeaders,
+	type V1SheetKey,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
 } from '#lib/features/imports/workbook/sheets.ts';
 
-const KINDS = Object.keys(WORKBOOK_SHEETS) as WorkbookSheetKey[];
+// the v1 workbook's sheets (the leads workbook's are checked in leads-book.test.ts)
+const KINDS: V1SheetKey[] = [...SHEET_ORDER];
 /** Go's CLI keys each sheet (`layout.go` `sheet(name, key, ...)`); the web's key of the Open bills sheet differs. */
 const GO_SHEET: Readonly<Record<string, WorkbookSheetKey>> = {
 	suppliers: 'suppliers',
@@ -129,7 +131,7 @@ describe('WORKBOOK_SHEETS', () => {
 
 	// a sheet is the union of its kinds' rows: each kind's row is the contract's, member by member
 	it("fills exactly the contract's row members, kind by kind", () => {
-		const shapes: Record<WorkbookKindKey, { shape: object }> = {
+		const shapes: Partial<Record<WorkbookKindKey, { shape: object }>> = {
 			suppliers: BulkImportSupplierRow,
 			products: BulkImportProductRow,
 			batches: BulkImportBatchRow,
@@ -146,7 +148,7 @@ describe('WORKBOOK_SHEETS', () => {
 	});
 
 	it("lands every sheet's every column: a member no kind carries would be dropped", () => {
-		for (const sheet of Object.values(WORKBOOK_SHEETS)) {
+		for (const sheet of KINDS.map((key) => WORKBOOK_SHEETS[key])) {
 			const carried = new Set(
 				sheet.kinds.flatMap((route) => kindColumns(route.kind).map((c) => c.member))
 			);

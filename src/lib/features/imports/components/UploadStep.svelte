@@ -12,6 +12,7 @@
 	import { MAX_FILE_BYTES, type ReadFailure } from '../types.ts';
 	import { READ_FAILURE_COPY } from '../view-models.ts';
 	import PastImports from './PastImports.svelte';
+	import TemplateLink from './TemplateLink.svelte';
 
 	type Props = {
 		draft: ImportDraft<Row>;
@@ -56,9 +57,7 @@
 				hint="Excel or CSV, up to 20,000 rows"
 				{error}
 			/>
-			<Button variant="link" size="sm" class="self-start" href={draft.kind.template.file} download>
-				Download the template
-			</Button>
+			<TemplateLink file={draft.kind.template.file} />
 		</div>
 		{#if draft.kind.logs}
 			{#each draft.kind.logs as log (log.kind)}

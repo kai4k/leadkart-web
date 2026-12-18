@@ -65,7 +65,9 @@ const IMPORT = {
 	inventory: P.inventoryCatalogImport,
 	payments: P.ordersCustomersImport,
 	/** The customers kind is Customers' (crm), its accounts Payments' (orders): a customers sheet lands as both. */
-	customers: P.crmCustomersImport
+	customers: P.crmCustomersImport,
+	/** The leads and their follow-ups (Go: POST /crm/leads/bulk and /crm/follow-ups/bulk). */
+	leads: P.crmLeadsImport
 } as const;
 
 export const NAV_ROUTES = {
@@ -272,6 +274,24 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'both',
 		access: anyOf(P.crmLeadsRead)
+	},
+	// Leads' Import inbox: the leads and follow-ups a workbook import held to fix (Go: GET /imports/inbox?kind=, retry and
+	// dismiss need crm.leads.import, Administrator tier). Own company only, as Payments' inbox.
+	leadsImportInbox: {
+		href: '/leads/import-inbox',
+		label: 'Import inbox',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.leads)
+	},
+	// Go: POST /crm/leads/bulk and /crm/follow-ups/bulk need crm.leads.import: the leads workbook import page.
+	leadsImport: {
+		href: '/leads/import',
+		label: 'Import leads',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(IMPORT.leads),
+		hidden: true
 	},
 	orders: {
 		href: '/orders',
@@ -666,7 +686,7 @@ export const APPS: readonly App[] = [
 		key: 'leads',
 		label: 'Leads',
 		context: 'both',
-		routes: ['leads'],
+		routes: ['leads', 'leadsImport', 'leadsImportInbox'],
 		phonePriority: 90,
 		// each create is the app's own button's rule (LeadsApp: ACTION.leadManage), landing with ?new=1 (createNewParam)
 		create: [{ label: 'New lead', href: '/leads/all?new=1', access: anyOf(...ACTION.leadManage) }]

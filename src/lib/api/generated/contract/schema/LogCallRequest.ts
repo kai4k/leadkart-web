@@ -19,6 +19,8 @@ export const LogCallRequest = /*#__PURE__*/ z
 			'converted',
 			'other'
 		]),
-		notes: /*#__PURE__*/ z.string().optional()
+		notes: /*#__PURE__*/ z.string().optional(),
+		callback_window_start_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		callback_window_end_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 	})
 	.passthrough();

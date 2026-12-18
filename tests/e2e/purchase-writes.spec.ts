@@ -1061,7 +1061,13 @@ test.describe('Reorder suggestions and money on account', () => {
 		);
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled }
+			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled },
+			{
+				method: 'GET',
+				path: `${P}/credit-applications`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
 		]);
 		await page.goto(`/purchase/payments/${PAYMENT_ID}`);
 		await expect(page.getByTestId('supplier-payment-detail')).toBeVisible();

@@ -7,4 +7,6 @@
 	const layer = modalLayer();
 </script>
 
-{#key layer?.generation ?? 0}<SheetPrimitive.Portal {...restProps} />{/key}
+{#key layer?.generation ?? 0}{#if layer?.ready ?? true}<SheetPrimitive.Portal
+			{...restProps}
+		/>{/if}{/key}

@@ -17,7 +17,8 @@
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadCreditToApply } from '#lib/features/credit/index.ts';
-	import { createDialogState } from '#lib/hooks/index.ts';
+	import { createContactText, createDialogState } from '#lib/hooks/index.ts';
+	import ContactActions from '#lib/components/data/ContactActions.svelte';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { stateText } from '#lib/utils/gst-states.ts';
 	import {
@@ -74,6 +75,7 @@
 			{ label: 'Address', value: s.address, span: 2, multiline: true }
 		];
 	}
+	const contactText = createContactText();
 </script>
 
 <QueryState
@@ -86,7 +88,15 @@
 		<DetailPane testId="supplier-detail" footer={mayManage || mayPay ? supplierFooter : undefined}>
 			{#snippet title()}{s.name}{/snippet}
 			{#snippet meta()}<p>Supplier · added {formatDate(s.created_at)}</p>{/snippet}
-			{#snippet badge()}<Badge variant={tone.variant}>{tone.label}</Badge>{/snippet}
+			{#snippet badge()}
+				<Badge variant={tone.variant}>{tone.label}</Badge>
+				<ContactActions
+					size="md"
+					phone={s.phone}
+					name={s.name}
+					whatsappText={contactText.greeting(s.name)}
+				/>
+			{/snippet}
 
 			{#if s.outstanding_paise !== undefined || s.on_account_paise !== undefined}
 				<dl class="grid grid-cols-2 gap-3" aria-label="Balance">

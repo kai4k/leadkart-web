@@ -7,8 +7,10 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
-import { stateText } from '#lib/utils/gst-states.ts';
-import { phoneLabel } from '#lib/utils/indian-formats.ts';
+import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
+import { isDateOnly } from '#lib/utils/date-only.ts';
+import { phoneLabel, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
+import { reminderTypeLabel } from '#lib/utils/reminder-type.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -16,6 +18,8 @@ import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
+	type BulkChangeResult,
+	type BulkSkipCode,
 	type BusinessType,
 	type BuyTimeline,
 	type CallLogDto,
@@ -26,8 +30,7 @@ import {
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
-	type ReminderDto,
-	type ReminderKind
+	type ReminderDto
 } from './schemas';
 
 type LeadSourceValue = CrmLeadDto['source'];
@@ -141,6 +144,8 @@ export const STATE_NOT_SET = 'State not set';
 export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
 	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
 
+const NEVER_CONTACTED = 'Never contacted';
+
 export interface LeadRowVm {
 	id: string;
 	title: string;
@@ -153,9 +158,17 @@ export interface LeadRowVm {
 	/** The owner's name, or "Unassigned" for a lead in the pool. */
 	owner: string;
 	createdAt: string;
+	/** "Contacted 2 days ago", or "Never contacted". */
+	lastContacted: string;
+	/** "Follow-up tomorrow" for the lead's next pending reminder; absent when it has none. */
+	nextFollowUp?: string;
 }
 
-export function leadRow(lead: CrmLeadDto, nameOf: (membershipId: string) => string): LeadRowVm {
+export function leadRow(
+	lead: CrmLeadDto,
+	nameOf: (membershipId: string) => string,
+	now: Date = new Date()
+): LeadRowVm {
 	return {
 		id: lead.id,
 		title: lead.contact_name,
@@ -166,15 +179,31 @@ export function leadRow(lead: CrmLeadDto, nameOf: (membershipId: string) => stri
 		temperature: lead.temperature,
 		temperatureLabel: TEMPERATURE_LABEL[lead.temperature],
 		owner: lead.assignee_membership_id ? nameOf(lead.assignee_membership_id) : 'Unassigned',
-		createdAt: lead.created_at
+		createdAt: lead.created_at,
+		lastContacted: lead.last_contacted_at
+			? `Contacted ${relativeTime(lead.last_contacted_at, now)}`
+			: NEVER_CONTACTED,
+		nextFollowUp: lead.next_follow_up_at
+			? `Follow-up ${relativeTime(lead.next_follow_up_at, now)}`
+			: undefined
 	};
 }
+
+/**
+ * The row's one sub-line: the owner and the next follow-up first (a narrow pane cuts the end of it: the phone is one tap
+ * away on the row), then when the lead was last contacted, then the phone and the place.
+ */
+export const leadRowSub = (
+	r: Pick<LeadRowVm, 'owner' | 'nextFollowUp' | 'lastContacted' | 'sub'>
+): string => [r.owner, r.nextFollowUp, r.lastContacted, r.sub].filter(Boolean).join(' · ');
 
 // ── Views and the list query ────────────────────────────────────────
 
 export type LeadView = 'all' | 'mine' | 'unassigned' | 'handover';
+/** What the section nav lists: the lists of leads (`LeadView`) and the follow-ups worklist, a route of its own. */
+export type LeadNavId = LeadView | 'followups';
 export interface LeadViewDef {
-	id: LeadView;
+	id: LeadNavId;
 	label: string;
 }
 
@@ -192,21 +221,40 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
 	return [
 		{ id: 'all', label: 'All leads' },
 		{ id: 'mine', label: 'My leads' },
+		{ id: 'followups', label: 'Follow-ups' },
 		...(access.readUnassigned ? [{ id: 'unassigned' as const, label: 'Unassigned' }] : []),
 		...(access.readTeamOrAll ? [{ id: 'handover' as const, label: 'Needs a new owner' }] : [])
 	];
 }
 
 /**
- * What the filter bar can set (all strings, as they sit in the URL). The owner and the name search are NOT here: a
- * member's id and a contact's name never go into the address bar (CLAUDE.md rule 10), so they are page state, passed
- * to `leadListParams` on their own.
+ * What the filter bar can set, as it sits in the URL (a repeatable filter is a list of strings, the rest one string).
+ * The owner, the team and the typed search are NOT here: a member's id, a name and a phone never go into the address
+ * bar (CLAUDE.md rule 10), so they are page state, passed to `leadListParams` on their own.
  */
 export interface LeadFilterValues {
-	stage?: string;
-	temperature?: string;
-	source?: string;
-	city?: string;
+	stage?: string[];
+	temperature?: string[];
+	source?: string[];
+	state?: string[];
+	city?: string[];
+	district?: string[];
+	pincode?: string[];
+	business_type?: string[];
+	medicine_system?: string[];
+	product_range?: string[];
+	dosage_form?: string[];
+	created_from?: string;
+	created_to?: string;
+	converted_from?: string;
+	converted_to?: string;
+	last_contacted_from?: string;
+	last_contacted_to?: string;
+	not_contacted_since?: string;
+	follow_up?: string;
+	has_phone?: string;
+	has_gst?: string;
+	has_drug_licence?: string;
 	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
 	handover?: string;
 	/** a customer gap ("Complete your data"); anything Go does not take is read as absent */
@@ -256,38 +304,101 @@ export const offersOwnerFilter = (view: LeadView, mayAssign: boolean): boolean =
 
 /** The page's own part of the leads query: what is never in the URL. */
 export interface LeadPageFilters {
-	/** the chosen owner's membership id */
-	owner?: string;
+	/** the chosen owners' membership ids */
+	owner?: string[];
+	/** the chosen team lead's membership id */
+	team?: string;
+	/** the digits of a phone typed in the search box (`leadSearchParams`) */
+	phone?: string;
 	/** the contact name typed in the search box */
 	name?: string;
 }
 
+/** The values of `valid` among `values`, once each, as a list; none: absent. */
+const picked = <T extends string>(
+	values: string[] | undefined,
+	valid: (v: string) => v is T
+): T[] | undefined => {
+	const kept = (values ?? []).filter((v, i, all): v is T => valid(v) && all.indexOf(v) === i);
+	return kept.length > 0 ? kept : undefined;
+};
+const oneOf =
+	<T extends string>(options: readonly T[]) =>
+	(v: string): v is T =>
+		(options as readonly string[]).includes(v);
+/** Free-entry values, trimmed, none empty. */
+const typed = (values: string[] | undefined): string[] | undefined => {
+	const kept = (values ?? [])
+		.map((v) => v.trim())
+		.filter((v, i, all) => v !== '' && all.indexOf(v) === i);
+	return kept.length > 0 ? kept : undefined;
+};
+const dateOnly = (v: string | undefined) => (isDateOnly(v) ? v : undefined);
+const yes = (v: string | undefined) => (v === 'true' ? true : undefined);
+
+const STATE_CODES = GST_STATE_OPTIONS.map((o) => o.value as string);
+export const FOLLOW_UP_LABEL: Record<NonNullable<ListLeadsParams['follow_up']>, string> = {
+	overdue: 'Overdue',
+	today: 'Today',
+	week: 'This week',
+	none: 'None'
+};
+
 /**
- * The Go query of a view plus its URL filters and the page's own (the owner, the name). A value that is no option of
- * its field is read as absent; the owner is sent only in a view that does not name its own.
+ * The Go query of a view plus its URL filters, the page's own (owners, team, the typed search) and the sort. A value
+ * that is no option of its field is read as absent, so a hand-edited link never reaches Go as a refusal. Owners are
+ * Go's `owner` and `team`: My leads names the caller, Unassigned is `owner=none` (neither takes a picked owner), the
+ * handover queue is `assignee_status=left`.
  */
 export function leadListParams(
 	view: LeadView,
 	f: LeadFilterValues,
 	myMembershipId: string,
-	{ owner, name }: LeadPageFilters = {}
+	{ owner, team, phone, name }: LeadPageFilters = {},
+	sort?: string
 ): ListLeadsParams {
-	const stage = leadStageSchema.safeParse(f.stage);
-	const temperature = leadTemperatureSchema.safeParse(f.temperature);
+	const ownerParams: Pick<ListLeadsParams, 'owner' | 'team'> =
+		view === 'mine'
+			? { owner: [myMembershipId] }
+			: view === 'unassigned'
+				? { owner: ['none'] }
+				: { owner: typed(owner), team: clean(team) };
 	const params: ListLeadsParams = {
-		stage: stage.success ? stage.data : undefined,
-		temperature: temperature.success ? temperature.data : undefined,
-		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
-		source: keyOf(LEAD_SOURCE_LABEL, f.source),
-		city: clean(f.city),
+		stage: picked(f.stage, oneOf(leadStageSchema.options)),
+		temperature: picked(f.temperature, oneOf(leadTemperatureSchema.options)),
+		source: picked(f.source, oneOf(Object.keys(LEAD_SOURCE_LABEL) as LeadSourceValue[])),
+		state: picked(f.state, oneOf(STATE_CODES)),
+		city: typed(f.city),
+		district: typed(f.district),
+		pincode: typed(f.pincode)?.filter((p) => PIN_PATTERN.test(p)),
+		business_type: picked(f.business_type, oneOf(['PCD', 'ThirdParty'] as const)),
+		medicine_system: picked(f.medicine_system, oneOf(['Allopathic', 'Ayurvedic'] as const)),
+		product_range: typed(f.product_range),
+		dosage_form: typed(f.dosage_form),
+		created_from: dateOnly(f.created_from),
+		created_to: dateOnly(f.created_to),
+		converted_from: dateOnly(f.converted_from),
+		converted_to: dateOnly(f.converted_to),
+		last_contacted_from: dateOnly(f.last_contacted_from),
+		last_contacted_to: dateOnly(f.last_contacted_to),
+		not_contacted_since: dateOnly(f.not_contacted_since),
+		follow_up: keyOf(FOLLOW_UP_LABEL, f.follow_up),
+		has_phone: yes(f.has_phone),
+		has_gst: yes(f.has_gst),
+		has_drug_licence: yes(f.has_drug_licence),
+		...ownerParams,
 		name: clean(name),
+		phone: clean(phone),
 		handover: bookIdOf(view, f.handover),
-		missing: keyOf(CUSTOMER_WORDS, f.missing)
+		missing: keyOf(CUSTOMER_WORDS, f.missing),
+		assignee_status: view === 'handover' ? 'left' : undefined,
+		sort: clean(sort)
 	};
-	if (view === 'mine') params.assignee = myMembershipId;
-	if (view === 'handover') params.assignee_status = 'left';
-	if (view === 'unassigned') params.unassigned = true;
-	return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
+	return Object.fromEntries(
+		Object.entries(params).filter(
+			([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)
+		)
+	);
 }
 
 // ── Calls and reminders ─────────────────────────────────────────────
@@ -338,12 +449,6 @@ export function callEntry(
 	};
 }
 
-const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
-	callback: 'Callback',
-	mature_lead: 'Mature lead',
-	manual: 'Manual'
-};
-
 /** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
 export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
 
@@ -388,7 +493,7 @@ export function reminderRow(
 		: nameOf(r.assigned_to_membership_id);
 	return {
 		id: r.id,
-		kind: REMINDER_KIND_LABEL[r.type],
+		kind: reminderTypeLabel(r.type),
 		notes: r.notes,
 		dueAt: r.due_at,
 		overdue: !closed && new Date(r.due_at).getTime() < now.getTime(),
@@ -401,4 +506,53 @@ export function reminderRow(
 					: '',
 		holder
 	};
+}
+
+// ── Bulk changes ────────────────────────────────────────────────────
+
+/** Stage, temperature and follow-up changes take at most this many leads (Go: `too_many_leads`); reassigning takes more. */
+export const BULK_CHANGE_LIMIT = 200;
+export const BULK_REASSIGN_LIMIT = 500;
+
+/** Why a selection is too big to send, or nothing when it is fine: refused before a request is made. */
+export function bulkLimitError(count: number, limit: number): string | undefined {
+	return count > limit ? `Select at most ${limit} leads` : undefined;
+}
+
+/** "26 changed, 4 skipped": what a bulk change did; the skipped part is left out when none was. */
+export function bulkChangeSummary(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
+	const skipped = result.skipped.length;
+	return skipped === 0
+		? `${result.changed} changed`
+		: `${result.changed} changed, ${skipped} skipped`;
+}
+
+const SKIP_REASON: Record<BulkSkipCode, string> = {
+	unchanged: 'Already set',
+	lead_not_found: 'Not found, or not yours to change',
+	lead_terminal: 'Already won or lost',
+	stage_not_allowed: 'Cannot go back or skip a stage'
+};
+
+/** A skipped lead's reason, read by Go's code (never Go's text). */
+export const skipReason = (code: BulkSkipCode): string => SKIP_REASON[code];
+
+/** The toast of a bulk change: the summary, and when some leads were skipped, how many for each reason. */
+export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
+	const counts = new Map<BulkSkipCode, number>();
+	for (const s of result.skipped) counts.set(s.code, (counts.get(s.code) ?? 0) + 1);
+	const why = [...counts].map(([code, n]) => `${n} ${skipReason(code).toLowerCase()}`).join(', ');
+	return why ? `${bulkChangeSummary(result)} (${why})` : bulkChangeSummary(result);
+}
+
+/**
+ * The key of one bulk request, for its command id: the same leads (in any order) with the same fields are the same
+ * request; Go refuses one id with two bodies, and wants a retry of the same body to carry the same id.
+ */
+export function bulkRequestKey<T extends { lead_ids: readonly string[] }>(req: T): string {
+	const { lead_ids, ...fields } = req;
+	return JSON.stringify([
+		[...lead_ids].sort(),
+		Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1))
+	]);
 }

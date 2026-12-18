@@ -248,6 +248,8 @@ test.describe('Approvals: writing off a balance', () => {
 			receivable: {
 				billed_paise: 140_000,
 				received_paise: 25_000,
+				applied_in_paise: 0,
+				applied_out_paise: 0,
 				credited_paise: 0,
 				written_off_paise: 39_200,
 				charges_paise: 0,

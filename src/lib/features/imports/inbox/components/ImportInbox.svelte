@@ -52,7 +52,7 @@
 </script>
 
 <svelte:head><title>Import inbox · {title} · LeadKart</title></svelte:head>
-<PageHeader {title} />
+<PageHeader title="Import inbox" />
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Import row">

@@ -81,6 +81,7 @@ import {
 import { endImpersonationSession, endSessionsJustOpened } from '#lib/server/go.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
+import { deviceHeaders, readDeviceRef, readsDeviceToken } from '#lib/server/device.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
 import { forwardedCommandId } from '#lib/server/command-id.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
@@ -221,13 +222,21 @@ async function proxy(
 		// operator's own company carries none (null): Go asks no reason there, so no header is sent.
 		if (scope.reason !== null) upstreamHeaders.set('x-tenant-scope-reason', scope.reason);
 	}
+	// The known browser (F7): the routes that read it get the cookie of the session's email, from the BFF's own
+	// cookies; a browser-sent x-device-token is dropped like every header (the headers above are built from scratch).
+	// Never while impersonating: the call is the impersonated person's and the operator's own token can never count there.
+	if (!asCompany && readsDeviceToken(request.method, path)) {
+		for (const [name, value] of Object.entries(deviceHeaders(cookies, readDeviceRef(cookies)))) {
+			upstreamHeaders.set(name, value);
+		}
+	}
 	// Whose call this is, for Go's per-address limits: the one address of this request. Nothing the
 	// browser sent (x-forwarded-for, forwarded, x-real-ip) is ever copied: the headers above are built
 	// from scratch.
 	setClientAddress(upstreamHeaders, () => event.getClientAddress(), event.request);
-	// The idempotency key of a bulk import chunk (a POST to a path ending /bulk or /bulk/retry) or of one
-	// of the four money writes forwardedCommandId names, and only a UUID (Go scopes its replay to this
-	// verified caller). Every other route still drops x-command-id: a replayed 2xx elsewhere could show
+	// The idempotency key of a bulk import chunk (a POST to a path ending /bulk or /bulk/retry), of one of the
+	// leads' bulk changes, or of a money write forwardedCommandId names, and only a UUID (Go scopes its replay to
+	// this verified caller). Every other route still drops x-command-id: a replayed 2xx elsewhere could show
 	// a temporary password twice.
 	const commandId = forwardedCommandId(request.method, path, request.headers);
 	if (commandId) upstreamHeaders.set('x-command-id', commandId);

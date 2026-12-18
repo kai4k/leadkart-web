@@ -22,6 +22,7 @@ export function catalogueCaps(
 		rank: 1,
 		tier: 'owner',
 		companies: [],
+		mfa: { required: false, enrolled: false, step_up_at: null },
 		must_change_password: false,
 		password_policy: {
 			min_length: 8,

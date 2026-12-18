@@ -14,7 +14,13 @@
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { readChequeHandoff, withoutChequeHandoff } from '#lib/utils/cheque-handoff.ts';
-	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import {
+		ContactActions,
+		filterAccept,
+		ListPane,
+		ListRow,
+		ListToolbar
+	} from '#lib/components/data/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
@@ -138,6 +144,15 @@
 				<span>{formatMoney(r.amount_paise)}</span>
 				<Badge variant={r.status.variant} size="sm">{r.status.label}</Badge>
 			</span>
+		{/snippet}
+		{#snippet trailing()}
+			{#if r.contact}
+				<ContactActions
+					phone={r.contact.phone}
+					name={r.contact.name}
+					whatsappText={r.contact.text ?? ''}
+				/>
+			{/if}
 		{/snippet}
 	</ListRow>
 {/snippet}

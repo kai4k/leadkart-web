@@ -835,8 +835,8 @@ describe('the bulk import codes speak English', () => {
 		],
 		[
 			400,
-			'import_command_id_required',
-			'This import step could not be confirmed. Re-check the remaining rows and continue.'
+			'command_id_required',
+			'This step could not be confirmed. Check what is left, then continue.'
 		]
 	])('%i %s', (status, code, copy) => {
 		const err = ApiError.fromResponse(res(status), { error: code });

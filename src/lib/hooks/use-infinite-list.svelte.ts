@@ -216,7 +216,8 @@ export function createInfiniteList<T, M = unknown>(
 			if (heldRows()) return 'ready';
 			if (query.isPending) return enabled() ? 'pending' : 'empty';
 			if (query.isError) return 'error';
-			if (this.items.length === 0) return 'empty';
+			// a page of no rows that says `has_more` is a short page, not the end: the footer goes on loading
+			if (this.items.length === 0 && !query.hasNextPage) return 'empty';
 			return 'ready';
 		},
 		get error() {

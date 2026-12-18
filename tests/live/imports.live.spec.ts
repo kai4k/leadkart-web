@@ -142,7 +142,7 @@ test('team import: a dry run, a commit only with X-Command-Id, and the same comm
 	const bare = await sent(api, 'POST', USERS_BULK, body(false));
 	expect(bare.status).toBe(400);
 	expect(asRecord(bare.body)).toMatchObject({
-		error: 'import_command_id_required',
+		error: 'command_id_required',
 		errors: { 'X-Command-Id': ['required'] }
 	});
 

@@ -58,6 +58,7 @@ export {
 	FileSpreadsheet,
 	FileText,
 	Filter,
+	Flame,
 	History,
 	House,
 	IndianRupee,

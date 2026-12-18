@@ -10,7 +10,11 @@ const ID = '00000000-0000-4000-8000-000000000501';
 
 describe('the lead fixture', () => {
 	it.each([
-		['GET', '/api/v1/crm/leads', { items: [fakeLead({ id: ID })], has_more: false }],
+		[
+			'GET',
+			'/api/v1/crm/leads',
+			{ items: [fakeLead({ id: ID })], has_more: false, sort: 'created:desc' }
+		],
 		['GET', `/api/v1/crm/leads/${ID}`, fakeLead({ id: ID, stage: 'contacted', city: 'Indore' })]
 	] as const)('%s %s is an answer Go could send', (method, path, body) => {
 		expect(validateFixture({ method, path, status: 200, body }, { strict: true })).toBeNull();

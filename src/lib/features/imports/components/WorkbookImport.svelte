@@ -10,12 +10,12 @@
 	import { KIND_PERMISSION } from '../inbox/permissions.ts';
 	import { workbookImportKind } from '../workbook/kind.ts';
 	import { WORKBOOK_PAGES, appImportPages } from '../workbook/pages.ts';
-	import type { WorkbookSheetKey } from '../workbook/sheets.ts';
+	import type { V1SheetKey } from '../workbook/sheets.ts';
 	import { creditImportsOf } from '../workbook/land.ts';
 	import ImportCredits from './ImportCredits.svelte';
 	import ImportWizard from './ImportWizard.svelte';
 
-	let { kind: key }: { kind: WorkbookSheetKey } = $props();
+	let { kind: key }: { kind: V1SheetKey } = $props();
 
 	// a row of a kind the person may not import is to fix here, not sent (Go would refuse it)
 	const kind = $derived(workbookImportKind(key, (of) => session.can(KIND_PERMISSION[of])));

@@ -151,6 +151,14 @@ describe('the category table', () => {
 		expect(href('work_item', ID)).toBeNull();
 	});
 
+	it('names an account-security notice and gives it its own icon, with no page of its own', () => {
+		const entry = categoryEntry('account_security');
+		expect(entry.labelKey).toBe('notifications.category.account_security');
+		expect(
+			entry.href({ ...notice(), category: 'account_security', target: undefined } as never)
+		).toBeNull();
+	});
+
 	// owner decision 4 (2026-12-08): a person still in the company signed in to another one; the notice opens that
 	// member in Team as page state, never with the id in the URL (rule 10)
 	it('opens the member who signed in elsewhere in Team, the id as page state only', () => {

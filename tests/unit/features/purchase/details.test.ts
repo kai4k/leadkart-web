@@ -58,6 +58,7 @@ import {
 	fakePurchaseSupplier
 } from '../../../support/fake/vitest.ts';
 import {
+	PurchaseCreditApplication,
 	PurchaseAgeing,
 	PurchaseBalances,
 	PurchaseBillLine,
@@ -524,6 +525,13 @@ describe('supplier payment', () => {
 			applied_paise: 8000,
 			cancelled_at: null
 		});
+		world.data.paymentApplications = [
+			fake(PurchaseCreditApplication, {
+				target_kind: 'bill',
+				target_id: '00000000-0000-4000-8000-0000000000bb',
+				amount_paise: 8000
+			})
+		];
 		let root = mountIn(PaymentDetail, { id: ID });
 		expect(root.textContent).toContain('Part on account');
 		expect(root.textContent).toContain('Applied to bills');
@@ -1003,7 +1011,8 @@ describe('the optional parts of a document', () => {
 	});
 
 	it('a payment holding money on account offers no way to apply it: Go has no such endpoint', () => {
-		world.data.payment = fakePurchasePayment({ on_account_paise: 5000, allocations: [] });
+		world.data.payment = fakePurchasePayment({ on_account_paise: 5000 });
+		world.data.paymentApplications = [];
 		world.data.owingBills = [];
 		hold(P.purchasePaymentsRecord);
 		const root = mountIn(PaymentDetail, { id: ID });

@@ -50,6 +50,8 @@ export const SHORTCUTS = [
 	},
 	{ id: 'list-search', keys: [['/']], label: 'shell.shortcuts.listSearch', where: 'lists' },
 	// DetailPane's `keys`, as a record offers them
+	{ id: 'record-c', keys: [['C']], label: 'shell.shortcuts.recordCall', where: 'record' },
+	{ id: 'record-w', keys: [['W']], label: 'shell.shortcuts.recordWhatsapp', where: 'record' },
 	{ id: 'record-l', keys: [['L']], label: 'shell.shortcuts.recordLogCall', where: 'record' },
 	{ id: 'record-e', keys: [['E']], label: 'shell.shortcuts.recordEdit', where: 'record' },
 	// FormSheet / FormDialog (createFormSurface), LineItemsEditor
@@ -66,10 +68,12 @@ export const SHORTCUTS = [
 export type ShortcutId = (typeof SHORTCUTS)[number]['id'];
 
 /** The record keys a `DetailPane` may answer (its `keys`). */
-export type RecordKey = 'l' | 'e';
+export type RecordKey = 'c' | 'w' | 'l' | 'e';
 
 /** A record key's entry in the table. */
 export const RECORD_SHORTCUT: Readonly<Record<RecordKey, ShortcutId>> = {
+	c: 'record-c',
+	w: 'record-w',
 	l: 'record-l',
 	e: 'record-e'
 };

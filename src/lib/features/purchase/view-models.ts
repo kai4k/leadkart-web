@@ -18,6 +18,7 @@ import type {
 	TableColumn,
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
+import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
@@ -643,6 +644,8 @@ export interface PurchaseRowVm {
 	badge: Tone;
 	/** a record taken back (a cancelled payment): drawn struck through, kept for the books */
 	struck?: true;
+	/** call and WhatsApp the supplier (a row with a number a phone can call) */
+	contact?: RowContact;
 }
 
 const join = (...parts: Array<string | undefined | false>): string =>
@@ -718,7 +721,8 @@ export const supplierRow = (s: SupplierRow): PurchaseRowVm => ({
 	title: s.name,
 	sub: join(KIND_LABEL[s.kind] ?? s.kind, s.gstin, s.phone),
 	meta: s.payment_terms_days ? `${s.payment_terms_days} days` : '',
-	badge: activeTone(s.is_active)
+	badge: activeTone(s.is_active),
+	...(s.phone && telLink(s.phone) ? { contact: { phone: s.phone, name: s.name } } : {})
 });
 
 export const materialRow = (m: MaterialRow): PurchaseRowVm => ({

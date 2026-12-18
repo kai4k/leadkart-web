@@ -13,6 +13,7 @@ export const PreferencesRequest = /*#__PURE__*/ z
 		dock: /*#__PURE__*/ z.enum(['bottom', 'side']),
 		auto_hide_dock: /*#__PURE__*/ z.boolean(),
 		density: /*#__PURE__*/ z.enum(['comfortable', 'compact']),
-		transparency: /*#__PURE__*/ z.enum(['glass', 'reduced', 'off'])
+		transparency: /*#__PURE__*/ z.enum(['glass', 'reduced', 'off']),
+		shortcuts: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

@@ -16,12 +16,18 @@ export function createReactivePage<T>(initial: T): ReactivePage<T> {
 }
 
 /** A `$app/state` page whose `url` is reactive: a list that reads its page or search from the URL follows `goto`. */
-export function createReactiveUrlPage(initial: URL): { url: URL; state: App.PageState } {
+export function createReactiveUrlPage(initial: URL): {
+	url: URL;
+	state: App.PageState;
+	data: Record<string, unknown>;
+} {
 	// replaced whole by the test, never mutated
 	let url = $state.raw(initial);
 	// the history state of the page (`pushState` / `goto` with `state`), empty until a test sets it
 	let state = $state.raw<App.PageState>({});
 	return {
+		// a page always has data; a component that reads the caller's capabilities finds none here
+		data: {},
 		get url() {
 			return url;
 		},

@@ -9,12 +9,12 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { OPENING_WORDS } from '#lib/components/feedback/opening-words.ts';
 import type { DescriptionItem } from '#lib/components/ui/index.ts';
 import { fromDateOnly, toDateOnly } from '#lib/utils/date-only.ts';
+import type { RowContact } from '#lib/utils/contact-links.ts';
 import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import { balanceText } from '#lib/utils/balance-text.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
-import { waMeLink } from '#lib/utils/whatsapp.ts';
 import type {
 	ChequeDto,
 	ChequeLegal,
@@ -169,6 +169,8 @@ export interface PaymentRowVm {
 	meta: string;
 	amount_paise: number;
 	status: StatusVm;
+	/** call and WhatsApp the customer (the invoice's payment reminder is the chat's text); none without a number */
+	contact?: RowContact;
 }
 
 export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
@@ -178,7 +180,16 @@ export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
 	sub: r.invoice_number,
 	meta: dueDistance(r),
 	amount_paise: r.outstanding_paise,
-	status: dueStatusView(r.status)
+	status: dueStatusView(r.status),
+	...(r.customer_phone_e164
+		? {
+				contact: {
+					phone: r.customer_phone_e164,
+					name: r.customer_name || 'Customer',
+					text: paymentReminderText(r)
+				}
+			}
+		: {})
 });
 
 /**
@@ -222,27 +233,18 @@ export const customerRow = (r: CustomerAccountRow): PaymentRowVm => ({
 export const inChequesNote = (r: Pick<ReceivableDto, 'in_cheques_paise'>): string =>
 	r.in_cheques_paise > 0 ? `${formatMoney(r.in_cheques_paise)} promised by cheque` : '';
 
-/**
- * A WhatsApp click-to-chat link with the reminder text prefilled, on the customer's number (no provider, no cost): the
- * person sends it, then logs the reminder. `null` when the lead has no phone.
- */
-export function whatsappReminderLink(
-	r: Pick<
-		ReceivableDto,
-		| 'customer_phone_e164'
-		| 'customer_name'
-		| 'invoice_number'
-		| 'outstanding_paise'
-		| 'due_on'
-		| 'status'
-	>
-): string | null {
-	if (!r.customer_phone_e164?.replace(/\D/g, '')) return null;
+type ReminderFacts = Pick<
+	ReceivableDto,
+	'customer_name' | 'invoice_number' | 'outstanding_paise' | 'due_on' | 'status'
+>;
+
+/** The payment reminder a WhatsApp chat opens with: which invoice, how much, and when it was or is due. */
+export function paymentReminderText(r: ReminderFacts): string {
 	const when = r.status === 'overdue' ? 'was due on' : 'is due on';
-	const text =
+	return (
 		`Hello ${r.customer_name}, a gentle reminder: invoice ${r.invoice_number} ` +
-		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`;
-	return waMeLink(text, r.customer_phone_e164);
+		`for ${formatMoney(r.outstanding_paise)} ${when} ${formatDate(r.due_on)}. Please let us know when we can expect the payment.`
+	);
 }
 
 // ── Cheques ─────────────────────────────────────────────────────────

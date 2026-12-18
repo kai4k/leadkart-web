@@ -22,7 +22,7 @@ import {
 	isChequeView,
 	legalSteps,
 	receivableListParams,
-	whatsappReminderLink
+	paymentReminderText
 } from '#lib/features/payments/view-models.ts';
 import { PAYMENT_VIEWS } from '#lib/features/payments/views.ts';
 
@@ -77,25 +77,10 @@ describe('the due rows', () => {
 		expect(inChequesNote({ in_cheques_paise: 400_000 })).toMatch(/promised by cheque/);
 	});
 
-	it('builds a WhatsApp click-to-chat link on the customer number, or none without one', () => {
-		const r = fakeReceivable({
-			customer_phone_e164: '+919800000001',
-			customer_name: 'Sharma Medicos',
-			invoice_number: 'INV-41',
-			outstanding_paise: 100_000,
-			due_on: '2026-12-01'
-		});
-		const link = whatsappReminderLink(r);
-		expect(link).toMatch(/^https:\/\/wa\.me\/919800000001\?text=/);
-		expect(decodeURIComponent(link ?? '')).toContain('INV-41');
-		expect(whatsappReminderLink({ ...r, customer_phone_e164: '' })).toBeNull();
-		expect(whatsappReminderLink({ ...r, customer_phone_e164: undefined })).toBeNull();
-	});
-
 	it('words the reminder by whether the invoice is late: "was due" only when it is overdue (RCV-M26)', () => {
 		const r = fakeReceivable({ customer_phone_e164: '+919800000001', due_on: '2026-12-01' });
 		const text = (status: 'overdue' | 'due_soon' | 'due_today') =>
-			decodeURIComponent(whatsappReminderLink({ ...r, status }) ?? '');
+			paymentReminderText({ ...r, status });
 		expect(text('overdue')).toContain('was due on');
 		expect(text('due_soon')).toContain('is due on');
 		expect(text('due_today')).toContain('is due on');

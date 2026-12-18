@@ -75,9 +75,9 @@ vi.mock('$app/state', async () => {
 });
 
 import LeadsApp from '#lib/features/leads/components/LeadsApp.svelte';
-import { LEAD_LIST_KEY, LEAD_PAGE_FILTERS } from '#lib/features/leads/filter-fields.ts';
+import { LEADS_LIST } from '#lib/features/leads/list-config.ts';
 import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
-import { createPageFilters } from '#lib/hooks/use-page-filters.svelte.ts';
+import { createListState } from '#lib/hooks/use-list-state.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 
 let target: HTMLElement;
@@ -99,7 +99,7 @@ function render(view: string) {
 		target,
 		props: {
 			view: view as never,
-			pageFilters: createPageFilters(LEAD_PAGE_FILTERS, LEAD_LIST_KEY),
+			listState: createListState(LEADS_LIST, () => view),
 			memberField: MemberFieldStub
 		}
 	});
@@ -157,6 +157,29 @@ describe('the name search (free text stays out of the URL)', () => {
 		flushSync();
 		expect(h.asked.at(-1)).toMatchObject({ name: 'Mahesh' });
 		expect(nav.page.url.search).toBe('');
+	});
+
+	it('a typed phone asks Go by phone, not by name; the digits stay out of the URL', () => {
+		render('all');
+		box().value = '98765 43210';
+		box().dispatchEvent(new Event('input', { bubbles: true }));
+		box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+		expect(h.asked.at(-1)).toMatchObject({ phone: '98765 43210' });
+		expect(h.asked.at(-1)).not.toHaveProperty('name');
+		expect(nav.page.url.search).toBe('');
+		expect(nav.page.url.href).not.toContain('98765');
+	});
+
+	it('three digits search nothing and the box says to type four', () => {
+		render('all');
+		box().value = '987';
+		box().dispatchEvent(new Event('input', { bubbles: true }));
+		box().dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+		flushSync();
+		expect(h.asked.at(-1)).not.toHaveProperty('phone');
+		expect(h.asked.at(-1)).not.toHaveProperty('name');
+		expect(target.textContent).toContain('Type at least 4 digits');
 	});
 
 	it('a name in the URL (an old link) is not read as the search', () => {

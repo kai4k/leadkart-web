@@ -297,6 +297,11 @@
 	--container-bar-sm: 35rem;
 	--container-bar-md: 43.75rem;
 	--container-bar-lg: 62.5rem;
+	/* the bulk bar's own width, read by createContainerStep: below `bulk-2` one action is inline (a pane beside the side
+	   dock), from it two, from `bulk-3` the third, from `bulk-4` all of them */
+	--container-bulk-2: 23rem;
+	--container-bulk-3: 30.5rem;
+	--container-bulk-4: 36rem;
 
 	/* ═══ APP FRAME ═════════════════════════════════════════════
 	 * The section-nav pane of an AppFrame at three panes (container `pane-3` and up). */

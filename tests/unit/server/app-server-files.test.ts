@@ -119,6 +119,12 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/auth-errors.ts#validationFieldKeys': 'Maps Go field errors to form keys.',
 		'src/lib/server/auth-errors.ts#signInRefusalKey':
 			"The sentence of Go's after-the-password 403s (company or person suspended, temporary password expired, sign-in switched off).",
+		'src/lib/server/device.ts#deviceHashOf':
+			"The first 16 hex of SHA-256 of the form's lowercased email: which email's device cookie this sign-in uses (pure; no I/O).",
+		'src/lib/server/device.ts#deviceHeaders':
+			"The login call's X-Device-Token: this email's httpOnly device cookie, none when the browser has none (a cookie read, no Go call).",
+		'src/lib/server/device.ts#setChoiceRef':
+			"403 company_choice_required: parks the email hash (not the address) beside the choice token, so the choice sends the same email's device cookie.",
 		'src/lib/server/cookies.ts#setCompanyChoice':
 			"Parks Go's opaque company-choice token (403 company_choice_required) in the httpOnly picker cookie.",
 		'src/lib/server/cookies.ts#clearAuthCookies':
@@ -146,6 +152,10 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			"The list's 429 (the person's choice budget): the error page says how long to wait.",
 		'src/lib/server/capabilities.ts#loadCapabilities':
 			"Switch mode: the caller's companies and current membership (capabilities `companies`).",
+		'src/lib/server/device.ts#deviceHeaders':
+			"Sign-in mode: the choice call's X-Device-Token, from the cookie of the email parked with the choice token (never the browser's value).",
+		'src/lib/server/device.ts#readChoiceRef':
+			'The email hash parked with the choice token (a cookie read, validated as 16 hex).',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'Is there a session (switch mode) at all.',
 		'src/lib/server/cookies.ts#readCompanyChoice':
 			'The parked choice token: present means sign-in mode.',
@@ -185,6 +195,12 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/scope.ts#clearOperatorScope': 'Sign-out ends any operator context.'
 	},
 	'api/[...path]/+server.ts': {
+		'src/lib/server/device.ts#deviceHeaders':
+			"X-Device-Token for step-up and the signed-in code routes, from the BFF's own cookie of the session's email (a cookie read; a browser-sent value is never copied).",
+		'src/lib/server/device.ts#readDeviceRef':
+			'Which email the session was signed in with (the hash, validated as 16 hex).',
+		'src/lib/server/device.ts#readsDeviceToken':
+			'Whether this method and path is one of the four routes that read the header (pure).',
 		'src/lib/server/auth-refresh.ts#isAuthExpired':
 			'Decides whether a 401 from Go is an expired session.',
 		'src/lib/server/auth-refresh.ts#refreshSession': 'The one silent renewal, then one replay.',
@@ -203,7 +219,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
-			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm or a receipt refund; a UUID only); pure, no I/O.',
+			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, a leads bulk change (crm/leads/{stage-changes,temperature-changes,reminder-additions}) or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm or a receipt refund; a UUID only); pure, no I/O.',
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#clearImpersonation':
@@ -386,7 +402,20 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// call unchanged (the one login via goAuthFetch); establishSession (now also dropping a parked choice) on success;
 	// takeSigninNotice in the load; local imports unchanged; nothing logged. Re-read in full after prettier; hash
 	// computed from the file (sha256, CRLF normalised).
-	'(auth)/signin/+page.server.ts': 'cd67ba5adb566f18630d7794',
+	// Known browser review (2026-12-18, gap audit F7, BFF_API_CHANGES 5ap), read in full. The one Go call is unchanged
+	// (goAuthFetch POST /v1/auth/login) and now carries X-Device-Token from deviceHeaders(cookies, deviceHashOf(email)):
+	// the cookie of the FORM's email only, none when the browser has none; nothing the browser sent is copied. Cookies:
+	// new on the company-choice branch, lk_company_choice_ref (setChoiceRef: the 16-hex hash of the email, httpOnly,
+	// SameSite=Strict, Path=/choose-company, 300 s, never the address); on a 200 establishSession(cookies, tokens,
+	// deviceHash) writes the per-email device cookie from the answer's device_token and lk_device_ref (the hash) -
+	// device_token is parsed by tokenPairSchema and goes no further: the action only redirects, no body reaches the
+	// browser. The 423 copy is words only (en.json). Imports and other callees unchanged; nothing logged. Re-read in
+	// full after prettier; hash computed with a scratch sha256 script (CRLF normalised), not from a failure.
+	// F7 fix wave 1 review (2026-12-18, M-2), re-read in full: the one changed line passes the choice token to
+	// setChoiceRef(cookies, deviceHash, token), which now writes lk_company_choice_ref as `<hash>.<HMAC(hash, token)>`
+	// (the BFF's cookie secret, its own label), so a hash planted by script is never trusted at the picker. Go call,
+	// other cookies, imports and callees unchanged; nothing logged. Hash by scratch sha256 script, not from a failure.
+	'(auth)/signin/+page.server.ts': '90c18ebfd85d95fb5d5781ca',
 	// New (2026-12-07, ADR 0079, BFF_API_CHANGES 5m parts 2 and 3), read in full. Go calls: load, sign-in mode POST
 	// /v1/auth/login/companies (goAuthFetch, the parked token in the body); load, switch mode GET capabilities
 	// (loadCapabilities); action, sign-in mode POST /v1/auth/login/company (goAuthFetch, token + membership_id);
@@ -402,7 +431,23 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// membership that is not the caller's, 422 not_yours). Go calls unchanged (the same four); cookies unchanged
 	// otherwise; imports unchanged; nothing logged. Re-read in full after prettier; hash computed from the file
 	// (sha256, CRLF normalised).
-	'(auth)/choose-company/+page.server.ts': 'd3731feaa19221d69bfed645',
+	// Known browser review (2026-12-18, gap audit F7, BFF_API_CHANGES 5ap), read in full. Go calls unchanged (the same
+	// four). Sign-in mode's POST /v1/auth/login/company now carries X-Device-Token from deviceHeaders(cookies, choiceRef),
+	// choiceRef = readChoiceRef(cookies) (the email hash parked with the choice token by the sign-in action, validated
+	// as 16 hex): so another email's sign-in in another tab cannot swap the cookie. The switch (company-switches) sends
+	// none and passes no hash to establishSession, so the session keeps its own lk_device_ref and the device cookie is
+	// untouched. On a 200 in sign-in mode establishSession(..., choiceRef) overwrites that email's device cookie from
+	// the answer's device_token. No new cookie name here beyond those two reads. Imports unchanged otherwise; nothing
+	// logged. Re-read in full after prettier; hash computed with a scratch sha256 script, not from a failure.
+	// F7 fix wave 1 review (2026-12-18, M-2/I-2), re-read in full: choiceRef is now readChoiceRef(cookies, token): the
+	// parked hash is accepted only when its MAC covers THIS choice token (forged, planted or another choice's: ignored,
+	// so no header, no device cookie, no ref). establishSession now also renews an existing lk_device_ref on a switch
+	// (no new write here). Go calls, imports and callees unchanged; nothing logged. Hash by scratch script, not a failure.
+	// F7 re-review nits (2026-12-18), re-read in full: the one changed expression passes `choiceRef ?? null` to
+	// establishSession in sign-in mode, so a choice whose parked ref failed its MAC deletes a leftover lk_device_ref
+	// instead of carrying it onto the new session (a switch still passes undefined and keeps its own). No new Go call,
+	// cookie name or import. Hash by scratch sha256 script, not from a failure.
+	'(auth)/choose-company/+page.server.ts': 'bcc879e4c9800428599b0135',
 	// Account recovery without email (ADR 0078, 2026-12-03): the three email-link files are REMOVED, their
 	// pins with them. Each was read in full before it went: forgot-password made one Go call
 	// (goAuthFetch POST /v1/auth/request-password-reset), reset-password one (goAuthFetch POST
@@ -503,7 +548,23 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// idleBoundedBody (pinned callee above; timers and the response's own stream, no I/O). No new Go call, cookie, header
 	// or forwarded browser value; the redirect, 401, session and impersonation branches above are untouched. Re-read in
 	// full after prettier; hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
-	'api/[...path]/+server.ts': 'ba8403201f80ab11f73b4e08',
+	// Known browser review (2026-12-18, gap audit F7, BFF_API_CHANGES 5ap), read in full. New: for POST on exactly
+	// v1/auth/step-up, v1/auth/me/mfa/enrolment, .../enrolment/confirmation and v1/auth/me/mfa/recovery-codes
+	// (readsDeviceToken) the upstream headers gain x-device-token from the BFF's own cookie of the session's email
+	// (readDeviceRef -> deviceHeaders), none when absent. The headers are still built from scratch, so a browser-sent
+	// x-device-token is dropped on every route (pinned by device-token.test.ts and the known-browser e2e). No new Go
+	// call, no cookie written, no forwarded browser value; impersonation, scope, redirect, 401 and streaming branches
+	// untouched. Re-read in full after prettier; hash computed with a scratch sha256 script, not from a failure.
+	// F7 fix wave 1 review (2026-12-18, M-6), re-read in full: the device-header block now also requires !asCompany, so
+	// no X-Device-Token goes out on a call made as an impersonated person (Bearer is the scoped token). Nothing else
+	// changed here: the three login-MFA paths are refused by isTokenEndpoint (proxy.ts, M-1), and deviceHeaders sends a
+	// value only in Go's token spelling (M-3). No new Go call, cookie write or forwarded browser value. Hash by scratch
+	// script, not from a failure.
+	// Merge of feat/apply-credit-4-web with web main (2026-12-18), re-read in full: the F7 device-header block (above) and
+	// apply credit 4's command-id comment now live in the one file; its comment names the leads' bulk changes besides the
+	// money writes (forwardedCommandId, pinned callee above, widened by the leads bulk changes). Nothing else changed: no new
+	// Go call, cookie or forwarded browser value. Hash by scratch sha256 script (CRLF normalised), not from a failure.
+	'api/[...path]/+server.ts': 'd84aa51d4c6783514bc93530',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

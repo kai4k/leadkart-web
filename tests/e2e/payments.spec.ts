@@ -72,7 +72,8 @@ const fakeChequeAt = (n: number, state: z.output<typeof ChequeDto>['state'], ove
 		allocations: [],
 		...over
 	});
-const listOf = <T>(...rows: T[]) => fakePage((i) => rows[i] as T, rows.length);
+const listOf = <T>(...rows: T[]) =>
+	fakePage((i) => rows[i] as T, rows.length, { sort: 'created:desc' });
 
 async function open(page: Page, path: string, permissions = WRITE) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
@@ -796,7 +797,8 @@ test.describe('Payments: record a cheque', () => {
 							contact_name: 'Sharma Medicals',
 							phone_e164: `+9198765432${10 + i}`
 						}),
-					1
+					1,
+					{ sort: 'created:desc' }
 				)
 			},
 			{
@@ -1121,7 +1123,8 @@ test.describe('Payments: the register after the review', () => {
 				body: fakePage(
 					() =>
 						fakeLead({ id: U(40), contact_name: 'Sharma Medicals', phone_e164: '+919876543210' }),
-					1
+					1,
+					{ sort: 'created:desc' }
 				)
 			},
 			{
@@ -1275,7 +1278,9 @@ test.describe('Payments: fit', () => {
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
 					status: 200,
-					body: fakePage((i) => fakeDue(i + 1, i % 3 === 0 ? 'overdue' : 'not_due'), 30)
+					body: fakePage((i) => fakeDue(i + 1, i % 3 === 0 ? 'overdue' : 'not_due'), 30, {
+						sort: 'due:asc'
+					})
 				},
 				{
 					method: 'GET',

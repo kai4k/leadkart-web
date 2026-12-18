@@ -7,4 +7,6 @@
 	const layer = modalLayer();
 </script>
 
-{#key layer?.generation ?? 0}<AlertDialogPrimitive.Portal {...restProps} />{/key}
+{#key layer?.generation ?? 0}{#if layer?.ready ?? true}<AlertDialogPrimitive.Portal
+			{...restProps}
+		/>{/if}{/key}

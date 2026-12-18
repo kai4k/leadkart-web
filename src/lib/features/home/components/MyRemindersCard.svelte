@@ -31,7 +31,14 @@
 		)
 	);
 	const links = useAppLinks();
-	const footer = $derived(shownFooter({ action: viewAll(t, 'leads', title) }, links()));
+	const footer = $derived(
+		shownFooter(
+			{
+				action: viewAll(t, 'followUpsToday', title, undefined, { followUpsResponsible: 'me' })
+			},
+			links()
+		)
+	);
 </script>
 
 {#snippet footerOf()}

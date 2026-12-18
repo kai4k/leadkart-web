@@ -15,21 +15,28 @@
 import { workbookRow, type StoredAs, type WorkbookRow } from '../workbook/kind.ts';
 import {
 	INFO_HEADERS,
-	SHEET_ORDER,
 	sheetRequiredHeaders,
+	V1_BOOK,
 	WORKBOOK_SHEETS,
+	type BookLookupSpec,
+	type BookFinish,
+	type BookSheetSpec,
+	type BookSpec,
+	type FinishContext,
 	type SheetColumn,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
 } from '../workbook/sheets.ts';
 import type { CellMark, RawBook, RawRow, RawSheet } from './raw.ts';
 
-/** The sheets the worker reads, in link order. */
-export const BOOK_SHEETS: readonly string[] = SHEET_ORDER.map((key) => WORKBOOK_SHEETS[key].sheet);
+/** The sheets the worker reads for a book: its sheets in link order, then its lookups. */
+export const bookSheetNames = (spec: BookSpec): string[] => [
+	...spec.sheets.map((s) => s.sheet),
+	...(spec.lookups ?? []).map((l) => l.sheet)
+];
 
-const README = 'Read me';
-const VERSION = 'Workbook version';
-const CUT_OVER = 'Cut-over date';
+/** The v1 workbook's sheets, in link order. */
+export const BOOK_SHEETS: readonly string[] = V1_BOOK.sheets.map((s) => s.sheet);
 
 /** Why a workbook is refused whole: no Read me, no version on it, or another version. */
 export type BookRefusal = 'no_read_me' | 'no_version' | 'no_sheets' | { version: string };
@@ -58,8 +65,16 @@ export interface BookSheet {
 	denied: boolean;
 }
 
+/** A lookup sheet as read: the headers its spec keeps, each row by header. Never sent. */
+interface BookLookup {
+	sheet: string;
+	rows: readonly Readonly<Record<string, string>>[];
+}
+
 export interface Book {
 	sheets: readonly BookSheet[];
+	/** The book's lookup sheets (absent when its spec has none): read for what a sheet names, never sent. */
+	lookups?: readonly BookLookup[];
 	/** The workbook's own: sheets that are not v1, a cut-over date that does not read. */
 	warnings: readonly string[];
 }
@@ -98,13 +113,13 @@ function cellWarning(column: SheetColumn, value: string, mark: CellMark | undefi
 
 /** One v1 sheet: its headers by the rules, then its rows. */
 function sheetOf(
-	key: WorkbookSheetKey,
+	{ key, columns }: BookSheetSpec,
 	raw: RawSheet,
 	may: (kind: WorkbookKindKey) => boolean
 ): BookSheet {
 	const sheet = WORKBOOK_SHEETS[key];
 	const forbidden = sheet.kinds.map((route) => route.kind).filter((kind) => !may(kind));
-	const byHeader = new Map(sheet.columns.map((column) => [column.header, column]));
+	const byHeader = new Map(columns.map((column) => [column.header, column]));
 	const known = (name: string) =>
 		byHeader.has(name) || (INFO_HEADERS as readonly string[]).includes(name);
 
@@ -170,27 +185,75 @@ function sheetOf(
 	};
 }
 
-/** The workbook `raw` by the v1 rules; `may` says which kinds the person may import. */
+/** A lookup sheet: the headers its spec keeps, a row for each line that holds any of them. */
+function lookupOf(spec: BookLookupSpec, raw: RawSheet): BookLookup {
+	const columns = spec.columns.flatMap((header) => {
+		const at = raw.headers.indexOf(header);
+		return at < 0 ? [] : [{ header, at }];
+	});
+	const rows = raw.rows
+		.map(({ cells }) =>
+			Object.fromEntries(columns.map(({ header, at }) => [header, cells[at] ?? '']))
+		)
+		.filter((row) => Object.values(row).some((value) => value !== ''));
+	return { sheet: spec.sheet, rows };
+}
+
+/** A sheet after its book's own last step (keys it makes, members a lookup gives); a refused sheet has none. */
+function finished(
+	sheet: BookSheet,
+	finish: BookFinish | undefined,
+	context: FinishContext
+): BookSheet {
+	if (!finish || sheet.refused) return sheet;
+	const out = finish(sheet.rows, context);
+	return {
+		...sheet,
+		rows: sheet.rows.map((row, i) => ({
+			...row,
+			row: out[i]?.row ?? row.row,
+			warnings: out[i]?.warnings ?? row.warnings
+		}))
+	};
+}
+
+/**
+ * The workbook `raw` by the rules of `spec` (the v1 workbook unless a book says otherwise); `may` says which kinds the
+ * person may import. A lookup sheet of the spec is read and handed back in `lookups`, never as a sheet to send.
+ */
 export function readBook(
 	raw: RawBook,
-	may: (kind: WorkbookKindKey) => boolean
+	may: (kind: WorkbookKindKey) => boolean,
+	spec: BookSpec = V1_BOOK
 ): Book | { refused: BookRefusal } {
 	if (!raw.readMe) return { refused: 'no_read_me' };
-	const version = raw.readMe[VERSION] ?? '';
+	const version = raw.readMe[spec.versionHeader] ?? '';
 	if (version === '') return { refused: 'no_version' };
-	if (Number(version) !== 1) return { refused: { version } };
+	if (Number(version) !== Number(spec.version)) return { refused: { version } };
 
+	const known = [...bookSheetNames(spec), ...(spec.ignored ?? [])];
 	const warnings = raw.sheetNames
-		.filter((name) => name !== README && !BOOK_SHEETS.includes(name))
+		.filter((name) => name !== spec.readme && !known.includes(name))
 		.map((name) => `sheet ${quote(name)} is not a v1 sheet: ignored`);
-	const cutOver = raw.readMe[CUT_OVER] ?? '';
+	const cutOver = spec.cutOverHeader ? (raw.readMe[spec.cutOverHeader] ?? '') : '';
 	if (cutOver !== '' && !isCutOver(cutOver))
 		warnings.push(`the cut-over date ${quote(cutOver)} is not a date (YYYY-MM-DD)`);
 
-	const sheets = SHEET_ORDER.flatMap((key) => {
-		const found = raw.sheets.find((sheet) => sheet.name === WORKBOOK_SHEETS[key].sheet);
-		return found ? [sheetOf(key, found, may)] : [];
+	const lookups = (spec.lookups ?? []).flatMap((lookup) => {
+		const found = raw.sheets.find((sheet) => sheet.name === lookup.sheet);
+		return found ? [lookupOf(lookup, found)] : [];
+	});
+	const context: FinishContext = {
+		lookups: new Map(lookups.map((lookup) => [lookup.sheet, lookup.rows])),
+		sheets: new Map()
+	};
+	const sheets = spec.sheets.flatMap((sheetSpec) => {
+		const found = raw.sheets.find((sheet) => sheet.name === sheetSpec.sheet);
+		if (!found) return [];
+		const sheet = finished(sheetOf(sheetSpec, found, may), sheetSpec.finish, context);
+		(context.sheets as Map<WorkbookSheetKey, BookRow[]>).set(sheet.key, [...sheet.rows]);
+		return [sheet];
 	});
 	if (sheets.length === 0) return { refused: 'no_sheets' };
-	return { sheets, warnings };
+	return { sheets, warnings, ...(lookups.length > 0 ? { lookups } : {}) };
 }

@@ -21,7 +21,8 @@ const GO_PREFS: ReturnType<typeof preferencesToWire> = {
 	dock: 'side',
 	auto_hide_dock: true,
 	density: 'compact',
-	transparency: 'reduced'
+	transparency: 'reduced',
+	shortcuts: false
 };
 const WEB_PREFS: ServerPreferences = {
 	palette: 'ocean',
@@ -29,7 +30,8 @@ const WEB_PREFS: ServerPreferences = {
 	dock: 'side',
 	autoHideDock: 'on',
 	density: 'compact',
-	transparency: 'reduced'
+	transparency: 'reduced',
+	shortcuts: 'off'
 };
 
 function answer(body: unknown) {

@@ -48,19 +48,24 @@ describe("reassign is Go's assign", () => {
 });
 
 describe('the list', () => {
-	it('narrows by assignee, never by the old owner_membership_id', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
+	it('narrows by owner, never by the old assignee or owner_membership_id', async () => {
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(json({ items: [], sort: 'created:desc', has_more: false }));
 		vi.stubGlobal('fetch', fetchMock);
-		await listLeads({ assignee: U(3) });
+		await listLeads({ owner: [U(3), U(4)] });
 		const q = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x').searchParams;
-		expect(q.get('assignee')).toBe(U(3));
+		expect(q.getAll('owner')).toEqual([U(3), U(4)]);
+		expect(q.has('assignee')).toBe(false);
 		expect(q.has('owner_membership_id')).toBe(false);
 	});
 });
 
 describe('reminders', () => {
 	it('"mine" is responsible=me: it includes a leaver\'s reminders when the caller is their manager', async () => {
-		const fetchMock = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValue(json({ items: [], sort: 'created:desc', has_more: false }));
 		vi.stubGlobal('fetch', fetchMock);
 		await listReminders({ responsible: 'me' });
 		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
@@ -82,6 +87,7 @@ describe('reminders', () => {
 							state: 'pending'
 						})
 					],
+					sort: 'due:asc',
 					has_more: false
 				})
 			)

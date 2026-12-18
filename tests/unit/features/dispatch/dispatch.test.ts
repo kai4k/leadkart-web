@@ -129,6 +129,9 @@ describe('view-model', () => {
 		expect(transitionLabel('in_transit')).toBe('Mark in transit');
 		expect(consignmentStatus('failed')).toEqual({ label: 'Failed', variant: 'danger' });
 		expect(consignmentStatus('delivered').variant).toBe('success');
+		// the order went back to quotation: never dispatched, nothing to do by hand
+		expect(consignmentStatus('withdrawn')).toEqual({ label: 'Withdrawn', variant: 'neutral' });
+		expect(nextTransitions('withdrawn')).toEqual([]);
 		expect(consignmentStatus('dispatching')).toEqual({ label: 'Dispatching', variant: 'info' });
 		expect(consignmentStatus('dispatch_failed')).toEqual({
 			label: 'Dispatch failed',

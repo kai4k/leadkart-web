@@ -22,6 +22,7 @@ export { ListPersonMembershipsResponse } from './schema/ListPersonMembershipsRes
 export { UpdatePersonProfileRequest } from './schema/UpdatePersonProfileRequest';
 export { GlobalSuspendPersonRequest } from './schema/GlobalSuspendPersonRequest';
 export { PlatformResetPasswordRequest } from './schema/PlatformResetPasswordRequest';
+export { MfaResetRequest } from './schema/MfaResetRequest';
 export { EmailChangeRequestDto } from './schema/EmailChangeRequestDto';
 export { ListEmailChangeRequestsResponse } from './schema/ListEmailChangeRequestsResponse';
 export { DenyEmailChangeRequestRequest } from './schema/DenyEmailChangeRequestRequest';

@@ -69,7 +69,7 @@ async function leadsPage(page: Page, transparency: string) {
 		method: 'GET',
 		path: '/api/v1/crm/leads',
 		status: 200,
-		body: { items, has_more: false }
+		body: { items, has_more: false, sort: 'created:desc' }
 	});
 	await registerMock(LEAD_OWNER_NAMES);
 	await page.setViewportSize({ width: 1280, height: 800 });
