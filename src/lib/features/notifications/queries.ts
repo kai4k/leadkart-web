@@ -1,9 +1,10 @@
 /**
  * TanStack Query hooks for the caller's inbox.
  *
- * The badge is ONE cheap read (`unread-count`), kept by the app's defaults: it is fresh for 30 s, is read again
- * when the tab regains focus once stale, when the person navigates once stale (`NotificationBell`), and after
- * every mark-read / mark-all / dismiss. Nothing polls.
+ * The badge is ONE cheap read (`unread-count`): it is read again every minute while the tab is open and visible (not
+ * while it is hidden), when the tab regains focus once stale (fresh for 30 s), when the person navigates once stale
+ * (`NotificationBell`), and after every mark-read / mark-all / dismiss. A count that rises since the last read also
+ * reads the inbox list again when the inbox is open (a closed one is only marked stale: the next open reads it fresh).
  * The list is read only while the inbox is open (the panel mounts it), a keyset page at a time.
  *
  * Marking read and dismissing answer 204 and mark-all answers a count: the answer is deterministic, so a write
@@ -24,12 +25,27 @@ const notificationKeys = {
 	list: () => [...queryRoots.notifications, 'list'] as const
 };
 
+/** How often the badge asks again while the tab is open and visible. */
+const POLL_MS = 60_000;
+
 /** The unread count for the bell; off for a signed-out shell or one the caller may not read. */
 export function unreadCountQuery(getEnabled: () => boolean) {
+	const qc = useQueryClient();
 	return createQuery(() => ({
 		queryKey: notificationKeys.count(),
-		queryFn: ({ signal }: { signal: AbortSignal }) => api.getUnreadCount(signal),
-		enabled: getEnabled()
+		queryFn: async ({ signal }: { signal: AbortSignal }) => {
+			const before = qc.getQueryData<number>(notificationKeys.count());
+			const count = await api.getUnreadCount(signal);
+			// something new arrived: the open inbox shows it (a closed one has no observer, so it is only marked stale)
+			if (before !== undefined && count > before) {
+				void qc.invalidateQueries({ queryKey: notificationKeys.list() });
+			}
+			return count;
+		},
+		enabled: getEnabled(),
+		refetchInterval: POLL_MS,
+		// a hidden tab asks nothing: it reads once when shown again (the focus refetch of the app's defaults)
+		refetchIntervalInBackground: false
 	}));
 }
 

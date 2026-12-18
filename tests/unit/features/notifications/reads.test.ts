@@ -11,6 +11,7 @@ const h = vi.hoisted(() => ({
 }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
+	useQueryClient: () => ({ getQueryData: () => undefined, invalidateQueries: vi.fn() }),
 	createQuery: (fn: () => Record<string, unknown>) => {
 		h.queries.push(fn);
 		return {};
