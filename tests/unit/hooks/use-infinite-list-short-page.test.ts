@@ -32,8 +32,14 @@ vi.mock('@tanstack/svelte-query', () => ({
 
 import { createInfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 
-const firstPage = (hasMore: boolean) => ({
-	pages: [{ items: [], has_more: hasMore, next_cursor: hasMore ? 'c2' : undefined }],
+const firstPage = (hasMore: boolean, rows = 0) => ({
+	pages: [
+		{
+			items: Array.from({ length: rows }, (_, i) => i),
+			has_more: hasMore,
+			next_cursor: hasMore ? 'c2' : undefined
+		}
+	],
 	pageParams: [undefined]
 });
 
@@ -76,13 +82,13 @@ describe('createInfiniteList on a short page', () => {
 		dispose();
 	});
 
-	it('keeps loading past an empty page when the list says so, and stops there when it does not', () => {
-		q.data = firstPage(true);
+	it('the scroll sentinel keeps loading past a full page when the list says so, and stops there when it does not', () => {
+		q.data = firstPage(true, 20);
 		q.hasNextPage = true;
 		q.fetchNextPage = vi.fn();
 		for (const [continuesAfter, loads] of [
 			[() => true, 1],
-			[undefined, 0]
+			[() => false, 0]
 		] as const) {
 			q.fetchNextPage.mockClear();
 			const { value, dispose } = inRoot(() =>

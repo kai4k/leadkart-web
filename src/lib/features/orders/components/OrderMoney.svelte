@@ -8,6 +8,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, Skeleton } from '#lib/components/ui/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
@@ -110,6 +111,9 @@
 			{/snippet}
 		</ListRow>
 	{/each}
+	{#if receipts.hasNextPage}
+		<InfiniteListFooter list={receipts} />
+	{/if}
 
 	{#each order.stalled_receipts ?? [] as s (s.receipt_id)}
 		<ListRow>

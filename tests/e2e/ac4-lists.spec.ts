@@ -132,6 +132,34 @@ test.describe('receipts list', () => {
 		await expect(page).not.toHaveURL(/status=/);
 		await expect(page.getByTestId('receipts-list').getByText('RCT-0001')).toBeVisible();
 	});
+
+	// Go 5az: a scan budget may answer a page of no rows with `has_more`; the list searches on by itself, never "No receipt matches"
+	test('searches past an empty page that has more, and never says "No receipt matches" meanwhile', async ({
+		page
+	}) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: PATH,
+				status: 200,
+				body: { items: [], has_more: true, next_cursor: 'Y3Vyc29yMg', sort: 'date:desc' }
+			},
+			{
+				method: 'GET',
+				path: PATH,
+				query: { cursor: 'Y3Vyc29yMg' },
+				status: 200,
+				body: { items: [row(1)], has_more: false, sort: 'date:desc' }
+			}
+		]);
+		await open(page);
+		await expect(page.getByTestId('receipts-list').getByText('RCT-0001')).toBeVisible();
+		await expect(page.getByText('No receipt matches')).toHaveCount(0);
+		const cursors = (await listMockCalls())
+			.filter((c) => c.method === 'GET' && c.path === PATH)
+			.map((c) => new URLSearchParams(c.query ?? '').get('cursor'));
+		expect(cursors).toEqual([null, 'Y3Vyc29yMg']);
+	});
 });
 
 test.describe('supplier payments list', () => {

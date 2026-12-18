@@ -24,11 +24,15 @@
 	const status = $derived(
 		list.isFetchingNextPage
 			? $_('common.list.loadingMore')
-			: list.truncated
-				? $_('common.list.truncated')
-				: !list.hasNextPage && list.items.length > 0
-					? $_('common.list.end')
-					: ''
+			: list.searching
+				? $_('common.list.searching')
+				: list.paused && list.items.length === 0
+					? $_('common.list.nothingYet')
+					: list.truncated
+						? $_('common.list.truncated')
+						: !list.hasNextPage && list.items.length > 0
+							? $_('common.list.end')
+							: ''
 	);
 
 	// Runs before the DOM update that removes the button, while it still has focus to be checked.
@@ -55,9 +59,9 @@
 			size="sm"
 			loading={list.isFetchingNextPage}
 			focusableWhileLoading
-			onclick={() => void list.query.fetchNextPage()}
+			onclick={() => (list.paused ? list.keepSearching() : void list.query.fetchNextPage())}
 		>
-			Load more
+			{list.paused ? $_('common.list.keepSearching') : 'Load more'}
 		</Button>
 	{/if}
 </div>

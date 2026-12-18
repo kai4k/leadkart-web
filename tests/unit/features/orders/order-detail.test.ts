@@ -84,7 +84,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 }));
 
 // the receipts of the order the section lists, and the one Try again of a receipt that waits
-const receipts = vi.hoisted(() => ({ items: [] as unknown[] }));
+const receipts = vi.hoisted(() => ({ items: [] as unknown[], more: false }));
 vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
 	recordReceiptMutation: mutation,
@@ -95,7 +95,12 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 		},
 		get state() {
 			return receipts.items.length === 0 ? 'empty' : 'ready';
-		}
+		},
+		get hasNextPage() {
+			return receipts.more;
+		},
+		sentinelRef: null,
+		query: { fetchNextPage: vi.fn() }
 	})
 }));
 
@@ -448,6 +453,20 @@ describe('what the order waits for by event', () => {
 		render();
 		expect(section('payments')?.textContent).toContain('RCT-0007');
 		expect(section('payments')?.textContent).toContain('Token of its order');
+	});
+
+	it("loads the order's receipts past the first page", () => {
+		receipts.more = true;
+		q.order = ready(order('confirmed'));
+		render();
+		expect(section('payments')?.textContent).toContain('Load more');
+		receipts.more = false;
+	});
+
+	it('offers no Load more when every receipt is there', () => {
+		q.order = ready(order('confirmed'));
+		render();
+		expect(section('payments')?.textContent).not.toContain('Load more');
 	});
 
 	it('names a receipt that is still waiting, with the day it began', () => {

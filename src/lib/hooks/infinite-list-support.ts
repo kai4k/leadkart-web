@@ -25,6 +25,9 @@ export function scrollToTop(from: HTMLElement | null): void {
 	}
 }
 
+/** Requests in a row a list makes by itself past a short page, before it asks to "Keep searching". */
+export const SEARCH_REQUESTS = 5;
+
 const INVALID_CURSOR = 'invalid_cursor';
 
 /**
