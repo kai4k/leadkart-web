@@ -12655,7 +12655,7 @@ export interface paths {
 						'application/json': components['schemas']['ListProductsResponse'];
 					};
 				};
-				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_query` — a malformed cursor, or a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_missing_filter` — a `missing` value that names no gap; `invalid_page_size` — `page_size` is not a positive integer */
+				/** @description `invalid_status_filter` — `status` is not active, inactive or all; `invalid_cursor` — a malformed cursor, or a cursor of another company; `invalid_query` — a `search`, `dosage_form` or `manufacturer` filter holding the NUL character (`%00`; it used to be a 500); or a `category`, `low_stock` or `expiring_within_days` value the server cannot read, named in `errors{<param>: [<rule>]}` (rules on each parameter); `invalid_missing_filter` — a `missing` value that names no gap; `invalid_page_size` — `page_size` is not a positive integer */
 				400: {
 					headers: {
 						[name: string]: unknown;
@@ -15147,9 +15147,10 @@ export interface paths {
 		 *     pool, manual, missing and handover views offer `created:desc` only (400 `sort_not_offered`
 		 *     otherwise). A cursor belongs to the sort that issued it (400 `invalid_cursor` otherwise).
 		 *
-		 *     A `name` search under any sort but `name:asc` and `name:desc` is read through the name index and ordered by the
-		 *     sort: one that starts more than 500 of the caller's own leads (their scope, with every other filter applied) is
-		 *     400 `search_too_broad` (the list query refusal): type more of the name. The name sorts walk the name index in order and have no cap.
+		 *     A `name` search is a walk like every other filter. Under `name:asc` / `name:desc` it walks the name index from the
+		 *     prefix; under any other sort the walk follows that sort's index and the name is a residual, so a page may be short,
+		 *     even empty, with `has_more: true` and a `next_cursor`: keep asking while `has_more` is true (BFF_API_CHANGES 5bb).
+		 *     There is no `search_too_broad` on this list.
 		 */
 		get: {
 			parameters: {
@@ -24616,7 +24617,7 @@ export interface paths {
 		 *     `received_on`), `customer_lead_id`, `order_id` (the receipts earmarked to an order, its token's included; no UUID is 400
 		 *     `invalid_id`), and `q`, a search of 2 to 100 characters read as the start of the receipt's number as printed
 		 *     (`RCT-0042`, any case), the start of its reference (any case) and the start of a customer's name; a name that matches
-		 *     more than 500 customers is 400 `customer_query_too_broad`. A number or reference prefix that starts more than 1000 of the receipts the caller may see and asked for (their scope, customer, order, status, method and dates applied) is 400 `search_too_broad`. A refused query is 400 with the code of the shared grammar
+		 *     more than 200 customers is 400 `customer_query_too_broad`. The list is a walk of the sort's index under the list scan budget (1,000 index rows a request, 1,001 entries read): a page may be short, even empty, with `has_more: true` and a `next_cursor` on the last row scanned; keep asking while `has_more` is true (BFF_API_CHANGES 5az). A refused query is 400 with the code of the shared grammar
 		 *     (`invalid_sort`, `too_many_values`, `invalid_filter`, `invalid_received_from`, `invalid_received_to`,
 		 *     `invalid_received_range`, `search_query_too_short`, `search_query_too_long`, `invalid_cursor`, `invalid_page_size`).
 		 *     Follows the caller's orders lead scope (ADR 0075): a receipt of a customer outside it is never listed, whatever the
@@ -40771,7 +40772,7 @@ export interface paths {
 		 *     account, `unapplied` = all of it on account, `partly_applied`), `method` (repeatable), `paid_from` / `paid_to`
 		 *     (inclusive), `supplier_id`, and `q` (2 to 100 characters, starts-with, any case) over the payment's number
 		 *     (`PAY-0042`), its reference and the names of the suppliers: a name matching more than 50 suppliers is 400
-		 *     `search_too_broad`. A number or reference prefix that starts more than 1000 of the payments the read asks for (its supplier, status, method and dates applied) is the same 400. A cancelled payment stays listed, with its `cancelled_at`. Gate `purchase.payments.read`.
+		 *     `search_too_broad`. The list is a walk of the sort's index under the list scan budget (1,000 index rows a request, 1,001 entries read): a page may be short, even empty, with `has_more: true` and a `next_cursor` on the last row scanned; keep asking while `has_more` is true (BFF_API_CHANGES 5az). A cancelled payment stays listed, with its `cancelled_at`. Gate `purchase.payments.read`.
 		 */
 		get: {
 			parameters: {
