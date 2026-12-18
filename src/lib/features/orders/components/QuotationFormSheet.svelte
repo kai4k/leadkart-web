@@ -7,6 +7,7 @@
 	import { MissingFieldError, type MissingField } from '#lib/api/errors.ts';
 	import { onField, onLines } from '#lib/api/on-field.ts';
 	import { FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
@@ -155,9 +156,13 @@
 		{:else if customerLeadId && !quotation && pickedWithoutState}
 			<p class="body-sm" data-testid="customer-state-missing">
 				This lead has no state yet, and GST is worked out from it.
-				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: customerLeadId })}>
+				<Button
+					variant="link"
+					size="sm"
+					href={resolve('/(app)/leads/[id=uuid]', { id: customerLeadId })}
+				>
 					Open the lead to pick its state
-				</a>
+				</Button>
 			</p>
 		{/if}
 		<QuoteLinesEditor

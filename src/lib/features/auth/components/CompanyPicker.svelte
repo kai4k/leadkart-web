@@ -87,9 +87,13 @@
 	{/if}
 	{#snippet footer()}
 		{#if mode === 'switch'}
-			<a class="link" href={resolve('/(app)/home')}>{$_('auth.chooseCompany.back')}</a>
+			<Button variant="link" size="sm" href={resolve('/(app)/home')}>
+				{$_('auth.chooseCompany.back')}
+			</Button>
 		{:else}
-			<a class="link" href={resolve('/(auth)/signin')}>{$_('auth.chooseCompany.otherAccount')}</a>
+			<Button variant="link" size="sm" href={resolve('/(auth)/signin')}>
+				{$_('auth.chooseCompany.otherAccount')}
+			</Button>
 		{/if}
 	{/snippet}
 </AuthCard>

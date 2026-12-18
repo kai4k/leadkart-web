@@ -7,6 +7,7 @@
 	import { ConflictError } from '#lib/api/errors.ts';
 	import { onField } from '#lib/api/on-field.ts';
 	import { FormSheet, Select, TextField } from '#lib/components/form/index.ts';
+	import { Button } from '#lib/components/ui/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { GST_STATE_OPTIONS } from '#lib/utils/gst-states.ts';
 	import { createLeadMutation, updateLeadMutation } from '../queries';
@@ -101,9 +102,13 @@
 		/>
 		{#if holderOfPhone}
 			<p class="body-sm">
-				<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: holderOfPhone })}>
+				<Button
+					variant="link"
+					size="sm"
+					href={resolve('/(app)/leads/[id=uuid]', { id: holderOfPhone })}
+				>
 					Open the lead with this number
-				</a>
+				</Button>
 			</p>
 		{/if}
 		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2">

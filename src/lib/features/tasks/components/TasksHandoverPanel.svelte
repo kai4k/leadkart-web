@@ -49,7 +49,9 @@
 {#snippet leadCell(task: WorkItem)}
 	{#if task.lead_id}
 		<!-- a link to the lead this task belongs to (it moves with the lead when the lead is reassigned) -->
-		<a class="link" href={resolve('/(app)/leads/[id=uuid]', { id: task.lead_id })}>Open lead</a>
+		<Button variant="link" size="sm" href={resolve('/(app)/leads/[id=uuid]', { id: task.lead_id })}>
+			Open lead
+		</Button>
 	{:else}
 		—
 	{/if}
