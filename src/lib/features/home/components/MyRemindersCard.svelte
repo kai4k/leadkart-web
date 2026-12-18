@@ -34,7 +34,7 @@
 	const footer = $derived(
 		shownFooter(
 			{
-				action: viewAll(t, 'followUpsToday', title, undefined, { followUpsOwner: 'me' })
+				action: viewAll(t, 'followUpsToday', title, undefined, { followUpsResponsible: 'me' })
 			},
 			links()
 		)

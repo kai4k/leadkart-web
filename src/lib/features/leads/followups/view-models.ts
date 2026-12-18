@@ -68,17 +68,6 @@ export type FollowUpUrlFilters = {
 	type?: string[];
 };
 
-/**
- * The owner filter a hand-over from Home starts with: "my own" is the caller, read from the page state (Home's card lists the
- * reminders that remind the caller; its View all opens the same set, not the whole team's).
- */
-export function presetOwners(
-	state: Pick<App.PageState, 'followUpsOwner'>,
-	membershipId: string | undefined
-): string[] | undefined {
-	return state.followUpsOwner === 'me' && membershipId ? [membershipId] : undefined;
-}
-
 /** What the page holds and the URL never does: the members a reminder reminds, the typed phone or name. */
 export interface FollowUpPageFilters {
 	owner?: string[];

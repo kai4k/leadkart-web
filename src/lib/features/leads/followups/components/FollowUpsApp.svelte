@@ -34,7 +34,6 @@
 	import {
 		followUpListParams,
 		followUpRow,
-		presetOwners,
 		type FollowUpPageFilters,
 		type FollowUpRowVm,
 		type FollowUpUrlFilters
@@ -66,21 +65,13 @@
 		leadSectionViews(session.canAny, session.capabilities, session.inTenantContext)
 	);
 	const canAct = $derived(session.canAny(...ACTION.leadManage));
-	// who reads no team's leads sees the reminders that remind them
-	const mine = $derived(!session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll));
+	// who reads no team's leads sees the reminders that remind them; so does one Home's "View all" of My reminders sent
+	// here (page state, never the URL), until they choose whose they want
+	const handedMine = untrack(() => page.state.followUpsResponsible === 'me');
+	const mine = $derived(handedMine || !session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll));
 	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
-	// opened from Home's "View all" of my own reminders: the owner filter starts as the caller (page state, never the URL),
-	// once, so the person can still clear it
-	$effect(() => {
-		untrack(() => {
-			const preset = presetOwners(page.state, session.principal?.membershipId);
-			if (!preset || !ownerOffered || !pageFilters || pageFilters.hasActive) return;
-			pageFilters.set('owner', preset);
-			for (const id of preset) pageFilters.name(id, 'Me');
-		});
-	});
 	const fields = $derived<FilterBarField[]>(
 		ownerOffered
 			? [

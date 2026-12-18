@@ -679,13 +679,13 @@ describe('shownFooter: the one place a list card’s footer is resolved and gate
 		const withState = {
 			...action,
 			link: 'stock' as const,
-			state: { followUpsOwner: 'me' as const }
+			state: { followUpsResponsible: 'me' as const }
 		};
 		expect(shownFooter({ action: withState }, { stock: '/inventory' })?.action).toEqual({
 			label: 'View all',
 			name: 'View all, Stock alerts',
 			href: '/inventory',
-			state: { followUpsOwner: 'me' }
+			state: { followUpsResponsible: 'me' }
 		});
 	});
 	it('drops the link into an app the caller may not open, and keeps a note', () => {

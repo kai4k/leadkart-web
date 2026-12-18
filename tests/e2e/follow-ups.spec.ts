@@ -214,9 +214,9 @@ test.describe('Follow-ups: from Home', () => {
 			.getByRole('link', { name: /^View all/ })
 			.click();
 		await expect(page.getByTestId('follow-ups-list')).toBeVisible();
-		await expect
-			.poll(async () => (await reads()).at(-1)?.getAll('owner'))
-			.toEqual([TEST_MEMBERSHIP_ID]);
+		// the card is responsible=me (a leaver's reminders the caller holds included), so View all opens that same set
+		await expect.poll(async () => (await reads()).at(-1)?.get('responsible')).toBe('me');
+		expect((await reads()).at(-1)?.getAll('owner')).toEqual([]);
 		const url = new URL(page.url());
 		expect(url.pathname).toBe('/leads/followups');
 		expect(url.search).toBe('?due=today');
