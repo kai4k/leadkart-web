@@ -118,6 +118,8 @@ export const FILE_PERSON: Readonly<Record<string, Profile | 'superadmin'>> = {
 	dispatch: 'impersonation',
 	// books goods in and a return of the company as the company (an impersonation session)
 	purchase: 'impersonation',
+	// records receipts, refunds, credit and cancels of the company as the company (an impersonation session)
+	credit: 'impersonation',
 	// makes a lead and its reminder as the company (an impersonation session), then reschedules and finishes it
 	'follow-ups': 'impersonation',
 	// imports the company's leads workbook as the company's Administrator (assigning it needs ownership)
