@@ -403,6 +403,7 @@
 			"email_change": "Sign-in email",
 			"members_added": "New people in your team",
 			"member_signed_in_elsewhere": "Signed in elsewhere",
+			"account_security": "Account security",
 			"other": "Notice"
 		}
 	},
@@ -1240,7 +1241,6 @@
 			"post:/orders/approvals/{}/cancel": "Withdrew a discount or write-off request",
 			"post:/orders/quotations/{}/reject": "Rejected a quotation",
 			"patch:/orders/opening-receivables/{}": "Added the bill number of a customer's opening bill",
-			"post:/orders/opening-receivables/{}/payments": "Recorded a payment against an opening balance",
 			"post:/orders/invoices/{}/due-date-changes": "Changed an invoice's due date",
 			"post:/orders/invoices/{}/reminders": "Logged a payment reminder for an invoice",
 			"post:/orders/deposit-slips": "Made a deposit slip",
@@ -1263,7 +1263,6 @@
 			"post:/orders/cheques/{}/notices": "Recorded a legal notice for a bounced cheque",
 			"post:/orders/cheques/{}/complaints": "Recorded a complaint for a bounced cheque",
 			"post:/orders/cheques/{}/settlements": "Recorded a settlement of a bounced cheque",
-			"post:/orders/orders/{}/token-payment": "Recorded a token payment on an order",
 			"post:/orders/orders/{}/confirm": "Confirmed an order",
 			"post:/orders/orders/{}/pack": "Packed an order",
 			"post:/orders/orders/{}/invoice": "Invoiced an order",
@@ -1338,7 +1337,6 @@
 			"post:/purchase/bills": "Entered a supplier bill",
 			"post:/purchase/bills/{}/variance-acceptances": "Accepted a bill's rate difference",
 			"post:/purchase/payments": "Recorded a supplier payment",
-			"post:/purchase/payments/{}/allocations": "Applied an advance payment to bills",
 			"post:/purchase/debit-notes": "Issued a debit note",
 			"post:/purchase/debit-notes/{}/credit-notes": "Recorded a supplier's credit note on a debit note",
 			"post:/purchase/debit-notes/{}/retry": "Retried a debit note",

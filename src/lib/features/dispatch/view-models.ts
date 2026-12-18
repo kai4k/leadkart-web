@@ -63,7 +63,9 @@ const STATUS: Readonly<Record<ConsignmentStatus, { label: string; variant: Badge
 	dispatched: { label: 'Dispatched', variant: 'info' },
 	in_transit: { label: 'In transit', variant: 'info' },
 	delivered: { label: 'Delivered', variant: 'success' },
-	failed: { label: 'Failed', variant: 'danger' }
+	failed: { label: 'Failed', variant: 'danger' },
+	// the order went back to quotation: the note was never dispatched, and the next pack makes it pending again
+	withdrawn: { label: 'Withdrawn', variant: 'neutral' }
 };
 
 export function consignmentStatus(status: ConsignmentStatus): {
@@ -86,7 +88,8 @@ const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
 	dispatched: ['in_transit', 'delivered', 'failed'],
 	in_transit: ['delivered', 'failed'],
 	delivered: [],
-	failed: []
+	failed: [],
+	withdrawn: []
 };
 
 export function nextTransitions(status: ConsignmentStatus): readonly TransitionKind[] {
