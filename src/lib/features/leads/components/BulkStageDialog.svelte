@@ -1,54 +1,48 @@
 <script lang="ts">
 	/**
 	 * Move the ticked leads to one stage. A lost stage asks why (Go refuses it without a reason); a lead that cannot
-	 * make the move (a backtrack, already won or lost) is skipped and stays ticked, the rest change.
+	 * make the move (a backtrack, already won or lost) is skipped and stays ticked, the rest change. The stage starts
+	 * empty: a stage nobody chose is not sent.
 	 */
-	import { FormDialog, Select, TextareaField } from '#lib/components/form/index.ts';
-	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import { Select, TextareaField } from '#lib/components/form/index.ts';
+	import type { CommandIds } from '#lib/utils/command-ids.ts';
 	import { plural } from '#lib/utils/format.ts';
 	import { bulkStageMutation } from '../queries';
 	import { bulkStageSchema, type BulkChangeResult } from '../schemas';
 	import { STAGE_LABEL } from '../view-models';
+	import BulkChangeDialog from './BulkChangeDialog.svelte';
 
 	type Props = {
 		ids: readonly string[];
+		commandIds: CommandIds;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 		onDone: (result: BulkChangeResult) => void;
 	};
-	let { ids, open = $bindable(false), onOpenChange, onDone }: Props = $props();
+	let { ids, commandIds, open = $bindable(false), onOpenChange, onDone }: Props = $props();
 
 	const mutation = bulkStageMutation();
-	useResetOnChange(() => open, mutation);
-	// one command id per opening: sending the same dialog again after a lost answer changes nothing twice
-	let commandId = $state(crypto.randomUUID());
-	$effect(() => {
-		if (open) commandId = crypto.randomUUID();
-	});
 	const options = Object.entries(STAGE_LABEL).map(([value, label]) => ({ value, label }));
 </script>
 
-<FormDialog
+<BulkChangeDialog
 	bind:open
 	{onOpenChange}
+	{onDone}
+	{ids}
+	{commandIds}
+	{mutation}
 	title="Change stage"
 	description={`Move ${plural(ids.length, 'lead', 'leads')} to one stage. A lead that cannot make the move is skipped.`}
 	submitLabel="Change stage"
 	schema={bulkStageSchema}
-	initial={() => ({ stage: 'contacted' as const, lost_reason: '' })}
-	onSubmit={async (v) => {
-		const result = await mutation.mutateAsync({
-			req: {
-				lead_ids: [...ids],
-				stage: v.stage,
-				...(v.stage === 'lost' ? { lost_reason: v.lost_reason } : {})
-			},
-			commandId
-		});
-		onDone(result);
-	}}
+	initial={() => ({ stage: '', lost_reason: '' }) as never}
+	request={(v, leadIds) => ({
+		lead_ids: [...leadIds],
+		stage: v.stage,
+		...(v.stage === 'lost' ? { lost_reason: v.lost_reason } : {})
+	})}
 	formId="bulk-stage-form"
-	validateOn="blur"
 >
 	{#snippet fields(form)}
 		<Select
@@ -56,6 +50,7 @@
 			name="stage"
 			bind:value={form.values.stage}
 			{options}
+			placeholder="Choose a stage"
 			required
 			error={form.errors.stage}
 		/>
@@ -70,4 +65,4 @@
 			/>
 		{/if}
 	{/snippet}
-</FormDialog>
+</BulkChangeDialog>

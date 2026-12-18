@@ -6,12 +6,15 @@
 	 * says so above the form (409 `reminder_not_pending`) and the worklist re-reads.
 	 */
 	import { Button } from '#lib/components/ui/index.ts';
-	import { DatePicker, FormDialog, TextareaField, TextField } from '#lib/components/form/index.ts';
+	import { DatePicker, FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { reminderDueAt } from '../../view-models';
 	import { rescheduleReminderMutation } from '../../queries';
 	import { rescheduleReminderSchema } from '../../schemas';
-	import { quickPicks } from '../reschedule';
+	import ReminderTimeField from '../../components/ReminderTimeField.svelte';
+	import { fromDate, toCalendarDate } from '@internationalized/date';
+	import { BUSINESS_ZONE } from '#lib/utils/business-time.ts';
+	import { quickPicks, tomorrowPick } from '../reschedule';
 	import type { FollowUpRowVm } from '../view-models';
 
 	type Props = {
@@ -24,7 +27,7 @@
 	const mutation = rescheduleReminderMutation();
 	useResetOnChange(() => open, mutation);
 	// the form opens on tomorrow at ten: the most common move
-	const tomorrow = () => quickPicks(new Date())[1];
+	const tomorrow = () => tomorrowPick(toCalendarDate(fromDate(new Date(), BUSINESS_ZONE)));
 </script>
 
 <FormDialog
@@ -76,12 +79,9 @@
 				required
 				error={form.errors.due_date}
 			/>
-			<TextField
+			<ReminderTimeField
 				label="New due time"
-				name="due_time"
-				type="time"
 				bind:value={form.values.due_time}
-				required
 				error={form.errors.due_time}
 			/>
 		</div>

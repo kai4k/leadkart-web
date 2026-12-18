@@ -41,11 +41,17 @@ export function leadBulkActions(
 	];
 }
 
-/** After a bulk change the leads that were skipped stay ticked, so the person can see which ones and try again. */
+/** A lead already at the target needs nothing more: it is not ticked again (the toast counts it). */
+const DONE_CODES: ReadonlySet<string> = new Set(['unchanged']);
+
+/**
+ * After a bulk change the leads that were skipped for a reason the person can act on stay ticked, so they can see which
+ * ones and try again; the ones already at the target are done and are not.
+ */
 export function keepSkipped(
 	selection: BulkSelection<{ id: string }>,
 	skipped: BulkChangeResult['skipped']
 ): void {
 	selection.clear();
-	for (const s of skipped) selection.toggle(s.lead_id);
+	for (const s of skipped) if (!DONE_CODES.has(s.code)) selection.toggle(s.lead_id);
 }

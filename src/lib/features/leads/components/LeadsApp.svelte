@@ -30,6 +30,7 @@
 		listQuery,
 		type ListState
 	} from '#lib/hooks/index.ts';
+	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { leadSearchParams, searchHint } from '../search';
@@ -171,6 +172,8 @@
 	// the ticked leads (cleared when the filters or the search change) and the bulk change being asked for
 	const picked = createBulkSelection<{ id: string }>(() => listState.scopeKey);
 	let bulk = $state<LeadBulkKind>();
+	// the ids of the bulk commands live with the list, so a dialog closed and opened again with the same request sends the same command
+	const commandIds = createCommandIds();
 	const pickedIds = $derived([...picked.selected]);
 	// a lead that left the list (reassigned away, or gone) is no longer ticked
 	$effect(() => {
@@ -372,7 +375,13 @@
 	load={loadBulkStage}
 	when={bulk === 'stage'}
 	onerror={() => (bulk = undefined)}
-	props={{ ids: pickedIds, open: bulk === 'stage', onOpenChange: closeBulk, onDone: bulkDone }}
+	props={{
+		ids: pickedIds,
+		commandIds,
+		open: bulk === 'stage',
+		onOpenChange: closeBulk,
+		onDone: bulkDone
+	}}
 />
 <LazyComponent
 	load={loadBulkTemperature}
@@ -380,6 +389,7 @@
 	onerror={() => (bulk = undefined)}
 	props={{
 		ids: pickedIds,
+		commandIds,
 		open: bulk === 'temperature',
 		onOpenChange: closeBulk,
 		onDone: bulkDone
@@ -389,7 +399,13 @@
 	load={loadBulkReminder}
 	when={bulk === 'follow-up'}
 	onerror={() => (bulk = undefined)}
-	props={{ ids: pickedIds, open: bulk === 'follow-up', onOpenChange: closeBulk, onDone: bulkDone }}
+	props={{
+		ids: pickedIds,
+		commandIds,
+		open: bulk === 'follow-up',
+		onOpenChange: closeBulk,
+		onDone: bulkDone
+	}}
 />
 <LazyComponent
 	load={loadLeadHandover}
@@ -399,7 +415,12 @@
 		open: bulk === 'reassign',
 		onOpenChange: closeBulk,
 		config: leadHandover,
-		selection: { kind: 'ids', ids: pickedIds, name: `${pickedIds.length} selected leads` },
+		selection: {
+			kind: 'ids',
+			ids: pickedIds,
+			commandIds,
+			name: `${pickedIds.length} selected leads`
+		},
 		rows: leads.items
 	}}
 />

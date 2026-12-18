@@ -5,20 +5,20 @@ import { quickPicks } from '#lib/features/leads/followups/reschedule.ts';
 const pick = (now: string, id: string) => quickPicks(new Date(now)).find((p) => p.id === id);
 
 describe('quickPicks', () => {
-	it('"In 1 hour" is an hour on, as the business clock reads it', () => {
+	it('"In 1 hour" is an hour on, rounded up to the half hour the time field offers', () => {
 		// 2026-12-18 10:20 in India
 		expect(pick('2026-12-18T04:50:00Z', 'hour')).toMatchObject({
 			date: '2026-12-18',
-			time: '11:20'
+			time: '11:30'
 		});
+		// on the half hour it stays
+		expect(pick('2026-12-18T04:30:00Z', 'hour')).toMatchObject({ time: '11:00' });
 	});
 
-	it('"In 1 hour" can cross midnight', () => {
-		// 23:30 in India on the 18th
-		expect(pick('2026-12-18T18:00:00Z', 'hour')).toMatchObject({
-			date: '2026-12-19',
-			time: '00:30'
-		});
+	it('"In 1 hour" is not offered where the time field has no such slot (after 19:30, before 08:00)', () => {
+		// 18:40 in India: an hour on is 19:40; 23:30: past midnight
+		expect(pick('2026-12-18T13:10:00Z', 'hour')).toBeUndefined();
+		expect(pick('2026-12-18T18:00:00Z', 'hour')).toBeUndefined();
 	});
 
 	it('"Tomorrow 10:00" is the next business day at ten', () => {

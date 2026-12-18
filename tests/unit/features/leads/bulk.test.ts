@@ -160,4 +160,33 @@ describe('after a change', () => {
 		keepSkipped(selection, [{ lead_id: U(2), code: 'lead_terminal' }]);
 		expect([...selection.selected]).toEqual([U(2)]);
 	});
+
+	it('does not tick again the leads that were already at the target: they are done', async () => {
+		const { createBulkSelection } = await import('#lib/hooks/use-bulk-selection.svelte.ts');
+		const { keepSkipped } = await import('#lib/features/leads/bulk-actions.ts');
+		const selection = createBulkSelection<{ id: string }>();
+		[U(1), U(2), U(3), U(4)].forEach((id) => selection.toggle(id));
+		keepSkipped(selection, [
+			{ lead_id: U(1), code: 'unchanged' },
+			{ lead_id: U(2), code: 'stage_not_allowed' },
+			{ lead_id: U(3), code: 'lead_not_found' }
+		]);
+		expect([...selection.selected].sort()).toEqual([U(2), U(3)]);
+	});
+});
+
+describe('the command key', () => {
+	it('is the same for the same leads in any order and the same fields, another for another body', async () => {
+		const { bulkRequestKey } = await import('#lib/features/leads/view-models.ts');
+		const a = { lead_ids: [U(2), U(1)], stage: 'interested' as const };
+		expect(bulkRequestKey(a)).toBe(bulkRequestKey({ stage: 'interested', lead_ids: [U(1), U(2)] }));
+		expect(bulkRequestKey(a)).not.toBe(bulkRequestKey({ ...a, stage: 'won' as const }));
+		expect(bulkRequestKey(a)).not.toBe(bulkRequestKey({ ...a, lead_ids: [U(1)] }));
+	});
+
+	it('Go refusing a reused key is worded, by code', () => {
+		expect(describeError(new ApiError(422, undefined, 'idempotency.key_reuse'))).toMatch(
+			/already sent|different/i
+		);
+	});
 });

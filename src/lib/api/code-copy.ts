@@ -137,6 +137,8 @@ const CODES = [
 	'import_rate_limited',
 	'import_chunk_too_large',
 	'command_id_required',
+	// the same command id sent with another body (Go 422): the first one was already carried out; nothing changed now
+	'idempotency.key_reuse',
 	'import_conflict',
 	// The Import inbox (BFF 5r Task 11): a row gone from the caller's inbox, one resolved or dismissed meanwhile, and an
 	// edit that makes it another open row (409 with `twin_row_id`)

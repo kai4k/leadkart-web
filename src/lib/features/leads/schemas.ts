@@ -138,7 +138,11 @@ const lostNeedsReason = (v: { stage: string; lost_reason?: string }) =>
 const LOST_STAGE = 'lost';
 export const bulkStageSchema = z
 	.object({
-		stage: z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']),
+		// starts empty in the dialog: a stage nobody chose is not sent
+		stage: z
+			.string()
+			.min(1, 'form.required')
+			.pipe(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost'])),
 		lost_reason: z.string().trim().max(500).optional()
 	})
 	.refine(lostNeedsReason, {
@@ -146,7 +150,10 @@ export const bulkStageSchema = z
 		message: 'form.required'
 	});
 export const bulkTemperatureSchema = z.object({
-	temperature: z.enum(['hot', 'warm', 'cold', 'dead'])
+	temperature: z
+		.string()
+		.min(1, 'form.required')
+		.pipe(z.enum(['hot', 'warm', 'cold', 'dead']))
 });
 
 // ── Create and edit ─────────────────────────────────────────────────
