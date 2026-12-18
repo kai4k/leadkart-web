@@ -1,6 +1,6 @@
 <!-- src/lib/components/data/BulkActionBar.svelte -->
 <script lang="ts" module>
-	import { tick, type Component } from 'svelte';
+	import type { Component } from 'svelte';
 
 	export interface BulkActionSubItem {
 		id: string;
@@ -47,6 +47,8 @@
 	import { Icon, ChevronDown, MoreHorizontal, X } from '#lib/icons/index.ts';
 	import { getShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { cn } from '#lib/utils/cn.ts';
+	import { focusListRegion } from './focus-list';
+	import { createContainerStep } from '#lib/hooks/use-container-step.svelte.ts';
 
 	/**
 	 * BulkActionBar — sticky bottom action bar that appears once the
@@ -72,27 +74,29 @@
 		selection: BulkSelection<TItem>;
 		actions: BulkAction[];
 		class?: string;
+		/**
+		 * The bar announces its own count (a live region that mounts with its text: often not read the first time).
+		 * An owner with a live region of its own that outlives the bar (ListPane) turns this off.
+		 */
+		announce?: boolean;
 	};
 
-	let { selection, actions, class: className = '' }: Props = $props();
+	let { selection, actions, class: className = '', announce = true }: Props = $props();
 
-	// The inline bar is one row and reads its own width (a size container, the `--container-bulk-*` steps): the first
-	// two actions are always inline; the third shows from `bulk-3`, the rest from `bulk-4`; what does not show inline is
-	// in the More menu, which itself goes away once all are inline. Classes are written out in full for Tailwind.
+	// The inline bar is one row and reads its own width against the `--container-bulk-*` steps: the first two actions
+	// are always inline; the third from `bulk-3`, the rest from `bulk-4`. What does not fit is in the More menu, which
+	// goes away once all are inline. ONE source for the buttons and the menu (the menu is portalled out of the bar, so
+	// no CSS container query could drive it).
 	const ALWAYS = 2;
-	const INLINE_CLASS = [
-		'@min-bulk-3/bulk:inline-flex hidden',
-		'@min-bulk-4/bulk:inline-flex hidden'
-	] as const;
-	const MENU_CLASS = ['@min-bulk-3/bulk:hidden', '@min-bulk-4/bulk:hidden'] as const;
-	const overflow = $derived(
-		actions.flatMap((action, index) =>
-			index >= ALWAYS && !action.subActions ? [{ action, step: index === ALWAYS ? 0 : 1 }] : []
-		)
+	const width = createContainerStep(['--container-bulk-3', '--container-bulk-4']);
+	const placed = $derived(
+		actions.map((action, index) => ({
+			action,
+			inline:
+				index < ALWAYS || Boolean(action.subActions) || width.value >= (index === ALWAYS ? 1 : 2)
+		}))
 	);
-	const stepOf = (action: BulkAction) => overflow.find((o) => o.action === action)?.step;
-	// More goes away at the step where the last overflowing action is inline
-	const moreGone = $derived(MENU_CLASS[Math.max(...overflow.map((o) => o.step), 0)]);
+	const overflow = $derived(placed.filter((p) => !p.inline).map((p) => p.action));
 
 	let pendingConfirm: BulkAction | null = $state(null);
 	let runningId: string | null = $state(null);
@@ -123,27 +127,9 @@
 	$effect(() => {
 		if (selection.count === 0 && runningId === null && pendingConfirm !== null) {
 			pendingConfirm = null;
-			void focusTable();
+			void focusListRegion();
 		}
 	});
-
-	/**
-	 * The bar and the button that opened the dialog leave with the selection, so the dialog has nowhere
-	 * to give focus back to and it would fall to <body>. It goes to the list's table region instead.
-	 */
-	async function focusTable() {
-		await tick();
-		// let the dialog finish its own focus handling first
-		await new Promise<void>((done) => requestAnimationFrame(() => done()));
-		const active = document.activeElement;
-		if (active && active !== document.body) return;
-		const region = document.querySelector<HTMLElement>(
-			'[data-slot="data-table-scroll"], [data-roving-root]'
-		);
-		if (!region) return;
-		if (!region.hasAttribute('tabindex')) region.tabIndex = -1;
-		region.focus();
-	}
 
 	async function runAction(action: BulkAction) {
 		if (action.confirm) {
@@ -239,13 +225,17 @@
 {/snippet}
 
 {#snippet inlineBar()}
-	<p class="body-sm text-foreground whitespace-nowrap" role="status" aria-live="polite">
+	<p
+		class="body-sm text-foreground whitespace-nowrap"
+		role={announce ? 'status' : undefined}
+		aria-live={announce ? 'polite' : undefined}
+		aria-hidden={announce ? undefined : 'true'}
+	>
 		{$_('list.selectedCount', { values: { count: selection.count } })}
 	</p>
 
 	<div class="flex min-w-0 flex-1 items-center gap-1">
-		{#each actions as action (action.id)}
-			{@const step = stepOf(action)}
+		{#each placed.filter((p) => p.inline) as { action } (action.id)}
 			{#if action.subActions && action.subActions.length > 0}
 				{@render subActionMenu(action)}
 			{:else}
@@ -254,8 +244,8 @@
 					variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
 					loading={runningId === action.id}
 					disabled={action.disabled || runningId !== null}
-					class={cn('px-2', step !== undefined && INLINE_CLASS[step])}
-					data-bulk-action={step === undefined ? 'always' : 'overflow'}
+					class="px-2"
+					data-bulk-action
 					aria-label={$_('list.bulkActionFor', {
 						values: { action: action.label, count: selection.count }
 					})}
@@ -275,7 +265,6 @@
 				<Dropdown.Trigger
 					size="icon-sm"
 					variant="secondary"
-					class={moreGone}
 					data-bulk-more
 					aria-label={$_('list.moreActions')}
 					disabled={runningId !== null}
@@ -283,12 +272,8 @@
 					<Icon icon={MoreHorizontal} size="sm" />
 				</Dropdown.Trigger>
 				<Dropdown.Menu align="end">
-					{#each overflow as { action, step } (action.id)}
-						<Dropdown.Item
-							class={MENU_CLASS[step]}
-							disabled={action.disabled}
-							onSelect={() => runAction(action)}
-						>
+					{#each overflow as action (action.id)}
+						<Dropdown.Item disabled={action.disabled} onSelect={() => runAction(action)}>
 							{action.label}
 						</Dropdown.Item>
 					{/each}
@@ -305,7 +290,7 @@
 		aria-label={$_('list.clearSelection')}
 		onclick={() => {
 			selection.clear();
-			void focusTable();
+			void focusListRegion();
 		}}
 	>
 		<Icon icon={X} size="sm" />
@@ -313,7 +298,10 @@
 {/snippet}
 
 {#if selection.count > 0 && !inSlot}
-	<div class={cn('@container/bulk sticky bottom-4 z-10 mx-auto w-full max-w-3xl', className)}>
+	<div
+		{@attach width.attach}
+		class={cn('sticky bottom-4 z-10 mx-auto w-full max-w-3xl', className)}
+	>
 		<div
 			data-slot="bulk-bar"
 			class="material-clay flex w-full items-center gap-2 rounded-full px-2 py-2"

@@ -6,11 +6,13 @@
 	 * `ListRow`); the pane never knows what a row is. Every app built on `AppFrame` has its list here.
 	 */
 	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
 	import type { InfiniteList } from '#lib/hooks/use-infinite-list.svelte.ts';
 	import type { BulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import AppPebble from '#lib/components/ui/AppPebble.svelte';
 	import type { AppKey } from '#lib/config/nav.ts';
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import { focusListRegion } from './focus-list';
 	import BulkActionBar, { type BulkAction } from './BulkActionBar.svelte';
 	import PagedList from './PagedList.svelte';
 	import PaneRow from './PaneRow.svelte';
@@ -84,6 +86,17 @@
 	]);
 	const slot = getShellBottomSlot();
 	const barInline = $derived((selection?.count ?? 0) > 0 && !slot?.phone);
+	// the bar leaves with the selection: focus goes to the rows, not <body> (the bar's button that opened a dialog is gone)
+	let wasInline = false;
+	$effect(() => {
+		const inline = barInline;
+		const gone = wasInline && !inline;
+		wasInline = inline;
+		if (!gone) return;
+		const ended = new AbortController();
+		void focusListRegion(ended.signal);
+		return () => ended.abort();
+	});
 	const indexOf = $derived(new Map(list.items.map((item, i) => [rowKey(item), i])));
 </script>
 
@@ -103,6 +116,12 @@
 	 with many fields scrolls inside the header, which never takes more than 60% of the pane, so the rows stay reachable. -->
 
 <section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
+	<!-- one polite live region that outlives the bar: a region that mounts with its text is often not read the first time -->
+	{#if selection}
+		<p class="sr-only" role="status" aria-live="polite">
+			{barInline ? $_('list.selected', { values: { count: selection.count } }) : ''}
+		</p>
+	{/if}
 	<header
 		class="bg-card border-border flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b p-3"
 	>
@@ -120,7 +139,7 @@
 		<!-- while rows are selected the bulk bar takes the toolbar's place in the same footprint (one row, no added height);
 			 on a phone the bar is the tab bar's and the toolbar stays -->
 		{#if selection && barInline}
-			<BulkActionBar {selection} actions={bulkActions} class="static" />
+			<BulkActionBar {selection} actions={bulkActions} class="static" announce={false} />
 		{:else if toolbar}
 			{@render toolbar()}
 		{/if}

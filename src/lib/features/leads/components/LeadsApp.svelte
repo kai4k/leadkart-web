@@ -418,7 +418,6 @@
 		selection: {
 			kind: 'ids',
 			ids: pickedIds,
-			commandIds,
 			name: `${pickedIds.length} selected leads`
 		},
 		rows: leads.items

@@ -104,7 +104,22 @@ describe('BulkActionBar: the confirm dialog belongs to the selection', () => {
 });
 
 describe('BulkActionBar: one row, the actions that do not fit go under More', () => {
-	function renderFour() {
+	// the bar reads its own width against the --container-bulk-* tokens (rem), in one place for the buttons and the menu
+	function renderFour(width: number) {
+		document.documentElement.style.setProperty('--container-bulk-3', '30.5rem');
+		document.documentElement.style.setProperty('--container-bulk-4', '36rem');
+		document.documentElement.style.fontSize = '16px';
+		vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+			width,
+			height: 0,
+			x: 0,
+			y: 0,
+			top: 0,
+			left: 0,
+			right: width,
+			bottom: 0,
+			toJSON: () => ({})
+		});
 		const selection = createBulkSelection<{ id: string }>();
 		selection.toggle('a');
 		selection.toggle('b');
@@ -124,40 +139,49 @@ describe('BulkActionBar: one row, the actions that do not fit go under More', ()
 		flushSync();
 		return { selection };
 	}
-	const inline = () => [
-		...document.querySelectorAll<HTMLElement>('[data-slot="bulk-bar"] [data-bulk-action]')
-	];
+	afterEach(() => vi.restoreAllMocks());
+	const inline = () =>
+		[...document.querySelectorAll<HTMLElement>('[data-slot="bulk-bar"] [data-bulk-action]')].map(
+			(b) => b.textContent?.trim()
+		);
+	const more = () => document.querySelector<HTMLElement>('[data-bulk-more]');
+	const menu = async () => {
+		more()!.dispatchEvent(
+			new PointerEvent('pointerdown', { bubbles: true, button: 0, pointerType: 'mouse' })
+		);
+		flushSync();
+		await vi.waitFor(() => expect(document.querySelector('[role="menu"]')).not.toBeNull());
+		return [...document.querySelectorAll('[role="menuitem"]')].map((i) => i.textContent?.trim());
+	};
 
 	it('shows the count, short labels with the full name in aria-label, and a clear icon button', () => {
-		renderFour();
+		renderFour(800);
 		const bar = document.querySelector('[data-slot="bulk-bar"]')!;
 		expect(bar.textContent).toContain('2 selected');
-		expect(inline().map((b) => b.textContent?.trim())).toEqual([
-			'Reassign',
-			'Stage',
-			'Temperature',
-			'Follow-up'
-		]);
-		expect(inline()[1]!.getAttribute('aria-label')).toBe('Change stage (2 selected)');
+		expect(bar.querySelector('[data-bulk-action]')!.getAttribute('aria-label')).toBe(
+			'Reassign (2 selected)'
+		);
 		const clear = bar.querySelector<HTMLElement>('[data-bulk-clear]')!;
 		expect(clear.getAttribute('aria-label')).toBe('Clear selection');
 		expect(clear.textContent?.trim()).toBe('');
 	});
 
-	it('the first two actions are always inline; the rest are marked as overflow, with a More menu', () => {
-		renderFour();
-		expect(inline().map((b) => b.getAttribute('data-bulk-action'))).toEqual([
-			'always',
-			'always',
-			'overflow',
-			'overflow'
-		]);
-		// the container class decides which show: tokens, never a viewport query
-		expect(inline()[2]!.className).toContain('@min-bulk-3/bulk:');
-		expect(inline()[3]!.className).toContain('@min-bulk-4/bulk:');
-		const more = document.querySelector('[data-bulk-more]')!;
-		expect(more.getAttribute('aria-label')).toBe('More actions');
-		expect(more.className).toContain('@min-bulk-4/bulk:hidden');
+	it('a narrow bar shows two actions inline and the other two, and only those, under More', async () => {
+		renderFour(400);
+		expect(inline()).toEqual(['Reassign', 'Stage']);
+		expect(await menu()).toEqual(['Change temperature', 'Add follow-up']);
+	});
+
+	it('a wider bar shows three inline and only the fourth under More', async () => {
+		renderFour(520);
+		expect(inline()).toEqual(['Reassign', 'Stage', 'Temperature']);
+		expect(await menu()).toEqual(['Add follow-up']);
+	});
+
+	it('a bar that fits all of them has no More', () => {
+		renderFour(800);
+		expect(inline()).toEqual(['Reassign', 'Stage', 'Temperature', 'Follow-up']);
+		expect(more()).toBeNull();
 	});
 
 	it('with two actions there is no More', () => {
@@ -175,6 +199,6 @@ describe('BulkActionBar: one row, the actions that do not fit go under More', ()
 			}
 		});
 		flushSync();
-		expect(document.querySelector('[data-bulk-more]')).toBeNull();
+		expect(more()).toBeNull();
 	});
 });

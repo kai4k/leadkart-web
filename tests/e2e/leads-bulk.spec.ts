@@ -1,9 +1,16 @@
 import { expect, test, type Page } from './helpers/test';
-import { listMockCalls, registerMocks } from './helpers/mock';
+import { listMockCalls, registerOutOfContract, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
-import { fakeBulkChange, fakeLead, fakePage } from '../support/fake/playwright.ts';
+import {
+	fake,
+	fakeBulkChange,
+	fakeLead,
+	fakeMemberHit,
+	fakePage
+} from '../support/fake/playwright.ts';
+import { BulkAssignLeadsResponse } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
  * Bulk changes on the Leads list (W3 lists 4, Task 6): tick leads, change their stage, temperature or follow-up in
@@ -61,7 +68,13 @@ test.describe('Leads: bulk changes', () => {
 				method: 'POST',
 				path: '/api/v1/crm/leads/stage-changes',
 				status: 200,
-				body: fakeBulkChange({ changed: 2, skipped: [{ lead_id: U(2), code: 'unchanged' }] })
+				body: fakeBulkChange({
+					changed: 1,
+					skipped: [
+						{ lead_id: U(2), code: 'stage_not_allowed' },
+						{ lead_id: U(3), code: 'unchanged' }
+					]
+				})
 			}
 		]);
 		await tick(page, 1);
@@ -71,7 +84,9 @@ test.describe('Leads: bulk changes', () => {
 		const dialog = page.getByRole('dialog', { name: 'Change stage' });
 		await dialog.getByLabel('Stage').selectOption('interested');
 		await dialog.getByRole('button', { name: 'Change stage' }).click();
-		await expect(page.getByText('2 changed, 1 skipped (1 already set)')).toBeVisible();
+		await expect(
+			page.getByText('1 changed, 2 skipped (1 cannot go back or skip a stage, 1 already set)')
+		).toBeVisible();
 		const [call] = await posts('/api/v1/crm/leads/stage-changes');
 		expect(JSON.parse(call!.body)).toEqual({
 			lead_ids: [U(1), U(2), U(3)],
@@ -80,6 +95,8 @@ test.describe('Leads: bulk changes', () => {
 		expect(call!['x-command-id']).toMatch(/^[0-9a-f-]{36}$/);
 		await expect(page.getByRole('checkbox', { name: /Lead number 2/ })).toBeChecked();
 		await expect(page.getByRole('checkbox', { name: /Lead number 1/ })).not.toBeChecked();
+		// a lead already at the stage is done, not ticked again
+		await expect(page.getByRole('checkbox', { name: /Lead number 3/ })).not.toBeChecked();
 	});
 
 	test('a lost stage asks why before it sends', async ({ page }) => {
@@ -198,6 +215,10 @@ test.describe('Leads: bulk changes', () => {
 			await expect(bar.getByRole('button', { name: new RegExp(`^${name}`) })).toBeVisible();
 		}
 		await expect(bar.getByRole('button', { name: /^Add follow-up/ })).toBeHidden();
+		// More lists only what is not inline: Add follow-up, never an action that is already a button
+		await bar.getByRole('button', { name: 'More actions' }).click();
+		await expect(page.getByRole('menuitem')).toHaveText(['Add follow-up']);
+		await page.keyboard.press('Escape');
 		const tops = await bar
 			.locator('button:visible')
 			.evaluateAll((bs) => bs.map((b) => Math.round(b.getBoundingClientRect().top)));
@@ -213,4 +234,113 @@ test.describe('Leads: bulk changes', () => {
 			await expectScreenFits(page, page.getByTestId('leads-list'));
 		});
 	}
+
+	test('after a stage change that skips nothing the selection is gone and focus is on the rows, not the page', async ({
+		page
+	}) => {
+		await open(page, MANAGE, 6);
+		await registerMocks([
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads/stage-changes',
+				status: 200,
+				body: fakeBulkChange({ changed: 2, skipped: [] })
+			}
+		]);
+		await tick(page, 1);
+		await tick(page, 2);
+		await page.getByRole('button', { name: /^Change stage/ }).click();
+		const dialog = page.getByRole('dialog', { name: 'Change stage' });
+		await dialog.getByLabel('Stage').selectOption('interested');
+		await dialog.getByRole('button', { name: 'Change stage' }).click();
+		await expect(page.getByText('2 changed')).toBeVisible();
+		await expect(page.locator('[data-slot="bulk-bar"]')).toHaveCount(0);
+		await expect(page.locator('[data-part="rows"]')).toBeFocused();
+	});
+
+	test('after a reassign that skips nothing focus is on the rows, not the page', async ({
+		page
+	}) => {
+		await open(page, MANAGE, 6);
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/users/search',
+				status: 200,
+				body: {
+					members: [
+						fakeMemberHit({
+							membership_id: U(90),
+							display_name: 'Asha Rao',
+							status: 'active'
+						})
+					]
+				}
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads/bulk-assign',
+				status: 200,
+				body: fake(BulkAssignLeadsResponse, { assigned: 2, skipped: [], remaining: 0 })
+			}
+		]);
+		await open(page, MANAGE, 6);
+		await tick(page, 1);
+		await tick(page, 2);
+		await page.getByRole('button', { name: /^Reassign/ }).click();
+		await page.getByRole('combobox', { name: 'New owner' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Asha', { delay: 30 });
+		await page.getByRole('option', { name: /Asha Rao/ }).click();
+		await page.getByLabel(/reason/i).fill('Closer to Indore');
+		// the two leads are Asha's now: the list Go answers next no longer holds them
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: fakePage((i) => lead(i + 3), 4)
+			}
+		]);
+		await page.getByRole('button', { name: 'Reassign', exact: true }).last().click();
+		await expect(page.locator('[data-slot="bulk-bar"]')).toHaveCount(0);
+		// the dialog shows what happened; its Done closes it, and focus goes to the rows, not the page
+		await page
+			.getByRole('dialog')
+			.getByRole('button', { name: /^(Done|Close)/ })
+			.first()
+			.click();
+		await expect(page.locator('[data-part="rows"]')).toBeFocused();
+	});
+
+	test('a change sent again after a lost answer is the same command; another body is another', async ({
+		page
+	}) => {
+		await open(page, MANAGE, 6);
+		// a gateway failure is the proxy's, not Go's contract: the answer is lost, the change may have been made
+		await registerOutOfContract({
+			method: 'POST',
+			path: '/api/v1/crm/leads/stage-changes',
+			status: 502,
+			body: { type: 'about:blank', title: 'Bad gateway', status: 502 }
+		});
+		await tick(page, 1);
+		await tick(page, 2);
+		await page.getByRole('button', { name: /^Change stage/ }).click();
+		const dialog = page.getByRole('dialog', { name: 'Change stage' });
+		let sent = 0;
+		const send = async (stage: string) => {
+			await dialog.getByLabel('Stage').selectOption(stage);
+			await dialog.getByRole('button', { name: 'Change stage' }).click();
+			await expect
+				.poll(async () => (await posts('/api/v1/crm/leads/stage-changes')).length)
+				.toBe(++sent);
+		};
+		await send('interested');
+		await send('interested');
+		await send('negotiation');
+		const ids = (await posts('/api/v1/crm/leads/stage-changes')).map((c) => c['x-command-id']);
+		expect(ids).toHaveLength(3);
+		expect(ids[0]).toBe(ids[1]);
+		expect(ids[2]).not.toBe(ids[0]);
+	});
 });
