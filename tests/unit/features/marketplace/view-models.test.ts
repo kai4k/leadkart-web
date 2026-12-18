@@ -1,0 +1,294 @@
+import { describe, expect, it } from 'vitest';
+import {
+	LeadWalletEntryDto,
+	LeadWalletResponse,
+	MarketplaceLeadDetailDto,
+	MarketplaceLeadDto,
+	PurchaseDto
+} from '#lib/api/generated/openapi-zod.ts';
+import {
+	allowanceBlock,
+	browseParams,
+	purchaseListParams,
+	purchaseSettled,
+	slotsText,
+	tierBadge,
+	toLeadCard,
+	toLeadDetail,
+	toPurchaseRow,
+	toWallet,
+	toWalletEntry,
+	walletEntryParams
+} from '#lib/features/marketplace/view-models.ts';
+import {
+	marketplaceLeadDetailSchema,
+	marketplaceLeadSchema,
+	purchaseSchema,
+	walletEntrySchema,
+	walletSchema
+} from '#lib/features/marketplace/schemas.ts';
+import { fake } from '../../../support/fake/vitest.ts';
+
+const NOW = new Date('2026-12-18T10:00:00+05:30');
+const lead = (over: Parameters<typeof fake<typeof MarketplaceLeadDto>>[1] = {}) =>
+	marketplaceLeadSchema.parse(fake(MarketplaceLeadDto, over));
+const wallet = (over: Parameters<typeof fake<typeof LeadWalletResponse>>[1] = {}) =>
+	walletSchema.parse(fake(LeadWalletResponse, over));
+
+describe('toLeadCard', () => {
+	it('shows Free during pilot with the list price beside it', () => {
+		const c = toLeadCard(
+			lead({ quote: { pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 50000 } }),
+			NOW
+		);
+		expect(c.quote).toEqual({ free: true, text: 'Free during pilot', listText: '₹500' });
+	});
+
+	it('shows the price of a paid quote', () => {
+		const c = toLeadCard(
+			lead({ quote: { pricing_mode: 'paid', amount_paisa: 75000, list_price_paisa: 75000 } }),
+			NOW
+		);
+		expect(c.quote).toEqual({ free: false, text: '₹750' });
+	});
+
+	it('reads 3 of 6 bought, or Exclusive', () => {
+		expect(slotsText({ exclusive: false, buyers: 3, sale_limit: 6 })).toBe('3 of 6 bought');
+		expect(slotsText({ exclusive: true, buyers: 0, sale_limit: 1 })).toBe('Exclusive');
+		expect(
+			toLeadCard(lead({ exclusive: false, buyers: 3, sale_limit: 6, slots_left: 3 }), NOW).slots
+		).toMatchObject({ text: '3 of 6 bought', bought: 3, total: 6, left: 3 });
+	});
+
+	it('names the place without repeating the city as the district, and masks the pincode', () => {
+		const c = toLeadCard(
+			lead({ city: 'Pune', district: 'Pune', state: 'Maharashtra', pincode_masked: '411***' }),
+			NOW
+		);
+		expect(c).toMatchObject({ place: 'Pune', state: 'Maharashtra', pincode: '411***' });
+	});
+
+	it('words the tier and falls back to what Go sent', () => {
+		expect(tierBadge('premium').label).toBe('Premium');
+		expect(tierBadge('gold')).toEqual({ label: 'gold', tone: 'neutral' });
+	});
+
+	it('shares the Leads wording for the profile', () => {
+		const c = toLeadCard(
+			lead({ business_type: 'ThirdParty', medicine_system: 'Ayurvedic', order_value: 'Upto25000' }),
+			NOW
+		);
+		expect(c.chips).toEqual(expect.arrayContaining(['Third-party', 'Ayurvedic', 'Up to ₹25,000']));
+	});
+});
+
+describe('toLeadDetail', () => {
+	it('lists the verification as dates and outcomes, and the quote in parts', () => {
+		const d = marketplaceLeadDetailSchema.parse(
+			fake(MarketplaceLeadDetailDto, {
+				verification_calls: [{ at: '2026-12-01T10:00:00+05:30', outcome: 'busy' }],
+				quote_breakdown: {
+					base_paisa: 60000,
+					volume_discount_bps: 1000,
+					list_price_paisa: 54000,
+					pricing_mode: 'complimentary',
+					amount_paisa: 0
+				},
+				purchase: null
+			})
+		);
+		const v = toLeadDetail(d, NOW);
+		expect(v.history).toHaveLength(1);
+		expect(v.history[0]!.outcome).toBe('Busy');
+		expect(v.breakdown.map((b) => b.label)).toEqual([
+			'Base price',
+			'Volume discount',
+			'List price',
+			'You pay'
+		]);
+		expect(v.breakdown.find((b) => b.label === 'You pay')!.text).toBe('Free during pilot');
+		expect(v.breakdown.find((b) => b.label === 'List price')!.strike).toBe(true);
+	});
+});
+
+describe('purchases', () => {
+	const p = (over: Parameters<typeof fake<typeof PurchaseDto>>[1] = {}) =>
+		purchaseSchema.parse(fake(PurchaseDto, over));
+
+	it('Confirming, Bought and Failed', () => {
+		const name = () => 'Asha';
+		expect(toPurchaseRow(p({ state: 'pending' }), name).stateLabel).toBe('Confirming');
+		expect(toPurchaseRow(p({ state: 'confirmed' }), name).stateLabel).toBe('Bought');
+		expect(toPurchaseRow(p({ state: 'failed', lead: null }), name)).toMatchObject({
+			stateLabel: 'Failed',
+			lead: null
+		});
+	});
+
+	it('a free purchase shows the list price beside it', () => {
+		const row = toPurchaseRow(
+			p({ pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 50000 }),
+			() => 'You'
+		);
+		expect(row.price).toEqual({ free: true, text: 'Free', listText: '₹500' });
+		expect(row.boughtBy).toBe('You');
+	});
+
+	it('is settled only when confirmed and linked, or failed', () => {
+		expect(purchaseSettled({ state: 'pending', crm_lead_id: null })).toBe(false);
+		expect(purchaseSettled({ state: 'confirmed', crm_lead_id: null })).toBe(false);
+		expect(purchaseSettled({ state: 'confirmed', crm_lead_id: 'x' })).toBe(true);
+		expect(purchaseSettled({ state: 'failed', crm_lead_id: null })).toBe(true);
+	});
+});
+
+describe('the account', () => {
+	it('toWallet: unlimited and fixed', () => {
+		const fixed = toWallet(
+			wallet({
+				mode: 'complimentary',
+				allowance_total: 50,
+				allowance_used: 12,
+				allowance_left: 38,
+				ends_on: '2027-03-31',
+				daily_cap: 5,
+				used_today: 2
+			})
+		);
+		expect(fixed).toMatchObject({
+			allowanceText: '38 of 50 left',
+			capText: '5 a day',
+			usedTodayText: '2 used today',
+			meter: { value: 38, max: 50 }
+		});
+		expect(fixed.endsText).toMatch(/^Ends .*2027/);
+		const open = toWallet(
+			wallet({
+				mode: 'complimentary',
+				allowance_total: null,
+				allowance_left: null,
+				daily_cap: null,
+				ends_on: null
+			})
+		);
+		expect(open).toMatchObject({
+			allowanceText: 'Unlimited',
+			meter: null,
+			capText: 'No daily limit',
+			endsText: 'No end date'
+		});
+	});
+
+	it('toWalletEntry masks the lead and shows a free line as Free', () => {
+		const row = toWalletEntry(
+			walletEntrySchema.parse(
+				fake(LeadWalletEntryDto, {
+					kind: 'complimentary_use',
+					amount_paisa: 0,
+					lead: { masked_name: 'R*** Stores', city: 'Pune' }
+				})
+			)
+		);
+		expect(row).toMatchObject({
+			kindText: 'Free lead',
+			amountText: 'Free',
+			lead: 'R*** Stores, Pune'
+		});
+	});
+
+	describe('allowanceBlock', () => {
+		const base = {
+			mode: 'complimentary' as const,
+			block: null,
+			allowance_total: 50,
+			allowance_left: 38,
+			ends_on: '2027-03-31',
+			daily_cap: 5,
+			used_today: 1
+		};
+		it('is null when nothing blocks', () => {
+			expect(allowanceBlock(base, '2026-12-18')).toBeNull();
+		});
+		it('allowance blocks buying when used up', () => {
+			expect(allowanceBlock({ ...base, allowance_left: 0 }, '2026-12-18')).toBe(
+				'allowance_exhausted'
+			);
+		});
+		it('daily cap resets at IST midnight: Go answers the day, the web trusts a block it names', () => {
+			expect(allowanceBlock({ ...base, used_today: 5 }, '2026-12-18')).toBe('daily_cap_reached');
+			expect(
+				allowanceBlock({ ...base, block: 'daily_cap_reached', used_today: 5 }, '2026-12-19')
+			).toBe('daily_cap_reached');
+		});
+		it('ended allowance', () => {
+			expect(allowanceBlock({ ...base, ends_on: '2026-12-17' }, '2026-12-18')).toBe(
+				'entitlement_ended'
+			);
+			expect(allowanceBlock({ ...base, ends_on: '2026-12-18' }, '2026-12-18')).toBeNull();
+		});
+		it('paid mode not open yet', () => {
+			expect(allowanceBlock({ ...base, mode: 'paid', allowance_total: null }, '2026-12-18')).toBe(
+				'paid_mode_unavailable'
+			);
+		});
+		it('Go names the block first', () => {
+			expect(allowanceBlock({ ...base, block: 'entitlement_ended' }, '2026-12-18')).toBe(
+				'entitlement_ended'
+			);
+		});
+	});
+});
+
+describe('the lists send what Go reads', () => {
+	it('browseParams: multi-value filters as lists, slots_min and the price bounds as numbers', () => {
+		const p = browseParams(
+			{
+				state: ['Maharashtra', 'Gujarat', ' '],
+				pincode_prefix: ['411', 'abc'],
+				tier: ['premium'],
+				exclusive: 'true',
+				has_gst: 'false',
+				price_max: '75000',
+				slots_min: '2',
+				verified_within_days: '30'
+			},
+			'pune',
+			'price:asc'
+		);
+		expect(p).toEqual({
+			state: ['Maharashtra', 'Gujarat'],
+			pincode_prefix: ['411'],
+			tier: ['premium'],
+			exclusive: true,
+			price_max: 75000,
+			slots_min: 2,
+			verified_within_days: 30,
+			q: 'pune',
+			sort: 'price:asc'
+		});
+	});
+
+	it('drops a search under 2 characters and a verified window Go does not offer', () => {
+		expect(browseParams({ verified_within_days: '14' }, 'p')).toEqual({});
+	});
+
+	it('purchases and the statement', () => {
+		expect(
+			purchaseListParams(
+				{ state: ['failed'], purchased_from: '2026-12-01' },
+				'pune',
+				'purchased_at:asc'
+			)
+		).toEqual({
+			state: ['failed'],
+			purchased_from: '2026-12-01',
+			q: 'pune',
+			sort: 'purchased_at:asc'
+		});
+		expect(walletEntryParams({ kind: ['charge'], at_to: '2026-12-31' }, 'at:desc')).toEqual({
+			kind: ['charge'],
+			at_to: '2026-12-31',
+			sort: 'at:desc'
+		});
+	});
+});

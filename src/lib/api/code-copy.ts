@@ -78,6 +78,15 @@ const CODES = [
 	'invalid_sort',
 	'sort_not_offered',
 	'phone_query_too_short',
+	// the marketplace (BFF 5au-5aw): why a purchase is refused, and a purchase that is not the company's
+	'lead_sold_out',
+	'already_owned',
+	'purchase_pending',
+	'allowance_exhausted',
+	'daily_cap_reached',
+	'entitlement_ended',
+	'paid_mode_unavailable',
+	'purchase_not_found',
 	// the credit-note mint: an invoice carries at most 50 (4t RG2-M11)
 	'credit_note_limit_reached',
 	// receivables: the credit gate at confirm, and the credit account of a customer

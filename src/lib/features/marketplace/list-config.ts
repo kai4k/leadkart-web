@@ -1,0 +1,45 @@
+/**
+ * The marketplace lists' config (`ListConfig`): the storefront's filters and the sorts Go offers each list, read by
+ * `createListState` in the page and by the first screen's load. No person filters: nothing here names a member.
+ */
+import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
+import {
+	MARKETPLACE_FILTER_FIELDS,
+	MARKETPLACE_LIST_KEY,
+	MARKETPLACE_URL_ACCEPT,
+	MARKETPLACE_URL_FILTERS,
+	type MarketplaceUrlFilters
+} from './filter-fields';
+
+/** Exactly Go's offered browse sorts (`GET /marketplace/leads`), "Newest" first. */
+export const MARKETPLACE_BROWSE_SORT: ListSortSpec = {
+	options: [
+		{ value: 'last_verified_at:desc', label: 'Newest' },
+		{ value: 'price:asc', label: 'Price, low to high' },
+		{ value: 'price:desc', label: 'Price, high to low' },
+		{ value: 'slots:desc', label: 'Most slots left' },
+		{ value: 'order_value:desc', label: 'Highest order value' }
+	]
+};
+
+export const PURCHASES_SORT: ListSortSpec = {
+	options: [
+		{ value: 'purchased_at:desc', label: 'Newest' },
+		{ value: 'purchased_at:asc', label: 'Oldest' }
+	]
+};
+
+export const WALLET_ENTRIES_SORT: ListSortSpec = {
+	options: [
+		{ value: 'at:desc', label: 'Newest' },
+		{ value: 'at:asc', label: 'Oldest' }
+	]
+};
+
+export const MARKETPLACE_LIST: ListConfig<MarketplaceUrlFilters> = {
+	key: MARKETPLACE_LIST_KEY,
+	fields: MARKETPLACE_FILTER_FIELDS,
+	url: MARKETPLACE_URL_FILTERS,
+	accept: MARKETPLACE_URL_ACCEPT,
+	sort: MARKETPLACE_BROWSE_SORT
+};
