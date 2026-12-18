@@ -51,7 +51,8 @@ export const PLATFORM_RESERVED: ReadonlySet<string> = new Set([
 	P.platformTenantsOwnership,
 	P.platformAuditView,
 	'platform.unverified_contacts.manage',
-	'platform.lead_credits.topup',
+	'platform.lead_entitlements.manage',
+	'platform.marketplace_catalogue.manage',
 	P.identityTenantsSuspend,
 	P.identityTenantsActivate
 ]);

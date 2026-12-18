@@ -58,14 +58,12 @@ test('impersonate a company: a read and a write as the company, the token never 
 		const search = await api('GET', '/api/v1/search?q=ac');
 		expect(search.status).toBe(403);
 		expect(asRecord(search.body).error).toBe('impersonation_not_allowed');
-		const purchase = await api(
-			'POST',
-			'/api/v1/platform/marketplace/leads/00000000-0000-4000-8000-00000000dead/purchase',
-			{}
-		);
+		const purchase = await api('POST', '/api/v1/marketplace/purchases', {
+			lead_id: '00000000-0000-4000-8000-00000000dead'
+		});
 		expect(purchase.status).toBe(403);
 		// The session's refusal, not the operator's: the operator token would be 403 forbidden (this person holds no
-		// platform.marketplace.purchase), so only the code tells the two routes apart.
+		// marketplace.leads.purchase), so only the code tells the two routes apart.
 		expect(asRecord(purchase.body).error).toBe('impersonation_not_allowed');
 	} finally {
 		await endImpersonation(page);
@@ -78,7 +76,7 @@ test('impersonate a company: a read and a write as the company, the token never 
 			'GET /api/v1/search -> 403',
 			{
 				method: 'POST',
-				path: /\/api\/v1\/platform\/marketplace\/leads\/[0-9a-f-]+\/purchase/,
+				path: /\/api\/v1\/marketplace\/purchases$/,
 				status: 403
 			}
 		]

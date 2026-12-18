@@ -503,6 +503,8 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// helpers no longer pass asOperator (goFetch now refuses it on a write; the session routes need none). No new
 	// import, cookie or answer; the header comment's item 9 says the same. Re-read in full after prettier; hash
 	// computed from the file (sha256, CRLF normalised).
+	// W2 marketplace (2026-12-17): the marketplace and the lead wallet left /platform (Go BFF_API_CHANGES 5au); bearerFor has no
+	// platform case any more: every /v1/platform/* route goes out as the operator. The file is unchanged (no pin, no hash).
 	// Correlation review (2026-12-17, production lane web Task 3, spec call 3, pre-flight F-B1): exactly two additions.
 	// (1) upstreamHeaders gets x-correlation-id = event.locals.correlationId (the BFF's own id, set first in the handle
 	// sequence from crypto.randomUUID() or the edge's UUID x-request-id behind ADDRESS_HEADER), beside the other headers

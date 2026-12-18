@@ -25,3 +25,35 @@ describe('can() in tenant context', () => {
 		expect(can(sup, P.crmLeadsManage, true)).toBe(false);
 	});
 });
+
+describe('the marketplace names (tenant plane)', () => {
+	it('marketplace names are tenant-plane, not platform: a non-super operator reads none in a scope', () => {
+		const op = persona({
+			isPlatform: true,
+			grants: [P.marketplaceWalletRead, P.marketplaceLeadsBrowse]
+		});
+		expect(can(op, P.marketplaceWalletRead, false)).toBe(true);
+		expect(can(op, P.marketplaceWalletRead, true)).toBe(false);
+		expect(can(op, P.marketplaceLeadsBrowse, true)).toBe(false);
+	});
+
+	it('purchase is not allowed while impersonating, and never in a scope', () => {
+		const buyer = persona({ grants: [P.marketplaceLeadsPurchase] });
+		expect(can(buyer, P.marketplaceLeadsPurchase)).toBe(true);
+		const session = {
+			...buyer,
+			impersonation: {
+				session_id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
+				tenant_display_name: 'Acme'
+			}
+		};
+		expect(can(session, P.marketplaceLeadsPurchase)).toBe(false);
+		expect(can(session, P.marketplaceLeadsBrowse)).toBe(false);
+		const op = persona({
+			isPlatform: true,
+			isSuperUser: true,
+			grants: [P.marketplaceLeadsPurchase]
+		});
+		expect(can(op, P.marketplaceLeadsPurchase, true)).toBe(false);
+	});
+});
