@@ -77,6 +77,17 @@ export interface FollowUpPageFilters {
 }
 
 /**
+ * Whether the list is "the reminders that remind the caller" (`responsible=me`): the mode is on and nobody's reminders
+ * were chosen instead. The request and the Responsible chip both read this, so the chip says what the list does.
+ */
+export function responsibleMe(
+	page: Pick<FollowUpPageFilters, 'owner' | 'team'>,
+	mine: boolean
+): boolean {
+	return mine && !((page.owner?.length ?? 0) > 0 || Boolean(page.team));
+}
+
+/**
  * Go's `GET /crm/reminders` params. `mine`: the caller reads no team's leads, so the list is the reminders that
  * remind them (`responsible=me`, a leaver's they hold included), unless they chose whose they want.
  */
@@ -89,7 +100,6 @@ export function followUpListParams(
 	const types = (filters.type ?? []).filter((t): t is (typeof REMINDER_TYPES)[number] =>
 		(REMINDER_TYPES as readonly string[]).includes(t)
 	);
-	const chosenOwners = (page.owner?.length ?? 0) > 0 || Boolean(page.team);
 	return {
 		due: isBucket(filters.due) ? filters.due : undefined,
 		due_from: filters.due_range_from,
@@ -99,7 +109,7 @@ export function followUpListParams(
 		team: page.team,
 		phone: page.phone,
 		name: page.name,
-		responsible: mine && !chosenOwners ? 'me' : undefined,
+		responsible: responsibleMe(page, mine) ? 'me' : undefined,
 		sort
 	};
 }

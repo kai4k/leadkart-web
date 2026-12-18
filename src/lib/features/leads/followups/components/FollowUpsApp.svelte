@@ -8,8 +8,10 @@
 	 * Go's pages may be short or empty and still have more: the list goes on loading (`followUpsList`).
 	 */
 	import { untrack, type Component, type Snippet } from 'svelte';
+	import { replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
+	import type { ResolvedPathname } from '$app/types';
 	import {
 		ListPane,
 		ListToolbar,
@@ -39,6 +41,7 @@
 	import {
 		followUpListParams,
 		followUpRow,
+		responsibleMe,
 		type FollowUpPageFilters,
 		type FollowUpRowVm,
 		type FollowUpUrlFilters
@@ -70,24 +73,42 @@
 		leadSectionViews(session.canAny, session.capabilities, session.inTenantContext)
 	);
 	const canAct = $derived(session.canAny(...ACTION.leadManage));
-	// who reads no team's leads sees the reminders that remind them; so does one Home's "View all" of My reminders sent
-	// here (page state, never the URL), until they choose whose they want
-	// It is a filter like the others: shown as a chip, and removing the chip lifts it.
-	let mine = $state(
-		untrack(
-			() =>
-				page.state.followUpsResponsible === 'me' ||
-				!session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll)
-		)
-	);
-	const mineChips = $derived<PageFilterChip[]>(
-		mine
-			? [{ key: 'responsible', label: 'Responsible', value: 'me', onRemove: () => (mine = false) }]
-			: []
-	);
 	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	// who reads no team's leads sees the reminders that remind them; so does one Home's "View all" of My reminders sent
+	// here (page state, never the URL). It is a filter like the others: a chip says so, removing the chip lifts it, and
+	// choosing an owner or a team replaces it (`responsibleMe`). Back or a refresh keeps the hand-over unless the chip was
+	// removed (the history entry's state is cleared with it); a rep's default is the capability rule, so it returns.
+	const handedMine = $derived(page.state.followUpsResponsible === 'me');
+	let mineLifted = $state(false);
+	// a new hand-over from Home starts the mode again, whatever was lifted before
+	$effect(() => {
+		if (handedMine) untrack(() => (mineLifted = false));
+	});
+	const mine = $derived(
+		!mineLifted && (handedMine || !session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll))
+	);
+	const mineOn = $derived(responsibleMe(owners, mine));
+	const mineChips = $derived<PageFilterChip[]>(
+		mineOn
+			? [
+					{
+						key: 'responsible',
+						label: 'Responsible',
+						value: 'me',
+						onRemove: () => {
+							mineLifted = true;
+							if (handedMine)
+								replaceState(`${page.url.pathname}${page.url.search}` as ResolvedPathname, {
+									...page.state,
+									followUpsResponsible: undefined
+								});
+						}
+					}
+				]
+			: []
+	);
 	const fields = $derived<FilterBarField[]>(
 		ownerOffered
 			? [
@@ -112,7 +133,7 @@
 	function clearFilters() {
 		filters.clearAll();
 		if (ownerOffered) pageFilters?.clearAll();
-		mine = false;
+		mineLifted = true;
 		search.value = '';
 	}
 
@@ -158,7 +179,7 @@
 				rowKey={(r) => r.id}
 				empty={filters.hasActive ||
 				(ownerOffered && pageFilters?.hasActive) ||
-				mine ||
+				mineOn ||
 				search.value !== ''
 					? {
 							title: 'No follow-up matches',
