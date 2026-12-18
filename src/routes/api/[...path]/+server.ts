@@ -81,6 +81,7 @@ import {
 import { endImpersonationSession, endSessionsJustOpened } from '#lib/server/go.ts';
 import { pageShowsCurrentContext } from '#lib/server/scope-context.ts';
 import { assertCsrf } from '#lib/server/csrf.ts';
+import { deviceHeaders, readDeviceRef, readsDeviceToken } from '#lib/server/device.ts';
 import { setClientAddress } from '#lib/server/client-address.ts';
 import { forwardedCommandId } from '#lib/server/command-id.ts';
 import { jsonError, upstreamJsonError } from '#lib/server/http.ts';
@@ -220,6 +221,14 @@ async function proxy(
 		// was checked printable ASCII (no CR/LF) when it was signed and again when it was read. The
 		// operator's own company carries none (null): Go asks no reason there, so no header is sent.
 		if (scope.reason !== null) upstreamHeaders.set('x-tenant-scope-reason', scope.reason);
+	}
+	// The known browser (F7): the routes that read it get the cookie of the session's email, from the BFF's own
+	// cookies; a browser-sent x-device-token is dropped like every header (the headers above are built from scratch).
+	// Never while impersonating: the call is the impersonated person's and the operator's own token can never count there.
+	if (!asCompany && readsDeviceToken(request.method, path)) {
+		for (const [name, value] of Object.entries(deviceHeaders(cookies, readDeviceRef(cookies)))) {
+			upstreamHeaders.set(name, value);
+		}
 	}
 	// Whose call this is, for Go's per-address limits: the one address of this request. Nothing the
 	// browser sent (x-forwarded-for, forwarded, x-real-ip) is ever copied: the headers above are built

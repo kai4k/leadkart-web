@@ -132,7 +132,10 @@ describe('the company-choice cookie (ADR 0079)', () => {
 	it('is cleared on its own path, and with the session cookies', () => {
 		const own = fakeCookies();
 		clearCompanyChoice(own.jar);
-		expect(own.deletes).toEqual([{ name: 'lk_company_choice', opts: { path: '/choose-company' } }]);
+		expect(own.deletes).toEqual([
+			{ name: 'lk_company_choice', opts: { path: '/choose-company' } },
+			{ name: 'lk_company_choice_ref', opts: { path: '/choose-company' } }
+		]);
 		const all = fakeCookies();
 		clearAuthCookies(all.jar);
 		expect(all.deletes).toContainEqual({

@@ -69,7 +69,11 @@ const TOKEN_ENDPOINTS = new Set([
 	'v1/auth/refresh',
 	'v1/auth/login/companies',
 	'v1/auth/login/company',
-	'v1/auth/company-switches'
+	'v1/auth/company-switches',
+	// the second step of a sign-in (F7 review M-1): the BFF's own server routes own these, never the browser
+	'v1/auth/login/mfa',
+	'v1/auth/login/mfa/enrolment',
+	'v1/auth/login/mfa/enrolment/confirmation'
 ]);
 export function isTokenEndpoint(path: string): boolean {
 	return TOKEN_ENDPOINTS.has(path);
@@ -80,7 +84,14 @@ export function scrubsTokens(method: string, path: string): boolean {
 	return method === 'POST' && path === 'v1/platform/impersonation/sessions';
 }
 
-const TOKEN_FIELDS = new Set(['access_token', 'refresh_token', 'token', 'id_token', 'token_type']);
+const TOKEN_FIELDS = new Set([
+	'access_token',
+	'refresh_token',
+	'token',
+	'id_token',
+	'token_type',
+	'device_token'
+]);
 export function stripTokenFields(body: unknown): unknown {
 	if (body === null || typeof body !== 'object' || Array.isArray(body)) return body;
 	return Object.fromEntries(Object.entries(body).filter(([key]) => !TOKEN_FIELDS.has(key)));
@@ -287,12 +298,13 @@ export function idleBoundedBody(
  */
 export async function goAuthFetch(
 	path: `/v1/${string}`,
-	init: { method?: 'POST'; body?: unknown } = {},
+	init: { method?: 'POST'; body?: unknown; headers?: Record<string, string> } = {},
 	fetchFn: typeof fetch = fetch
 ): Promise<Response> {
 	const timeout = upstreamTimeout(undefined, config.UPSTREAM_TIMEOUT_MS);
 	try {
 		const requestHeaders: Record<string, string> = {
+			...init.headers,
 			'content-type': 'application/json',
 			accept: 'application/json'
 		};

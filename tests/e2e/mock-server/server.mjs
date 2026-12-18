@@ -29,7 +29,7 @@ import { URL } from 'node:url';
 
 /** @type {Array<{method:string,path:string,query?:Record<string,string>,token?:'impersonation'|'own',status:number,body?:unknown,headers?:Record<string,string>,times?:number,echo?:string[],used?:number}>} */
 const fixtures = [];
-/** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,'x-command-id':string|null,at:number}>} */
+/** @type {Array<{method:string,path:string,query:string,body:string,authorization:string|null,'x-tenant-id':string|null,'x-tenant-scope-reason':string|null,'x-command-id':string|null,'x-device-token':string|null,at:number}>} */
 const calls = [];
 /** @type {Array<{method:string,path:string}>} Calls no fixture answered: a test that triggers one fails (helpers/test.ts). */
 const unregistered = [];
@@ -210,6 +210,8 @@ const server = http.createServer(async (req, res) => {
 		'x-forwarded-for': req.headers['x-forwarded-for'] ?? null,
 		// Only a POST to a path ending /bulk or /bulk/retry carries one (the BFF forwards an allowlist of headers).
 		'x-command-id': req.headers['x-command-id'] ?? null,
+		// Go's known-browser header (F7): the BFF sends the cookie of the email being signed in
+		'x-device-token': req.headers['x-device-token'] ?? null,
 		at: Date.now()
 	});
 

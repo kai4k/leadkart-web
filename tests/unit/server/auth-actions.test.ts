@@ -271,7 +271,7 @@ describe('signin action', () => {
 			const set = cookies.set.mock.calls as unknown as Array<
 				[string, string, Record<string, unknown>]
 			>;
-			expect(set.map(([n]) => n)).toEqual(['lk_company_choice']);
+			expect(set.map(([n]) => n)).toEqual(['lk_company_choice', 'lk_company_choice_ref']);
 			const [, value, opts] = set[0];
 			expect(value).toBe('choice-tok');
 			expect(opts).toMatchObject({

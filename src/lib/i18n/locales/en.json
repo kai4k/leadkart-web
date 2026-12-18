@@ -22,7 +22,7 @@
 		},
 		"signin": {
 			"canRetryNow": "You can try again now.",
-			"lockedLater": "Too many attempts. Try again later.",
+			"lockedLater": "Too many wrong passwords for this address from this browser. Try again later, or ask your company's admin to reset your password.",
 			"title": "Sign in",
 			"subtitle": "Use your work email and password.",
 			"note": "Ask your company admin to reset your password.",
@@ -58,7 +58,7 @@
 		"errors": {
 			"invalidCredentials": "Email or password is incorrect.",
 			"invalidCredentialsLeft": "Email or password is incorrect. {attempts, plural, one {# attempt left} other {# attempts left}} before this sign-in is locked for a while.",
-			"accountLocked": "Account locked after too many failed attempts. Try again in {seconds, plural, one {# second} other {# seconds}}.",
+			"accountLocked": "Too many wrong passwords for this address from this browser. Try again in {seconds, plural, one {# second} other {# seconds}}, or ask your company's admin to reset your password.",
 			"mustChangePassword": "Set a new password to continue.",
 			"tenantSuspended": "Your company's account is suspended. Nothing has been deleted.",
 			"tenantNotActive": "Your company's account is not active yet.",
