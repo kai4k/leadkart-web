@@ -73,3 +73,38 @@ export function bulkAssignSummary(
 		(id) => names.get(id) ?? id
 	);
 }
+
+/** "7 leads: 4 to Neha, 3 to Raj" and what was refused, for the distribution's result (the shared `TransferResult`). */
+export function distributionSummary(
+	shares: ReadonlyArray<{
+		memberId: string;
+		leadIds: string[];
+		result?: BulkAssignResult;
+		error?: string;
+	}>,
+	memberName: (membershipId: string) => string,
+	leadName: (leadId: string) => string
+): TransferSummary {
+	const moved = shares.map((s) => ({ name: memberName(s.memberId), n: s.result?.assigned ?? 0 }));
+	const total = moved.reduce((n, m) => n + m.n, 0);
+	const given = moved.filter((m) => m.n > 0).map((m) => `${m.n} to ${m.name}`);
+	const refused = shares.flatMap((s) =>
+		s.error ? [{ name: memberName(s.memberId), why: s.error }] : []
+	);
+	// a lead Go skipped keeps its own reason (the shared words for a skipped lead)
+	const leadSkips = transferSummary(
+		{ assigned: 0, skipped: shares.flatMap((s) => s.result?.skipped ?? []), remaining: 0 },
+		{ one: 'lead', other: 'leads' },
+		(k) => k.lead_id,
+		leadName
+	).skipped;
+	const skipped = [...refused, ...leadSkips];
+	return {
+		message:
+			total === 0
+				? 'No lead was handed out'
+				: `${plural(total, 'lead', 'leads')} handed out${given.length > 0 ? `: ${given.join(', ')}` : ''}`,
+		variant: skipped.length > 0 ? 'warning' : 'success',
+		skipped
+	};
+}
