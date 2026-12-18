@@ -5,9 +5,12 @@
 	 * command id.
 	 */
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
-	import { DISMISS_REASON_MAX, dismissOrderEffectMutation } from '#lib/features/credit/index.ts';
+	import {
+		DISMISS_REASON_MAX,
+		dismissEffectFormSchema,
+		dismissOrderEffectMutation
+	} from '#lib/features/credit/index.ts';
 	import { createCommandIds } from '#lib/utils/command-id.ts';
-	import { dismissEffectFormSchema } from '../schemas';
 
 	type Props = { receiptId: string; open: boolean; onOpenChange: (open: boolean) => void };
 	let { receiptId, open = $bindable(false), onOpenChange }: Props = $props();

@@ -975,8 +975,8 @@ test.describe('Purchase lists: filters', () => {
 		expect(page.url()).not.toContain('PO-0001');
 		expect(page.url()).not.toContain('q=');
 		// the lists Go does not search have no box
-		await registerMocks([{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 }]);
-		await page.goto('/purchase/payments');
+		await registerMocks([{ method: 'GET', path: `${P}/materials`, status: 200, body: page0 }]);
+		await page.goto('/purchase/materials');
 		await expect(page.getByRole('searchbox')).toHaveCount(0);
 	});
 });
@@ -1060,7 +1060,12 @@ test.describe('Reorder suggestions and money on account', () => {
 			{ seed: 'purchase-writes: a payment on account' }
 		);
 		await registerMocks([
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
+			{
+				method: 'GET',
+				path: `${P}/payments`,
+				status: 200,
+				body: { ...page0, sort: 'date:desc' }
+			},
 			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled },
 			{
 				method: 'GET',

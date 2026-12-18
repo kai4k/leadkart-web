@@ -37,6 +37,7 @@ import {
 	fakeConsignmentNote,
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
+	fakeReceiptRow,
 	fakeDepositSlip,
 	fakeGstRate,
 	fakeInboxRow,
@@ -1608,6 +1609,28 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('payments — the Receipts list (/payments/receipts)', async ({ page }) => {
+			const row = fakeReceiptRow(
+				{ number: 'RCT-0007', customer_name: 'Sharma Medicos', cancelled_at: undefined },
+				{ seed: 'a11y-payments-receipts' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.payments.record', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [row], has_more: false, sort: 'date:desc' }
+				}
+			]);
+			await page.goto('/payments/receipts');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('payments — a deposit slip open beside the slips', async ({ page }) => {
 			const slip = fakeDepositSlip(
 				{
@@ -2067,7 +2090,12 @@ function defineRoutes() {
 						method: 'GET',
 						path: `/api/v1/purchase/${endpoint}`,
 						status: 200,
-						body: { items: [], has_more: false }
+						// the payments list says the sort it applied
+						body: {
+							items: [],
+							has_more: false,
+							...(section === 'payments' ? { sort: 'date:desc' } : {})
+						}
 					},
 					...aux.map((a) => ({ method: 'GET' as const, path: a.path, status: 200, body: a.body }))
 				]);

@@ -6,7 +6,7 @@
 	 */
 	import { resolve } from '$app/paths';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
-	import { Alert } from '#lib/components/ui/index.ts';
+	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import type { OrderDto } from '../schemas';
@@ -54,7 +54,9 @@
 	<Alert variant="tray" tone="warning" data-testid="order-returned-after">
 		The bank returned {formatMoney(c.returned_after_settlement_paise)} after this order was settled.
 		{#if c.transfer_receipt_id && canSeeMoney}
-			<a class="link" href={where('receipts', c.transfer_receipt_id)}>Open the advance</a>
+			<Button variant="link" size="sm" href={where('receipts', c.transfer_receipt_id)}>
+				Open the advance
+			</Button>
 		{/if}
 	</Alert>
 {/if}

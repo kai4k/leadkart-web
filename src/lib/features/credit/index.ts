@@ -40,6 +40,7 @@ export {
 	type MoneyChoice,
 	type CancelReceiptBody,
 	type RefundInstruction,
+	dismissEffectFormSchema,
 	DISMISS_REASON_MAX,
 	DISMISS_REASON_MIN
 } from './schemas';

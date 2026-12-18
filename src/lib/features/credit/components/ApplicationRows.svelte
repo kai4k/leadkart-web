@@ -39,7 +39,9 @@
 					{#each ends(row) as end, i (end.kind + end.id)}
 						{@const href = documentHref(side, end.kind, end.id)}
 						{#if i > 0}<span class="text-muted-foreground"> → </span>{/if}
-						{#if href}<a class="link" {href}>{end.label}</a>{:else}{end.label}{/if}
+						{#if href}<Button variant="link" size="sm" {href}>
+								{end.label}
+							</Button>{:else}{end.label}{/if}
 					{/each}
 				</span>
 				<span class={['shrink-0 tabular-nums', row.undone && 'line-through']}>

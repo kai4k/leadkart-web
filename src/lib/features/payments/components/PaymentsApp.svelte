@@ -141,7 +141,8 @@
 		() => receipts
 	);
 	$effect(() => {
-		if (receipts) receiptList.sort.applied(receiptRows.meta?.sort);
+		// only a settled read says the order Go applied: while another sort loads, the meta is still the last one's
+		if (receipts && !receiptRows.isFetching) receiptList.sort.applied(receiptRows.meta?.sort);
 	});
 	const receiptsNarrowed = $derived(
 		receiptList.filters.hasActive || receiptList.search.value !== ''

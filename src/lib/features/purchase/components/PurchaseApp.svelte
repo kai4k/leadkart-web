@@ -120,7 +120,9 @@
 	);
 	// the order Go applied is read back, so the menu shows it when the address did not say
 	$effect(() => {
-		listState?.sort.applied((rows.meta as Partial<PaymentsMeta> | undefined)?.sort);
+		// only a settled read says the order Go applied: while another sort loads, the meta is still the last one's
+		if (!rows.isFetching)
+			listState?.sort.applied((rows.meta as Partial<PaymentsMeta> | undefined)?.sort);
 	});
 	function clearFilters() {
 		urlFilters.clearAll();

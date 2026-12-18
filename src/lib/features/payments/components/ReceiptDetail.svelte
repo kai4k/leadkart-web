@@ -119,15 +119,16 @@
 				>
 					{orderEffectText(effect)}
 					{#if effect.status === 'failed' && r.order_id && session.canAny(P.ordersOrdersRead)}
-						<a
-							class="link"
+						<Button
+							variant="link"
+							size="sm"
 							href={resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
 								kind: 'orders',
 								id: r.order_id
 							})}
 						>
 							Open the order
-						</a>
+						</Button>
 					{/if}
 					{#if effect.dismissal}
 						<span data-testid="receipt-effect-dismissal">

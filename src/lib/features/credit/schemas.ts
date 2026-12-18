@@ -260,3 +260,12 @@ export interface ReceiptsMeta {
 /** Why a failed order step of a receipt cancel is dismissed: 10 to 500 characters (Go: 422 `errors.reason`). */
 export const DISMISS_REASON_MIN = 10;
 export const DISMISS_REASON_MAX = 500;
+
+/** What the dismiss dialog asks: Go's own limits (its 422 on `reason` still shows on the field). */
+export const dismissEffectFormSchema = z.object({
+	reason: z
+		.string()
+		.trim()
+		.min(DISMISS_REASON_MIN, 'form.tooShort')
+		.max(DISMISS_REASON_MAX, 'form.tooLong')
+});

@@ -478,7 +478,7 @@ test.describe('Purchase', () => {
 				method: 'GET',
 				path: `${P}/payments`,
 				status: 200,
-				body: { items: [paid], has_more: false }
+				body: { items: [paid], has_more: false, sort: 'date:desc' }
 			},
 			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: paid },
 			{

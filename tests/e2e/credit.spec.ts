@@ -73,6 +73,8 @@ const fakeApplication = (over: Record<string, unknown> = {}) =>
 		...over
 	} as never);
 const listOf = (...items: unknown[]) => ({ items, has_more: false });
+/** The Supplier payments list: Go says the sort it applied (paid last first by default). */
+const paymentsOf = (...items: unknown[]) => ({ ...listOf(...items), sort: 'date:desc' });
 const applicationsOf = (query: Record<string, string>, ...items: unknown[]) => ({
 	method: 'GET' as const,
 	path: `${P}/credit-applications`,
@@ -88,7 +90,7 @@ test.describe('apply credit (supplier)', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(payment(500_000)) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(500_000)) },
 			applicationsOf({ source_id: PAYMENT }),
 			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
 			{ method: 'POST', path: `${P}/credit-applications`, status: 200, body: payment(200_000) }
@@ -168,7 +170,7 @@ test.describe('apply credit (supplier)', () => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(payment(500_000)) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(500_000)) },
 			applicationsOf({ source_id: PAYMENT }),
 			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
 			{
@@ -275,7 +277,7 @@ test.describe('cancel a supplier payment', () => {
 		});
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(0) },
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(payment(0)) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(0)) },
 			applicationsOf({ source_id: PAYMENT }),
 			{
 				method: 'POST',
@@ -295,7 +297,7 @@ test.describe('cancel a supplier payment', () => {
 
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: cancelled },
-			{ method: 'GET', path: `${P}/payments`, status: 200, body: listOf(cancelled) }
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(cancelled) }
 		]);
 		await dialog.getByRole('button', { name: 'Cancel payment' }).click();
 		await expect(dialog).toBeHidden();

@@ -132,9 +132,9 @@
 
 	{#each order.receipt_effects ?? [] as e (e.receipt_id)}
 		<Alert variant="tray" tone="warning" role="note" data-testid="order-receipt-effect">
-			<a class="link" href={receiptPath(e.receipt_id)}>{e.receipt_number}</a> was cancelled on {formatDate(
-				e.occurred_at
-			)}, but this order did not follow.
+			<Button variant="link" size="sm" href={receiptPath(e.receipt_id)}>
+				{e.receipt_number}
+			</Button> was cancelled on {formatDate(e.occurred_at)}, but this order did not follow.
 		</Alert>
 	{/each}
 

@@ -96,6 +96,21 @@ const invoice = (orderId: string) =>
 
 async function open(page: Page, path: string, permissions = PERMS) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	// an order holds its receipts and what was set against its invoice: empty unless the test serves them first
+	await registerMocks([
+		{
+			method: 'GET',
+			path: '/api/v1/orders/receipts',
+			status: 200,
+			body: { items: [], has_more: false, sort: 'date:desc' }
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/orders/credit-applications',
+			status: 200,
+			body: { items: [], has_more: false }
+		}
+	]);
 	await page.goto(path);
 	await page.waitForSelector('html[data-hydrated="true"]');
 }
@@ -855,8 +870,44 @@ test.describe('Orders: the money writes', () => {
 			(c) => c.method === 'POST' && c.path.endsWith('/payments')
 		);
 		expect(calls).toHaveLength(1);
-		expect(JSON.parse(calls[0]!.body)).toMatchObject({ kind: 'refund', amount_paise: 25_000 });
+		// the refund names the day it was paid, never the instant
+		const sent = JSON.parse(calls[0]!.body);
+		expect(sent).toMatchObject({ kind: 'refund', amount_paise: 25_000 });
+		expect(sent.paid_on).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+		expect(sent.received_at).toBeUndefined();
 	});
+
+	for (const [code, said] of [
+		['date_in_future', "That date can't be after today."],
+		['before_money', 'This is before the money came in.'],
+		['conflicts_with_received_at', 'This day does not match the time it was paid.']
+	] as const) {
+		test(`a refund Go dates wrongly (${code}) is said on its day, and nothing else is cleared`, async ({
+			page
+		}) => {
+			await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(-25_000) }), {
+				payments: [payment('full', 50_000)]
+			});
+			await registerMocks([
+				{
+					method: 'POST',
+					path: `/api/v1/orders/orders/${U(1)}/payments`,
+					status: 422,
+					body: {
+						error: 'validation_failed',
+						message: 'invalid',
+						errors: { paid_on: [code] }
+					}
+				}
+			]);
+			await open(page, `/orders/orders/${U(1)}`);
+			await page.getByRole('button', { name: 'Refund', exact: true }).first().click();
+			const dialog = page.getByRole('dialog');
+			await dialog.getByRole('button', { name: 'Refund', exact: true }).click();
+			await expect(dialog.getByText(said)).toBeVisible();
+			await expect(dialog.getByLabel('Amount')).toHaveValue(/^250/);
+		});
+	}
 
 	test('a receipt on the balance is a success and closes the dialog (RW2-I1)', async ({ page }) => {
 		await serveOrder(order(1, 'delivered', { invoice_id: U(70), receivable: owing(90_000) }), {

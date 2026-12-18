@@ -77,6 +77,21 @@ const listOf = <T>(...rows: T[]) =>
 
 async function open(page: Page, path: string, permissions = WRITE) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
+	// a customer's record reads the credit it could set against a bill and what was set against it: none unless served first
+	await registerMocks([
+		{
+			method: 'GET',
+			path: `/api/v1/orders/customers/${U(40)}/credits`,
+			status: 200,
+			body: { credit_to_apply_paise: 0, credits: [] }
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/orders/credit-applications',
+			status: 200,
+			body: { items: [], has_more: false }
+		}
+	]);
 	await page.goto(path);
 	await page.waitForSelector('html[data-hydrated="true"]');
 }
