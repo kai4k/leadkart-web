@@ -102,3 +102,79 @@ describe('BulkActionBar: the confirm dialog belongs to the selection', () => {
 		await vi.waitFor(() => expect(onClick).toHaveBeenCalledTimes(1));
 	});
 });
+
+describe('BulkActionBar: one row, the actions that do not fit go under More', () => {
+	function renderFour() {
+		const selection = createBulkSelection<{ id: string }>();
+		selection.toggle('a');
+		selection.toggle('b');
+		const actions: BulkAction[] = [
+			{ id: 'reassign', label: 'Reassign', shortLabel: 'Reassign', onClick: vi.fn() },
+			{ id: 'stage', label: 'Change stage', shortLabel: 'Stage', onClick: vi.fn() },
+			{
+				id: 'temperature',
+				label: 'Change temperature',
+				shortLabel: 'Temperature',
+				onClick: vi.fn()
+			},
+			{ id: 'follow-up', label: 'Add follow-up', shortLabel: 'Follow-up', onClick: vi.fn() }
+		];
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(BulkActionBar as never, { target, props: { selection, actions } });
+		flushSync();
+		return { selection };
+	}
+	const inline = () => [
+		...document.querySelectorAll<HTMLElement>('[data-slot="bulk-bar"] [data-bulk-action]')
+	];
+
+	it('shows the count, short labels with the full name in aria-label, and a clear icon button', () => {
+		renderFour();
+		const bar = document.querySelector('[data-slot="bulk-bar"]')!;
+		expect(bar.textContent).toContain('2 selected');
+		expect(inline().map((b) => b.textContent?.trim())).toEqual([
+			'Reassign',
+			'Stage',
+			'Temperature',
+			'Follow-up'
+		]);
+		expect(inline()[1]!.getAttribute('aria-label')).toBe('Change stage (2 selected)');
+		const clear = bar.querySelector<HTMLElement>('[data-bulk-clear]')!;
+		expect(clear.getAttribute('aria-label')).toBe('Clear selection');
+		expect(clear.textContent?.trim()).toBe('');
+	});
+
+	it('the first two actions are always inline; the rest are marked as overflow, with a More menu', () => {
+		renderFour();
+		expect(inline().map((b) => b.getAttribute('data-bulk-action'))).toEqual([
+			'always',
+			'always',
+			'overflow',
+			'overflow'
+		]);
+		// the container class decides which show: tokens, never a viewport query
+		expect(inline()[2]!.className).toContain('@min-bulk-3/bulk:');
+		expect(inline()[3]!.className).toContain('@min-bulk-4/bulk:');
+		const more = document.querySelector('[data-bulk-more]')!;
+		expect(more.getAttribute('aria-label')).toBe('More actions');
+		expect(more.className).toContain('@min-bulk-4/bulk:hidden');
+	});
+
+	it('with two actions there is no More', () => {
+		const selection = createBulkSelection<{ id: string }>();
+		selection.toggle('a');
+		target = document.body.appendChild(document.createElement('div'));
+		component = mount(BulkActionBar as never, {
+			target,
+			props: {
+				selection,
+				actions: [
+					{ id: 'x', label: 'One', onClick: vi.fn() },
+					{ id: 'y', label: 'Two', onClick: vi.fn() }
+				]
+			}
+		});
+		flushSync();
+		expect(document.querySelector('[data-bulk-more]')).toBeNull();
+	});
+});

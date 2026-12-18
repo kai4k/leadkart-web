@@ -17,19 +17,25 @@ export function leadBulkActions(
 	access: LeadBulkAccess,
 	open: (kind: LeadBulkKind) => void
 ): BulkAction[] {
-	const action = (id: LeadBulkKind, label: string, icon: BulkAction['icon']): BulkAction => ({
+	const action = (
+		id: LeadBulkKind,
+		label: string,
+		shortLabel: string,
+		icon: BulkAction['icon']
+	): BulkAction => ({
 		id,
 		label,
+		shortLabel,
 		icon,
 		onClick: () => open(id)
 	});
 	return [
-		...(access.assign ? [action('reassign', 'Reassign', UserCog)] : []),
+		...(access.assign ? [action('reassign', 'Reassign', 'Reassign', UserCog)] : []),
 		...(access.manage
 			? [
-					action('stage', 'Change stage', Layers),
-					action('temperature', 'Change temperature', Flame),
-					action('follow-up', 'Add follow-up', AlarmClock)
+					action('stage', 'Change stage', 'Stage', Layers),
+					action('temperature', 'Change temperature', 'Temperature', Flame),
+					action('follow-up', 'Add follow-up', 'Follow-up', AlarmClock)
 				]
 			: [])
 	];

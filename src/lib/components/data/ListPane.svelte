@@ -18,6 +18,7 @@
 		createKeyboardListNav,
 		type KeyboardListNav
 	} from '#lib/hooks/use-keyboard-list-nav.svelte.ts';
+	import { getShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { useShortcuts } from '#lib/hooks/use-shortcuts.svelte.ts';
 
 	type Props = {
@@ -81,6 +82,8 @@
 		'list-open',
 		...(selection ? (['list-select'] as const) : [])
 	]);
+	const slot = getShellBottomSlot();
+	const barInline = $derived((selection?.count ?? 0) > 0 && !slot?.phone);
 	const indexOf = $derived(new Map(list.items.map((item, i) => [rowKey(item), i])));
 </script>
 
@@ -114,16 +117,14 @@
 			</h2>
 			{#if action}{@render action()}{/if}
 		</div>
-		{#if toolbar}{@render toolbar()}{/if}
+		<!-- while rows are selected the bulk bar takes the toolbar's place in the same footprint (one row, no added height);
+			 on a phone the bar is the tab bar's and the toolbar stays -->
+		{#if selection && barInline}
+			<BulkActionBar {selection} actions={bulkActions} class="static" />
+		{:else if toolbar}
+			{@render toolbar()}
+		{/if}
 	</header>
-	<!-- the bar is its own row under the header: inside it, the header's 60% cap clipped the actions that wrapped -->
-	{#if selection}
-		<BulkActionBar
-			{selection}
-			actions={bulkActions}
-			class="static mx-3 my-2 w-auto shrink-0 gap-1 rounded-lg px-3 py-2"
-		/>
-	{/if}
 
 	<!-- svelte-ignore a11y_no_static_element_interactions (the rows' own links and buttons take the focus; this only walks it) -->
 	<div

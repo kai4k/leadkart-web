@@ -47,10 +47,10 @@ describe('ListPane selection', () => {
 		flushSync();
 		expect(selection().isSelected('b')).toBe(true);
 		const header = target.querySelector('[data-testid="selectable-list"] header')!;
-		// its own row under the header (the header's 60% cap clipped wrapped actions), above the rows
-		expect(header.contains(bar())).toBe(false);
-		expect(header.nextElementSibling).toBe(bar());
-		expect(bar()!.textContent).toContain('Selected: 1');
+		// the bar takes the toolbar's footprint in the header: no extra row
+		expect(header.contains(bar())).toBe(true);
+		expect(target.querySelector('[data-testid="host-toolbar"]')).toBeNull();
+		expect(bar()!.textContent).toContain('1 selected');
 		[...bar()!.querySelectorAll('button')]
 			.find((b) => b.textContent?.includes('Reassign'))!
 			.click();
@@ -58,6 +58,8 @@ describe('ListPane selection', () => {
 		selection().clear();
 		flushSync();
 		expect(bar()).toBeNull();
+		// clearing brings the toolbar back
+		expect(target.querySelector('[data-testid="host-toolbar"]')).not.toBeNull();
 	});
 
 	it('the checkbox is named Select and the row title', () => {

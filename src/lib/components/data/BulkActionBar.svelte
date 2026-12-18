@@ -12,6 +12,8 @@
 		id: string;
 		label: string;
 		icon?: Component;
+		/** the inline bar's word for it ("Stage"); `label` stays the full name, the aria-label and the More menu's */
+		shortLabel?: string;
 		variant?: 'default' | 'danger';
 		/**
 		 * Direct action. Mutually exclusive with `subActions` — supplying
@@ -42,7 +44,7 @@
 	import type { BulkSelection } from '#lib/hooks/index.ts';
 	import { _ } from 'svelte-i18n';
 	import { Button, ConfirmDialog, Dropdown } from '#lib/components/ui/index.ts';
-	import { Icon, ChevronDown } from '#lib/icons/index.ts';
+	import { Icon, ChevronDown, MoreHorizontal, X } from '#lib/icons/index.ts';
 	import { getShellBottomSlot } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { cn } from '#lib/utils/cn.ts';
 
@@ -74,6 +76,24 @@
 
 	let { selection, actions, class: className = '' }: Props = $props();
 
+	// The inline bar is one row and reads its own width (a size container, the `--container-bulk-*` steps): the first
+	// two actions are always inline; the third shows from `bulk-3`, the rest from `bulk-4`; what does not show inline is
+	// in the More menu, which itself goes away once all are inline. Classes are written out in full for Tailwind.
+	const ALWAYS = 2;
+	const INLINE_CLASS = [
+		'@min-bulk-3/bulk:inline-flex hidden',
+		'@min-bulk-4/bulk:inline-flex hidden'
+	] as const;
+	const MENU_CLASS = ['@min-bulk-3/bulk:hidden', '@min-bulk-4/bulk:hidden'] as const;
+	const overflow = $derived(
+		actions.flatMap((action, index) =>
+			index >= ALWAYS && !action.subActions ? [{ action, step: index === ALWAYS ? 0 : 1 }] : []
+		)
+	);
+	const stepOf = (action: BulkAction) => overflow.find((o) => o.action === action)?.step;
+	// More goes away at the step where the last overflowing action is inline
+	const moreGone = $derived(MENU_CLASS[Math.max(...overflow.map((o) => o.step), 0)]);
+
 	let pendingConfirm: BulkAction | null = $state(null);
 	let runningId: string | null = $state(null);
 
@@ -82,7 +102,7 @@
 	const inSlot = $derived(selection.count > 0 && Boolean(slot?.phone));
 	$effect(() => {
 		if (!inSlot || !slot) return;
-		return slot.claim('bulk', bar);
+		return slot.claim('bulk', phoneBar);
 	});
 
 	// Validate at construction time — a misconfigured action should be
@@ -161,7 +181,31 @@
 	}
 </script>
 
-{#snippet bar()}
+{#snippet subActionMenu(action: BulkAction)}
+	<Dropdown.Root>
+		<Dropdown.Trigger
+			size="sm"
+			variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
+			loading={runningId === action.id}
+			disabled={action.disabled || runningId !== null}
+		>
+			{#if action.icon}
+				<Icon icon={action.icon} size="sm" />
+			{/if}
+			{action.label}
+			<Icon icon={ChevronDown} size="xs" />
+		</Dropdown.Trigger>
+		<Dropdown.Menu align="end">
+			{#each action.subActions as sub (sub.id)}
+				<Dropdown.Item onSelect={() => runSubAction(action.id, sub)}>
+					{sub.label}
+				</Dropdown.Item>
+			{/each}
+		</Dropdown.Menu>
+	</Dropdown.Root>
+{/snippet}
+
+{#snippet phoneBar()}
 	<p class="label text-foreground whitespace-nowrap" role="status" aria-live="polite">
 		{$_('list.selected', { values: { count: selection.count } })}
 	</p>
@@ -171,27 +215,7 @@
 	>
 		{#each actions as action (action.id)}
 			{#if action.subActions && action.subActions.length > 0}
-				<Dropdown.Root>
-					<Dropdown.Trigger
-						size="sm"
-						variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
-						loading={runningId === action.id}
-						disabled={action.disabled || runningId !== null}
-					>
-						{#if action.icon}
-							<Icon icon={action.icon} size="sm" />
-						{/if}
-						{action.label}
-						<Icon icon={ChevronDown} size="xs" />
-					</Dropdown.Trigger>
-					<Dropdown.Menu align="end">
-						{#each action.subActions as sub (sub.id)}
-							<Dropdown.Item onSelect={() => runSubAction(action.id, sub)}>
-								{sub.label}
-							</Dropdown.Item>
-						{/each}
-					</Dropdown.Menu>
-				</Dropdown.Root>
+				{@render subActionMenu(action)}
 			{:else}
 				<Button
 					size="sm"
@@ -214,16 +238,88 @@
 	</Button>
 {/snippet}
 
-{#if selection.count > 0 && !inSlot}
-	<div
-		data-slot="bulk-bar"
-		class={cn(
-			'material-clay sticky bottom-4 z-10 mx-auto w-full max-w-3xl rounded-full',
-			'cluster cluster-spread items-center gap-4 px-4 py-3',
-			className
-		)}
+{#snippet inlineBar()}
+	<p class="body-sm text-foreground whitespace-nowrap" role="status" aria-live="polite">
+		{$_('list.selectedCount', { values: { count: selection.count } })}
+	</p>
+
+	<div class="flex min-w-0 flex-1 items-center gap-1">
+		{#each actions as action (action.id)}
+			{@const step = stepOf(action)}
+			{#if action.subActions && action.subActions.length > 0}
+				{@render subActionMenu(action)}
+			{:else}
+				<Button
+					size="sm"
+					variant={action.variant === 'danger' ? 'destructive' : 'secondary'}
+					loading={runningId === action.id}
+					disabled={action.disabled || runningId !== null}
+					class={cn('px-2', step !== undefined && INLINE_CLASS[step])}
+					data-bulk-action={step === undefined ? 'always' : 'overflow'}
+					aria-label={$_('list.bulkActionFor', {
+						values: { action: action.label, count: selection.count }
+					})}
+					title={action.label}
+					onclick={() => runAction(action)}
+				>
+					{#if action.icon}
+						<Icon icon={action.icon} size="sm" />
+					{/if}
+					{action.shortLabel ?? action.label}
+				</Button>
+			{/if}
+		{/each}
+
+		{#if overflow.length > 0}
+			<Dropdown.Root>
+				<Dropdown.Trigger
+					size="icon-sm"
+					variant="secondary"
+					class={moreGone}
+					data-bulk-more
+					aria-label={$_('list.moreActions')}
+					disabled={runningId !== null}
+				>
+					<Icon icon={MoreHorizontal} size="sm" />
+				</Dropdown.Trigger>
+				<Dropdown.Menu align="end">
+					{#each overflow as { action, step } (action.id)}
+						<Dropdown.Item
+							class={MENU_CLASS[step]}
+							disabled={action.disabled}
+							onSelect={() => runAction(action)}
+						>
+							{action.label}
+						</Dropdown.Item>
+					{/each}
+				</Dropdown.Menu>
+			</Dropdown.Root>
+		{/if}
+	</div>
+
+	<Button
+		variant="ghost"
+		size="icon-sm"
+		class="flex-none"
+		data-bulk-clear
+		aria-label={$_('list.clearSelection')}
+		onclick={() => {
+			selection.clear();
+			void focusTable();
+		}}
 	>
-		{@render bar()}
+		<Icon icon={X} size="sm" />
+	</Button>
+{/snippet}
+
+{#if selection.count > 0 && !inSlot}
+	<div class={cn('@container/bulk sticky bottom-4 z-10 mx-auto w-full max-w-3xl', className)}>
+		<div
+			data-slot="bulk-bar"
+			class="material-clay flex w-full items-center gap-2 rounded-full px-2 py-2"
+		>
+			{@render inlineBar()}
+		</div>
 	</div>
 {/if}
 

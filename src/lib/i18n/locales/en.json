@@ -257,6 +257,9 @@
 		"shownRows": "Shown rows: {count}",
 		"shownTotal": "Total of shown rows",
 		"selected": "Selected: {count}",
+		"selectedCount": "{count} selected",
+		"bulkActionFor": "{action} ({count} selected)",
+		"moreActions": "More actions",
 		"clearSelection": "Clear selection",
 		"select": "Select"
 	},
