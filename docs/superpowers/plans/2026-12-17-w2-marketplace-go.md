@@ -25,6 +25,8 @@
 
 **Depends on other slices:** wave 1.15 (shared Go exporter, `*.export` permission convention) for Task 19 only; w3 lists plan 1 (`internal/common/listquery` `ListSpec`/`ParseSort`/`Multi`, cursor v2 `pagination.DecodeFor`, `httpanswer.ListQueryProblem`, `pgtest.SortGate`; its Tasks 2–5) for every list task here (4, 7, 8, 9, 11, 15): if it has not merged when Task 4 starts, Task 4 builds those pieces to that plan's contract (its names, files, codes) and w3 rebases onto them (cross-slice ruling X1). Nothing else in waves 1 or 3 blocks Tasks 1–18.
 
+> **Owner amendment (2026-12-18), supersedes every mention below of `in_crm`, `hide_in_crm`, `lead_in_crm` and `confirm_in_crm`:** no hint before buying that the buyer already holds a number (design call 15). Browse and the lead detail carry no `in_crm`; there is no `hide_in_crm` filter; checkout and purchase take no `confirm_in_crm` and never refuse `lead_in_crm`; a bought number the company holds attaches to that CRM lead, which keeps its owner. Verify and approval refusals are per-field codes of 422 `validation_failed` (ruling R31).
+
 ## Global Constraints
 
 - Modules cooperate only by events (outbox, typed cqrs handlers, idempotency markers `arch-test:idempotency-via-*`); no cross-schema read or write; ONE aggregate under ONE lock per transaction, even inside platform (owner 2026-12-15). A step that can refuse is a saga with a visible state (`pending → confirmed | failed`).

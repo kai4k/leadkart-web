@@ -124,7 +124,7 @@ never as a second copy of a number it already holds.
     HMAC-SHA-256 keys (`platform.tenant_lead_phones`), keyed by a key derived from the server secret the account
     pseudonyms use, label `platform-lead-phone/v1`; `platform_leads.phone_key` uses the same keyer. Rotating that
     secret re-keys both (runbook line, P.10).
-15. **Buying a number already in your CRM** needs `confirm_in_crm: true`, else `409 lead_in_crm`. The web asks first.
+15. **Buying a number already in your CRM** (owner amendment 2026-12-18) gives no hint before buying: no `in_crm` on cards, no `hide_in_crm` filter, no `lead_in_crm` refusal, no `confirm_in_crm`. The purchase goes through and attaches to the CRM lead that holds the number, which keeps its owner. Any pre-purchase hint lets a company test the numbers it holds for active demand without buying.
 16. **CRM attaches, never duplicates:** ingesting a purchase whose phone a lead of the company already holds records
     the purchase on that lead (`crm.lead_purchase_links`) and emits `crm.purchase_attached.v1`; otherwise it creates
     the lead as today (`crm.leads_registered.v1` with optional `items[].purchase_id`). Platform projects the CRM lead
