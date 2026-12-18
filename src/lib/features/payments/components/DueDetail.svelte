@@ -16,7 +16,14 @@
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
+	import {
+		loadApplyCreditSheet,
+		loadCreditApplications,
+		loadCreditToApply,
+		loadRecordReceiptSheet
+	} from '#lib/features/credit/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
+	import { createDialogState } from '#lib/hooks/index.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import type { ReceivableDetail } from '../schemas';
@@ -34,6 +41,8 @@
 	const logWhatsapp = logReminderMutation();
 
 	let dialog = $state<'payment' | 'due' | 'reminder' | null>(null);
+	const apply = createDialogState();
+	const canReadPayments = $derived(session.canAny(P.ordersPaymentsRead));
 	const close = (o: boolean) => {
 		if (!o) dialog = null;
 	};
@@ -54,7 +63,13 @@
 	{#snippet children(r)}
 		{@const status = dueStatusView(r.status)}
 		{@const open = r.outstanding_paise > 0}
-		<DetailPane testId="due-detail" footer={canRecord && open ? dueFooter : undefined}>
+		<!-- an invoice paid more than it billed is a credit of the customer's, to set against another bill -->
+		{@const credit = r.outstanding_paise < 0 ? -r.outstanding_paise : 0}
+		{@const canApply = canRecord && credit > 0 && !r.settling}
+		<DetailPane
+			testId="due-detail"
+			footer={(canRecord && open) || canApply ? dueFooter : undefined}
+		>
 			{#snippet title()}<span data-testid="due-title">
 					{r.customer_name || 'Customer'}
 				</span>{/snippet}
@@ -80,7 +95,9 @@
 			<DescriptionList
 				items={[
 					{ label: 'Due', value: `${formatDate(r.due_on)} · ${dueDistance(r)}` },
-					{ label: 'Owed', value: formatMoney(r.outstanding_paise) },
+					credit > 0
+						? { label: 'In credit', value: formatMoney(credit) }
+						: { label: 'Owed', value: formatMoney(r.outstanding_paise) },
 					{ label: 'Billed', value: formatMoney(r.billed_paise) },
 					{ label: 'Received', value: formatMoney(r.received_paise) },
 					{ label: 'Credited', value: r.credited_paise ? formatMoney(r.credited_paise) : null },
@@ -103,6 +120,25 @@
 
 			<CustomerAccountTray leadId={r.customer_lead_id} />
 
+			{#if credit > 0 && r.settling}
+				<p class="text-muted-foreground text-meta" data-testid="credit-settling">
+					{codeCopy('order_settling')}
+				</p>
+			{/if}
+
+			{#if open && canReadPayments && r.customer_credit_to_apply_paise > 0}
+				<!-- what the customer holds unapplied; a warning while this bill is overdue -->
+				<LazyComponent
+					load={loadCreditToApply}
+					props={{
+						side: 'customer' as const,
+						party: { id: r.customer_lead_id, name: r.customer_name },
+						overdue: r.status === 'overdue',
+						canApply: canRecord
+					}}
+				/>
+			{/if}
+
 			{#if open && (canMoveDue || canRecord)}
 				<div class="flex flex-wrap gap-2">
 					{#if canMoveDue}
@@ -116,6 +152,27 @@
 						</Button>
 					{/if}
 				</div>
+			{/if}
+
+			{#if canReadPayments && r.invoice_id}
+				<LazyComponent
+					load={loadCreditApplications}
+					props={credit > 0
+						? {
+								side: 'customer' as const,
+								filter: { source_id: r.invoice_id },
+								heading: 'Set against',
+								emptyText: 'None of this credit is set against a bill yet.',
+								canUndo: canRecord
+							}
+						: {
+								side: 'customer' as const,
+								filter: { target_id: r.invoice_id },
+								heading: 'Paid by',
+								emptyText: 'No receipt or credit is set against this bill yet.',
+								canUndo: canRecord
+							}}
+				/>
 			{/if}
 
 			<section class="stack stack-tight" aria-label="Reminders" data-testid="due-reminders">
@@ -160,9 +217,33 @@
 		</DetailPane>
 
 		{#snippet dueFooter()}
-			<Button variant="ghost" onclick={() => payByCheque(r)}>Pay by cheque</Button>
-			<Button onclick={() => (dialog = 'payment')}>Record receipt</Button>
+			{#if open && canRecord}
+				<Button variant="ghost" onclick={() => payByCheque(r)}>Pay by cheque</Button>
+				<Button onclick={() => (dialog = 'payment')}>Record receipt</Button>
+			{:else}
+				<Button onclick={() => apply.show()}>Apply credit</Button>
+			{/if}
 		{/snippet}
+
+		{#if canApply && r.invoice_id}
+			<LazyComponent
+				load={loadApplyCreditSheet}
+				when={apply.open}
+				onerror={() => (apply.open = false)}
+				props={{
+					side: 'customer' as const,
+					open: apply.open,
+					onOpenChange: apply.onOpenChange,
+					party: { id: r.customer_lead_id, name: r.customer_name },
+					source: {
+						kind: 'invoice',
+						id: r.invoice_id,
+						number: r.invoice_number,
+						availablePaise: credit
+					}
+				}}
+			/>
+		{/if}
 
 		<LazyComponent
 			load={loadRecordReceiptSheet}

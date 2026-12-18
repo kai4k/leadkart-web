@@ -7,6 +7,7 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
+import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
@@ -200,12 +201,22 @@ export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPa
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
 /** A supplier payment; `commandId` makes a resend of the same submit record it once (`utils/command-id.ts`). */
 export const recordPayment = (body: PaymentBody, commandId: string): Promise<Created | null> =>
-	api.postResource('/v1/purchase/payments', body, createdSchema, {
-		headers: { 'X-Command-Id': commandId }
-	});
+	whileInProgress(() =>
+		api.postResource('/v1/purchase/payments', body, createdSchema, {
+			headers: { 'X-Command-Id': commandId }
+		})
+	);
 /** Cancels a wrong supplier payment (kept, with its number): the bills it paid owe again. Answers the payment, or 204. */
-export const cancelPayment = (id: string, reason: string): Promise<SupplierPayment | null> =>
-	api.postResource(`/v1/purchase/payments/${seg(id)}/cancellations`, { reason }, paymentSchema);
+export const cancelPayment = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<SupplierPayment | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/purchase/payments/${seg(id)}/cancellations`, { reason }, paymentSchema, {
+			headers: { 'X-Command-Id': commandId }
+		})
+	);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>

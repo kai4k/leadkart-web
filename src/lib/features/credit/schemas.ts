@@ -65,6 +65,8 @@ export type CreditApplication = Omit<
 > & { source_kind: string; target_kind: string };
 /** A party's credits still to apply, one row per credit, oldest first. */
 export interface PartyCredit {
+	/** the credit's invoice belongs to a cancelled order whose money has not settled yet: it cannot be applied now (Go: 409 `order_settling`) */
+	settling?: boolean;
 	/** Go's `source_kind` on this side */
 	source_kind: string;
 	source_id: string;

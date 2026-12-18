@@ -14,6 +14,8 @@ import { formatDate, formatMoney } from '#lib/utils/format.ts';
 import { balanceText } from '#lib/utils/balance-text.ts';
 import type { CustomerAccountRow } from '#lib/features/orders/schemas.ts';
 import { serverSearchText } from '#lib/utils/search-text.ts';
+import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
+import type { ReceiptRow, ReceiptsParams } from '#lib/features/credit/schemas.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type {
 	ChequeDto,
@@ -41,9 +43,9 @@ const CUSTOMER_SEARCH_MIN = 3;
 const chequeListView = (view: PaymentView): ChequeListView | undefined =>
 	isChequeView(view) ? (view.replace('-', '_') as ChequeListView) : undefined;
 
-/** The cheque lists are every section but Due (receivables), Customers (credit accounts) and the deposit slips. */
+/** The cheque lists are every section but Due (receivables), Customers (credit accounts), Receipts and the deposit slips. */
 export const isChequeView = (view: PaymentView): boolean =>
-	view !== 'due' && view !== 'customers' && view !== 'slips';
+	view !== 'due' && view !== 'customers' && view !== 'receipts' && view !== 'slips';
 
 /** A customer link from a lead (`?customer_lead_id=`): only a real id reaches Go. */
 export const customerLink = (raw: string | null): string | undefined =>
@@ -169,6 +171,8 @@ export interface PaymentRowVm {
 	meta: string;
 	amount_paise: number;
 	status: StatusVm;
+	/** a cancelled record: kept in its list with its number, its money no longer counted (struck through) */
+	struck?: boolean;
 	/** call and WhatsApp the customer (the invoice's payment reminder is the chat's text); none without a number */
 	contact?: RowContact;
 }
@@ -177,7 +181,11 @@ export const dueRow = (r: ReceivableDto): PaymentRowVm => ({
 	// Go keys a row by its document: the invoice, or an opening receivable (5q, Task 9)
 	id: r.document_id,
 	title: r.customer_name || 'Customer',
-	sub: r.invoice_number,
+	// an overdue bill of a customer who holds credit says so: the credit would settle it
+	sub:
+		r.status === 'overdue' && r.customer_credit_to_apply_paise > 0
+			? `${r.invoice_number} · ${formatMoney(r.customer_credit_to_apply_paise)} credit not applied`
+			: r.invoice_number,
 	meta: dueDistance(r),
 	amount_paise: r.outstanding_paise,
 	status: dueStatusView(r.status),
@@ -585,3 +593,42 @@ export function legalSteps(l: ChequeLegal): LegalStepVm[] {
 		urgent: urgent(key)
 	}));
 }
+
+// ── Receipts ────────────────────────────────────────────────────────
+
+/**
+ * The query of the Receipts list: the bar's filters, the customer or order the list was opened for, the search once it is
+ * long enough, and the sort. A filter that is not set is not sent.
+ */
+export const receiptListParams = (
+	filters: { status?: string[]; method?: string[]; received_from?: string; received_to?: string },
+	link: { customerLeadId?: string; orderId?: string },
+	search: string,
+	sort: string
+): ReceiptsParams => ({
+	sort,
+	status: filters.status,
+	method: filters.method,
+	received_from: filters.received_from,
+	received_to: filters.received_to,
+	customer_lead_id: link.customerLeadId,
+	order_id: link.orderId,
+	q: serverSearchText(search)
+});
+
+/** One receipt of the list: its number and customer, how and when it came, what it is (`status`, the credit feature's word for it), and what it is worth. */
+export const receiptRow = (r: ReceiptRow, status: StatusVm): PaymentRowVm => ({
+	id: r.id,
+	title: `${r.number} · ${r.customer_name || 'Customer'}`,
+	sub: [
+		paymentMethodLabel(r.method),
+		r.reference,
+		r.order_number ? `for ${r.order_number}` : undefined
+	]
+		.filter(Boolean)
+		.join(' · '),
+	meta: formatDate(r.received_on),
+	amount_paise: r.amount_paise,
+	status,
+	struck: r.cancelled_at !== undefined
+});

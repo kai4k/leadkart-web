@@ -45,6 +45,10 @@ vi.mock('#lib/features/orders/index.ts', async () => ({
 	customerAccountsList: (await import('./queries-double.ts')).queriesDouble.customerAccountsList,
 	setCustomerAccountMutation: () => ({ reset: () => {}, mutateAsync: async () => {} })
 }));
+vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	receiptsList: (await import('./queries-double.ts')).queriesDouble.receiptsList
+}));
 vi.mock('#lib/features/company-settings/index.ts', () => ({
 	bankAccountsQuery: () => ({ data: [], isSuccess: true })
 }));
@@ -72,6 +76,7 @@ import {
 	fakeCheque,
 	fakeDepositSlip,
 	fakeOpeningReceivable,
+	fakeReceiptRow,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
 
@@ -119,7 +124,7 @@ const button = (label: string) =>
 const lastAsked = (list: string) => state.asked.filter((a) => a.list === list).at(-1);
 
 describe('the section nav', () => {
-	it('offers Due, Customers, every cheque list and the deposit slips, each as a link of its own', () => {
+	it('offers Due, Customers, Receipts, every cheque list and the deposit slips, each as a link of its own', () => {
 		held.set = new Set(['orders.payments.read']);
 		open('due');
 		const hrefs = [
@@ -128,6 +133,7 @@ describe('the section nav', () => {
 		expect(hrefs).toEqual([
 			'/payments/due',
 			'/payments/customers',
+			'/payments/receipts',
 			'/payments/to-deposit',
 			'/payments/post-dated',
 			'/payments/stale',
@@ -303,6 +309,83 @@ describe('the cheque lists', () => {
 	it('with nothing open it says what will open here', () => {
 		open('bounced');
 		expect(text()).toContain('Pick a cheque');
+	});
+});
+
+describe('the receipts', () => {
+	const RECEIPT = U(15);
+	beforeEach(() => {
+		state.rows.receipts = [
+			fakeReceiptRow({
+				id: RECEIPT,
+				number: 'RCT-1001',
+				customer_name: 'Gupta Pharma',
+				amount_paise: 50_000,
+				cancelled_at: undefined,
+				earmark: 'none',
+				on_account_paise: 50_000
+			})
+		];
+	});
+
+	it('reads only the receipts, newest first, and a row is a link to the receipt', () => {
+		open('receipts');
+		expect(lastAsked('receipts')).toMatchObject({ params: { sort: 'date:desc' }, enabled: true });
+		expect(lastAsked('receivables')!.enabled).toBe(false);
+		const row = link('receipts-list');
+		expect(row.getAttribute('href')).toBe(`/payments/receipts/${RECEIPT}`);
+		expect(row.textContent).toContain('RCT-1001');
+		expect(row.textContent).toContain('Gupta Pharma');
+	});
+
+	it('asks Go for the filters in the address, and for the customer a link names', () => {
+		setUrl(
+			`/payments/receipts?status=cancelled&status=applied&method=upi&received_from=2026-12-01&customer_lead_id=${LEAD}&sort=amount:desc`
+		);
+		open('receipts');
+		expect(lastAsked('receipts')!.params).toMatchObject({
+			sort: 'amount:desc',
+			status: ['cancelled', 'applied'],
+			method: ['upi'],
+			received_from: '2026-12-01',
+			customer_lead_id: LEAD
+		});
+	});
+
+	it('strikes a cancelled receipt through and keeps its number', () => {
+		state.rows.receipts = [
+			fakeReceiptRow({ id: RECEIPT, number: 'RCT-1002', cancelled_at: '2026-12-01T10:00:00Z' })
+		];
+		open('receipts');
+		expect(link('receipts-list').querySelector('s')?.textContent).toContain('RCT-1002');
+		expect(link('receipts-list').textContent).toContain('Cancelled');
+	});
+
+	it('offers Clear filters only when the person set a filter, never for a customer link', () => {
+		state.rows.receipts = [];
+		setUrl(`/payments/receipts?customer_lead_id=${LEAD}`);
+		open('receipts');
+		expect(text()).toContain('No receipt here');
+		expect(button('Clear filters')).toBeUndefined();
+		unmount(component!);
+		setUrl('/payments/receipts?status=cancelled');
+		open('receipts');
+		expect(text()).toContain('No receipt matches');
+		expect(button('Clear filters')).toBeDefined();
+	});
+
+	it('with nothing open it says what will open here', () => {
+		open('receipts');
+		expect(text()).toContain('Pick a receipt');
+	});
+
+	it('Record receipt is offered to a caller who may record payments', () => {
+		open('receipts');
+		expect(button('Record receipt')).toBeUndefined();
+		unmount(component!);
+		held.set = new Set([P.ordersPaymentsRecord]);
+		open('receipts');
+		expect(button('Record receipt')).toBeDefined();
 	});
 });
 

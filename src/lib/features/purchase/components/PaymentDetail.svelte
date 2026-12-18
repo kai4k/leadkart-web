@@ -15,6 +15,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
+	import { createCommandIds } from '#lib/utils/command-id.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { cancelPaymentMutation, paymentQuery } from '../queries';
 	import type { SupplierPayment } from '../schemas';
@@ -27,6 +28,8 @@
 	const apply = createDialogState();
 	const cancelling = createDialogState();
 	const cancel = cancelPaymentMutation();
+	// one id per cancel: pressed again after a lost answer it is carried out once
+	const ids = createCommandIds();
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const facts = (p: SupplierPayment): DescriptionItem[] => [
@@ -48,7 +51,9 @@
 	/** cancelled meanwhile: nothing to ask again; the payment is read again and shows it */
 	async function cancelPayment(reason: string) {
 		try {
-			await cancel.mutateAsync({ id, reason });
+			const req = { id, reason };
+			await cancel.mutateAsync({ ...req, commandId: ids.idFor(req) });
+			ids.settled();
 		} catch (e) {
 			if (isApiError(e) && e.code === 'already_cancelled') {
 				toast.info(codeCopy('already_cancelled') ?? 'This was already cancelled.');

@@ -509,7 +509,8 @@ export const shortCloseOrderMutation = () =>
 export const cancelPaymentMutation = () =>
 	changing(
 		'payment',
-		({ id, reason }: { id: string; reason: string }) => api.cancelPayment(id, reason),
+		({ id, reason, commandId }: { id: string; reason: string; commandId: string }) =>
+			api.cancelPayment(id, reason, commandId),
 		'Payment cancelled',
 		{ rereadOnError: true }
 	);

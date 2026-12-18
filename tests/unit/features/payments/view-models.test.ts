@@ -4,7 +4,8 @@ import {
 	fakeCustomerAccountRow,
 	fakeChequeLegal,
 	fakeOpeningReceivable,
-	fakeReceivable
+	fakeReceivable,
+	fakeReceiptRow
 } from '../../../support/fake/vitest.ts';
 import {
 	chequeListParams,
@@ -15,6 +16,8 @@ import {
 	customerRow,
 	dueDistance,
 	dueRow,
+	receiptListParams,
+	receiptRow,
 	openingFacts,
 	openingStatusView,
 	dueStatusView,
@@ -60,7 +63,8 @@ describe('the due rows', () => {
 			invoice_number: 'INV/2026-27/00041',
 			status: 'overdue',
 			days_past_due: 3,
-			outstanding_paise: 75_800
+			outstanding_paise: 75_800,
+			customer_credit_to_apply_paise: 0
 		});
 		expect(dueRow(r)).toMatchObject({
 			id: r.document_id,
@@ -300,5 +304,54 @@ describe('a customer in credit', () => {
 		expect(row.sub).toBe('In credit ₹200.00');
 		expect(row.status).toEqual({ label: 'In credit', variant: 'neutral' });
 		expect(row.amount_paise).toBe(0);
+	});
+});
+
+describe('the due row of a customer who holds credit', () => {
+	it('says the credit is not applied only while the bill is overdue', () => {
+		const late = fakeReceivable({
+			invoice_number: 'INV-9',
+			status: 'overdue',
+			customer_credit_to_apply_paise: 30_000
+		});
+		expect(dueRow(late).sub).toBe('INV-9 · ₹300.00 credit not applied');
+		const early = fakeReceivable({
+			invoice_number: 'INV-9',
+			status: 'not_due',
+			customer_credit_to_apply_paise: 30_000
+		});
+		expect(dueRow(early).sub).toBe('INV-9');
+	});
+});
+
+describe('the receipts list', () => {
+	it('sends only the filters that are set, the link it is narrowed by, and the search that is long enough', () => {
+		expect(
+			receiptListParams({ status: ['cancelled'] }, { customerLeadId: 'lead-1' }, 'r', 'amount:asc')
+		).toMatchObject({
+			sort: 'amount:asc',
+			status: ['cancelled'],
+			customer_lead_id: 'lead-1',
+			method: undefined,
+			q: undefined
+		});
+		expect(receiptListParams({}, {}, 'Rajesh', 'date:desc').q).toBe('Rajesh');
+	});
+
+	it('a row names the receipt, the customer and the order it is for', () => {
+		const row = receiptRow(
+			fakeReceiptRow({
+				number: 'RCT-1',
+				customer_name: 'Gupta',
+				order_number: 'ORD-5',
+				reference: '',
+				cancelled_at: undefined
+			}),
+			{ label: 'Applied', variant: 'success' }
+		);
+		expect(row.title).toBe('RCT-1 · Gupta');
+		expect(row.status.label).toBe('Applied');
+		expect(row.sub).toContain('for ORD-5');
+		expect(row.struck).toBe(false);
 	});
 });

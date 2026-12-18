@@ -24,6 +24,7 @@ export const params = defineParams({
 	paymentview: oneOf([
 		'due',
 		'customers',
+		'receipts',
 		'to-deposit',
 		'post-dated',
 		'stale',

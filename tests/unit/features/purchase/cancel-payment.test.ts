@@ -99,7 +99,11 @@ describe('cancelling a supplier payment', () => {
 		const dialog = await reasonGiven('Cancel payment');
 		button(dialog, 'Cancel payment')!.click();
 		await until(() => expect(sentTo('cancelPayment')).toHaveLength(1));
-		expect(sentTo('cancelPayment')[0]).toEqual({ id: ID, reason: 'keyed on the wrong supplier' });
+		expect(sentTo('cancelPayment')[0]).toEqual({
+			id: ID,
+			reason: 'keyed on the wrong supplier',
+			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+		});
 	});
 
 	it('already_cancelled closes the dialog and says it was already cancelled', async () => {

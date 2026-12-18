@@ -111,6 +111,7 @@ export type ReturnReason = (typeof RETURN_REASONS)[number];
 export type PaymentView =
 	| 'due'
 	| 'customers'
+	| 'receipts'
 	| 'to-deposit'
 	| 'post-dated'
 	| 'stale'

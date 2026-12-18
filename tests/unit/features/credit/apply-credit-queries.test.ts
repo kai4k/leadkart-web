@@ -94,8 +94,12 @@ describe('apply credit', () => {
 describe('undo an application', () => {
 	it('sends the reason and reads the side again', async () => {
 		gw.reverseApplication.mockResolvedValue(undefined);
-		await run(reverseApplicationMutation('supplier'), { id: 'x', reason: 'wrong bill' });
-		expect(gw.reverseApplication).toHaveBeenCalledWith('supplier', 'x', 'wrong bill');
+		await run(reverseApplicationMutation('supplier'), {
+			id: 'x',
+			reason: 'wrong bill',
+			commandId: 'c3'
+		});
+		expect(gw.reverseApplication).toHaveBeenCalledWith('supplier', 'x', 'wrong bill', 'c3');
 		expect(invalidated).toEqual([['purchase'], ['home']]);
 		expect(toast.success).toHaveBeenCalledWith('Undone', undefined);
 	});

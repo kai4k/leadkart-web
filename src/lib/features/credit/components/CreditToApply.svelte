@@ -6,6 +6,7 @@
 	 * drawn while no credit is left, or while it is read.
 	 */
 	import { untrack } from 'svelte';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Alert, Button } from '#lib/components/ui/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
@@ -49,7 +50,12 @@
 							· {formatDate(credit.date)} · {formatMoney(credit.available_paise)} left
 						</span>
 					</span>
-					{#if canApply}
+					{#if canApply && credit.settling}
+						<!-- the order it came from is cancelled and its money has not settled: Go would refuse it (order_settling) -->
+						<span class="text-muted-foreground text-meta" data-testid="credit-settling">
+							{codeCopy('order_settling')}
+						</span>
+					{:else if canApply}
 						<Button variant="secondary" size="sm" onclick={() => open(credit)}>Apply credit</Button>
 					{/if}
 				</li>

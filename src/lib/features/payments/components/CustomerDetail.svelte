@@ -8,7 +8,7 @@
 	import { resolve } from '$app/paths';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
+	import { loadCreditToApply, loadRecordReceiptSheet } from '#lib/features/credit/index.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
@@ -24,6 +24,9 @@
 	// a customer's invoices and cheques, in the lists the app already has, filtered to them (a lead is a business record)
 	const dueFor = $derived(
 		`${resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'due' })}?customer_lead_id=${id}`
+	);
+	const receiptsFor = $derived(
+		`${resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'receipts' })}?customer_lead_id=${id}`
 	);
 	const chequesFor = $derived(
 		`${resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', { view: 'to-deposit' })}?customer_lead_id=${id}`
@@ -42,10 +45,24 @@
 
 			<CustomerAccountTray leadId={id} />
 
+			{#if session.canAny(P.ordersPaymentsRead)}
+				<!-- the credit this customer holds and has not set against a bill; nothing while there is none -->
+				<LazyComponent
+					load={loadCreditToApply}
+					props={{
+						side: 'customer' as const,
+						party: { id, name: a.customer_name },
+						overdue: a.overdue_paise > 0,
+						canApply: canRecord
+					}}
+				/>
+			{/if}
+
 			<LinkedRecords
 				label="Related records"
 				items={[
 					{ href: dueFor, label: 'Their invoices', app: 'payments' as const },
+					{ href: receiptsFor, label: 'Their receipts', app: 'payments' as const },
 					{ href: chequesFor, label: 'Their cheques', app: 'payments' as const },
 					...(session.canAny(P.crmLeadsRead)
 						? [
