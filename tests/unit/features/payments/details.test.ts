@@ -531,6 +531,20 @@ describe('a cheque', () => {
 		);
 	});
 
+	it('says so, beside what it pays, when the order it was for was cancelled', () => {
+		muts.clearCheque.error = new ApiError(409, undefined, 'cheque_order_cancelled');
+		render(ChequeDetail);
+		expect(
+			document.querySelector('[data-testid="cheque-order-cancelled"]')?.textContent
+		).toBeTruthy();
+		expect(button('Change what it pays')).toBeDefined();
+	});
+
+	it('says nothing of a cancelled order while no step was refused for it', () => {
+		render(ChequeDetail);
+		expect(document.querySelector('[data-testid="cheque-order-cancelled"]')).toBeNull();
+	});
+
 	it('says when it pays nothing yet, and what is not allocated', () => {
 		state.cheque = cheque({ allocations: [] });
 		render(ChequeDetail);

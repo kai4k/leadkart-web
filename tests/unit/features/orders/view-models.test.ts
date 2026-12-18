@@ -352,6 +352,13 @@ describe('payments', () => {
 		expect(amountDue(order(), false, undefined)).toBeUndefined();
 		const token = fake(OrderTokenDto, { kind: 'receipt', amount_paise: 50_000, earmark: 'held' });
 		expect(amountDue({ ...order(), token }, false, [])).toBe(97_500);
+		// a token the order has not taken yet is already what the customer paid: what is due is shown after it
+		const waiting = fake(OrderTokenDto, {
+			kind: 'receipt',
+			amount_paise: 50_000,
+			earmark: 'pending'
+		});
+		expect(amountDue({ ...order(), token: waiting }, false, [])).toBe(97_500);
 	});
 
 	it("once invoiced, says Go's outstanding (never less than nothing), or nothing without a receivable", () => {
@@ -488,6 +495,17 @@ describe('list rows', () => {
 
 	it("names a record whose lead is gone (Go sends customer_name: '') by its number", () => {
 		expect(orderRow(order({ customer_name: '', number_display: 'SO-1042' })).title).toBe('SO-1042');
+		expect(orderRow(order({ number_display: 'SO-1042', stock_release: undefined })).sub).toBe(
+			'SO-1042'
+		);
+		expect(
+			orderRow(
+				order({
+					number_display: 'SO-1042',
+					stock_release: { requested_at: '2026-12-01T10:00:00Z', stalled: false }
+				})
+			).sub
+		).toBe('SO-1042 · Releasing stock');
 		expect(recordTitle({ customer_name: '', number_display: 'QT-0935' })).toBe('QT-0935');
 		expect(recordTitle({ customer_name: 'Gupta Pharma', number_display: 'QT-0935' })).toBe(
 			'Gupta Pharma'

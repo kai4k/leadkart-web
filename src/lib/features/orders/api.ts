@@ -16,6 +16,9 @@ import {
 	type CursorParams,
 	type Page
 } from '#lib/api/pagination.ts';
+import { whileInProgress } from '#lib/api/in-progress.ts';
+import { orAlreadyDone } from '#lib/api/not-pending.ts';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	approveQuotationResponseSchema,
@@ -263,3 +266,25 @@ export async function listWriteOffs(orderId: string, signal?: AbortSignal): Prom
 	);
 	return all.items;
 }
+
+// ── Try again of a step that waits for an event (the order answers; 409 `not_pending` is done) ──
+
+/** The cancelled order's money settlement, sent again (`orders.orders.manage`). */
+export const retryOrderCancellation = (id: string, commandId: string): Promise<OrderDto | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(`/v1/orders/orders/${seg(id)}/cancellations/retry`, {}, orderSchema, {
+				headers: commandHeader(commandId)
+			})
+		)
+	);
+
+/** The stock release of an order sent back to quotation, asked of Inventory again (`orders.orders.manage`). */
+export const retryStockRelease = (id: string, commandId: string): Promise<OrderDto | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(`/v1/orders/orders/${seg(id)}/stock-releases/retry`, {}, orderSchema, {
+				headers: commandHeader(commandId)
+			})
+		)
+	);

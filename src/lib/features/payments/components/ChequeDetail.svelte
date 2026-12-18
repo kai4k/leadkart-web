@@ -10,7 +10,9 @@
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { Badge, Button, DescriptionList, Stepper } from '#lib/components/ui/index.ts';
+	import { Alert, Badge, Button, DescriptionList, Stepper } from '#lib/components/ui/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
+	import { ApiError } from '#lib/api/errors.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { journeyStones } from '#lib/utils/journey-stones.ts';
@@ -44,6 +46,12 @@
 	const clear = clearChequeMutation();
 	const represent = representChequeMutation();
 	const settle = settleChequeMutation();
+	// the order this cheque was for was cancelled: what it pays is changed from the list below
+	const orderCancelled = $derived(
+		[deposit, clear, represent, settle].some(
+			(m) => m.error instanceof ApiError && m.error.code === 'cheque_order_cancelled'
+		)
+	);
 	const busy = $derived(
 		deposit.isPending || clear.isPending || represent.isPending || settle.isPending
 	);
@@ -120,6 +128,12 @@
 					<Stepper.Step index={4} label={STONE_LABEL.settled} state="complete" last />
 				{/if}
 			</Stepper.Root>
+
+			{#if orderCancelled}
+				<Alert variant="tray" tone="warning" data-testid="cheque-order-cancelled">
+					{codeCopy('cheque_order_cancelled')}
+				</Alert>
+			{/if}
 
 			<DescriptionList items={facts(c)} />
 

@@ -25,3 +25,6 @@ export function createCommandIds(): CommandIds {
 		}
 	};
 }
+
+/** The header Go answers a repeated money command from: the id `createCommandIds` holds for the submit. */
+export const commandHeader = (commandId: string) => ({ 'X-Command-Id': commandId });

@@ -331,10 +331,14 @@ export const depositChequeMutation = () =>
 		inlineErrors: false
 	});
 export const clearChequeMutation = () =>
-	chequeWrite((v: { id: string }) => api.clearCheque(v.id), 'Cheque cleared', {
-		money: true,
-		inlineErrors: false
-	});
+	chequeWrite(
+		(v: { id: string }) => api.clearCheque(v.id),
+		'Cheque cleared. An order waiting for its token moves on in a moment.',
+		{
+			money: true,
+			inlineErrors: false
+		}
+	);
 export const representChequeMutation = () =>
 	chequeWrite((v: { id: string }) => api.representCheque(v.id), 'Cheque back in hand', {
 		money: true,

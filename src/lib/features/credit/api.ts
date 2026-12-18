@@ -45,10 +45,8 @@ import {
 	receiptSchema
 } from './schemas';
 import { CREDIT_SIDES, type CreditSide } from './sides';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import type { OpenBill } from '#lib/utils/settle.ts';
-
-/** The header Go answers a repeated money command from (`utils/command-id.ts`). */
-const commandHeader = (commandId: string) => ({ 'X-Command-Id': commandId });
 
 /**
  * Money received from a customer (`orders.payments.record`): 201 `{ id, number }`. With `order_id` it is the token of

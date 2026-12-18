@@ -670,7 +670,8 @@ export function orderRow(o: OrderDto): RecordRowVm {
 	return {
 		id: o.id,
 		title: recordTitle(o),
-		sub: o.number_display,
+		// an order sent back to quotation says its stock is still coming back (Go's `stock_release`)
+		sub: o.stock_release ? `${o.number_display} · Releasing stock` : o.number_display,
 		stateLabel: ORDER_STATE_LABEL[o.state],
 		stateVariant: ORDER_STATE_VARIANT[o.state],
 		amount_paise: o.grand_total_paise,

@@ -44,6 +44,18 @@ const q = vi.hoisted(() => ({
 	/** what the invoice's generation last failed with */
 	invoiceError: null as unknown
 }));
+// the three Try again mutations: what each was asked, and under which command id
+const retries = vi.hoisted(() => {
+	const step = () => ({
+		isPending: false,
+		isError: false,
+		error: null as unknown,
+		mutate: () => {},
+		mutateAsync: vi.fn(async () => {}),
+		reset: () => {}
+	});
+	return { token: step(), stock: step(), cancel: step(), step };
+});
 const mutation = vi.hoisted(() => () => ({
 	isPending: false,
 	isError: false,
@@ -65,11 +77,27 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
+	retryStockReleaseMutation: () => retries.stock,
+	retryOrderCancellationMutation: () => retries.cancel,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
 }));
 
-vi.mock('#lib/features/credit/index.ts', () => ({ recordReceiptMutation: mutation }));
+// the receipts of the order the section lists, and the one Try again of a receipt that waits
+const receipts = vi.hoisted(() => ({ items: [] as unknown[] }));
+vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	recordReceiptMutation: mutation,
+	retryReceiptMutation: () => retries.token,
+	receiptsList: () => ({
+		get items() {
+			return receipts.items;
+		},
+		get state() {
+			return receipts.items.length === 0 ? 'empty' : 'ready';
+		}
+	})
+}));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
 import { CreditNoteLineDto, OrderReceivableDto } from '#lib/api/generated/openapi-zod.ts';
@@ -80,6 +108,7 @@ import {
 	fakeOrder,
 	fakeOrderLine,
 	fakePayment,
+	fakeReceiptRow,
 	fakeWriteOff
 } from '../../../support/fake/vitest.ts';
 type OrderState = ReturnType<typeof fakeOrder>['state'];
@@ -110,6 +139,8 @@ beforeEach(() => {
 	q.writeOffs = ready([]);
 	q.paymentsEnabled = [];
 	q.invoiceError = null;
+	receipts.items = [];
+	for (const r of [retries.token, retries.stock, retries.cancel]) r.mutateAsync.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -307,5 +338,128 @@ describe('an invoice Go refuses for a missing field (422 missing_field)', () => 
 		const failure = target.querySelector('[data-testid="invoice-failure"]');
 		expect(failure?.textContent).toContain('Add an MRP to batch PCM-2211 to invoice it');
 		expect(failure?.textContent).not.toContain('continue invoicing');
+	});
+});
+
+describe('what the order waits for by event', () => {
+	const stalledAt = '2026-12-01T10:00:00Z';
+	const withToken = (over: Record<string, unknown>) =>
+		fakeOrder({
+			...order('quotation_approved'),
+			token: {
+				kind: 'receipt',
+				receipt_id: U(40),
+				number: 'RCT-0007',
+				amount_paise: 50_000,
+				applied_paise: 0,
+				earmark: 'pending',
+				applying: false,
+				stalled: false,
+				...over
+			} as never
+		});
+
+	it('says it is taking the token, and says no amount is final', () => {
+		q.order = ready(withToken({}));
+		render();
+		expect(section('progress')?.textContent ?? target.textContent).toContain('Taking the token…');
+		expect(section('paid-waiting')).not.toBeNull();
+		expect(section('paid')).toBeNull();
+		expect(target.querySelector('[data-testid="order-progress"]')).not.toBeNull();
+	});
+
+	it('offers no Try again while the wait is young', () => {
+		q.order = ready(withToken({}));
+		render();
+		expect(target.textContent).not.toContain('Try again');
+	});
+
+	it('offers Try again once Go calls the token stalled, and asks the receipt again under one command id', async () => {
+		q.order = ready(withToken({ stalled: true }));
+		held.set = new Set([...held.set, P.ordersPaymentsRecord]);
+		render();
+		const again = [...target.querySelectorAll('button')].find(
+			(b) => b.textContent?.trim() === 'Try again'
+		);
+		expect(again).toBeDefined();
+		again!.click();
+		flushSync();
+		await vi.waitFor(() => expect(retries.token.mutateAsync).toHaveBeenCalled());
+		expect(retries.token.mutateAsync).toHaveBeenCalledWith({
+			id: U(40),
+			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+		});
+	});
+
+	it('does not offer Try again to a caller who may not record payments', () => {
+		q.order = ready(withToken({ stalled: true }));
+		render();
+		expect(target.textContent).toContain('taking longer than usual');
+		expect(
+			[...target.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Try again')
+		).toBe(false);
+	});
+
+	it('says the stock is being released, and blocks Confirm with the reason', () => {
+		held.set = new Set([...held.set, P.ordersOrdersManage]);
+		q.order = ready(
+			fakeOrder({
+				...order('token_paid'),
+				stock_release: { requested_at: stalledAt, stalled: false }
+			})
+		);
+		render();
+		expect(target.textContent).toContain('Releasing stock…');
+		expect(target.querySelector('[data-testid="confirm-blocked"]')?.textContent).toContain(
+			'Stock is still being released'
+		);
+	});
+
+	it('offers Try again for a stalled stock release to a caller who manages orders', async () => {
+		held.set = new Set([...held.set, P.ordersOrdersManage]);
+		q.order = ready(
+			fakeOrder({
+				...order('token_paid'),
+				stock_release: { requested_at: stalledAt, stalled: true }
+			})
+		);
+		render();
+		[...target.querySelectorAll('button')]
+			.find((b) => b.textContent?.trim() === 'Try again')!
+			.click();
+		await vi.waitFor(() => expect(retries.stock.mutateAsync).toHaveBeenCalled());
+		expect(retries.stock.mutateAsync).toHaveBeenCalledWith({
+			id: U(10),
+			commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+		});
+	});
+
+	it('lists the receipts of the order, the token among them, each saying what it is', () => {
+		receipts.items = [
+			fakeReceiptRow({
+				id: U(41),
+				number: 'RCT-0007',
+				amount_paise: 50_000,
+				earmark: 'held',
+				cancelled_at: undefined,
+				on_account_paise: 0
+			})
+		];
+		render();
+		expect(section('payments')?.textContent).toContain('RCT-0007');
+		expect(section('payments')?.textContent).toContain('Token of its order');
+	});
+
+	it('names a receipt that is still waiting, with the day it began', () => {
+		q.order = ready(
+			fakeOrder({
+				...order('quotation_approved'),
+				stalled_receipts: [
+					{ receipt_id: U(42), number: 'RCT-0009', earmark: 'pending', waiting_since: stalledAt }
+				]
+			})
+		);
+		render();
+		expect(section('payments')?.textContent).toContain('RCT-0009 · still waiting since');
 	});
 });

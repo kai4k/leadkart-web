@@ -246,7 +246,14 @@ describe("an opening bill's number", () => {
 describe('a cheque step writes the cheque into its own entry and refreshes the lists', () => {
 	it.each([
 		['deposit', q.depositChequeMutation, gw.depositCheque, 'Cheque deposited', false, false],
-		['clear', q.clearChequeMutation, gw.clearCheque, 'Cheque cleared', true, false],
+		[
+			'clear',
+			q.clearChequeMutation,
+			gw.clearCheque,
+			'Cheque cleared. An order waiting for its token moves on in a moment.',
+			true,
+			false
+		],
 		[
 			'represent',
 			q.representChequeMutation,

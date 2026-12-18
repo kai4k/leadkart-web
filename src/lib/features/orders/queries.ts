@@ -6,11 +6,13 @@
  * answers something other than the record (a payment, an invoice, an approval) invalidates every read it changes.
  */
 import { createQuery } from '@tanstack/svelte-query';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { isApiError } from '#lib/api/errors.ts';
 import * as api from './api';
+import { orderStatus, orderWait } from './order-money';
 import type {
 	CustomerAccountRow,
 	ListOrdersParams,
@@ -108,13 +110,31 @@ export const setCustomerAccountMutation = () =>
 		inlineErrors: true
 	});
 
-/** `enabled` holds the read back from a caller who may not read orders (Go: 403). */
-export function orderQuery(getId: () => string, enabled: () => boolean = () => true) {
-	return createQuery(() => ({
-		queryKey: ordersKeys.order(getId()),
-		queryFn: ({ signal }) => api.getOrder(getId(), signal),
-		enabled: enabled() && Boolean(getId())
-	}));
+/**
+ * One order, read again while it waits for an event (its token, its stock, its money's settlement, its invoice's
+ * balance: `orderWait`), and when the wait ends the lists and the money it moved are read again.
+ * `readsInvoices` is whether the caller would see the invoice's balance (the wait for it is theirs to watch).
+ */
+export function orderQuery(getId: () => string, readsInvoices: () => boolean = () => false) {
+	return createSettlingQuery<OrderDto>({
+		getId,
+		queryKey: ordersKeys.order,
+		read: (id, signal) => api.getOrder(id, signal),
+		statusOf: orderStatus,
+		isMoving: (o) => o !== undefined && orderWait(o, readsInvoices()) !== null,
+		onSettle: (qc, o) => {
+			for (const queryKey of [
+				ordersKeys.orderLists(),
+				ordersKeys.payments(o.id),
+				ordersKeys.invoice(o.id),
+				ordersKeys.creditNotes(o.id),
+				ordersKeys.writeOffs(o.id),
+				queryRoots.payments,
+				queryRoots.home
+			])
+				void qc.invalidateQueries({ queryKey });
+		}
+	});
 }
 
 export function quotationQuery(getId: () => string) {
@@ -191,12 +211,18 @@ function orderWrite<V extends { id: string }>(
 	successToast: string,
 	extra: (id: string) => ReadonlyArray<readonly unknown[]> = () => [],
 	/** a form or dialog shows the failure itself; a bare button leaves it to the global toast */
-	inlineErrors = true
+	inlineErrors = true,
+	/** a refusal that means the screen is behind (the order is read again) */
+	rereadOn: ReadonlySet<string> = new Set()
 ) {
 	return createResourceMutation({
 		fn,
 		writes: (v: V, order) => [[ordersKeys.order(v.id), order]],
 		invalidate: (v) => [ordersKeys.orderLists(), ...extra(v.id)],
+		invalidateOnError: (v, error) =>
+			isApiError(error) && error.code !== undefined && rereadOn.has(error.code)
+				? [ordersKeys.order(v.id)]
+				: [],
 		successToast,
 		inlineErrors
 	});
@@ -212,7 +238,9 @@ export const confirmOrderMutation = () =>
 		'Order confirmed',
 		() => [],
 		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
-		true
+		true,
+		// its stock is still being released, or its token was taken back: the order is behind the screen
+		new Set(['order_stock_release_pending', 'order_token_withdrawn'])
 	);
 
 export const packOrderMutation = () =>
@@ -226,6 +254,24 @@ export const cancelOrderMutation = () =>
 		(v: { id: string; reason: string }) => api.cancelOrder(v.id, v.reason),
 		'Order cancelled',
 		(id) => [ordersKeys.invoice(id), ordersKeys.creditNotes(id), ordersKeys.payments(id)]
+	);
+
+/** A step the order waits for, asked again under the id of its press; the answer is the order (null: done, read again). */
+export interface OrderStepSubmit {
+	id: string;
+	commandId: string;
+}
+
+export const retryOrderCancellationMutation = () =>
+	orderWrite(
+		({ id, commandId }: OrderStepSubmit) => api.retryOrderCancellation(id, commandId),
+		'Sent again'
+	);
+
+export const retryStockReleaseMutation = () =>
+	orderWrite(
+		({ id, commandId }: OrderStepSubmit) => api.retryStockRelease(id, commandId),
+		'Sent again'
 	);
 
 export const completeOrderMutation = () =>
