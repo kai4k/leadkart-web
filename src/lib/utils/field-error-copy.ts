@@ -76,6 +76,7 @@ const CODE_KEYS: Record<string, string> = {
 	not_same_party: 'form.errors.notSameParty',
 	applied_before_document: 'form.errors.appliedBeforeDocument',
 	before_money: 'form.errors.beforeMoney',
+	conflicts_with_received_at: 'form.errors.conflictsWithReceivedAt',
 	not_allowed: 'form.errors.notAllowed',
 	// `revoked` of the permission overrides: a name listed in both arrays
 	also_granted: 'form.errors.alsoGranted',

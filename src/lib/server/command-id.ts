@@ -29,13 +29,27 @@ const MONEY_WRITES = new Set([
 	'v1/purchase/credit-applications'
 ]);
 
-/** The money writes whose path holds one id (an import's confirm, a receipt's refund, an order's refund, a refund's undo): the shape, whole, and the id a UUID. */
+/**
+ * The money writes whose path holds one id (an import's confirm, a receipt's refund and cancel, an order's refund and
+ * cancel, a refund's undo, an application's undo, a supplier payment's cancel) and the try-again and dismiss of a step
+ * that waits on an event (an order's cancellation and stock release, a receipt's token and cancellation): the shape,
+ * whole, and the id a UUID.
+ */
 const MONEY_WRITE_SHAPES = [
 	/^v1\/orders\/imports\/([^/]+)\/credit-applications$/,
 	/^v1\/purchase\/imports\/([^/]+)\/credit-applications$/,
 	/^v1\/orders\/receipts\/([^/]+)\/refunds$/,
 	/^v1\/orders\/orders\/([^/]+)\/payments$/,
-	/^v1\/orders\/advance-refunds\/([^/]+)\/reversals$/
+	/^v1\/orders\/advance-refunds\/([^/]+)\/reversals$/,
+	/^v1\/orders\/orders\/([^/]+)\/cancel$/,
+	/^v1\/orders\/orders\/([^/]+)\/cancellations\/retry$/,
+	/^v1\/orders\/orders\/([^/]+)\/stock-releases\/retry$/,
+	/^v1\/orders\/receipts\/([^/]+)\/cancellations$/,
+	/^v1\/orders\/receipts\/([^/]+)\/cancellations\/retry$/,
+	/^v1\/orders\/receipts\/([^/]+)\/retry$/,
+	/^v1\/orders\/receipts\/([^/]+)\/effect-dismissals$/,
+	/^v1\/purchase\/payments\/([^/]+)\/cancellations$/,
+	/^v1\/(?:orders|purchase)\/credit-applications\/([^/]+)\/reversals$/
 ];
 const isMoneyWriteShape = (path: string): boolean =>
 	MONEY_WRITE_SHAPES.some((shape) => {

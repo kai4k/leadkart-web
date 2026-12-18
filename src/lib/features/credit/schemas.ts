@@ -13,6 +13,12 @@ import {
 	type RecordPaymentRequest,
 	CustomerCreditsDto,
 	ListCreditApplicationsResponse,
+	ListReceiptsResponse,
+	type CancelReceiptRequest,
+	type HeldMoneyDto,
+	type OrderEffectDto,
+	type ReceiptCancelDto,
+	type ReceiptRowDto,
 	RecordReceiptRequest,
 	RefundAdvanceRequest,
 	ReceiptDto,
@@ -213,3 +219,42 @@ export type ImportCreditPreview = z.output<typeof OrdersImportCreditPreviewDto>;
 /** What one confirm did: the parties applied and skipped, and what is left when the time budget ran out. */
 export const applyImportCreditsSchema = OrdersApplyImportCreditsResponse;
 export type ApplyImportCreditsResponse = z.output<typeof OrdersApplyImportCreditsResponse>;
+
+// ── Receipts: the list, the record and what cancelling one asks ─────
+
+/** `GET /orders/receipts`: a page of rows, the order of the page as Go applied it (`sort`). */
+export const listReceiptsSchema = ListReceiptsResponse;
+export type ReceiptRow = z.output<typeof ReceiptRowDto>;
+export type Receipt = z.output<typeof ReceiptDto>;
+/** What a cancel of an order or a receipt would free, and the choices Go offers for it now. */
+export type HeldMoney = z.output<typeof HeldMoneyDto>;
+export type ReceiptCancel = z.output<typeof ReceiptCancelDto>;
+export type OrderEffect = z.output<typeof OrderEffectDto>;
+/** What a receipt cancel does to its order, and what the money of an order does (Go's words). */
+export type CancelReceiptBody = z.input<typeof CancelReceiptRequest>;
+export type OrderChoice = NonNullable<CancelReceiptBody['order']>;
+export type MoneyChoice = NonNullable<CancelReceiptBody['money']>;
+export type RefundInstruction = NonNullable<CancelReceiptBody['refund']>;
+
+/** The query of the receipts list: Go's names, a repeatable one an array. */
+export interface ReceiptsParams {
+	sort?: string;
+	status?: string[];
+	method?: string[];
+	received_from?: string;
+	received_to?: string;
+	customer_lead_id?: string;
+	order_id?: string;
+	/** a number, a reference or the start of a customer's name: 2 to 100 characters */
+	q?: string;
+}
+
+/** What the first page of receipts carries beside its rows. */
+export interface ReceiptsMeta {
+	/** the sort Go applied: shown when it differs from the address's */
+	sort: string;
+}
+
+/** Why a failed order step of a receipt cancel is dismissed: 10 to 500 characters (Go: 422 `errors.reason`). */
+export const DISMISS_REASON_MIN = 10;
+export const DISMISS_REASON_MAX = 500;

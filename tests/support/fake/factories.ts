@@ -17,6 +17,8 @@ import {
 	ConsignmentNoteDto,
 	ApprovalDto,
 	CreditNoteDto,
+	ReceiptDto,
+	ReceiptRowDto,
 	WriteOffDto,
 	CreatedNumberResponse,
 	BulkChangeResponse,
@@ -357,6 +359,12 @@ const creditNoteMoney: Refine<Rec> = (v, c) => {
 		v.taxable_value_paise + v.cgst_paise + v.sgst_paise + v.igst_paise + v.round_off_paise
 	);
 };
+/** A receipt as the list reads it, and as its record reads it (with what cancelling it would ask). */
+const RECEIPT_HINTS: Hints = {
+	number: ({ f }) => `RCT-${f.number.int({ min: 1000, max: 9999 })}`
+};
+export const fakeReceiptRow = factory(ReceiptRowDto, { hints: RECEIPT_HINTS });
+export const fakeReceipt = factory(ReceiptDto, { hints: RECEIPT_HINTS });
 export const fakeCreditNote = factory(CreditNoteDto, {
 	hints: { ...DOC('CN'), kind: () => 'credit_note' },
 	refine: creditNoteMoney

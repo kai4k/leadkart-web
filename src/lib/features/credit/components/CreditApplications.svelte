@@ -13,6 +13,7 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { isApiError } from '#lib/api/errors.ts';
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
+	import { createCommandIds } from '#lib/utils/command-id.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import ApplicationRows from './ApplicationRows.svelte';
 	import { applicationsList, reverseApplicationMutation } from '../queries';
@@ -30,6 +31,8 @@
 	);
 	const shows = $derived(showsFor(filter));
 	const undo = reverseApplicationMutation(side);
+	// one id per undo: pressed again after a lost answer it is carried out once, another application is a new command
+	const ids = createCommandIds();
 
 	let undoing = $state<ApplicationRow | null>(null);
 	let undoOpen = $state(false);
@@ -42,7 +45,9 @@
 		const row = untrack(() => undoing);
 		if (!row) return;
 		try {
-			await undo.mutateAsync({ id: row.id, reason });
+			const req = { id: row.id, reason };
+			await undo.mutateAsync({ ...req, commandId: ids.idFor(req) });
+			ids.settled();
 		} catch (e) {
 			// undone meanwhile: nothing to ask again, the lists are read again and the line shows it
 			if (isApiError(e) && e.code === 'already_reversed') {

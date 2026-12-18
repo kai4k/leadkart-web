@@ -2,8 +2,18 @@
  * What the credit components draw, from Go's rows: pure, no DOM and no API. An application and its reversal are two
  * rows in Go's log; a person reads one line, the application, struck through once it is undone.
  */
+import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { attributedTo } from '#lib/utils/attribution.ts';
-import type { AdvanceRefund, ApplicationFilter, CreditApplication } from './schemas';
+import { formatMoney } from '#lib/utils/format.ts';
+import type {
+	AdvanceRefund,
+	ApplicationFilter,
+	CreditApplication,
+	MoneyChoice,
+	OrderChoice,
+	OrderEffect,
+	ReceiptRow
+} from './schemas';
 
 /** The documents a credit is set from or against, as people name them. */
 const KIND_LABEL: Readonly<Record<string, string>> = {
@@ -134,4 +144,63 @@ export function refundRows(items: readonly AdvanceRefund[]): RefundRow[] {
 				undone: reversal ? { on: reversal.refunded_on, reason: reversal.reason ?? '' } : undefined
 			};
 		});
+}
+
+// ── Receipts as people read them ─────────────────────────────────────
+
+/** What a receipt is, in one word and a tone: the badge of its row and its record. */
+export function receiptState(
+	r: Pick<ReceiptRow, 'cancelled_at' | 'earmark' | 'on_account_paise'>
+): { label: string; variant: BadgeVariant } {
+	if (r.cancelled_at) return { label: 'Cancelled', variant: 'danger' };
+	if (r.earmark === 'pending') return { label: 'Waiting', variant: 'warning' };
+	if (r.earmark === 'held') return { label: 'Token', variant: 'info' };
+	if (r.on_account_paise > 0)
+		return { label: `On account ${formatMoney(r.on_account_paise)}`, variant: 'info' };
+	return { label: 'Applied', variant: 'success' };
+}
+
+/** Why a token went back to the customer's account, as Go says it (`earmark_reason`). */
+const RELEASED: Readonly<Record<NonNullable<ReceiptRow['earmark_reason']>, string>> = {
+	order_cancelled: 'The order was cancelled. The money is on account.',
+	token_already_recorded: 'The order already had a token. The money is on account.',
+	order_not_awaiting_token: 'The order had moved on. The money is on account.',
+	receipt_cancelled: 'The receipt was cancelled.'
+};
+
+/** What a receipt that is, or was, the token of an order says about it; nothing for money that was never one. */
+export function earmarkText(r: Pick<ReceiptRow, 'earmark' | 'earmark_reason'>): string | null {
+	if (r.earmark === 'pending') return 'Waiting for its order';
+	if (r.earmark === 'held') return 'Token of its order';
+	if (r.earmark === 'applied') return 'Token, set against the invoice';
+	if (r.earmark === 'released') return r.earmark_reason ? RELEASED[r.earmark_reason] : null;
+	return null;
+}
+
+/** What each choice of an order's money, and of what a cancelled receipt does to its order, is called. */
+export const MONEY_CHOICE_LABEL: Readonly<Record<MoneyChoice, string>> = {
+	keep_as_advance: 'Keep it as an advance for the customer',
+	refund: 'Refund it now'
+};
+export const ORDER_CHOICE_LABEL: Readonly<Record<OrderChoice, string>> = {
+	keep: 'Keep the order without a token',
+	back_to_quotation: 'Send the order back to its quotation',
+	cancel_order: 'Cancel the order too'
+};
+/** A line under a choice that does more than its name says. */
+export const ORDER_CHOICE_HINT: Readonly<Partial<Record<OrderChoice, string>>> = {
+	back_to_quotation: 'Stock held for it is released.'
+};
+
+/**
+ * What a receipt cancel did to its order, said once the order has answered (or failed to): Go's `order_state` is the
+ * state the order is in now, which says which choice it took.
+ */
+export function orderEffectText(effect: OrderEffect): string {
+	if (effect.status === 'failed')
+		return `The order did not change: ${effect.reason === 'money_changed' ? 'its money had changed' : 'it had moved on'}.`;
+	if (effect.status === 'pending') return 'Changing the order…';
+	if (effect.order_state === 'cancelled') return 'The order was cancelled.';
+	if (effect.order_state?.startsWith('quotation_')) return 'The order went back to its quotation.';
+	return 'The order stays without a token.';
 }

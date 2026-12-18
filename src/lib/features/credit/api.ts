@@ -6,11 +6,14 @@
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
 import { NetworkError } from '#lib/api/errors.ts';
+import { whileInProgress } from '#lib/api/in-progress.ts';
+import { orAlreadyDone } from '#lib/api/not-pending.ts';
 import { ListReceivablesResponse } from '#lib/api/generated/contract/orders.ts';
 import { PurchasePayablePage } from '#lib/api/generated/contract/purchase.ts';
 import {
 	cursorQuery,
 	fetchAllPages,
+	type CursorParams,
 	MAX_PAGE_SIZE,
 	toPage,
 	type Page
@@ -24,6 +27,12 @@ import {
 	type ApplyCreditBody,
 	type ApplyImportCreditsResponse,
 	applyImportCreditsSchema,
+	listReceiptsSchema,
+	type CancelReceiptBody,
+	type Receipt,
+	type ReceiptRow,
+	type ReceiptsMeta,
+	type ReceiptsParams,
 	importCreditPreviewSchema,
 	type ImportCreditPreview,
 	type CreatedNumber,
@@ -48,9 +57,11 @@ const commandHeader = (commandId: string) => ({ 'X-Command-Id': commandId });
  * makes a resend of the same submit record it once.
  */
 export const recordReceipt = (req: RecordReceiptBody, commandId: string): Promise<CreatedNumber> =>
-	api.postJson('/v1/orders/receipts', req, createdNumberSchema, {
-		headers: commandHeader(commandId)
-	});
+	whileInProgress(() =>
+		api.postJson('/v1/orders/receipts', req, createdNumberSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 /** What one read can honestly say: a party with more open bills than this is not settled from a form. */
 const OPEN_BILLS_PAGES_MAX = 20;
@@ -141,13 +152,26 @@ export const applyCredit = (
 	req: ApplyCreditBody,
 	commandId: string
 ): Promise<void> =>
-	api.post(`${CREDIT_SIDES[side].base}/credit-applications`, req, {
-		headers: commandHeader(commandId)
-	});
+	whileInProgress(() =>
+		api.post(`${CREDIT_SIDES[side].base}/credit-applications`, req, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 /** Undo one application by a reversing entry (the reason is audited). Answers the source, re-read by the caller. */
-export const reverseApplication = (side: CreditSide, id: string, reason: string): Promise<void> =>
-	api.post(`${CREDIT_SIDES[side].base}/credit-applications/${seg(id)}/reversals`, { reason });
+export const reverseApplication = (
+	side: CreditSide,
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<void> =>
+	whileInProgress(() =>
+		api.post(
+			`${CREDIT_SIDES[side].base}/credit-applications/${seg(id)}/reversals`,
+			{ reason },
+			{ headers: commandHeader(commandId) }
+		)
+	);
 
 /** Applications and their reversals of one party, source or target, newest first (keyset). */
 export async function listApplications(
@@ -200,11 +224,13 @@ export const applyImportCredits = (
 	fingerprint: string,
 	commandId: string
 ): Promise<ApplyImportCreditsResponse> =>
-	api.postJson(
-		`${CREDIT_SIDES[side].base}/imports/${seg(importId)}/credit-applications`,
-		{ fingerprint },
-		applyImportCreditsSchema,
-		{ headers: commandHeader(commandId) }
+	whileInProgress(() =>
+		api.postJson(
+			`${CREDIT_SIDES[side].base}/imports/${seg(importId)}/credit-applications`,
+			{ fingerprint },
+			applyImportCreditsSchema,
+			{ headers: commandHeader(commandId) }
+		)
 	);
 
 /**
@@ -216,9 +242,11 @@ export const refundAdvance = (
 	req: RefundAdvanceBody,
 	commandId: string
 ): Promise<CreatedNumber> =>
-	api.postJson(`/v1/orders/receipts/${seg(receiptId)}/refunds`, req, createdNumberSchema, {
-		headers: commandHeader(commandId)
-	});
+	whileInProgress(() =>
+		api.postJson(`/v1/orders/receipts/${seg(receiptId)}/refunds`, req, createdNumberSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 /** An order's money paid back (kind refund): 201 the payment, or 204 for a caller who may not read it. */
 export const refundOrder = (
@@ -226,15 +254,92 @@ export const refundOrder = (
 	req: RefundOrderBody,
 	commandId: string
 ): Promise<{ payment_id: string } | null> =>
-	api.postResource(`/v1/orders/orders/${seg(orderId)}/payments`, req, orderRefundSchema, {
-		headers: commandHeader(commandId)
-	});
+	whileInProgress(() =>
+		api.postResource(`/v1/orders/orders/${seg(orderId)}/payments`, req, orderRefundSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 /** Undo an advance refund by a reversing row (the reason is audited): the refund's receipt, or 204. */
 export const undoRefund = (refundId: string, reason: string, commandId: string) =>
-	api.postResource(
-		`/v1/orders/advance-refunds/${seg(refundId)}/reversals`,
-		{ reason },
-		receiptSchema,
-		{ headers: commandHeader(commandId) }
+	whileInProgress(() =>
+		api.postResource(
+			`/v1/orders/advance-refunds/${seg(refundId)}/reversals`,
+			{ reason },
+			receiptSchema,
+			{ headers: commandHeader(commandId) }
+		)
+	);
+
+// ── Receipts: the list, one record, cancelling, and the steps that wait for an event ──
+
+/** One page of receipts in the sort asked; the page carries the sort Go applied (`meta.sort`). */
+export async function listReceipts(
+	params: ReceiptsParams & CursorParams,
+	signal?: AbortSignal
+): Promise<Page<ReceiptRow, ReceiptsMeta>> {
+	const { cursor, page_size, ...filters } = params;
+	const body = await api.get('/v1/orders/receipts', listReceiptsSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage<'items', ReceiptRow, ReceiptsMeta>(body, 'items'), meta: { sort: body.sort } };
+}
+
+/** A receipt outside the caller's lead scope is 404 `receipt_not_found`, exactly as one that does not exist. */
+export const getReceipt = (id: string, signal?: AbortSignal): Promise<Receipt> =>
+	api.get(`/v1/orders/receipts/${seg(id)}`, receiptSchema, { signal });
+
+/**
+ * Cancel a receipt entered by mistake: it keeps its number, its bills owe again, and the order it was the token of does
+ * what `order` says (Go offers the choices in the receipt's `cancel`). The receipt, or 204 to a caller who may not read it.
+ */
+export const cancelReceipt = (
+	id: string,
+	body: CancelReceiptBody,
+	commandId: string
+): Promise<Receipt | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/orders/receipts/${seg(id)}/cancellations`, body, receiptSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
+
+/** Try again a stalled token: the receipt asks its order (or the invoice's money step) again. 409 `not_pending` is done. */
+export const retryReceipt = (id: string, commandId: string): Promise<Receipt | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(`/v1/orders/receipts/${seg(id)}/retry`, {}, receiptSchema, {
+				headers: commandHeader(commandId)
+			})
+		)
+	);
+
+/** Try again a receipt cancel whose order step has not answered. 409 `not_pending` is done. */
+export const retryReceiptCancellation = (id: string, commandId: string): Promise<Receipt | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(`/v1/orders/receipts/${seg(id)}/cancellations/retry`, {}, receiptSchema, {
+				headers: commandHeader(commandId)
+			})
+		)
+	);
+
+/** Dismiss a failed order step of a receipt cancel (who, when and why are kept). 422 `errors.reason`; 409 `not_pending` is done. */
+export const dismissOrderEffect = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<Receipt | null> =>
+	orAlreadyDone(() =>
+		whileInProgress(() =>
+			api.postResource(
+				`/v1/orders/receipts/${seg(id)}/effect-dismissals`,
+				{ reason },
+				receiptSchema,
+				{
+					headers: commandHeader(commandId)
+				}
+			)
+		)
 	);

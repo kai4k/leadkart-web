@@ -296,7 +296,9 @@ const SHARED_KEYS: ReadonlyArray<readonly [string, string]> = [
 	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired'],
 	// the same command id sent with another body (Go 422): the first one was already carried out; nothing changed now.
 	// The code has a dot, which a locale key cannot carry, so its line is flat under errors.code
-	['idempotency.key_reuse', 'errors.code.idempotency_key_reuse']
+	['idempotency.key_reuse', 'errors.code.idempotency_key_reuse'],
+	// the same command id is still being carried out by an earlier request (Go 409, `Retry-After`): the web asks again by itself
+	['idempotency.in_progress', 'errors.code.idempotency_in_progress']
 ];
 
 /**

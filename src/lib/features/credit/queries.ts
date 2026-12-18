@@ -8,15 +8,21 @@ import { createQuery } from '@tanstack/svelte-query';
 import { ApiError, ConflictError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
+import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { formatMoney, plural } from '#lib/utils/format.ts';
 import * as api from './api';
 import type {
 	ApplicationFilter,
 	ApplyCreditBody,
+	CancelReceiptBody,
 	CreditApplication,
 	ImportCreditPreview,
 	PartyCredits,
+	Receipt,
+	ReceiptRow,
+	ReceiptsMeta,
+	ReceiptsParams,
 	RecordReceiptBody,
 	RefundAdvanceBody,
 	RefundOrderBody
@@ -115,15 +121,17 @@ export const applyCreditMutation = (side: CreditSide) =>
 		inlineErrors: true
 	});
 
-/** An application to undo and why (audited). */
+/** An application to undo and why (audited), and the id of its submit. */
 export interface UndoSubmit {
 	id: string;
 	reason: string;
+	commandId: string;
 }
 
 export const reverseApplicationMutation = (side: CreditSide) =>
 	createResourceMutation({
-		fn: ({ id, reason }: UndoSubmit) => api.reverseApplication(side, id, reason),
+		fn: ({ id, reason, commandId }: UndoSubmit) =>
+			api.reverseApplication(side, id, reason, commandId),
 		invalidate: () => CREDIT_SIDES[side].invalidates,
 		invalidateOnError: staleOn409(side),
 		successToast: 'Undone',
@@ -215,5 +223,113 @@ export const undoRefundMutation = () =>
 		invalidate: refundInvalidates,
 		invalidateOnError: movedOn409,
 		successToast: 'Refund undone',
+		inlineErrors: true
+	});
+
+// ── Receipts: the list, one record, and what is done to it ──────────
+
+/** Receipts and what is done to them live under the customer side's root, so every money move on either side reads them again. */
+const receiptKeys = {
+	lists: () => [...queryRoots.payments, 'receipts'] as const,
+	list: (p: ReceiptsParams) => [...receiptKeys.lists(), p] as const,
+	one: (id: string) => [...queryRoots.payments, 'receipt', id] as const
+};
+
+/** The receipts in the sort asked, as the list scrolls; the first page says the sort Go applied. */
+export function receiptsList(
+	getParams: () => ReceiptsParams,
+	enabled: () => boolean = () => true
+): InfiniteList<ReceiptRow, ReceiptsMeta> {
+	return createInfiniteList<ReceiptRow, ReceiptsMeta>({
+		read: () => {
+			const params = getParams();
+			return {
+				queryKey: receiptKeys.list(params),
+				queryFn: ({ cursor, signal }) => api.listReceipts({ ...params, cursor }, signal)
+			};
+		},
+		enabled
+	});
+}
+
+/**
+ * What of a receipt can still change by itself: a token waits for its order, a cancelled receipt waits for its order's
+ * answer. While it does the receipt is read again, and when it settles the orders and the lists are read again.
+ */
+const receiptStatus = (r: Receipt) => `${r.earmark}|${r.order_effect?.status ?? ''}`;
+const receiptMoving = (r: Receipt | undefined) =>
+	r?.earmark === 'pending' || r?.order_effect?.status === 'pending';
+
+export const receiptQuery = (getId: () => string) =>
+	createSettlingQuery<Receipt>({
+		getId,
+		queryKey: receiptKeys.one,
+		read: (id, signal) => api.getReceipt(id, signal),
+		statusOf: receiptStatus,
+		isMoving: receiptMoving,
+		onSettle: (qc) => {
+			for (const queryKey of [queryRoots.orders, receiptKeys.lists(), queryRoots.home])
+				void qc.invalidateQueries({ queryKey });
+		}
+	});
+
+/** Everything a receipt's change moves: what customers owe, the orders it was the token of, the Home totals. */
+const receiptMoved = () => [queryRoots.orders, queryRoots.payments, queryRoots.home];
+
+/** A receipt to cancel, what its order does with it, and the id of its submit. */
+export interface CancelReceiptSubmit {
+	id: string;
+	body: CancelReceiptBody;
+	commandId: string;
+}
+
+export const cancelReceiptMutation = () =>
+	createResourceMutation({
+		fn: ({ id, body, commandId }: CancelReceiptSubmit) => api.cancelReceipt(id, body, commandId),
+		writes: ({ id }, receipt) => [[receiptKeys.one(id), receipt]],
+		invalidate: receiptMoved,
+		// Go refused as the receipt or its order moved (a choice no longer offered, cheques in hand): both are read again
+		invalidateOnError: ({ id }, error) =>
+			error instanceof ConflictError ? [receiptKeys.one(id), queryRoots.orders] : [],
+		successToast: 'Receipt cancelled',
+		inlineErrors: true
+	});
+
+/** A step that waits for an event, asked for again, and the id of its press. */
+export interface StepSubmit {
+	id: string;
+	commandId: string;
+}
+
+/**
+ * Try again on a receipt's step: Go answers the receipt (the poll then watches it settle). A 409 `not_pending` is the
+ * gateway's `null`: the step is done, the receipt is read again, and there is nothing to say.
+ */
+const receiptStep = (fn: (v: StepSubmit) => Promise<Receipt | null>, toast: string) =>
+	createResourceMutation({
+		fn,
+		writes: ({ id }: StepSubmit, receipt) => [[receiptKeys.one(id), receipt]],
+		invalidate: receiptMoved,
+		successToast: (_v, receipt) => (receipt ? toast : ''),
+		inlineErrors: true
+	});
+
+export const retryReceiptMutation = () =>
+	receiptStep(({ id, commandId }) => api.retryReceipt(id, commandId), 'Sent again');
+
+export const retryReceiptCancellationMutation = () =>
+	receiptStep(({ id, commandId }) => api.retryReceiptCancellation(id, commandId), 'Sent again');
+
+/** A failed order step to dismiss, why, and the id of its submit. */
+export interface DismissSubmit extends StepSubmit {
+	reason: string;
+}
+
+export const dismissOrderEffectMutation = () =>
+	createResourceMutation({
+		fn: ({ id, reason, commandId }: DismissSubmit) => api.dismissOrderEffect(id, reason, commandId),
+		writes: ({ id }, receipt) => [[receiptKeys.one(id), receipt]],
+		invalidate: receiptMoved,
+		successToast: 'Dismissed',
 		inlineErrors: true
 	});
