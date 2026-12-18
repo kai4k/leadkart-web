@@ -49,12 +49,11 @@ export {
 	orderEffectText,
 	receiptState,
 	MONEY_CHOICE_LABEL,
-	moneyBlockedNote,
 	ORDER_CHOICE_LABEL,
 	ORDER_CHOICE_HINT
 } from './view-models';
 export { CREDIT_SIDES, creditKey, type CreditSide } from './sides';
-export { settlementRefusal } from './refusal';
+export { moneyBlockedNote, settlementRefusal } from './refusal';
 export {
 	loadApplyCreditSheet,
 	loadCreditApplications,

@@ -1,6 +1,7 @@
 /**
  * Go's refusal of a line of a settlement, said on the line of the form it came from.
  */
+import { codeCopy } from '#lib/api/code-copy.ts';
 import { onLines } from '#lib/api/on-field.ts';
 import { ValidationError } from '#lib/api/errors.ts';
 import type { SettlementLine } from '#lib/utils/applications.ts';
@@ -31,3 +32,13 @@ export function settlementRefusal(
 	renamed.code = mapped.code;
 	return renamed;
 }
+
+/** What stops Go deciding an order's other money now (`held_money.blocked_by`), in its own words. */
+export const moneyBlockedNote = (
+	blockedBy: 'cheques_in_hand' | 'receivable_opening' | undefined
+) =>
+	blockedBy === 'cheques_in_hand'
+		? codeCopy('order_has_cheques_in_hand')
+		: blockedBy === 'receivable_opening'
+			? codeCopy('receivable_opening')
+			: undefined;
