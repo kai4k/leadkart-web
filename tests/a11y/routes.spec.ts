@@ -57,10 +57,25 @@ import {
 	fakePurchaseOrder,
 	fakeQuotation,
 	fakeReceivable,
-	fakeRole
+	fakeRole,
+	fakeCustomerCredits
 } from '../support/fake/playwright';
 
 /** A v1 company workbook of suppliers and customers, built here (importer Task 19). */
+/** A record that can take credit reads what was set against it and the party's credit: none, unless a test serves some. */
+const noApplications = (base: 'orders' | 'purchase') => ({
+	method: 'GET' as const,
+	path: `/api/v1/${base}/credit-applications`,
+	status: 200,
+	body: { items: [], has_more: false }
+});
+const noCredit = (leadId: string) => ({
+	method: 'GET' as const,
+	path: `/api/v1/orders/customers/${leadId}/credits`,
+	status: 200,
+	body: fakeCustomerCredits({ credit_to_apply_paise: 0, credits: [] })
+});
+
 function companyWorkbook() {
 	const wb = utils.book_new();
 	utils.book_append_sheet(wb, utils.aoa_to_sheet([['Workbook version', 1]]), 'Read me');
@@ -1515,6 +1530,8 @@ function defineRoutes() {
 				]
 			});
 			await registerMocks([
+				noCredit(invoice.customer_lead_id),
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
@@ -1560,6 +1577,7 @@ function defineRoutes() {
 				]
 			});
 			await registerMocks([
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
@@ -1589,6 +1607,8 @@ function defineRoutes() {
 				permissions: ['orders.payments.read', 'orders.credit.manage', 'crm.leads.read']
 			});
 			await registerMocks([
+				noCredit(row.customer_lead_id),
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/customer-accounts',
@@ -1868,6 +1888,13 @@ function defineRoutes() {
 		test('orders — an order open beside the list', async ({ page }) => {
 			await signInAsTier(page, COMMERCE);
 			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [], has_more: false, sort: 'date:desc' }
+				},
+				noApplications('orders'),
 				{
 					method: 'GET',
 					path: '/api/v1/orders/orders',
@@ -2239,6 +2266,7 @@ function defineRoutes() {
 			await signInAsTier(page, BUYER);
 			const BILL = fakePurchaseBill({ id: RECORD(61), number: 'PB-0001', review: 'needs_review' });
 			await registerMocks([
+				noApplications('purchase'),
 				{
 					method: 'GET',
 					path: '/api/v1/purchase/bills',
@@ -2271,6 +2299,7 @@ function defineRoutes() {
 				{ seed: 'a11y-purchase-opening' }
 			);
 			await registerMocks([
+				noApplications('purchase'),
 				{
 					method: 'GET',
 					path: '/api/v1/purchase/payables',
