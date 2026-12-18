@@ -5,12 +5,17 @@
 	 * happened. The footer carries the lead's actions; the one primary is "Log call".
 	 */
 	import type { Snippet } from 'svelte';
+	import { _ } from 'svelte-i18n';
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import { loadMissingFieldsTray, loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import ContactActions from '#lib/components/data/ContactActions.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import { createCallReturn, createContactText } from '#lib/hooks/index.ts';
+	import { telLink } from '#lib/utils/contact-links.ts';
+	import { waMeLink } from '#lib/utils/whatsapp.ts';
 	import { Select } from '#lib/components/form/index.ts';
 	import {
 		Badge,
@@ -73,11 +78,31 @@
 	const lose = loseLeadMutation();
 
 	let logCall = $state(false);
+	// after a call link is tapped and the person is back, the pane offers to log it (once)
+	let offerLog = $state(false);
+	const callReturn = createCallReturn(() => (offerLog = true));
+	$effect(() => () => callReturn.dispose());
+	const contactText = createContactText();
 	// the record's keys (DetailPane): the same actions as its Edit and Log call buttons, under the same rules
 	const recordKeys = (lead: {
 		stage: Parameters<typeof isTerminal>[0];
+		contact_name: string;
 		phone_e164?: string | null;
 	}) => ({
+		...(telLink(lead.phone_e164)
+			? {
+					c: () => {
+						callReturn.called();
+						window.location.href = telLink(lead.phone_e164) ?? '';
+					},
+					w: () =>
+						window.open(
+							waMeLink(contactText.greeting(lead.contact_name), lead.phone_e164),
+							'_blank',
+							'noopener,noreferrer'
+						)
+				}
+			: {}),
 		...(canManage ? { e: () => (edit = true) } : {}),
 		...(canManage && !isTerminal(lead.stage) && lead.phone_e164
 			? { l: () => (logCall = true) }
@@ -175,12 +200,35 @@
 			{/snippet}
 			{#snippet badge()}
 				<Badge variant={stageVariant(lead.stage)}>{STAGE_LABEL[lead.stage]}</Badge>
+				<ContactActions
+					size="md"
+					phone={lead.phone_e164}
+					name={lead.contact_name}
+					whatsappText={contactText.greeting(lead.contact_name)}
+					onCall={() => callReturn.called()}
+				/>
 				{#if canManage}
 					<Button variant="ghost" size="sm" onclick={() => (edit = true)}>
 						<Icon icon={Edit} size="xs" /> Edit
 					</Button>
 				{/if}
 			{/snippet}
+
+			{#if offerLog && canManage && !isTerminal(lead.stage) && lead.phone_e164}
+				<div class="flex flex-wrap items-center gap-2" role="status" data-testid="log-call-offer">
+					<Button
+						size="sm"
+						onclick={() => {
+							offerLog = false;
+							logCall = true;
+						}}
+					>
+						<Icon icon={Phone} size="xs" />
+						{$_('contact.logCall')}
+					</Button>
+					<Button variant="ghost" size="sm" onclick={() => (offerLog = false)}>Not now</Button>
+				</div>
+			{/if}
 
 			<Stepper.Root
 				variant="stones"

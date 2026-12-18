@@ -10,16 +10,17 @@
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
+	import ContactActions from '#lib/components/data/ContactActions.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
-	import { Icon, MessageCircle, Plus } from '#lib/icons/index.ts';
+	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { PaymentDialog } from '#lib/features/orders/index.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import type { ReceivableDetail } from '../schemas';
 	import { logReminderMutation, receivableQuery } from '../queries';
-	import { dueDistance, dueStatusView, inChequesNote, whatsappReminderLink } from '../view-models';
+	import { dueDistance, dueStatusView, inChequesNote, paymentReminderText } from '../view-models';
 	import CustomerAccountTray from './CustomerAccountTray.svelte';
 	import DueDateDialog from './DueDateDialog.svelte';
 	import ReminderDialog from './ReminderDialog.svelte';
@@ -52,13 +53,28 @@
 	{#snippet children(r)}
 		{@const status = dueStatusView(r.status)}
 		{@const open = r.outstanding_paise > 0}
-		{@const chat = whatsappReminderLink(r)}
 		<DetailPane testId="due-detail" footer={canRecord && open ? dueFooter : undefined}>
 			{#snippet title()}<span data-testid="due-title">
 					{r.customer_name || 'Customer'}
 				</span>{/snippet}
 			{#snippet meta()}<p>{r.invoice_number} · issued {formatDate(r.issued_at)}</p>{/snippet}
-			{#snippet badge()}<Badge variant={status.variant}>{status.label}</Badge>{/snippet}
+			{#snippet badge()}
+				<Badge variant={status.variant}>{status.label}</Badge>
+				<ContactActions
+					size="md"
+					phone={r.customer_phone_e164}
+					name={r.customer_name || 'Customer'}
+					whatsappText={paymentReminderText(r)}
+					onWhatsapp={() =>
+						// the chat opens with the reminder text; the reminder is logged as it goes out
+						canRecord && open
+							? logWhatsapp.mutate({
+									id: r.invoice_id,
+									req: { channel: 'whatsapp', note: 'Opened WhatsApp with the reminder text' }
+								})
+							: undefined}
+				/>
+			{/snippet}
 
 			<DescriptionList
 				items={[
@@ -94,23 +110,6 @@
 						</Button>
 					{/if}
 					{#if canRecord}
-						{#if chat}
-							<Button
-								size="sm"
-								variant="secondary"
-								href={chat}
-								target="_blank"
-								rel="noopener noreferrer"
-								onclick={() =>
-									// the link opens WhatsApp with the text; the reminder is logged as it goes out
-									logWhatsapp.mutate({
-										id: r.invoice_id,
-										req: { channel: 'whatsapp', note: 'Opened WhatsApp with the reminder text' }
-									})}
-							>
-								<Icon icon={MessageCircle} size="xs" /> Open WhatsApp
-							</Button>
-						{/if}
 						<Button size="sm" variant="secondary" onclick={() => (dialog = 'reminder')}>
 							<Icon icon={Plus} size="xs" /> Log a reminder
 						</Button>

@@ -342,9 +342,9 @@ describe('an invoice that is owed', () => {
 		expect(text()).toContain('Record how the customer was reminded');
 	});
 
-	it('opening WhatsApp logs the reminder as it goes out; a customer with no phone has no such button', () => {
+	it('opening WhatsApp logs the reminder as it goes out; a customer with no phone has no chat link', () => {
 		render(DueDetail);
-		const chat = button('Open WhatsApp') as HTMLAnchorElement;
+		const chat = document.querySelector<HTMLAnchorElement>('[data-contact="whatsapp"]')!;
 		expect(chat.getAttribute('href')).toMatch(/^https:\/\/wa\.me\/919800000001\?text=/);
 		expect(chat.getAttribute('rel')).toBe('noopener noreferrer');
 		chat.addEventListener('click', (e) => e.preventDefault());
@@ -358,7 +358,7 @@ describe('an invoice that is owed', () => {
 		target = document.body.appendChild(document.createElement('div'));
 		state.receivable = owed({ customer_phone_e164: '' });
 		render(DueDetail);
-		expect(button('Open WhatsApp')).toBeUndefined();
+		expect(document.querySelector('[data-contact="whatsapp"]')).toBeNull();
 	});
 
 	it('a caller who may only read sees the facts and no step', () => {

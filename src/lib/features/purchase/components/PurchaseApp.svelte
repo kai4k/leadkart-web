@@ -11,13 +11,24 @@
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
-	import { filterAccept, ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
+	import {
+		ContactActions,
+		filterAccept,
+		ListPane,
+		ListRow,
+		ListToolbar
+	} from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { NAV_ROUTES, canSee } from '#lib/config/nav.ts';
 	import { session } from '#lib/features/auth/index.ts';
-	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import {
+		createContactText,
+		createListSearch,
+		createPaneSelection,
+		createUrlFilters
+	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { isUuid } from '#lib/utils/uuid.ts';
 	import { Icon, Plus, ShoppingBag } from '#lib/icons/index.ts';
@@ -47,6 +58,7 @@
 		opening = false
 	}: { section: PurchaseSection; id?: string; opening?: boolean } = $props();
 
+	const contactText = createContactText();
 	const meta = $derived(sectionMeta(section));
 	const view = $derived(SECTION_VIEWS[section]);
 	// a section this person may not read (a typed link) is the same answer as one that does not exist
@@ -170,6 +182,15 @@
 				{#if r.amount}<span class="tabular-nums">{r.amount}</span>{/if}
 				<Badge variant={r.badge.variant} size="sm">{r.badge.label}</Badge>
 			</span>
+		{/snippet}
+		{#snippet trailing()}
+			{#if r.contact}
+				<ContactActions
+					phone={r.contact.phone}
+					name={r.contact.name}
+					whatsappText={contactText.greeting(r.contact.name)}
+				/>
+			{/if}
 		{/snippet}
 	</ListRow>
 {/snippet}

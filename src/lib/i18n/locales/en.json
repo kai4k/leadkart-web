@@ -319,6 +319,8 @@
 			"listOpen": "Open the row",
 			"listSelect": "Select the row",
 			"listSearch": "Search the list",
+			"recordCall": "Call",
+			"recordWhatsapp": "WhatsApp",
 			"recordLogCall": "Log a call",
 			"recordEdit": "Edit",
 			"formSave": "Save the form",
@@ -1718,5 +1720,16 @@
 		"call": "Call {phone}",
 		"hours": "Open {hours}.",
 		"reference": "Your reference {reference} is in the first message."
+	},
+	"contact": {
+		"call": "Call",
+		"chat": "WhatsApp",
+		"logCall": "Log this call",
+		"callName": "Call {name}",
+		"chatName": "WhatsApp {name}",
+		"whatsapp": {
+			"lead": "Hello {name}, this is {member} from {company}.",
+			"followUp": "Hello {name}, following up on our conversation. When is a good time to talk?"
+		}
 	}
 }

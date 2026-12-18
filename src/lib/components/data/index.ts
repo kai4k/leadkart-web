@@ -51,6 +51,7 @@ export type {
 } from './data-table/index.ts';
 export { default as IdChip } from './IdChip.svelte';
 export { default as BackLink } from './BackLink.svelte';
+export { default as ContactActions } from './ContactActions.svelte';
 export { default as ListRow } from './ListRow.svelte';
 export { default as ListPane } from './ListPane.svelte';
 export { default as OneTimeSecret } from './OneTimeSecret.svelte';

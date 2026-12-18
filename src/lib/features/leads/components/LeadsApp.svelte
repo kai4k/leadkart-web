@@ -11,6 +11,7 @@
 	import type { Component, Snippet } from 'svelte';
 	import { resolve } from '$app/paths';
 	import {
+		ContactActions,
 		ListPane,
 		ListRow,
 		ListToolbar,
@@ -21,7 +22,12 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
-	import { createPaneSelection, listQuery, type ListState } from '#lib/hooks/index.ts';
+	import {
+		createContactText,
+		createPaneSelection,
+		listQuery,
+		type ListState
+	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { leadSearchParams, searchHint } from '../search';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
@@ -76,6 +82,7 @@
 	const pageFilters = $derived(listState.page);
 	const search = $derived(listState.search);
 
+	const contactText = createContactText();
 	const me = $derived(session.principal?.membershipId ?? '');
 	const offered = $derived(leadViewsFor(session.canAny));
 	const views = $derived(
@@ -257,6 +264,13 @@
 									.filter(Boolean)
 									.join(' · ')}{/snippet}
 							{#snippet amount()}<Badge variant={r.stageVariant}>{r.stageLabel}</Badge>{/snippet}
+							{#snippet trailing()}
+								<ContactActions
+									phone={lead.phone_e164}
+									name={r.title}
+									whatsappText={contactText.greeting(r.title)}
+								/>
+							{/snippet}
 						</ListRow>
 					{/snippet}
 				</ListPane>
