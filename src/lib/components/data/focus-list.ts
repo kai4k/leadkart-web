@@ -5,19 +5,20 @@
  *
  * A dialog that is still open (a result it shows, a close animation) gives focus back to its trigger when it closes, and
  * the trigger is the bar's button that is gone: so while focus is inside a dialog the rule waits for the dialogs to
- * close (the document is watched, nothing is polled), and then acts only if focus fell to <body>.
- * `signal` ends the wait (the pane went away).
+ * close (the document is watched, nothing is polled), and then acts only if focus fell to <body>. It waits for the
+ * dialog that holds focus, not for every dialog on the page (a detail sheet that stays open is not its business).
+ * `signal` ends the wait (the pane or the bar went away).
  */
 import { tick } from 'svelte';
 
 const DIALOGS = '[role="dialog"], [role="alertdialog"]';
 const frame = () => new Promise<void>((done) => requestAnimationFrame(() => done()));
 
-const dialogsClosed = (signal?: AbortSignal) =>
+const dialogGone = (held: Element, signal?: AbortSignal) =>
 	new Promise<void>((done) => {
-		if (!document.querySelector(DIALOGS)) return done();
+		if (!held.isConnected) return done();
 		const watch = new MutationObserver(() => {
-			if (document.querySelector(DIALOGS)) return;
+			if (held.isConnected) return;
 			watch.disconnect();
 			done();
 		});
@@ -28,8 +29,9 @@ const dialogsClosed = (signal?: AbortSignal) =>
 export async function focusListRegion(signal?: AbortSignal): Promise<void> {
 	await tick();
 	await frame();
-	if (document.activeElement?.closest(DIALOGS)) {
-		await dialogsClosed(signal);
+	const held = document.activeElement?.closest(DIALOGS);
+	if (held) {
+		await dialogGone(held, signal);
 		await frame();
 	}
 	if (signal?.aborted) return;

@@ -121,13 +121,17 @@
 		}
 	});
 
+	// the focus rule's wait ends with the bar (a dialog that never closes must not keep an observer alive)
+	const leaving = new AbortController();
+	$effect(() => () => leaving.abort());
+
 	// A confirm is about the rows that are selected. When the selection is emptied under it (the search
 	// changed, the page changed) there is nothing left to confirm: the dialog closes instead of staying
 	// open with a Confirm button that would send nothing.
 	$effect(() => {
 		if (selection.count === 0 && runningId === null && pendingConfirm !== null) {
 			pendingConfirm = null;
-			void focusListRegion();
+			void focusListRegion(leaving.signal);
 		}
 	});
 
@@ -290,7 +294,7 @@
 		aria-label={$_('list.clearSelection')}
 		onclick={() => {
 			selection.clear();
-			void focusListRegion();
+			void focusListRegion(leaving.signal);
 		}}
 	>
 		<Icon icon={X} size="sm" />
