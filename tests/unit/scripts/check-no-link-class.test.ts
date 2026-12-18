@@ -19,4 +19,20 @@ describe('check-no-link-class: what fails (`.link` has no CSS)', () => {
 		expect(lines('<a class="body-sm link" href="/x">x</a>')).toEqual([1]);
 		expect(lines("<a class='link muted' href='/x'>x</a>")).toEqual([1]);
 	});
+
+	it('link in a conditional or an expression of the class attribute', () => {
+		expect(lines(`<a class="x {on ? 'link' : ''}" href="/x">x</a>`)).toEqual([1]);
+		expect(lines("<a class={cn('link', big)} href='/x'>x</a>")).toEqual([1]);
+		expect(lines("<a class={['body-sm', 'link']} href='/x'>x</a>")).toEqual([1]);
+		expect(lines('<p>\n<a\n class={on ? "link" : undefined}>x</a></p>')).toEqual([3]);
+	});
+	it('the class: directive', () => {
+		expect(lines('<a class:link={on} href="/x">x</a>')).toEqual([1]);
+		expect(lines('<a class:link href="/x">x</a>')).toEqual([1]);
+	});
+	it('a property that is only named link, and other classes, pass', () => {
+		expect(lines('<a class={cn(item.link, big)}>x</a>')).toEqual([]);
+		expect(lines("<a class={cn('skip-link')}>x</a>")).toEqual([]);
+		expect(lines('<a class:linked={on}>x</a>')).toEqual([]);
+	});
 });

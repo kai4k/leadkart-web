@@ -4,7 +4,7 @@
  * A link in text is the shared link Button (`<Button variant="link" href={...}>`), which carries the look, the focus
  * ring and the target size.
  *
- * Scans every .svelte file under src/ for a static `class` attribute with the word `link` in it (`skip-link` and
+ * Scans every .svelte file under src/ for a `class` attribute (static, or an expression such as `class={cn('link')}` or `class="x {on ? 'link' : ''}"`) with the word `link` in it, and for `class:link` (`skip-link` and
  * `linked-row` are other names and pass). Exit code: 0 on clean, 1 on any violation.
  */
 import { readFileSync, globSync } from 'node:fs';
@@ -13,12 +13,41 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 
-/** The static class attributes of `src` that name `link`, with their line. */
+const LINK = /(?<![\w.-])link(?![\w-])/;
+
+/** Where the value of an attribute that starts at `i` ends: past its quotes, or its balanced `{…}` (strings inside count). */
+function valueEnd(src, i) {
+	const open = src[i];
+	if (open === '"' || open === "'") {
+		// a quoted value may hold `{… 'x' …}` expressions with quotes of their own
+		let depth = 0;
+		for (let j = i + 1; j < src.length; j++) {
+			const c = src[j];
+			if (c === '{') depth++;
+			else if (c === '}') depth = Math.max(0, depth - 1);
+			else if (c === open && depth === 0) return j + 1;
+		}
+		return src.length;
+	}
+	if (open === '{') {
+		let depth = 0;
+		for (let j = i; j < src.length; j++) {
+			if (src[j] === '{') depth++;
+			else if (src[j] === '}' && --depth === 0) return j + 1;
+		}
+	}
+	return i;
+}
+
+/** The class attributes of `src` that name `link` (a static class, an expression of it, or `class:link`), with their line. */
 export function linkClassUses(src) {
 	const uses = [];
-	for (const m of src.matchAll(/\bclass\s*=\s*(["'])([^"']*)\1/g)) {
-		if (!/(?<![\w-])link(?![\w-])/.test(m[2])) continue;
-		uses.push({ line: src.slice(0, m.index).split('\n').length });
+	const at = (index) => uses.push({ line: src.slice(0, index).split('\n').length });
+	for (const m of src.matchAll(/\bclass:link(?![\w-])/g)) at(m.index);
+	for (const m of src.matchAll(/\bclass\s*=\s*/g)) {
+		const start = m.index + m[0].length;
+		const value = src.slice(start, valueEnd(src, start));
+		if (LINK.test(value)) at(m.index);
 	}
 	return uses;
 }

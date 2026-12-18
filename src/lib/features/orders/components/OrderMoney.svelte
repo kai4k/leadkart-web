@@ -7,6 +7,7 @@
 	 * final. The page owns the dialogs; this section asks for them.
 	 */
 	import { resolve } from '$app/paths';
+	import { SvelteMap } from 'svelte/reactivity';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
@@ -57,11 +58,16 @@
 
 	const receipts = receiptsList(() => ({ sort: 'date:desc', order_id: order.id }));
 	const again = retryReceiptMutation();
-	const submit = createCommandSubmit(again);
+	// one submitter per waiting receipt: another receipt's answer never drops this one's id
+	const submits = new SvelteMap<string, (req: { id: string }) => Promise<unknown>>();
 	async function tryAgain(receiptId: string) {
-		const req = { id: receiptId };
+		let submit = submits.get(receiptId);
+		if (!submit) {
+			submit = createCommandSubmit(again);
+			submits.set(receiptId, submit);
+		}
 		try {
-			await submit(req);
+			await submit({ id: receiptId });
 		} catch {
 			/* said under the list by the mutation's error */
 		}
@@ -112,7 +118,8 @@
 			{/snippet}
 		</ListRow>
 	{/each}
-	{#if receipts.hasNextPage}
+	<!-- kept while there are receipts: the footer keeps focus when the last page lands and its button goes -->
+	{#if receipts.items.length > 0 || receipts.hasNextPage}
 		<InfiniteListFooter list={receipts} />
 	{/if}
 

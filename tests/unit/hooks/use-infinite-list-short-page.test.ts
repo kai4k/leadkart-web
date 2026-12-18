@@ -105,4 +105,18 @@ describe('createInfiniteList on a short page', () => {
 			dispose();
 		}
 	});
+
+	it('by default the scroll sentinel keeps loading past a page that has rows', () => {
+		q.data = firstPage(true, 20);
+		q.hasNextPage = true;
+		q.fetchNextPage = vi.fn();
+		const { value, dispose } = inRoot(() =>
+			createInfiniteList<number>({ read: () => ({ queryKey: ['t'], queryFn: vi.fn() }) })
+		);
+		value.sentinelRef = document.createElement('div');
+		flushSync();
+		for (const cb of observers) cb([{ isIntersecting: true }]);
+		expect(q.fetchNextPage).toHaveBeenCalledTimes(1);
+		dispose();
+	});
 });

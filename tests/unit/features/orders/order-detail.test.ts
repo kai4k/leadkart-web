@@ -498,6 +498,14 @@ describe('what the order waits for by event', () => {
 		receipts.more = false;
 	});
 
+	it('keeps the list footer once the last page is there, so focus has somewhere to go', () => {
+		receipts.items = [fakeReceiptRow({ id: U(41), number: 'RCT-0007', cancelled_at: undefined })];
+		q.order = ready(order('confirmed'));
+		render();
+		expect(section('payments')?.textContent).toContain('End of list');
+		receipts.items = [];
+	});
+
 	it('offers no Load more when every receipt is there', () => {
 		q.order = ready(order('confirmed'));
 		render();
@@ -532,6 +540,38 @@ describe('what the order waits for by event', () => {
 			section('payments')?.querySelector('[data-testid="order-receipt-retry-error"]')
 		).not.toBeNull();
 		retries.token.error = null;
+	});
+
+	it('keeps the command id of each waiting receipt while another one is answered', async () => {
+		held.set = new Set([...held.set, P.ordersPaymentsRecord]);
+		q.order = ready(
+			fakeOrder({
+				...order('quotation_approved'),
+				stalled_receipts: [
+					{ receipt_id: U(42), number: 'RCT-0009', earmark: 'pending', waiting_since: stalledAt },
+					{ receipt_id: U(43), number: 'RCT-0010', earmark: 'pending', waiting_since: stalledAt }
+				]
+			})
+		);
+		let answerA: () => void = () => {};
+		retries.token.mutateAsync
+			.mockImplementationOnce(() => new Promise<void>((done) => (answerA = done)))
+			.mockRejectedValueOnce(new Error('lost'));
+		render();
+		const again = () =>
+			[...(section('payments')?.querySelectorAll('button') ?? [])].filter(
+				(b) => b.textContent?.trim() === 'Try again'
+			);
+		again()[0]!.click();
+		again()[1]!.click();
+		await vi.waitFor(() => expect(retries.token.mutateAsync).toHaveBeenCalledTimes(2));
+		answerA();
+		await new Promise((r) => setTimeout(r, 0));
+		again()[1]!.click();
+		await vi.waitFor(() => expect(retries.token.mutateAsync).toHaveBeenCalledTimes(3));
+		const calls = retries.token.mutateAsync.mock.calls as unknown as Array<[{ commandId: string }]>;
+		expect(calls[2]![0].commandId).toBe(calls[1]![0].commandId);
+		expect(calls[1]![0].commandId).not.toBe(calls[0]![0].commandId);
 	});
 
 	it('says a cancelled receipt did not take the order with it, and links the receipt', () => {
