@@ -334,6 +334,14 @@ test('customer and supplier credit: figures before and after each step', async (
 			const lead = await newCustomer(`receipt-${choice}`);
 			const orderId = await newOrder(lead);
 			const tokenId = await payToken(lead, orderId);
+			if (choice === 'keep') {
+				// keep is offered on a confirmed or packed order only; a token_paid one offers the other two
+				await call('POST', `${O}/orders/${orderId}/confirm`, {});
+				await poll(
+					'the order is confirmed',
+					async () => (await read(`${O}/orders/${orderId}`)).state
+				).toBe('confirmed');
+			}
 			const offered = asRecord((await receiptOf(tokenId)).cancel);
 			expect(offered.order_choices, `Go offers ${choice} for a held token receipt`).toContain(
 				choice
