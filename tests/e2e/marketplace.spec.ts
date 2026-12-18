@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { fake, type Overrides } from '../support/fake/playwright.ts';
 import {
@@ -271,5 +272,95 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('marketplace-list')).toContainText('₹250');
 		await expect(page.getByTestId('buy-button')).toBeDisabled();
 		await expect(page.getByTestId('buy-block')).toContainText('not open yet');
+	});
+});
+
+test.describe('Marketplace: my purchases', () => {
+	const READ = ['marketplace.purchases.read', 'marketplace.leads.browse', 'crm.leads.read'];
+	const OTHER = '00000000-0000-4000-8000-000000000b02';
+	const bought = (n: number, over: Overrides<typeof PurchaseDto> = {}) =>
+		fake(PurchaseDto, {
+			id: U(60 + n),
+			lead_id: U(n),
+			state: 'confirmed',
+			pricing_mode: 'complimentary',
+			list_price_paisa: 25000,
+			failure_code: null,
+			stalled: false,
+			crm_linked_existing: false,
+			buyer_membership_id: n === 1 ? TEST_MEMBERSHIP_ID : OTHER,
+			...over
+		});
+	const purchasesPage = (items: ReturnType<typeof bought>[]) => ({
+		items,
+		has_more: false,
+		sort: 'purchased_at:desc'
+	});
+
+	test('lists purchases with who bought, and opens one with its lead in Leads', async ({
+		page
+	}) => {
+		const one = bought(1, { crm_lead_id: U(91) });
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/marketplace/purchases',
+				status: 200,
+				body: purchasesPage([one, bought(2, { crm_lead_id: U(92), crm_linked_existing: true })])
+			},
+			{ method: 'GET', path: `/api/v1/marketplace/purchases/${one.id}`, status: 200, body: one },
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 403,
+				body: { error: 'forbidden', message: 'raw' }
+			}
+		]);
+		await open(page, '/marketplace/purchases', READ);
+		const list = page.getByTestId('purchases-list');
+		await expect(list.getByText('You').first()).toBeVisible();
+		await expect(list.getByText('A teammate').first()).toBeVisible();
+		await expect(list.getByText('Bought').first()).toBeVisible();
+		await list.getByRole('link').first().click();
+		await expect(page).toHaveURL(new RegExp(`/marketplace/purchases/${one.id}$`));
+		await expect(page.getByTestId('marketplace-purchase-detail')).toContainText('Bought by');
+		await expect(page.getByRole('link', { name: 'Open in Leads' })).toHaveAttribute(
+			'href',
+			`/leads/all/${U(91)}`
+		);
+	});
+
+	test('a stalled purchase offers Try again', async ({ page }) => {
+		const stuck = bought(3, { state: 'pending', crm_lead_id: null, stalled: true });
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/marketplace/purchases',
+				status: 200,
+				body: purchasesPage([stuck])
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/marketplace/purchases/${stuck.id}`,
+				status: 200,
+				body: stuck
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 403,
+				body: { error: 'forbidden', message: 'raw' }
+			}
+		]);
+		await open(page, `/marketplace/purchases/${stuck.id}`, [...READ, 'marketplace.leads.purchase']);
+		await expect(page.getByTestId('retry-purchase')).toBeVisible();
+	});
+
+	test('no purchases says so', async ({ page }) => {
+		await registerMocks([
+			{ method: 'GET', path: '/api/v1/marketplace/purchases', status: 200, body: purchasesPage([]) }
+		]);
+		await open(page, '/marketplace/purchases', READ);
+		await expect(page.getByText('No purchases yet')).toBeVisible();
 	});
 });

@@ -490,3 +490,13 @@ export function purchaseStatus(
 		return { tone: 'info', text: 'Confirming…', crmLeadId: null, busy: true };
 	return null;
 }
+
+/** Who bought: "You" for the caller, the member's name from the directory, "A teammate" when the directory is refused. */
+export function buyerName(
+	membershipId: string,
+	me: string,
+	names: ReadonlyMap<string, { display_name: string }> | undefined
+): string {
+	if (membershipId === me) return 'You';
+	return names?.get(membershipId)?.display_name ?? 'A teammate';
+}

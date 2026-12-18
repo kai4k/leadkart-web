@@ -131,3 +131,72 @@ export const MARKETPLACE_URL_ACCEPT: UrlFilterAccept = {
 	...filterAccept(MARKETPLACE_FILTER_FIELDS),
 	pincode_prefix: (value) => /^\d{3}$/.test(value.trim())
 };
+
+// ── My purchases ────────────────────────────────────────────────────
+
+export type PurchaseUrlFilters = {
+	state?: string[];
+	pricing_mode?: string[];
+	tier?: string[];
+	purchased_from?: string;
+	purchased_to?: string;
+};
+
+export const PURCHASE_FILTER_FIELDS: FilterBarField[] = [
+	{
+		key: 'state',
+		label: 'State',
+		type: 'multi-select',
+		options: [
+			{ value: 'pending', label: 'Confirming' },
+			{ value: 'confirmed', label: 'Bought' },
+			{ value: 'failed', label: 'Failed' }
+		]
+	},
+	{
+		key: 'pricing_mode',
+		label: 'Price',
+		type: 'multi-select',
+		options: [
+			{ value: 'complimentary', label: 'Free during pilot' },
+			{ value: 'paid', label: 'Paid' }
+		]
+	},
+	{ key: 'tier', label: 'Tier', type: 'multi-select', options: TIER_OPTIONS },
+	{ key: 'purchased', label: 'Bought on', type: 'date-range' }
+];
+
+export const PURCHASE_URL_FILTERS: UrlFiltersSchema<PurchaseUrlFilters> = {
+	state: URL_FIELD('State'),
+	pricing_mode: URL_FIELD('Price'),
+	tier: URL_FIELD('Tier'),
+	purchased_from: URL_VALUE('Bought from'),
+	purchased_to: URL_VALUE('Bought to')
+};
+
+export const PURCHASE_URL_ACCEPT: UrlFilterAccept = filterAccept(PURCHASE_FILTER_FIELDS);
+
+// ── The statement ───────────────────────────────────────────────────
+
+export type WalletUrlFilters = { kind?: string[]; at_from?: string; at_to?: string };
+
+export const WALLET_FILTER_FIELDS: FilterBarField[] = [
+	{
+		key: 'kind',
+		label: 'Kind',
+		type: 'multi-select',
+		options: [
+			{ value: 'complimentary_use', label: 'Free lead' },
+			{ value: 'charge', label: 'Purchase' }
+		]
+	},
+	{ key: 'at', label: 'Date', type: 'date-range' }
+];
+
+export const WALLET_URL_FILTERS: UrlFiltersSchema<WalletUrlFilters> = {
+	kind: URL_FIELD('Kind'),
+	at_from: URL_VALUE('From'),
+	at_to: URL_VALUE('To')
+};
+
+export const WALLET_URL_ACCEPT: UrlFilterAccept = filterAccept(WALLET_FILTER_FIELDS);

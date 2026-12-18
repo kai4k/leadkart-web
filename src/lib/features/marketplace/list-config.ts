@@ -8,7 +8,15 @@ import {
 	MARKETPLACE_LIST_KEY,
 	MARKETPLACE_URL_ACCEPT,
 	MARKETPLACE_URL_FILTERS,
-	type MarketplaceUrlFilters
+	PURCHASE_FILTER_FIELDS,
+	PURCHASE_URL_ACCEPT,
+	PURCHASE_URL_FILTERS,
+	WALLET_FILTER_FIELDS,
+	WALLET_URL_ACCEPT,
+	WALLET_URL_FILTERS,
+	type MarketplaceUrlFilters,
+	type PurchaseUrlFilters,
+	type WalletUrlFilters
 } from './filter-fields';
 
 /** Exactly Go's offered browse sorts (`GET /marketplace/leads`), "Newest" first. */
@@ -42,4 +50,20 @@ export const MARKETPLACE_LIST: ListConfig<MarketplaceUrlFilters> = {
 	url: MARKETPLACE_URL_FILTERS,
 	accept: MARKETPLACE_URL_ACCEPT,
 	sort: MARKETPLACE_BROWSE_SORT
+};
+
+export const PURCHASES_LIST: ListConfig<PurchaseUrlFilters> = {
+	key: 'platform.marketplace_purchases',
+	fields: PURCHASE_FILTER_FIELDS,
+	url: PURCHASE_URL_FILTERS,
+	accept: PURCHASE_URL_ACCEPT,
+	sort: PURCHASES_SORT
+};
+
+export const WALLET_LIST: ListConfig<WalletUrlFilters> = {
+	key: 'platform.lead_wallet_entries',
+	fields: WALLET_FILTER_FIELDS,
+	url: WALLET_URL_FILTERS,
+	accept: WALLET_URL_ACCEPT,
+	sort: WALLET_ENTRIES_SORT
 };
