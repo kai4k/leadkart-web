@@ -11,7 +11,7 @@ import {
 	type FinishRow
 } from '../workbook/sheets.ts';
 import { followUpSourceKeys } from './follow-up-keys.ts';
-import { teamLookup } from './team.ts';
+import { MORE_THAN_ONE, teamLookup } from './team.ts';
 
 const TEAM = 'Team';
 const LEADS = WORKBOOK_SHEETS.leads;
@@ -27,6 +27,14 @@ function withMember(
 	const name = row[member.name] ?? '';
 	if (!name || row[member.mobile] || row[member.email]) return { row, warnings };
 	const found = find(name);
+	if (found === MORE_THAN_ONE)
+		return {
+			row,
+			warnings: [
+				...warnings,
+				`${sheet} row ${number}: "${name}" is named more than once in the Team sheet with different numbers, so no member is named`
+			]
+		};
 	if (!found)
 		return {
 			row,
@@ -110,6 +118,7 @@ export const LEADS_BOOK: BookSpec = {
 	ignored: ['Lists'],
 	words: {
 		title: 'Import the leads workbook',
-		hint: 'The leads workbook (.xlsx): its Leads, then its Follow-ups; a Team sheet names the owners'
+		hint: 'The leads workbook (.xlsx): its Leads, then its Follow-ups; a Team sheet names the owners',
+		template: '/import-templates/leads.xlsx'
 	}
 };

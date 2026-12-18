@@ -541,7 +541,7 @@ export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skip
  * The key of one bulk request, for its command id: the same leads (in any order) with the same fields are the same
  * request; Go refuses one id with two bodies, and wants a retry of the same body to carry the same id.
  */
-export function bulkRequestKey(req: { lead_ids: readonly string[] }): string {
+export function bulkRequestKey<T extends { lead_ids: readonly string[] }>(req: T): string {
 	const { lead_ids, ...fields } = req;
 	return JSON.stringify([
 		[...lead_ids].sort(),

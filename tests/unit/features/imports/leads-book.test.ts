@@ -68,7 +68,30 @@ describe('teamLookup', () => {
 			{ Name: 'Ravi Kumar', Mobile: '9000000001' },
 			{ Name: 'ravi kumar', Mobile: '9000000002' }
 		]);
-		expect(find('Ravi Kumar')).toBeUndefined();
+		expect(find('Ravi Kumar')).toBe('more-than-one');
+	});
+
+	it('a name two people share warns that it is named more than once, not that it is missing', () => {
+		const taken = read(
+			book([
+				{
+					name: 'Team',
+					headers: ['Name', 'Mobile', 'Email'],
+					rows: [
+						{ number: 2, cells: ['Ravi Kumar', '9000000001', ''] },
+						{ number: 3, cells: ['Ravi Kumar', '9000000002', ''] }
+					],
+					merges: []
+				},
+				rawSheet('leads', [{ 'Source key': 'L1', Name: 'A', 'Owner name': 'Ravi Kumar' }])
+			])
+		);
+		const row = taken.sheets[0]!.rows[0]!;
+		expect(row.row.owner_mobile).toBeUndefined();
+		expect(row.warnings.join(' ')).toContain(
+			'"Ravi Kumar" is named more than once in the Team sheet with different numbers'
+		);
+		expect(row.warnings.join(' ')).not.toContain('is not a member');
 	});
 });
 
@@ -112,21 +135,39 @@ describe('the leads workbook read', () => {
 		expect(row.warnings.join(' ')).toContain('"Ghost" is not a member of the Team sheet');
 	});
 
-	it('follow-up source keys are stable and count same-day rows', () => {
+	it('a follow-up key is the lead, the minute of the call and a count only among calls at the same minute', () => {
 		const calls = [
 			{ lead_key: 'L1', date: '2026-12-10 11:00' },
 			{ lead_key: 'L1', date: '2026-12-10 16:30' },
 			{ lead_key: 'L2', date: '2026-12-10' },
-			{ lead_key: 'L1', date: '2026-12-12' }
+			{ lead_key: 'L1', date: '2026-12-12' },
+			{ lead_key: 'L1', date: '2026-12-10 11:00' }
 		];
 		const keys = followUpSourceKeys(calls);
 		expect(keys).toEqual([
-			'L1|2026-12-10|1',
-			'L1|2026-12-10|2',
+			'L1|2026-12-10 11:00|1',
+			'L1|2026-12-10 16:30|1',
 			'L2|2026-12-10|1',
-			'L1|2026-12-12|1'
+			'L1|2026-12-12|1',
+			'L1|2026-12-10 11:00|2'
 		]);
 		expect(followUpSourceKeys(calls)).toEqual(keys);
+	});
+
+	it('a call added between two others leaves the keys of the others as they were', () => {
+		const before = [
+			{ lead_key: 'L1', date: '2026-12-10 11:00' },
+			{ lead_key: 'L1', date: '2026-12-10 16:30' }
+		];
+		const after = [before[0]!, { lead_key: 'L1', date: '2026-12-10 12:00' }, before[1]!];
+		const was = followUpSourceKeys(before);
+		const now = followUpSourceKeys(after);
+		expect(now[0]).toBe(was[0]);
+		expect(now[2]).toBe(was[1]);
+		// the new call's key is its own: it is not one of the old ones
+		expect(was).not.toContain(now[1]);
+		// the same keys whatever the order of the rows
+		expect(followUpSourceKeys([...after].reverse()).sort()).toEqual([...now].sort());
 	});
 
 	it('the follow-ups carry their made key, the lead key and who called, by Team', () => {
@@ -141,7 +182,7 @@ describe('the leads workbook read', () => {
 		);
 		const call = taken.sheets[1]!.rows[0]!;
 		expect(call.row).toEqual({
-			source_key: 'L1|2026-12-10|1',
+			source_key: 'L1|2026-12-10 11:00|1',
 			lead_key: 'L1',
 			date: '2026-12-10 11:00',
 			outcome: 'connected',

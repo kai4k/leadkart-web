@@ -60,6 +60,11 @@ test.describe('Leads: import the workbook', () => {
 		await expect(
 			page.getByRole('heading', { level: 1, name: 'Import the leads workbook' })
 		).toBeVisible();
+		// the format is one click away: the template, the same link every import's upload step offers
+		await expect(page.getByRole('link', { name: 'Download the template' })).toHaveAttribute(
+			'href',
+			'/import-templates/leads.xlsx'
+		);
 		await page.locator('input[type="file"]').setInputFiles(FILE());
 		// the Lists sheet is not a sheet to import, and is no news
 		await expect(page.getByRole('row', { name: /^Leads\b/ })).toContainText('Imports 2 rows');
@@ -88,8 +93,8 @@ test.describe('Leads: import the workbook', () => {
 		expect(commit('leads').rows[0]).not.toHaveProperty('owner_name');
 		// a call's key is made: the lead, the day and its order among that day's calls
 		expect(commit('follow-ups').rows.map((r) => r.source_key)).toEqual([
-			'L1|2026-12-10|1',
-			'L1|2026-12-10|2',
+			'L1|2026-12-10 11:00|1',
+			'L1|2026-12-10 16:30|1',
 			'L2|2026-12-05|1'
 		]);
 		expect(commit('follow-ups').rows[0]).toMatchObject({

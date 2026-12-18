@@ -167,7 +167,7 @@ export interface BookSpec {
 	/** Sheets the book carries for other uses (a dropdown list): ignored, with no warning. */
 	ignored?: readonly string[];
 	/** What the Upload step names the book (the drop zone's hint, a refusal's list of sheets). */
-	words?: { hint: string; title: string };
+	words?: { hint: string; title: string; template?: string };
 }
 
 /** The order a workbook lands its sheets in: a key only names a record of an earlier sheet. */

@@ -9,6 +9,9 @@ export interface TeamMember {
 	email?: string;
 }
 
+/** A name the sheet gives to two different people. */
+export const MORE_THAN_ONE = 'more-than-one';
+
 const key = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
 /**
@@ -18,7 +21,7 @@ const key = (name: string): string => name.trim().replace(/\s+/g, ' ').toLowerCa
  */
 export function teamLookup(
 	rows: readonly Readonly<Record<string, string>>[]
-): (name: string) => TeamMember | undefined {
+): (name: string) => TeamMember | typeof MORE_THAN_ONE | undefined {
 	const found = new Map<string, TeamMember | null>();
 	for (const row of rows) {
 		const name = key(row.Name ?? '');
@@ -32,5 +35,8 @@ export function teamLookup(
 			earlier === undefined || JSON.stringify(earlier) === JSON.stringify(member) ? member : null
 		);
 	}
-	return (name) => found.get(key(name)) ?? undefined;
+	return (name) => {
+		const hit = found.get(key(name));
+		return hit === null ? MORE_THAN_ONE : hit;
+	};
 }

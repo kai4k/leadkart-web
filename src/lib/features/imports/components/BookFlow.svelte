@@ -11,6 +11,7 @@
 	import { resultFileName } from '../book/view-models.ts';
 	import { MAX_FILE_BYTES } from '../types.ts';
 	import { V1_BOOK, type BookSpec, type WorkbookKindKey } from '../workbook/sheets.ts';
+	import TemplateLink from './TemplateLink.svelte';
 	import BookReviewStep from './BookReviewStep.svelte';
 	import BookRunStep from './BookRunStep.svelte';
 	import ImportSheet from './ImportSheet.svelte';
@@ -80,6 +81,7 @@
 					'A LeadKart workbook, version 1 (.xlsx): every sheet lands in link order'}
 				error={flow.error}
 			/>
+			{#if spec.words?.template}<TemplateLink file={spec.words.template} />{/if}
 		</div>
 	{:else if flow.step === 'review' && flow.book}
 		<BookReviewStep

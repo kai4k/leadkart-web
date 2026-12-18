@@ -552,9 +552,7 @@
 			"staff_email": "This email address belongs to LeadKart staff and cannot be added to a company. Use a different email.",
 			"import_rate_limited": "Too many import steps at once. Wait a moment, then continue.",
 			"import_chunk_too_large": "Part of the file is too large to send at once. Split it into smaller files and try again.",
-			"idempotency": {
-				"key_reuse": "An earlier attempt of this change already went through, so this different one was not sent. Reload the list to see where things stand, then change again."
-			},
+			"idempotency_key_reuse": "An earlier try of this change may already have gone through, so this different change was not sent. Reload the list, check where things stand, then change again.",
 			"command_id_required": "This step could not be confirmed. Check what is left, then continue.",
 			"import_conflict": "These records changed while importing. Check them and try again.",
 			"inbox_row_not_found": "This row is no longer in your Import inbox.",
