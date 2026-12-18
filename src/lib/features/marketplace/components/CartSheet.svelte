@@ -13,7 +13,7 @@
 	import { usePhoneShell } from '#lib/layouts/shell-bottom-slot.svelte.ts';
 	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import type { Cart } from '../cart.svelte';
-	import { settledLine, type LineOutcome } from '../checkout';
+	import { createCheckoutRun } from '../checkout-run.svelte';
 	import { checkoutMutation } from '../mutations';
 	import CartLine from './CartLine.svelte';
 	import CheckoutResult from './CheckoutResult.svelte';
@@ -35,19 +35,17 @@
 	} = $props();
 
 	const phone = usePhoneShell();
-	const run = checkoutMutation(createCommandIds());
-	let running = $state(false);
-	let answered = $state(0);
-	let total = $state(0);
-	let outcomes = $state<LineOutcome[] | null>(null);
-	let stopping = $state(false);
-	let controller: AbortController | undefined;
-	function stopRun() {
-		stopping = true;
-		controller?.abort();
-	}
-	// leaving the page ends the run at its next line: nothing keeps buying with no screen to show it
-	onDestroy(() => controller?.abort());
+	const checkout = checkoutMutation(createCommandIds());
+	const run = createCheckoutRun({
+		ids: () => cart.ids,
+		send: (ids, signal, onLine) => checkout.mutateAsync({ ids, signal, onLine }),
+		remove: (id) => cart.remove(id),
+		company: () => session.principal?.tenantId ?? '',
+		notify: { warn: (t) => toast.warning(t), error: (t) => toast.error(t) }
+	});
+	// a company switch ends the run at its next line; leaving the page ends it too
+	$effect(() => run.syncCompany());
+	onDestroy(() => run.destroy());
 
 	const blockText = $derived(
 		block ? (codeCopy(block) ?? 'Buying is not available right now.') : ''
@@ -56,43 +54,13 @@
 	const over = $derived(allowanceLeft !== null && cart.count > allowanceLeft);
 	const canSeePurchases = $derived(session.canAny(P.marketplacePurchasesRead));
 
-	async function checkout() {
-		const stop = (controller = new AbortController());
-		stopping = false;
-		running = true;
-		answered = 0;
-		total = cart.count;
-		outcomes = null;
-		try {
-			const result = await run.mutateAsync({
-				ids: [...cart.ids],
-				signal: stop.signal,
-				onLine: (line) => {
-					answered += 1;
-					if (settledLine(line)) cart.remove(line.leadId);
-				}
-			});
-			outcomes = result;
-			const unsent = result.filter((o) => o.kind === 'stopped').length;
-			if (unsent > 0)
-				toast.warning(
-					`Checkout stopped. ${unsent} lead${unsent === 1 ? ' is' : 's are'} still in your cart.`
-				);
-		} catch {
-			// the run itself failed (not a line): the lines answered so far already left the cart
-			toast.error('Checkout could not finish. The leads not bought are still in your cart.');
-		} finally {
-			running = false;
-		}
-	}
-
 	function close(o: boolean) {
-		if (running) {
+		if (run.running) {
 			// closing the sheet stops the run; the sheet stays to say how far it got
-			stopRun();
+			run.stop();
 			return;
 		}
-		if (!o) outcomes = null;
+		if (!o) run.clearOutcomes();
 		onOpenChange(o);
 	}
 </script>
@@ -102,19 +70,19 @@
 		<Sheet.Header class="border-border border-b pe-14">
 			<Sheet.Title>Your cart</Sheet.Title>
 			<Sheet.Description>
-				{outcomes
+				{run.outcomes
 					? 'What happened to each lead.'
 					: 'Buy these leads together. A purchase is final.'}
 			</Sheet.Description>
 		</Sheet.Header>
 		<Sheet.Body class="stack">
-			{#if running}
+			{#if run.running}
 				<p role="status" aria-live="polite" class="font-medium" data-testid="checkout-progress">
-					{stopping ? 'Stopping…' : `Buying ${answered} of ${total}…`}
+					{run.stopping ? 'Stopping…' : `Buying ${run.answered} of ${run.total}…`}
 				</p>
 			{/if}
-			{#if outcomes && !running}
-				<CheckoutResult {outcomes} {canSeePurchases} />
+			{#if run.outcomes && !run.running}
+				<CheckoutResult outcomes={run.outcomes} {canSeePurchases} />
 			{:else if cart.count === 0}
 				<p class="text-muted-foreground" data-testid="cart-empty">
 					Your cart is empty. Tick leads in the list and add them here.
@@ -127,7 +95,7 @@
 								<Button
 									size="sm"
 									variant="ghost"
-									disabled={running}
+									disabled={run.running}
 									onclick={() => cart.remove(leadId)}
 								>
 									Remove
@@ -136,12 +104,12 @@
 						</CartLine>
 					{/each}
 				</ul>
-				{#if after !== null && !running}
+				{#if after !== null && !run.running}
 					<p class="text-muted-foreground text-meta" data-testid="cart-allowance">
 						{cart.count} lead{cart.count === 1 ? '' : 's'} · {after} of your free leads left after.
 					</p>
 				{/if}
-				{#if over && !running}
+				{#if over && !run.running}
 					<p class="text-meta" data-testid="cart-over">
 						The cart holds more leads than your allowance. Checkout buys in order until it runs out.
 					</p>
@@ -150,14 +118,14 @@
 			{/if}
 		</Sheet.Body>
 		<Sheet.Footer class="border-border flex-row justify-end border-t">
-			{#if running}
-				<Button variant="secondary" onclick={stopRun} data-testid="checkout-stop">Stop</Button>
-			{:else if outcomes}
+			{#if run.running}
+				<Button variant="secondary" onclick={run.stop} data-testid="checkout-stop">Stop</Button>
+			{:else if run.outcomes}
 				<Button onclick={() => close(false)}>Done</Button>
 			{:else}
 				<Button variant="secondary" onclick={() => close(false)}>Close</Button>
 				<Button
-					onclick={checkout}
+					onclick={run.start}
 					disabled={cart.count === 0 || Boolean(blockText)}
 					data-testid="checkout"
 				>

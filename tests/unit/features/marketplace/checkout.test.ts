@@ -13,6 +13,7 @@ describe('checkout', () => {
 		});
 		const out = await runCheckout(['a', 'b', 'c'], buy);
 		expect(out.map((o) => o.kind)).toEqual(['requested', 'refused', 'requested']);
+		expect(out[1]).toMatchObject({ kind: 'refused', code: 'lead_sold_out' });
 		expect(buy).toHaveBeenCalledTimes(3);
 	});
 
@@ -24,6 +25,8 @@ describe('checkout', () => {
 		);
 		const out = await runCheckout(['a', 'b', 'c', 'd'], buy);
 		expect(out.map((o) => o.kind)).toEqual(['requested', 'refused', 'skipped', 'skipped']);
+		// nothing was sent for the skipped lines
+		expect(buy).toHaveBeenCalledTimes(2);
 	});
 
 	it('a line is settled (leaves the cart) once Go answered it for good', async () => {
