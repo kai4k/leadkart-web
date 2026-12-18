@@ -994,9 +994,13 @@ export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
 	method: f.method,
 	reference: blank(f.reference),
 	paid_on: f.paid_on,
-	allocations: f.allocations
+	applications: f.allocations
 		.filter((a) => a.amount_rupees > 0)
-		.map((a) => ({ bill_id: a.bill_id, amount_paise: rupeesToPaise(a.amount_rupees) }))
+		.map((a) => ({
+			target_kind: 'bill' as const,
+			target_id: a.bill_id,
+			amount_paise: rupeesToPaise(a.amount_rupees)
+		}))
 });
 
 /**

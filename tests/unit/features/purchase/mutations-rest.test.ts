@@ -59,6 +59,7 @@ import {
 	shortCloseOrderMutation,
 	updateMaterialMutation
 } from '#lib/features/purchase/queries.ts';
+import { fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 let invalidated: unknown[][];
 beforeEach(() => {
@@ -90,7 +91,7 @@ describe('creates: say the number, re-read what shows it', () => {
 		['a challan', sendChallanMutation, 'sendChallan', 'Challan JW-1 saved', 'challans']
 	] as const)('%s', async (_n, make, fn, message, list) => {
 		const number = message.match(/([A-Z]{2}-1)/)![1];
-		gw[fn].mockResolvedValue({ id: 'n1', number });
+		gw[fn].mockResolvedValue(fakeCreatedNumber({ id: 'n1', number }, { lenient: true }));
 		await run(make, { body: 1 });
 		expect(gw[fn].mock.calls[0]![0]).toEqual({ body: 1 });
 		expect(toast.success).toHaveBeenCalledWith(message, undefined);
@@ -105,18 +106,24 @@ describe('creates: say the number, re-read what shows it', () => {
 	});
 
 	it('a bill re-reads the receipts it bills and the supplier, a challan the materials it moves, an order nothing else', async () => {
-		gw.postBill.mockResolvedValue({ id: 'b1', number: 'PB-2' });
+		gw.postBill.mockResolvedValue(
+			fakeCreatedNumber({ id: 'b1', number: 'PB-2' }, { lenient: true })
+		);
 		await run(postBillMutation, {});
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'receipt']);
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'supplier']);
 		expect(invalidated).toContainEqual(['purchase', 'list', 'payables']);
 		invalidated.length = 0;
-		gw.sendChallan.mockResolvedValue({ id: 'j1', number: 'JW-2' });
+		gw.sendChallan.mockResolvedValue(
+			fakeCreatedNumber({ id: 'j1', number: 'JW-2' }, { lenient: true })
+		);
 		await run(sendChallanMutation, {});
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'material']);
 		expect(invalidated).toContainEqual(['purchase', 'options', 'materials']);
 		invalidated.length = 0;
-		gw.createOrder.mockResolvedValue({ id: 'o1', number: 'PO-2' });
+		gw.createOrder.mockResolvedValue(
+			fakeCreatedNumber({ id: 'o1', number: 'PO-2' }, { lenient: true })
+		);
 		await run(createOrderMutation, {});
 		expect(invalidated.filter((k) => k[1] === 'detail')).toEqual([]);
 		expect(invalidated.filter((k) => k[1] === 'options')).toEqual([]);

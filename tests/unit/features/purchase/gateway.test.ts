@@ -34,7 +34,7 @@ import {
 	PurchaseSupplierOptions,
 	PurchaseSupplierPage
 } from '#lib/api/generated/index.ts';
-import { fake } from '../../../support/fake/vitest.ts';
+import { fake, fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -107,6 +107,15 @@ describe('lists: a keyset page of the plural noun', () => {
 	});
 });
 
+describe('what a payment was set against', () => {
+	it('reads the credit applications whose source is the payment, as its items', async () => {
+		const last = stub(() => json({ items: [], has_more: false }));
+		await expect(gw.listPaymentApplications(ID)).resolves.toEqual([]);
+		expect(last().url.pathname).toBe('/api/v1/purchase/credit-applications');
+		expect(last().url.searchParams.get('source_id')).toBe(ID);
+	});
+});
+
 describe('reads of one record', () => {
 	const details: Array<[string, (id: string) => Promise<unknown>, string, z.ZodType]> = [
 		['supplier', gw.getSupplier, 'suppliers', PurchaseSupplier],
@@ -167,7 +176,7 @@ describe('option lists and derived views', () => {
 });
 
 describe('writes', () => {
-	const created = () => json({ id: ID, number: 'X-1' }, 201);
+	const created = () => json(fakeCreatedNumber({ id: ID, number: 'X-1' }), 201);
 	const creates: Array<[string, (b: never) => Promise<unknown>, string]> = [
 		['createSupplier', gw.createSupplier as never, '/api/v1/purchase/suppliers'],
 		['createMaterial', gw.createMaterial as never, '/api/v1/purchase/materials'],

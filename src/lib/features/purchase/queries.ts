@@ -256,6 +256,16 @@ export const orderQuery = detail('order', api.getOrder);
 export const receiptQuery = settling('receipt', api.getReceipt);
 export const billQuery = detail('bill', api.getBill);
 export const paymentQuery = detail('payment', api.getPayment);
+/** What a payment settled: under the payment's own key, so a write that touches the payment re-reads it. */
+export const paymentApplicationsQuery = (getId: () => string) =>
+	createQuery(() => {
+		const id = getId();
+		return {
+			queryKey: [...purchaseKeys.detail('payment', id), 'applications'] as const,
+			queryFn: ({ signal }: { signal: AbortSignal }) => api.listPaymentApplications(id, signal),
+			enabled: Boolean(id)
+		};
+	});
 export const debitNoteQuery = settling('debitNote', api.getDebitNote);
 export const challanQuery = detail('challan', api.getChallan);
 /** A payables row of the old books (`kind: opening_bill`): its own resource, never a bill. */

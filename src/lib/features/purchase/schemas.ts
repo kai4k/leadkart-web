@@ -36,6 +36,7 @@ import {
 	PurchaseOrderPage,
 	type PurchaseOrderRequest,
 	PurchasePayablePage,
+	PurchaseCreditApplicationPage,
 	PurchasePayment,
 	PurchasePaymentPage,
 	type PurchasePaymentRequest,
@@ -83,6 +84,9 @@ export type PurchaseBillDto = z.output<typeof PurchaseBill>;
 export const billPageSchema = PurchaseBillPage;
 export type BillRow = z.output<typeof PurchaseBillPage>['items'][number];
 
+/** Where a payment went: the credit applications it is the source of (the payment no longer carries them). */
+export const applicationPageSchema = PurchaseCreditApplicationPage;
+export type PaymentApplication = z.output<typeof PurchaseCreditApplicationPage>['items'][number];
 export const paymentSchema = PurchasePayment;
 export type SupplierPayment = z.output<typeof PurchasePayment>;
 export const paymentPageSchema = PurchasePaymentPage;

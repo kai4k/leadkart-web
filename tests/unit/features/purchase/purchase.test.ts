@@ -59,7 +59,8 @@ import {
 	fakeDebitNote,
 	fakeGoodsReceipt,
 	fakePurchaseBill,
-	fakePurchaseOrder
+	fakePurchaseOrder,
+	fakeCreatedNumber
 } from '../../../support/fake/vitest.ts';
 
 afterEach(() => vi.unstubAllGlobals());
@@ -125,8 +126,8 @@ describe('gateway', () => {
 	it('a bill, a payment and a variance acceptance go to their plural nouns', async () => {
 		const f = vi
 			.fn()
-			.mockResolvedValueOnce(json({ id: U(7), number: 'PB-0001' }, 201))
-			.mockResolvedValueOnce(json({ id: U(8), number: 'SP-0001' }, 201))
+			.mockResolvedValueOnce(json(fakeCreatedNumber({ id: U(7), number: 'PB-0001' }), 201))
+			.mockResolvedValueOnce(json(fakeCreatedNumber({ id: U(8), number: 'SP-0001' }), 201))
 			.mockResolvedValueOnce(new Response(null, { status: 204 }));
 		vi.stubGlobal('fetch', f);
 		await postBill({
@@ -433,7 +434,9 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 			]
 		});
 		expect(body.amount_paise).toBe(100_000);
-		expect(body.allocations).toEqual([{ bill_id: U(7), amount_paise: 60_000 }]);
+		expect(body.applications).toEqual([
+			{ target_kind: 'bill', target_id: U(7), amount_paise: 60_000 }
+		]);
 		expect(body.reference).toBeUndefined();
 	});
 });

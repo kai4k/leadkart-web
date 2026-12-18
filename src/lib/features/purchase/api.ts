@@ -30,7 +30,9 @@ import {
 	orderSchema,
 	payablePageSchema,
 	paymentPageSchema,
+	applicationPageSchema,
 	paymentSchema,
+	type PaymentApplication,
 	receiptPageSchema,
 	receiptSchema,
 	reorderSchema,
@@ -198,6 +200,17 @@ export const listPayments = (p: Params = {}, s?: AbortSignal): Promise<Page<Paym
 	listPage('/v1/purchase/payments', paymentPageSchema, p, s);
 export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
+/** The bills and opening payables a payment was set against (and any reversal of them), newest first. */
+export const listPaymentApplications = (
+	paymentId: string,
+	signal?: AbortSignal
+): Promise<PaymentApplication[]> =>
+	api
+		.get('/v1/purchase/credit-applications', applicationPageSchema, {
+			query: { source_id: paymentId },
+			signal
+		})
+		.then((page) => page.items);
 export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
 	api.postResource('/v1/purchase/payments', body, createdSchema);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
