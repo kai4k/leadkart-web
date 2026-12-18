@@ -8,6 +8,7 @@
  */
 import { z } from 'zod';
 import {
+	type CancelOrderRequest,
 	ApproveQuotationResponse,
 	CreateQuotationResponse,
 	type CreateQuotationRequest,
@@ -45,6 +46,9 @@ export const orderSchema = GoOrder;
 export type OrderDto = z.output<typeof orderSchema>;
 export const quotationSchema = GoQuotation;
 export type QuotationDto = z.output<typeof quotationSchema>;
+
+/** What the cancel of an order sends: the reason, and (when Go offered a choice) what happens to the money. */
+export type CancelOrderBody = z.input<typeof CancelOrderRequest>;
 
 export const listOrdersResponseSchema = GoListOrdersResponse;
 export const listQuotationsResponseSchema = GoListQuotationsResponse;
@@ -220,3 +224,22 @@ export type WriteOff = z.output<typeof WriteOffDto>;
  */
 export const pricingRulesSchema = QuotationPricingRulesDto;
 export type PricingRules = z.output<typeof pricingRulesSchema>;
+
+/**
+ * What the cancel dialog asks: the reason, and (only while Go offers a choice) what happens to the money and, for a
+ * refund, how and when. `asked` is read when it is checked, so a choice Go began to offer after the screen was drawn is
+ * required from then on; the choice itself is never preselected.
+ */
+export const cancelOrderFormSchema = (asked: () => boolean) =>
+	z
+		.object({
+			reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong'),
+			money: z.string(),
+			refund_method: z.string(),
+			refund_reference: z.string().max(100, 'form.tooLong'),
+			refund_day: z.string()
+		})
+		.superRefine((v, ctx) => {
+			if (asked() && v.money === '')
+				ctx.addIssue({ code: 'custom', path: ['money'], message: 'form.errors.chooseMoney' });
+		});

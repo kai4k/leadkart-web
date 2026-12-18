@@ -9,7 +9,6 @@
 	import { codeCopy } from '#lib/api/code-copy.ts';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
-	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import {
@@ -42,7 +41,6 @@
 	import { createCommandIds } from '#lib/utils/command-id.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import {
-		cancelOrderMutation,
 		completeOrderMutation,
 		confirmOrderMutation,
 		creditNotesQuery,
@@ -81,8 +79,12 @@
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteSheet from './CreditNoteSheet.svelte';
 	import OrderMoney from './OrderMoney.svelte';
+	import OrderSettlement from './OrderSettlement.svelte';
 	import OrderWriteOffs from './OrderWriteOffs.svelte';
 	import PackDialog from './PackDialog.svelte';
+
+	// the cancel dialog, fetched when first opened
+	const loadCancelOrderDialog = () => import('./CancelOrderDialog.svelte');
 
 	let { id }: { id: string } = $props();
 	const cancelBlockedId = $props.id();
@@ -154,7 +156,6 @@
 	const confirm = confirmOrderMutation();
 	const complete = completeOrderMutation();
 	const makeInvoice = generateInvoiceMutation();
-	const cancel = cancelOrderMutation();
 
 	let dialog = $state<'token' | 'balance' | 'refund' | 'pack' | 'credit' | 'cancel' | null>(null);
 	const close = (o: boolean) => {
@@ -262,13 +263,6 @@
 				: [])
 		];
 	}
-
-	const refused = {
-		failed: 'The order could not be cancelled. Try again.',
-		forbidden: 'You cannot cancel this order.',
-		notFound: 'This order is no longer available to you.',
-		conflict: 'This order has just changed. Reload it and try again.'
-	};
 </script>
 
 {#snippet rows()}
@@ -324,6 +318,8 @@
 					</div>
 				{/if}
 			{/if}
+
+			<OrderSettlement {order} />
 
 			{#if creditHold}
 				<CreditHoldTray
@@ -532,17 +528,14 @@
 			open={dialog === 'credit'}
 			onOpenChange={close}
 		/>
-		<ReasonConfirmDialog
-			open={dialog === 'cancel'}
-			onOpenChange={close}
-			title="Cancel this order"
-			description="Stock held for it is released. What was invoiced or paid is reversed by credit notes and refunds."
-			confirmLabel="Cancel order"
-			variant="danger"
-			reasonLabel="Why is it cancelled?"
-			messages={refused}
-			onConfirm={async (reason) => {
-				await cancel.mutateAsync({ id: order.id, reason });
+		<LazyComponent
+			load={loadCancelOrderDialog}
+			when={dialog === 'cancel'}
+			onerror={() => (dialog = null)}
+			props={{
+				order,
+				open: dialog === 'cancel',
+				onOpenChange: close
 			}}
 		/>
 	{/snippet}

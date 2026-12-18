@@ -47,6 +47,7 @@ import {
 	type ListOrdersParams,
 	type ListQuotationsParams,
 	type MintCreditNoteBody,
+	type CancelOrderBody,
 	type OrderDto,
 	type PackOrderBody,
 	type Payment,
@@ -196,8 +197,17 @@ export const confirmOrder = (
 export const packOrder = (id: string, req: PackOrderBody): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/pack`, req, orderSchema);
 
-export const cancelOrder = (id: string, reason: string): Promise<OrderDto | null> =>
-	api.postResource(`/v1/orders/orders/${seg(id)}/cancel`, { reason }, orderSchema);
+/** Cancel an order; the money it holds is kept or refunded as chosen (`held_money`), once per command id. */
+export const cancelOrder = (
+	id: string,
+	body: CancelOrderBody,
+	commandId: string
+): Promise<OrderDto | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/orders/orders/${seg(id)}/cancel`, body, orderSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 
 export const completeOrder = (id: string): Promise<OrderDto | null> =>
 	api.postResource(`/v1/orders/orders/${seg(id)}/complete`, {}, orderSchema);

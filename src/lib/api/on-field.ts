@@ -84,3 +84,22 @@ export function onField(err: unknown, byCode: Readonly<Record<string, string>>):
 	wrapped.code = err.code;
 	return wrapped;
 }
+
+/**
+ * Go names a field by its own word (`paid_on`, an order refund's day) where the form calls it by another
+ * (`refunded_on`): the refusal is said again under the form's name, with the codes it had. Anything that is not a
+ * field refusal passes through unchanged.
+ */
+export function onFieldNames(err: unknown, byField: Readonly<Record<string, string>>): unknown {
+	if (!(err instanceof ValidationError) || err instanceof MissingFieldError) return err;
+	if (!Object.keys(err.fields).some((f) => Object.hasOwn(byField, f))) return err;
+	const fields = Object.fromEntries(
+		Object.entries(err.fields).map(([field, code]) => [
+			Object.hasOwn(byField, field) ? byField[field] : field,
+			code
+		])
+	);
+	const renamed = new ValidationError(fields, err.status, err.detail, err.traceId);
+	renamed.code = err.code;
+	return renamed;
+}

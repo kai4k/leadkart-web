@@ -99,16 +99,33 @@ describe('refund sheet', () => {
 		);
 	});
 
-	it('an overpaid invoice goes to its order as kind refund, with no day asked', async () => {
+	it('an overpaid invoice goes to its order as kind refund, dated paid_on and never received_at', async () => {
 		open('order');
-		expect(document.querySelector('input[aria-label="Refunded on"]')).toBeNull();
 		await submit(() => expect(sentTo('refundOrder')).toHaveLength(1));
 		expect(sentTo('refundOrder')[0]).toMatchObject({
 			kind: 'refund',
 			method: 'neft',
-			amount_paise: 50_000
+			amount_paise: 50_000,
+			paid_on: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/)
 		});
+		expect(sentTo('refundOrder')[0]).not.toHaveProperty('received_at');
 		expect(sentTo('refundAdvance')).toHaveLength(0);
+	});
+
+	it.each([
+		['date_in_future', "That date can't be after today."],
+		['before_money', 'before'],
+		['conflicts_with_received_at', 'does not match the time']
+	])('an order refund day Go refuses (%s) is said on the day', async (code, said) => {
+		open('order');
+		world.rejects.refundOrder = ApiError.fromResponse(new Response(null, { status: 422 }), {
+			error: 'validation_failed',
+			errors: { paid_on: [code] }
+		});
+		await submit(() => expect(document.body.textContent).toContain(said));
+		expect(
+			document.querySelector('input[aria-label="Refunded on"], [data-slot="date-field-input"]')
+		).not.toBeNull();
 	});
 
 	it('a sent again press carries the same command id, a changed one a new id', async () => {

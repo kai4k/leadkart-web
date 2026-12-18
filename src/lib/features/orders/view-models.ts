@@ -690,3 +690,36 @@ export function quotationRow(q: QuotationDto): RecordRowVm {
 		createdAt: q.created_at
 	};
 }
+
+// ── Cancelling an order ─────────────────────────────────────────────
+
+/**
+ * What cancelling does to the order's own records, by where it stands: stock held for it comes back before the invoice,
+ * an invoice not yet delivered is reversed by a credit note, and a delivered order keeps its invoice. Said above the
+ * form; what happens to the money is Go's choice list (`held_money`), never decided here.
+ */
+export function cancelEffect(state: OrderState): string {
+	if (state === 'delivered') return 'Its invoice stays. Make a credit note if goods came back.';
+	if (state === 'invoiced' || state === 'dispatching' || state === 'dispatched')
+		return 'Its invoice is reversed by a credit note.';
+	return 'Stock held for it is released.';
+}
+
+/** The question over the money choice: what came in for the order, in Go's figure. */
+export const heldMoneyHeading = (amountPaise: number): string =>
+	amountPaise > 0
+		? `${formatMoney(amountPaise)} has come in for this order`
+		: 'Money has come in for this order';
+
+/** Where a cheque with the company stands, in a word. */
+export const CHEQUE_IN_HAND_LABEL: Readonly<Record<'in_hand' | 'deposited', string>> = {
+	in_hand: 'In hand',
+	deposited: 'Deposited'
+};
+
+/** Why a cancelled order's money did not move, as Go names it (`cancellation.failure_reason`). */
+export const SETTLEMENT_FAILURE_TEXT: Readonly<Record<string, string>> = {
+	refund_dated_before_money: "the refund's date is before the money came in",
+	refund_exceeds_credit: 'more was asked than is left',
+	refund_duplicate_reference: 'this reference is already used'
+};

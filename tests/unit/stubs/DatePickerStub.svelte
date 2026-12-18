@@ -2,11 +2,13 @@
 <script lang="ts">
 	let {
 		label,
+		name,
 		valueString = '',
 		onValueStringChange,
 		error
 	}: {
 		label: string;
+		name?: string;
 		valueString?: string;
 		onValueStringChange?: (v: string) => void;
 		error?: string;
@@ -15,6 +17,7 @@
 
 <input
 	aria-label={label}
+	{name}
 	value={valueString}
 	oninput={(e) => onValueStringChange?.(e.currentTarget.value)}
 />

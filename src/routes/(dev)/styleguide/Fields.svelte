@@ -22,7 +22,9 @@
 	import LineAdder from '#lib/components/form/LineAdder.svelte';
 	import LineItemsEditor from '#lib/components/form/LineItemsEditor.svelte';
 	import PasswordField from '#lib/components/form/PasswordField.svelte';
+	import MoneyChoiceFields from '#lib/components/form/MoneyChoiceFields.svelte';
 	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
+	import RefundFields from '#lib/components/form/RefundFields.svelte';
 	import Switch from '#lib/components/form/Switch.svelte';
 	import TypeaheadField from '#lib/components/form/TypeaheadField.svelte';
 	// one-reader pieces: imported by their files, not the barrel (component-barrels-one-reader.test.ts)
@@ -88,6 +90,7 @@
 		disabled: { method: 'cash', reference: '' }
 	});
 
+	let refund = $state({ money: '', method: 'neft', reference: '', day: '2026-12-01' });
 	let text = $state({ normal: 'Acme Pharma', invalid: 'Acme', disabled: 'Acme Pharma' });
 	let password = $state({ normal: 'correct-horse', invalid: 'short', disabled: 'correct-horse' });
 	let numbers = $state<Record<State, number | null>>({ normal: 12, invalid: -3, disabled: 12 });
@@ -427,6 +430,37 @@
 				/>
 			</div>
 		{/each}
+	</div>
+
+	{@render row(
+		'RefundFields',
+		'How money is paid back: the method, its reference and the day (a receipt, an order, or inside a cancel).'
+	)}
+	<div class="stack">
+		<RefundFields
+			bind:method={refund.method}
+			bind:reference={refund.reference}
+			bind:refundedOn={refund.day}
+		/>
+	</div>
+
+	{@render row(
+		'MoneyChoiceFields',
+		'What a cancel does with the money it frees: only the choices Go offers, none preselected; a refund asks how and when.'
+	)}
+	<div class="stack">
+		<MoneyChoiceFields
+			heading="₹500.00 has come in for this order"
+			options={[
+				{ value: 'keep_as_advance', label: 'Keep it as an advance for the customer' },
+				{ value: 'refund', label: 'Refund it now' }
+			]}
+			canRefund
+			bind:money={refund.money}
+			bind:method={refund.method}
+			bind:reference={refund.reference}
+			bind:refundedOn={refund.day}
+		/>
 	</div>
 
 	{@render row('FileDropZone')}

@@ -10,13 +10,14 @@ import { createSettlingQuery } from '#lib/api/settling.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
-import { isApiError } from '#lib/api/errors.ts';
+import { ConflictError, isApiError, ValidationError } from '#lib/api/errors.ts';
 import * as api from './api';
 import { orderStatus, orderWait } from './order-money';
 import type {
 	CustomerAccountRow,
 	ListOrdersParams,
 	ListQuotationsParams,
+	CancelOrderBody,
 	MintCreditNoteBody,
 	OrderDto,
 	QuotationDto,
@@ -213,16 +214,13 @@ function orderWrite<V extends { id: string }>(
 	/** a form or dialog shows the failure itself; a bare button leaves it to the global toast */
 	inlineErrors = true,
 	/** a refusal that means the screen is behind (the order is read again) */
-	rereadOn: ReadonlySet<string> = new Set()
+	behind: (error: Error) => boolean = () => false
 ) {
 	return createResourceMutation({
 		fn,
 		writes: (v: V, order) => [[ordersKeys.order(v.id), order]],
 		invalidate: (v) => [ordersKeys.orderLists(), ...extra(v.id)],
-		invalidateOnError: (v, error) =>
-			isApiError(error) && error.code !== undefined && rereadOn.has(error.code)
-				? [ordersKeys.order(v.id)]
-				: [],
+		invalidateOnError: (v, error) => (behind(error) ? [ordersKeys.order(v.id)] : []),
 		successToast,
 		inlineErrors
 	});
@@ -240,7 +238,9 @@ export const confirmOrderMutation = () =>
 		// the credit hold is shown on the order itself (CreditHoldTray); any other failure is an inline alert there (`confirm-failure`)
 		true,
 		// its stock is still being released, or its token was taken back: the order is behind the screen
-		new Set(['order_stock_release_pending', 'order_token_withdrawn'])
+		(error) =>
+			isApiError(error) &&
+			(error.code === 'order_stock_release_pending' || error.code === 'order_token_withdrawn')
 	);
 
 export const packOrderMutation = () =>
@@ -249,11 +249,31 @@ export const packOrderMutation = () =>
 		'Order packed'
 	);
 
+/** An order to cancel, what it sends (the reason, and the money's choice when Go offered one) and the id of its submit. */
+export interface CancelOrderSubmit {
+	id: string;
+	body: CancelOrderBody;
+	commandId: string;
+}
+
 export const cancelOrderMutation = () =>
 	orderWrite(
-		(v: { id: string; reason: string }) => api.cancelOrder(v.id, v.reason),
+		({ id, body, commandId }: CancelOrderSubmit) => api.cancelOrder(id, body, commandId),
 		'Order cancelled',
-		(id) => [ordersKeys.invoice(id), ordersKeys.creditNotes(id), ordersKeys.payments(id)]
+		(id) => [
+			ordersKeys.invoice(id),
+			ordersKeys.creditNotes(id),
+			ordersKeys.payments(id),
+			// the money it held is kept or refunded: the receipts, the customer's credit and the Home totals follow
+			queryRoots.payments,
+			queryRoots.home
+		],
+		true,
+		// the choice Go offered, or the money on the order, is not what the screen showed (the order is read again)
+		(error) =>
+			error instanceof ValidationError
+				? error.fields.money !== undefined
+				: error instanceof ConflictError
 	);
 
 /** A step the order waits for, asked again under the id of its press; the answer is the order (null: done, read again). */

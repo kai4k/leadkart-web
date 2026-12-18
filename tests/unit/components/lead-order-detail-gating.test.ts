@@ -76,6 +76,8 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,
 	cancelOrderMutation: mutation,
+	retryStockReleaseMutation: mutation,
+	retryOrderCancellationMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
 }));
@@ -101,7 +103,12 @@ vi.mock('#lib/features/leads/index.ts', () => ({
 }));
 
 import LeadDetail from '#lib/features/leads/components/LeadDetail.svelte';
-vi.mock('#lib/features/credit/index.ts', () => ({ recordReceiptMutation: mutation }));
+vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
+	...(await importOriginal<Record<string, unknown>>()),
+	recordReceiptMutation: mutation,
+	retryReceiptMutation: () => mutation,
+	receiptsList: () => ({ items: [], state: 'empty' })
+}));
 
 import OrderDetail from '#lib/features/orders/components/OrderDetail.svelte';
 import { P } from '#lib/features/auth/permissions.ts';
