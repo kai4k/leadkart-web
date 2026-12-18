@@ -65,9 +65,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
-	recordPaymentMutation: mutation,
-	recordOpeningPaymentMutation: mutation,
-	recordTokenPaymentMutation: mutation,
+	recordReceiptMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
 }));
@@ -98,7 +96,7 @@ const order = (state: OrderState) =>
 		items: [fakeOrderLine({ quantity: 10, unit_sale_paise: 12_500, gst_rate_bps: 1800 })]
 	});
 const payment = (amount: number) =>
-	fakePayment({ order_id: U(10), kind: 'token', method: 'card_offline', amount_paise: amount });
+	fakePayment({ order_id: U(10), kind: 'full', method: 'card_offline', amount_paise: amount });
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -154,7 +152,7 @@ describe('payments', () => {
 
 	it('name each payment by its kind and method label', () => {
 		render();
-		expect(section('payments')?.textContent).toContain('Token · Card (machine)');
+		expect(section('payments')?.textContent).toContain('Payment · Card (machine)');
 	});
 });
 

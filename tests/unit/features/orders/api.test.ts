@@ -14,12 +14,15 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
-	recordOpeningPayment,
-	recordPayment,
-	recordTokenPayment,
+	recordReceipt,
 	requestDiscountApproval
 } from '#lib/features/orders/api.ts';
-import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
+import {
+	fake,
+	fakeWriteOff,
+	fakeCreatedNumber,
+	fakeApplicationLine
+} from '../../../support/fake/vitest.ts';
 import {
 	CreatedIdResponse,
 	InvoiceOrderResponse,
@@ -61,26 +64,37 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 		await expect(generateInvoice(U(1))).resolves.toBeNull();
 	});
 
-	it("records a payment with Go's body, and reads a 204 as committed (null)", async () => {
-		const f = answer({ payment_id: U(6) }, 201);
-		await expect(
-			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
-		).resolves.toEqual({ payment_id: U(6) });
-		expect(urlOf(f)).toContain(`/api/v1/orders/orders/${U(1)}/payments`);
-		expect(bodyOf(f)).toEqual({ kind: 'full', method: 'neft', amount_paise: 90_000 });
-		answer(null, 204);
-		await expect(
-			recordPayment(U(1), { kind: 'full', method: 'neft', amount_paise: 90_000 })
-		).resolves.toBeNull();
+	it("records a receipt with Go's body (the token of an order)", async () => {
+		const req = {
+			customer_lead_id: U(2),
+			order_id: U(1),
+			method: 'neft' as const,
+			amount_paise: 90_000,
+			received_on: '2026-12-17'
+		};
+		const f = answer(fakeCreatedNumber({ id: U(6), number: 'RCT-0001' }), 201);
+		await expect(recordReceipt(req)).resolves.toEqual({ id: U(6), number: 'RCT-0001' });
+		expect(urlOf(f)).toContain('/api/v1/orders/receipts');
+		expect(bodyOf(f)).toEqual(req);
 	});
 
-	it('records a receipt on an opening receivable (owed before LeadKart) on its own route', async () => {
-		const f = answer({ payment_id: U(6) }, 201);
-		await expect(
-			recordOpeningPayment(U(1), { kind: 'full', method: 'upi', amount_paise: 20_000 })
-		).resolves.toEqual({ payment_id: U(6) });
-		expect(urlOf(f)).toContain(`/api/v1/orders/opening-receivables/${U(1)}/payments`);
-		expect(bodyOf(f)).toEqual({ kind: 'full', method: 'upi', amount_paise: 20_000 });
+	it('sets a receipt against an opening bill with applications', async () => {
+		const req = {
+			customer_lead_id: U(2),
+			method: 'upi' as const,
+			amount_paise: 20_000,
+			received_on: '2026-12-17',
+			applications: [
+				fakeApplicationLine({
+					target_kind: 'opening' as const,
+					target_id: U(1),
+					amount_paise: 20_000
+				})
+			]
+		};
+		const f = answer(fakeCreatedNumber({ id: U(6), number: 'RCT-0002' }), 201);
+		await recordReceipt(req);
+		expect(bodyOf(f)).toEqual(req);
 	});
 
 	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {
@@ -100,12 +114,8 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 });
 
 describe('bodies are the generated requests', () => {
-	it('a token payment and a pack send exactly what Go takes', async () => {
-		let f = answer(null, 204);
-		await recordTokenPayment(U(1), { method: 'upi', amount_paise: 50_000 });
-		expect(urlOf(f)).toContain('/token-payment');
-		expect(bodyOf(f)).toEqual({ method: 'upi', amount_paise: 50_000 });
-		f = answer(null, 204);
+	it('a pack sends exactly what Go takes', async () => {
+		const f = answer(null, 204);
 		await packOrder(U(1), { carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
 		expect(bodyOf(f)).toEqual({ carrier_name: 'DTDC', box_count: 1, weight_grams: 1000 });
 	});

@@ -64,7 +64,6 @@ import {
 	fakeCustomerAccount,
 	fakeDepositSlip,
 	fakeOpeningReceivable,
-	fakePayment,
 	fakeReceivable
 } from '../../../support/fake/vitest.ts';
 
@@ -123,10 +122,9 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 			status: 'overdue',
 			days_past_due: 40,
 			open_paise: 90_000,
-			received_paise: 20_000,
-			credit_applied_paise: 0,
+			applied_in_paise: 20_000,
+			applied_out_paise: 0,
 			outstanding_paise: 70_000,
-			payments: [],
 			...over
 		});
 	beforeEach(() => {
@@ -148,16 +146,12 @@ describe('what a customer owed before LeadKart (an opening receivable, imported 
 	it('"Record payment" opens the payment dialog for this opening, never for an order, with what is owed', () => {
 		render(OpeningDetail);
 		click('Record payment');
-		expect(probe()).toMatchObject({ opening: ID, suggested: 70_000, open: true });
-		expect(probe().orderId).toBeUndefined();
-	});
-
-	it('lists the payments received against it', () => {
-		state.opening = owed({
-			payments: [fakePayment({ amount_paise: 20_000, method: 'upi', kind: 'full' })]
+		expect(probe()).toMatchObject({
+			leadId: LEAD,
+			target: { kind: 'opening', openingId: ID },
+			suggested: 70_000,
+			open: true
 		});
-		render(OpeningDetail);
-		expect(text()).toContain('₹200.00');
 	});
 
 	it('a credit (an advance in the old books) or a paid one offers no payment; a reader sees no step', () => {
@@ -323,8 +317,7 @@ describe('an invoice that is owed', () => {
 		expect(probe()).toMatchObject({ open: false });
 		click('Record payment');
 		expect(probe()).toMatchObject({
-			orderId: ORDER,
-			kind: 'full',
+			target: { kind: 'invoice', invoiceId: ID, orderId: ORDER },
 			suggested: 100_000,
 			open: true
 		});

@@ -262,14 +262,15 @@ describe('an opening receivable (owed before LeadKart, imported)', () => {
 				bill_amount_paise: null,
 				customer_phone_e164: undefined,
 				open_paise: 90_000,
-				received_paise: 20_000,
-				credit_applied_paise: 5_000,
+				applied_in_paise: 20_000,
+				applied_out_paise: 5_000,
 				outstanding_paise: 65_000
 			})
 		);
 		expect(value(facts, 'What it is')).toBe('Ledger difference from the old books');
 		expect(value(facts, 'Owed')).toBe('₹650.00');
-		expect(value(facts, 'Credits applied')).toBe('₹50.00');
+		expect(value(facts, 'Received')).toBe('₹200.00');
+		expect(value(facts, 'Applied to other bills')).toBe('₹50.00');
 		expect(facts.find((f) => f.label === 'Bill amount')).toBeDefined();
 		expect(value(facts, 'Bill amount')).toBeNull();
 		expect(value(facts, 'Mobile')).toBeNull();

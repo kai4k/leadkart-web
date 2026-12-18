@@ -67,7 +67,12 @@ vi.mock('#lib/features/payments/api.ts', () => gw);
 vi.mock('#lib/features/payments/api', () => gw);
 
 import * as q from '#lib/features/payments/queries.ts';
-import { fakeCheque, fakeDepositSlip, fakeReceivable } from '../../../support/fake/vitest.ts';
+import {
+	fakeCheque,
+	fakeDepositSlip,
+	fakeReceivable,
+	fakeCreatedNumber
+} from '../../../support/fake/vitest.ts';
 
 const ID = '00000000-0000-4000-8000-0000000000c1';
 const LEAD = '00000000-0000-4000-8000-0000000000d2';
@@ -227,7 +232,7 @@ function run(make: () => unknown, vars: unknown) {
 // lane OA (BFF 5ab): the answer is the opening; what lists its number and "Complete your data" re-read
 describe("an opening bill's number", () => {
 	it('writes the opening into its own entry and re-reads the Due lists and the completeness count', async () => {
-		const opening = { id: ID, number: 'INV-77' };
+		const opening = fakeCreatedNumber({ id: ID, number: 'INV-77' });
 		gw.fillOpeningReceivableBillNumber.mockResolvedValue(opening);
 		const m = run(q.fillOpeningBillNumberMutation, { id: ID, req: { bill_number: 'INV-77' } });
 		await m.go();

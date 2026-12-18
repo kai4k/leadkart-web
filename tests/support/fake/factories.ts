@@ -18,6 +18,8 @@ import {
 	ApprovalDto,
 	CreditNoteDto,
 	WriteOffDto,
+	ApplicationLineDto,
+	CreatedNumberResponse,
 	CrmLeadDto,
 	CustomerAccountDto,
 	CustomerAccountRowDto,
@@ -358,6 +360,12 @@ export const fakeCreditNote = factory(CreditNoteDto, {
 	refine: creditNoteMoney
 });
 export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
+/** One line of a receipt: the bill it is set against and how much. */
+export const fakeApplicationLine = factory(ApplicationLineDto);
+/** What a create answers (`201 { id, number }`): the new record's id and its number as people say it. */
+export const fakeCreatedNumber = factory(CreatedNumberResponse, {
+	hints: { number: ({ f }) => `DOC-${f.number.int({ min: 1000, max: 9999 })}` }
+});
 
 /**
  * A discount or write-off approval request: a discount names a quotation revision, a write-off an order's invoice; a

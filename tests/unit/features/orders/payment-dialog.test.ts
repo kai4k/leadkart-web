@@ -1,6 +1,6 @@
 /**
- * A receipt on what a customer owed before LeadKart (an opening receivable, Task 14): the payment dialog with `opening`
- * posts to the opening's own route as \`full\`, never offers a cheque, and never touches an order.
+ * A receipt (`POST /orders/receipts`): the payment dialog sets it against an opening bill or an invoice, or makes it the
+ * token of an order; an opening bill never offers a cheque.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
@@ -9,25 +9,20 @@ import { until } from '../../helpers/wait.ts';
 vi.mock('$app/paths', async () => ({
 	resolve: (await import('../../helpers/kit-resolve.ts')).fillRoute
 }));
-const sent = vi.hoisted(() => ({ opening: [] as unknown[], order: [] as unknown[] }));
-const queries = vi.hoisted(() => {
-	const mutation = (into: 'opening' | 'order') => () => ({
+const sent = vi.hoisted(() => ({ receipts: [] as unknown[] }));
+const queries = vi.hoisted(() => ({
+	recordReceiptMutation: () => ({
 		isPending: false,
 		isError: false,
 		error: null,
 		mutate: () => {},
 		mutateAsync: (v: unknown) => {
-			sent[into].push(v);
+			sent.receipts.push(v);
 			return Promise.resolve(null);
 		},
 		reset: () => {}
-	});
-	return {
-		recordOpeningPaymentMutation: mutation('opening'),
-		recordPaymentMutation: mutation('order'),
-		recordTokenPaymentMutation: mutation('order')
-	};
-});
+	})
+}));
 vi.mock('#lib/features/orders/queries.ts', () => queries);
 vi.mock('#lib/features/orders/queries', () => queries);
 
@@ -39,8 +34,7 @@ beforeAll(() => {
 	Element.prototype.scrollIntoView ??= vi.fn();
 });
 beforeEach(() => {
-	sent.opening = [];
-	sent.order = [];
+	sent.receipts = [];
 });
 afterEach(() => {
 	if (component) unmount(component);
@@ -48,31 +42,57 @@ afterEach(() => {
 	document.body.innerHTML = '';
 });
 
-describe('a receipt on an opening receivable', () => {
-	it('offers no cheque, and posts `full` to the opening, never to an order', async () => {
-		component = mount(PaymentDialog, {
-			target: document.body.appendChild(document.createElement('div')),
-			props: {
-				opening: 'ob1',
-				kind: 'full',
-				suggested: 50_000,
-				customer: { lead_id: 'l1', name: 'Sharma Medicals' },
-				open: true,
-				onOpenChange: () => {}
-			}
+const submit = () => document.querySelector<HTMLFormElement>('#payment-form')!.requestSubmit();
+const open = (props: { target: object; customer?: object }) => {
+	component = mount(PaymentDialog, {
+		target: document.body.appendChild(document.createElement('div')),
+		props: {
+			leadId: 'l1',
+			suggested: 50_000,
+			open: true,
+			onOpenChange: () => {},
+			...props
+		} as never
+	});
+	flushSync();
+};
+
+describe('a receipt', () => {
+	it('on an opening bill offers no cheque and is set against that bill', async () => {
+		open({
+			target: { kind: 'opening', openingId: 'ob1' },
+			customer: { lead_id: 'l1', name: 'Sharma Medicals' }
 		});
-		flushSync();
 		const methods = [
 			...document.querySelectorAll<HTMLOptionElement>('select[name="method"] option')
 		];
 		expect(methods.map((o) => o.value)).toContain('upi');
 		expect(methods.map((o) => o.value)).not.toContain('cheque');
-		document.querySelector<HTMLFormElement>('#payment-form')!.requestSubmit();
-		await until(() => expect(sent.opening).toHaveLength(1));
-		expect(sent.opening[0]).toMatchObject({
-			id: 'ob1',
-			req: { kind: 'full', method: 'upi', amount_paise: 50_000 }
+		submit();
+		await until(() => expect(sent.receipts).toHaveLength(1));
+		expect(sent.receipts[0]).toMatchObject({
+			customer_lead_id: 'l1',
+			method: 'upi',
+			amount_paise: 50_000,
+			applications: [{ target_kind: 'opening', target_id: 'ob1', amount_paise: 50_000 }]
 		});
-		expect(sent.order).toEqual([]);
+		expect(sent.receipts[0]).not.toHaveProperty('order_id');
+	});
+
+	it('on an invoice is set against the invoice', async () => {
+		open({ target: { kind: 'invoice', invoiceId: 'i1', orderId: 'o1' } });
+		submit();
+		await until(() => expect(sent.receipts).toHaveLength(1));
+		expect(sent.receipts[0]).toMatchObject({
+			applications: [{ target_kind: 'invoice', target_id: 'i1', amount_paise: 50_000 }]
+		});
+	});
+
+	it("for an order's token carries the order and no applications", async () => {
+		open({ target: { kind: 'token', orderId: 'o1' } });
+		submit();
+		await until(() => expect(sent.receipts).toHaveLength(1));
+		expect(sent.receipts[0]).toMatchObject({ customer_lead_id: 'l1', order_id: 'o1' });
+		expect(sent.receipts[0]).not.toHaveProperty('applications');
 	});
 });

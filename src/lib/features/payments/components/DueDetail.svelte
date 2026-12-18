@@ -164,8 +164,8 @@
 		{/snippet}
 
 		<PaymentDialog
-			orderId={r.order_id}
-			kind="full"
+			leadId={r.customer_lead_id}
+			target={{ kind: 'invoice', invoiceId: r.invoice_id, orderId: r.order_id }}
 			suggested={r.outstanding_paise > 0 ? r.outstanding_paise : undefined}
 			customer={{ lead_id: r.customer_lead_id, name: r.customer_name }}
 			chequeAt={`${page.url.pathname}${page.url.search}`}

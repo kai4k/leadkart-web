@@ -154,8 +154,8 @@ export function openingFacts(r: OpeningReceivable): DescriptionItem[] {
 					}
 				]
 			: []),
-		{ label: 'Received', value: money(r.received_paise) },
-		{ label: 'Credits applied', value: money(r.credit_applied_paise) },
+		{ label: 'Received', value: money(r.applied_in_paise) },
+		{ label: 'Applied to other bills', value: money(r.applied_out_paise) },
 		...(bill ? [{ label: 'Terms', value: `${r.terms_days} days` }] : []),
 		{ label: 'Mobile', value: r.customer_phone_e164 ?? null }
 	];
