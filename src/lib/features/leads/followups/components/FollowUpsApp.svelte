@@ -28,7 +28,7 @@
 	import LeadDetail from '../../components/LeadDetail.svelte';
 	import { followUpsList, reminderMutation } from '../../queries';
 	import { leadSearchParams, searchHint } from '../../search';
-	import { leadNavHref, leadViewsFor } from '../../views';
+	import { LEADS_NAV_LABEL, leadSectionViews } from '../../views';
 	import { FOLLOW_UP_FILTER_FIELDS } from '../list-config';
 	import {
 		followUpListParams,
@@ -61,7 +61,7 @@
 	const search = $derived(listState.search);
 
 	const views = $derived(
-		leadViewsFor(session.canAny).map((v) => ({ href: leadNavHref(v.id), label: v.label }))
+		leadSectionViews(session.canAny, session.capabilities, session.inTenantContext)
 	);
 	const canAct = $derived(session.canAny(...ACTION.leadManage));
 	// who reads no team's leads sees the reminders that remind them
@@ -119,7 +119,7 @@
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
-		{#snippet nav()}<SectionNav items={views} label="Lead views" />{/snippet}
+		{#snippet nav()}<SectionNav items={views} label={LEADS_NAV_LABEL} />{/snippet}
 
 		{#snippet list()}
 			<ListPane

@@ -20,6 +20,7 @@ import {
 	type CellType,
 	type SheetColumn,
 	type SheetRow,
+	type V1SheetKey,
 	type WorkbookKindKey,
 	type WorkbookSheetKey
 } from './sheets.ts';
@@ -28,6 +29,10 @@ import {
 export type WorkbookRow = SheetRow;
 
 const ISO_DATE = /^(\d{4}-\d{2})-\d{2}(?:T.*)?$/;
+
+/** A date column takes a day: a time a spreadsheet kept with it (`2027-01-15 11:30`) goes. */
+const dayOf = (value: string): string =>
+	value.replace(/^(\d{4}-\d{2}-\d{2}) \d{2}:\d{2}(?::\d{2})?$/, '$1');
 
 /** What a typist or Excel adds to a cell of each type, undone (the CLI's `textCell`); anything else is Go's. */
 const TIDY: Readonly<Record<CellType, (value: string) => string>> = {
@@ -39,8 +44,9 @@ const TIDY: Readonly<Record<CellType, (value: string) => string>> = {
 		const lower = value.toLowerCase();
 		return lower === 'true' ? 'yes' : lower === 'false' ? 'no' : lower;
 	},
-	date: (value) => (value.includes('T') && ISO_DATE.test(value) ? value.slice(0, 10) : value),
-	month: (value) => ISO_DATE.exec(value)?.[1] ?? value
+	date: (value) => dayOf(value.includes('T') && ISO_DATE.test(value) ? value.slice(0, 10) : value),
+	datetime: (value) => value,
+	month: (value) => ISO_DATE.exec(dayOf(value))?.[1] ?? value
 };
 
 /** How Excel stored a cell where the CLI's undo depends on it: a date, or a TRUE/FALSE (`normalise.go` cell kinds). */
@@ -94,7 +100,8 @@ function goDateOf(value: string): string | undefined {
 const STORED: Readonly<Record<CellType, (value: string, as: StoredAs | undefined) => string>> = {
 	...TIDY,
 	yesno: (value, as) => (as === 'bool' ? (value === 'TRUE' ? 'yes' : 'no') : value.toLowerCase()),
-	date: (value, as) => (as ? value : (goDateOf(value) ?? value)),
+	date: (value, as) => dayOf(as ? value : (goDateOf(value) ?? value)),
+	datetime: (value) => value,
 	month: (value, as) =>
 		as === 'date' ? value.slice(0, 7) : (goDateOf(value)?.slice(0, 7) ?? value)
 };
@@ -171,7 +178,9 @@ const LOG_LABELS: Readonly<Record<WorkbookKindKey, string>> = {
 	customers: 'Customers',
 	customer_accounts: 'Customer accounts',
 	opening_receivables: 'Bills owed by customers',
-	opening_payables: 'Bills owed to suppliers'
+	opening_payables: 'Bills owed to suppliers',
+	leads: 'Leads',
+	lead_follow_ups: 'Follow-ups'
 };
 
 /**
@@ -179,7 +188,7 @@ const LOG_LABELS: Readonly<Record<WorkbookKindKey, string>> = {
  * as the whole-workbook run does (`planKinds`). A row of a kind the person may not import (`may`) is to fix here, not sent.
  */
 export function workbookImportKind(
-	key: WorkbookSheetKey,
+	key: V1SheetKey,
 	may: MayImport = () => true
 ): ImportKind<WorkbookRow> {
 	const sheet = WORKBOOK_SHEETS[key];

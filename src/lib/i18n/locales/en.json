@@ -461,6 +461,7 @@
 			"purchaseImportInbox": "Import inbox",
 			"stockImportInbox": "Import inbox",
 			"paymentsImportInbox": "Import inbox",
+			"leadsImportInbox": "Import inbox",
 			"approvals": "Approvals",
 			"account": "Account",
 			"scope": "Tenant context",
@@ -471,7 +472,8 @@
 			"payments": "Payments",
 			"paymentsImport": "Import",
 			"paymentsImportCustomers": "Import customers",
-			"paymentsImportOpenBills": "Import open bills"
+			"paymentsImportOpenBills": "Import open bills",
+			"leadsImport": "Import leads"
 		}
 	},
 	"errors": {

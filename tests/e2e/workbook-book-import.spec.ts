@@ -1,15 +1,14 @@
 import { readFileSync } from 'node:fs';
-import { read, utils, write } from 'xlsx';
+import { read, utils } from 'xlsx';
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { fakeTenantDto, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { expectScreenFits, expectScreenReachable, FIT_SCREENS } from './helpers/screens';
 import { reviewTable } from './helpers/review-table';
+import { answer, workbook } from './helpers/book-fixtures';
 import { CATALOG_LOOKUPS } from './helpers/stock-fixtures';
 import { gstRatesSeeded, gstRatesSettingUp } from './helpers/gst-rate-fixtures';
-import { fake } from '../support/fake/playwright';
-import { BulkLandedRow } from '../../src/lib/api/generated/openapi-zod';
 
 /**
  * The company workbook import (importer Task 19): one v1 workbook, every sheet landed in link order through its kind's
@@ -62,23 +61,6 @@ const BILLS = [
 	['OB2', 'Supplier', 'S1', 'Bill', 'PB/1', '2025-03-02', '200']
 ];
 
-/** A workbook of `sheets` (in this order) after its Read me, as the bytes a file input hands over. */
-function workbook(sheets: Record<string, unknown[][]>, version: unknown = 1) {
-	const wb = utils.book_new();
-	const readMe = [
-		['Workbook version', version],
-		['Source system', 'MARG']
-	];
-	utils.book_append_sheet(wb, utils.aoa_to_sheet(readMe), 'Read me');
-	for (const [name, rows] of Object.entries(sheets))
-		utils.book_append_sheet(wb, utils.aoa_to_sheet(rows), name);
-	return {
-		name: 'company.xlsx',
-		mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-		buffer: write(wb, { type: 'buffer', bookType: 'xlsx' }) as Buffer
-	};
-}
-
 /** The four sheets, out of link order, and a reference sheet the importer ignores. */
 const FULL = (products: unknown[][] = PRODUCTS) =>
 	workbook({
@@ -88,29 +70,6 @@ const FULL = (products: unknown[][] = PRODUCTS) =>
 		Suppliers: SUPPLIERS,
 		Lists: [['Kind'], ['Manufacturer']]
 	});
-
-/** Go's answer to a chunk of `n` rows (two): all land, unless `toFix` says which is still to fix. */
-const answer = (path: string, toFix?: number, n = 2): MockFixture => ({
-	method: 'POST',
-	path,
-	status: 200,
-	headers: { 'cache-control': 'no-store' },
-	echo: ['import_id'],
-	body: {
-		import_id: '00000000-0000-4000-8000-00000000f001',
-		results: Array.from({ length: n }, (_, index) =>
-			fake(BulkLandedRow, {
-				index,
-				source_key: `K${index}`,
-				state: index === toFix ? 'to_fix' : 'created',
-				...(index === toFix ? { id: undefined } : {}),
-				missing_fields: [],
-				reasons: index === toFix ? [{ code: 'required', field: 'name' }] : [],
-				notes: []
-			})
-		)
-	}
-});
 
 const ANSWERS = () => [
 	answer(PATHS.suppliers, 1),

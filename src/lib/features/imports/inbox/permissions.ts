@@ -15,7 +15,9 @@ export const KIND_PERMISSION: Readonly<Record<InboxKind, string>> = {
 	batches: P.inventoryCatalogImport,
 	customers: P.crmCustomersImport,
 	customer_accounts: P.ordersCustomersImport,
-	opening_receivables: P.ordersCustomersImport
+	opening_receivables: P.ordersCustomersImport,
+	leads: P.crmLeadsImport,
+	lead_follow_ups: P.crmLeadsImport
 };
 
 /** The kinds the caller may import, in link order (what a workbook may land as). */

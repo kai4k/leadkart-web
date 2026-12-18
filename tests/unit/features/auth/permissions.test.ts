@@ -89,7 +89,8 @@ describe('catalogue list', () => {
 			'purchase.suppliers.import',
 			'inventory.catalog.import',
 			'crm.customers.import',
-			'orders.customers.import'
+			'orders.customers.import',
+			'crm.leads.import'
 		]) {
 			expect(go, name).toContain(name);
 			expect(names, name).toContain(name);
@@ -313,7 +314,8 @@ describe('the bulk import permission (Go: identity.users.import, plan 2026-12-07
 				'purchase.suppliers.import',
 				'inventory.catalog.import',
 				'crm.customers.import',
-				'orders.customers.import'
+				'orders.customers.import',
+				'crm.leads.import'
 			].sort()
 		);
 	});

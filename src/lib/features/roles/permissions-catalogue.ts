@@ -157,6 +157,11 @@ export const PERMISSION_CATALOGUE: ReadonlyArray<PermissionCatalogueEntry> = [
 		description: 'Import customers from a workbook',
 		group: 'crm'
 	},
+	{
+		name: 'crm.leads.import',
+		description: 'Import leads and their follow-ups from a workbook',
+		group: 'crm'
+	},
 	{ name: 'crm.leads.read', description: 'View assigned leads', group: 'crm' },
 	{
 		name: 'crm.leads.read_team',
@@ -456,7 +461,8 @@ export const ADMIN_TIER_ONLY: ReadonlySet<string> = new Set([
 	'purchase.suppliers.import',
 	'inventory.catalog.import',
 	'crm.customers.import',
-	'orders.customers.import'
+	'orders.customers.import',
+	'crm.leads.import'
 ]);
 
 /**

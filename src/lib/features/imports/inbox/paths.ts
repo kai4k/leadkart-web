@@ -7,7 +7,7 @@ import { resolve } from '$app/paths';
 import type { InboxKind } from './schemas';
 
 /** The apps with an Import inbox: each holds the kinds its import permission lands (`INBOX_KINDS`). */
-export type InboxApp = 'purchase' | 'stock' | 'payments';
+export type InboxApp = 'purchase' | 'stock' | 'payments' | 'leads';
 
 /**
  * Each app's inbox: the row kinds the app owns, in link order (a kind's retry goes to its owning module, and its row is
@@ -16,7 +16,8 @@ export type InboxApp = 'purchase' | 'stock' | 'payments';
 export const INBOX_KINDS: Readonly<Record<InboxApp, readonly InboxKind[]>> = {
 	purchase: ['suppliers', 'opening_payables'],
 	stock: ['products', 'batches'],
-	payments: ['customers', 'customer_accounts', 'opening_receivables']
+	payments: ['customers', 'customer_accounts', 'opening_receivables'],
+	leads: ['leads', 'lead_follow_ups']
 };
 
 /** The app whose inbox holds a kind (a waiting row of another kind opens in its own app). */
@@ -27,7 +28,8 @@ export const KIND_APP: Readonly<Record<InboxKind, InboxApp>> = Object.fromEntrie
 export const INBOX_PATHS: Readonly<Record<InboxApp, (rowId?: string) => ResolvedPathname>> = {
 	purchase: (id) => resolve('/(app)/purchase/import-inbox/[[id=uuid]]', { id }),
 	stock: (id) => resolve('/(app)/inventory/import-inbox/[[id=uuid]]', { id }),
-	payments: (id) => resolve('/(app)/payments/import-inbox/[[id=uuid]]', { id })
+	payments: (id) => resolve('/(app)/payments/import-inbox/[[id=uuid]]', { id }),
+	leads: (id) => resolve('/(app)/leads/import-inbox/[[id=uuid]]', { id })
 };
 
 /** Where a kind's rows are read: the inbox of the app that owns the kind. */

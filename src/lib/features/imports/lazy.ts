@@ -5,6 +5,9 @@
  */
 export const loadBookImport = () =>
 	import('./book-app.ts').then((m) => ({ default: m.BookImport }));
+/** The leads workbook's import page: the same book import over the leads workbook's sheets. */
+export const loadLeadsBookImport = () =>
+	import('./leads-book/app.ts').then((m) => ({ default: m.LeadsBookImport }));
 export const loadWorkbookImport = () =>
 	import('./workbook-app.ts').then((m) => ({ default: m.WorkbookImport }));
 export const loadImportInbox = () =>

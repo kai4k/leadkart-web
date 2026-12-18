@@ -925,6 +925,43 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('leads import — Upload', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['tenant.admin', 'crm.leads.read', 'crm.leads.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports',
+					status: 200,
+					body: { imports: [], has_more: false }
+				}
+			]);
+			await page.goto('/leads/import');
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('leads import inbox — nothing to fix', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['crm.leads.read', 'crm.leads.import']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto('/leads/import-inbox');
+			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
 		test('roles — empty', async ({ page }) => {
 			await signInAsTier(page, TENANT_ADMIN);
 			await registerMocks([

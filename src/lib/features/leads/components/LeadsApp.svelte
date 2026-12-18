@@ -18,6 +18,8 @@
 		type FilterBarField
 	} from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
+	import ImportAction from '#lib/components/data/ImportAction.svelte';
+	import { NAV_ROUTES } from '#lib/config/nav.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState, toast } from '#lib/components/ui/index.ts';
@@ -50,7 +52,7 @@
 	import { leadBulkActions, keepSkipped, type LeadBulkKind } from '../bulk-actions';
 	import type { HandoverLead } from '../handover/schemas';
 	import type { BulkChangeResult } from '../schemas';
-	import { leadNavHref, leadViewsFor } from '../views';
+	import { LEADS_NAV_LABEL, leadSectionViews, leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,
@@ -92,10 +94,7 @@
 	const me = $derived(session.principal?.membershipId ?? '');
 	const offered = $derived(leadViewsFor(session.canAny));
 	const views = $derived(
-		offered.map((v) => ({
-			href: leadNavHref(v.id),
-			label: v.label
-		}))
+		leadSectionViews(session.canAny, session.capabilities, session.inTenantContext)
 	);
 	// a view this person may not read (a typed link) is not shown: the same answer as a view that does not exist
 	const available = $derived(offered.some((v) => v.id === view));
@@ -248,7 +247,7 @@
 		/>
 	{:else}
 		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
-			{#snippet nav()}<SectionNav items={views} label="Lead views" />{/snippet}
+			{#snippet nav()}<SectionNav items={views} label={LEADS_NAV_LABEL} />{/snippet}
 
 			{#snippet list()}
 				<ListPane
@@ -278,6 +277,14 @@
 								Assign the whole book
 							</Button>
 						{/if}
+						<!-- the company's leads from a workbook (crm.leads.import, the page's own rule) -->
+						<ImportAction
+							route={NAV_ROUTES.leadsImport}
+							caps={session.capabilities}
+							inTenantContext={session.inTenantContext}
+							href={resolve('/(app)/leads/import')}
+							label="Import leads"
+						/>
 						{#if canAdd}
 							<Button size="sm" onclick={() => (adding = true)}>
 								<Icon icon={Plus} size="xs" /> Add lead
