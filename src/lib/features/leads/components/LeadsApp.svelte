@@ -20,7 +20,7 @@
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
-	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
+	import { Badge, Button, EmptyState, toast } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
 	import {
 		createContactText,
@@ -28,6 +28,7 @@
 		listQuery,
 		type ListState
 	} from '#lib/hooks/index.ts';
+	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { leadSearchParams, searchHint } from '../search';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
@@ -45,13 +46,18 @@
 		type LeadUrlFilters
 	} from '../filter-fields';
 	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
-	import { leadBookHandover } from '../handover/config';
+	import { leadBookHandover, leadHandover } from '../handover/config';
+	import { leadBulkActions, keepSkipped, type LeadBulkKind } from '../bulk-actions';
 	import type { HandoverLead } from '../handover/schemas';
+	import type { BulkChangeResult } from '../schemas';
 	import { leadNavHref, leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,
+		BULK_CHANGE_LIMIT,
+		BULK_REASSIGN_LIMIT,
 		bookIdOf,
+		bulkLimitError,
 		leadListParams,
 		leadRow,
 		offersOwnerFilter,
@@ -163,6 +169,49 @@
 			),
 		() => available
 	);
+	// the ticked leads (cleared when the filters or the search change) and the bulk change being asked for
+	const picked = createBulkSelection<{ id: string }>(() => listState.scopeKey);
+	let bulk = $state<LeadBulkKind>();
+	const pickedIds = $derived([...picked.selected]);
+	// a lead that left the list (reassigned away, or gone) is no longer ticked
+	$effect(() => {
+		const here = new Set(leads.items.map((l) => l.id));
+		for (const id of picked.selected) if (!here.has(id)) picked.toggle(id);
+	});
+	const openBulk = (kind: LeadBulkKind) => {
+		const refused = bulkLimitError(
+			picked.count,
+			kind === 'reassign' ? BULK_REASSIGN_LIMIT : BULK_CHANGE_LIMIT
+		);
+		if (refused) toast.error(refused);
+		else bulk = kind;
+	};
+	const bulkActions = $derived(
+		leadBulkActions(
+			{
+				manage: session.canAny(...ACTION.leadManage),
+				assign: session.canAny(...ACTION.leadAssign)
+			},
+			openBulk
+		)
+	);
+	const closeBulk = (o: boolean) => {
+		if (!o) bulk = undefined;
+	};
+	const bulkDone = (result: BulkChangeResult) => keepSkipped(picked, result.skipped);
+	const loadBulkStage = () => import('./BulkStageDialog.svelte');
+	const loadBulkTemperature = () => import('./BulkTemperatureDialog.svelte');
+	const loadBulkReminder = () => import('./BulkReminderDialog.svelte');
+	const loadLeadHandover = (): Promise<{
+		default: Component<{
+			open: boolean;
+			onOpenChange: (open: boolean) => void;
+			config: typeof leadHandover;
+			selection: HandoverSelection;
+			rows: ReadonlyArray<HandoverLead>;
+		}>;
+	}> => import('#lib/components/data/HandoverDialog.svelte');
+
 	const names = memberNamesQuery(() =>
 		leads.items.map((l) => l.assignee_membership_id).filter((m): m is string => Boolean(m))
 	);
@@ -209,6 +258,8 @@
 					noun="leads"
 					testId="leads-list"
 					rowKey={(l) => l.id}
+					selection={bulkActions.length > 0 ? picked : undefined}
+					{bulkActions}
 					empty={filters.hasActive ||
 					(ownerOffered && pageFilters?.hasActive) ||
 					bookChip.length > 0 ||
@@ -308,6 +359,43 @@
 		}}
 	/>
 {/if}
+
+<!-- the bulk dialogs are fetched when first asked for -->
+<LazyComponent
+	load={loadBulkStage}
+	when={bulk === 'stage'}
+	onerror={() => (bulk = undefined)}
+	props={{ ids: pickedIds, open: bulk === 'stage', onOpenChange: closeBulk, onDone: bulkDone }}
+/>
+<LazyComponent
+	load={loadBulkTemperature}
+	when={bulk === 'temperature'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		ids: pickedIds,
+		open: bulk === 'temperature',
+		onOpenChange: closeBulk,
+		onDone: bulkDone
+	}}
+/>
+<LazyComponent
+	load={loadBulkReminder}
+	when={bulk === 'follow-up'}
+	onerror={() => (bulk = undefined)}
+	props={{ ids: pickedIds, open: bulk === 'follow-up', onOpenChange: closeBulk, onDone: bulkDone }}
+/>
+<LazyComponent
+	load={loadLeadHandover}
+	when={bulk === 'reassign'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		open: bulk === 'reassign',
+		onOpenChange: closeBulk,
+		config: leadHandover,
+		selection: { kind: 'ids', ids: pickedIds, name: `${pickedIds.length} selected leads` },
+		rows: leads.items
+	}}
+/>
 
 <LazyComponent
 	load={loadLeadFormSheet}

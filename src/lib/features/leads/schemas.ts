@@ -10,6 +10,10 @@ import { z } from 'zod';
 import {
 	AssignLeadRequest,
 	AssignLeadResponse,
+	BulkChangeResponse,
+	type BulkAddRemindersRequest as GoBulkRemindersRequest,
+	type BulkChangeStageRequest as GoBulkStageRequest,
+	type BulkChangeTemperatureRequest as GoBulkTemperatureRequest,
 	type CreateReminderRequest,
 	CreateReminderResponse,
 	CreateLeadResponse,
@@ -118,6 +122,30 @@ export type ChangeStageRequest = {
 /** The reason is asked by `ReasonConfirmDialog` (required, audited). */
 export type LoseLeadRequest = { reason: string };
 
+// ── Bulk changes (Go 5at) ───────────────────────────────────────────
+
+export const bulkChangeResponseSchema = BulkChangeResponse;
+/** `{ batch_id, changed, skipped: [{ lead_id, code }] }`: the leads that changed and each one that did not, by code. */
+export type BulkChangeResult = z.output<typeof BulkChangeResponse>;
+export type BulkSkipCode = BulkChangeResult['skipped'][number]['code'];
+export type BulkStageRequest = z.input<typeof GoBulkStageRequest>;
+export type BulkTemperatureRequest = z.input<typeof GoBulkTemperatureRequest>;
+export type BulkRemindersRequest = z.input<typeof GoBulkRemindersRequest>;
+
+/** The bulk stage form: the stage, and why when it is lost (Go refuses a lost stage without a reason). */
+export const bulkStageSchema = z
+	.object({
+		stage: z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']),
+		lost_reason: z.string().trim().max(500).optional()
+	})
+	.refine((v) => v.stage !== 'lost' || Boolean(v.lost_reason), {
+		path: ['lost_reason'],
+		message: 'form.required'
+	});
+export const bulkTemperatureSchema = z.object({
+	temperature: z.enum(['hot', 'warm', 'cold', 'dead'])
+});
+
 // ── Create and edit ─────────────────────────────────────────────────
 
 const leadProfileFields = {
@@ -185,6 +213,12 @@ export const createReminderSchema = z.object({
 	due_date: z.string().min(1, 'form.required'),
 	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
 	notes: z.string().max(500).optional()
+});
+/** The bulk follow-up form: the same day, time and note, for one owner per lead (Go picks it). */
+export const bulkReminderSchema = createReminderSchema.pick({
+	due_date: true,
+	due_time: true,
+	notes: true
 });
 /**
  * Go's reminder filters (the list holds the reminders on leads in the caller's scope; every filter only narrows it).

@@ -18,6 +18,8 @@ import { LEAD_STAGE_LABEL, leadStageLabel } from '#lib/utils/wire-labels.ts';
 import {
 	leadStageSchema,
 	leadTemperatureSchema,
+	type BulkChangeResult,
+	type BulkSkipCode,
 	type BusinessType,
 	type BuyTimeline,
 	type CallLogDto,
@@ -496,4 +498,41 @@ export function reminderRow(
 					: '',
 		holder
 	};
+}
+
+// ── Bulk changes ────────────────────────────────────────────────────
+
+/** Stage, temperature and follow-up changes take at most this many leads (Go: `too_many_leads`); reassigning takes more. */
+export const BULK_CHANGE_LIMIT = 200;
+export const BULK_REASSIGN_LIMIT = 500;
+
+/** Why a selection is too big to send, or nothing when it is fine: refused before a request is made. */
+export function bulkLimitError(count: number, limit: number): string | undefined {
+	return count > limit ? `Select at most ${limit} leads` : undefined;
+}
+
+/** "26 changed, 4 skipped": what a bulk change did; the skipped part is left out when none was. */
+export function bulkChangeSummary(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
+	const skipped = result.skipped.length;
+	return skipped === 0
+		? `${result.changed} changed`
+		: `${result.changed} changed, ${skipped} skipped`;
+}
+
+const SKIP_REASON: Record<BulkSkipCode, string> = {
+	unchanged: 'Already set',
+	lead_not_found: 'Not found, or not yours to change',
+	lead_terminal: 'Already won or lost',
+	stage_not_allowed: 'Cannot go back or skip a stage'
+};
+
+/** A skipped lead's reason, read by Go's code (never Go's text). */
+export const skipReason = (code: BulkSkipCode): string => SKIP_REASON[code];
+
+/** The toast of a bulk change: the summary, and when some leads were skipped, how many for each reason. */
+export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
+	const counts = new Map<BulkSkipCode, number>();
+	for (const s of result.skipped) counts.set(s.code, (counts.get(s.code) ?? 0) + 1);
+	const why = [...counts].map(([code, n]) => `${n} ${skipReason(code).toLowerCase()}`).join(', ');
+	return why ? `${bulkChangeSummary(result)} (${why})` : bulkChangeSummary(result);
 }

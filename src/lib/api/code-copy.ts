@@ -58,6 +58,12 @@ const CODES = [
 	// follow-ups (Go 3.4): a reminder already done or cancelled cannot move; a lost lead takes no new reminder
 	'reminder_not_pending',
 	'lead_terminal',
+	// bulk changes on leads (Go 5at): more than 200 distinct leads, none, a malformed id, a bad due time, a note over 2000 characters
+	'too_many_leads',
+	'invalid_selection',
+	'invalid_lead_id',
+	'invalid_due_at',
+	'notes_too_long',
 	// ADR 0076 G4e: every bulk transfer (leads, tasks, reports) refuses a blank reason and a target already holding the work (422)
 	'reason_required',
 	'same_assignee',

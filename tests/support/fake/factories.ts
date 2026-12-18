@@ -20,6 +20,7 @@ import {
 	WriteOffDto,
 	ApplicationLineDto,
 	CreatedNumberResponse,
+	BulkChangeResponse,
 	CrmLeadDto,
 	CustomerAccountDto,
 	CustomerAccountRowDto,
@@ -749,6 +750,7 @@ export const fakeWorkItem = factory(WorkItemDto, {
 });
 
 export const fakeHomeSummary = factory(HomeSummary);
+export const fakeBulkChange = factory(BulkChangeResponse);
 
 /** What the company's data misses (`GET /data-completeness`); a test names the fields, the company's gaps and the inbox. */
 export const fakeDataCompleteness = factory(DataCompleteness);

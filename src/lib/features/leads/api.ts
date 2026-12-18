@@ -12,6 +12,7 @@ import { seg } from '#lib/utils/path-segment.ts';
 import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
 import {
 	assignLeadResponseSchema,
+	bulkChangeResponseSchema,
 	createLeadResponseSchema,
 	createLeadSchema,
 	createReminderResponseSchema,
@@ -24,6 +25,10 @@ import {
 	logCallResponseSchema,
 	reminderDtoSchema,
 	type AssignLeadResult,
+	type BulkChangeResult,
+	type BulkRemindersRequest,
+	type BulkStageRequest,
+	type BulkTemperatureRequest,
 	type CallLogDto,
 	type ChangeStageRequest,
 	type CreateLeadRequest,
@@ -285,4 +290,29 @@ export async function listLeadReminderAssignments(
 		),
 		'items'
 	);
+}
+
+// ── Bulk changes on the selected leads (Go 5at) ─────────────────────
+
+const bulkCall = (path: string, body: unknown, commandId: string): Promise<BulkChangeResult> =>
+	api.postJson(path, body, bulkChangeResponseSchema, { headers: { 'X-Command-Id': commandId } });
+
+/** Move the leads to a stage (a lost stage carries its reason); each lead is its own change, a lead that cannot move is skipped by code. */
+export function bulkStage(req: BulkStageRequest, commandId: string): Promise<BulkChangeResult> {
+	return bulkCall('/v1/crm/leads/stage-changes', req, commandId);
+}
+
+export function bulkTemperature(
+	req: BulkTemperatureRequest,
+	commandId: string
+): Promise<BulkChangeResult> {
+	return bulkCall('/v1/crm/leads/temperature-changes', req, commandId);
+}
+
+/** One reminder per lead for its owner; Go requires the command id (the same one, sent again, adds nothing twice). */
+export function bulkReminders(
+	req: BulkRemindersRequest,
+	commandId: string
+): Promise<BulkChangeResult> {
+	return bulkCall('/v1/crm/leads/reminder-additions', req, commandId);
 }

@@ -137,4 +137,19 @@ test.describe('Leads: filters and sort', () => {
 		);
 		expect(overflow).toBeLessThanOrEqual(0);
 	});
+
+	test('a search that matches too many leads says to type more', async ({ page }) => {
+		await open(page, '/leads/all');
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { name: 'asha' },
+				status: 400,
+				body: { error: 'search_too_broad', message: 'raw' }
+			}
+		]);
+		await page.getByRole('searchbox').fill('asha');
+		await expect(page.getByText('Type more to narrow it', { exact: false })).toBeVisible();
+	});
 });
