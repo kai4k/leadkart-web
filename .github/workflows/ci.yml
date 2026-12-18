@@ -46,7 +46,7 @@ concurrency:
 #   └─────────────────────────────────────────────────────────────┘
 #                                              ↓ uploads build/ artifact
 #                                       ┌──────────────────────────────┐
-#                                       │  e2e × 4 shards (parallel)   │
+#                                       │  e2e × 6 shards (parallel)   │
 #                                       │  ~1.2-1.5 min wall-clock     │
 #                                       └──────────────────────────────┘
 #                                              ↓
@@ -129,7 +129,7 @@ jobs:
     with:
       playwright-image: ${{ needs.install.outputs.playwright-image }}
 
-  # ─── E2E sharded across 4 runners (depends on build artifact) ───
+  # ─── E2E sharded across 6 runners (depends on build artifact) ───
   e2e:
     name: E2E
     needs: [install, build]
