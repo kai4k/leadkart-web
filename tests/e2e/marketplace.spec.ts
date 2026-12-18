@@ -6,7 +6,8 @@ import { fake, type Overrides } from '../support/fake/playwright.ts';
 import {
 	LeadWalletResponse,
 	MarketplaceLeadDetailDto,
-	MarketplaceLeadDto
+	MarketplaceLeadDto,
+	PurchaseDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
@@ -155,4 +156,97 @@ test.describe('Marketplace: the screen fits', () => {
 			await screen.expectScreen(page, page.getByTestId('lead-title'));
 		});
 	}
+});
+
+test.describe('Marketplace: buy', () => {
+	const BUYER = [
+		...BROWSE,
+		'marketplace.leads.purchase',
+		'marketplace.purchases.read',
+		'crm.leads.read'
+	];
+	const CRM_LEAD = U(90);
+	const purchase = (over: Overrides<typeof PurchaseDto> = {}) =>
+		fake(PurchaseDto, { id: U(50), lead_id: U(1), failure_code: null, ...over });
+	const base = () => [
+		{ method: 'GET' as const, path: '/api/v1/marketplace/leads', status: 200, body: page2(2) },
+		{
+			method: 'GET' as const,
+			path: `/api/v1/marketplace/leads/${U(1)}`,
+			status: 200,
+			body: detail(1)
+		},
+		walletMock()
+	];
+
+	test('Buy asks, shows Confirming, then Open in Leads once the CRM lead is linked', async ({
+		page
+	}) => {
+		await registerMocks([
+			...base(),
+			{
+				method: 'GET',
+				path: `/api/v1/marketplace/purchases/${U(50)}`,
+				status: 200,
+				body: purchase({ state: 'confirmed', crm_lead_id: CRM_LEAD })
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/marketplace/purchases',
+				status: 201,
+				body: purchase({ state: 'pending', crm_lead_id: null })
+			}
+		]);
+		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
+		await page.getByTestId('buy-button').click();
+		await expect(page.getByTestId('buy-dialog')).toContainText('A purchase is final');
+		await page.getByRole('button', { name: 'Buy for free' }).click();
+		await expect(page.getByTestId('purchase-status')).toContainText(/Confirming|Bought/);
+		await expect(page.getByTestId('purchase-status')).toContainText('Bought', { timeout: 8000 });
+		await expect(page.getByRole('link', { name: 'Open in Leads' })).toHaveAttribute(
+			'href',
+			`/leads/all/${CRM_LEAD}`
+		);
+		await expect(page.getByTestId('buy-button')).toHaveCount(0);
+	});
+
+	test('a sold-out refusal says why and leaves Buy in place', async ({ page }) => {
+		await registerMocks([
+			...base(),
+			{
+				method: 'POST',
+				path: '/api/v1/marketplace/purchases',
+				status: 409,
+				body: { error: 'lead_sold_out', message: 'raw' }
+			}
+		]);
+		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
+		await page.getByTestId('buy-button').click();
+		await page.getByRole('button', { name: 'Buy for free' }).click();
+		await expect(page.getByTestId('purchase-status')).toContainText(/sold|slots|taken/i);
+		await expect(page.getByTestId('buy-button')).toBeEnabled();
+	});
+
+	test('Buy is not offered without the permission', async ({ page }) => {
+		await registerMocks(base());
+		await open(page, `/marketplace/browse/${U(1)}`, BROWSE);
+		await expect(page.getByTestId('lead-title')).toBeVisible();
+		await expect(page.getByTestId('buy-button')).toHaveCount(0);
+	});
+
+	test('an exhausted allowance turns Buy off with the sentence', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/marketplace/leads',
+				status: 200,
+				body: { ...page2(2), account_block: 'allowance_exhausted' }
+			},
+			{ method: 'GET', path: `/api/v1/marketplace/leads/${U(1)}`, status: 200, body: detail(1) },
+			walletMock({ block: 'allowance_exhausted', allowance_left: 0, allowance_used: 50 })
+		]);
+		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
+		await expect(page.getByTestId('buy-button')).toBeDisabled();
+		await expect(page.getByTestId('buy-block')).not.toBeEmpty();
+	});
 });

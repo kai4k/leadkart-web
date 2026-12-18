@@ -23,7 +23,9 @@
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import type { MarketplaceUrlFilters } from '../filter-fields';
 	import { browseList, walletQuery } from '../queries';
+	import { businessDay } from '#lib/utils/business-time.ts';
 	import {
+		allowanceBlock,
 		browseParams,
 		toLeadCard,
 		toWallet,
@@ -44,6 +46,7 @@
 		listState: ListState<MarketplaceUrlFilters, PageFiltersBase>;
 	} = $props();
 
+	const now = $derived(new Date());
 	const filters = $derived(listState.filters);
 	const search = $derived(listState.search);
 	const views = $derived(marketSectionViews(session.canAny));
@@ -58,7 +61,14 @@
 	const wallet = walletQuery(() => browsing && session.canAny(P.marketplaceWalletRead));
 	const walletView = $derived(wallet.data ? toWallet(wallet.data) : null);
 	// Go's own answer for the day: the page's `account_block`, the wallet's when the page has none yet
-	const block = $derived(leads.meta?.block ?? wallet.data?.block ?? null);
+	const block = $derived(
+		leads.meta?.block ?? (wallet.data ? allowanceBlock(wallet.data, businessDay(now)) : null)
+	);
+	const allowanceAfter = $derived(
+		wallet.data && wallet.data.allowance_total !== null && wallet.data.allowance_left !== null
+			? `${Math.max(wallet.data.allowance_left - 1, 0)} of ${wallet.data.allowance_total} left after this`
+			: undefined
+	);
 
 	let filtersOpen = $state(false);
 	const listPath = $derived(resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view }));
@@ -68,7 +78,6 @@
 		id: () => id,
 		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${listQuery()}`)
 	});
-	const now = $derived(new Date());
 	const card = (lead: (typeof leads.items)[number]): LeadCardView => toLeadCard(lead, now);
 
 	function clearFilters() {
@@ -149,7 +158,7 @@
 
 			{#snippet detail()}
 				{#if id && browsing}
-					{#key id}<LeadDetail {id} />{/key}
+					{#key id}<LeadDetail {id} {block} {allowanceAfter} />{/key}
 				{:else}
 					<EmptyState
 						icon={Store}

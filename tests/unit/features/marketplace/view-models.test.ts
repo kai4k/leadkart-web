@@ -10,6 +10,7 @@ import {
 	allowanceBlock,
 	browseParams,
 	purchaseListParams,
+	purchaseStatus,
 	purchaseSettled,
 	slotsText,
 	tierBadge,
@@ -290,5 +291,43 @@ describe('the lists send what Go reads', () => {
 			at_to: '2026-12-31',
 			sort: 'at:desc'
 		});
+	});
+});
+
+describe('purchaseStatus: the pane line for a purchase', () => {
+	const text = (code: string | null) => `why:${code}`;
+	const none = { state: 'pending', crm_lead_id: null, failure_code: null } as const;
+
+	it('is silent before any buy', () => {
+		expect(purchaseStatus(null, 'idle', text)).toBeNull();
+	});
+	it('says confirming while pending and while confirmed but not yet linked', () => {
+		expect(purchaseStatus(none, 'watching', text)).toMatchObject({
+			text: 'Confirming…',
+			busy: true
+		});
+		expect(purchaseStatus({ ...none, state: 'confirmed' }, 'watching', text)).toMatchObject({
+			busy: true,
+			crmLeadId: null
+		});
+	});
+	it('says bought, with the CRM lead, once linked', () => {
+		expect(
+			purchaseStatus({ state: 'confirmed', crm_lead_id: 'c1', failure_code: null }, 'settled', text)
+		).toMatchObject({ tone: 'success', crmLeadId: 'c1', busy: false });
+	});
+	it('says why a purchase failed and frees the button', () => {
+		expect(
+			purchaseStatus(
+				{ state: 'failed', crm_lead_id: null, failure_code: 'lead_sold_out' },
+				'settled',
+				text
+			)
+		).toMatchObject({ tone: 'danger', text: 'why:lead_sold_out', busy: false });
+	});
+	it('says still confirming when the watch ran out of time', () => {
+		expect(purchaseStatus(none, 'timed-out', text)?.text).toBe(
+			'Still confirming. It will appear in My purchases.'
+		);
 	});
 });

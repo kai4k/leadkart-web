@@ -448,3 +448,45 @@ export function walletEntryParams(
 		sort: clean(sort)
 	});
 }
+
+// ── What the pane says about a purchase ─────────────────────────────
+
+export interface PurchaseStatus {
+	tone: 'info' | 'success' | 'danger';
+	text: string;
+	/** the CRM lead the purchase became, once linked: the pane offers "Open in Leads" */
+	crmLeadId: string | null;
+	/** the buy is still in flight: Buy stays off */
+	busy: boolean;
+}
+
+/**
+ * The pane's line for a purchase: confirming while Go's worker works, bought once the lead is in the CRM, the refusal's
+ * sentence when it failed, and "still confirming" when the watch ran out of time (the purchase is in My purchases).
+ * `failureText` is the sentence for Go's code (the caller owns the locale lookup).
+ */
+export function purchaseStatus(
+	p: Pick<Purchase, 'state' | 'crm_lead_id' | 'failure_code'> | null,
+	watch: 'idle' | 'watching' | 'settled' | 'timed-out',
+	failureText: (code: string | null) => string
+): PurchaseStatus | null {
+	if (p?.state === 'failed')
+		return { tone: 'danger', text: failureText(p.failure_code), crmLeadId: null, busy: false };
+	if (p?.state === 'confirmed' && p.crm_lead_id !== null)
+		return {
+			tone: 'success',
+			text: 'Bought. The lead is in your Leads.',
+			crmLeadId: p.crm_lead_id,
+			busy: false
+		};
+	if (watch === 'timed-out')
+		return {
+			tone: 'info',
+			text: 'Still confirming. It will appear in My purchases.',
+			crmLeadId: null,
+			busy: false
+		};
+	if (p !== null || watch === 'watching')
+		return { tone: 'info', text: 'Confirming…', crmLeadId: null, busy: true };
+	return null;
+}
