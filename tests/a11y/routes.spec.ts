@@ -1395,6 +1395,29 @@ function defineRoutes() {
 			await expectClean(page, 'main');
 		});
 
+		test('leads — bulk bar showing', async ({ page }) => {
+			const items = [1, 2, 3, 4].map((n) =>
+				fakeLead({ contact_name: `Lead number ${n}`, stage: 'new' })
+			);
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/leads',
+					status: 200,
+					body: { items, has_more: false, sort: 'created:desc' }
+				},
+				{ method: 'GET', path: '/api/v1/users/names', status: 200, body: { names: [] } }
+			]);
+			await page.goto('/leads/all');
+			await page.waitForSelector('html[data-hydrated="true"]');
+			const boxes = page.getByRole('checkbox', { name: /Lead number [12]\b/ });
+			await boxes.nth(0).check();
+			await boxes.nth(1).check();
+			await expect(page.locator('[data-slot="bulk-bar"]')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
 		test('follow-ups — with a lead open', async ({ page }) => {
 			const id = '00000000-0000-4000-8000-0000000007ab';
 			const lead = fakeLead({ id, stage: 'contacted', city: 'Indore', pincode: '452001' });
