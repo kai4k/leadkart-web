@@ -230,7 +230,9 @@ test.describe('Leads: filters and sort', () => {
 				path: '/api/v1/crm/leads',
 				query: { cursor: 'old1' },
 				status: 400,
-				body: { error: 'invalid_cursor', message: 'raw' }
+				body: { error: 'invalid_cursor', message: 'raw' },
+				// Go refuses it once; the restarted list is never refused twice
+				times: 1
 			},
 			{ method: 'GET', path: '/api/v1/users/names', status: 200, body: names.body }
 		]);
@@ -238,7 +240,15 @@ test.describe('Leads: filters and sort', () => {
 		await page.goto('/leads/all');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByTestId('leads-list')).toContainText('Lead number 1');
-		await page.getByTestId('leads-list').getByRole('button', { name: 'Load more' }).click();
+		// The next page loads by itself once the list's end comes near; a click on "Load more" races it (the
+		// restart takes the button away mid-click), so scroll to the end and let the list ask.
+		await page
+			.getByTestId('leads-list')
+			.getByRole('button', { name: 'Load more' })
+			.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+		await expect
+			.poll(async () => (await leadReads()).filter((q) => q.get('cursor') === 'old1').length)
+			.toBeGreaterThan(0);
 		await expect
 			.poll(async () => (await leadReads()).filter((q) => !q.has('cursor')).length)
 			.toBeGreaterThan(1);
