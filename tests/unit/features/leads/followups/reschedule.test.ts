@@ -1,6 +1,6 @@
 /** The quick picks of the reschedule dialog, on the business clock (India), whatever zone the browser is in. */
 import { describe, expect, it } from 'vitest';
-import { quickPicks } from '#lib/features/leads/followups/reschedule.ts';
+import { quickPicks, tomorrowOf } from '#lib/features/leads/followups/reschedule.ts';
 
 const pick = (now: string, id: string) => quickPicks(new Date(now)).find((p) => p.id === id);
 
@@ -47,5 +47,15 @@ describe('quickPicks', () => {
 			'Tomorrow 10:00',
 			'Next Monday 10:00'
 		]);
+	});
+});
+
+describe('tomorrowOf', () => {
+	it("is tomorrow at ten on the business clock, whatever the laptop's day is", () => {
+		// 23:30 on 17 Dec in UTC is already 05:00 on 18 Dec in India
+		expect(tomorrowOf(new Date('2026-12-17T23:30:00Z'))).toMatchObject({
+			date: '2026-12-19',
+			time: '10:00'
+		});
 	});
 });

@@ -19,18 +19,21 @@ const HOUR_MS = 3_600_000;
 const TEN = '10:00';
 const HALF_HOUR_MIN = 30;
 
-/**
- * The picks. The time field offers the half hours of a working day (`REMINDER_TIMES`), so "In 1 hour" is rounded up to
- * the next half hour and is left out where that is no slot (the evening, the night).
- */
-/** The form's opening pick: tomorrow at ten. */
-export const tomorrowPick = (today: CalendarDate): QuickPick => ({
+const tomorrowPick = (today: CalendarDate): QuickPick => ({
 	id: 'tomorrow',
 	label: `Tomorrow ${TEN}`,
 	date: today.add({ days: 1 }).toString(),
 	time: TEN
 });
 
+/** The form's opening pick: tomorrow at ten on the business clock. */
+export const tomorrowOf = (now: Date): QuickPick =>
+	tomorrowPick(toCalendarDate(fromDate(now, BUSINESS_ZONE)));
+
+/**
+ * The picks. The time field offers the half hours of a working day (`REMINDER_TIMES`), so "In 1 hour" is rounded up to
+ * the next half hour and is left out where that is no slot (the evening, the night).
+ */
 export function quickPicks(now: Date): QuickPick[] {
 	const later = fromDate(new Date(now.getTime() + HOUR_MS), BUSINESS_ZONE);
 	const today = toCalendarDate(fromDate(now, BUSINESS_ZONE));

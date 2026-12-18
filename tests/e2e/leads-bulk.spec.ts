@@ -343,6 +343,39 @@ test.describe('Leads: bulk changes', () => {
 		expect(ids[0]).toBe(ids[1]);
 		expect(ids[2]).not.toBe(ids[0]);
 	});
+
+	test('a dialog closed after a lost answer and opened again sends the same change as the same command', async ({
+		page
+	}) => {
+		await open(page, MANAGE, 6);
+		await registerOutOfContract({
+			method: 'POST',
+			path: '/api/v1/crm/leads/stage-changes',
+			status: 502,
+			body: { type: 'about:blank', title: 'Bad gateway', status: 502 }
+		});
+		await tick(page, 1);
+		await tick(page, 2);
+		const sendStage = async () => {
+			await page.getByRole('button', { name: /^Change stage/ }).click();
+			const dialog = page.getByRole('dialog', { name: 'Change stage' });
+			await dialog.getByLabel('Stage').selectOption('interested');
+			await dialog.getByRole('button', { name: 'Change stage' }).click();
+			return dialog;
+		};
+		const dialog = await sendStage();
+		await expect.poll(async () => (await posts('/api/v1/crm/leads/stage-changes')).length).toBe(1);
+		await dialog.getByRole('button', { name: 'Cancel' }).click();
+		await page
+			.getByRole('alertdialog')
+			.getByRole('button', { name: 'Discard', exact: true })
+			.click();
+		await expect(page.getByRole('dialog')).toHaveCount(0);
+		await sendStage();
+		await expect.poll(async () => (await posts('/api/v1/crm/leads/stage-changes')).length).toBe(2);
+		const ids = (await posts('/api/v1/crm/leads/stage-changes')).map((c) => c['x-command-id']);
+		expect(ids[1]).toBe(ids[0]);
+	});
 });
 
 test.describe('Dialogs: leaving with unsaved input', () => {

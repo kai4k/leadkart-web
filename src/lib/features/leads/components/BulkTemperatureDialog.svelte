@@ -35,7 +35,7 @@
 	description={`Set one temperature on ${plural(ids.length, 'lead', 'leads')}. A lead that already has it is skipped.`}
 	submitLabel="Change temperature"
 	schema={bulkTemperatureSchema}
-	initial={() => ({ temperature: '' }) as never}
+	initial={() => ({ temperature: '' })}
 	request={(v, leadIds) => ({ lead_ids: [...leadIds], temperature: v.temperature })}
 	formId="bulk-temperature-form"
 >

@@ -36,7 +36,7 @@
 	description={`Move ${plural(ids.length, 'lead', 'leads')} to one stage. A lead that cannot make the move is skipped.`}
 	submitLabel="Change stage"
 	schema={bulkStageSchema}
-	initial={() => ({ stage: '', lost_reason: '' }) as never}
+	initial={() => ({ stage: '', lost_reason: '' })}
 	request={(v, leadIds) => ({
 		lead_ids: [...leadIds],
 		stage: v.stage,

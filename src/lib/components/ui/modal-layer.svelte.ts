@@ -31,7 +31,7 @@ export function provideModalLayer(open: () => boolean): void {
 	$effect.pre(() => {
 		if (open()) {
 			if (!untrack(() => counted)) {
-				generation += 1;
+				untrack(() => (generation += 1));
 				counted = true;
 			}
 		} else if (untrack(() => counted)) {
