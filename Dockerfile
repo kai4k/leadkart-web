@@ -33,7 +33,7 @@
 # ===========================================================================
 # Stage 1: build
 # ===========================================================================
-FROM cgr.dev/chainguard/node:latest-dev@sha256:0bd913931dd2766fd3768a85fb8dfb1d315fe660789c522a229e5415abaa6c36 AS build
+FROM cgr.dev/chainguard/node:latest-dev@sha256:44307faa00bb0890a17b55d353330959168808adeec22794117ad61c4e931614 AS build
 # The -dev image runs as uid 65532 like the runtime; the build writes /src and npm's cache: root, in this stage only.
 USER root
 WORKDIR /src
@@ -52,7 +52,7 @@ RUN npm run build && npm prune --omit=dev --ignore-scripts --allow-remote=root
 # ===========================================================================
 # Stage 2: runtime
 # ===========================================================================
-FROM cgr.dev/chainguard/node:latest@sha256:a456d3b6566fab350837b6ea487a00261b297da744ea96ccd73ab8d7e0b98ff5 AS runtime
+FROM cgr.dev/chainguard/node:latest@sha256:7cd060aa046702da869311ee1e03489472f985498a810ccd2bd5d926215ce21c AS runtime
 
 ARG VERSION=dev
 LABEL org.opencontainers.image.title="leadkart-web"
