@@ -302,6 +302,21 @@ describe('an invoice that is owed', () => {
 		expect(t).toContain('No reminder sent yet.');
 	});
 
+	it('says the credit applied to the invoice and the credit it applied to other bills, beside what was received', () => {
+		state.receivable = owed({ applied_in_paise: 30_000, applied_out_paise: 12_000 });
+		render(DueDetail);
+		const t = text().replace(/\s+/g, ' ');
+		expect(t).toContain('Credit applied ₹300.00');
+		expect(t).toContain('Applied to bills ₹120.00');
+	});
+
+	it('leaves the applied lines out when nothing was applied', () => {
+		state.receivable = owed({ applied_in_paise: 0, applied_out_paise: 0 });
+		render(DueDetail);
+		expect(text()).not.toContain('Credit applied');
+		expect(text()).not.toContain('Applied to bills');
+	});
+
 	it('explains what is owed with the bounce charges owed on top of the bill (GOR-M14)', () => {
 		state.receivable = owed({ charges_paise: 50_000, outstanding_paise: 150_000 });
 		render(DueDetail);

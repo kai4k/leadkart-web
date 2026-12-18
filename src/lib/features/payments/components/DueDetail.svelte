@@ -29,6 +29,7 @@
 	import type { ReceivableDetail } from '../schemas';
 	import { logReminderMutation, receivableQuery } from '../queries';
 	import { dueDistance, dueStatusView, inChequesNote, paymentReminderText } from '../view-models';
+	import { invoiceCredit } from '#lib/utils/invoice-credit.ts';
 	import CustomerAccountTray from './CustomerAccountTray.svelte';
 	import DueDateDialog from './DueDateDialog.svelte';
 	import ReminderDialog from './ReminderDialog.svelte';
@@ -64,7 +65,7 @@
 		{@const status = dueStatusView(r.status)}
 		{@const open = r.outstanding_paise > 0}
 		<!-- an invoice paid more than it billed is a credit of the customer's, to set against another bill -->
-		{@const credit = r.outstanding_paise < 0 ? -r.outstanding_paise : 0}
+		{@const credit = invoiceCredit(r)}
 		{@const canApply = canRecord && credit > 0 && !r.settling}
 		<DetailPane
 			testId="due-detail"
@@ -100,6 +101,14 @@
 						: { label: 'Owed', value: formatMoney(r.outstanding_paise) },
 					{ label: 'Billed', value: formatMoney(r.billed_paise) },
 					{ label: 'Received', value: formatMoney(r.received_paise) },
+					{
+						label: 'Credit applied',
+						value: r.applied_in_paise ? formatMoney(r.applied_in_paise) : null
+					},
+					{
+						label: 'Applied to bills',
+						value: r.applied_out_paise ? formatMoney(r.applied_out_paise) : null
+					},
 					{ label: 'Credited', value: r.credited_paise ? formatMoney(r.credited_paise) : null },
 					{
 						label: 'Written off',

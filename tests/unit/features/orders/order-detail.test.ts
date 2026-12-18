@@ -373,6 +373,41 @@ describe('what the order waits for by event', () => {
 		expect(target.querySelector('[data-testid="order-progress"]')).not.toBeNull();
 	});
 
+	const buttonNamed = (name: RegExp) =>
+		[...target.querySelectorAll('button')].find((b) => name.test(b.textContent ?? ''));
+
+	it('offers no second token while the first is being taken, and says why', () => {
+		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
+		q.order = ready(withToken({}));
+		render();
+		expect(buttonNamed(/Record token/)).toBeUndefined();
+		expect(target.querySelector('[data-testid="token-waiting"]')?.textContent).toContain(
+			'Taking the token…'
+		);
+	});
+
+	const owing = fake(
+		OrderReceivableDto,
+		{ billed_paise: 140_000, received_paise: 50_000, outstanding_paise: 70_000 },
+		{ seed: 'order-detail:waits-receivable' }
+	);
+	const invoicedOrder = (over: Record<string, unknown> = {}) =>
+		fakeOrder({ ...order('delivered'), invoice_id: U(30), receivable: owing, ...over });
+
+	it('offers a balance receipt once the invoice is open', () => {
+		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
+		q.order = ready(invoicedOrder());
+		render();
+		expect(buttonNamed(/Record receipt/)).toBeDefined();
+	});
+
+	it('offers no balance receipt, and prefills no stale due, while the token is set against the invoice', () => {
+		held.set = new Set([P.ordersOrdersRead, P.ordersPaymentsRead, P.ordersPaymentsRecord]);
+		q.order = ready(invoicedOrder({ token: withToken({ earmark: 'held', applying: true }).token }));
+		render();
+		expect(buttonNamed(/Record receipt/)).toBeUndefined();
+	});
+
 	it('offers no Try again while the wait is young', () => {
 		q.order = ready(withToken({}));
 		render();

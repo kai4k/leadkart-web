@@ -52,6 +52,7 @@
 		retryStockReleaseMutation,
 		writeOffsQuery
 	} from '../queries';
+	import { invoiceCredit } from '#lib/utils/invoice-credit.ts';
 	import { orderWait, orderWaitStalled, orderWaitText } from '../order-money';
 	import type { OrderDto } from '../schemas';
 	import {
@@ -121,9 +122,10 @@
 	// pre-fills nothing.
 	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
 	// an invoice that holds more than it bills: what can be paid back to the customer (Go's figure, never re-computed)
-	const overpaid = $derived(
-		invoiced ? Math.max(0, -(detail.data?.receivable?.outstanding_paise ?? 0)) : 0
-	);
+	const overpaid = $derived(invoiced ? invoiceCredit(detail.data?.receivable) : 0);
+	// while the token is set against the invoice, or the invoice's balance opens, the figure is not final: no balance
+	// receipt, no prefill and no write-off sum from it
+	const dueNow = $derived(wait === 'applying' || wait === 'receivable' ? undefined : due);
 	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	// what the order waits for by event, and Try again for the step that has stalled (the step's own permission)
@@ -376,8 +378,8 @@
 					{overpaid}
 					canReceiveBalance={more.balance &&
 						Boolean(order.invoice_id) &&
-						due !== undefined &&
-						due > 0}
+						dueNow !== undefined &&
+						dueNow > 0}
 					{canRecord}
 					onRefund={() => (dialog = 'refund')}
 					onReceiveBalance={() => (dialog = 'balance')}
@@ -449,7 +451,7 @@
 					<OrderWriteOffs
 						orderId={order.id}
 						query={writeOffs}
-						{due}
+						due={dueNow}
 						canWriteOff={canWriteOff && more.creditNote}
 					/>
 				</section>
@@ -478,7 +480,12 @@
 				{/if}
 			{/if}
 			{#if next && (next.key === 'token' ? canRecord : canManage)}
-				{#if next.key === 'confirm' && order.stock_release}
+				{#if next.key === 'token' && wait === 'token'}
+					<!-- a token is being taken: a second one would be a second receipt -->
+					<span class="caption text-muted-foreground" data-testid="token-waiting">
+						{orderWaitText(wait)}
+					</span>
+				{:else if next.key === 'confirm' && order.stock_release}
 					<!-- the order went back to quotation and its stock is still being released: Go would refuse the confirm -->
 					<span class="caption text-muted-foreground" data-testid="confirm-blocked">
 						Stock is still being released
@@ -502,7 +509,7 @@
 					? { earmarkOrderId: order.id }
 					: {
 							prefill: {
-								amountPaise: due,
+								amountPaise: dueNow,
 								target: order.invoice_id
 									? { kind: 'invoice' as const, id: order.invoice_id }
 									: undefined,

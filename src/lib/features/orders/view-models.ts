@@ -416,10 +416,12 @@ const tokenHeld = (token: OrderDto['token']): number =>
  * cannot know it (no receivable once invoiced; the payments are not read yet).
  */
 export function orderPaid(
-	order: Pick<OrderDto, 'receivable' | 'token'>,
+	order: Pick<OrderDto, 'receivable' | 'token'> & { state?: OrderDto['state'] },
 	invoiced: boolean,
 	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
 ): number | undefined {
+	// a cancelled order's money is settled by its cancellation: no figure of paid or due is stated for it
+	if (order.state === 'cancelled') return undefined;
 	if (invoiced)
 		return order.receivable
 			? order.receivable.received_paise + order.receivable.applied_in_paise
@@ -434,10 +436,13 @@ export function orderPaid(
  * off, so it is the order's total less what was paid (`orderPaid`). `undefined` when the caller cannot know it.
  */
 export function amountDue(
-	order: Pick<OrderDto, 'grand_total_paise' | 'receivable' | 'token'>,
+	order: Pick<OrderDto, 'grand_total_paise' | 'receivable' | 'token'> & {
+		state?: OrderDto['state'];
+	},
 	invoiced: boolean,
 	payments: ReadonlyArray<Pick<Payment, 'kind' | 'amount_paise'>> | undefined
 ): number | undefined {
+	if (order.state === 'cancelled') return undefined;
 	if (invoiced) {
 		return order.receivable ? Math.max(0, order.receivable.outstanding_paise) : undefined;
 	}

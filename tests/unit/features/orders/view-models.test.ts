@@ -531,3 +531,17 @@ describe('list rows', () => {
 		});
 	});
 });
+
+describe('a cancelled order owes and has been paid nothing the screen can state', () => {
+	it('answers neither the due nor the paid figure (its money is settled by the cancellation)', () => {
+		const cancelled = {
+			state: 'cancelled' as const,
+			grand_total_paise: 100_000,
+			receivable: undefined,
+			token: undefined
+		};
+		expect(amountDue(cancelled, false, [])).toBeUndefined();
+		expect(orderPaid(cancelled, false, [])).toBeUndefined();
+		expect(amountDue({ ...cancelled, state: 'confirmed' }, false, [])).toBe(100_000);
+	});
+});
