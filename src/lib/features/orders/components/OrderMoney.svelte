@@ -9,7 +9,7 @@
 	import { resolve } from '$app/paths';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
-	import { Badge, Button, Skeleton } from '#lib/components/ui/index.ts';
+	import { Alert, Badge, Button, Skeleton } from '#lib/components/ui/index.ts';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import {
 		earmarkText,
@@ -128,6 +128,14 @@
 				{/if}
 			{/snippet}
 		</ListRow>
+	{/each}
+
+	{#each order.receipt_effects ?? [] as e (e.receipt_id)}
+		<Alert variant="tray" tone="warning" role="note" data-testid="order-receipt-effect">
+			<a class="link" href={receiptPath(e.receipt_id)}>{e.receipt_number}</a> was cancelled on {formatDate(
+				e.occurred_at
+			)}, but this order did not follow.
+		</Alert>
 	{/each}
 
 	<QueryState query={payments} noun="payments" skeleton={rows}>

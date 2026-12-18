@@ -3,24 +3,29 @@
 	 * One receipt, in the detail pane: the money a customer paid (how, when, what is left on account, what was paid back),
 	 * what it is or was the token of, what was set against it, and the records it links to. A token waits for its order by
 	 * event: the pane says so, and offers Try again once Go calls it stalled. "Apply credit" is the one action while money
-	 * is on account and the receipt is neither cancelled nor a token; "Refund" sits beside it. A cancelled receipt stays,
-	 * with its number, and offers nothing. What the caller may do comes from their permissions; Go has the last word.
+	 * is on account and the receipt is neither cancelled nor a token; "Refund" sits beside it, and "Cancel receipt" asks what its order does (Go's choices) or
+	 * says why it cannot be cancelled now. A cancelled receipt stays, with its number, and offers nothing; what its order did
+	 * about it is said, and a step that failed can be dismissed with a reason. What the caller may do comes from their permissions; Go has the last word.
 	 */
 	import { resolve } from '$app/paths';
 	import DetailPane from '#lib/components/layout/DetailPane.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
+	import { ReasonConfirmDialog } from '#lib/components/feedback/index.ts';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import LinkedRecords from '#lib/components/data/LinkedRecords.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
+		dismissOrderEffectMutation,
 		earmarkText,
 		loadApplyCreditSheet,
 		loadCreditApplications,
 		loadReceiptRefunds,
 		loadRecordRefundSheet,
 		receiptQuery,
+		orderEffectText,
 		receiptState,
 		retryReceiptCancellationMutation,
 		retryReceiptMutation
@@ -38,13 +43,18 @@
 	const canRecord = $derived(session.canAny(P.ordersPaymentsRecord));
 	const apply = createDialogState();
 	const refund = createDialogState();
+	const cancelling = createDialogState();
+	let dismissing = $state(false);
+	const loadCancelReceiptDialog = () => import('./CancelReceiptDialog.svelte');
 
 	// who recorded it, and who cancelled it: LeadKart support is never named
 	const names = memberNamesQuery(() => {
 		const r = query.data;
-		return [r?.created_by_membership_id, r?.cancelled_by_membership_id].filter(
-			(m): m is string => m !== undefined
-		);
+		return [
+			r?.created_by_membership_id,
+			r?.cancelled_by_membership_id,
+			r?.order_effect?.dismissal?.dismissed_by_membership_id
+		].filter((m): m is string => m !== undefined);
 	});
 	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
 
@@ -52,6 +62,8 @@
 	const again = retryReceiptMutation();
 	const againCancel = retryReceiptCancellationMutation();
 	const ids = createCommandIds();
+	const dismiss = dismissOrderEffectMutation();
+	const dismissIds = createCommandIds();
 	async function tryAgain(cancelled: boolean) {
 		const req = { id };
 		try {
@@ -70,8 +82,14 @@
 		{@const waiting = !cancelled && r.earmark === 'pending'}
 		{@const canApply = canRecord && !cancelled && r.earmark !== 'pending' && r.earmark !== 'held'}
 		{@const hasMoney = canApply && r.on_account_paise > 0}
+		{@const refusal = r.cancel?.refusal}
+		{@const canCancel =
+			canRecord && !cancelled && r.cancel !== undefined && refusal !== 'already_cancelled'}
 		{@const retrying = canRecord && r.stalled && (waiting || r.order_effect?.status === 'pending')}
-		<DetailPane testId="receipt-detail" footer={hasMoney || retrying ? receiptFooter : undefined}>
+		<DetailPane
+			testId="receipt-detail"
+			footer={hasMoney || retrying || canCancel ? receiptFooter : undefined}
+		>
 			{#snippet title()}<span class={cancelled ? 'line-through' : undefined}>
 					{r.number} · {r.customer_name || 'Customer'}
 				</span>{/snippet}
@@ -87,6 +105,55 @@
 				error={again.error}
 				errorFallback="The receipt could not be sent again. Try again."
 			/>
+			<SettlingTray
+				testId="receipt-effect"
+				moving={cancelled && r.order_effect?.status === 'pending'}
+				stalled={r.stalled}
+				canRetry={canRecord}
+				waiting="Changing the order…"
+			/>
+			{#if r.order_effect && r.order_effect.status !== 'pending'}
+				{@const effect = r.order_effect}
+				<Alert
+					variant="tray"
+					tone={effect.status === 'failed' ? 'warning' : 'info'}
+					role="note"
+					data-testid="receipt-order-effect"
+				>
+					{orderEffectText(effect)}
+					{#if effect.status === 'failed' && r.order_id && session.canAny(P.ordersOrdersRead)}
+						<a
+							class="link"
+							href={resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', {
+								kind: 'orders',
+								id: r.order_id
+							})}
+						>
+							Open the order
+						</a>
+					{/if}
+					{#if effect.dismissal}
+						<span data-testid="receipt-effect-dismissal">
+							Dismissed {formatDate(effect.dismissal.dismissed_at)} by {attributedTo(
+								{
+									bySupport: effect.dismissal.dismissed_by_support,
+									membershipId: effect.dismissal.dismissed_by_membership_id
+								},
+								nameOf
+							)}: {effect.dismissal.reason}
+						</span>
+					{:else if effect.status === 'failed' && canRecord}
+						<Button size="sm" variant="secondary" onclick={() => (dismissing = true)}>
+							Dismiss
+						</Button>
+					{/if}
+				</Alert>
+			{/if}
+			{#if refusal && refusal !== 'already_cancelled' && !cancelled}
+				<Alert variant="tray" tone="info" role="note" data-testid="receipt-cancel-refusal">
+					{codeCopy(refusal)}
+				</Alert>
+			{/if}
 			{#if earmarkText(r) && !waiting}
 				<Alert variant="tray" tone="info" role="note" data-testid="receipt-earmark">
 					{earmarkText(r)}
@@ -194,11 +261,51 @@
 					Try again
 				</Button>
 			{:else}
-				<Button variant="secondary" onclick={() => refund.show()}>Refund</Button>
-				<Button onclick={() => apply.show()}>Apply credit</Button>
+				{#if canCancel}
+					<Button
+						variant="secondary"
+						disabled={refusal !== undefined}
+						onclick={() => cancelling.show()}
+					>
+						Cancel receipt
+					</Button>
+				{/if}
+				{#if hasMoney}
+					<Button variant="secondary" onclick={() => refund.show()}>Refund</Button>
+					<Button onclick={() => apply.show()}>Apply credit</Button>
+				{/if}
 			{/if}
 		{/snippet}
 
+		<LazyComponent
+			load={loadCancelReceiptDialog}
+			when={cancelling.open}
+			onerror={() => (cancelling.open = false)}
+			props={{
+				receipt: r,
+				open: cancelling.open,
+				onOpenChange: cancelling.onOpenChange
+			}}
+		/>
+		<ReasonConfirmDialog
+			bind:open={dismissing}
+			onOpenChange={(o) => (dismissing = o)}
+			title="Dismiss this step"
+			description="The order stays as it is. Say why, for the record."
+			confirmLabel="Dismiss"
+			variant="default"
+			reasonLabel="Why is it dismissed?"
+			messages={{
+				failed: 'It could not be dismissed. Try again.',
+				forbidden: 'You cannot dismiss this step.',
+				notFound: 'This receipt is no longer available to you.'
+			}}
+			onConfirm={async (reason) => {
+				const req = { id: r.id, reason };
+				await dismiss.mutateAsync({ ...req, commandId: dismissIds.idFor(req) });
+				dismissIds.settled();
+			}}
+		/>
 		<LazyComponent
 			load={loadApplyCreditSheet}
 			when={apply.open}

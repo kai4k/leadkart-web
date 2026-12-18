@@ -777,6 +777,7 @@
 			"conflictsWithReceivedAt": "This day does not match the time it was paid.",
 			"notAllowed": "This cannot be chosen here.",
 			"chooseMoney": "Choose what happens to the money.",
+			"chooseOrder": "Choose what happens to the order.",
 			"moneyGone": "No money is on this order any more. Cancel again.",
 			"dateInFuture": "That date can't be after today.",
 			"notAGstSlab": "GST is 0%, 5%, 18% or 40%. Pick one of those.",

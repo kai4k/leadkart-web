@@ -11,7 +11,8 @@ const held = vi.hoisted(() => ({
 	set: new Set<string>(),
 	receipt: undefined as unknown,
 	retry: undefined as unknown,
-	retryCancel: undefined as unknown
+	retryCancel: undefined as unknown,
+	dismiss: undefined as unknown
 }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
@@ -38,6 +39,7 @@ vi.mock('#lib/features/credit/index.ts', async (importOriginal) => ({
 	}),
 	retryReceiptMutation: () => held.retry,
 	retryReceiptCancellationMutation: () => held.retryCancel,
+	dismissOrderEffectMutation: () => held.dismiss,
 	loadApplyCreditSheet: () => import('../../stubs/PropsJson.svelte'),
 	loadCreditApplications: () => import('../../stubs/PropsJson.svelte'),
 	loadReceiptRefunds: () => import('../../stubs/PropsJson.svelte'),
@@ -66,6 +68,7 @@ beforeEach(() => {
 	held.set = new Set([P.ordersPaymentsRecord, P.ordersPaymentsRead]);
 	held.retry = mutation();
 	held.retryCancel = mutation();
+	held.dismiss = mutation();
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -190,5 +193,115 @@ describe('a cancelled receipt', () => {
 		expect(text()).toContain('Entered twice');
 		expect(button('Apply credit')).toBeUndefined();
 		expect(button('Refund')).toBeUndefined();
+	});
+});
+
+describe('cancelling a receipt', () => {
+	it('offers Cancel receipt beside the money actions when Go has a cancel to offer', () => {
+		held.receipt = receipt({ cancel: { order_choices: [] } });
+		render();
+		expect(button('Cancel receipt')).toBeDefined();
+		expect(button('Cancel receipt')!.hasAttribute('disabled')).toBe(false);
+	});
+
+	it('offers nothing to a caller who may not record payments', () => {
+		held.set = new Set([P.ordersPaymentsRead]);
+		held.receipt = receipt({ cancel: { order_choices: [] } });
+		render();
+		expect(button('Cancel receipt')).toBeUndefined();
+	});
+
+	it.each([
+		['receipt_token_pending', 'The order is still taking this money as its token.'],
+		['receipt_refunded', 'Undo the refund first.'],
+		['order_transfer_not_returned', 'It can be refunded, not cancelled.'],
+		['order_settling', 'still being settled']
+	] as const)('%s: disabled, with the reason in Go’s words', (refusal, words) => {
+		held.receipt = receipt({ cancel: { refusal, order_choices: [] } });
+		render();
+		expect(button('Cancel receipt')!.hasAttribute('disabled')).toBe(true);
+		expect(document.querySelector('[data-testid="receipt-cancel-refusal"]')?.textContent).toContain(
+			words
+		);
+	});
+});
+
+describe('what a cancelled receipt did to its order', () => {
+	const cancelled = (order_effect: unknown) =>
+		receipt({
+			cancelled_at: '2026-12-01T10:00:00Z',
+			earmark: 'released',
+			stalled: false,
+			order_id: '00000000-0000-4000-8000-0000000000aa',
+			order_effect: order_effect as never
+		});
+
+	it('pending: the order is changing', () => {
+		held.receipt = cancelled({ status: 'pending' });
+		render();
+		expect(
+			document.querySelector('[data-testid="receipt-effect-progress"]')?.textContent
+		).toContain('Changing the order…');
+	});
+
+	it.each([
+		['quotation_draft', 'The order went back to its quotation.'],
+		['cancelled', 'The order was cancelled.'],
+		['confirmed', 'The order stays without a token.']
+	])('applied, order now %s', (order_state, words) => {
+		held.receipt = cancelled({ status: 'applied', order_state });
+		render();
+		expect(text()).toContain(words);
+	});
+
+	it.each([
+		['order_moved_on', 'it had moved on'],
+		['money_changed', 'its money had changed']
+	])('failed (%s): says so, opens the order, offers Dismiss', (reason, words) => {
+		held.set.add(P.ordersOrdersRead);
+		held.receipt = cancelled({ status: 'failed', reason });
+		render();
+		expect(text()).toContain(`The order did not change: ${words}.`);
+		expect(text()).toContain('Open the order');
+		expect(button('Dismiss')).toBeDefined();
+	});
+
+	it('dismissing sends the reason under a command id', async () => {
+		held.receipt = cancelled({ status: 'failed', reason: 'order_moved_on' });
+		render();
+		button('Dismiss')!.click();
+		await until(() => expect(document.querySelector('textarea')).not.toBeNull());
+		const reason = document.querySelector<HTMLTextAreaElement>('textarea')!;
+		reason.value = 'The customer paid by cash instead';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		[...document.querySelectorAll<HTMLElement>('button')]
+			.filter((b) => b.textContent?.trim() === 'Dismiss')
+			.at(-1)!
+			.click();
+		await until(() =>
+			expect((held.dismiss as ReturnType<typeof mutation>).mutateAsync).toHaveBeenCalledWith({
+				id: ID,
+				reason: 'The customer paid by cash instead',
+				commandId: expect.stringMatching(/^[0-9a-f-]{36}$/)
+			})
+		);
+	});
+
+	it('a dismissed step shows who and why, and offers no second dismissal; support is never named', () => {
+		held.receipt = cancelled({
+			status: 'failed',
+			reason: 'order_moved_on',
+			dismissal: {
+				dismissed_at: '2026-12-02T10:00:00Z',
+				reason: 'Handled by phone with the customer',
+				dismissed_by_support: true
+			}
+		});
+		render();
+		expect(button('Dismiss')).toBeUndefined();
+		expect(document.querySelector('[data-testid="receipt-effect-dismissal"]')?.textContent).toMatch(
+			/LeadKart support.*Handled by phone with the customer/
+		);
 	});
 });

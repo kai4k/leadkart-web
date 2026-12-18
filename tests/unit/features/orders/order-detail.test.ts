@@ -462,4 +462,28 @@ describe('what the order waits for by event', () => {
 		render();
 		expect(section('payments')?.textContent).toContain('RCT-0009 · still waiting since');
 	});
+
+	it('says a cancelled receipt did not take the order with it, and links the receipt', () => {
+		q.order = ready(
+			fakeOrder({
+				...order('confirmed'),
+				receipt_effects: [
+					{
+						receipt_id: U(43),
+						receipt_number: 'RCT-0007',
+						status: 'failed',
+						reason: 'order_moved_on',
+						order_state: 'confirmed',
+						occurred_at: '2026-12-10T10:00:00Z'
+					}
+				]
+			})
+		);
+		render();
+		const note = section('payments')?.querySelector('[data-testid="order-receipt-effect"]');
+		expect(note?.textContent?.replace(/\s+/g, ' ')).toContain(
+			'RCT-0007 was cancelled on 10 Dec 2026, but this order did not follow.'
+		);
+		expect(note?.querySelector('a')?.getAttribute('href')).toContain('/payments/');
+	});
 });
