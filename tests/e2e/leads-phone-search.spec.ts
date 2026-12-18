@@ -34,14 +34,14 @@ test('a typed number asks Go by phone, stays out of the URL and sessionStorage, 
 			method: 'GET',
 			path: '/api/v1/crm/leads',
 			status: 200,
-			body: fakePage((i) => lead(i + 1), 2)
+			body: fakePage((i) => lead(i + 1), 2, { sort: 'created:desc' })
 		},
 		{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
 		{
 			method: 'GET',
 			path: `/api/v1/crm/leads/${U(1)}/calls`,
 			status: 200,
-			body: fakePage(() => lead(1), 0)
+			body: fakePage(() => lead(1), 0, { sort: 'created:desc' })
 		},
 		{
 			method: 'GET',

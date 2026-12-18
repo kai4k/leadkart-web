@@ -43,7 +43,7 @@ const lead = (n: number, over: Overrides<typeof CrmLeadDto> = {}) =>
 		...over
 	});
 /** A page of leads 1..n, as Go's keyset list answers it. */
-const leads = (n: number) => fakePage((i) => lead(i + 1), n);
+const leads = (n: number) => fakePage((i) => lead(i + 1), n, { sort: 'created:desc' });
 
 const names = {
 	method: 'GET' as const,
@@ -494,13 +494,13 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 					method: 'GET',
 					path: '/api/v1/crm/reminders',
 					status: 200,
-					body: fakePage(() => reminder(40), 1)
+					body: fakePage(() => reminder(40), 1, { sort: 'due:asc' })
 				},
 				{
 					method: 'GET',
 					path: `/api/v1/crm/leads/${U(1)}/closed-reminders`,
 					status: 200,
-					body: fakePage(() => reminder(41, { state: 'sent' }), 1)
+					body: fakePage(() => reminder(41, { state: 'sent' }), 1, { sort: 'due:asc' })
 				},
 				{
 					method: 'GET',
@@ -629,7 +629,8 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 							due_at: '2099-01-10T04:30:00Z',
 							lead_id: U(1)
 						}),
-					1
+					1,
+					{ sort: 'due:asc' }
 				)
 			}
 		]);

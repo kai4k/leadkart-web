@@ -112,14 +112,14 @@ test.describe('Complete your data', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: fakePage(() => unowned, 0)
+				body: fakePage(() => unowned, 0, { sort: 'created:desc' })
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				query: { missing: 'owner' },
 				status: 200,
-				body: fakePage(() => unowned, 1)
+				body: fakePage(() => unowned, 1, { sort: 'created:desc' })
 			}
 		]);
 		await page.goto('/home/complete-your-data');

@@ -33,7 +33,12 @@ const FILE = () =>
 	workbook({ Team: TEAM, Leads: LEADS, 'Follow-ups': FOLLOW_UPS, Lists: [['Stage'], ['new']] });
 
 const EMPTY_LEADS: MockFixture[] = [
-	{ method: 'GET', path: '/api/v1/crm/leads', status: 200, body: fakePage(() => ({}), 0) }
+	{
+		method: 'GET',
+		path: '/api/v1/crm/leads',
+		status: 200,
+		body: fakePage(() => ({}), 0, { sort: 'created:desc' })
+	}
 ];
 
 type Body = { dry_run: boolean; rows: Array<Record<string, string>>; assume_keys?: object };

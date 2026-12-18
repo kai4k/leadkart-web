@@ -20,7 +20,7 @@ const lead = (n: number, over: Record<string, unknown> = {}) =>
 		assignee_membership_id: TEST_MEMBERSHIP_ID,
 		...over
 	});
-const leadsPage = (n: number) => fakePage((i) => lead(i + 1), n);
+const leadsPage = (n: number) => fakePage((i) => lead(i + 1), n, { sort: 'created:desc' });
 const names = {
 	method: 'GET' as const,
 	path: '/api/v1/users/names',
@@ -98,7 +98,8 @@ test.describe('Leads: filters and sort', () => {
 							last_contacted_at: i === 0 ? undefined : '2026-11-22T10:00:00Z',
 							next_follow_up_at: undefined
 						}),
-					2
+					2,
+					{ sort: 'created:desc' }
 				)
 			},
 			names

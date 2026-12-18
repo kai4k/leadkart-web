@@ -34,7 +34,7 @@ async function open(page: Page, permissions = MANAGE, rows = 4) {
 			method: 'GET',
 			path: '/api/v1/crm/leads',
 			status: 200,
-			body: fakePage((i) => lead(i + 1), rows)
+			body: fakePage((i) => lead(i + 1), rows, { sort: 'created:desc' })
 		},
 		{
 			method: 'GET',
@@ -298,7 +298,7 @@ test.describe('Leads: bulk changes', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: fakePage((i) => lead(i + 3), 4)
+				body: fakePage((i) => lead(i + 3), 4, { sort: 'created:desc' })
 			}
 		]);
 		await page.getByRole('button', { name: 'Reassign', exact: true }).last().click();

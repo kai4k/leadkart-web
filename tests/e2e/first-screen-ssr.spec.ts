@@ -73,7 +73,7 @@ test.describe('the first screen in the server HTML', () => {
 			method: 'GET',
 			path: LEADS,
 			status: 200,
-			body: fakePage(() => lead, 1)
+			body: fakePage(() => lead, 1, { sort: 'created:desc' })
 		});
 
 		const html = await (await page.request.get('/leads/all')).text();
