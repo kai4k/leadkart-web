@@ -4849,9 +4849,10 @@ first on &#x60;last_contacted:asc&#x60;, last on &#x60;:desc&#x60;; no reminder 
 pool, manual, missing and handover views offer &#x60;created:desc&#x60; only (400 &#x60;sort_not_offered&#x60;
 otherwise). A cursor belongs to the sort that issued it (400 &#x60;invalid_cursor&#x60; otherwise).
 
-A &#x60;name&#x60; search under any sort but &#x60;name:asc&#x60; and &#x60;name:desc&#x60; is read through the name index and ordered by the
-sort: one that starts more than 500 of the caller&#x27;s own leads (their scope, with every other filter applied) is
-400 &#x60;search_too_broad&#x60; (the list query refusal): type more of the name. The name sorts walk the name index in order and have no cap.
+A &#x60;name&#x60; search is a walk like every other filter. Under &#x60;name:asc&#x60; / &#x60;name:desc&#x60; it walks the name index from the
+prefix; under any other sort the walk follows that sort&#x27;s index and the name is a residual, so a page may be short,
+even empty, with &#x60;has_more: true&#x60; and a &#x60;next_cursor&#x60;: keep asking while &#x60;has_more&#x60; is true (BFF_API_CHANGES 5bb).
+There is no &#x60;search_too_broad&#x60; on this list.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -10187,7 +10188,7 @@ earlier.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_query&#x60; — a malformed cursor, or a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter); &#x60;invalid_missing_filter&#x60; — a &#x60;missing&#x60; value that names no gap; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
+				description: `&#x60;invalid_status_filter&#x60; — &#x60;status&#x60; is not active, inactive or all; &#x60;invalid_cursor&#x60; — a malformed cursor, or a cursor of another company; &#x60;invalid_query&#x60; — a &#x60;search&#x60;, &#x60;dosage_form&#x60; or &#x60;manufacturer&#x60; filter holding the NUL character (&#x60;%00&#x60;; it used to be a 500); or a &#x60;category&#x60;, &#x60;low_stock&#x60; or &#x60;expiring_within_days&#x60; value the server cannot read, named in &#x60;errors{&lt;param&gt;: [&lt;rule&gt;]}&#x60; (rules on each parameter); &#x60;invalid_missing_filter&#x60; — a &#x60;missing&#x60; value that names no gap; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
 				schema: ErrorResponse
 			},
 			{
@@ -18744,7 +18745,7 @@ all of it still on account; &#x60;partly_applied&#x60; some used and some left),
 &#x60;received_on&#x60;), &#x60;customer_lead_id&#x60;, &#x60;order_id&#x60; (the receipts earmarked to an order, its token&#x27;s included; no UUID is 400
 &#x60;invalid_id&#x60;), and &#x60;q&#x60;, a search of 2 to 100 characters read as the start of the receipt&#x27;s number as printed
 (&#x60;RCT-0042&#x60;, any case), the start of its reference (any case) and the start of a customer&#x27;s name; a name that matches
-more than 500 customers is 400 &#x60;customer_query_too_broad&#x60;. A number or reference prefix that starts more than 1000 of the receipts the caller may see and asked for (their scope, customer, order, status, method and dates applied) is 400 &#x60;search_too_broad&#x60;. A refused query is 400 with the code of the shared grammar
+more than 200 customers is 400 &#x60;customer_query_too_broad&#x60;. The list is a walk of the sort&#x27;s index under the list scan budget (1,000 index rows a request, 1,001 entries read): a page may be short, even empty, with &#x60;has_more: true&#x60; and a &#x60;next_cursor&#x60; on the last row scanned; keep asking while &#x60;has_more&#x60; is true (BFF_API_CHANGES 5az). A refused query is 400 with the code of the shared grammar
 (&#x60;invalid_sort&#x60;, &#x60;too_many_values&#x60;, &#x60;invalid_filter&#x60;, &#x60;invalid_received_from&#x60;, &#x60;invalid_received_to&#x60;,
 &#x60;invalid_received_range&#x60;, &#x60;search_query_too_short&#x60;, &#x60;search_query_too_long&#x60;, &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;).
 Follows the caller&#x27;s orders lead scope (ADR 0075): a receipt of a customer outside it is never listed, whatever the
@@ -26800,7 +26801,7 @@ another (&#x60;invalid_cursor&#x60;). Filters, all combining: &#x60;status&#x60;
 account, &#x60;unapplied&#x60; &#x3D; all of it on account, &#x60;partly_applied&#x60;), &#x60;method&#x60; (repeatable), &#x60;paid_from&#x60; / &#x60;paid_to&#x60;
 (inclusive), &#x60;supplier_id&#x60;, and &#x60;q&#x60; (2 to 100 characters, starts-with, any case) over the payment&#x27;s number
 (&#x60;PAY-0042&#x60;), its reference and the names of the suppliers: a name matching more than 50 suppliers is 400
-&#x60;search_too_broad&#x60;. A number or reference prefix that starts more than 1000 of the payments the read asks for (its supplier, status, method and dates applied) is the same 400. A cancelled payment stays listed, with its &#x60;cancelled_at&#x60;. Gate &#x60;purchase.payments.read&#x60;.
+&#x60;search_too_broad&#x60;. The list is a walk of the sort&#x27;s index under the list scan budget (1,000 index rows a request, 1,001 entries read): a page may be short, even empty, with &#x60;has_more: true&#x60; and a &#x60;next_cursor&#x60; on the last row scanned; keep asking while &#x60;has_more&#x60; is true (BFF_API_CHANGES 5az). A cancelled payment stays listed, with its &#x60;cancelled_at&#x60;. Gate &#x60;purchase.payments.read&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [

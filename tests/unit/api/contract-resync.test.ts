@@ -98,9 +98,9 @@ describe('row 54: the company name comes from the server', () => {
 
 describe('the pin', () => {
 	// the commit is the pin: a branch moves and names nothing a commit does not, so none is recorded
-	it('SOURCE.json records leadkart-go 88d51328 (AC3b on Go main), its commit only', () => {
+	it('SOURCE.json records leadkart-go 404e1022 (LF-SB-3 on Go main), its commit only', () => {
 		const pin = JSON.parse(readFileSync('src/lib/api/generated/SOURCE.json', 'utf8'));
 		expect(Object.keys(pin).sort()).toEqual(['commit', 'repo', 'spec']);
-		expect(pin.commit.startsWith('88d51328')).toBe(true);
+		expect(pin.commit.startsWith('404e1022')).toBe(true);
 	});
 });
