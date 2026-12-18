@@ -28,21 +28,21 @@ const HASH_LENGTH = 16;
 const HASH_PATTERN = /^[0-9a-f]{16}$/;
 
 /**
+ * Go's strings.TrimSpace (unicode.IsSpace): tab, LF, VT, FF, CR, space, U+0085, U+00A0 and every Z-category space. Not
+ * JS `trim`, which also strips U+FEFF and lacks U+0085.
+ */
+const GO_SPACE =
+	'[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
+const GO_TRIM = new RegExp(`^${GO_SPACE}+|${GO_SPACE}+$`, 'gu');
+const goTrim = (s: string): string => s.replace(GO_TRIM, '');
+
+/**
  * Go's canonical address (leadkart-go internal/common/email `New`): trim, net/mail, lowercase. The sign-in field has no
  * format check, so what reaches Go can be spelled `<a@b.co>` or `Name<a@b.co>` as well; both are unwrapped here (a
  * space anywhere is refused by Go before it counts anything). Lowercasing is per code point like Go's unicode.ToLower
  * (a word-final capital sigma is σ, never ς; İ is i). RFC 5322 comments and quoted local parts are not mirrored: such
  * a spelling gets a cookie name of its own, which is only an unknown browser for it, never trust for another address.
  */
-/**
- * Go's strings.TrimSpace (unicode.IsSpace): tab, LF, VT, FF, CR, space, U+0085, U+00A0 and every Z-category space. Not
- * JS `trim`, which also strips U+FEFF and lacks U+0085.
- */
-const GO_SPACE =
-	'[\\t\\n\\v\\f\\r \\u0085\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000]';
-const goTrim = (s: string): string =>
-	s.replace(new RegExp(`^${GO_SPACE}+|${GO_SPACE}+$`, 'gu'), '');
-
 function canonicalEmail(raw: string): string {
 	const trimmed = goTrim(raw);
 	const angled = /^[^<>\s]*<([^<>\s]+)>$/.exec(trimmed);
