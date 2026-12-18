@@ -19,6 +19,7 @@ export const PurchasePayableRow = /*#__PURE__*/ z
 		review: /*#__PURE__*/ z.enum(['ok', 'needs_review']),
 		total_paise: /*#__PURE__*/ z.number().int(),
 		outstanding_paise: /*#__PURE__*/ z.number().int(),
-		days_past_due: /*#__PURE__*/ z.number().int()
+		days_past_due: /*#__PURE__*/ z.number().int(),
+		supplier_credit_paise: /*#__PURE__*/ z.number().int().gte(0)
 	})
 	.passthrough();

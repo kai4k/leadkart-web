@@ -20,6 +20,7 @@ export const PurchasePayment = /*#__PURE__*/ z
 		applied_paise: /*#__PURE__*/ z.number().int(),
 		cancelled_at: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()]),
 		cancel_reason: /*#__PURE__*/ z.string(),
-		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		created_by_support: /*#__PURE__*/ z.boolean()
 	})
 	.passthrough();

@@ -13,6 +13,6 @@ export const RecordPaymentRequest = /*#__PURE__*/ z
 		amount_paise: /*#__PURE__*/ z.number().int().gte(1),
 		external_reference: /*#__PURE__*/ z.string().optional(),
 		notes: /*#__PURE__*/ z.string().optional(),
-		received_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
+		paid_on: /*#__PURE__*/ z.string().optional()
 	})
 	.passthrough();

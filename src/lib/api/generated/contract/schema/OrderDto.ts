@@ -6,6 +6,7 @@
  */
 import { z } from 'zod';
 import { CancellationDto } from './CancellationDto';
+import { HeldMoneyDto } from './HeldMoneyDto';
 import { OrderLineItemDto } from './OrderLineItemDto';
 import { OrderReceivableDto } from './OrderReceivableDto';
 import { OrderTokenDto } from './OrderTokenDto';
@@ -60,6 +61,7 @@ export const OrderDto = /*#__PURE__*/ z
 		stalled_receipts: /*#__PURE__*/ z.array(StalledReceiptDto).optional(),
 		receipt_effects: /*#__PURE__*/ z.array(ReceiptEffectDto).optional(),
 		cancellation: /*#__PURE__*/ CancellationDto.optional(),
+		held_money: /*#__PURE__*/ HeldMoneyDto.optional(),
 		stock_release: /*#__PURE__*/ z
 			.object({
 				requested_at: /*#__PURE__*/ z.string().datetime({ offset: true }),

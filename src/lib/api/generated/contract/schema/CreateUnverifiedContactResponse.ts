@@ -4,8 +4,9 @@
  * The `CreateUnverifiedContactResponse` schema of leadkart-go/api/openapi.yaml.
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
-import { z } from 'zod';
+import { ContactDetailDto } from './ContactDetailDto';
+import { CreateUnverifiedContactWarnings } from './CreateUnverifiedContactWarnings';
 
-export const CreateUnverifiedContactResponse = /*#__PURE__*/ z
-	.object({ contact_id: /*#__PURE__*/ z.string().uuid() })
-	.passthrough();
+export const CreateUnverifiedContactResponse = /*#__PURE__*/ ContactDetailDto.and(
+	CreateUnverifiedContactWarnings
+);
