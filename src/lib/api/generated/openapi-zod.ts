@@ -14,12 +14,23 @@ import { ErrorResponse } from './contract/schema/ErrorResponse';
 import { CompanyChoiceListRequest } from './contract/schema/CompanyChoiceListRequest';
 import { CompanyChoiceListResponse } from './contract/schema/CompanyChoiceListResponse';
 import { CompanyChoiceRequest } from './contract/schema/CompanyChoiceRequest';
+import { MfaCode } from './contract/schema/MfaCode';
+import { MfaCodeRequest } from './contract/schema/MfaCodeRequest';
+import { MfaTokenRequest } from './contract/schema/MfaTokenRequest';
+import { MfaSecretResponse } from './contract/schema/MfaSecretResponse';
+import { CompanyChoiceDto } from './contract/schema/CompanyChoiceDto';
+import { MfaEnrolmentConfirmationResponse } from './contract/schema/MfaEnrolmentConfirmationResponse';
+import { MfaCodeOnlyRequest } from './contract/schema/MfaCodeOnlyRequest';
+import { StepUpResponse } from './contract/schema/StepUpResponse';
+import { MeMfaResponse } from './contract/schema/MeMfaResponse';
+import { RecoveryCodesResponse } from './contract/schema/RecoveryCodesResponse';
 import { SwitchCompanyRequest } from './contract/schema/SwitchCompanyRequest';
 import { RefreshRequest } from './contract/schema/RefreshRequest';
 import { LogoutRequest } from './contract/schema/LogoutRequest';
 import { ChangePasswordRequest } from './contract/schema/ChangePasswordRequest';
 import { CapabilityRoleDto } from './contract/schema/CapabilityRoleDto';
 import { PasswordRulesDto } from './contract/schema/PasswordRulesDto';
+import { CapabilitiesMfa } from './contract/schema/CapabilitiesMfa';
 import { ImpersonationContextDto } from './contract/schema/ImpersonationContextDto';
 import { CapabilitiesDto } from './contract/schema/CapabilitiesDto';
 import { PreferencesRequest } from './contract/schema/PreferencesRequest';
@@ -91,6 +102,7 @@ import { ListPersonMembershipsResponse } from './contract/schema/ListPersonMembe
 import { UpdatePersonProfileRequest } from './contract/schema/UpdatePersonProfileRequest';
 import { GlobalSuspendPersonRequest } from './contract/schema/GlobalSuspendPersonRequest';
 import { PlatformResetPasswordRequest } from './contract/schema/PlatformResetPasswordRequest';
+import { MfaResetRequest } from './contract/schema/MfaResetRequest';
 import { EmailChangeRequestDto } from './contract/schema/EmailChangeRequestDto';
 import { ListEmailChangeRequestsResponse } from './contract/schema/ListEmailChangeRequestsResponse';
 import { DenyEmailChangeRequestRequest } from './contract/schema/DenyEmailChangeRequestRequest';
@@ -160,6 +172,8 @@ import { ListMovementsResponse } from './contract/schema/ListMovementsResponse';
 import { GstStateCode } from './contract/schema/GstStateCode';
 import { CreateLeadRequest } from './contract/schema/CreateLeadRequest';
 import { CreateLeadResponse } from './contract/schema/CreateLeadResponse';
+import { ListSort } from './contract/schema/ListSort';
+import { sort } from './contract/schema/sort';
 import { CrmLeadDto } from './contract/schema/CrmLeadDto';
 import { ListLeadsResponse } from './contract/schema/ListLeadsResponse';
 import { UpdateLeadRequest } from './contract/schema/UpdateLeadRequest';
@@ -168,6 +182,10 @@ import { AssignLeadResponse } from './contract/schema/AssignLeadResponse';
 import { HandoverSummaryResponse } from './contract/schema/HandoverSummaryResponse';
 import { BulkAssignLeadsRequest } from './contract/schema/BulkAssignLeadsRequest';
 import { BulkAssignLeadsResponse } from './contract/schema/BulkAssignLeadsResponse';
+import { BulkChangeStageRequest } from './contract/schema/BulkChangeStageRequest';
+import { BulkChangeResponse } from './contract/schema/BulkChangeResponse';
+import { BulkChangeTemperatureRequest } from './contract/schema/BulkChangeTemperatureRequest';
+import { BulkAddRemindersRequest } from './contract/schema/BulkAddRemindersRequest';
 import { ChangeStageRequest } from './contract/schema/ChangeStageRequest';
 import { ChangeTemperatureRequest } from './contract/schema/ChangeTemperatureRequest';
 import { LeadAssignmentDto } from './contract/schema/LeadAssignmentDto';
@@ -180,6 +198,10 @@ import { LeadCallDto } from './contract/schema/LeadCallDto';
 import { ListLeadCallsResponse } from './contract/schema/ListLeadCallsResponse';
 import { LogCallRequest } from './contract/schema/LogCallRequest';
 import { LogCallResponse } from './contract/schema/LogCallResponse';
+import { LeadNoteDto } from './contract/schema/LeadNoteDto';
+import { ListLeadNotesResponse } from './contract/schema/ListLeadNotesResponse';
+import { AddLeadNoteRequest } from './contract/schema/AddLeadNoteRequest';
+import { AddLeadNoteResponse } from './contract/schema/AddLeadNoteResponse';
 import { CreateWorkItemRequest } from './contract/schema/CreateWorkItemRequest';
 import { CreateWorkItemResponse } from './contract/schema/CreateWorkItemResponse';
 import { WorkItemDto } from './contract/schema/WorkItemDto';
@@ -225,11 +247,8 @@ import { ReceivableDto } from './contract/schema/ReceivableDto';
 import { ListReceivablesResponse } from './contract/schema/ListReceivablesResponse';
 import { PaymentReminderDto } from './contract/schema/PaymentReminderDto';
 import { ReceivableDetailDto } from './contract/schema/ReceivableDetailDto';
-import { PaymentDto } from './contract/schema/PaymentDto';
 import { OpeningReceivableDto } from './contract/schema/OpeningReceivableDto';
 import { FillOpeningBillNumberRequest } from './contract/schema/FillOpeningBillNumberRequest';
-import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
-import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
 import { ChangeDueDateRequest } from './contract/schema/ChangeDueDateRequest';
 import { LogReminderRequest } from './contract/schema/LogReminderRequest';
 import { DepositSlipChequeDto } from './contract/schema/DepositSlipChequeDto';
@@ -248,6 +267,27 @@ import { BulkRetryRequest } from './contract/schema/BulkRetryRequest';
 import { BulkRetryAnswer } from './contract/schema/BulkRetryAnswer';
 import { OpeningReceivableImportRow } from './contract/schema/OpeningReceivableImportRow';
 import { BulkImportOpeningReceivablesRequest } from './contract/schema/BulkImportOpeningReceivablesRequest';
+import { ApplicationLineDto } from './contract/schema/ApplicationLineDto';
+import { RecordReceiptRequest } from './contract/schema/RecordReceiptRequest';
+import { CreatedNumberResponse } from './contract/schema/CreatedNumberResponse';
+import { ReceiptRowDto } from './contract/schema/ReceiptRowDto';
+import { ListReceiptsResponse } from './contract/schema/ListReceiptsResponse';
+import { OrderEffectDto } from './contract/schema/OrderEffectDto';
+import { AdvanceRefundDto } from './contract/schema/AdvanceRefundDto';
+import { ReceiptDto } from './contract/schema/ReceiptDto';
+import { RefundInstruction } from './contract/schema/RefundInstruction';
+import { CancelReceiptRequest } from './contract/schema/CancelReceiptRequest';
+import { ChequeInHandDto } from './contract/schema/ChequeInHandDto';
+import { ChequesInHandProblem } from './contract/schema/ChequesInHandProblem';
+import { RefundAdvanceRequest } from './contract/schema/RefundAdvanceRequest';
+import { CreditReasonRequest } from './contract/schema/CreditReasonRequest';
+import { ApplyCreditRequest } from './contract/schema/ApplyCreditRequest';
+import { CreditApplicationDto } from './contract/schema/CreditApplicationDto';
+import { ListCreditApplicationsResponse } from './contract/schema/ListCreditApplicationsResponse';
+import { CustomerCreditsDto } from './contract/schema/CustomerCreditsDto';
+import { ImportCreditPreviewDto } from './contract/schema/ImportCreditPreviewDto';
+import { ApplyImportCreditsRequest } from './contract/schema/ApplyImportCreditsRequest';
+import { ApplyImportCreditsResponse } from './contract/schema/ApplyImportCreditsResponse';
 import { ChequeAllocationDto } from './contract/schema/ChequeAllocationDto';
 import { ChequeReturnDto } from './contract/schema/ChequeReturnDto';
 import { ChequeLegalDto } from './contract/schema/ChequeLegalDto';
@@ -264,16 +304,23 @@ import { ReturnChequeRequest } from './contract/schema/ReturnChequeRequest';
 import { ChequeNoticeRequest } from './contract/schema/ChequeNoticeRequest';
 import { ChequeComplaintRequest } from './contract/schema/ChequeComplaintRequest';
 import { OrderReceivableDto } from './contract/schema/OrderReceivableDto';
+import { OrderTokenDto } from './contract/schema/OrderTokenDto';
+import { StalledReceiptDto } from './contract/schema/StalledReceiptDto';
+import { ReceiptEffectDto } from './contract/schema/ReceiptEffectDto';
+import { CancellationDto } from './contract/schema/CancellationDto';
 import { OrderDto } from './contract/schema/OrderDto';
 import { ListOrdersResponse } from './contract/schema/ListOrdersResponse';
-import { RecordTokenPaymentRequest } from './contract/schema/RecordTokenPaymentRequest';
 import { ConfirmOrderRequest } from './contract/schema/ConfirmOrderRequest';
+import { CreditHoldProblem } from './contract/schema/CreditHoldProblem';
 import { PackOrderRequest } from './contract/schema/PackOrderRequest';
 import { InvoiceTaxLineDto } from './contract/schema/InvoiceTaxLineDto';
 import { InvoiceDto } from './contract/schema/InvoiceDto';
 import { InvoiceOrderResponse } from './contract/schema/InvoiceOrderResponse';
 import { CancelOrderRequest } from './contract/schema/CancelOrderRequest';
+import { PaymentDto } from './contract/schema/PaymentDto';
 import { ListPaymentsResponse } from './contract/schema/ListPaymentsResponse';
+import { RecordPaymentRequest } from './contract/schema/RecordPaymentRequest';
+import { RecordPaymentResponse } from './contract/schema/RecordPaymentResponse';
 import { CreditNoteLineDto } from './contract/schema/CreditNoteLineDto';
 import { CreditNoteDto } from './contract/schema/CreditNoteDto';
 import { ListCreditNotesResponse } from './contract/schema/ListCreditNotesResponse';
@@ -298,7 +345,13 @@ import { CreateReminderRequest } from './contract/schema/CreateReminderRequest';
 import { CreateReminderResponse } from './contract/schema/CreateReminderResponse';
 import { CustomerImportRow } from './contract/schema/CustomerImportRow';
 import { BulkImportCustomersRequest } from './contract/schema/BulkImportCustomersRequest';
+import { LeadImportRow } from './contract/schema/LeadImportRow';
+import { BulkImportLeadsRequest } from './contract/schema/BulkImportLeadsRequest';
+import { FollowUpImportRow } from './contract/schema/FollowUpImportRow';
+import { BulkImportFollowUpsRequest } from './contract/schema/BulkImportFollowUpsRequest';
+import { sort__2 } from './contract/schema/sort__2';
 import { CancelReminderRequest } from './contract/schema/CancelReminderRequest';
+import { RescheduleReminderRequest } from './contract/schema/RescheduleReminderRequest';
 import { NotificationDto } from './contract/schema/NotificationDto';
 import { ListNotificationsResponse } from './contract/schema/ListNotificationsResponse';
 import { UnreadCountResponse } from './contract/schema/UnreadCountResponse';
@@ -335,6 +388,7 @@ import { BulkImportOpeningPayablesRequest } from './contract/schema/BulkImportOp
 import { PurchaseSupplierOptions } from './contract/schema/PurchaseSupplierOptions';
 import { PurchaseSupplier } from './contract/schema/PurchaseSupplier';
 import { PurchaseLedgerPage } from './contract/schema/PurchaseLedgerPage';
+import { PurchaseSupplierCredits } from './contract/schema/PurchaseSupplierCredits';
 import { PurchaseMaterialRequest } from './contract/schema/PurchaseMaterialRequest';
 import { PurchaseMaterialPage } from './contract/schema/PurchaseMaterialPage';
 import { PurchaseMaterialOptions } from './contract/schema/PurchaseMaterialOptions';
@@ -360,21 +414,23 @@ import { PurchaseBillRequest } from './contract/schema/PurchaseBillRequest';
 import { PurchaseBillPage } from './contract/schema/PurchaseBillPage';
 import { PurchaseBillLine } from './contract/schema/PurchaseBillLine';
 import { PurchaseBill } from './contract/schema/PurchaseBill';
-import { PurchaseAllocation } from './contract/schema/PurchaseAllocation';
+import { PurchaseApplicationLine } from './contract/schema/PurchaseApplicationLine';
 import { PurchasePaymentRequest } from './contract/schema/PurchasePaymentRequest';
 import { PurchasePaymentPage } from './contract/schema/PurchasePaymentPage';
 import { PurchasePayment } from './contract/schema/PurchasePayment';
-import { postApiv1purchasepaymentsPaymentIdallocations_Body } from './contract/schema/postApiv1purchasepaymentsPaymentIdallocations_Body';
+import { PurchaseCreditApplicationRequest } from './contract/schema/PurchaseCreditApplicationRequest';
+import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
+import { PurchaseDebitNoteFailure } from './contract/schema/PurchaseDebitNoteFailure';
+import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
+import { PurchaseCreditApplication } from './contract/schema/PurchaseCreditApplication';
+import { PurchaseCreditApplicationPage } from './contract/schema/PurchaseCreditApplicationPage';
 import { PurchasePayableRow } from './contract/schema/PurchasePayableRow';
 import { PurchasePayablePage } from './contract/schema/PurchasePayablePage';
 import { PurchaseBucket } from './contract/schema/PurchaseBucket';
 import { PurchaseAgeing } from './contract/schema/PurchaseAgeing';
 import { PurchaseDebitNoteLineRequest } from './contract/schema/PurchaseDebitNoteLineRequest';
 import { PurchaseDebitNoteRequest } from './contract/schema/PurchaseDebitNoteRequest';
-import { PurchaseDebitNoteFailure } from './contract/schema/PurchaseDebitNoteFailure';
 import { PurchaseDebitNotePage } from './contract/schema/PurchaseDebitNotePage';
-import { PurchaseDebitNoteLine } from './contract/schema/PurchaseDebitNoteLine';
-import { PurchaseDebitNote } from './contract/schema/PurchaseDebitNote';
 import { PurchaseCreditNoteRequest } from './contract/schema/PurchaseCreditNoteRequest';
 import { PurchaseChallanLineRequest } from './contract/schema/PurchaseChallanLineRequest';
 import { PurchaseChallanRequest } from './contract/schema/PurchaseChallanRequest';
@@ -399,6 +455,7 @@ import { InboxRow } from './contract/schema/InboxRow';
 import { InboxRowEditRequest } from './contract/schema/InboxRowEditRequest';
 import { DismissInboxRowRequest } from './contract/schema/DismissInboxRowRequest';
 import { CompanyChoiceRequiredProblem } from './contract/schema/CompanyChoiceRequiredProblem';
+import { MfaChallengeProblem } from './contract/schema/MfaChallengeProblem';
 import { ImportChunkRefusedProblem } from './contract/schema/ImportChunkRefusedProblem';
 import { OpeningPayableImportRow } from './contract/schema/OpeningPayableImportRow';
 
@@ -410,12 +467,23 @@ export {
 	CompanyChoiceListRequest,
 	CompanyChoiceListResponse,
 	CompanyChoiceRequest,
+	MfaCode,
+	MfaCodeRequest,
+	MfaTokenRequest,
+	MfaSecretResponse,
+	CompanyChoiceDto,
+	MfaEnrolmentConfirmationResponse,
+	MfaCodeOnlyRequest,
+	StepUpResponse,
+	MeMfaResponse,
+	RecoveryCodesResponse,
 	SwitchCompanyRequest,
 	RefreshRequest,
 	LogoutRequest,
 	ChangePasswordRequest,
 	CapabilityRoleDto,
 	PasswordRulesDto,
+	CapabilitiesMfa,
 	ImpersonationContextDto,
 	CapabilitiesDto,
 	PreferencesRequest,
@@ -487,6 +555,7 @@ export {
 	UpdatePersonProfileRequest,
 	GlobalSuspendPersonRequest,
 	PlatformResetPasswordRequest,
+	MfaResetRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse,
 	DenyEmailChangeRequestRequest,
@@ -556,6 +625,8 @@ export {
 	GstStateCode,
 	CreateLeadRequest,
 	CreateLeadResponse,
+	ListSort,
+	sort,
 	CrmLeadDto,
 	ListLeadsResponse,
 	UpdateLeadRequest,
@@ -564,6 +635,10 @@ export {
 	HandoverSummaryResponse,
 	BulkAssignLeadsRequest,
 	BulkAssignLeadsResponse,
+	BulkChangeStageRequest,
+	BulkChangeResponse,
+	BulkChangeTemperatureRequest,
+	BulkAddRemindersRequest,
 	ChangeStageRequest,
 	ChangeTemperatureRequest,
 	LeadAssignmentDto,
@@ -576,6 +651,10 @@ export {
 	ListLeadCallsResponse,
 	LogCallRequest,
 	LogCallResponse,
+	LeadNoteDto,
+	ListLeadNotesResponse,
+	AddLeadNoteRequest,
+	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
 	WorkItemDto,
@@ -621,11 +700,8 @@ export {
 	ListReceivablesResponse,
 	PaymentReminderDto,
 	ReceivableDetailDto,
-	PaymentDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
-	RecordPaymentRequest,
-	RecordPaymentResponse,
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	DepositSlipChequeDto,
@@ -644,6 +720,27 @@ export {
 	BulkRetryAnswer,
 	OpeningReceivableImportRow,
 	BulkImportOpeningReceivablesRequest,
+	ApplicationLineDto,
+	RecordReceiptRequest,
+	CreatedNumberResponse,
+	ReceiptRowDto,
+	ListReceiptsResponse,
+	OrderEffectDto,
+	AdvanceRefundDto,
+	ReceiptDto,
+	RefundInstruction,
+	CancelReceiptRequest,
+	ChequeInHandDto,
+	ChequesInHandProblem,
+	RefundAdvanceRequest,
+	CreditReasonRequest,
+	ApplyCreditRequest,
+	CreditApplicationDto,
+	ListCreditApplicationsResponse,
+	CustomerCreditsDto,
+	ImportCreditPreviewDto,
+	ApplyImportCreditsRequest,
+	ApplyImportCreditsResponse,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -660,16 +757,23 @@ export {
 	ChequeNoticeRequest,
 	ChequeComplaintRequest,
 	OrderReceivableDto,
+	OrderTokenDto,
+	StalledReceiptDto,
+	ReceiptEffectDto,
+	CancellationDto,
 	OrderDto,
 	ListOrdersResponse,
-	RecordTokenPaymentRequest,
 	ConfirmOrderRequest,
+	CreditHoldProblem,
 	PackOrderRequest,
 	InvoiceTaxLineDto,
 	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
+	PaymentDto,
 	ListPaymentsResponse,
+	RecordPaymentRequest,
+	RecordPaymentResponse,
 	CreditNoteLineDto,
 	CreditNoteDto,
 	ListCreditNotesResponse,
@@ -694,7 +798,13 @@ export {
 	CreateReminderResponse,
 	CustomerImportRow,
 	BulkImportCustomersRequest,
+	LeadImportRow,
+	BulkImportLeadsRequest,
+	FollowUpImportRow,
+	BulkImportFollowUpsRequest,
+	sort__2,
 	CancelReminderRequest,
+	RescheduleReminderRequest,
 	NotificationDto,
 	ListNotificationsResponse,
 	UnreadCountResponse,
@@ -731,6 +841,7 @@ export {
 	PurchaseSupplierOptions,
 	PurchaseSupplier,
 	PurchaseLedgerPage,
+	PurchaseSupplierCredits,
 	PurchaseMaterialRequest,
 	PurchaseMaterialPage,
 	PurchaseMaterialOptions,
@@ -756,21 +867,23 @@ export {
 	PurchaseBillPage,
 	PurchaseBillLine,
 	PurchaseBill,
-	PurchaseAllocation,
+	PurchaseApplicationLine,
 	PurchasePaymentRequest,
 	PurchasePaymentPage,
 	PurchasePayment,
-	postApiv1purchasepaymentsPaymentIdallocations_Body,
+	PurchaseCreditApplicationRequest,
+	PurchaseDebitNoteLine,
+	PurchaseDebitNoteFailure,
+	PurchaseDebitNote,
+	PurchaseCreditApplication,
+	PurchaseCreditApplicationPage,
 	PurchasePayableRow,
 	PurchasePayablePage,
 	PurchaseBucket,
 	PurchaseAgeing,
 	PurchaseDebitNoteLineRequest,
 	PurchaseDebitNoteRequest,
-	PurchaseDebitNoteFailure,
 	PurchaseDebitNotePage,
-	PurchaseDebitNoteLine,
-	PurchaseDebitNote,
 	PurchaseCreditNoteRequest,
 	PurchaseChallanLineRequest,
 	PurchaseChallanRequest,
@@ -795,6 +908,7 @@ export {
 	InboxRowEditRequest,
 	DismissInboxRowRequest,
 	CompanyChoiceRequiredProblem,
+	MfaChallengeProblem,
 	ImportChunkRefusedProblem,
 	OpeningPayableImportRow
 };
@@ -807,12 +921,23 @@ export const schemas = {
 	CompanyChoiceListRequest,
 	CompanyChoiceListResponse,
 	CompanyChoiceRequest,
+	MfaCode,
+	MfaCodeRequest,
+	MfaTokenRequest,
+	MfaSecretResponse,
+	CompanyChoiceDto,
+	MfaEnrolmentConfirmationResponse,
+	MfaCodeOnlyRequest,
+	StepUpResponse,
+	MeMfaResponse,
+	RecoveryCodesResponse,
 	SwitchCompanyRequest,
 	RefreshRequest,
 	LogoutRequest,
 	ChangePasswordRequest,
 	CapabilityRoleDto,
 	PasswordRulesDto,
+	CapabilitiesMfa,
 	ImpersonationContextDto,
 	CapabilitiesDto,
 	PreferencesRequest,
@@ -884,6 +1009,7 @@ export const schemas = {
 	UpdatePersonProfileRequest,
 	GlobalSuspendPersonRequest,
 	PlatformResetPasswordRequest,
+	MfaResetRequest,
 	EmailChangeRequestDto,
 	ListEmailChangeRequestsResponse,
 	DenyEmailChangeRequestRequest,
@@ -953,6 +1079,8 @@ export const schemas = {
 	GstStateCode,
 	CreateLeadRequest,
 	CreateLeadResponse,
+	ListSort,
+	sort,
 	CrmLeadDto,
 	ListLeadsResponse,
 	UpdateLeadRequest,
@@ -961,6 +1089,10 @@ export const schemas = {
 	HandoverSummaryResponse,
 	BulkAssignLeadsRequest,
 	BulkAssignLeadsResponse,
+	BulkChangeStageRequest,
+	BulkChangeResponse,
+	BulkChangeTemperatureRequest,
+	BulkAddRemindersRequest,
 	ChangeStageRequest,
 	ChangeTemperatureRequest,
 	LeadAssignmentDto,
@@ -973,6 +1105,10 @@ export const schemas = {
 	ListLeadCallsResponse,
 	LogCallRequest,
 	LogCallResponse,
+	LeadNoteDto,
+	ListLeadNotesResponse,
+	AddLeadNoteRequest,
+	AddLeadNoteResponse,
 	CreateWorkItemRequest,
 	CreateWorkItemResponse,
 	WorkItemDto,
@@ -1018,11 +1154,8 @@ export const schemas = {
 	ListReceivablesResponse,
 	PaymentReminderDto,
 	ReceivableDetailDto,
-	PaymentDto,
 	OpeningReceivableDto,
 	FillOpeningBillNumberRequest,
-	RecordPaymentRequest,
-	RecordPaymentResponse,
 	ChangeDueDateRequest,
 	LogReminderRequest,
 	DepositSlipChequeDto,
@@ -1041,6 +1174,27 @@ export const schemas = {
 	BulkRetryAnswer,
 	OpeningReceivableImportRow,
 	BulkImportOpeningReceivablesRequest,
+	ApplicationLineDto,
+	RecordReceiptRequest,
+	CreatedNumberResponse,
+	ReceiptRowDto,
+	ListReceiptsResponse,
+	OrderEffectDto,
+	AdvanceRefundDto,
+	ReceiptDto,
+	RefundInstruction,
+	CancelReceiptRequest,
+	ChequeInHandDto,
+	ChequesInHandProblem,
+	RefundAdvanceRequest,
+	CreditReasonRequest,
+	ApplyCreditRequest,
+	CreditApplicationDto,
+	ListCreditApplicationsResponse,
+	CustomerCreditsDto,
+	ImportCreditPreviewDto,
+	ApplyImportCreditsRequest,
+	ApplyImportCreditsResponse,
 	ChequeAllocationDto,
 	ChequeReturnDto,
 	ChequeLegalDto,
@@ -1057,16 +1211,23 @@ export const schemas = {
 	ChequeNoticeRequest,
 	ChequeComplaintRequest,
 	OrderReceivableDto,
+	OrderTokenDto,
+	StalledReceiptDto,
+	ReceiptEffectDto,
+	CancellationDto,
 	OrderDto,
 	ListOrdersResponse,
-	RecordTokenPaymentRequest,
 	ConfirmOrderRequest,
+	CreditHoldProblem,
 	PackOrderRequest,
 	InvoiceTaxLineDto,
 	InvoiceDto,
 	InvoiceOrderResponse,
 	CancelOrderRequest,
+	PaymentDto,
 	ListPaymentsResponse,
+	RecordPaymentRequest,
+	RecordPaymentResponse,
 	CreditNoteLineDto,
 	CreditNoteDto,
 	ListCreditNotesResponse,
@@ -1091,7 +1252,13 @@ export const schemas = {
 	CreateReminderResponse,
 	CustomerImportRow,
 	BulkImportCustomersRequest,
+	LeadImportRow,
+	BulkImportLeadsRequest,
+	FollowUpImportRow,
+	BulkImportFollowUpsRequest,
+	sort__2,
 	CancelReminderRequest,
+	RescheduleReminderRequest,
 	NotificationDto,
 	ListNotificationsResponse,
 	UnreadCountResponse,
@@ -1128,6 +1295,7 @@ export const schemas = {
 	PurchaseSupplierOptions,
 	PurchaseSupplier,
 	PurchaseLedgerPage,
+	PurchaseSupplierCredits,
 	PurchaseMaterialRequest,
 	PurchaseMaterialPage,
 	PurchaseMaterialOptions,
@@ -1153,21 +1321,23 @@ export const schemas = {
 	PurchaseBillPage,
 	PurchaseBillLine,
 	PurchaseBill,
-	PurchaseAllocation,
+	PurchaseApplicationLine,
 	PurchasePaymentRequest,
 	PurchasePaymentPage,
 	PurchasePayment,
-	postApiv1purchasepaymentsPaymentIdallocations_Body,
+	PurchaseCreditApplicationRequest,
+	PurchaseDebitNoteLine,
+	PurchaseDebitNoteFailure,
+	PurchaseDebitNote,
+	PurchaseCreditApplication,
+	PurchaseCreditApplicationPage,
 	PurchasePayableRow,
 	PurchasePayablePage,
 	PurchaseBucket,
 	PurchaseAgeing,
 	PurchaseDebitNoteLineRequest,
 	PurchaseDebitNoteRequest,
-	PurchaseDebitNoteFailure,
 	PurchaseDebitNotePage,
-	PurchaseDebitNoteLine,
-	PurchaseDebitNote,
 	PurchaseCreditNoteRequest,
 	PurchaseChallanLineRequest,
 	PurchaseChallanRequest,
@@ -1192,6 +1362,7 @@ export const schemas = {
 	InboxRowEditRequest,
 	DismissInboxRowRequest,
 	CompanyChoiceRequiredProblem,
+	MfaChallengeProblem,
 	ImportChunkRefusedProblem,
 	OpeningPayableImportRow
 };
@@ -1238,7 +1409,7 @@ password over 1024 bytes is answered as an incorrect one without being hashed.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1342,7 +1513,7 @@ member).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1422,13 +1593,18 @@ account, unknown email, locked account) answers this the same way.
 				name: 'body',
 				type: 'Body',
 				schema: LoginRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1454,6 +1630,13 @@ is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;. A person wit
 sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 counts, the countdown goes on, and on the tenth try it is the &#x60;423&#x60;. Only a
 login&#x27;s own successful sign-in, or that company&#x27;s admin reset of it, clears its count.
+A KNOWN browser (a valid &#x60;X-Device-Token&#x60;, see the header) keeps its own count of wrong
+passwords, with the same ten and the same 15 minutes: it neither reads nor writes the
+login&#x27;s count or lock, so a stranger&#x27;s wrong guesses lock only browsers that never
+signed in (&#x60;423 account_locked&#x60; means &quot;new browsers are paused&quot;, not &quot;you are locked
+out&quot;). A right password clears only the count it was counted on; the unknown browsers&#x27;
+count clears only through an unknown browser&#x27;s sign-in or the admin reset, which clears
+the login&#x27;s own count and every known browser&#x27;s of that login, never another login&#x27;s.
 Every answer of this route costs the same work: at least three password verifies.
 `,
 				schema: ErrorResponse
@@ -1499,6 +1682,14 @@ Send the token and the chosen &#x60;membership_id&#x60; to &#x60;POST /api/v1/au
 after the password was verified, like the codes above: a wrong password never
 reveals a company, and &#x60;companies&#x60; lists only those whose password this sign-in
 proved. A password that proves one such company signs straight in (&#x60;200&#x60;).
+
+&#x60;mfa_required&#x60; / &#x60;mfa_enrolment_required&#x60; (staff two-step sign-in, ADR staff-two-step):
+the password was CORRECT and the person must give a second factor first (a person with
+a factor is always asked; with &#x60;staff_mfa &#x3D; required&#x60; a staff member with none enrols).
+Asked before any company choice. The body (&#x60;MfaChallengeProblem&#x60;) carries &#x60;mfa_token&#x60;
+(valid 5 minutes) and &#x60;expires_at&#x60;; send them to &#x60;POST /api/v1/auth/login/mfa&#x60; or,
+to enrol, &#x60;POST /api/v1/auth/login/mfa/enrolment&#x60; then &#x60;.../enrolment/confirmation&#x60;.
+The attempt stays counted until the factor is given.
 
 &#x60;membership_switched_off&#x60; (review M7, 2026-12-08): the password was CORRECT for no
 Active membership&#x27;s login but for at least one switched-off (Inactive) one&#x27;s: that
@@ -1588,7 +1779,7 @@ before any budget is spent.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1651,13 +1842,18 @@ Limited per PERSON, shared with &#x60;POST /api/v1/auth/login/companies&#x60; (s
 				name: 'body',
 				type: 'Body',
 				schema: CompanyChoiceRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1725,6 +1921,257 @@ account, unknown email, locked account) answers this the same way.
 	},
 	{
 		method: 'post',
+		path: '/api/v1/auth/login/mfa',
+		alias: 'postApiv1authloginmfa',
+		description: `Staff two-step sign-in (ADR staff-two-step). Takes the &#x60;mfa_token&#x60; of a &#x60;403 mfa_required&#x60;
+login and a &#x60;code&#x60;: a TOTP code (six digits) or one of the person&#x27;s recovery codes
+(&#x60;xxxxx-xxxxx&#x60;; case, spaces and the dash ignored). Go tells them apart by format. A right
+code goes on exactly as a password-only sign-in: one company answers &#x60;200 LoginResponse&#x60;
+(with &#x60;must_change_password&#x60;), several answer &#x60;403 company_choice_required&#x60;. The access
+token&#x27;s &#x60;amr&#x60; is &#x60;[&quot;pwd&quot;,&quot;otp&quot;]&#x60;. A recovery code is spent (the person is told in their
+inbox). An auth write: no &#x60;X-Command-Id&#x60; replay capture (the answer holds tokens).
+
+The password&#x27;s attempt stays counted while the factor is asked, and each code attempt is
+counted like a password attempt on the same 10-try sign-in lockout (15 minutes); a right code
+clears the count. Wrong codes are also counted per PERSON, across their companies, sign-in and
+step-up, authenticator and recovery codes, with no time window: every tenth wrong code in a row
+locks the codes (&#x60;423&#x60;) for 15 minutes, then 30, then an hour, doubling up to 24 hours, and the
+person is told once per lock. While locked no code is checked, a right one included. Only a right
+code, or LeadKart staff resetting the factor, takes that count back to zero: neither waiting
+nor a password change or reset does. &#x60;attempts_left&#x60; is the fewer tries of the two counts.
+&#x60;POST /api/v1/auth/login&#x60; never reports the code lock: a right password answers &#x60;mfa_required&#x60;.
+A right code that ends five or more wrong ones no lock told also tells the person, with how many.
+One challenge allows five code attempts, then &#x60;401 mfa_challenge_expired&#x60;. A challenge out of date
+(the person signed in since, their password changed or their factor was reset) is
+&#x60;401 mfa_challenge_expired&#x60; too: its code is neither checked nor counted. &#x60;mfa_token&#x60; is opaque.
+Limited per PERSON (&#x60;rate_limit.mfa&#x60;, default 6/min burst 10).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: MfaCodeRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
+		response: LoginResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `&#x60;mfa_code_invalid&#x60; with &#x60;attempts_left&#x60; (a wrong code, counted toward the lockout), or
+&#x60;mfa_challenge_expired&#x60; (the token is malformed, expired, spent or stale: sign in again).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;company_choice_required&#x60; (&#x60;CompanyChoiceRequiredProblem&#x60;) for a person whose password
+proved several companies; else as the login after the password: &#x60;account_suspended&#x60;,
+&#x60;temporary_password_expired&#x60;, &#x60;tenant_suspended&#x60;, &#x60;tenant_not_active&#x60;.
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 423,
+				description: `The person&#x27;s codes are locked, or the sign-in is (the 10-try sign-in lockout, which codes share); a code is not checked meanwhile. Retry-After carries the seconds until a code may be tried.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			},
+			{
+				status: 503,
+				description: `Every password-hashing slot of this process was busy for longer than the queue
+timeout (the process bounds concurrent Argon2id work, ADR 0068 D12), or the caller&#x27;s
+own address already had its share of operations running and a full line of waiting
+ones. A caller&#x27;s operations beyond its share WAIT their turn (within the same queue
+timeout) instead of failing, so a burst from one office address is served; only the
+wait that runs out, or the line that is full, answers this. Nothing was done and
+nothing was counted; retry after &#x60;Retry-After&#x60; seconds. Every login branch (real
+account, unknown email, locked account) answers this the same way.
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/auth/login/mfa/enrolment',
+		alias: 'postApiv1authloginmfaenrolment',
+		description: `Takes the &#x60;mfa_token&#x60; of a &#x60;403 mfa_enrolment_required&#x60; login (a staff member with no
+factor, &#x60;staff_mfa &#x3D; required&#x60;) and answers the challenge&#x27;s unconfirmed factor: its base32
+&#x60;secret&#x60; and &#x60;otpauth_uri&#x60; (the QR code). Created on the first call, the SAME factor on every
+later call with that token (a reload shows the same QR); an unconfirmed factor of an earlier
+challenge is revoked. An auth write: no &#x60;X-Command-Id&#x60; replay capture (the answer holds the
+secret). Limited per PERSON (&#x60;rate_limit.mfa&#x60;).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ mfa_token: z.string() }).passthrough()
+			}
+		],
+		response: MfaSecretResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `&#x60;mfa_challenge_expired&#x60;: the token is malformed, expired or not an enrolment challenge, or the person enrolled meanwhile. Sign in again.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/auth/login/mfa/enrolment/confirmation',
+		alias: 'postApiv1authloginmfaenrolmentconfirmation',
+		description: `The first TOTP code of the challenge&#x27;s factor confirms it. One &#x60;200&#x60;: always the ten
+&#x60;recovery_codes&#x60; (shown once; never stored plain), plus exactly one of &#x60;session&#x60; (the login
+session, with &#x60;must_change_password&#x60;) or &#x60;company_choice&#x60; (send its token to
+&#x60;POST /api/v1/auth/login/company&#x60;). Never codes without a continuation, never a continuation
+without codes. A wrong code is &#x60;401 mfa_code_invalid {attempts_left}&#x60;, counted like
+&#x60;POST /api/v1/auth/login/mfa&#x60;. An auth write: no &#x60;X-Command-Id&#x60; replay capture.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: MfaCodeRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
+		response: MfaEnrolmentConfirmationResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `&#x60;mfa_code_invalid&#x60; with &#x60;attempts_left&#x60;, or &#x60;mfa_challenge_expired&#x60;.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `As the login after the password: &#x60;account_suspended&#x60;, &#x60;temporary_password_expired&#x60;, &#x60;tenant_suspended&#x60;, &#x60;tenant_not_active&#x60;.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 423,
+				description: `The sign-in is locked (the 10-try sign-in lockout, which codes share); Retry-After carries the seconds until it unlocks.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			},
+			{
+				status: 503,
+				description: `Every password-hashing slot of this process was busy for longer than the queue
+timeout (the process bounds concurrent Argon2id work, ADR 0068 D12), or the caller&#x27;s
+own address already had its share of operations running and a full line of waiting
+ones. A caller&#x27;s operations beyond its share WAIT their turn (within the same queue
+timeout) instead of failing, so a burst from one office address is served; only the
+wait that runs out, or the line that is full, answers this. Nothing was done and
+nothing was counted; retry after &#x60;Retry-After&#x60; seconds. Every login branch (real
+account, unknown email, locked account) answers this the same way.
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/auth/logout',
 		alias: 'postApiv1authlogout',
 		requestFormat: 'json',
@@ -1739,7 +2186,7 @@ account, unknown email, locked account) answers this the same way.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1785,7 +2232,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -1848,6 +2295,203 @@ ADR 0078), so no anonymous party is told anything about a tenant&#x27;s settings
 		requestFormat: 'json',
 		response: CapabilitiesDto,
 		errors: [
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/auth/me/mfa',
+		alias: 'getApiv1authmemfa',
+		description: `&#x60;required&#x60;: the staff mode requires a factor of the caller (a member of LeadKart&#x27;s own company
+with &#x60;staff_mfa &#x3D; required&#x60;); &#x60;enrolled&#x60;: they hold a confirmed one, since &#x60;confirmed_at&#x60;;
+&#x60;recovery_codes_left&#x60;: its live recovery codes. Refused to an impersonation token.
+`,
+		requestFormat: 'json',
+		response: MeMfaResponse,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;impersonation_not_allowed&#x60;`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/auth/me/mfa/enrolment',
+		alias: 'postApiv1authmemfaenrolment',
+		description: `Self-enrolment is a replacement, offered only to LeadKart staff (an Active member of the
+platform company) who hold a confirmed factor. Anyone else is &#x60;403 mfa_not_offered&#x60;: a company
+member is never offered a factor, and staff without one enrol at sign-in. It needs a step-up in
+the last 5 minutes proven with the held factor, by a TOTP code or a recovery code (&#x60;403
+step_up_required&#x60;). The answer is a pending factor&#x27;s &#x60;{secret, otpauth_uri}&#x60; for the
+authenticator app. The held factor stays live, and keeps signing in, until the replacement is
+confirmed, so an abandoned replacement changes nothing; starting again replaces the earlier
+pending one. Confirm with &#x60;.../enrolment/confirmation&#x60;. &#x60;Cache-Control: no-store&#x60;; never
+captured for replay (the answer is a secret).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
+		response: MfaSecretResponse,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;mfa_not_offered&#x60; (not staff, or no factor held), &#x60;step_up_required&#x60; or &#x60;impersonation_not_allowed&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/auth/me/mfa/enrolment/confirmation',
+		alias: 'postApiv1authmemfaenrolmentconfirmation',
+		description: `The first code of the caller&#x27;s pending replacement confirms it. In the same transaction the
+held factor and its recovery codes end; the answer is ten new recovery codes, shown once, and
+NO token: this session is unchanged and keeps its &#x60;step_up_at&#x60; (pre-flight F-B4), every other
+session of the person ends, and the person is sent a security notice. Like the start, it needs
+a step-up in the last 5 minutes proven with the held factor (&#x60;403 step_up_required&#x60;). A wrong
+code is &#x60;403 mfa_code_invalid&#x60; with &#x60;attempts_left&#x60; and no &#x60;WWW-Authenticate&#x60;; it counts toward
+the session login&#x27;s lockout, and the held factor is untouched. Never captured for replay.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: MfaCodeOnlyRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
+		response: RecoveryCodesResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;mfa_code_invalid&#x60; with &#x60;attempts_left&#x60;, &#x60;step_up_required&#x60;, &#x60;mfa_not_offered&#x60; (no replacement waiting for confirmation), or &#x60;impersonation_not_allowed&#x60;.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 423,
+				description: `The sign-in is locked; Retry-After carries the seconds until it unlocks.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/auth/me/mfa/recovery-codes',
+		alias: 'postApiv1authmemfarecoveryCodes',
+		description: `Ten new recovery codes for the caller&#x27;s confirmed factor; every earlier one stops working. Needs
+a step-up in the last 5 minutes (&#x60;403 step_up_required&#x60;); no body. Never captured for replay.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
+		response: RecoveryCodesResponse,
+		errors: [
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;step_up_required&#x60;, &#x60;mfa_not_offered&#x60; (no confirmed factor), or &#x60;impersonation_not_allowed&#x60;.`,
+				schema: ErrorResponse
+			},
 			{
 				status: 429,
 				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
@@ -1949,7 +2593,7 @@ save and updated after; it is never deleted.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -2017,7 +2661,7 @@ Refresh is limited per SESSION (the family the presented token belongs to), neve
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -2109,7 +2753,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -2163,7 +2807,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -2180,6 +2824,81 @@ account route is never reachable with one) or &#x60;error: password_change_requi
 indistinguishable on purpose (no session-id enumeration); a session of the caller
 that is already revoked is 204, not 404.
 `,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/auth/step-up',
+		alias: 'postApiv1authstepUp',
+		description: `Production lane Task 15, ADR staff-two-step. The code of the caller&#x27;s confirmed factor (TOTP or
+a recovery code) records a step-up on the session: the answer is the session&#x27;s access token
+again with &#x60;step_up_at&#x60;, expiring when the presented one did (no refresh token; every refresh
+carries &#x60;step_up_at&#x60;). Starting impersonation needs a step-up in the last 5 minutes; every
+request into another company needs one in the last 8 hours (&#x60;403 step_up_required&#x60;).
+A wrong code is &#x60;403 mfa_code_invalid&#x60; with &#x60;attempts_left&#x60; and NO &#x60;WWW-Authenticate&#x60; (never
+refresh and replay it); it counts toward the session login&#x27;s 10-try lockout and toward the
+person&#x27;s own count of wrong codes, the one &#x60;POST /api/v1/auth/login/mfa&#x60; counts on: every tenth
+wrong code in a row locks the codes (&#x60;423&#x60;) for 15 minutes, doubling up to 24 hours, and neither
+waiting nor a password change or reset takes the count back, only a right code or a factor reset.
+A right code that ends five or more wrong ones no lock told tells the person, with how many.
+Refused to an impersonation token. Never captured for &#x60;X-Command-Id&#x60; replay (its answer is a
+token).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: MfaCodeOnlyRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
+		response: StepUpResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;mfa_code_invalid&#x60; with &#x60;attempts_left&#x60; (no &#x60;WWW-Authenticate&#x60;), &#x60;mfa_not_offered&#x60; (no confirmed factor), or &#x60;impersonation_not_allowed&#x60;.`,
+				schema: ErrorResponse
+			},
+			{
+				status: 423,
+				description: `The person&#x27;s codes are locked, or the sign-in is (the 10-try lockout codes share); a code is not checked meanwhile. Retry-After carries the seconds until a code may be tried.`,
 				schema: ErrorResponse
 			},
 			{
@@ -2296,7 +3015,7 @@ number is 6 to 20 digits. Answers 201 with the account when the caller may read 
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -2385,7 +3104,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -2694,12 +3413,16 @@ reaches Orders and Inventory by event. Returns &#x60;200&#x60; with the updated 
 A refusal names the setting: &#x60;422 validation_failed&#x60; with
 &#x60;errors{&quot;&lt;group&gt;.&lt;setting&gt;&quot;: [&lt;code&gt;]}&#x60; (codes: &#x60;out_of_range&#x60;, &#x60;invalid_type&#x60;,
 &#x60;not_an_option&#x60;, &#x60;required&#x60;, &#x60;duplicate&#x60;, &#x60;too_many&#x60;, &#x60;not_in_allowed&#x60;,
-&#x60;value_required&#x60;, &#x60;value_not_allowed&#x60;, &#x60;invalid_format&#x60;, &#x60;in_future&#x60;,
-&#x60;unknown_setting&#x60;, &#x60;managed_elsewhere&#x60;) or on &#x60;reason&#x60; (&#x60;required&#x60;, &#x60;too_long&#x60;,
+&#x60;value_required&#x60;, &#x60;value_not_allowed&#x60;, &#x60;invalid_format&#x60;, &#x60;too_long&#x60;, &#x60;in_future&#x60;,
+&#x60;unknown_setting&#x60;, &#x60;managed_elsewhere&#x60;, &#x60;series_too_long&#x60;) or on &#x60;reason&#x60; (&#x60;required&#x60;, &#x60;too_long&#x60;,
 &#x60;invalid_characters&#x60;), &#x60;expected_version&#x60;, &#x60;changes&#x60;; nothing is changed. Changing
 &#x60;payment.advance_mode&#x60; to &#x60;percent&#x60; or &#x60;fixed&#x60; needs &#x60;payment.advance_value&#x60; in the
 same patch (&#x60;value_required&#x60;); the invoice and credit-note prefixes must differ
-(&#x60;duplicate&#x60;). The body is read strictly: an unknown key, trailing data, or a group
+from each other, from the cancellation notes&#x27; &#x60;CN&#x60; and from every prefix the other series
+printed this financial year (&#x60;duplicate&#x60;: a printed number is unique across the company&#x27;s
+series), and are a letter then letters and digits (&#x60;invalid_format&#x60;) of at most 4 characters, so
+&#x60;PREFIX/YY-YY/NNNNN&#x60; fits the 16 characters of CGST Rule 46(b) (&#x60;too_long&#x60;); a new prefix under
+which the series&#x27; next number this financial year would not fit is &#x60;series_too_long&#x60;. The body is read strictly: an unknown key, trailing data, or a group
 or setting named twice is &#x60;400 invalid_body&#x60;. Option sets and bounds: &#x60;GET&#x60; &#x60;options&#x60;.
 `,
 		requestFormat: 'json',
@@ -3554,7 +4277,7 @@ Every row ends in one state:
 A commit is one transaction: its leads, the source keys they claim, its to-fix rows held in the inbox and one
 &#x60;crm.customers_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;customers&#x60;). A key or phone another import
 took meanwhile is 409 &#x60;import_conflict&#x60;, nothing written. &#x60;X-Command-Id&#x60; is required on a commit (400
-&#x60;import_command_id_required&#x60; without it) and replays the stored 200 to a retry. Every chunk spends one token of
+&#x60;command_id_required&#x60; without it) and replays the stored 200 to a retry. Every chunk spends one token of
 the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;).
 
 Gate &#x60;crm.customers.import&#x60; (admin tier). LeadKart staff import through an impersonation session; under
@@ -3582,7 +4305,7 @@ Gate &#x60;crm.customers.import&#x60; (admin tier). LeadKart staff import throug
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -3647,7 +4370,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 &#x60;POST /crm/customers/bulk&#x60;). It spends none of the company&#x27;s bulk budget. The answer is the row&#x27;s outcome; the
 inbox row itself changes asynchronously, typically within 2 s.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200 to a repeat.
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60; without it) and replays the stored 200 to a repeat.
 404 &#x60;inbox_row_not_found&#x60; (no such row, or one of another kind); 409 &#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; or
 &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60; (always with &#x60;errors&#x60;); a body over 1 KiB is 400 &#x60;import_request_invalid&#x60;.
 
@@ -3675,7 +4398,7 @@ Gate &#x60;crm.customers.import&#x60; (admin tier). Impersonation sessions retry
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -3707,6 +4430,202 @@ not reach (platform plane, tenant lifecycle, search, self-service).
 			{
 				status: 422,
 				description: `&#x60;inbox_payload_invalid&#x60;: the held payload is not a row of this kind; &#x60;errors&#x60; always names the member (&#x60;unknown_field&#x60;, &#x60;invalid&#x60;, or &#x60;payload: invalid&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/follow-ups/bulk',
+		alias: 'postApiv1crmfollowUpsbulk',
+		description: `Leads workbook importer (&#x60;docs/import/leads-workbook-v1.md&#x60;, sheet Follow-ups). CRM owns the &#x60;lead_follow_ups&#x60; kind:
+each row is a call already made on a lead of the Leads sheet (&#x60;lead_key&#x60;, its &#x60;source_key&#x60;), landing in the lead&#x27;s
+call history (&#x60;GET /crm/leads/{id}/calls&#x60;). The chunk contract is the customers one (&#x60;POST /crm/customers/bulk&#x60;).
+
+A row whose lead&#x27;s key has not landed yet is &#x60;to_fix&#x60; with &#x60;waiting_for&#x60; (&#x60;ref&#x60; names the lead, kind &#x60;leads&#x60;) and
+holds in the Import inbox; it lands when the owner retries it after the lead has landed (a commit never releases waiting rows; a retry of a held lead row does). A dry run takes the lead keys in
+&#x60;assume_keys.leads&#x60; as landed. Every row ends &#x60;created&#x60;, &#x60;already_there&#x60; (its &#x60;source_key&#x60; landed before) or
+&#x60;to_fix&#x60;: &#x60;required&#x60; on &#x60;source_key&#x60; or &#x60;lead_key&#x60;, &#x60;required&#x60; / &#x60;invalid&#x60; on &#x60;date&#x60; (&#x60;YYYY-MM-DD&#x60;, read as 10:00
+India time, today allowed; &#x60;YYYY-MM-DD HH:MM&#x60; India time; or RFC 3339; never in the future), &#x60;waiting_for&#x60; on &#x60;lead_key&#x60;.
+
+&#x60;outcome&#x60; is a label of the call catalogue (Connected, No answer, Busy, Wrong number, Not interested, Interested,
+Callback requested, Converted, Other, in any case); another label lands as &#x60;other&#x60; with a &#x60;mapped_to_other&#x60; note.
+The call is filed under the member &#x60;by_mobile&#x60; or &#x60;by_email&#x60; names (matched as an owner is), else under the lead&#x27;s current owner, else the lead&#x27;s creator, else the importer (held &#x60;required&#x60; on &#x60;by_mobile&#x60; only when all four are empty);
+&#x60;by_name&#x60; is kept on it when nobody matched. A past call makes no reminder and no callback; the chunk raises each
+lead&#x27;s last contact (&#x60;last_contacted_at&#x60;), asynchronously.
+
+A commit is one transaction: its calls, the keys they claim, its held rows and one &#x60;crm.lead_follow_ups_imported.v1&#x60; event
+(the import log, &#x60;GET /imports?kind&#x3D;lead_follow_ups&#x60;). &#x60;X-Command-Id&#x60; is required on a commit.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier). LeadKart staff import through an impersonation session.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportFollowUpsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: a key was taken under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/follow-ups/bulk/retry',
+		alias: 'postApiv1crmfollowUpsbulkretry',
+		description: `The retry of a &#x60;lead_follow_ups&#x60; row the Import inbox holds, as &#x60;POST /crm/leads/bulk/retry&#x60; does for a lead. It spends
+none of the company&#x27;s bulk budget. &#x60;X-Command-Id&#x60; is required. 404 &#x60;inbox_row_not_found&#x60;; 409 &#x60;inbox_row_closed&#x60;,
+&#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60;.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkRetryRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkRetryAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;inbox_row_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;inbox_payload_invalid&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -3771,7 +4690,7 @@ replays the first &#x60;201&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -3826,21 +4745,31 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/crm/leads',
 		alias: 'getApiv1crmleads',
-		description: `Returns a cursor-paginated page of CRM leads in the caller&#x27;s tenant.
+		description: `Returns a cursor-paginated page of CRM leads in the caller&#x27;s tenant, in the order &#x60;sort&#x60; names
+(the shared list grammar, ADR 0089). Repeatable filters (&#x60;stage&#x60;, &#x60;temperature&#x60;, &#x60;source&#x60;, &#x60;city&#x60;,
+&#x60;district&#x60;, &#x60;state&#x60;, &#x60;pincode&#x60;, &#x60;business_type&#x60;, &#x60;medicine_system&#x60;) OR their values within one
+parameter; different parameters AND. &#x60;product_range&#x60; and &#x60;dosage_form&#x60; (also repeatable) are the
+exception: they match leads holding ALL the values named, never any of them. &#x60;name&#x60;, &#x60;phone&#x60; and &#x60;gstin&#x60; are
+search boxes: at most one of them per request (400 &#x60;invalid_filter&#x60;). &#x60;name&#x60; is a case-insensitive
+prefix of the contact name; &#x60;phone&#x60; takes the digits typed: ten digits are an exact match on the
+number, fewer a prefix of it; &#x60;gstin&#x60; is the full 15 characters. Date params are &#x60;YYYY-MM-DD&#x60;
+civil dates on the company&#x27;s business day, inclusive at both ends.
 
-Filters (all optional): stage, temperature, assignee, city, pincode,
-business_type, medicine_system, name (pg_trgm partial match),
-product_range (repeatable — AND semantics on text[] GIN), dosage_form
-(repeatable).
+&#x60;follow_up&#x60; buckets the lead&#x27;s next pending reminder: &#x60;overdue&#x60; (due before today), &#x60;today&#x60;,
+&#x60;week&#x60; (today through six days on) and &#x60;none&#x60; (no pending reminder). &#x60;not_contacted_since&#x60; keeps
+the leads last contacted before that date, and those never contacted.
 
-Lead scope (ADR 0075), by permission: callers with neither &#x60;crm.leads.read_team&#x60;
-nor &#x60;crm.leads.read_all&#x60; see only leads assigned to themselves; &#x60;crm.leads.read_team&#x60;
-adds everyone under the caller in the reporting hierarchy; &#x60;crm.leads.read_all&#x60;
-(or &#x60;tenant.admin&#x60;, operator reach) sees the full tenant set. &#x60;?assignee&#x3D;&#x60; outside
-the caller&#x27;s scope is 403 &#x60;forbidden&#x60;. A lead outside it is 404 on the detail.
-The team includes members who have left and everyone under them (ADR 0076 H4).
-&#x60;crm.leads.read_unassigned&#x60; adds the pool of leads with no assignee yet (V5), which
-the holder may assign (within the assignment target rule).
+Owner: &#x60;owner&#x60; (repeatable member id, or &#x60;none&#x60; for the unassigned pool) and &#x60;team&#x60; (a member:
+the leads of everyone under them, the member included) are a union, narrowed by the caller&#x27;s
+lead scope (ADR 0075): an owner outside the scope is an empty page, never 403. Nothing asked is
+the caller&#x27;s own scope. The old &#x60;assignee&#x60; and &#x60;unassigned&#x60; params are gone: sending either is 400
+&#x60;invalid_filter&#x60;. &#x60;crm.leads.read_unassigned&#x60; adds the pool of leads with no assignee yet (V5).
+
+Sorts: &#x60;created&#x60;, &#x60;last_contacted&#x60;, &#x60;next_follow_up&#x60;, &#x60;name&#x60; and &#x60;temperature&#x60;; a nullable sort
+(&#x60;last_contacted&#x60;, &#x60;next_follow_up&#x60;) puts leads with no value in one block (never-contacted
+first on &#x60;last_contacted:asc&#x60;, last on &#x60;:desc&#x60;; no reminder last on &#x60;next_follow_up:asc&#x60;). The
+pool, manual, missing and handover views offer &#x60;created:desc&#x60; only (400 &#x60;sort_not_offered&#x60;
+otherwise). A cursor belongs to the sort that issued it (400 &#x60;invalid_cursor&#x60; otherwise).
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -3855,71 +4784,56 @@ the holder may assign (within the assignment target rule).
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
 			},
 			{
+				name: 'sort',
+				type: 'Query',
+				schema: sort
+			},
+			{
 				name: 'stage',
 				type: 'Query',
 				schema: z
-					.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost'])
+					.array(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']))
 					.optional()
 			},
 			{
 				name: 'temperature',
 				type: 'Query',
-				schema: z.enum(['hot', 'warm', 'cold', 'dead']).optional()
-			},
-			{
-				name: 'assignee',
-				type: 'Query',
-				schema: z.string().uuid().optional()
-			},
-			{
-				name: 'assignee_status',
-				type: 'Query',
-				schema: z.literal('left').optional()
-			},
-			{
-				name: 'unassigned',
-				type: 'Query',
-				schema: z.boolean().optional()
-			},
-			{
-				name: 'handover',
-				type: 'Query',
-				schema: z.string().uuid().optional()
+				schema: z.array(z.enum(['hot', 'warm', 'cold', 'dead'])).optional()
 			},
 			{
 				name: 'source',
 				type: 'Query',
-				schema: z.enum(['purchased', 'manual', 'imported']).optional()
-			},
-			{
-				name: 'missing',
-				type: 'Query',
-				schema: z.enum(['phone', 'pincode', 'address', 'state_code', 'owner']).optional()
+				schema: z.array(z.enum(['purchased', 'manual', 'imported'])).optional()
 			},
 			{
 				name: 'city',
 				type: 'Query',
-				schema: z.string().optional()
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'district',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'state',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
 			},
 			{
 				name: 'pincode',
 				type: 'Query',
-				schema: z.string().optional()
+				schema: z.array(z.string().regex(/^[1-9][0-9]{5}$/)).optional()
 			},
 			{
 				name: 'business_type',
 				type: 'Query',
-				schema: z.enum(['PCD', 'ThirdParty']).optional()
+				schema: z.array(z.enum(['PCD', 'ThirdParty'])).optional()
 			},
 			{
 				name: 'medicine_system',
 				type: 'Query',
-				schema: z.enum(['Allopathic', 'Ayurvedic']).optional()
-			},
-			{
-				name: 'name',
-				type: 'Query',
-				schema: z.string().optional()
+				schema: z.array(z.enum(['Allopathic', 'Ayurvedic'])).optional()
 			},
 			{
 				name: 'product_range',
@@ -3932,6 +4846,101 @@ the holder may assign (within the assignment target rule).
 				schema: z.array(z.string()).optional()
 			},
 			{
+				name: 'name',
+				type: 'Query',
+				schema: z.string().min(1).max(200).optional()
+			},
+			{
+				name: 'phone',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'gstin',
+				type: 'Query',
+				schema: z.string().min(15).max(15).optional()
+			},
+			{
+				name: 'created_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'created_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'converted_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'converted_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'last_contacted_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'last_contacted_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'not_contacted_since',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'follow_up',
+				type: 'Query',
+				schema: z.enum(['overdue', 'today', 'week', 'none']).optional()
+			},
+			{
+				name: 'has_phone',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'has_gst',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'has_drug_licence',
+				type: 'Query',
+				schema: z.boolean().optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string()).optional()
+			},
+			{
+				name: 'team',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'assignee_status',
+				type: 'Query',
+				schema: z.literal('left').optional()
+			},
+			{
+				name: 'handover',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'missing',
+				type: 'Query',
+				schema: z.enum(['phone', 'pincode', 'address', 'state_code', 'owner']).optional()
+			},
+			{
 				name: 'X-Tenant-Id',
 				type: 'Header',
 				schema: z.string().uuid().optional()
@@ -3941,7 +4950,7 @@ the holder may assign (within the assignment target rule).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter): &#x60;invalid_filter&#x60;, &#x60;invalid_sort&#x60;, &#x60;sort_not_offered&#x60;, &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;, &#x60;too_many_values&#x60; (more than 25 values of one repeated filter), &#x60;invalid_&lt;field&gt;_from&#x60;, &#x60;invalid_&lt;field&gt;_to&#x60; and &#x60;invalid_&lt;field&gt;_range&#x60; (a date range that is unreadable or ends before it starts), &#x60;invalid_&lt;field&gt;_min&#x60;, &#x60;invalid_&lt;field&gt;_max&#x60; (an amount range), &#x60;phone_query_too_short&#x60;, &#x60;search_query_too_short&#x60; and &#x60;search_query_too_long&#x60;. The body is an ErrorResponse.`,
 				schema: ErrorResponse
 			},
 			{
@@ -4036,7 +5045,7 @@ A phone already held by another lead of the company is 409 &#x60;duplicate_phone
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4118,7 +5127,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4207,7 +5216,7 @@ The response echoes the canonical (lower-case, hyphenated) &#x60;assignee_member
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4300,7 +5309,7 @@ keyset, never loaded whole; a &#x60;page_size&#x60; that is not a positive integ
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4392,7 +5401,7 @@ page is cut by an SQL keyset; a &#x60;page_size&#x60; that is not a positive int
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4487,7 +5496,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4518,7 +5527,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;notes_too_long&#x60; — over 4000 bytes; &#x60;notes_invalid_characters&#x60; — the notes hold the NUL character (U+0000); &#x60;missing_field&#x60; — the lead has no phone: the body names it (&#x60;missing{kind, record_id, record_name, field, action}&#x60;), fill the phone first`,
+				description: `&#x60;notes_too_long&#x60; — over 4000 bytes; &#x60;notes_invalid_characters&#x60; — the notes hold the NUL character (U+0000); &#x60;missing_field&#x60; — the lead has no phone: the body names it (&#x60;missing{kind, record_id, record_name, field, action}&#x60;), fill the phone first; &#x60;invalid_callback_window&#x60; — one of the two callback times alone, or the end not after the start`,
 				schema: ErrorResponse
 			},
 			{
@@ -4584,7 +5593,7 @@ A read, so ADR 0074&#x27;s mutation answers do not apply; it carries no &#x60;X-
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4672,7 +5681,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4766,7 +5775,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4798,6 +5807,185 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 422,
 				description: `&#x60;reason_required&#x60; — reason missing; &#x60;reason_too_long&#x60; — over 1000 bytes (it used to be reported as &#x60;invalid_stage&#x60;); &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/crm/leads/:leadId/notes',
+		alias: 'getApiv1crmleadsLeadIdnotes',
+		description: `Newest first, cursor-paginated (ADR 0038); each row names the member who wrote it by membership id, a
+member who has left included; a note an import carried also names its author as the file wrote it
+(&#x60;by_name&#x60;). Notes are append-only: there is no route that edits or removes one. Gate &#x60;crm.leads.read&#x60;; a
+lead outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;. A &#x60;page_size&#x60; that is not a positive integer
+is 400 &#x60;invalid_page_size&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListLeadNotesResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/:leadId/notes',
+		alias: 'postApiv1crmleadsLeadIdnotes',
+		description: `Adds one note and emits &#x60;crm.lead_note_added.v1&#x60;. A lead in ANY stage takes a note, a lost or a converted
+lead included. A note is never edited or removed (ADR 0071). Gate &#x60;crm.leads.manage&#x60;; single-lead access
+follows the list rule: a lead outside the caller&#x27;s scope answers 404 &#x60;lead_not_found&#x60;, exactly like a lead
+that does not exist.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ body: z.string().min(1).max(2000) }).passthrough()
+			},
+			{
+				name: 'leadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.object({ id: z.string().uuid() }).passthrough(),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors.body &#x3D; [required]&#x60; — the body is empty or blank; &#x60;body_too_long&#x60; — over 2000 characters; &#x60;body_invalid_characters&#x60; — the body holds the NUL character (U+0000)`,
 				schema: ErrorResponse
 			},
 			{
@@ -4860,7 +6048,7 @@ integer is 400 &#x60;invalid_page_size&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4956,7 +6144,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -4982,11 +6170,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `The tenant selected by &#x60;X-Tenant-Id&#x60; is suspended, so it can be
-read and its lifecycle managed but not written otherwise (&#x60;tenant_not_active&#x60;).
-Routes that carry the tenant in the path (&#x60;/api/v1/tenants/{tenantId}/...&#x60;) are
-exempt: the path is authoritative there, with or without the header.
-`,
+				description: `&#x60;lead_terminal&#x60; — the lead is lost: a lost lead takes no reminder (a converted lead does); or &#x60;tenant_not_active&#x60; — the company is suspended`,
 				schema: ErrorResponse
 			},
 			{
@@ -5055,7 +6239,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5149,7 +6333,7 @@ does not exist.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5207,6 +6391,116 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/crm/leads/bulk',
+		alias: 'postApiv1crmleadsbulk',
+		description: `Leads workbook importer (&#x60;docs/import/leads-workbook-v1.md&#x60;, sheet Leads). CRM owns the &#x60;leads&#x60; kind: each row
+lands as a lead of source &#x60;imported&#x60; at the stage and temperature it names (stage blank: &#x60;new&#x60;, temperature
+blank: &#x60;warm&#x60;), carrying the import and the row&#x27;s &#x60;source_key&#x60;. The chunk contract is the customers one
+(&#x60;POST /crm/customers/bulk&#x60;): 1 to 500 rows under the 1 MiB body limit, a dry run first, &#x60;import_id&#x60; on every later
+chunk, 200 &#x60;{import_id, results}&#x60; for a dry run and a commit alike, a row problem never refuses the chunk.
+
+Every row ends in one state:
+- &#x60;created&#x60; / &#x60;incomplete&#x60;: a lead (&#x60;incomplete&#x60; misses &#x60;phone&#x60;, &#x60;pincode&#x60;, &#x60;address&#x60;, &#x60;state_code&#x60; or &#x60;owner&#x60;;
+  &#x60;missing_fields&#x60; names each). Its owner is matched by &#x60;owner_mobile&#x60; or &#x60;owner_email&#x60;, never by name; nobody
+  holding them yet leaves the lead waiting for that member. A value that cannot be kept is left out with a note
+  (&#x60;invalid&#x60;, &#x60;too_long&#x60;). A lost row without &#x60;lost_reason&#x60; lands with the reason &#x60;Not given (imported)&#x60; and a
+  &#x60;defaulted&#x60; note on &#x60;lost_reason&#x60;.
+- &#x60;already_there&#x60;: its source key was imported before as a lead (customers have their own key space); skipped.
+- &#x60;to_fix&#x60;: &#x60;reasons&#x60; say why; a commit holds the row in the Import inbox. &#x60;required&#x60; / &#x60;too_long&#x60; on
+  &#x60;source_key&#x60; or &#x60;name&#x60;; &#x60;duplicate_in_workbook&#x60;; &#x60;invalid&#x60; on &#x60;stage&#x60; or &#x60;temperature&#x60; (an unknown value);
+  &#x60;clashes_with&#x60; on &#x60;phone&#x60; (a lead of the company holds it, &#x60;record_id&#x60;, or an earlier row of the import,
+  &#x60;ref&#x60;): one phone is one lead.
+
+&#x60;notes&#x60; becomes the lead&#x27;s note and &#x60;next_follow_up&#x60; (&#x60;YYYY-MM-DD&#x60;, 10:00 of the company day, or
+&#x60;YYYY-MM-DD HH:MM&#x60;) one reminder for the lead&#x27;s owner (the importer when nobody owns it yet), written
+asynchronously after the commit; a lost lead takes no reminder (&#x60;lead_terminal&#x60; note).
+
+A commit is one transaction: its leads, the keys they claim, its to-fix rows held in the inbox and one
+&#x60;crm.leads_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;leads&#x60;). &#x60;X-Command-Id&#x60; is required on a commit and
+replays the stored 200 to a retry. Every chunk spends one token of the company&#x27;s bulk import budget.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier). LeadKart staff import through an impersonation session.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkImportLeadsRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkLandingAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;import_conflict&#x60;: a key or phone was taken under the commit; nothing was written`,
+				schema: ErrorResponse
+			},
+			{
+				status: 413,
+				description: `&#x60;import_chunk_too_large&#x60;: the body is over 1 MiB; send fewer rows`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/crm/leads/bulk-assign',
 		alias: 'postApiv1crmleadsbulkAssign',
 		description: `ADR 0076 L6. Name exactly one of &#x60;lead_ids&#x60; (up to 500), &#x60;from_assignee_membership_id&#x60;
@@ -5253,7 +6547,7 @@ The answer is its own envelope (ADR 0074 section 4), not a lead; the count field
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5269,6 +6563,100 @@ The answer is its own envelope (ADR 0074 section 4), not a lead; the count field
 			{
 				status: 422,
 				description: `&#x60;reason_required&#x60;; &#x60;reason_too_long&#x60;; &#x60;reason_invalid_characters&#x60;; &#x60;same_assignee&#x60;; &#x60;assignee_not_eligible&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/bulk/retry',
+		alias: 'postApiv1crmleadsbulkretry',
+		description: `The retry of a leads row the Import inbox holds: CRM reads the held row at the &#x60;version&#x60; the caller read and lands its
+payload under the row&#x27;s import, as a one-row chunk (the rules of &#x60;POST /crm/leads/bulk&#x60;). It spends none of the
+company&#x27;s bulk budget. &#x60;X-Command-Id&#x60; is required. 404 &#x60;inbox_row_not_found&#x60;; 409 &#x60;inbox_row_closed&#x60;,
+&#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60;.
+
+Gate &#x60;crm.leads.import&#x60; (admin tier).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkRetryRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkRetryAnswer,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;import_request_invalid&#x60; or &#x60;command_id_required&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;inbox_row_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; or &#x60;import_conflict&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;inbox_payload_invalid&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -5323,7 +6711,7 @@ member outside the caller&#x27;s lead scope is 403 &#x60;forbidden&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5374,17 +6762,274 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/crm/leads/reminder-additions',
+		alias: 'postApiv1crmleadsreminderAdditions',
+		description: `Up to 200 &#x60;lead_ids&#x60;, one &#x60;due_at&#x60;: each lead gets one manual reminder, for the lead&#x27;s owner, or for the
+caller when it has none. A lost lead takes none (skipped as &#x60;lead_terminal&#x60;); a lead the caller cannot see
+is skipped as &#x60;lead_not_found&#x60;. Each lead is its own transaction. &#x60;X-Command-Id&#x60; is required: each reminder&#x27;s
+id is derived from the lead and the command id, so the same call sent again after a failure part-way
+(or twice at once) adds nothing twice, and the call&#x27;s &#x60;batch_id&#x60; is its command id; &#x60;crm.reminder_created.v1&#x60;
+carries it. Gate &#x60;crm.leads.manage&#x60;. Answers: 400 malformed body, no &#x60;lead_ids&#x60;, a bad id,
+&#x60;command_id_required&#x60;, &#x60;too_many_leads&#x60; (over 200 distinct ids, counted after de-duplication); 422
+&#x60;invalid_due_at&#x60; (missing), &#x60;notes_too_long&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkAddRemindersRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkChangeResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;invalid_due_at&#x60;; &#x60;notes_too_long&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/stage-changes',
+		alias: 'postApiv1crmleadsstageChanges',
+		description: `Up to 200 &#x60;lead_ids&#x60;, one stage: each lead goes through the same rules as &#x60;POST /crm/leads/{leadId}/stage&#x60;
+(a forward step), or converts (&#x60;converted&#x60;) or is lost
+(&#x60;lost&#x60;, which needs &#x60;lost_reason&#x60;). Each lead is its own transaction and emits its own event naming who
+changed it. A lead the caller cannot see (or that does not exist) is skipped as &#x60;lead_not_found&#x60;, a lost
+or converted lead as &#x60;lead_terminal&#x60;, a stage the lead cannot move to (a backtrack or a skip) as
+&#x60;stage_not_allowed&#x60;, a lead already at the stage as &#x60;unchanged&#x60; (nothing written, not counted in &#x60;changed&#x60;);
+the rest of the call stands. Events the call writes (&#x60;crm.lead_stage_changed.v1&#x60;, &#x60;crm.lead_converted.v1&#x60;, &#x60;crm.lead_lost.v1&#x60;) carry the call&#x27;s &#x60;batch_id&#x60;. Retried with the same &#x60;X-Command-Id&#x60; it replays the
+stored answer and changes nothing twice. Gate &#x60;crm.leads.manage&#x60;.
+
+Answers: 400 malformed body, no &#x60;lead_ids&#x60;, an id that is not a UUID, &#x60;invalid_stage&#x60;, &#x60;too_many_leads&#x60;
+(over 200 distinct ids, counted after de-duplication); 422 &#x60;reason_required&#x60; (lost without &#x60;lost_reason&#x60;), &#x60;reason_too_long&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkChangeStageRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkChangeResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;reason_required&#x60;; &#x60;reason_too_long&#x60;; &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/crm/leads/temperature-changes',
+		alias: 'postApiv1crmleadstemperatureChanges',
+		description: `Up to 200 &#x60;lead_ids&#x60;, one temperature. Each lead is its own transaction. A lead the caller cannot see is
+skipped as &#x60;lead_not_found&#x60;, a lost or converted lead as &#x60;lead_terminal&#x60;, a lead already at the temperature as
+&#x60;unchanged&#x60; (nothing written, not counted in &#x60;changed&#x60;). Events the call writes
+(&#x60;crm.lead_temperature_changed.v1&#x60;) carry the call&#x27;s &#x60;batch_id&#x60;. Retried with the same &#x60;X-Command-Id&#x60; it
+replays the stored answer. Gate &#x60;crm.leads.manage&#x60;. Answers: 400 malformed body, no &#x60;lead_ids&#x60;, a bad id,
+&#x60;invalid_temperature&#x60;, &#x60;too_many_leads&#x60; (over 200 distinct ids, counted after de-duplication).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: BulkChangeTemperatureRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: BulkChangeResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/crm/reminders',
 		alias: 'getApiv1crmreminders',
-		description: `Returns a cursor-paginated page of pending reminders in the
-caller&#x27;s tenant, sorted by &#x60;due_at&#x60; ASC (overdue first,
-upcoming after). Filters: &#x60;type&#x60;, &#x60;assignee&#x60;, &#x60;lead_id&#x60;.
+		description: `Returns a cursor-paginated page of pending reminders in the caller&#x27;s tenant, in the order &#x60;sort&#x60;
+names (default &#x60;due:asc&#x60;: overdue first), each row naming its lead (&#x60;lead_name&#x60;, &#x60;lead_phone_e164&#x60;,
+&#x60;lead_city&#x60;). &#x60;due&#x60; buckets on the company&#x27;s business day: &#x60;overdue&#x60; is before now, &#x60;today&#x60; from now
+to the end of the day, &#x60;upcoming&#x60; after it; &#x60;due_from&#x60; / &#x60;due_to&#x60; are inclusive civil dates on that
+day. &#x60;owner&#x60; (repeatable) and &#x60;team&#x60; name the member a reminder reminds (the reminder&#x27;s
+&#x60;assigned_to&#x60;), &#x60;owner&#x3D;none&#x60; is refused &#x60;invalid_filter&#x60;; &#x60;phone&#x60; and &#x60;name&#x60; find the lead (one at a
+time) and answer &#x60;422 search_too_broad&#x60; when they name more than 500 leads. &#x60;assignee&#x60; is gone:
+&#x60;400 invalid_filter&#x60;.
 
-A reminder is visible exactly when its LEAD is (ADR 0076 V6): the list holds
-the reminders on leads in the caller&#x27;s lead scope, whoever each reminds. The
-reminder&#x27;s own assignee (&#x60;assignee&#x60;) only narrows the list further; naming a
-member outside the scope is not an error, it just finds nothing. The route
+A reminder is visible exactly when its LEAD is (ADR 0076 V6): the list holds the reminders on leads
+in the caller&#x27;s lead scope, whoever each reminds; every filter only narrows it further. The route
 honours &#x60;X-Tenant-Id&#x60; (reads only), so it can also answer the scope errors below.
 `,
 		requestFormat: 'json',
@@ -5400,14 +7045,49 @@ honours &#x60;X-Tenant-Id&#x60; (reads only), so it can also answer the scope er
 				schema: z.number().int().gte(1).lte(200).optional().default(50)
 			},
 			{
-				name: 'type',
+				name: 'sort',
 				type: 'Query',
-				schema: z.enum(['callback', 'mature_lead', 'manual']).optional()
+				schema: sort__2
 			},
 			{
-				name: 'assignee',
+				name: 'due',
+				type: 'Query',
+				schema: z.enum(['overdue', 'today', 'upcoming']).optional()
+			},
+			{
+				name: 'due_from',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'due_to',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'type',
+				type: 'Query',
+				schema: z.array(z.enum(['callback', 'mature_lead', 'manual'])).optional()
+			},
+			{
+				name: 'owner',
+				type: 'Query',
+				schema: z.array(z.string().uuid()).optional()
+			},
+			{
+				name: 'team',
 				type: 'Query',
 				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'phone',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'name',
+				type: 'Query',
+				schema: z.string().min(1).max(200).optional()
 			},
 			{
 				name: 'responsible',
@@ -5429,13 +7109,7 @@ honours &#x60;X-Tenant-Id&#x60; (reads only), so it can also answer the scope er
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;X-Tenant-Id&#x60; is malformed or supplied more than once (&#x60;invalid_tenant_scope&#x60;), or
-differs from the tenant in the URL (&#x60;tenant_scope_conflict&#x60;). Every platform-tenant
-member (is_platform with the platform slug anchor, not an impersonation token) can
-see it, whether or not they hold scope authority; every other caller has the header
-ignored. The same 400 also covers an invalid list filter or cursor on routes that
-take them, and a &#x60;page_size&#x60; that is not a positive integer (&#x60;invalid_page_size&#x60;).
-`,
+				description: `A list query the shared grammar refused (ADR 0089, list sort and filter): &#x60;invalid_filter&#x60;, &#x60;invalid_sort&#x60;, &#x60;sort_not_offered&#x60;, &#x60;invalid_cursor&#x60;, &#x60;invalid_page_size&#x60;, &#x60;too_many_values&#x60; (more than 25 values of one repeated filter), &#x60;invalid_&lt;field&gt;_from&#x60;, &#x60;invalid_&lt;field&gt;_to&#x60; and &#x60;invalid_&lt;field&gt;_range&#x60; (a date range that is unreadable or ends before it starts), &#x60;invalid_&lt;field&gt;_min&#x60;, &#x60;invalid_&lt;field&gt;_max&#x60; (an amount range), &#x60;phone_query_too_short&#x60;, &#x60;search_query_too_short&#x60; and &#x60;search_query_too_long&#x60;. The body is an ErrorResponse.`,
 				schema: ErrorResponse
 			},
 			{
@@ -5461,6 +7135,11 @@ be used to probe which tenants exist.
 			{
 				status: 404,
 				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;search_too_broad&#x60;: the &#x60;name&#x60; or &#x60;phone&#x60; search names more than 500 leads`,
 				schema: ErrorResponse
 			},
 			{
@@ -5528,7 +7207,7 @@ reminder assigned to their own membership; any other reminder answers 404
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5586,6 +7265,102 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
+		path: '/api/v1/crm/reminders/:reminderId/reschedule',
+		alias: 'postApiv1crmremindersReminderIdreschedule',
+		description: `Moves a PENDING reminder to &#x60;due_at&#x60; (which must be after now) and, when &#x60;notes&#x60; is present, replaces
+its note; an absent &#x60;notes&#x60; keeps it. The reminder&#x27;s due notice re-arms: it notifies again at the new
+time. Rescheduling to the time it already has changes nothing and raises nothing. A sent or cancelled
+reminder answers 409 &#x60;reminder_not_pending&#x60;. Emits &#x60;crm.reminder_rescheduled.v1&#x60;.
+The answer (ADR 0074) is the reminder as its row in &#x60;GET /crm/reminders&#x60; (the lead&#x27;s name, phone and
+city included; there is no single-reminder GET).
+A caller without &#x60;crm.leads.read_all&#x60; (and without operator reach) reaches only a reminder whose lead
+is theirs to see; any other reminder answers 404 &#x60;reminder_not_found&#x60;, before any 409 or 422.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: RescheduleReminderRequest
+			},
+			{
+				name: 'reminderId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ReminderDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;reminder_not_pending&#x60; — the reminder is sent or cancelled`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;due_in_past&#x60; — &#x60;due_at&#x60; is not after now; &#x60;invalid_due_at&#x60; — &#x60;due_at&#x60; missing; &#x60;notes_too_long&#x60;, &#x60;notes_invalid_characters&#x60; — the note`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
 		path: '/api/v1/crm/reminders/:reminderId/sent',
 		alias: 'postApiv1crmremindersReminderIdsent',
 		description: `Flips state to &#x60;sent&#x60;. Refused on already-terminal reminders.
@@ -5616,7 +7391,7 @@ reminder assigned to their own membership; any other reminder answers 404
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5692,7 +7467,7 @@ least one field (&#x60;incomplete&#x60;), in this order:
   action-blocking field at any stage, but the counts, like &#x60;GET /crm/leads?missing&#x3D;&#x60;, read the
   customers).
 - &#x60;opening_receivable&#x60;: what customers still owe from the old books (the opening rows
-  &#x60;GET /orders/receivables&#x60; lists, after the cover of their opening credits); field &#x60;bill_number&#x60;
+  &#x60;GET /orders/receivables&#x60; lists: each at its stored outstanding, net of the credit applied to it); field &#x60;bill_number&#x60;
   (a bill imported without one; blocks nothing). Lane OA round 1.
 - &#x60;opening_payable&#x60;: what the company still owes its suppliers from the old books (the opening rows
   &#x60;GET /purchase/payables&#x60; lists); field &#x60;bill_number&#x60;, as above.
@@ -5833,7 +7608,7 @@ and the four transitions; nothing is written.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -5931,7 +7706,8 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 						'dispatched',
 						'in_transit',
 						'delivered',
-						'failed'
+						'failed',
+						'withdrawn'
 					])
 					.optional()
 			},
@@ -5955,7 +7731,7 @@ caller&#x27;s own leads; a note outside the scope is not listed. A read, never &
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6031,7 +7807,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6112,7 +7888,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6204,7 +7980,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6230,7 +8006,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. &#x60;invalid_status_transition&#x60; — the note is &#x60;in_transit&#x60;, &#x60;delivered&#x60; or &#x60;failed&#x60;. The refusals of the order and the goods (&#x60;order_not_invoiced&#x60;, &#x60;order_not_dispatchable&#x60;, &#x60;order_stock_not_held&#x60;, &#x60;order_stock_mismatch&#x60;, &#x60;order_stock_expired&#x60;) are no longer answers of this call: they arrive as &#x60;dispatch_failure.code&#x60; on a &#x60;dispatch_failed&#x60; note, and nothing moved (the order is back in &#x60;invoiced&#x60;).`,
+				description: `&#x60;dispatch_in_progress&#x60; — the note is &#x60;dispatching&#x60; for another docket (or a person is moving it by hand while the saga runs); wait for the outcome. &#x60;invalid_status_transition&#x60; — the note is &#x60;in_transit&#x60;, &#x60;delivered&#x60;, &#x60;failed&#x60; or &#x60;withdrawn&#x60; (its order went back to quotation; the next pack makes it &#x60;pending&#x60;). The refusals of the order and the goods (&#x60;order_not_invoiced&#x60;, &#x60;order_not_dispatchable&#x60;, &#x60;order_stock_not_held&#x60;, &#x60;order_stock_mismatch&#x60;, &#x60;order_stock_expired&#x60;) are no longer answers of this call: they arrive as &#x60;dispatch_failure.code&#x60; on a &#x60;dispatch_failed&#x60; note, and nothing moved (the order is back in &#x60;invoiced&#x60;).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6296,7 +8072,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6383,7 +8159,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6566,7 +8342,7 @@ who may decide nothing, or an impersonation session, gets an empty page. Keyset-
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6624,7 +8400,7 @@ caller, and a missing id, get the same 404 (&#x60;email_change_request_not_found
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6709,7 +8485,7 @@ state (409 &#x60;email_change_request_not_pending&#x60;) → under the lock: req
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6781,7 +8557,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6855,7 +8631,7 @@ eligibility and check order as approve. The requester is told in their inbox.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -6984,7 +8760,7 @@ that drove it is gone). Lines are never deleted.
 &#x60;kind&#x60; is required (400 &#x60;invalid_filter&#x60; without it or for a value outside &#x60;ImportKind&#x60;); reading a kind
 needs that kind&#x27;s import permission (&#x60;users&#x60;: &#x60;identity.users.import&#x60;; &#x60;suppliers&#x60;, &#x60;opening_payables&#x60;:
 &#x60;purchase.suppliers.import&#x60;; &#x60;products&#x60;, &#x60;batches&#x60;: &#x60;inventory.catalog.import&#x60;; &#x60;customers&#x60;:
-&#x60;crm.customers.import&#x60;; &#x60;customer_accounts&#x60;, &#x60;opening_receivables&#x60;: &#x60;orders.customers.import&#x60;), else 403
+&#x60;crm.customers.import&#x60;; &#x60;leads&#x60;, &#x60;lead_follow_ups&#x60;: &#x60;crm.leads.import&#x60;; &#x60;customer_accounts&#x60;, &#x60;opening_receivables&#x60;: &#x60;orders.customers.import&#x60;), else 403
 &#x60;forbidden&#x60;. The route admits a caller holding the import permission of any kind. LeadKart staff read a
 company&#x27;s &#x60;users&#x60; log inside its operator scope (&#x60;X-Tenant-Id&#x60;) through the platform equivalents
 (&#x60;platform.users.create&#x60;, &#x60;platform.users.manage&#x60;); the workbook kinds have none: staff import and read them
@@ -7004,6 +8780,8 @@ staff person) is answered to a platform operator only, never to the company (ADR
 					'batches',
 					'users',
 					'customers',
+					'leads',
+					'lead_follow_ups',
 					'customer_accounts',
 					'opening_receivables',
 					'opening_payables'
@@ -7151,7 +8929,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		description: `The Import inbox (ADR 0081): the rows a workbook import held to fix (&#x60;to_fix&#x60;), newest first, keyset-paginated
 (&#x60;cursor&#x60;, &#x60;page_size&#x60;) on the time each was held. &#x60;kind&#x60; (repeatable) keeps the rows of those workbook kinds; each
 needs that kind&#x27;s import permission (&#x60;suppliers&#x60;, &#x60;opening_payables&#x60;: &#x60;purchase.suppliers.import&#x60;; &#x60;products&#x60;,
-&#x60;batches&#x60;: &#x60;inventory.catalog.import&#x60;; &#x60;customers&#x60;: &#x60;crm.customers.import&#x60;; &#x60;customer_accounts&#x60;,
+&#x60;batches&#x60;: &#x60;inventory.catalog.import&#x60;; &#x60;customers&#x60;: &#x60;crm.customers.import&#x60;; &#x60;leads&#x60;, &#x60;lead_follow_ups&#x60;: &#x60;crm.leads.import&#x60;; &#x60;customer_accounts&#x60;,
 &#x60;opening_receivables&#x60;: &#x60;orders.customers.import&#x60;), else 403
 &#x60;forbidden&#x60;. Without &#x60;kind&#x60; the list holds every kind the caller may import. &#x60;import_id&#x60; keeps one import&#x27;s
 rows; &#x60;status&#x60; keeps &#x60;open&#x60; (the default), &#x60;resolved&#x60; or &#x60;dismissed&#x60; rows. The route admits a caller holding the
@@ -7846,7 +9624,7 @@ Append-only ledger ordered (occurred_at, id) DESC. Optional
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -7940,7 +9718,7 @@ stays. A batch without a licence is incomplete, never refused.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -8014,7 +9792,7 @@ key is landed.
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_body&#x60; or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;invalid_body&#x60; or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -8158,7 +9936,7 @@ other fields still answer &#x60;validation_failed&#x60; with a message only.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -8638,7 +10416,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		path: '/api/v1/inventory/products/:productId/batches',
 		alias: 'getApiv1inventoryproductsProductIdbatches',
 		description: `Requires &#x60;inventory.stock.read&#x60; OR &#x60;inventory.stock.manage&#x60;.
-Returns live batches ordered by expiry_date DESC. Batches past the
+Returns the product&#x27;s batches ordered by expiry_date DESC, id DESC, the batches without an
+expiry date (imported, waiting for it to be filled) FIRST. Those are always listed. Batches past the
 company sellable cut-off (&#x60;sellable: false&#x60;) are excluded by default
 (pass &#x60;include_expired&#x3D;true&#x60; to include them).
 `,
@@ -8937,7 +10716,7 @@ Gate &#x60;inventory.stock.read&#x60; or &#x60;.manage&#x60;, as the per-batch l
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9095,7 +10874,7 @@ exactly one supplier carries puts the supplier&#x27;s name in &#x60;manufacturer
 blocks on the manufacturer. &#x60;hsn_code&#x60;, &#x60;dosage_form&#x60;, &#x60;pack_size&#x60;, &#x60;category&#x60;, &#x60;composition&#x60; that are not
 valid are dropped with a note.
 
-&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60;). Every chunk spends one token of the
+&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;command_id_required&#x60;). Every chunk spends one token of the
 company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A commit the company changed under
 (a SKU or key taken meanwhile) is 409 &#x60;import_conflict&#x60;, nothing written. A body over 1 MiB is 413
 &#x60;import_chunk_too_large&#x60;. &#x60;assume_keys&#x60; (dry runs only) names keys earlier chunks of this run are taken to land;
@@ -9125,7 +10904,7 @@ or LeadKart staff inside the company&#x27;s operator scope (the product then nam
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -9201,7 +10980,7 @@ on what lands (batches waiting on a product key) are released by the Imports mod
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;invalid_body&#x60; (not one JSON object of the request&#x27;s members; &#x60;row_id&#x60; or &#x60;version&#x60; missing) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;invalid_body&#x60; (not one JSON object of the request&#x27;s members; &#x60;row_id&#x60; or &#x60;version&#x60; missing) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -9293,7 +11072,8 @@ INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed
 						'purchase_bill_due',
 						'email_change',
 						'members_added',
-						'member_signed_in_elsewhere'
+						'member_signed_in_elsewhere',
+						'account_security'
 					])
 					.optional()
 			}
@@ -9302,7 +11082,7 @@ INB-C1: dismissed notifications are left out unless &#x60;include&#x3D;dismissed
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9370,7 +11150,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9443,7 +11223,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9605,6 +11385,105 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/advance-refunds/:advanceRefundId/reversals',
+		alias: 'postApiv1ordersadvanceRefundsAdvanceRefundIdreversals',
+		description: `Apply credit plan 2 T9, T13. A reversing row (same receipt and amount, the reason and the author pair): the
+receipt&#x27;s money goes back on account and the refund names its reversal (&#x60;reversed_by_id&#x60;). A reversal is never
+reversed (409 &#x60;reversal_not_reversible&#x60;), a refund only once (409 &#x60;already_reversed&#x60;). Unknown, or its customer
+outside the caller&#x27;s lead scope: 404 &#x60;advance_refund_not_found&#x60;, before any 409/422. Answers 200 the refund&#x27;s
+receipt as its GET to a holder of &#x60;orders.payments.read&#x60; who sees it, else 204. An &#x60;advanceRefundId&#x60; that is no
+UUID is 400 &#x60;invalid_id&#x60;. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ reason: z.string().min(1) }).passthrough()
+			},
+			{
+				name: 'advanceRefundId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ReceiptDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;reversal_not_reversible&#x60;, &#x60;already_reversed&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), &#x60;reason_too_long&#x60;, &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/approvals',
 		alias: 'getApiv1ordersapprovals',
@@ -9648,7 +11527,7 @@ permission still sees and withdraws their own; approve and reject need one of th
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9715,7 +11594,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9778,7 +11657,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 requester), &#x60;over_your_limit&#x60;, &#x60;permission_required&#x60; (&#x60;orders.discounts.approve&#x60; /
 &#x60;orders.write_offs.approve&#x60;), &#x60;impersonation_cannot_decide&#x60;; 404 &#x60;approval_not_found&#x60; for a
 request outside the caller&#x27;s chain. Approving a write-off posts it in the same transaction,
-under the order lock, against the balance still outstanding; when a payment or a credit note
+under the customer&#x27;s money lock, against the balance still outstanding; when a payment or a credit note
 settled that balance while the request waited, the decision closes the request (it reads
 &#x60;superseded&#x60;, leaving every decide box), nothing is written off, and the answer is 409
 &#x60;write_off_outlived&#x60;. Answers the request as &#x60;GET&#x60; returns it (ADR 0074), else 204.
@@ -9800,7 +11679,7 @@ settled that balance while the request waited, the decision closes the request (
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9820,7 +11699,7 @@ settled that balance while the request waited, the decision closes the request (
 			},
 			{
 				status: 409,
-				description: `&#x60;invalid_state_transition&#x60; (no longer pending), &#x60;write_off_outlived&#x60; (the balance was settled while it waited; the request is now closed)`,
+				description: `&#x60;invalid_state_transition&#x60; (no longer pending), &#x60;write_off_outlived&#x60; (the balance was settled while it waited; the request is now closed), &#x60;receivable_opening&#x60; (the invoice was just issued and its balance is still opening; try again in a few seconds)`,
 				schema: ErrorResponse
 			},
 			{
@@ -9877,7 +11756,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -9954,7 +11833,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10020,7 +11899,8 @@ web previews the numbers and monthly dates and sends each). 1 to 24 cheques. Any
 refuses the whole series: 409 &#x60;cheque_duplicate&#x60; (a number already in play on that bank, or
 repeated in the series), 422 &#x60;cheque_stale&#x60;, &#x60;allocation_exceeds_amount&#x60;, &#x60;allocation_order_invalid&#x60;,
 &#x60;invalid_date&#x60;, &#x60;validation_failed&#x60; (the detail names the cheque: &quot;cheque 3 of the series&quot;).
-A customer outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;. Answers 201 &#x60;{ids}&#x60;, in the
+A customer that is not there, or outside the caller&#x27;s lead scope, is 404 &#x60;lead_not_found&#x60; (for a whole-company
+caller too). Answers 201 &#x60;{ids}&#x60;, in the
 order given (the route&#x27;s own envelope for a create of many, ADR 0074). Gate &#x60;orders.payments.record&#x60;.
 `,
 		requestFormat: 'json',
@@ -10045,7 +11925,7 @@ order given (the route&#x27;s own envelope for a create of many, ADR 0074). Gate
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10173,7 +12053,7 @@ caller&#x27;s orders lead scope (ADR 0075). Gate &#x60;orders.payments.read&#x60
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10231,7 +12111,8 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 Number is 6 digits; &#x60;cheque_date&#x60; may be after &#x60;received_on&#x60; (a post-dated cheque). Allocations
 name the customer&#x27;s orders it pays; their sum may not exceed the amount. Answers 201 with the
 cheque. 409 &#x60;cheque_duplicate&#x60; (the same number on the same bank is already in play), 422
-&#x60;cheque_stale&#x60;, &#x60;allocation_exceeds_amount&#x60;, &#x60;allocation_order_invalid&#x60;, &#x60;validation_failed&#x60;.
+&#x60;cheque_stale&#x60;, &#x60;allocation_exceeds_amount&#x60;, &#x60;allocation_order_invalid&#x60;, &#x60;validation_failed&#x60;. A customer
+that is not there, or outside the caller&#x27;s lead scope, is 404 &#x60;lead_not_found&#x60; (for a whole-company caller too).
 Gate &#x60;orders.payments.record&#x60;.
 `,
 		requestFormat: 'json',
@@ -10256,7 +12137,7 @@ Gate &#x60;orders.payments.record&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10347,7 +12228,7 @@ exist, is 404 &#x60;cheque_not_found&#x60;. Gate &#x60;orders.payments.read&#x60
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10443,7 +12324,7 @@ Answers 200 with the cheque (ADR 0074). Gate &#x60;orders.payments.record&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10549,7 +12430,7 @@ follow-up to them) and &#x60;after_clearance&#x60;. Gate &#x60;orders.cheques.re
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10649,7 +12530,7 @@ date. 409 &#x60;invalid_cheque_transition&#x60; from any other state. Gate &#x60
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10753,7 +12634,7 @@ cheque. Gate &#x60;orders.cheques.reconcile&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10856,7 +12737,7 @@ slip holds the cheque (deposit the slip, or take the cheque off it first): the p
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -10956,7 +12837,7 @@ served (the drawer&#x27;s 15 days run from service). Only a Section 138 eligible
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11025,7 +12906,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/orders/cheques/:chequeId/representations',
 		alias: 'postApiv1orderschequesChequeIdrepresentations',
-		description: `&#x60;bounced&#x60; to &#x60;in_hand&#x60;, presentations plus one. 422 &#x60;cheque_stale&#x60; after the three months.
+		description: `&#x60;bounced&#x60; to &#x60;in_hand&#x60;, presentations plus one. 422 &#x60;cheque_stale&#x60; after the three months. 409
+&#x60;cheque_order_cancelled&#x60; while an order the cheque is allocated to is cancelled: its clearance would bring money
+onto an order whose cancel was settled, so re-allocate the cheque first (apply credit plan 2 T10).
 Gate &#x60;orders.cheques.reconcile&#x60;.
 `,
 		requestFormat: 'json',
@@ -11055,7 +12938,7 @@ Gate &#x60;orders.cheques.reconcile&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11085,7 +12968,7 @@ be used to probe which tenants exist.
 			},
 			{
 				status: 409,
-				description: `Conflict with the current state of the resource (see the &#x60;error&#x60; code)`,
+				description: `&#x60;cheque_order_cancelled&#x60; — an order the cheque is allocated to is cancelled: re-allocate the cheque, then present it again. Otherwise &#x60;invalid_cheque_transition&#x60; (the cheque is not bounced).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11155,7 +13038,7 @@ slip holds the cheque. Gate &#x60;orders.cheques.reconcile&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11256,7 +13139,7 @@ Gate &#x60;orders.cheques.reconcile&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11322,15 +13205,334 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/credit-applications',
+		alias: 'postApiv1orderscreditApplications',
+		description: `Apply credit plan 2 T13. Sets a source&#x27;s credit against invoices and opening bills of the same customer
+(&#x60;party_id&#x60;), in one transaction under the customer&#x27;s money lock. Sources (&#x60;source_kind&#x60;): &#x60;receipt&#x60; (its
+&#x60;on_account_paise&#x60;; a receipt cancelled, or pending or held for an order, holds none), &#x60;opening&#x60; (an opening
+receivable below zero) and &#x60;invoice&#x60; (an overpaid invoice, below zero); anything that holds no credit is 409
+&#x60;source_not_credit&#x60;. Targets (&#x60;target_kind&#x60;): &#x60;invoice&#x60;, &#x60;opening&#x60; (an open bill: outstanding ≥ 1). An invoice of an order that is cancelled and not settled yet is frozen until its settlement runs: neither a source nor a target (409 &#x60;order_settling&#x60;); once settled the normal rules apply again. Refusals
+(plan 1&#x27;s vocabulary): more than the source holds 409 &#x60;exceeds_credit&#x60;; more than a target owes 409
+&#x60;exceeds_outstanding&#x60; (the write-off&#x27;s 422 stays: its own route); a target that owes nothing 409 &#x60;target_not_open&#x60;;
+an invoice whose receivable opens a moment later 409 &#x60;receivable_opening&#x60;; the source or a target of another
+customer the caller sees 422 &#x60;not_same_party&#x60;; &#x60;applied_on&#x60; before the source&#x27;s or a target&#x27;s document date 422
+&#x60;applied_before_document&#x60; (a receipt&#x27;s &#x60;received_on&#x60;, an opening&#x27;s &#x60;bill_date&#x60;, an invoice&#x27;s business day of
+issue), after the business day 422 &#x60;date_in_future&#x60; (omitted it is the business day); the batch&#x27;s shape (1 to
+100 lines, distinct targets, each above 0) 422 &#x60;validation_failed&#x60;. A refused line names itself:
+&#x60;errors[&quot;applications[i].&lt;field&gt;&quot;] &#x3D; [code]&#x60;. An id (&#x60;party_id&#x60;, &#x60;source_id&#x60;, &#x60;applications[i].target_id&#x60;) that
+is no UUID is 422 &#x60;validation_failed&#x60; &#x60;[invalid_id]&#x60;, the only 422 before the scope probe. Scope first (F14,
+ADR 0075): once those ids parse, and before any other check of the body (a malformed &#x60;applied_on&#x60; included), a
+&#x60;party_id&#x60; outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;; a source not there or of a customer outside
+it 404 &#x60;credit_source_not_found&#x60; (a receipt, an opening or an invoice alike); a target not there or of a
+customer outside it 404 &#x60;credit_target_not_found&#x60; on its line. A refusal writes nothing. Answers 200 the source
+as its GET (a receipt &#x60;ReceiptDto&#x60;, an opening &#x60;OpeningReceivableDto&#x60;, an invoice &#x60;ReceivableDetailDto&#x60;) to a
+holder of &#x60;orders.payments.read&#x60; who sees it, else 204. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: ApplyCreditRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.union([ReceiptDto, OpeningReceivableDto, ReceivableDetailDto]),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;lead_not_found&#x60;, &#x60;credit_source_not_found&#x60;, &#x60;credit_target_not_found&#x60; (on its line)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;exceeds_credit&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60;, &#x60;order_settling&#x60;, &#x60;source_not_credit&#x60;, &#x60;receivable_opening&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;, &#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the field: &#x60;errors.applications &#x3D; [required | too_many]&#x60;, &#x60;errors.source_kind &#x3D; [invalid]&#x60;, &#x60;errors[&quot;applications[i].target_kind&quot;] &#x3D; [invalid]&#x60;, &#x60;errors[&quot;applications[i].target_id&quot;] &#x3D; [invalid_id | duplicate | not_allowed]&#x60; (one target twice, the source itself), &#x60;errors[&quot;applications[i].amount_paise&quot;] &#x3D; [too_small]&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/credit-applications',
+		alias: 'getApiv1orderscreditApplications',
+		description: `Apply credit plan 2 T14 (plan 1&#x27;s list, the orders kinds). One customer&#x27;s credit applications and their
+reversals (&#x60;party_id&#x60;), one source&#x27;s (&#x60;source_id&#x60;: a receipt, an opening credit or an overpaid invoice) or one
+target&#x27;s (&#x60;target_id&#x60;: an invoice or an opening bill), newest first (keyset on &#x60;created_at&#x60;, &#x60;id&#x60;). Exactly one
+of the three filters: none, or more than one, is 400 &#x60;invalid_filter&#x60;; a filter that is no UUID is 400
+&#x60;invalid_id&#x60; (the purchase list&#x27;s contract, one body for the same list on both sides); ids are read
+canonical. Scope first (ADR 0075): the filter&#x27;s customer is probed before anything
+is listed: a &#x60;party_id&#x60; not there or outside the caller&#x27;s lead scope is 404 &#x60;lead_not_found&#x60;, a source 404
+&#x60;credit_source_not_found&#x60;, a target 404 &#x60;credit_target_not_found&#x60; (a document not there, or of a customer
+outside the scope). A reversal names the application it undoes (&#x60;reverses_id&#x60;), and the application names its
+reversal (&#x60;reversed_by_id&#x60;). &#x60;source_number&#x60; and &#x60;target_number&#x60; are the documents&#x27; numbers as people know them:
+a receipt&#x27;s &#x60;RCT-0001&#x60;, an invoice&#x27;s number, an opening&#x27;s own (maybe empty). The author is the member
+(&#x60;created_by_membership_id&#x60;) or LeadKart support (&#x60;created_by_support: true&#x60;, an operator inside the company&#x27;s
+operator scope, never named). Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'party_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'source_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'target_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListCreditApplicationsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_filter&#x60; — not exactly one of &#x60;party_id&#x60;, &#x60;source_id&#x60;, &#x60;target_id&#x60;; &#x60;invalid_id&#x60; — a filter that is no UUID; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;lead_not_found&#x60;, &#x60;credit_source_not_found&#x60;, &#x60;credit_target_not_found&#x60; (not there, or outside the caller&#x27;s lead scope)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/credit-applications/:applicationId/reversals',
+		alias: 'postApiv1orderscreditApplicationsApplicationIdreversals',
+		description: `Apply credit plan 2 T13. A reversing entry with the reason and the author pair: the target owes again and the
+source holds its credit again. A reversal is never reversed (409 &#x60;reversal_not_reversible&#x60;), an application only
+once (409 &#x60;already_reversed&#x60;). An application in or out of an invoice of an order that is cancelled and not
+settled yet waits for the settlement (409 &#x60;order_settling&#x60;). Unknown, or its customer outside the caller&#x27;s lead
+scope: 404 &#x60;credit_application_not_found&#x60;, before any 409/422. Answers 200 the source as its GET (as the apply does), else
+204. An &#x60;applicationId&#x60; that is no UUID is 400 &#x60;invalid_id&#x60;. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ reason: z.string().min(1) }).passthrough()
+			},
+			{
+				name: 'applicationId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.union([ReceiptDto, OpeningReceivableDto, ReceivableDetailDto]),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;reversal_not_reversible&#x60;, &#x60;already_reversed&#x60;, &#x60;order_settling&#x60; (the source or the target is an invoice of an order that is cancelled and not settled yet)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), &#x60;reason_too_long&#x60;, &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/customer-accounts',
 		alias: 'getApiv1orderscustomerAccounts',
 		description: `RCV-I12, the Payments &gt; Customers list: every customer in the caller&#x27;s lead scope (ADR 0075/0076; a
 scope that sees no lead is an empty page) who owes something on an open invoice or whose account was
-set (terms, limit or hold). Ordered longest overdue first: by the oldest open due date, then the
+set (terms, limit or hold), or who holds credit to apply (a receipt on account, an opening credit, an
+overpaid invoice). Ordered longest overdue first: by the oldest open due date, then the
 customers who owe nothing, then by lead id (keyset; pass &#x60;next_cursor&#x60; back as &#x60;cursor&#x60;).
-&#x60;outstanding_paise&#x60; sums the open receivables; &#x60;overdue_paise&#x60; is the part due before today less the
-company&#x27;s &#x60;credit.overdue_grace_days&#x60;. The unbilled exposure and the credit &#x60;state&#x60; are on the single
+&#x60;outstanding_paise&#x60; is the net balance: the open receivables less the credit to apply (negative when the
+customer is in credit); &#x60;overdue_paise&#x60; is the part of the open receivables due before today less the
+company&#x27;s &#x60;credit.overdue_grace_days&#x60;, bill by bill (an unapplied credit clears no bill). The unbilled exposure and the credit &#x60;state&#x60; are on the single
 read (&#x60;GET /orders/customer-accounts/{leadId}&#x60;). Gate &#x60;orders.payments.read&#x60;.
 `,
 		requestFormat: 'json',
@@ -11355,7 +13557,7 @@ read (&#x60;GET /orders/customer-accounts/{leadId}&#x60;). Gate &#x60;orders.pay
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11390,9 +13592,11 @@ be used to probe which tenants exist.
 		path: '/api/v1/orders/customer-accounts/:leadId',
 		alias: 'getApiv1orderscustomerAccountsLeadId',
 		description: `The credit terms, limit and hold agreed with one customer lead, and the position the credit gate
-judges it by: &#x60;exposure_paise&#x60; (open receivables plus orders confirmed but not yet invoiced),
-&#x60;overdue_paise&#x60;, &#x60;oldest_due_on&#x60; and &#x60;state&#x60; (&#x60;ok&#x60;, &#x60;over_limit&#x60;, &#x60;overdue&#x60; or &#x60;on_hold&#x60;, in that
-rising rank). A null &#x60;terms_days&#x60; or &#x60;limit_paise&#x60; means the company default; the &#x60;effective_*&#x60;
+judges it by: &#x60;exposure_paise&#x60; (open receivables plus orders confirmed but not yet invoiced, less
+&#x60;credit_to_apply_paise&#x60;, the credit not applied to any bill yet; negative when the credit is more),
+&#x60;overdue_paise&#x60; (bill-wise: the open bills past due after the grace days; the account reads &#x60;overdue&#x60;
+only when it is more than &#x60;credit_to_apply_paise&#x60;), &#x60;oldest_due_on&#x60; and &#x60;state&#x60; (&#x60;ok&#x60;, &#x60;over_limit&#x60;,
+&#x60;overdue&#x60; or &#x60;on_hold&#x60;, in that rising rank). A null &#x60;terms_days&#x60; or &#x60;limit_paise&#x60; means the company default; the &#x60;effective_*&#x60;
 fields say what applies (a limit of 0 means no limit). A customer nobody set anything for reads
 as all defaults at version 0. A lead outside the caller&#x27;s scope is 404 &#x60;customer_account_not_found&#x60;
 (ADR 0075). Gate &#x60;orders.payments.read&#x60;.
@@ -11414,7 +13618,7 @@ as all defaults at version 0. A lead outside the caller&#x27;s scope is 404 &#x6
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11487,7 +13691,7 @@ or 204 to a caller who may not read it. A lead outside the caller&#x27;s scope i
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11576,7 +13780,7 @@ value Go cannot keep is left empty with a &#x60;notes&#x60; entry.
 &#x60;to_fix&#x60; reasons: &#x60;required&#x60; / &#x60;too_long&#x60; (&#x60;source_key&#x60;), &#x60;duplicate_in_workbook&#x60; (the key is on an earlier row
 of the import), &#x60;waiting_for&#x60; (&#x60;ref&#x60; the customer not landed yet).
 
-A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;import_command_id_required&#x60; without it, nothing read); a chunk retried
+A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;command_id_required&#x60; without it, nothing read); a chunk retried
 under it replays the stored 200. An account written by someone else during the commit is 409 &#x60;import_conflict&#x60;
 when it persists; a fresh dry run names the row. Every chunk spends one token of the company&#x27;s bulk import
 budget (429 &#x60;import_rate_limited&#x60; with &#x60;Retry-After&#x60;). A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
@@ -11605,7 +13809,7 @@ operator is recorded as the author).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -11676,7 +13880,7 @@ chunk does (&#x60;BulkRetryAnswer&#x60;). A customer not landed yet leaves the r
 event, typically within 2 s: a read right after may still show it &#x60;open&#x60;. Rows of other kinds waiting on
 what this retry lands are released for their owners to retry, for the kinds the caller may import.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60;); a retry repeated under it replays the stored
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60;); a retry repeated under it replays the stored
 200. 404 &#x60;inbox_row_not_found&#x60; (no such row, or another kind&#x27;s); 409 &#x60;inbox_row_closed&#x60; (resolved or
 dismissed), &#x60;version_conflict&#x60; (edited since read) or &#x60;import_conflict&#x60; (the company changed under the
 retry); 422 &#x60;inbox_payload_invalid&#x60; (the held payload is not the kind&#x27;s row; &#x60;errors&#x60; names the member).
@@ -11704,7 +13908,7 @@ Members holding &#x60;orders.customers.import&#x60; retry; LeadKart staff inside
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -11771,6 +13975,92 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'get',
+		path: '/api/v1/orders/customers/:customerLeadId/credits',
+		alias: 'getApiv1orderscustomersCustomerLeadIdcredits',
+		description: `Apply credit plan 2 T14. What stands to the customer&#x27;s credit, still to apply: its receipts&#x27; money on account
+(a receipt cancelled, or pending or held for an order, holds none; a token released by its order does), its
+opening credits (an opening receivable below zero) and its overpaid invoices (below zero). One row per credit,
+oldest &#x60;date&#x60; first (a receipt&#x27;s &#x60;received_on&#x60;, an opening&#x27;s bill date, an invoice&#x27;s business day of issue: the
+date an application of it is checked against); &#x60;credit_to_apply_paise&#x60; is their sum, the customer account&#x27;s
+&#x60;credit_to_apply_paise&#x60;. &#x60;number&#x60;: a receipt&#x27;s &#x60;RCT-0001&#x60;, an invoice&#x27;s number, an opening&#x27;s own (maybe empty).
+Read through the live credits only, never the customer&#x27;s history. 400 &#x60;invalid_id&#x60; for an id that
+is no UUID; 404 &#x60;lead_not_found&#x60; for a customer not there or outside the caller&#x27;s lead scope (ADR 0075). Gate
+&#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'customerLeadId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CustomerCreditsDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;lead_not_found&#x60; (not there, or outside the caller&#x27;s lead scope)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/orders/deposit-slips',
 		alias: 'getApiv1ordersdepositSlips',
 		description: `Bank deposit slips, newest first, with their cheque count and total (keyset). Slips are accounts&#x27;
@@ -11799,7 +14089,7 @@ own documents (they list cheques of every customer), so every slip route is gate
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11861,7 +14151,7 @@ the slip (ADR 0074). Gate &#x60;orders.cheques.reconcile&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -11948,7 +14238,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12017,7 +14307,7 @@ as making a slip apply to each cheque. Answers 200 with the slip. Gate &#x60;ord
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12118,7 +14408,7 @@ transaction. A cheque that is no longer deposited (bounced or cleared by hand) i
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12219,7 +14509,7 @@ transaction: a cheque whose date has not arrived (422 &#x60;cheque_not_due&#x60;
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12255,6 +14545,216 @@ be used to probe which tenants exist.
 			{
 				status: 422,
 				description: `Validation failure (RFC 9457 with field-level errors map)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/imports/:importId/credit-application-proposals',
+		alias: 'getApiv1ordersimportsImportIdcreditApplicationProposals',
+		description: `Apply credit 3 (owner 2026-12-14, &quot;Cut-over of imported credits&quot;). For one committed opening-balances import
+(&#x60;importId&#x60;, the id its openings carry), proposes per customer the import&#x27;s credits set oldest first against the
+same import&#x27;s opening bills of that customer. A credit is an opening of the import that owes below zero (an
+&#x60;on_account&#x60; opening, or a bill or difference below zero), ordered by &#x60;(bill_date, id)&#x60;; a bill is an opening of
+the import of kind &#x60;bill&#x60; or &#x60;difference&#x60; that owes at least 1, settled by the oldest-first rule (due date, bill
+date, id). LeadKart invoices and the credits of other imports are never read. Each credit is one application
+batch; the proposal is never written here. &#x60;fingerprint&#x60; is the state read: the confirm
+(&#x60;POST .../credit-applications&#x60;) carries it back and applies only the customers that have not moved since. The fingerprint covers only the customers with a line. Documents dated after the company business day are left out (they can never be applied) and their credit counts in &#x60;totals.credit_left_paise&#x60;.
+&#x60;parties&#x60; lists only customers with at least one line; &#x60;totals.parties&#x60; counts them; &#x60;totals.credits&#x60; is the
+credits a line draws on, &#x60;totals.bills_settled&#x60; the bills a line settles (wholly or in part), and
+&#x60;totals.credit_left_paise&#x60; the import&#x27;s credit that stays on account after the proposal (every customer, those
+with no line included: the web offers &quot;Apply credit&quot; on them). An import with nothing to apply answers 200 with
+no party. The caller&#x27;s lead scope narrows the customers (ADR 0075): a customer outside it is neither proposed
+nor part of the fingerprint. Unknown import (no opening of it in the company) 404 &#x60;import_not_found&#x60;; an id that
+is no UUID 400 &#x60;invalid_id&#x60;. Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'importId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ImportCreditPreviewDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;import_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/imports/:importId/credit-applications',
+		alias: 'postApiv1ordersimportsImportIdcreditApplications',
+		description: `Apply credit 3. Confirms the preview of &#x60;GET .../credit-application-proposals&#x60;: the body carries its
+&#x60;fingerprint&#x60;. Each customer of the import is applied in its own transaction under the customer&#x27;s money lock: its
+credits and bills of the import are read again under the lock, and only a customer whose state is the one the
+fingerprint read is written, one application batch per credit (source &#x60;opening&#x60;, the credit&#x27;s id), dated the later
+of the credit&#x27;s and its latest bill&#x27;s &#x60;bill_date&#x60;, by the confirmer (a member, or LeadKart support inside an
+impersonation session: &#x60;created_by_support&#x60;). A credit against more than 100 bills is written as several batches of
+at most 100 in the same transaction. Every customer of the fingerprint that the caller may see is applied, listed in
+&#x60;skipped&#x60;, or counted in &#x60;remaining_parties&#x60;. A customer that moved since the preview (a receipt against one of its
+bills, a new bill or credit), or proposes nothing now (its bill was paid), is not written and is listed in &#x60;skipped&#x60;
+with reason &#x60;changed&#x60;; one whose write failed or was refused rolled back alone and is listed with reason &#x60;failed&#x60;;
+every other customer stands. A customer with a proposal that the fingerprint did not cover is ignored, not listed:
+the next preview offers it. Documents dated after the company business day are left out of the proposal and so of
+the fingerprint. A person previews again to have a skipped customer proposed afresh.
+**Time budget.** No new customer is started after 6 seconds (the BFF gives up at 10): the answer is 200 with
+&#x60;remaining_parties&#x60; (the customers not reached) and &#x60;next_fingerprint&#x60; (the fingerprint reduced to them, with the
+digests the person saw): confirm again with it until both are absent. At least one customer is tried, so each
+confirm makes progress. A follow-up with &#x60;next_fingerprint&#x60; can answer 409 &#x60;nothing_to_apply&#x60; when the rest was settled
+by someone else meanwhile: treat it as finished. After a confirm whose answer was lost, a retry lists the customers it
+already wrote as &#x60;changed&#x60;. A request cancelled or aborted mid-run is an error, never a 200: nothing is stored under the
+command id, customers already written stand, and a retry carries on. &#x60;applications&#x60; counts the entries written (one
+per credit and bill it settled). The caller&#x27;s lead scope narrows the customers (ADR 0075). Idempotent on &#x60;X-Command-Id&#x60;: a replay answers
+the stored 200; a second command id for the same fingerprint finds nothing left to apply. Refusals: a fingerprint
+that is not a preview&#x27;s 422 &#x60;validation_failed&#x60; with &#x60;errors.fingerprint &#x3D; [required | invalid]&#x60;; an import the
+company has no opening of 404 &#x60;import_not_found&#x60;; nothing to propose (every credit applied, or none has a bill)
+409 &#x60;nothing_to_apply&#x60;. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ fingerprint: z.string() })
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'importId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ApplyImportCreditsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;import_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;nothing_to_apply&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors.fingerprint &#x3D; [required | invalid]&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -12323,7 +14823,7 @@ read it. An invoice outside the caller&#x27;s scope is 404 &#x60;receivable_not_
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12419,7 +14919,7 @@ new row&#x27;s id. An invoice outside the caller&#x27;s scope is 404 &#x60;recei
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -12485,11 +14985,11 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		alias: 'getApiv1ordersopeningReceivablesOpeningReceivableId',
 		description: `What a customer owed at the cut-over to LeadKart, imported from the old books (workbook
 importer): one open bill (&#x60;kind: bill&#x60;) or the ledger difference (&#x60;kind: difference&#x60;). With what
-was received against it, the part the customer&#x27;s opening credits cover (&#x60;credit_applied_paise&#x60;,
-oldest first, read-side), what is still owed, the due status on the business date and its
-payments. A negative &#x60;open_paise&#x60; is an opening credit (an advance received): never aged, no
-&#x60;bucket&#x60;. Unknown, or its customer outside the caller&#x27;s lead scope: 404
-&#x60;opening_receivable_not_found&#x60;. Gate &#x60;orders.payments.read&#x60;.
+was received against it, the customer credit applied to it (&#x60;applied_in_paise&#x60;), its own credit applied to other
+bills (&#x60;applied_out_paise&#x60;: an opening credit as a source), what is still owed (net of both) and the due status on the business date. A
+negative &#x60;open_paise&#x60; is an opening credit (an advance received): never aged, no &#x60;bucket&#x60;.
+Unknown, or its customer outside the caller&#x27;s lead scope: 404 &#x60;opening_receivable_not_found&#x60;.
+Gate &#x60;orders.payments.read&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -12669,105 +15169,6 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
-		path: '/api/v1/orders/opening-receivables/:openingReceivableId/payments',
-		alias: 'postApiv1ordersopeningReceivablesOpeningReceivableIdpayments',
-		description: `Kinds &#x60;full&#x60; (a receipt) and &#x60;refund&#x60; only, never by cheque (ruling 17: an opening receivable
-takes payments, not cheque allocations). The receivable&#x27;s outstanding moves in the same
-transaction. Unknown, or its customer outside the caller&#x27;s lead scope: 404
-&#x60;opening_receivable_not_found&#x60;, nothing written. An on-account receipt is a credit on the customer&#x27;s
-account, never paid: 409 &#x60;on_account_not_payable&#x60;, nothing written (applying it to a bill is a later
-feature). Gate &#x60;orders.payments.record&#x60;.
-`,
-		requestFormat: 'json',
-		parameters: [
-			{
-				name: 'body',
-				type: 'Body',
-				schema: RecordPaymentRequest
-			},
-			{
-				name: 'openingReceivableId',
-				type: 'Path',
-				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Command-Id',
-				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
-			}
-		],
-		response: z.object({ payment_id: z.string().uuid() }).passthrough(),
-		errors: [
-			{
-				status: 400,
-				description: `&#x60;invalid_opening_receivable_id&#x60;, or a malformed body`,
-				schema: ErrorResponse
-			},
-			{
-				status: 401,
-				description: `Missing or invalid bearer token`,
-				schema: ErrorResponse
-			},
-			{
-				status: 403,
-				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
-&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
-tenant, and this route is not one of the identity writes operators may perform
-under scope. Writes to crm, orders, tasks, dispatch and inventory are never
-accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
-(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
-`,
-				schema: ErrorResponse
-			},
-			{
-				status: 404,
-				description: `&#x60;opening_receivable_not_found&#x60;; nothing is written`,
-				schema: ErrorResponse
-			},
-			{
-				status: 409,
-				description: `&#x60;payment_duplicate_reference&#x60;; &#x60;on_account_not_payable&#x60; (an on-account receipt takes no payment)`,
-				schema: ErrorResponse
-			},
-			{
-				status: 422,
-				description: `&#x60;validation_failed&#x60; (a token or cheque payment, or another validation); &#x60;external_reference_too_long&#x60;, &#x60;notes_too_long&#x60; and the invalid-character codes as for an order&#x27;s payment`,
-				schema: ErrorResponse
-			},
-			{
-				status: 429,
-				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global limiter runs in front of the whole API, and its
-key map is capped (a new client is refused while the cap is full). A signed-in request is
-counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
-so normal use never meets it), and one client address holding many member tokens meets a
-ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
-requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
-IPv6 clients share a bucket per /64. Tenant
-registration also carries its own tighter per-client limit. The anonymous credential
-operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
-refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
-ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
-them (see those operations). change-password is limited per PERSON too (5 per minute,
-burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 2 a minute, burst 20, by default).
-`,
-				schema: ErrorResponse
-			},
-			{
-				status: 500,
-				description: `Server error`,
-				schema: ErrorResponse
-			}
-		]
-	},
-	{
-		method: 'post',
 		path: '/api/v1/orders/opening-receivables/bulk',
 		alias: 'postApiv1ordersopeningReceivablesbulk',
 		description: `Workbook importer (ADR 0081), the Open bills sheet&#x27;s customer rows, chunked and answered as the Customers
@@ -12803,7 +15204,7 @@ opening difference; &#x60;record_id&#x60; the opening already posted with that n
 of the chunk names it in &#x60;ref&#x60; and, on a commit, its new opening in &#x60;record_id&#x60;), &#x60;waiting_for&#x60; (&#x60;field&#x60;
 &#x60;party_key&#x60;, &#x60;ref&#x60; the customer account not landed yet).
 
-A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;import_command_id_required&#x60;); a chunk retried under it replays the stored
+A commit needs &#x60;X-Command-Id&#x60; (400 &#x60;command_id_required&#x60;); a chunk retried under it replays the stored
 200. A key, or an opening of the same natural key, another commit posted meanwhile is 409 &#x60;import_conflict&#x60;.
 Every chunk spends one token of the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;). A body over
 1 MiB is 413 &#x60;import_chunk_too_large&#x60;.
@@ -12832,7 +15233,7 @@ operator is recorded as the author).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;)`,
 				schema: ErrorResponse
 			},
 			{
@@ -12903,7 +15304,7 @@ chunk does (&#x60;BulkRetryAnswer&#x60;). A customer account not landed yet leav
 event, typically within 2 s: a read right after may still show it &#x60;open&#x60;. Rows of other kinds waiting on
 what this retry lands are released for their owners to retry, for the kinds the caller may import.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60;); a retry repeated under it replays the stored
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60;); a retry repeated under it replays the stored
 200. 404 &#x60;inbox_row_not_found&#x60; (no such row, or another kind&#x27;s); 409 &#x60;inbox_row_closed&#x60; (resolved or
 dismissed), &#x60;version_conflict&#x60; (edited since read) or &#x60;import_conflict&#x60; (the company changed under the
 retry); 422 &#x60;inbox_payload_invalid&#x60; (the held payload is not the kind&#x27;s row; &#x60;errors&#x60; names the member).
@@ -12931,7 +15332,7 @@ Members holding &#x60;orders.customers.import&#x60; retry; LeadKart staff inside
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not &#x60;{row_id, version}&#x60;, or is over 1 KiB: never a 413; &#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60; as &#x60;required&#x60; or &#x60;invalid&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -13077,7 +15478,7 @@ A bad &#x60;cursor&#x60; is 400 &#x60;invalid_cursor&#x60;, a &#x60;page_size&#x
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13148,7 +15549,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13207,12 +15608,25 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/orders/orders/:orderId/cancel',
 		alias: 'postApiv1ordersordersOrderIdcancel',
+		description: `The person decides what the money on the order does (apply credit plan 2 T10; spec &quot;Cancelling with money
+on it&quot;): &#x60;money&#x60; is required while money is on the order (a token receipt pending or held, cleared cheque
+money, or, invoiced, what the bill took in less any write-off). &#x60;keep_as_advance&#x60; keeps all of it with the
+customer as credit to apply; &#x60;refund&#x60; pays all of it back by &#x60;refund&#x60; (method, reference, day) and needs
+&#x60;orders.payments.record&#x60;. Go never picks one. The check runs under the order&#x27;s lock and the customer&#x27;s money
+lock, so it and the cancel are one step against every money writer. The money moves afterwards, in the
+cancel&#x27;s settlement (by &#x60;orders.order_cancelled.v1&#x60;); the order&#x27;s &#x60;cancellation&#x60; shows it pending, then
+settled (with &#x60;kept_paise&#x60; / &#x60;refunded_paise&#x60;) or failed (with &#x60;failure_reason&#x60;: the invoice is still reversed and
+the receipts released, only the money choice failed: act by hand).
+An order outside the caller&#x27;s lead scope is 404 &#x60;order_not_found&#x60; before any check of the body but its JSON (a
+missing &#x60;reason&#x60;, 400 &#x60;reason_required&#x60;; a refund without &#x60;orders.payments.record&#x60;, 403; a malformed
+&#x60;refund.refunded_on&#x60;, 400 &#x60;invalid_date&#x60;) and any 409 or 422.
+`,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'body',
 				type: 'Body',
-				schema: z.object({ reason: z.string().min(1) }).passthrough()
+				schema: CancelOrderRequest
 			},
 			{
 				name: 'orderId',
@@ -13234,7 +15648,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13244,13 +15658,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 			},
 			{
 				status: 403,
-				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
-&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
-tenant, and this route is not one of the identity writes operators may perform
-under scope. Writes to crm, orders, tasks, dispatch and inventory are never
-accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
-(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
-`,
+				description: `&#x60;permission_required&#x60; — &#x60;money: refund&#x60; without &#x60;orders.payments.record&#x60; (checked before any lock); otherwise the tenant scope is read-only.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13260,12 +15668,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;order_dispatch_in_progress&#x60; — a dispatch attempt holds the order (state &#x60;dispatching&#x60;): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to &#x60;invoiced&#x60; when Inventory refused). Otherwise the order is already terminal (&#x60;invalid_state_transition&#x60;).`,
-				schema: ErrorResponse
+				description: `&#x60;order_has_cheques_in_hand&#x60; — cheques allocated to the order are still in hand or deposited: hand them back or allocate them elsewhere, then cancel; the body then also carries &#x60;cheques&#x60;: &#x60;[{id, number, amount_paise, status}]&#x60; (&#x60;status&#x60; &#x60;in_hand&#x60; or &#x60;deposited&#x60;). &#x60;order_dispatch_in_progress&#x60; — a dispatch attempt holds the order (state &#x60;dispatching&#x60;): the goods are being shipped, so it is cancelled once the attempt has settled (dispatched, or back to &#x60;invoiced&#x60; when Inventory refused). Otherwise the order is already terminal (&#x60;invalid_state_transition&#x60;). &#x60;payment_duplicate_reference&#x60; — &#x60;refund.reference&#x60; is another payment&#x27;s reference already (a company&#x27;s payment references are unique; read before any lock): give another. &#x60;receivable_opening&#x60; — the order is invoiced and its invoice&#x27;s receivable has not opened yet (a moment after the invoice), so the money on it is not known: try again in a few seconds.`,
+				schema: ChequesInHandProblem
 			},
 			{
 				status: 422,
-				description: `&#x60;reason_too_long&#x60; — over 1000 characters; otherwise validation (&#x60;validation_failed&#x60;); &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000)`,
+				description: `&#x60;reason_too_long&#x60; — over 1000 characters; &#x60;reason_invalid_characters&#x60; — the reason holds the NUL character (U+0000); otherwise &#x60;validation_failed&#x60;, with the field: &#x60;errors.money&#x60; &#x3D; &#x60;required&#x60; (money is on the order and no choice was made) or &#x60;invalid&#x60;; &#x60;errors.refund&#x60; &#x3D; &#x60;required&#x60; (refund without its instruction) or &#x60;not_allowed&#x60; (an instruction without &#x60;money: refund&#x60;); &#x60;errors[&quot;refund.method&quot;]&#x60; &#x3D; &#x60;invalid&#x60; (not a payment method, or &#x60;order_transfer&#x60;); &#x60;errors[&quot;refund.refunded_on&quot;]&#x60; &#x3D; &#x60;required&#x60;, &#x60;date_in_future&#x60; (after the company&#x27;s business day) or &#x60;before_money&#x60; (before the newest money it pays back came in); &#x60;errors[&quot;refund.reference&quot;]&#x60; &#x3D; &#x60;too_long&#x60; (over 100 characters once trimmed) or &#x60;invalid_characters&#x60; (holds the NUL character)`,
 				schema: ErrorResponse
 			},
 			{
@@ -13394,12 +15802,15 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		alias: 'postApiv1ordersordersOrderIdconfirm',
 		description: `Runs the credit gate first (only when the company turned &#x60;credit.enabled&#x60; on), inside the
 confirm transaction with the customer&#x27;s credit lock held: the customer&#x27;s exposure (open
-receivables plus orders confirmed but not yet invoiced, net of their payments) plus what is still
-UNPAID of this order (its grand total less the payments it already has: an advance or a token is
-no credit) against the limit, any receivable past due plus &#x60;credit.overdue_grace_days&#x60; (when
-&#x60;credit.block_on_overdue&#x60;), and a manual hold. Under &#x60;credit.enforcement&#x3D;block&#x60; a hold is 409
-&#x60;credit_hold&#x60; with the &#x60;reasons&#x60; (&#x60;over_limit&#x60;, &#x60;overdue&#x60;, &#x60;on_hold&#x60;), &#x60;exposure_paise&#x60; and
-&#x60;limit_paise&#x60;; under &#x60;warn&#x60; the confirm goes ahead and the answer carries &#x60;credit_warnings&#x60;. The
+receivables plus orders confirmed but not yet invoiced, net of their payments and, confirmed or
+packed, the token receipts they hold, less the customer&#x27;s credit to apply: receipts on account and receivables below
+zero) plus what is still UNPAID of this order (its grand total less the payments and the token it
+already has: an advance or a token is no credit) against the limit; the open bills past due before
+the business day less &#x60;credit.overdue_grace_days&#x60; (when &#x60;credit.block_on_overdue&#x60;) hold only when
+they are more than the credit to apply; and a manual hold. Under &#x60;credit.enforcement&#x3D;block&#x60; a hold
+is 409 &#x60;credit_hold&#x60; with the &#x60;reasons&#x60; (&#x60;over_limit&#x60;, &#x60;overdue&#x60;, &#x60;on_hold&#x60;), &#x60;exposure_paise&#x60;
+(net of the credit to apply), &#x60;limit_paise&#x60; and &#x60;credit_to_apply_paise&#x60;; under &#x60;warn&#x60; the confirm
+goes ahead and the answer carries &#x60;credit_warnings&#x60;. The
 body is optional: &#x60;credit_override_reason&#x60; confirms past a hold and needs &#x60;orders.credit.override&#x60;
 (a held confirm that carries a reason from a caller without it is 403 &#x60;credit_override_denied&#x60;);
 &#x60;credit_terms_days&#x60; asks for credit terms for this order (else the quotation&#x27;s), and longer than
@@ -13468,8 +15879,8 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid state transition, or &#x60;credit_hold&#x60; (the body then also carries &#x60;reasons&#x60;, &#x60;exposure_paise&#x60; and &#x60;limit_paise&#x60;)`,
-				schema: ErrorResponse
+				description: `Invalid state transition; &#x60;credit_hold&#x60; (the body then also carries &#x60;reasons&#x60;, &#x60;exposure_paise&#x60; (net of the credit to apply), &#x60;limit_paise&#x60; and &#x60;credit_to_apply_paise&#x60;); &#x60;order_stock_release_pending&#x60; — the order went back to quotation and Inventory has not released its stock yet (the order read shows &#x60;stock_release&#x60;); try again once it is gone; or &#x60;order_token_withdrawn&#x60; — the money that paid the token_paid order&#x27;s token was taken away (its token receipt cancelled, or its cheque line returned after clearance) and the order&#x27;s own step is still on its way; the order&#x27;s token money is no longer there, so it cannot be confirmed until a token is in place again or the order is changed; refetch it`,
+				schema: CreditHoldProblem
 			},
 			{
 				status: 422,
@@ -13528,7 +15939,7 @@ caller&#x27;s scope, or that does not exist, is 404 &#x60;order_not_found&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13635,7 +16046,7 @@ and runs under a lock, so two concurrent notes cannot both fit.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13661,11 +16072,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `The tenant selected by &#x60;X-Tenant-Id&#x60; is suspended, so it can be
-read and its lifecycle managed but not written otherwise (&#x60;tenant_not_active&#x60;).
-Routes that carry the tenant in the path (&#x60;/api/v1/tenants/{tenantId}/...&#x60;) are
-exempt: the path is authoritative there, with or without the header.
-`,
+				description: `&#x60;tenant_not_active&#x60; — the company is suspended (see TenantNotActive); &#x60;number_series_full&#x60; — the company&#x27;s credit-note series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is minted; a shorter &#x60;doc.credit_note_prefix&#x60; leaves room for more.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13725,7 +16132,7 @@ An order in scope with no invoice is 404 &#x60;invoice_not_found&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13838,7 +16245,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Invalid transition or invoice already exists`,
+				description: `&#x60;invoice_already_exists&#x60; — the order is invoiced already. &#x60;order_not_packed&#x60; — the order is not packed (and has no invoice): it went back to quotation, or was cancelled, after its pack; pack it again to invoice it. &#x60;order_stock_expired&#x60; — a held batch is past its printed expiry. &#x60;number_series_full&#x60; — the company&#x27;s invoice series has no number left this financial year within 16 characters (CGST Rule 46(b)): nothing is issued and the order stays &#x60;packed&#x60;; a shorter &#x60;doc.invoice_prefix&#x60; leaves room for more. Otherwise &#x60;invalid_state_transition&#x60;.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13904,7 +16311,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -13930,7 +16337,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;invalid_state_transition&#x60; — the order is not &#x60;confirmed&#x60;. &#x60;order_stock_expired&#x60; — the order holds units on a batch past its printed expiry month (judged on the company&#x27;s business day): expired stock is never sold, so the order stays &#x60;confirmed&#x60;, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold.`,
+				description: `&#x60;invalid_state_transition&#x60; — the order is not &#x60;confirmed&#x60; (an order already &#x60;packed&#x60; answers 200 as it is: the pack is idempotent, the first pack&#x27;s carrier, boxes and moment stay, and nothing is published). &#x60;order_stock_expired&#x60; — the order holds units on a batch past its printed expiry month (judged on the company&#x27;s business day): expired stock is never sold, so the order stays &#x60;confirmed&#x60;, nothing is published (no invoice, no consignment note) and it can be cancelled, which releases the hold.`,
 				schema: ErrorResponse
 			},
 			{
@@ -13990,7 +16397,7 @@ order outside the caller&#x27;s scope, or that does not exist, is 404 &#x60;orde
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14049,12 +16456,16 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/orders/orders/:orderId/payments',
 		alias: 'postApiv1ordersordersOrderIdpayments',
-		description: `Kinds &#x60;full&#x60; and &#x60;refund&#x60; only. &#x60;kind: token&#x60; is refused with
-&#x60;422 token_payment_route_required&#x60;: a token receipt must advance the
-order, so it goes through &#x60;POST /orders/orders/{orderId}/token-payment&#x60;.
+		description: `Kind &#x60;refund&#x60; only (apply credit plan 2 T13). Money received by hand is a receipt (&#x60;POST /orders/receipts&#x60;), a
+token included (a receipt with &#x60;order_id&#x60;); a &#x60;full&#x60; payment is written only by a cheque&#x27;s clearance. Any
+other kind (&#x60;full&#x60;, &#x60;token&#x60;, ...) is &#x60;422 validation_failed&#x60; and nothing is written.
 The order must exist in the caller&#x27;s company: an unknown id, or another
 company&#x27;s order, is &#x60;404 order_not_found&#x60; and nothing is written (it
 used to answer 201 and store a payment that belonged to no order).
+A &#x60;refund&#x60; is capped, under the customer&#x27;s money lock, at what the order may pay back (apply credit plan 2
+T10): with an invoice, its credit not yet applied (&#x60;max(0, -outstanding)&#x60;); never invoiced, its money paid (net
+payments). More is &#x60;409 exceeds_credit&#x60;; an invoice whose receivable has not opened yet is &#x60;409
+receivable_opening&#x60; (try again in a moment). One credit is never both refunded and applied.
 Other payment rules (part payments, an amount over the balance, a state
 check) are not enforced yet: they wait for an owner decision.
 `,
@@ -14085,7 +16496,7 @@ check) are not enforced yet: they wait for an owner decision.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14111,104 +16522,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `Duplicate external reference`,
+				description: `&#x60;payment_duplicate_reference&#x60; — the external reference is the company&#x27;s already; &#x60;exceeds_credit&#x60; — a refund past the order&#x27;s credit not yet applied (or its money paid, never invoiced); &#x60;receivable_opening&#x60; — a refund on an invoice whose receivable has not opened yet`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;token_payment_route_required&#x60; — kind is &#x60;token&#x60;: use POST /orders/orders/{orderId}/token-payment; &#x60;external_reference_too_long&#x60; (over 100 characters), &#x60;notes_too_long&#x60; (over 2000); otherwise validation (&#x60;validation_failed&#x60;); &#x60;external_reference_invalid_characters&#x60; / &#x60;notes_invalid_characters&#x60; — the value holds the NUL character (U+0000)`,
-				schema: ErrorResponse
-			},
-			{
-				status: 429,
-				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
-EVERY operation can answer this: a global limiter runs in front of the whole API, and its
-key map is capped (a new client is refused while the cap is full). A signed-in request is
-counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
-so normal use never meets it), and one client address holding many member tokens meets a
-ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
-requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
-IPv6 clients share a bucket per /64. Tenant
-registration also carries its own tighter per-client limit. The anonymous credential
-operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
-refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
-ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
-them (see those operations). change-password is limited per PERSON too (5 per minute,
-burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
-ACTING person (ADR 0078; 2 a minute, burst 20, by default).
-`,
-				schema: ErrorResponse
-			},
-			{
-				status: 500,
-				description: `Server error`,
-				schema: ErrorResponse
-			}
-		]
-	},
-	{
-		method: 'post',
-		path: '/api/v1/orders/orders/:orderId/token-payment',
-		alias: 'postApiv1ordersordersOrderIdtokenPayment',
-		requestFormat: 'json',
-		parameters: [
-			{
-				name: 'body',
-				type: 'Body',
-				schema: RecordTokenPaymentRequest
-			},
-			{
-				name: 'orderId',
-				type: 'Path',
-				schema: z.string().uuid()
-			},
-			{
-				name: 'X-Command-Id',
-				type: 'Header',
-				schema: z.string().min(36).max(36).uuid().optional()
-			},
-			{
-				name: 'X-Tenant-Id',
-				type: 'Header',
-				schema: z.string().uuid().optional()
-			}
-		],
-		response: OrderDto,
-		errors: [
-			{
-				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
-				schema: ErrorResponse
-			},
-			{
-				status: 401,
-				description: `Missing or invalid bearer token`,
-				schema: ErrorResponse
-			},
-			{
-				status: 403,
-				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
-&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
-tenant, and this route is not one of the identity writes operators may perform
-under scope. Writes to crm, orders, tasks, dispatch and inventory are never
-accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
-(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
-`,
-				schema: ErrorResponse
-			},
-			{
-				status: 404,
-				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
-				schema: ErrorResponse
-			},
-			{
-				status: 409,
-				description: `&#x60;token_payment_already_recorded&#x60; — the order is already &#x60;token_paid&#x60;, so its token payment was recorded; nothing is written. &#x60;invalid_state_transition&#x60; — the order is in any other state (a later one, or cancelled). &#x60;payment_duplicate_reference&#x60; — the external reference was already recorded.`,
-				schema: ErrorResponse
-			},
-			{
-				status: 422,
-				description: `&#x60;external_reference_too_long&#x60; (over 100 characters), &#x60;notes_too_long&#x60; (over 2000); otherwise validation (&#x60;validation_failed&#x60;). Nothing is written. Also &#x60;external_reference_invalid_characters&#x60; / &#x60;notes_invalid_characters&#x60; — the value holds the NUL character (U+0000)`,
+				description: `&#x60;validation_failed&#x60; — a kind other than &#x60;refund&#x60; (money received is a receipt: &#x60;POST /orders/receipts&#x60;); &#x60;external_reference_too_long&#x60; (over 100 characters), &#x60;notes_too_long&#x60; (over 2000); otherwise validation (&#x60;validation_failed&#x60;); &#x60;external_reference_invalid_characters&#x60; / &#x60;notes_invalid_characters&#x60; — the value holds the NUL character (U+0000)`,
 				schema: ErrorResponse
 			},
 			{
@@ -14270,7 +16589,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14331,8 +16650,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		alias: 'postApiv1ordersordersOrderIdwriteOffs',
 		description: `A write-off is a non-GST settlement voucher (Tally&#x27;s &quot;Bad debts&quot; / &quot;Kasar&quot; journal), never a
 tax credit note: GSTR-1 does not change. The amount is checked against the invoice&#x27;s
-outstanding balance (billed − net payments − credit notes − write-offs) under the order lock:
-422 &#x60;exceeds_outstanding&#x60; above it; 409 &#x60;no_invoice&#x60; before the invoice. Within the caller&#x27;s
+outstanding balance (billed − net payments − credit notes − write-offs) under the customer&#x27;s money lock:
+422 &#x60;exceeds_outstanding&#x60; above it; 409 &#x60;no_invoice&#x60; before the invoice; 409 &#x60;receivable_opening&#x60;
+right after the issue, while the invoice&#x27;s balance is still opening (try again in a few seconds). Within the caller&#x27;s
 own limit (their rank tier&#x27;s &#x60;approvals.write_off_limit_paise.*&#x60;; the Administrator tier has
 none) it posts at once (&#x60;status: posted&#x60;, &#x60;id&#x60; the write-off); above it a request goes to
 someone whose limit covers it (&#x60;status: pending_approval&#x60;, &#x60;id&#x60; the request), and posts in
@@ -14366,7 +16686,7 @@ Gate &#x60;orders.write_offs.manage&#x60;; the order&#x27;s lead scope first (40
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14392,7 +16712,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;no_invoice&#x60;, &#x60;approval_pending&#x60;`,
+				description: `&#x60;no_invoice&#x60;, &#x60;receivable_opening&#x60; (the invoice was just issued and its balance is still opening; try again in a few seconds), &#x60;approval_pending&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -14485,7 +16805,7 @@ its sale rate.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14615,7 +16935,7 @@ integer 400 &#x60;invalid_page_size&#x60;. Each item is the same shape as &#x60;
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14686,7 +17006,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14886,7 +17206,7 @@ when the caller&#x27;s own limit covers it, a 0% revision included (nothing to a
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -14951,6 +17271,9 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/orders/quotations/:quotationId/reject',
 		alias: 'postApiv1ordersquotationsQuotationIdreject',
+		description: `A quotation outside the caller&#x27;s lead scope is 404 &#x60;quotation_not_found&#x60; before any check of the body but its JSON
+(a missing &#x60;reason&#x60;, 400 &#x60;reason_required&#x60;, included).
+`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -14978,7 +17301,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15078,7 +17401,7 @@ nothing is written.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15209,6 +17532,511 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'post',
+		path: '/api/v1/orders/receipts',
+		alias: 'postApiv1ordersreceipts',
+		description: `Apply credit plan 2 T13. Money received by hand is a receipt (the hand token route and the hand &#x60;full&#x60; payment
+are retired). &#x60;applications&#x60; set it against the customer&#x27;s invoices and opening bills as it is entered (1 to
+100 lines, oldest first is the web&#x27;s suggestion); the rest stays on account (an advance). With &#x60;order_id&#x60; the
+receipt is the token of an order waiting for one (&#x60;quotation_approved&#x60;): it is saved &#x60;pending&#x60;, whole, with no
+applications, and the order takes it as its token by event (the token saga; &#x60;GET /orders/receipts/{receiptId}&#x60;
+shows the earmark and &#x60;stalled&#x60; once it waits past the saga&#x27;s stall time). &#x60;method&#x60; is a hand method:
+&#x60;order_transfer&#x60; is the cancel settlement&#x27;s alone (422 &#x60;validation_failed&#x60;, &#x60;errors.method &#x3D; [not_allowed]&#x60;) and
+&#x60;cheque&#x60; the register&#x27;s (422 &#x60;cheque_payment_use_register&#x60;: log it with &#x60;POST /orders/cheques&#x60;). &#x60;reference&#x60;
+(UTR, cheque number) is the company&#x27;s once when not empty (409 &#x60;payment_duplicate_reference&#x60;). &#x60;received_on&#x60;
+is required, not after the company&#x27;s business day (422 &#x60;date_in_future&#x60; on &#x60;received_on&#x60;; malformed 400
+&#x60;invalid_date&#x60;). Ids (&#x60;customer_lead_id&#x60;, &#x60;order_id&#x60;, &#x60;applications[i].target_id&#x60;) that are no UUID are 422
+&#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt; &#x3D; [invalid_id]&#x60;, the only 422 before the scope probe. Scope first (F14,
+ADR 0075): once those ids parse, and before any other check of the body (a missing or malformed date included),
+an &#x60;order_id&#x60; outside the caller&#x27;s lead scope is 404 &#x60;order_not_found&#x60;, a customer outside it 404
+&#x60;lead_not_found&#x60;, and a line&#x27;s target that is not there or of a customer outside it 404
+&#x60;credit_target_not_found&#x60; on &#x60;errors[&quot;applications[i].target_id&quot;]&#x60;. Refusals: 404 &#x60;order_not_found&#x60;,
+&#x60;credit_target_not_found&#x60;; 409 &#x60;order_not_awaiting_token&#x60; (the order is past its token),
+&#x60;payment_duplicate_reference&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60; (a bill that owes nothing), &#x60;order_settling&#x60; (an invoice of an order that is cancelled and not settled yet), &#x60;receivable_opening&#x60; (an invoice whose
+receivable opens a moment later: try again); 422 &#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;,
+&#x60;validation_failed&#x60; (&#x60;errors.applications &#x3D; [not_allowed]&#x60; with an &#x60;order_id&#x60;, &#x60;errors.method&#x60;), a text past its
+limit (&#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;). A refused line names itself:
+&#x60;errors[&quot;applications[i].&lt;field&gt;&quot;] &#x3D; [code]&#x60;. A refusal writes nothing and takes no number. Answers 201
+&#x60;{id, number}&#x60;. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: RecordReceiptRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CreatedNumberResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;order_not_found&#x60;, &#x60;lead_not_found&#x60; (outside the caller&#x27;s lead scope, or not there), &#x60;credit_target_not_found&#x60; (on its line)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;order_not_awaiting_token&#x60;, &#x60;payment_duplicate_reference&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60;, &#x60;order_settling&#x60;, &#x60;receivable_opening&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the field (&#x60;errors.method &#x3D; [not_allowed]&#x60; for &#x60;order_transfer&#x60;, &#x60;[invalid]&#x60; for a method outside the set; &#x60;errors.amount_paise &#x3D; [too_small]&#x60;; &#x60;errors[&quot;applications[i].target_kind&quot;] &#x3D; [invalid]&#x60;, &#x60;errors[&quot;applications[i].target_id&quot;] &#x3D; [duplicate | not_allowed]&#x60; (one target twice, the receipt itself); &#x60;errors.applications &#x3D; [not_allowed]&#x60; with an &#x60;order_id&#x60;; &#x60;[invalid_id]&#x60; on an id; &#x60;errors.received_on &#x3D; [required]&#x60;), &#x60;cheque_payment_use_register&#x60;, &#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;, &#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/receipts',
+		alias: 'getApiv1ordersreceipts',
+		description: `Apply credit plan 2 T13. Newest first by &#x60;(created_at, id)&#x60;; keyset. Filters (optional): &#x60;customer_lead_id&#x60;,
+&#x60;order_id&#x60; (the receipts earmarked to an order, its token&#x27;s included); a filter that is no UUID is 400
+&#x60;invalid_id&#x60; (the credit-applications list&#x27;s rule). Follows the caller&#x27;s orders lead scope (ADR 0075): a receipt
+of a customer outside it is never listed. &#x60;stalled&#x60; is true while a receipt waits past the saga&#x27;s stall time
+(pending for its order&#x27;s answer, held while its order is invoiced, cancelled while its order&#x27;s step is on its
+way); pending is never timed out.
+Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'customer_lead_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'order_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ListReceiptsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/orders/receipts/:receiptId',
+		alias: 'getApiv1ordersreceiptsReceiptId',
+		description: `Apply credit plan 2 T13. The receipt, its notes, who recorded it, its cancel (&#x60;cancel_reason&#x60; and its author:
+&#x60;cancelled_by_membership_id&#x60;, or &#x60;cancelled_by_support: true&#x60; for LeadKart staff in the company&#x27;s operator
+scope, never named), &#x60;order_effect&#x60; (null unless a cancelled token receipt&#x27;s order has or had a
+step to take: &#x60;pending&#x60; while the order still names the receipt and has not answered, then &#x60;applied&#x60;, or
+&#x60;failed&#x60; with &#x60;reason&#x60; &#x60;order_moved_on&#x60; | &#x60;money_changed&#x60; and the &#x60;order_state&#x60; it left; Go never retries a
+failed step: the web shows it where the person chose, with the reason and the order state, and offers to act on
+the order), &#x60;from_order_id&#x60; / &#x60;from_order_number&#x60; for an &#x60;order_transfer&#x60; (money kept from a cancelled order),
+and &#x60;refunds&#x60;, oldest first: each advance refund (RFD-0001) and each reversal (no number, &#x60;reverses_id&#x60; naming
+the refund it undoes, with its &#x60;reason&#x60;); a refund undone names its reversal (&#x60;reversed_by_id&#x60;). Unknown, or its
+customer outside the caller&#x27;s lead scope: 404 &#x60;receipt_not_found&#x60;. Gate &#x60;orders.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'receiptId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ReceiptDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_id&#x60; — a &#x60;receiptId&#x60; that is no UUID`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/receipts/:receiptId/cancellations',
+		alias: 'postApiv1ordersreceiptsReceiptIdcancellations',
+		description: `Apply credit plan 2 T9, T13. Every live application from the receipt is reversed with the reason (its bills owe
+again) and the receipt is cancelled; it keeps its number. A token receipt whose order still takes it as its token
+asks the person what the order does (&#x60;order&#x60;): on a &#x60;token_paid&#x60; order &#x60;back_to_quotation&#x60; or &#x60;cancel_order&#x60;, on
+a &#x60;confirmed&#x60; or &#x60;packed&#x60; one &#x60;keep&#x60; too; none is asked otherwise (422 &#x60;validation_failed&#x60;, &#x60;errors.order &#x3D;
+[required]&#x60; when one is offered and missing, &#x60;[not_allowed]&#x60; when none is). The order takes the choice by event:
+&#x60;order_effect&#x60; reads &#x60;pending&#x60; until it answers. &#x60;money&#x60; and &#x60;refund&#x60; (the order cancel&#x27;s money fields) go with
+&#x60;cancel_order&#x60; only (422 &#x60;errors.money&#x60; / &#x60;errors.refund &#x3D; [not_allowed]&#x60; otherwise; &#x60;[required]&#x60; when money is on
+the order; &#x60;errors[&quot;refund.refunded_on&quot;] &#x3D; [before_money]&#x60; before the newest of that money came in, &#x60;[date_in_future]&#x60;
+after the business day; &#x60;errors[&quot;refund.method&quot;] &#x3D; [invalid]&#x60;). A choice the order no longer offers (it moved
+meanwhile) is 409 &#x60;order_choice_not_allowed&#x60;; cheques for the order still in hand or deposited 409
+&#x60;order_has_cheques_in_hand&#x60; with their list. Refusals: 404 &#x60;receipt_not_found&#x60; (not there, or outside the caller&#x27;s
+lead scope, before any 409/422); 409 &#x60;already_cancelled&#x60;, &#x60;receipt_token_pending&#x60; (it still waits for its order&#x27;s
+answer), &#x60;receipt_refunded&#x60; (money was refunded from it), &#x60;order_transfer_not_returned&#x60; (an &#x60;order_transfer&#x60;
+receipt, the advance a cancelled order&#x27;s money became, is cancelled only to undo a cheque of that order the bank
+returned after the settlement; none has), &#x60;payment_duplicate_reference&#x60; (the refund&#x27;s reference),
+&#x60;receivable_opening&#x60;. The scope probe answers before any check of the body but its JSON (a malformed
+&#x60;refund.refunded_on&#x60;, 400 &#x60;invalid_date&#x60;, included). Answers 200 the
+receipt as its GET to a holder of &#x60;orders.payments.read&#x60; who sees it, else 204. Gate &#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: CancelReceiptRequest
+			},
+			{
+				name: 'receiptId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ReceiptDto,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_id&#x60; — a &#x60;receiptId&#x60; that is no UUID; a body that is not JSON`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;already_cancelled&#x60;, &#x60;receipt_token_pending&#x60;, &#x60;receipt_refunded&#x60;, &#x60;order_transfer_not_returned&#x60;, &#x60;order_choice_not_allowed&#x60;, &#x60;order_has_cheques_in_hand&#x60; (the body then also carries &#x60;cheques&#x60;: &#x60;[{id, number, amount_paise, status}]&#x60;, as the order cancel&#x27;s), &#x60;payment_duplicate_reference&#x60;, &#x60;receivable_opening&#x60;, &#x60;order_settling&#x60; (an application of the receipt is into an invoice of an order that is cancelled and not settled yet: cancel after the settlement)`,
+				schema: ChequesInHandProblem
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; (&#x60;errors.order&#x60;, &#x60;errors.money&#x60;, &#x60;errors.refund&#x60;, &#x60;errors[&quot;refund.method&quot;]&#x60;, &#x60;errors[&quot;refund.refunded_on&quot;]&#x60;: &#x60;before_money&#x60;, &#x60;date_in_future&#x60;, &#x60;required&#x60;), &#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), &#x60;reason_too_long&#x60;, &#x60;reason_invalid_characters&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/orders/receipts/:receiptId/refunds',
+		alias: 'postApiv1ordersreceiptsReceiptIdrefunds',
+		description: `Apply credit plan 2 T9, T13. An advance refund: at most the receipt&#x27;s money on account (409 &#x60;exceeds_credit&#x60;);
+its &#x60;on_account_paise&#x60; falls and &#x60;refunded_paise&#x60; rises by it. A receipt cancelled, or pending or held for an
+order, holds no credit to refund (409 &#x60;source_not_credit&#x60;). &#x60;refunded_on&#x60; is required, not after the business
+day (422 &#x60;date_in_future&#x60; on &#x60;refunded_on&#x60;) and not before the money was received (422
+&#x60;applied_before_document&#x60;). &#x60;method&#x60; is how it was paid back (a cheque included; never &#x60;order_transfer&#x60;, 422
+&#x60;validation_failed&#x60;). A refund is never edited: a wrong one is undone by its reversal. Unknown, or its customer
+outside the caller&#x27;s lead scope: 404 &#x60;receipt_not_found&#x60;, before any check of the body but its JSON (a missing
+or malformed &#x60;refunded_on&#x60; included) and any 409/422. Answers 201 &#x60;{id, number}&#x60;. Gate
+&#x60;orders.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: RefundAdvanceRequest
+			},
+			{
+				name: 'receiptId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: CreatedNumberResponse,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_id&#x60; — a &#x60;receiptId&#x60; that is no UUID; a body that is not JSON`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;exceeds_credit&#x60;, &#x60;source_not_credit&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;date_in_future&#x60;, &#x60;applied_before_document&#x60;, &#x60;validation_failed&#x60; (&#x60;errors.refunded_on &#x3D; [required]&#x60;, &#x60;errors.method &#x3D; [invalid]&#x60;, &#x60;errors.amount_paise &#x3D; [too_small]&#x60;), &#x60;reference_too_long&#x60;, &#x60;notes_too_long&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'get',
 		path: '/api/v1/orders/receivables',
 		alias: 'getApiv1ordersreceivables',
@@ -15221,8 +18049,8 @@ is red. &#x60;bucket&#x60; is the ageing bucket in days PAST due: &#x60;not_due&
 (ADR 0075); the &#x60;customer_lead_id&#x60; filter cannot reach past it. Filters (all optional):
 &#x60;status&#x60; (400 &#x60;invalid_status_filter&#x60;), &#x60;bucket&#x60; (400 &#x60;invalid_bucket_filter&#x60;),
 &#x60;customer_lead_id&#x60; (400 &#x60;invalid_customer_lead_id&#x60;), &#x60;customer&#x60; (starts-with, same rules as the
-order list). An opening credit (an advance received) is never listed: it covers its customer&#x27;s open
-opening receivables oldest first (&#x60;credit_applied_paise&#x60;), and a row it clears is not listed.
+order list). A credit (an advance received, an opening credit, an overpaid invoice) is never listed, and it covers
+a bill only once it is applied to it (&#x60;applied_in_paise&#x60;); a bill its applications cleared is not listed.
 &#x60;missing&#x3D;bill_number&#x60; narrows to the opening bills imported without a number (Complete your data;
 the &#x60;opening_receivable&#x60; count of &#x60;GET /data-completeness&#x60; is exactly these rows); any other value
 is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;orders.payments.read&#x60;.
@@ -15274,7 +18102,7 @@ is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;orders.payments.read&#x60;
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15349,7 +18177,7 @@ Gate &#x60;orders.payments.read&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15527,7 +18355,7 @@ below the Admin tier sees only the requests of members who report to them.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15586,7 +18414,7 @@ enumeration-safety canon.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15688,7 +18516,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15770,7 +18598,7 @@ ADR 0044 enumeration-safety canon.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -15851,7 +18679,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16019,7 +18847,7 @@ the &#x60;approver&#x3D;platform&#x60; view. Requires &#x60;platform.users.manag
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16077,7 +18905,7 @@ invalid_email_change_request_id&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16145,7 +18973,7 @@ user&#x27;s only (&#x60;insufficient_rank&#x60;).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16214,7 +19042,7 @@ is told in their inbox.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16292,18 +19120,12 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
 				status: 403,
-				description: `Authenticated but missing the required permission. Every authenticated operation
-outside the forced-change allowlist can also answer &#x60;403&#x60; with
-&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
-(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
-impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
-not reach (platform plane, tenant lifecycle, search, self-service).
-`,
+				description: `&#x60;forbidden&#x60;, or &#x60;step_up_required&#x60;: the operator holds a second factor (or the staff mode is required) and their last step-up is over 5 minutes old; step up (&#x60;POST /auth/step-up&#x60;) and retry. Asked last, after the target and reason checks.`,
 				schema: ErrorResponse
 			},
 			{
@@ -16411,7 +19233,7 @@ close the session they opened. Principals that are not platform operators are re
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16540,7 +19362,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16676,7 +19498,7 @@ and match ANY-overlap via GIN.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16746,7 +19568,7 @@ the lead to the tenant&#x27;s CRM (via the LeadPurchasedV1 event consumed by CRM
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16818,7 +19640,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -16877,7 +19699,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17029,7 +19851,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17114,7 +19936,7 @@ An operator cannot change their own Person: the caller&#x27;s own &#x60;personId
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17183,7 +20005,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17220,6 +20042,63 @@ them (see those operations). change-password is limited per PERSON too (5 per mi
 burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
 ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 `,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/platform/persons/:personId/mfa-resets',
+		alias: 'postApiv1platformpersonsPersonIdmfaResets',
+		description: `A lost phone. Revokes the person&#x27;s factor and its recovery codes, rotates every login&#x27;s stamp
+and ends every session of the person, in one step; the next sign-in enrols again where the
+mode asks. The person is told in their inbox (&#x60;account_security&#x60;). Requires
+&#x60;platform.users.manage&#x60;; never the caller&#x27;s own person; another staff member&#x27;s factor is a
+super user&#x27;s only. Replays through &#x60;X-Command-Id&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ reason: z.string().min(10).max(500) }).passthrough()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'personId',
+				type: 'Path',
+				schema: z.string().uuid()
+			}
+		],
+		response: PersonDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `&#x60;forbidden&#x60;, &#x60;self_modification_forbidden&#x60;, &#x60;insufficient_rank&#x60;, or &#x60;impersonation_not_allowed&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;person_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;mfa_not_enrolled&#x60;: the person holds no second factor`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors.reason: [length]&#x60; (10 to 500 characters)`,
 				schema: ErrorResponse
 			}
 		]
@@ -17269,7 +20148,7 @@ person like the company route.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17352,7 +20231,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17421,7 +20300,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17555,7 +20434,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17628,7 +20507,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17698,7 +20577,7 @@ callback window fields are required; otherwise they MUST be omitted.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17775,7 +20654,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17853,7 +20732,7 @@ H11.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17942,7 +20821,7 @@ terms, capped at 45 days for a micro or small supplier (MSMED Act s.15). Gate &#
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -17973,7 +20852,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, the bill takes its tax heads from it, set it first)`,
+				description: `&#x60;invalid_bill&#x60;, &#x60;invoice_total_mismatch&#x60; (carries &#x60;invoice_total_paise&#x60;, &#x60;computed_total_paise&#x60; and the company&#x27;s &#x60;tolerance_paise&#x60;), &#x60;invalid_goods_receipt&#x60;, &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN, the problem the sales side answers too; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, the bill takes its tax heads from it, set it first); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;lines[i].grn_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18040,7 +20919,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18108,7 +20987,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18189,7 +21068,7 @@ refused 403 &#x60;own_bill&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18216,6 +21095,318 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			{
 				status: 409,
 				description: `&#x60;no_variance_to_accept&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/credit-applications',
+		alias: 'postApiv1purchasecreditApplications',
+		description: `Sets a source&#x27;s credit against bills and opening payables of the same supplier (&#x60;party_id&#x60;), in one
+transaction: the source is locked first, then each target (bills, then opening payables, each in id
+order). Sources (&#x60;source_kind&#x60;): &#x60;payment&#x60; (its &#x60;on_account_paise&#x60;; a cancelled payment holds none),
+&#x60;opening&#x60; (an opening payable below zero: an advance or an on-account payment of the old books) and
+&#x60;debit_note&#x60; (an &#x60;issued&#x60; note that names no bill: its &#x60;unapplied_paise&#x60;); anything else holds no
+credit, 409 &#x60;source_not_credit&#x60;. Targets (&#x60;target_kind&#x60;): &#x60;bill&#x60; (&#x60;review: ok&#x60;, owing) and &#x60;opening&#x60;
+(a bill or difference that owes). An application from a debit note counts as debited on a bill, one
+from a payment or an opening credit as paid. Refusals: more than the source holds 409
+&#x60;exceeds_credit&#x60;; more than a target owes 409 &#x60;exceeds_outstanding&#x60;; a target that owes nothing it
+may be settled for (paid, held for a rate variance, a credit itself) 409 &#x60;target_not_open&#x60;; the source
+or a target of another supplier 422 &#x60;not_same_party&#x60;; &#x60;applied_on&#x60; before the source&#x27;s or a target&#x27;s
+document date 422 &#x60;applied_before_document&#x60; (payment &#x60;paid_on&#x60;, opening &#x60;bill_date&#x60;, debit note its
+business day, bill &#x60;bill_date&#x60;); &#x60;applied_on&#x60; after the business day 422 &#x60;date_in_future&#x60;
+(&#x60;?as_of&#x3D;&#x60; never moves it; omitted it is the business day); 1 to 100 lines, distinct targets, a
+source never applied to itself 422 &#x60;invalid_credit_application&#x60;; a line of 0 or less 422
+&#x60;validation_failed&#x60; (&#x60;errors[&quot;applications[i].amount_paise&quot;]: [too_small]&#x60;); an unknown source 404
+(&#x60;payment_not_found&#x60;, &#x60;opening_payable_not_found&#x60;, &#x60;debit_note_not_found&#x60;); an unknown target 404
+&#x60;bill_not_found&#x60; or &#x60;opening_payable_not_found&#x60; on its line (&#x60;errors[&quot;applications[i].target_id&quot;]&#x60;). An id
+that is no UUID (&#x60;party_id&#x60;, &#x60;source_id&#x60;, a &#x60;target_id&#x60;) is 422 &#x60;validation_failed&#x60; with
+&#x60;errors.&lt;field&gt;: [invalid_id]&#x60; (&#x60;applications[i].target_id&#x60; for a line); ids are compared canonical, so
+an upper-case UUID names the same record. A refused line names
+itself: &#x60;errors[&quot;applications[i].amount_paise&quot;]&#x60; or &#x60;errors[&quot;applications[i].target_id&quot;]&#x60; &#x3D; &#x60;[code]&#x60;,
+&#x60;i&#x60; the line&#x27;s index in the request. A refusal writes nothing. Gate &#x60;purchase.payments.record&#x60;;
+answers the source as its GET (ADR 0074): a payment (&#x60;PurchasePayment&#x60;) or an opening payable
+(&#x60;OpeningPayableDto&#x60;) to a holder of &#x60;purchase.payments.read&#x60;, a debit note (&#x60;PurchaseDebitNote&#x60;) to
+a holder of &#x60;purchase.bills.read&#x60;, else 204.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: PurchaseCreditApplicationRequest
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.union([PurchasePayment, OpeningPayableDto, PurchaseDebitNote]),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;exceeds_credit&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60;, &#x60;source_not_credit&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;, &#x60;invalid_credit_application&#x60;, &#x60;validation_failed&#x60; (&#x60;errors.&lt;field&gt;: [code]&#x60;: &#x60;invalid_id&#x60;, &#x60;too_small&#x60;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
+		path: '/api/v1/purchase/credit-applications',
+		alias: 'getApiv1purchasecreditApplications',
+		description: `One supplier&#x27;s credit applications and their reversals (&#x60;party_id&#x60;), one source&#x27;s (&#x60;source_id&#x60;: a payment,
+an opening credit or a debit note) or one target&#x27;s (&#x60;target_id&#x60;: a bill or an opening payable), newest first
+(keyset on &#x60;created_at&#x60;, &#x60;id&#x60;). Exactly one of the three filters: none, or more than one, is 400
+&#x60;invalid_filter&#x60;; an id that is no UUID is 400 &#x60;invalid_id&#x60;; ids are read canonical. A reversal names the
+application it undoes (&#x60;reverses_id&#x60;), and the application names its reversal (&#x60;reversed_by_id&#x60;).
+&#x60;source_number&#x60; and &#x60;target_number&#x60; are the documents&#x27; numbers as people know them: &#x60;PAY-0001&#x60; and
+&#x60;DN-0001&#x60; in the company series, a bill&#x27;s invoice number, an opening payable&#x27;s own number (maybe empty).
+The author is the member (&#x60;created_by_membership_id&#x60;) or LeadKart support (&#x60;created_by_support: true&#x60;, an
+operator inside the company&#x27;s operator scope, never named). Gate &#x60;purchase.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'party_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'source_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'target_id',
+				type: 'Query',
+				schema: z.string().uuid().optional()
+			},
+			{
+				name: 'cursor',
+				type: 'Query',
+				schema: z.string().optional()
+			},
+			{
+				name: 'page_size',
+				type: 'Query',
+				schema: z.number().int().gte(1).lte(200).optional().default(50)
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseCreditApplicationPage,
+		errors: [
+			{
+				status: 400,
+				description: `&#x60;invalid_filter&#x60; — not exactly one of &#x60;party_id&#x60;, &#x60;source_id&#x60;, &#x60;target_id&#x60;; &#x60;invalid_id&#x60; — a filter that is no UUID; &#x60;invalid_cursor&#x60;; &#x60;invalid_page_size&#x60; — &#x60;page_size&#x60; is not a positive integer`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/credit-applications/:applicationId/reversals',
+		alias: 'postApiv1purchasecreditApplicationsApplicationIdreversals',
+		description: `Undoes one application by a reversing entry (never a delete or an edit): the same supplier, source,
+target and amount, the &#x60;reason&#x60;, dated the business day. The source holds the credit again and the
+target owes it again, whatever was paid on it since (it is never refused for that). An application is
+undone once: a second time is 409 &#x60;already_reversed&#x60;; a reversal is never undone itself, 409
+&#x60;reversal_not_reversible&#x60;; an unknown application 404 &#x60;credit_application_not_found&#x60;; an empty reason
+422 &#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), one over 500 characters 422 &#x60;reason_too_long&#x60;
+(a NUL in it &#x60;reason_invalid_characters&#x60;). Gate &#x60;purchase.payments.record&#x60;; answers the
+source as its GET, as &#x60;POST /purchase/credit-applications&#x60; does (ADR 0074).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ reason: z.string().max(500) }).passthrough()
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'applicationId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: z.union([PurchasePayment, OpeningPayableDto, PurchaseDebitNote]),
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;already_reversed&#x60;, &#x60;reversal_not_reversible&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), &#x60;reason_too_long&#x60;, &#x60;reason_invalid_characters&#x60;, &#x60;invalid_credit_application&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -18280,7 +21471,7 @@ is never deleted). &#x60;short&#x60; and &#x60;rate_difference&#x60; have no sto
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18311,7 +21502,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, set it first, before any batch is checked)`,
+				description: `&#x60;invalid_debit_note&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;batch_not_from_supplier&#x60;, &#x60;item_mismatch&#x60;, &#x60;bill_line_required&#x60;, &#x60;missing_field&#x60; (&#x60;missing{kind: company, field: gstin, action: purchasing}&#x60;: record the company GSTIN; &#x60;missing{kind: supplier, field: state, action: purchasing}&#x60;: a supplier an import brought without its state, set it first, before any batch is checked); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;bill_id&#x60;, &#x60;lines[i].batch_id&#x60;, &#x60;lines[i].product_id&#x60;; read canonical, so an upper-case UUID names the same record), and with &#x60;errors.&lt;field&gt;: [code]&#x60; for a field its own check refuses (&#x60;errors[&quot;lines[i].description&quot;]&#x60;: &#x60;[required]&#x60; on an &#x60;expired&#x60; or &#x60;damaged&#x60; line, &#x60;[too_long]&#x60; over 200 characters, &#x60;[invalid_characters]&#x60; for a NUL; a code never carries the line index)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18378,7 +21569,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18446,7 +21637,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18529,7 +21720,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18560,7 +21751,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_debit_note&#x60;`,
+				description: `&#x60;validation_failed&#x60; (&#x60;errors.supplier_credit_ref: [required]&#x60;), &#x60;supplier_credit_ref_too_long&#x60;, &#x60;supplier_credit_ref_invalid_characters&#x60;, &#x60;invalid_debit_note&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -18620,7 +21811,7 @@ no longer pending answers 409 &#x60;not_pending&#x60;. Gate &#x60;purchase.bills
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18722,7 +21913,7 @@ maker names the first line found (in stock lock order), one per answer: fix it a
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18753,7 +21944,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the line (0-based): &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line from a &#x60;packing&#x60; or &#x60;other&#x60; supplier), &#x60;errors[&#x27;lines[i].manufacturer_name&#x27;]&#x60; or &#x60;errors[&#x27;lines[i].manufacturing_licence_number&#x27;] &#x3D; [required | too_long | invalid_characters]&#x60; (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), &#x60;invalid_goods_receipt&#x60;, &#x60;invalid_batch&#x60; (a manufacture date after today, a bad batch spec), &#x60;missing_field&#x60; (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, &#x60;missing{kind: supplier, record_id, record_name, field, action: receiving_goods}&#x60;; a product line without a GST rate: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;), &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;item_mismatch&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;`,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors&#x60; keyed by the line (0-based): &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line from a &#x60;packing&#x60; or &#x60;other&#x60; supplier), &#x60;errors[&#x27;lines[i].manufacturer_name&#x27;]&#x60; or &#x60;errors[&#x27;lines[i].manufacturing_licence_number&#x27;] &#x3D; [required | too_long | invalid_characters]&#x60; (the printed maker of a new batch from a supplier that is not its manufacturer: missing, over its limit or holding a refused character; one line per answer), &#x60;invalid_goods_receipt&#x60;, &#x60;invalid_batch&#x60; (a manufacture date after today, a bad batch spec), &#x60;missing_field&#x60; (a medicine line from a supplier without a licence its kind needs: the body names the supplier and the licence, &#x60;missing{kind: supplier, record_id, record_name, field, action: receiving_goods}&#x60;; a product line without a GST rate: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;), &#x60;supplier_inactive&#x60;, &#x60;supplier_mismatch&#x60;, &#x60;item_mismatch&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;; &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;purchase_order_id&#x60;, &#x60;lines[i].item_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -18825,7 +22016,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18893,7 +22084,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -18975,7 +22166,7 @@ once). For a receipt that is &#x60;pending&#x60; and &#x60;stalled&#x60;; a rece
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19033,6 +22224,210 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'get',
+		path: '/api/v1/purchase/imports/:importId/credit-application-proposals',
+		alias: 'getApiv1purchaseimportsImportIdcreditApplicationProposals',
+		description: `Apply credit 3 (owner 2026-12-14, &quot;Cut-over of imported credits&quot;). For one committed opening-balances import
+(&#x60;importId&#x60;, the id its opening payables carry), proposes per supplier the import&#x27;s credits set oldest first
+against the same import&#x27;s opening bills of that supplier. A credit is an opening payable of the import that owes
+below zero (an &#x60;on_account&#x60; opening, or a bill or difference below zero), ordered by &#x60;(bill_date, id)&#x60;; a bill is
+an opening payable of the import of kind &#x60;bill&#x60; or &#x60;difference&#x60; that owes at least 1, settled by the oldest-first
+rule (due date, bill date, id). Bills, payments and the credits of other imports are never read. Each credit is
+one application batch; the proposal is never written here. &#x60;fingerprint&#x60; is the state read: the confirm
+(&#x60;POST .../credit-applications&#x60;) carries it back and applies only the suppliers that have not moved since. The fingerprint covers only the suppliers with a line. Documents dated after the business day are left out and their credit counts in &#x60;totals.credit_left_paise&#x60;. The
+answer has the shape of the orders preview (&#x60;ImportCreditPreviewDto&#x60;, &#x60;party_id&#x60; a supplier). &#x60;parties&#x60; lists only
+suppliers with at least one line; &#x60;totals.credit_left_paise&#x60; is the import&#x27;s credit that stays on account after
+the proposal, every supplier included. An import with nothing to apply answers 200 with no party. Payables are
+company-wide by permission (Purchase has no record scope): every supplier of the import is covered. Unknown import
+404 &#x60;import_not_found&#x60;; an id that is no UUID 400 &#x60;invalid_id&#x60;. Gate &#x60;purchase.payments.read&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'importId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ImportCreditPreviewDto,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. &#x60;error&#x60; is &#x60;forbidden&#x60; (the caller lacks the route&#x27;s permission in the
+effective tenant) or &#x60;tenant_scope_forbidden&#x60; (&#x60;X-Tenant-Id&#x60; names another tenant
+and the caller is neither a super user nor a platform operator holding
+&#x60;platform.tenants.view&#x60;). On path-tenant routes (&#x60;/api/v1/tenants/{tenantId}/...&#x60;,
+the lifecycle routes) a header equal to the path tenant is not a scope request, so
+&#x60;tenant_scope_forbidden&#x60; is never returned there: the route&#x27;s own permission
+decides, with &#x60;forbidden&#x60;. &#x60;tenant_scope_forbidden&#x60; is decided before any tenant
+lookup and is identical for existing, unknown and suspended tenants, so it cannot
+be used to probe which tenants exist.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;import_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'post',
+		path: '/api/v1/purchase/imports/:importId/credit-applications',
+		alias: 'postApiv1purchaseimportsImportIdcreditApplications',
+		description: `Apply credit 3. Confirms the preview of &#x60;GET .../credit-application-proposals&#x60;: the body carries its
+&#x60;fingerprint&#x60;. Each supplier of the import is applied in its own transaction under the supplier&#x27;s money lock: its
+credits and bills of the import are read again under the lock, and only a supplier whose state is the one the
+fingerprint read is written, one application batch per credit (source &#x60;opening&#x60;, the credit&#x27;s id), dated the later
+of the credit&#x27;s and its latest bill&#x27;s &#x60;bill_date&#x60; and never after the company&#x27;s business day, by the confirmer (a
+member, or LeadKart support inside an impersonation session). A supplier that moved since the preview (a payment
+against one of its bills, a new bill or credit), or proposes nothing now, is listed in &#x60;skipped&#x60; with reason
+&#x60;changed&#x60;; one whose write failed or was refused rolled back alone and is listed with reason &#x60;failed&#x60;; every other
+supplier stands. A supplier with a proposal that the fingerprint did not cover is ignored, not listed. Documents
+dated after the business day are left out of the proposal and the fingerprint. A credit against more than 100 bills
+is written as several batches of at most 100. Every supplier of the fingerprint is applied, listed in &#x60;skipped&#x60; or
+counted in &#x60;remaining_parties&#x60;. **Time budget:** no new supplier is started after 6 seconds (the BFF gives up at
+10): the answer is 200 with &#x60;remaining_parties&#x60; and &#x60;next_fingerprint&#x60; (the fingerprint reduced to the suppliers not
+reached): confirm again with it until both are absent; at least one supplier is tried each time. A follow-up can answer
+409 &#x60;nothing_to_apply&#x60; when the rest was settled by someone else meanwhile (treat it as finished); after a confirm whose
+answer was lost, a retry lists the suppliers it already wrote as &#x60;changed&#x60;. A cancelled or
+aborted request is an error, never a 200: nothing is stored under the command id and a retry carries on.
+&#x60;applications&#x60; counts entries written. Idempotent on &#x60;X-Command-Id&#x60;. Refusals: a fingerprint that is not a preview&#x27;s 422
+&#x60;validation_failed&#x60; with
+&#x60;errors.fingerprint &#x3D; [required | invalid]&#x60;; an unknown import 404 &#x60;import_not_found&#x60;; nothing to propose 409
+&#x60;nothing_to_apply&#x60;. Gate &#x60;purchase.payments.record&#x60;.
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'body',
+				type: 'Body',
+				schema: z.object({ fingerprint: z.string() })
+			},
+			{
+				name: 'X-Command-Id',
+				type: 'Header',
+				schema: z.string().min(36).max(36).uuid().optional()
+			},
+			{
+				name: 'importId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: ApplyImportCreditsResponse,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Forbidden. As &#x60;TenantScopeForbidden&#x60; (&#x60;forbidden&#x60;, &#x60;tenant_scope_forbidden&#x60;), plus
+&#x60;tenant_scope_read_only&#x60;: the request is not a read, &#x60;X-Tenant-Id&#x60; names another
+tenant, and this route is not one of the identity writes operators may perform
+under scope. Writes to crm, orders, tasks, dispatch and inventory are never
+accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the tenant.
+(Like every authenticated operation, also &#x60;403 password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;.)
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `&#x60;import_not_found&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 409,
+				description: `&#x60;nothing_to_apply&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 422,
+				description: `&#x60;validation_failed&#x60; with &#x60;errors.fingerprint &#x3D; [required | invalid]&#x60;`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
+		method: 'get',
 		path: '/api/v1/purchase/job-work-balances',
 		alias: 'getApiv1purchasejobWorkBalances',
 		description: `Sent, returned, consumed and the balance over the open challans. Gate &#x60;purchase.jobwork.read&#x60;.`,
@@ -19053,7 +22448,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19129,7 +22524,7 @@ job worker. Inputs are due back within one year (CGST Act s.143; &#x60;return_du
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19160,7 +22555,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_job_work&#x60;, &#x60;supplier_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a job worker an import brought without its state: &#x60;missing{kind: supplier, record_id, record_name, field: state, action: purchasing}&#x60;; ITC-04 reports it, so set the state first)`,
+				description: `&#x60;invalid_job_work&#x60;, &#x60;supplier_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a job worker an import brought without its state: &#x60;missing{kind: supplier, record_id, record_name, field: state, action: purchasing}&#x60;; ITC-04 reports it, so set the state first); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;job_worker_id&#x60;, &#x60;lines[i].material_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -19232,7 +22627,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19300,7 +22695,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19387,7 +22782,7 @@ it as consumed in the manufacture; finished goods back are noted (&#x60;fg_descr
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19418,7 +22813,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_job_work&#x60;`,
+				description: `&#x60;invalid_job_work&#x60;; &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;grn_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -19492,7 +22887,7 @@ injection. Tables 5B and 5C are out of scope. Filing stays outside LeadKart. Gat
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19570,7 +22965,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19658,7 +23053,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19726,7 +23121,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19809,7 +23204,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19902,7 +23297,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -19990,7 +23385,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20078,7 +23473,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20156,7 +23551,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20524,7 +23919,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import t
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -20613,7 +24008,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier).
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -20704,7 +24099,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20730,7 +24125,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_purchase_order&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line to a &#x60;packing&#x60; or &#x60;other&#x60; supplier; a licence gap does not stop an order, only receiving), &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a product line without a GST rate, an imported product: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;, set the rate first)`,
+				description: `&#x60;invalid_purchase_order&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line to a &#x60;packing&#x60; or &#x60;other&#x60; supplier; a licence gap does not stop an order, only receiving), &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a product line without a GST rate, an imported product: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;, set the rate first); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;lines[i].item_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -20813,7 +24208,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20881,7 +24276,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20964,7 +24359,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -20995,7 +24390,7 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_purchase_order&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line to a &#x60;packing&#x60; or &#x60;other&#x60; supplier; a licence gap does not stop an order, only receiving), &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a product line without a GST rate, an imported product: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;, set the rate first)`,
+				description: `&#x60;invalid_purchase_order&#x60;, &#x60;validation_failed&#x60; with &#x60;errors[&#x27;lines[i].item_id&#x27;] &#x3D; [supplier_kind_cannot_supply_medicine]&#x60; (a medicine line to a &#x60;packing&#x60; or &#x60;other&#x60; supplier; a licence gap does not stop an order, only receiving), &#x60;supplier_inactive&#x60;, &#x60;product_not_found&#x60;, &#x60;product_inactive&#x60;, &#x60;material_inactive&#x60;, &#x60;missing_field&#x60; (a product line without a GST rate, an imported product: &#x60;missing{kind: product, field: gst_rate, action: purchasing}&#x60;, set the rate first); &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60; for a body id that is no UUID (&#x60;supplier_id&#x60;, &#x60;lines[i].item_id&#x60;; read canonical, so an upper-case UUID names the same record)`,
 				schema: ErrorResponse
 			},
 			{
@@ -21057,7 +24452,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21145,7 +24540,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21238,7 +24633,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21352,7 +24747,7 @@ rows); any other value is 400 &#x60;invalid_missing_filter&#x60;. Gate &#x60;pur
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21420,7 +24815,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21470,15 +24865,29 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'post',
 		path: '/api/v1/purchase/payments',
 		alias: 'postApiv1purchasepayments',
-		description: `Allocated bill by bill; what is not allocated stays on account (an advance). Each allocation is
-checked against the bill&#x27;s outstanding amount under the bill&#x27;s lock (409 &#x60;exceeds_outstanding&#x60;),
-and a bill held for a rate variance takes none (409 &#x60;bill_needs_review&#x60;). An allocation may name an
-opening payable (&#x60;opening_payable_id&#x60;: what was owed at the cut-over to LeadKart) instead of a bill:
-it is settled the same way under its lock (404 &#x60;opening_payable_not_found&#x60;; an advance paid takes
-nothing, 409 &#x60;exceeds_outstanding&#x60;; an on-account payment of the old books takes nothing, 409
-&#x60;on_account_not_payable&#x60;). Cash above 10,000 rupees
-to one supplier in a day answers a &#x60;cash_over_limit&#x60; warning, never a refusal (Income Tax Act
-s.40A(3)). A supplier switched off can still be paid. Gate &#x60;purchase.payments.record&#x60;.
+		description: `&#x60;applications&#x60; set the payment against bills and opening payables at once, each a credit
+application from it (&#x60;target_kind&#x60; &#x60;bill&#x60;, or &#x60;opening&#x60;: what was owed at the cut-over to LeadKart);
+what is not applied stays on account and is applied later through &#x60;POST /purchase/credit-applications&#x60;.
+Each line is settled under its target&#x27;s lock: at most what it owes (409 &#x60;exceeds_outstanding&#x60;), a
+target that owes nothing it may be settled for (paid, a bill held for a rate variance, an opening that
+is a credit itself) takes none (409 &#x60;target_not_open&#x60;), a target of another supplier is 422
+&#x60;not_same_party&#x60;, one dated after &#x60;paid_on&#x60; is 422 &#x60;applied_before_document&#x60;, an unknown one is 404
+(&#x60;bill_not_found&#x60;, &#x60;opening_payable_not_found&#x60;). A refused line names itself:
+&#x60;errors[&quot;applications[i].amount_paise&quot;]&#x60; or &#x60;errors[&quot;applications[i].target_id&quot;]&#x60; &#x3D; &#x60;[code]&#x60;, &#x60;i&#x60; the
+line&#x27;s index in the request. At most 100 lines and distinct targets (422 &#x60;invalid_credit_application&#x60;),
+each above 0 (422 &#x60;validation_failed&#x60;, &#x60;errors[&quot;applications[i].amount_paise&quot;]: [too_small]&#x60;); their
+sum at most the amount (422 &#x60;invalid_payment&#x60;). An id that is no UUID (&#x60;supplier_id&#x60;, a &#x60;target_id&#x60;)
+is 422 &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [invalid_id]&#x60;; ids are compared canonical. A field
+its own check refuses is 422 &#x60;validation_failed&#x60; with &#x60;errors.&lt;field&gt;: [code]&#x60; (&#x60;amount_paise&#x60;
+&#x60;[too_small]&#x60;); a &#x60;reference&#x60; over 100 characters is 422 &#x60;reference_too_long&#x60; (a NUL in it
+&#x60;reference_invalid_characters&#x60;). Cash above 10,000 rupees to one supplier in a day answers a
+&#x60;cash_over_limit&#x60; warning, never a refusal (Income Tax Act s.40A(3)). A supplier switched off can
+still be paid. One live payment per reference: a non-empty &#x60;reference&#x60; (trimmed, compared exactly)
+that a live (not cancelled) supplier payment of the company already carries is 409
+&#x60;payment_duplicate_reference&#x60;, as a customer payment&#x27;s repeat is; it answers after every other
+refusal, and the refused payment takes no number. A cancelled payment&#x27;s reference does not count,
+so a payment keyed wrong is corrected by cancelling it (&#x60;/cancellations&#x60;) and recording it again
+with the same UTR. An empty &#x60;reference&#x60; repeats freely. Gate &#x60;purchase.payments.record&#x60;.
 `,
 		requestFormat: 'json',
 		parameters: [
@@ -21502,7 +24911,7 @@ s.40A(3)). A supplier switched off can still be paid. Gate &#x60;purchase.paymen
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21528,12 +24937,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;exceeds_outstanding&#x60;, &#x60;bill_needs_review&#x60;, &#x60;on_account_not_payable&#x60;`,
+				description: `&#x60;exceeds_outstanding&#x60;, &#x60;target_not_open&#x60;, &#x60;payment_duplicate_reference&#x60;`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_payment&#x60;, &#x60;supplier_mismatch&#x60;`,
+				description: `&#x60;invalid_payment&#x60;, &#x60;invalid_credit_application&#x60;, &#x60;not_same_party&#x60;, &#x60;applied_before_document&#x60;, &#x60;date_in_future&#x60;, &#x60;validation_failed&#x60; (&#x60;errors.&lt;field&gt;: [code]&#x60;: &#x60;invalid_id&#x60;, &#x60;too_small&#x60;, &#x60;required&#x60;), &#x60;reference_too_long&#x60;, &#x60;reference_invalid_characters&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -21567,7 +24976,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/payments',
 		alias: 'getApiv1purchasepayments',
-		description: `Newest first (keyset). Gate &#x60;purchase.payments.read&#x60;.`,
+		description: `Newest first (keyset). A cancelled payment stays listed, with its &#x60;cancelled_at&#x60;. Gate &#x60;purchase.payments.read&#x60;.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -21595,7 +25004,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21663,7 +25072,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21716,22 +25125,24 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 	},
 	{
 		method: 'post',
-		path: '/api/v1/purchase/payments/:paymentId/allocations',
-		alias: 'postApiv1purchasepaymentsPaymentIdallocations',
-		description: `Sets money the payment holds on account against bills of its supplier (Tally&#x27;s Agst Ref from On
-Account). One transaction: the payment is locked first (the sum is at most &#x60;on_account_paise&#x60;,
-else 409 &#x60;exceeds_on_account&#x60;), then each bill in id order (at most what it owes, else 409
-&#x60;exceeds_outstanding&#x60;; a held bill takes none, 409 &#x60;bill_needs_review&#x60;); an allocation may name an
-opening payable (&#x60;opening_payable_id&#x60;) instead, settled after the bills, in id order. An on-account payment
-of the old books takes none (409 &#x60;on_account_not_payable&#x60;). Gate
-&#x60;purchase.payments.record&#x60;; answers the payment to a holder of &#x60;purchase.payments.read&#x60; (ADR 0074).
+		path: '/api/v1/purchase/payments/:paymentId/cancellations',
+		alias: 'postApiv1purchasepaymentsPaymentIdcancellations',
+		description: `In one transaction every live credit application from the payment is reversed with the &#x60;reason&#x60;
+(its bills and opening payables owe again; an application already undone stays as it is) and the
+payment is cancelled: it keeps its number, answers &#x60;cancelled_at&#x60; and &#x60;cancel_reason&#x60;, and its money
+no longer counts (it leaves the supplier&#x27;s &#x60;on_account_paise&#x60; and is no source of credit, 409
+&#x60;source_not_credit&#x60;). No field is ever edited: a wrong payment is cancelled and a new one recorded.
+A second cancel is 409 &#x60;already_cancelled&#x60;; an unknown payment 404 &#x60;payment_not_found&#x60;; an empty
+reason 422 &#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), one over 500 characters 422
+&#x60;reason_too_long&#x60; (a NUL in it &#x60;reason_invalid_characters&#x60;). Gate &#x60;purchase.payments.record&#x60;; answers
+the payment as its GET to a holder of &#x60;purchase.payments.read&#x60;, else 204 (ADR 0074).
 `,
 		requestFormat: 'json',
 		parameters: [
 			{
 				name: 'body',
 				type: 'Body',
-				schema: postApiv1purchasepaymentsPaymentIdallocations_Body
+				schema: z.object({ reason: z.string().max(500) }).passthrough()
 			},
 			{
 				name: 'X-Command-Id',
@@ -21753,7 +25164,7 @@ of the old books takes none (409 &#x60;on_account_not_payable&#x60;). Gate
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21779,12 +25190,12 @@ accepted under a foreign &#x60;X-Tenant-Id&#x60;; call them as a member of the t
 			},
 			{
 				status: 409,
-				description: `&#x60;exceeds_on_account&#x60;, &#x60;exceeds_outstanding&#x60;, &#x60;bill_needs_review&#x60;, &#x60;on_account_not_payable&#x60;`,
+				description: `&#x60;already_cancelled&#x60;`,
 				schema: ErrorResponse
 			},
 			{
 				status: 422,
-				description: `&#x60;invalid_payment&#x60;, &#x60;supplier_mismatch&#x60;`,
+				description: `&#x60;validation_failed&#x60; (&#x60;errors.reason: [required]&#x60;), &#x60;reason_too_long&#x60;, &#x60;reason_invalid_characters&#x60;, &#x60;invalid_payment&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -21860,7 +25271,7 @@ stock first, at most 100 of each kind. Gate &#x60;purchase.orders.read&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -21932,7 +25343,7 @@ owner, the office and accounts are built from. Any purchase read permission.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22010,7 +25421,7 @@ wholesaler) its drug licence (422 &#x60;validation_failed&#x60;, &#x60;errors{dr
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22113,7 +25524,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22181,7 +25592,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22264,7 +25675,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22326,6 +25737,86 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		]
 	},
 	{
+		method: 'get',
+		path: '/api/v1/purchase/suppliers/:supplierId/credits',
+		alias: 'getApiv1purchasesuppliersSupplierIdcredits',
+		description: `What stands to the company&#x27;s credit with the supplier, still to apply: its payments&#x27; money on account (a
+cancelled payment holds none), its opening payables below zero (an advance or an on-account payment of the
+old books) and its issued debit notes that name no bill with credit not yet applied. One row per credit,
+oldest &#x60;date&#x60; first (a payment&#x27;s &#x60;paid_on&#x60;, an opening payable&#x27;s bill date, a debit note&#x27;s business day);
+&#x60;credit_to_apply_paise&#x60; is their sum, the supplier&#x27;s &#x60;on_account_paise&#x60;. &#x60;number&#x60;: &#x60;PAY-0001&#x60; or &#x60;DN-0001&#x60; in
+the company series, an opening payable&#x27;s own number (maybe empty). Gate &#x60;purchase.bills.read&#x60; or
+&#x60;purchase.payments.read&#x60; (money, as the statement; not the supplier master&#x27;s read).
+`,
+		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'supplierId',
+				type: 'Path',
+				schema: z.string().uuid()
+			},
+			{
+				name: 'X-Tenant-Id',
+				type: 'Header',
+				schema: z.string().uuid().optional()
+			}
+		],
+		response: PurchaseSupplierCredits,
+		errors: [
+			{
+				status: 400,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
+				schema: ErrorResponse
+			},
+			{
+				status: 401,
+				description: `Missing or invalid bearer token`,
+				schema: ErrorResponse
+			},
+			{
+				status: 403,
+				description: `Authenticated but missing the required permission. Every authenticated operation
+outside the forced-change allowlist can also answer &#x60;403&#x60; with
+&#x60;error: password_change_required&#x60; while the token carries &#x60;must_change_password&#x60;
+(see the API description; no &#x60;WWW-Authenticate&#x60;, do not refresh), and an
+impersonation token answers &#x60;403 impersonation_not_allowed&#x60; on the routes it may
+not reach (platform plane, tenant lifecycle, search, self-service).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 404,
+				description: `Resource not found (per ADR 0044, enumeration-safe — may also mean &quot;exists but no access&quot;)`,
+				schema: ErrorResponse
+			},
+			{
+				status: 429,
+				description: `Rate limit exceeded; &#x60;Retry-After&#x60; carries the whole seconds to wait (rounded up).
+EVERY operation can answer this: a global limiter runs in front of the whole API, and its
+key map is capped (a new client is refused while the cap is full). A signed-in request is
+counted per MEMBER (200 at once, then 50 a second: owner decision 5 of 2026-12-08, ADR 0079,
+so normal use never meets it), and one client address holding many member tokens meets a
+ceiling of ten members&#x27; worth. An anonymous request is counted per client address (10
+requests/s, burst 60): the end client the BFF forwards in &#x60;X-Forwarded-For&#x60;, never the BFF;
+IPv6 clients share a bucket per /64. Tenant
+registration also carries its own tighter per-client limit. The anonymous credential
+operations are the exception (owner decision 2026-11-29): login is limited per PERSON,
+refresh per SESSION, and the company choice (&#x60;/auth/login/companies&#x60;, &#x60;/auth/login/company&#x60;,
+ADR 0079) per PERSON, from every address together, and the global per-client limiter skips
+them (see those operations). change-password is limited per PERSON too (5 per minute,
+burst 5, whichever address the requests come from), and an admin&#x27;s password reset per
+ACTING person (ADR 0078; 2 a minute, burst 20, by default).
+`,
+				schema: ErrorResponse
+			},
+			{
+				status: 500,
+				description: `Server error`,
+				schema: ErrorResponse
+			}
+		]
+	},
+	{
 		method: 'post',
 		path: '/api/v1/purchase/suppliers/:supplierId/deactivate',
 		alias: 'postApiv1purchasesuppliersSupplierIddeactivate',
@@ -22352,7 +25843,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22412,7 +25903,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		method: 'get',
 		path: '/api/v1/purchase/suppliers/:supplierId/ledger-entries',
 		alias: 'getApiv1purchasesuppliersSupplierIdledgerEntries',
-		description: `Its bills (credit), payments and debit notes (debit), newest first (keyset). Gate &#x60;purchase.suppliers.read&#x60;.`,
+		description: `Its bills (credit), payments and debit notes (debit), newest first (keyset). Gate &#x60;purchase.bills.read&#x60; or &#x60;purchase.payments.read&#x60;.`,
 		requestFormat: 'json',
 		parameters: [
 			{
@@ -22440,7 +25931,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22518,7 +26009,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -22617,7 +26108,7 @@ status) is left empty and named in the row&#x27;s &#x60;notes&#x60; (&#x60;inval
 A commit is one transaction: its created and incomplete suppliers, the source keys they claim, its to-fix rows
 held in the inbox and one &#x60;purchase.suppliers_imported.v1&#x60; event (the import log, &#x60;GET /imports?kind&#x3D;suppliers&#x60;).
 A key or GSTIN another import took meanwhile is 409 &#x60;import_conflict&#x60;, nothing written; dry run the chunk again.
-&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200
+&#x60;X-Command-Id&#x60; is required on a commit (400 &#x60;command_id_required&#x60; without it) and replays the stored 200
 to a retry. Every chunk spends one token of the company&#x27;s bulk import budget (429 &#x60;import_rate_limited&#x60;).
 
 Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import through an impersonation session; under
@@ -22645,7 +26136,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). LeadKart staff import t
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60;, &#x60;rows&#x60;, &#x60;assume_keys&#x60; or &#x60;assume_taken&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -22711,7 +26202,7 @@ as &#x60;POST /purchase/suppliers/bulk&#x60;; the row may land, wait or stay to 
 budget. When it lands, rows of the kinds the caller may import that wait on its key are released in turn. The
 answer is the row&#x27;s outcome; the inbox row itself changes asynchronously, typically within 2 s.
 
-&#x60;X-Command-Id&#x60; is required (400 &#x60;import_command_id_required&#x60; without it) and replays the stored 200 to a repeat.
+&#x60;X-Command-Id&#x60; is required (400 &#x60;command_id_required&#x60; without it) and replays the stored 200 to a repeat.
 404 &#x60;inbox_row_not_found&#x60; (no such row, or one of another kind); 409 &#x60;inbox_row_closed&#x60;, &#x60;version_conflict&#x60; (the
 row was edited or dismissed since the caller read it) or &#x60;import_conflict&#x60;; 422 &#x60;inbox_payload_invalid&#x60; (always with &#x60;errors&#x60;); a body over 1 KiB is 400 &#x60;import_request_invalid&#x60;.
 
@@ -22739,7 +26230,7 @@ Gate &#x60;purchase.suppliers.import&#x60; (admin tier). Impersonation sessions 
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;import_command_id_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (&#x60;errors&#x60; names &#x60;row_id&#x60; or &#x60;version&#x60;; a body over 1 KiB, an unknown member or trailing data answers it too, without &#x60;errors&#x60;) or &#x60;command_id_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{
@@ -22954,7 +26445,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23133,7 +26624,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23229,7 +26720,7 @@ An inactive role confers nothing (no permission, no rank), takes no new holder (
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23339,7 +26830,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23450,7 +26941,7 @@ refresh succeeds with the new permissions and rank.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23549,7 +27040,7 @@ refresh succeeds with the new permissions and rank.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23648,7 +27139,7 @@ refresh succeeds with the new permissions and rank.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -23737,7 +27228,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24037,7 +27528,7 @@ Gate &#x60;orders.orders.read&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24296,7 +27787,7 @@ the same tenant, active or switched off (otherwise, for a member who has left, 4
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24410,9 +27901,7 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 			{
 				name: 'type',
 				type: 'Query',
-				schema: z
-					.enum(['manual', 'callback_reminder', 'reorder_reminder', 'follow_up', 'custom'])
-					.optional()
+				schema: z.enum(['manual', 'follow_up', 'custom']).optional()
 			},
 			{
 				name: 'priority',
@@ -24449,7 +27938,7 @@ handover page never receives pages of finished tasks. A &#x60;lead_id&#x60; that
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24528,7 +28017,7 @@ exactly like an unknown id (ADR 0076 V10), and so is every write on it (W1).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24624,7 +28113,7 @@ integer is 400 &#x60;invalid_page_size&#x60;.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24710,7 +28199,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24893,7 +28382,7 @@ subtree, or any current member for a caller who sees the whole company. Anything
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -24975,7 +28464,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25076,7 +28565,7 @@ caller&#x27;s scope). The answer is its own envelope (ADR 0074 section 4), not a
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25234,7 +28723,7 @@ overdue) the member holds, so a manager sees what needs a new owner. Gate
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25311,7 +28800,7 @@ caller&#x27;s own tenant) or &#x60;platform.tenants.view&#x60;; a caller holding
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25400,7 +28889,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25496,7 +28985,7 @@ account, unknown email, locked account) answers this the same way.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25571,7 +29060,7 @@ an error.         Requires &#x60;identity.tenants.activate&#x60; held by a platf
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25665,7 +29154,7 @@ Requires &#x60;identity.tenants.update&#x60; (satisfied by &#x60;tenant.admin&#x
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25843,7 +29332,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -25933,7 +29422,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26023,7 +29512,7 @@ Requires &#x60;identity.tenants.update_settings&#x60; (satisfied by &#x60;tenant
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26121,7 +29610,7 @@ Requires &#x60;identity.tenants.update&#x60; (satisfied by &#x60;tenant.admin&#x
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26213,7 +29702,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26519,7 +30008,7 @@ account, unknown email, locked account) answers this the same way.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26605,7 +30094,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26793,7 +30282,7 @@ the two &#x60;handover-summary&#x60; reads. An unknown member (or one of another
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26874,7 +30363,7 @@ one with no hand-over.
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -26960,7 +30449,7 @@ Requires &#x60;identity.users.update&#x60; (satisfied by &#x60;tenant.admin&#x60
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27044,7 +30533,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27159,7 +30648,7 @@ Limited per ACTING person (2 a minute, burst 20, by default): &#x60;429&#x60; wi
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27256,7 +30745,7 @@ Requires &#x60;identity.users.update_permissions&#x60; (satisfied by &#x60;tenan
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27352,7 +30841,7 @@ Text a person types that other people read is refused when it holds control char
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27466,7 +30955,7 @@ reset&#x27;s budget per ACTING person (2 a minute, burst 20, by default): &#x60;
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27564,7 +31053,7 @@ operator. An unknown member (or one of another company) is 404 &#x60;user_not_fo
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27839,7 +31328,7 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -27942,7 +31431,7 @@ who has left is 409 &#x60;user_left&#x60; (reactivate them instead). &#x60;reaso
 		errors: [
 			{
 				status: 400,
-				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer.`,
+				description: `Malformed request (invalid body, bad param shape). On a list: &#x60;invalid_cursor&#x60;, and &#x60;invalid_page_size&#x60; when &#x60;page_size&#x60; is not a positive integer. A list that adopted the shared grammar answers its own 400 with that grammar&#x27;s codes (ADR 0089, list sort and filter, §1).`,
 				schema: ErrorResponse
 			},
 			{
@@ -28145,7 +31634,7 @@ history and one &#x60;identity.members_imported.v1&#x60; event), or nothing is w
 &#x60;import_chunk_refused&#x60; carrying the per-row &#x60;results&#x60;. A commit the company changed under (the same email added
 by hand between the dry run and the commit) is 409 &#x60;import_conflict&#x60;, nothing written; check the file again.
 
-&#x60;X-Command-Id&#x60; is required on a commit: without it the answer is 400 &#x60;import_command_id_required&#x60;
+&#x60;X-Command-Id&#x60; is required on a commit: without it the answer is 400 &#x60;command_id_required&#x60;
 (&#x60;errors: {&quot;X-Command-Id&quot;: [&quot;required&quot;]}&#x60;), nothing judged or written; a dry run may omit it. It makes a chunk
 retried after a lost answer replay the stored 200 (&#x60;X-Idempotent-Replay: true&#x60;), nothing created twice, and a
 refused chunk retried under it count once in the import log. A body over 1 MiB is 413 &#x60;import_chunk_too_large&#x60;
@@ -28188,7 +31677,7 @@ the reason); the new members then record no creator, and the operator is named i
 		errors: [
 			{
 				status: 400,
-				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60; or &#x60;rows&#x60;), &#x60;import_command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;; &#x60;errors&#x60; names the header) or &#x60;tenant_scope_reason_required&#x60;`,
+				description: `&#x60;import_request_invalid&#x60; (the body is not one chunk; &#x60;errors&#x60; names &#x60;import_id&#x60;, &#x60;file_name&#x60; or &#x60;rows&#x60;), &#x60;command_id_required&#x60; (a commit without &#x60;X-Command-Id&#x60;; &#x60;errors&#x60; names the header) or &#x60;tenant_scope_reason_required&#x60;`,
 				schema: ErrorResponse
 			},
 			{

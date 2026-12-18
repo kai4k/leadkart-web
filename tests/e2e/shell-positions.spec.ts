@@ -438,7 +438,7 @@ test.describe('leaving a dirty form is declined', () => {
 		await page.goto('/settings/tenant/profile');
 		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
 		const crumbs = page.getByRole('navigation', { name: 'You are here' });
-		const newButton = page.getByRole('button', { name: 'New' });
+		const newButton = page.getByRole('button', { name: 'New', exact: true });
 		// the page says what it is: a crumb and a main action of its own (New steps back to tonal)
 		await expect(crumbs.getByText('Profile')).toBeVisible();
 		await expect(newButton).toBeVisible();

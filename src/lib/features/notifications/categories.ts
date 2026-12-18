@@ -28,6 +28,7 @@ import {
 	Inbox,
 	ListTodo,
 	LogIn,
+	ShieldCheck,
 	Mail,
 	PackageCheck,
 	Receipt,
@@ -206,7 +207,8 @@ export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
 	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due'),
 	email_change: entry(Mail, 'notifications.category.email_change'),
 	members_added: entry(Users, 'notifications.category.members_added'),
-	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere')
+	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere'),
+	account_security: entry(ShieldCheck, 'notifications.category.account_security')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */

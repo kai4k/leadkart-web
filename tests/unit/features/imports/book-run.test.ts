@@ -50,7 +50,9 @@ const NAMES: Record<WorkbookSheetKey, string> = {
 	products: 'Products',
 	batches: 'Batches',
 	customers: 'Customers',
-	open_bills: 'Open bills'
+	open_bills: 'Open bills',
+	leads: 'Leads',
+	lead_follow_ups: 'Follow-ups'
 };
 
 function sheetOf(

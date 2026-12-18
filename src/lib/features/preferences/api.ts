@@ -5,10 +5,9 @@
  *
  * The wire shape is the generated `PreferencesDto`; the mapping lives here and nowhere else: Go is
  * snake_case and keeps the dock's auto-hide as a boolean (`auto_hide_dock`); the store keeps camelCase
- * and `'on' | 'off'`. Every other axis has the same name and values on both sides. PUT is a full
+ * and `'on' | 'off'`. The single-key shortcuts are a boolean too (`shortcuts`). Every other axis has the same name and values on both sides. PUT is a full
  * replace. GET always answers 200: `updated_at` null means the person never saved a look (what comes
- * with it is Go's defaults, not a choice the person made). Go holds the six look axes, not the single-key shortcuts
- * (no field in its contract yet): those stay the device's.
+ * with it is Go's defaults, not a choice the person made).
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
@@ -35,7 +34,8 @@ export function preferencesFromWire(w: WirePreferences): ServerPreferences {
 		dock: w.dock,
 		autoHideDock: w.auto_hide_dock ? 'on' : 'off',
 		density: w.density,
-		transparency: w.transparency
+		transparency: w.transparency,
+		shortcuts: w.shortcuts ? 'on' : 'off'
 	};
 }
 
@@ -46,7 +46,8 @@ export function preferencesToWire(p: ServerPreferences): WirePreferences {
 		dock: p.dock,
 		auto_hide_dock: p.autoHideDock === 'on',
 		density: p.density,
-		transparency: p.transparency
+		transparency: p.transparency,
+		shortcuts: p.shortcuts === 'on'
 	};
 }
 
@@ -56,7 +57,7 @@ export async function getServerPreferences(signal?: AbortSignal): Promise<SavedL
 }
 
 /**
- * Replaces the saved look with all six of Go's axes; answers what was stored. Go answers the GET's body, or 204
+ * Replaces the saved look with all of Go's axes; answers what was stored. Go answers the GET's body, or 204
  * in the rare case the read after the save failed: the look that was sent is then what it holds.
  */
 export async function saveServerPreferences(p: ServerPreferences): Promise<ServerPreferences> {

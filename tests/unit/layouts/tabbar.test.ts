@@ -470,8 +470,7 @@ describe('the bulk bar takes the tab bar’s place', () => {
 		expect(slot.occupant).toBe('tabs');
 		expect(bar().getAttribute('data-occupant')).toBe('tabs');
 		expect(bar().textContent).not.toContain('Selected:');
-		expect(text()).toContain('1');
-		expect(text()).toContain('Selected:');
+		expect(text()).toContain('1 selected');
 	});
 });
 

@@ -43,6 +43,7 @@
 	{selection}
 	{bulkActions}
 >
+	{#snippet toolbar()}<div data-testid="host-toolbar">Search</div>{/snippet}
 	{#snippet row(item: Item)}
 		<ListRow onclick={() => onOpen(item.id)}>
 			{#snippet title()}{item.name}{/snippet}

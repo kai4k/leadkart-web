@@ -281,7 +281,7 @@ describe('the factories keep their DTO invariants', () => {
 	});
 
 	it('a keyset page: a cursor exactly when there is more', () => {
-		const more = fakePage(() => fakeLead(), 3, { has_more: true });
+		const more = fakePage(() => fakeLead(), 3, { has_more: true, sort: 'created:desc' });
 		expect(more.items).toHaveLength(3);
 		expect(more.next_cursor).toBeTruthy();
 		expect(generated.ListLeadsResponse.safeParse(more).success).toBe(true);

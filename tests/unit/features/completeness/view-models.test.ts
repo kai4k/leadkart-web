@@ -180,7 +180,7 @@ describe('every import kind', () => {
 		const lines = toFixLines(dto);
 		expect(lines).toHaveLength(ImportRowKind.options.length);
 		for (const line of lines) {
-			expect(line.text, line.key).toMatch(/^2 [a-z ]+ wait in the Import inbox$/);
+			expect(line.text, line.key).toMatch(/^2 [a-z -]+ wait in the Import inbox$/);
 			expect(line.href, line.key).toMatch(/\/import-inbox$/);
 		}
 	});

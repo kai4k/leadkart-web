@@ -427,10 +427,10 @@ export const chargesNote = (
 		: '';
 
 const PAYMENT_KIND_LABEL: Record<Payment['kind'], string> = {
-	token: 'Token',
 	full: 'Payment',
 	refund: 'Refund',
-	cheque_return: 'Cheque returned'
+	cheque_return: 'Cheque returned',
+	transfer_out: 'Moved to account'
 };
 export const paymentKindLabel = (kind: Payment['kind']): string => PAYMENT_KIND_LABEL[kind];
 

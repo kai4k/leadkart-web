@@ -6,6 +6,7 @@ import {
 	callEntry,
 	leadListParams,
 	leadRow,
+	leadRowSub,
 	leadStateText,
 	leadViews,
 	locationLabel,
@@ -103,6 +104,26 @@ describe('a list row', () => {
 		expect(leadRow(lead(), nameOf).owner).toBe('Unassigned');
 	});
 
+	it('the one sub-line leads with the owner and the next follow-up, so a narrow pane cuts the phone, not them', () => {
+		const row = leadRow(
+			lead({
+				assignee_membership_id: U(7),
+				phone_e164: '+919876500001',
+				next_follow_up_at: '2026-12-19T04:30:00Z',
+				last_contacted_at: '2026-12-17T04:30:00Z'
+			}),
+			() => 'Neha Verma',
+			new Date('2026-12-18T04:30:00Z')
+		);
+		const parts = leadRowSub(row).split(' · ');
+		expect(parts[0]).toBe('Neha Verma');
+		expect(parts[1]).toBe(row.nextFollowUp);
+		expect(parts).toContain(row.lastContacted);
+		expect(leadRowSub(row)).toContain(row.sub);
+		// no follow-up: nothing empty in the line
+		expect(leadRowSub({ ...row, nextFollowUp: undefined })).not.toContain(' ·  · ');
+	});
+
 	it('carries the stage label and its colour for the row pill', () => {
 		expect(leadRow(lead({ stage: 'negotiation' }), () => '')).toMatchObject({
 			title: 'Mahesh Agarwal',
@@ -114,8 +135,8 @@ describe('a list row', () => {
 describe('the views of the section nav', () => {
 	const none = { readUnassigned: false, readTeamOrAll: false };
 
-	it('gives everyone All and Mine', () => {
-		expect(leadViews(none).map((v) => v.id)).toEqual(['all', 'mine']);
+	it('gives everyone All, Mine and the follow-ups worklist', () => {
+		expect(leadViews(none).map((v) => v.id)).toEqual(['all', 'mine', 'followups']);
 	});
 
 	it('adds the pool for a holder of read_unassigned, and the handover queue for a team or company reader', () => {
@@ -129,24 +150,24 @@ describe('the views of the section nav', () => {
 describe('the list query', () => {
 	const me = U(9);
 
-	it('maps each view to Go filters: mine is my assignee, the queue is assignee_status=left', () => {
-		expect(leadListParams('mine', {}, me)).toEqual({ assignee: me });
+	it('maps each view to Go filters: mine is my owner, the queue is assignee_status=left, the pool is owner=none', () => {
+		expect(leadListParams('mine', {}, me)).toEqual({ owner: [me] });
 		expect(leadListParams('handover', {}, me)).toEqual({ assignee_status: 'left' });
-		expect(leadListParams('unassigned', {}, me)).toEqual({ unassigned: true });
+		expect(leadListParams('unassigned', {}, me)).toEqual({ owner: ['none'] });
 		expect(leadListParams('all', {}, me)).toEqual({});
 	});
 
-	it('adds the filters and the page`s owner on top, a typed name as Go`s name, and drops empties', () => {
+	it('adds the filters and the page`s owners on top, a typed name as Go`s name, and drops empties', () => {
 		expect(
-			leadListParams('all', { stage: 'new', city: '' }, me, { owner: U(4), name: ' mahesh ' })
+			leadListParams('all', { stage: ['new'], city: [''] }, me, { owner: [U(4)], name: ' mahesh ' })
 		).toEqual({
-			stage: 'new',
+			stage: ['new'],
 			name: 'mahesh',
-			assignee: U(4)
+			owner: [U(4)]
 		});
-		expect(leadListParams('handover', {}, me, { owner: U(4) })).toEqual({
+		expect(leadListParams('handover', {}, me, { owner: [U(4)] })).toEqual({
 			assignee_status: 'left',
-			assignee: U(4)
+			owner: [U(4)]
 		});
 	});
 
@@ -157,8 +178,8 @@ describe('the list query', () => {
 			assignee_status: 'left',
 			handover: id
 		});
-		// Go answers unassigned=true&handover= with 400 invalid_filter; a hand-edited link is read as absent
-		expect(leadListParams('unassigned', { handover: id }, me)).toEqual({ unassigned: true });
+		// Go answers owner=none&handover= with 400 invalid_filter; a hand-edited link is read as absent
+		expect(leadListParams('unassigned', { handover: id }, me)).toEqual({ owner: ['none'] });
 		expect(leadListParams('all', { handover: 'not-an-id' }, me)).toEqual({});
 	});
 
@@ -170,7 +191,7 @@ describe('the list query', () => {
 	});
 
 	it('an imported lead is a source of its own', () => {
-		expect(leadListParams('all', { source: 'imported' }, me)).toEqual({ source: 'imported' });
+		expect(leadListParams('all', { source: ['imported'] }, me)).toEqual({ source: ['imported'] });
 	});
 
 	it('neither the owner nor the name is a URL filter (a member id and a name stay out of the address bar)', () => {
@@ -179,9 +200,9 @@ describe('the list query', () => {
 	});
 
 	it('My leads and Unassigned name their own owner: a chosen owner is not sent (RW2-I6)', () => {
-		expect(leadListParams('mine', {}, me, { owner: U(4) })).toEqual({ assignee: me });
-		// Go answers unassigned=true&assignee= with 400 invalid_filter
-		expect(leadListParams('unassigned', {}, me, { owner: U(4) })).toEqual({ unassigned: true });
+		expect(leadListParams('mine', {}, me, { owner: [U(4)] })).toEqual({ owner: [me] });
+		// Go answers owner=none with a handover or assignee_status as 400 invalid_filter
+		expect(leadListParams('unassigned', {}, me, { owner: [U(4)] })).toEqual({ owner: ['none'] });
 	});
 
 	it('offers the owner filter only to who may assign, and only in a view without its own owner', () => {
@@ -193,7 +214,7 @@ describe('the list query', () => {
 	});
 
 	it('ignores a stage or temperature that is no stage or temperature (a hand-edited link)', () => {
-		expect(leadListParams('all', { stage: 'bogus', temperature: 'tepid' }, me)).toEqual({});
+		expect(leadListParams('all', { stage: ['bogus'], temperature: ['tepid'] }, me)).toEqual({});
 	});
 });
 

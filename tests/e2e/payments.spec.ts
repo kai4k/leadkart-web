@@ -12,12 +12,12 @@ import {
 	fakeLead,
 	fakeOpeningReceivable,
 	fakePage,
-	fakeReceivable
+	fakeReceivable,
+	fakeCreatedNumber
 } from '../support/fake/playwright.ts';
 import type { z } from 'zod';
 import {
 	ChequeAllocationDto,
-	RecordPaymentResponse,
 	type ChequeDto,
 	type ReceivableDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
@@ -72,7 +72,8 @@ const fakeChequeAt = (n: number, state: z.output<typeof ChequeDto>['state'], ove
 		allocations: [],
 		...over
 	});
-const listOf = <T>(...rows: T[]) => fakePage((i) => rows[i] as T, rows.length);
+const listOf = <T>(...rows: T[]) =>
+	fakePage((i) => rows[i] as T, rows.length, { sort: 'created:desc' });
 
 async function open(page: Page, path: string, permissions = WRITE) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
@@ -253,8 +254,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		]);
 	const paid = async () =>
 		(await listMockCalls()).find(
-			(c) =>
-				c.method === 'POST' && c.path === `/api/v1/orders/opening-receivables/${OPENING}/payments`
+			(c) => c.method === 'POST' && c.path === '/api/v1/orders/receipts'
 		);
 
 	test('its Due row opens its own record, not an invoice', async ({ page }) => {
@@ -268,7 +268,7 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		await expect(page.getByTestId('opening-detail')).toContainText('OB-12');
 	});
 
-	test('its alert opens it, and a payment goes on its own route, never by cheque', async ({
+	test('its alert opens it, and a payment is a receipt set against the bill, never by cheque', async ({
 		page
 	}) => {
 		await serveOpening();
@@ -284,9 +284,9 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 			]),
 			{
 				method: 'POST',
-				path: `/api/v1/orders/opening-receivables/${OPENING}/payments`,
+				path: '/api/v1/orders/receipts',
 				status: 201,
-				body: fake(RecordPaymentResponse, {})
+				body: fakeCreatedNumber({ id: U(90), number: 'RCT-0003' })
 			}
 		]);
 		await open(page, '/payments/due', [...WRITE, 'notifications.inbox.read']);
@@ -306,7 +306,10 @@ test.describe('Payments: an opening balance (what a customer owed before LeadKar
 		);
 		await dialog.getByRole('button', { name: 'Record payment' }).click();
 		await expect.poll(paid).toBeTruthy();
-		expect(JSON.parse((await paid())!.body)).toMatchObject({ kind: 'full', amount_paise: 50_000 });
+		expect(JSON.parse((await paid())!.body)).toMatchObject({
+			amount_paise: 50_000,
+			applications: [{ target_kind: 'opening', target_id: OPENING, amount_paise: 50_000 }]
+		});
 		const orderWrites = (await listMockCalls()).filter(
 			(c) => c.method === 'POST' && c.path.startsWith('/api/v1/orders/orders/')
 		);
@@ -793,7 +796,8 @@ test.describe('Payments: record a cheque', () => {
 							contact_name: 'Sharma Medicals',
 							phone_e164: `+9198765432${10 + i}`
 						}),
-					1
+					1,
+					{ sort: 'created:desc' }
 				)
 			},
 			{
@@ -1118,7 +1122,8 @@ test.describe('Payments: the register after the review', () => {
 				body: fakePage(
 					() =>
 						fakeLead({ id: U(40), contact_name: 'Sharma Medicals', phone_e164: '+919876543210' }),
-					1
+					1,
+					{ sort: 'created:desc' }
 				)
 			},
 			{
@@ -1272,7 +1277,9 @@ test.describe('Payments: fit', () => {
 					method: 'GET',
 					path: '/api/v1/orders/receivables',
 					status: 200,
-					body: fakePage((i) => fakeDue(i + 1, i % 3 === 0 ? 'overdue' : 'not_due'), 30)
+					body: fakePage((i) => fakeDue(i + 1, i % 3 === 0 ? 'overdue' : 'not_due'), 30, {
+						sort: 'due:asc'
+					})
 				},
 				{
 					method: 'GET',

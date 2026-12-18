@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { CapabilitiesMfa } from './CapabilitiesMfa';
 import { CapabilityRoleDto } from './CapabilityRoleDto';
 import { CompanyOptionDto } from './CompanyOptionDto';
 import { ImpersonationContextDto } from './ImpersonationContextDto';
@@ -28,6 +29,7 @@ export const CapabilitiesDto = /*#__PURE__*/ z
 		rank: /*#__PURE__*/ z.number().int().gte(0).lte(99),
 		tier: /*#__PURE__*/ z.enum(['owner', 'admin', 'manager', 'team_lead', 'user']),
 		password_policy: PasswordRulesDto,
+		mfa: CapabilitiesMfa,
 		companies: /*#__PURE__*/ z.array(CompanyOptionDto),
 		impersonation: /*#__PURE__*/ ImpersonationContextDto.optional()
 	})

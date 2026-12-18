@@ -29,8 +29,8 @@ import {
 	type PaymentDto,
 	QuotationDto as GoQuotation,
 	RecordPaymentRequest,
-	RecordPaymentResponse,
-	type RecordTokenPaymentRequest,
+	type RecordReceiptRequest,
+	CreatedNumberResponse,
 	type ReviseQuotationRequest,
 	CreatedIdResponse,
 	ListWriteOffsResponse,
@@ -63,7 +63,6 @@ export const listPaymentsSchema = ListPaymentsResponse;
 export const invoiceSchema = InvoiceDto;
 export type Invoice = z.output<typeof invoiceSchema>;
 export const invoiceOrderResponseSchema = InvoiceOrderResponse;
-export const recordPaymentResponseSchema = RecordPaymentResponse;
 export const mintCreditNoteResponseSchema = MintCreditNoteResponse;
 export const createQuotationResponseSchema = CreateQuotationResponse;
 export const approveQuotationResponseSchema = ApproveQuotationResponse;
@@ -82,10 +81,10 @@ export type SetCustomerAccountBody = z.input<typeof SetCustomerAccountRequest>;
 /** Go's request bodies, as generated (what the gateway sends; the forms below are what a person types). */
 export type CreateQuotationBody = z.input<typeof CreateQuotationRequest>;
 export type ReviseQuotationBody = z.input<typeof ReviseQuotationRequest>;
-export type RecordTokenPaymentBody = z.input<typeof RecordTokenPaymentRequest>;
+/** Money received by hand is a receipt (`POST /orders/receipts`): the token of an order, or set against bills. */
+export type RecordReceiptBody = z.input<typeof RecordReceiptRequest>;
+export const createdNumberSchema = CreatedNumberResponse;
 export type PackOrderBody = z.input<typeof PackOrderRequest>;
-/** The balance (`full`) or a refund; a token has its own route (422 `token_payment_route_required`). */
-export type RecordPaymentBody = z.input<typeof RecordPaymentRequest> & { kind: 'full' | 'refund' };
 export type MintCreditNoteBody = z.input<typeof MintCreditNoteRequest>;
 
 /** The ways a payment is received, in Go's order. */
@@ -167,7 +166,7 @@ export const reasonSchema = z.object({
 	reason: z.string().trim().min(1, 'form.errors.reasonRequired').max(1000)
 });
 
-/** A receipt: the token on a quoted order, or the balance (full) after delivery. */
+/** A receipt: the token on a quoted order, or money set against an invoice or an opening bill. */
 export const recordPaymentSchema = z.object({
 	method: RecordPaymentRequest.shape.method,
 	amount_rupees: rupees,

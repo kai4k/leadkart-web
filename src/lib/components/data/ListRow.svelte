@@ -117,7 +117,7 @@
 	class={cn('flex items-center', current && 'bg-muted', className)}
 >
 	{#if rowSelection}
-		<span class="shrink-0 ps-3">
+		<span class="relative shrink-0 ps-3">
 			<span id="{uid}-select" class="sr-only">{$_('list.select')}</span>
 			<Checkbox
 				checked={rowSelection.selected}

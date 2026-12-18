@@ -106,8 +106,8 @@ describe('the lead writes', () => {
 
 describe('the list', () => {
 	it('sends Go`s names: pincode, name, page_size; never an empty filter', async () => {
-		const m = stub(json({ items: [], has_more: false }));
-		await listLeads({ name: 'mahesh', pincode: '452001', stage: 'new', page_size: 50 });
+		const m = stub(json({ items: [], sort: 'created:desc', has_more: false }));
+		await listLeads({ name: 'mahesh', pincode: ['452001'], stage: ['new'], page_size: 50 });
 		expect(Object.fromEntries(call(m).url.searchParams)).toEqual({
 			name: 'mahesh',
 			pincode: '452001',
@@ -117,19 +117,38 @@ describe('the list', () => {
 	});
 
 	it("asks for the customers missing a field with Go's `missing`", async () => {
-		const m = stub(json({ items: [], has_more: false }));
+		const m = stub(json({ items: [], sort: 'created:desc', has_more: false }));
 		await listLeads({ missing: 'state_code' });
 		expect(call(m).url.searchParams.get('missing')).toBe('state_code');
 	});
 
 	it('asks for the handover queue and the pool with their own parameters', async () => {
-		const m = stub(json({ items: [], has_more: false }));
+		const m = stub(json({ items: [], sort: 'created:desc', has_more: false }));
 		await listLeads({ assignee_status: 'left' });
 		expect(call(m).url.searchParams.get('assignee_status')).toBe('left');
 	});
 
+	it('repeats a multi-value filter and sends owners, team, flags and the sort under their own names', async () => {
+		const m = stub(json({ items: [], sort: 'name:asc', has_more: false }));
+		await listLeads({
+			stage: ['new', 'contacted'],
+			owner: [U(2), 'none'],
+			team: U(3),
+			has_phone: true,
+			follow_up: 'today',
+			sort: 'name:asc'
+		});
+		const q = call(m).url.searchParams;
+		expect(q.getAll('stage')).toEqual(['new', 'contacted']);
+		expect(q.getAll('owner')).toEqual([U(2), 'none']);
+		expect(q.get('team')).toBe(U(3));
+		expect(q.get('has_phone')).toBe('true');
+		expect(q.get('follow_up')).toBe('today');
+		expect(q.get('sort')).toBe('name:asc');
+	});
+
 	it('answers the page envelope with the cursor Go gave', async () => {
-		stub(json({ items: [GO_LEAD], has_more: true, next_cursor: 'abc_DEF' }));
+		stub(json({ items: [GO_LEAD], sort: 'created:desc', has_more: true, next_cursor: 'abc_DEF' }));
 		const page = await listLeads();
 		expect(page).toMatchObject({ has_more: true, next_cursor: 'abc_DEF' });
 		expect(page.items[0]?.phone_e164).toBe('+919876543210');
@@ -217,7 +236,7 @@ describe('creating a lead (LB-3)', () => {
 
 describe('the lead history reads Go serves (LB-5, LB-6)', () => {
 	it('reads the closed reminders of a lead from its own route, keyset-paged (LB-5)', async () => {
-		const m = stub(json({ items: [], has_more: false }));
+		const m = stub(json({ items: [], sort: 'created:desc', has_more: false }));
 		await listLeadClosedReminders(U(1), { page_size: 20 });
 		const c = call(m);
 		expect(c.url.pathname).toBe(`/api/v1/crm/leads/${U(1)}/closed-reminders`);
@@ -225,7 +244,7 @@ describe('the lead history reads Go serves (LB-5, LB-6)', () => {
 	});
 
 	it('reads the open tasks of a lead with lead_id and open=true (LB-6)', async () => {
-		const m = stub(json({ items: [], has_more: false }));
+		const m = stub(json({ items: [], sort: 'created:desc', has_more: false }));
 		await listLeadTasks(U(1));
 		const c = call(m);
 		expect(c.url.pathname).toBe('/api/v1/tasks/work-items');

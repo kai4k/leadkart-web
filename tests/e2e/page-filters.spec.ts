@@ -39,7 +39,7 @@ test('an owner filter survives opening a record and Back, never in the URL or se
 			method: 'GET',
 			path: '/api/v1/crm/leads',
 			status: 200,
-			body: fakePage((i) => lead(i + 1), 3)
+			body: fakePage((i) => lead(i + 1), 3, { sort: 'created:desc' })
 		},
 		{ method: 'GET', path: `/api/v1/crm/leads/${U(1)}`, status: 200, body: lead(1) },
 		{

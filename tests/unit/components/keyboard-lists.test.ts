@@ -116,8 +116,10 @@ describe('ListPane keys', () => {
 });
 
 describe('DetailPane keys', () => {
-	it('the registry offers only the record keys a pane answers: log a call and edit', () => {
+	it('the registry offers only the record keys a pane answers: call, WhatsApp, log a call and edit', () => {
 		expect(SHORTCUTS.filter((s) => s.where === 'record').map((s) => s.id)).toEqual([
+			'record-c',
+			'record-w',
 			'record-l',
 			'record-e'
 		]);

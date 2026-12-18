@@ -20,6 +20,7 @@ export const CustomerAccountDto = /*#__PURE__*/ z
 		hold_reason: /*#__PURE__*/ z.string(),
 		version: /*#__PURE__*/ z.number().int(),
 		exposure_paise: /*#__PURE__*/ z.number().int(),
+		credit_to_apply_paise: /*#__PURE__*/ z.number().int().gte(0),
 		overdue_paise: /*#__PURE__*/ z.number().int(),
 		oldest_due_on: /*#__PURE__*/ z.string().nullable(),
 		state: /*#__PURE__*/ z.enum(['ok', 'over_limit', 'overdue', 'on_hold'])

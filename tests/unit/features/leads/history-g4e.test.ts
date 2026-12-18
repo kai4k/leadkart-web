@@ -39,7 +39,9 @@ const assignment = fake(LeadAssignmentDto, {
 
 describe('the lead histories', () => {
 	it('assignments: GET /crm/leads/{id}/assignments, one keyset page', async () => {
-		const f = stub(json({ items: [assignment], has_more: true, next_cursor: 'c2' }));
+		const f = stub(
+			json({ items: [assignment], sort: 'created:desc', has_more: true, next_cursor: 'c2' })
+		);
 		const page = await listLeadAssignments(U(1), { cursor: 'c1', page_size: 25 });
 		expect(url(f).pathname).toBe(`/api/v1/crm/leads/${U(1)}/assignments`);
 		expect(Object.fromEntries(url(f).searchParams)).toEqual({ cursor: 'c1', page_size: '25' });
@@ -88,14 +90,14 @@ describe('the lead histories', () => {
 	});
 
 	it('a body that is not Go shape is a schema error, never a silent empty list', async () => {
-		stub(json({ items: [{ id: 'x' }], has_more: false }));
+		stub(json({ items: [{ id: 'x' }], sort: 'created:desc', has_more: false }));
 		await expect(listLeadCalls(U(1))).rejects.toThrow();
 	});
 });
 
 describe('the lead reminders', () => {
 	it("lists Go's pending reminders of the lead: GET /crm/reminders?lead_id=", async () => {
-		const f = stub(json({ items: [], has_more: false }));
+		const f = stub(json({ items: [], sort: 'created:desc', has_more: false }));
 		await listLeadReminders(U(1));
 		expect(url(f).pathname).toBe('/api/v1/crm/reminders');
 		expect(url(f).searchParams.get('lead_id')).toBe(U(1));

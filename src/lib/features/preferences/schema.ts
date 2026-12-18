@@ -47,8 +47,7 @@ export const PREFERENCE_ATTRIBUTES: Readonly<Record<PreferenceKey, string>> = Ob
 });
 
 /**
- * The axes Go's preferences resource holds (`PreferencesDto`): the sync reads, compares and saves only these. The
- * single-key shortcuts stay the device's (the `lk_ui` cookie) until Go's contract has a field for them.
+ * The axes Go's preferences resource holds (`PreferencesDto`): the sync reads, compares and saves exactly these.
  */
 export const SERVER_PREFERENCE_KEYS = [
 	'palette',
@@ -56,7 +55,8 @@ export const SERVER_PREFERENCE_KEYS = [
 	'dock',
 	'autoHideDock',
 	'density',
-	'transparency'
+	'transparency',
+	'shortcuts'
 ] as const satisfies readonly PreferenceKey[];
 
 export type ServerPreferences = Pick<Preferences, (typeof SERVER_PREFERENCE_KEYS)[number]>;

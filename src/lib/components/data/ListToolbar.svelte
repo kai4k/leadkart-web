@@ -41,6 +41,8 @@
 			label: string;
 			placeholder?: string;
 			maxlength?: number;
+			/** a line under the box: why the typed text is not searched yet */
+			hint?: string;
 		};
 		/** the filter bar's fields; none (or left out): no Filters toggle */
 		fields?: FilterBarField[];
@@ -121,6 +123,7 @@
 					label={search.label}
 					placeholder={search.placeholder}
 					maxlength={search.maxlength}
+					hint={search.hint}
 				/>
 			</div>
 		{:else}

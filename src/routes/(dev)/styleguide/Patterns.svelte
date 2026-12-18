@@ -76,6 +76,7 @@
 	import { APP_ICONS } from '#lib/config/nav-icons.ts';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
 	import { P } from '#lib/features/auth/index.ts';
+	import ContactActions from '#lib/components/data/ContactActions.svelte';
 	import CatalogueSection, { row } from './CatalogueSection.svelte';
 	import { catalogueCaps } from './catalogue-caps.ts';
 
@@ -429,6 +430,15 @@
 		{/each}
 		<StatusPill value={pillValue} options={pillOptions} onChange={(v) => (pillValue = v)} />
 		<StatusPill value="active" options={pillOptions} onChange={() => {}} disabled />
+	</div>
+
+	{@render row(
+		'ContactActions',
+		'Call and WhatsApp in one tap: a row (small) and a record header (medium); a number a phone cannot call shows nothing.'
+	)}
+	<div class="flex flex-wrap items-center gap-3">
+		<ContactActions phone="+919812345678" name="Asha Rao" whatsappText="Hello Asha" />
+		<ContactActions size="md" phone="+919812345678" name="Asha Rao" whatsappText="Hello Asha" />
 	</div>
 
 	{@render row('AppPebble', 'The app colours: one pebble per app.')}

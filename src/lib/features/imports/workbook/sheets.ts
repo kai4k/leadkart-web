@@ -15,7 +15,16 @@ import type { TextFormat } from '#lib/utils/indian-formats.ts';
 import type { LandingPath } from './api.ts';
 
 /** How a cell is read (Go's `workbook.Type`): Go parses every value; the web only undoes Excel's formatting. */
-export type CellType = 'text' | 'money' | 'whole' | 'date' | 'month' | 'yesno' | 'choice';
+export type CellType =
+	| 'text'
+	| 'money'
+	| 'whole'
+	| 'date'
+	/** A day, or a day and a time (`YYYY-MM-DD HH:MM`): a follow-up's moment. */
+	| 'datetime'
+	| 'month'
+	| 'yesno'
+	| 'choice';
 
 /** One column of a sheet: its exact v1 header and the row member it fills. */
 export interface SheetColumn {
@@ -41,10 +50,16 @@ export type WorkbookKindKey =
 	| 'customers'
 	| 'customer_accounts'
 	| 'opening_receivables'
-	| 'opening_payables';
+	| 'opening_payables'
+	| 'leads'
+	| 'lead_follow_ups';
 
-/** The workbook's v1 sheets (a sheet is not a kind: Customers lands as two, Open bills as up to two). */
-export type WorkbookSheetKey = 'suppliers' | 'products' | 'batches' | 'customers' | 'open_bills';
+/**
+ * The sheets of the workbooks (a sheet is not a kind: Customers lands as two, Open bills as up to two): the v1
+ * workbook's five, and the leads workbook's two.
+ */
+export type WorkbookSheetKey =
+	'suppliers' | 'products' | 'batches' | 'customers' | 'open_bills' | 'leads' | 'lead_follow_ups';
 
 /** A sheet row as the importer holds it: the sheet's non-empty members, each as text. */
 export type SheetRow = Readonly<Record<string, string>>;
@@ -90,11 +105,70 @@ export interface WorkbookSheet {
 	columns: readonly SheetColumn[];
 	/** Go's names for fields no column carries (a note's or a gap's), as the person reads them. */
 	labels: Readonly<Record<string, string>>;
+	/** The headers a sheet is not read without, where it has no Source key column (Go's `Required`): the default is the key and the name. */
+	requiredHeaders?: readonly string[];
 	template: { file: string; example: readonly Readonly<Record<string, string>>[] };
 }
 
 /** The information columns every v1 sheet ends with: read, never sent. */
 export const INFO_HEADERS = ['Notes', 'Filled from'] as const;
+
+/**
+ * One sheet of a book as its reader takes it (`book/book.ts`): the sheet's name in the file, the columns it is read by
+ * (the exact headers), the kind its rows land as, and, for a sheet whose rows belong to another's, the column that
+ * names the parent row. The key names the sheet in `WORKBOOK_SHEETS` (a v1 sheet: its routes, its labels).
+ */
+export interface BookSheetSpec {
+	key: WorkbookSheetKey;
+	sheet: string;
+	columns: readonly SheetColumn[];
+	kind: string;
+	linkParent?: { sheet: string; column: string };
+	/** What the book adds once the sheet is read: keys it makes, members a lookup gives (`finish`). */
+	finish?: BookFinish;
+}
+
+/** One row of a sheet as a `finish` sees it, and gives it back: the row sent and its warnings. */
+export interface FinishRow {
+	number: number;
+	row: SheetRow;
+	warnings: readonly string[];
+}
+
+/** What a `finish` may read: the book's lookup sheets (by name) and the sheets read before it (by key). */
+export interface FinishContext {
+	lookups: ReadonlyMap<string, readonly Readonly<Record<string, string>>[]>;
+	sheets: ReadonlyMap<WorkbookSheetKey, readonly FinishRow[]>;
+}
+
+/** A sheet's own last step in a book: its rows after the read, same count and order (pure). */
+export type BookFinish = (
+	rows: readonly FinishRow[],
+	context: FinishContext
+) => readonly Pick<FinishRow, 'row' | 'warnings'>[];
+
+/** A sheet a book carries to look things up in (a team list): read, never sent. Its columns are the headers kept. */
+export interface BookLookupSpec {
+	sheet: string;
+	columns: readonly string[];
+}
+
+/**
+ * A workbook's own rules for its reader: the Read me sheet and the labels on it that carry the version and the
+ * cut-over date, the sheets read (in link order) and the lookups. `V1_BOOK` is the importer's v1 workbook.
+ */
+export interface BookSpec {
+	readme: string;
+	versionHeader: string;
+	version: string;
+	cutOverHeader?: string;
+	sheets: readonly BookSheetSpec[];
+	lookups?: readonly BookLookupSpec[];
+	/** Sheets the book carries for other uses (a dropdown list): ignored, with no warning. */
+	ignored?: readonly string[];
+	/** What the Upload step names the book (the drop zone's hint, a refusal's list of sheets). */
+	words?: { hint: string; title: string; template?: string };
+}
 
 /** The order a workbook lands its sheets in: a key only names a record of an earlier sheet. */
 export const SHEET_ORDER = [
@@ -104,6 +178,9 @@ export const SHEET_ORDER = [
 	'customers',
 	'open_bills'
 ] as const satisfies readonly WorkbookSheetKey[];
+
+/** The v1 workbook's sheets: the ones with a page of their own (the single-sheet import). */
+export type V1SheetKey = (typeof SHEET_ORDER)[number];
 
 /** A party kind as Go compares it: its letters, trimmed and lower case. */
 const partyKind = (row: SheetRow): string => (row.party_kind ?? '').trim().toLowerCase();
@@ -151,6 +228,54 @@ const EMAIL: SheetColumn = {
 	member: 'email',
 	type: 'text',
 	aliases: ['E-mail', 'Email address'],
+	format: 'email'
+};
+
+// the columns a customer and a lead share (a lead is a prospect with the same profile)
+const CONTACT_NAME: SheetColumn = {
+	header: 'Contact name',
+	member: 'contact_person',
+	type: 'text',
+	aliases: ['Contact person', 'Contact']
+};
+const ADDRESS_1: SheetColumn = {
+	header: 'Address 1',
+	member: 'address_line1',
+	type: 'text',
+	aliases: ['Address']
+};
+const ADDRESS_2: SheetColumn = { header: 'Address 2', member: 'address_line2', type: 'text' };
+const DISTRICT: SheetColumn = { header: 'District', member: 'district', type: 'text' };
+const DRUG_LICENCES: SheetColumn = {
+	header: 'Drug licence numbers',
+	member: 'drug_licence_numbers',
+	type: 'text',
+	aliases: ['Drug licence', 'DL no', 'Drug license']
+};
+const BUSINESS_TYPE: SheetColumn = {
+	header: 'Business type',
+	member: 'business_type',
+	type: 'text',
+	aliases: ['Party type']
+};
+const MEDICINE_SYSTEM: SheetColumn = {
+	header: 'Medicine system',
+	member: 'medicine_system',
+	type: 'text'
+};
+// the member who owns the record: by the mobile an admin gave them, or their sign-in email
+const OWNER_MOBILE: SheetColumn = {
+	header: 'Owner mobile',
+	member: 'owner_mobile',
+	type: 'text',
+	aliases: ['Owner phone', 'MR mobile'],
+	format: 'phone'
+};
+const OWNER_EMAIL: SheetColumn = {
+	header: 'Owner email',
+	member: 'owner_email',
+	type: 'text',
+	aliases: ['MR email'],
 	format: 'email'
 };
 
@@ -444,26 +569,16 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 				required: true,
 				aliases: ['Customer name', 'Party name', 'Firm name']
 			},
-			{
-				header: 'Contact name',
-				member: 'contact_person',
-				type: 'text',
-				aliases: ['Contact person', 'Contact']
-			},
-			{ header: 'Address 1', member: 'address_line1', type: 'text', aliases: ['Address'] },
-			{ header: 'Address 2', member: 'address_line2', type: 'text' },
+			CONTACT_NAME,
+			ADDRESS_1,
+			ADDRESS_2,
 			CITY,
-			{ header: 'District', member: 'district', type: 'text' },
+			DISTRICT,
 			PIN,
 			STATE,
 			GSTIN,
 			PAN,
-			{
-				header: 'Drug licence numbers',
-				member: 'drug_licence_numbers',
-				type: 'text',
-				aliases: ['Drug licence', 'DL no', 'Drug license']
-			},
+			DRUG_LICENCES,
 			MOBILE,
 			EMAIL,
 			{
@@ -478,23 +593,10 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 				type: 'whole',
 				aliases: ['Credit days', 'Payment terms']
 			},
-			{ header: 'Business type', member: 'business_type', type: 'text', aliases: ['Party type'] },
-			{ header: 'Medicine system', member: 'medicine_system', type: 'text' },
-			// the member who owns the customer (lane OW): by the mobile an admin gave them, or their sign-in email
-			{
-				header: 'Owner mobile',
-				member: 'owner_mobile',
-				type: 'text',
-				aliases: ['Owner phone', 'MR mobile'],
-				format: 'phone'
-			},
-			{
-				header: 'Owner email',
-				member: 'owner_email',
-				type: 'text',
-				aliases: ['MR email'],
-				format: 'email'
-			}
+			BUSINESS_TYPE,
+			MEDICINE_SYSTEM,
+			OWNER_MOBILE,
+			OWNER_EMAIL
 		],
 		labels: { address: 'Address', state_code: 'State' },
 		template: {
@@ -528,6 +630,148 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 					business_type: 'Hospital',
 					owner_email: 'arjun.patel@example.com'
 				}
+			]
+		}
+	},
+	leads: {
+		sheet: 'Leads',
+		nameColumn: 'Name',
+		title: 'leads',
+		noun: 'lead',
+		// `Owner name` is read, never sent: the book gives it as the owner's mobile or email (`teamLookup`)
+		kinds: [{ kind: 'leads', path: '/v1/crm/leads/bulk', noun: 'lead', except: ['owner_name'] }],
+		columns: [
+			/*#__PURE__*/ sourceKey('Lead code', 'Code'),
+			{
+				header: 'Name',
+				member: 'name',
+				type: 'text',
+				required: true,
+				aliases: ['Lead name', 'Firm name']
+			},
+			CONTACT_NAME,
+			MOBILE,
+			EMAIL,
+			ADDRESS_1,
+			ADDRESS_2,
+			CITY,
+			DISTRICT,
+			PIN,
+			STATE,
+			GSTIN,
+			PAN,
+			DRUG_LICENCES,
+			{ header: 'Has drug licence', member: 'has_drug_licence', type: 'yesno' },
+			{ header: 'Has GST', member: 'has_gst', type: 'yesno' },
+			BUSINESS_TYPE,
+			MEDICINE_SYSTEM,
+			{
+				header: 'Order value',
+				member: 'order_value',
+				type: 'choice',
+				choices: ['Below 5000', 'Upto 25000', 'Upto 50000', 'Above 50000']
+			},
+			{
+				header: 'Buying within',
+				member: 'buy_timeline',
+				type: 'choice',
+				choices: ['Within week', 'Within 15 days', 'Within month']
+			},
+			{ header: 'Product ranges', member: 'product_ranges', type: 'text' },
+			{ header: 'Dosage forms', member: 'dosage_forms', type: 'text' },
+			{
+				header: 'Stage',
+				member: 'stage',
+				type: 'choice',
+				choices: ['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']
+			},
+			{
+				header: 'Temperature',
+				member: 'temperature',
+				type: 'choice',
+				choices: ['hot', 'warm', 'cold', 'dead']
+			},
+			{ header: 'Lost reason', member: 'lost_reason', type: 'text' },
+			{ header: 'Next follow-up', member: 'next_follow_up', type: 'datetime' },
+			{ header: 'Owner name', member: 'owner_name', type: 'text' },
+			OWNER_MOBILE,
+			OWNER_EMAIL,
+			{ header: 'Lead notes', member: 'notes', type: 'text' }
+		],
+		labels: { address: 'Address', state_code: 'State' },
+		template: {
+			file: '/import-templates/leads.xlsx',
+			example: [
+				{
+					source_key: 'L001',
+					name: 'Gupta Medical Hall',
+					contact_person: 'Anil Gupta',
+					phone: '9893011111',
+					city: 'Indore',
+					pincode: '452001',
+					state: 'Madhya Pradesh',
+					has_drug_licence: 'Yes',
+					has_gst: 'Yes',
+					business_type: 'Retailer',
+					medicine_system: 'Allopathy',
+					order_value: 'Upto 25000',
+					buy_timeline: 'Within 15 days',
+					product_ranges: 'Cardiac, Diabetic',
+					dosage_forms: 'Tablet; Syrup',
+					stage: 'interested',
+					temperature: 'hot',
+					next_follow_up: '2027-01-15 11:30',
+					owner_name: 'Meera Sharma',
+					notes: 'Asked for a PCD rate list.'
+				},
+				{
+					source_key: 'L002',
+					name: 'Rao Pharma Agency',
+					phone: '9755022222',
+					city: 'Bhopal',
+					state: 'Madhya Pradesh',
+					stage: 'lost',
+					temperature: 'dead',
+					lost_reason: 'Went with a local supplier',
+					owner_name: 'Arjun Patel'
+				}
+			]
+		}
+	},
+	lead_follow_ups: {
+		sheet: 'Follow-ups',
+		nameColumn: '',
+		title: 'follow-ups',
+		noun: 'follow-up',
+		kinds: [{ kind: 'lead_follow_ups', path: '/v1/crm/follow-ups/bulk', noun: 'follow-up' }],
+		// a call has no key of its own in the file: the book makes one (`followUpSourceKeys`)
+		requiredHeaders: ['Lead key', 'Date'],
+		columns: [
+			{ header: 'Lead key', member: 'lead_key', type: 'text', required: true, aliases: ['Lead'] },
+			{ header: 'Date', member: 'date', type: 'datetime', required: true, aliases: ['Called on'] },
+			{ header: 'Outcome', member: 'outcome', type: 'text', aliases: ['Result'] },
+			{ header: 'Notes', member: 'notes', type: 'text' },
+			{ header: 'By', member: 'by_name', type: 'text', aliases: ['Called by', 'Member'] }
+		],
+		labels: {},
+		template: {
+			file: '/import-templates/leads.xlsx',
+			example: [
+				{
+					lead_key: 'L001',
+					date: '2026-12-10 11:00',
+					outcome: 'connected',
+					notes: 'Wants the cardiac range first.',
+					by_name: 'Meera Sharma'
+				},
+				{
+					lead_key: 'L001',
+					date: '2026-12-12 16:30',
+					outcome: 'callback requested',
+					notes: 'Call after the weekend.',
+					by_name: 'Meera Sharma'
+				},
+				{ lead_key: 'L002', date: '2026-12-05', outcome: 'not interested', by_name: 'Arjun Patel' }
 			]
 		}
 	},
@@ -658,17 +902,41 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 	}
 };
 
+/** The v1 workbook, as its reader takes it: the Read me, version 1, the cut-over date and the sheets of `SHEET_ORDER`. */
+export const V1_BOOK: BookSpec = {
+	readme: 'Read me',
+	versionHeader: 'Workbook version',
+	version: '1',
+	cutOverHeader: 'Cut-over date',
+	sheets: SHEET_ORDER.map((key) => ({
+		key,
+		sheet: WORKBOOK_SHEETS[key].sheet,
+		columns: WORKBOOK_SHEETS[key].columns,
+		kind: key
+	}))
+};
+
 /**
  * The headers a sheet is not read without (Go's `Required`, `workbook-v1.md`): Source key, and the name column when
  * every row needs one (Open bills has none: a bill number is optional).
  */
 export function sheetRequiredHeaders(sheet: WorkbookSheet): string[] {
+	if (sheet.requiredHeaders) return [...sheet.requiredHeaders];
 	const name = sheet.columns.find((c) => c.header === sheet.nameColumn);
 	return name?.required ? ['Source key', sheet.nameColumn] : ['Source key'];
 }
 
-/** The kinds a workbook lands as, in link order: each sheet's kinds in turn. */
-export const KIND_ORDER: readonly WorkbookKindKey[] = SHEET_ORDER.flatMap((key) =>
+/** The leads workbook's sheets, in link order: a follow-up names a lead of the Leads sheet. */
+const LEADS_SHEET_ORDER = [
+	'leads',
+	'lead_follow_ups'
+] as const satisfies readonly WorkbookSheetKey[];
+
+/** Every sheet that lands kinds: the v1 workbook's, then the leads workbook's. */
+const EVERY_SHEET: readonly WorkbookSheetKey[] = [...SHEET_ORDER, ...LEADS_SHEET_ORDER];
+
+/** The kinds the workbooks land as, in link order: each sheet's kinds in turn. */
+export const KIND_ORDER: readonly WorkbookKindKey[] = EVERY_SHEET.flatMap((key) =>
 	WORKBOOK_SHEETS[key].kinds.map((route) => route.kind)
 );
 
@@ -680,7 +948,7 @@ export function perKind<T>(of: (key: WorkbookKindKey) => T): Record<WorkbookKind
 /** The sheet each kind lands from, and the kind's route in it. */
 export const SHEET_OF_KIND = {} as Record<WorkbookKindKey, WorkbookSheetKey>;
 const ROUTES = {} as Record<WorkbookKindKey, KindRoute>;
-for (const key of SHEET_ORDER)
+for (const key of EVERY_SHEET)
 	for (const route of WORKBOOK_SHEETS[key].kinds) {
 		SHEET_OF_KIND[route.kind] = key;
 		ROUTES[route.kind] = route;

@@ -601,7 +601,7 @@ describe('forms: what Go is sent', () => {
 			method: 'upi',
 			reference: undefined,
 			paid_on: '2026-12-03',
-			allocations: [{ bill_id: U(7), amount_paise: 10000 }]
+			applications: [{ target_kind: 'bill', target_id: U(7), amount_paise: 10000 }]
 		});
 	});
 	it('a return: a stock line names product and batch; a bill-line note its line, with the difference only on a rate note', () => {

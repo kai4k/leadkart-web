@@ -49,6 +49,7 @@ import {
 	setSupplierActiveMutation,
 	updateSupplierMutation
 } from '#lib/features/purchase/queries.ts';
+import { fakeCreatedNumber } from '../../../support/fake/vitest.ts';
 
 let invalidated: unknown[][];
 beforeEach(() => {
@@ -137,7 +138,9 @@ describe('a create', () => {
 	});
 
 	it('a payment re-reads the bills it settled and the supplier, and moves no stock', async () => {
-		gw.recordPayment.mockResolvedValue({ id: 'p1', number: 'SP-0001' });
+		gw.recordPayment.mockResolvedValue(
+			fakeCreatedNumber({ id: 'p1', number: 'SP-0001' }, { lenient: true })
+		);
 		await run(recordPaymentMutation, { supplier_id: 's1' });
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'bill']);
 		expect(invalidated).toContainEqual(['purchase', 'detail', 'supplier']);

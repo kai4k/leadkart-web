@@ -43,15 +43,14 @@ describe('the single-key shortcuts setting', () => {
 		expect(group?.options.map((o) => o.value)).toEqual(['on', 'off']);
 	});
 
-	it("is not sent to Go, whose preferences resource has no field for it (Go's contract)", () => {
-		const off: Preferences = { ...DEFAULT_PREFERENCES, shortcuts: 'off' };
-		expect(preferencesToWire(off)).not.toHaveProperty('shortcuts');
+	it("is Go's boolean `shortcuts`, both ways", () => {
+		expect(preferencesToWire({ ...DEFAULT_PREFERENCES, shortcuts: 'off' }).shortcuts).toBe(false);
+		expect(preferencesToWire({ ...DEFAULT_PREFERENCES, shortcuts: 'on' }).shortcuts).toBe(true);
 	});
 
-	it('a server read keeps the device setting, and changing it changes nothing Go holds: no PUT', async () => {
+	it('a server read brings the saved setting, and changing it is saved like any other axis', async () => {
 		vi.useFakeTimers();
-		// the device has them off; Go's answer (as a test feeds it) says nothing it may apply about them
-		let cookie: Preferences = { ...DEFAULT_PREFERENCES, shortcuts: 'off' };
+		let cookie: Preferences = { ...DEFAULT_PREFERENCES, shortcuts: 'on' };
 		const storage = {
 			read: () => cookie,
 			write: (p: Preferences) => void (cookie = p)
@@ -62,7 +61,7 @@ describe('the single-key shortcuts setting', () => {
 			store,
 			load: () =>
 				Promise.resolve({
-					look: { ...DEFAULT_PREFERENCES, palette: 'ocean' },
+					look: { ...DEFAULT_PREFERENCES, shortcuts: 'off' },
 					savedAt: '2026-11-20T10:00:00Z'
 				}),
 			save,
@@ -71,13 +70,11 @@ describe('the single-key shortcuts setting', () => {
 			debounceMs: 10
 		});
 		await sync.pull();
-		expect(store.palette).toBe('ocean');
 		expect(store.shortcuts).toBe('off');
 		store.set({ shortcuts: 'on' });
 		sync.changed();
 		await vi.advanceTimersByTimeAsync(50);
-		expect(save).not.toHaveBeenCalled();
-		expect(store.shortcuts).toBe('on');
+		expect(save).toHaveBeenCalledWith(expect.objectContaining({ shortcuts: 'on' }));
 		sync.dispose();
 		vi.useRealTimers();
 	});

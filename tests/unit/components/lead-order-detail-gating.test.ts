@@ -76,9 +76,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	completeOrderMutation: mutation,
 	generateInvoiceMutation: mutation,
 	cancelOrderMutation: mutation,
-	recordPaymentMutation: mutation,
-	recordOpeningPaymentMutation: mutation,
-	recordTokenPaymentMutation: mutation,
+	recordReceiptMutation: mutation,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
 }));

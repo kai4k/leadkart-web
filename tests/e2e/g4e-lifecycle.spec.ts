@@ -230,7 +230,7 @@ const LEAD_LIST = {
 	method: 'GET' as const,
 	path: '/api/v1/crm/leads',
 	status: 200,
-	body: { items: [LEAD], has_more: false }
+	body: { items: [LEAD], sort: 'created:desc', has_more: false }
 };
 const LEAD_PERMS = ['tenant.admin', 'crm.leads.read', 'crm.leads.manage', 'crm.leads.assign'];
 /** The lead moved from the leaver to the boss, by the boss (every person in it is in the one names read). */
@@ -362,7 +362,7 @@ test.describe('G4e: a lead’s histories', () => {
 				path: '/api/v1/crm/reminders',
 				query: { lead_id: LEAD_ID },
 				status: 200,
-				body: { items: [reminder], has_more: false }
+				body: { items: [reminder], sort: 'due:asc', has_more: false }
 			},
 			{
 				method: 'GET',
@@ -375,7 +375,7 @@ test.describe('G4e: a lead’s histories', () => {
 				method: 'GET',
 				path: `/api/v1/crm/leads/${LEAD_ID}/closed-reminders`,
 				status: 200,
-				body: { items: [], has_more: false }
+				body: { items: [], sort: 'due:asc', has_more: false }
 			},
 			{
 				method: 'GET',
@@ -440,6 +440,7 @@ test.describe('G4e: Home and the company feed', () => {
 							created_at: '2019-12-01T10:00:00Z'
 						})
 					],
+					sort: 'due:asc',
 					has_more: false
 				}
 			}

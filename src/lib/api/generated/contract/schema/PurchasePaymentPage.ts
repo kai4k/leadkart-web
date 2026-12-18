@@ -20,7 +20,8 @@ export const PurchasePaymentPage = /*#__PURE__*/ z
 					reference: /*#__PURE__*/ z.string(),
 					paid_on: /*#__PURE__*/ z.string(),
 					on_account_paise: /*#__PURE__*/ z.number().int(),
-					created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+					created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+					cancelled_at: /*#__PURE__*/ z.union([/*#__PURE__*/ z.string(), /*#__PURE__*/ z.null()])
 				})
 				.passthrough()
 		),

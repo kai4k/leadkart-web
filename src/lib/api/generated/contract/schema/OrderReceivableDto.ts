@@ -13,6 +13,8 @@ export const OrderReceivableDto = /*#__PURE__*/ z
 		credited_paise: /*#__PURE__*/ z.number().int(),
 		written_off_paise: /*#__PURE__*/ z.number().int(),
 		charges_paise: /*#__PURE__*/ z.number().int().gte(0),
+		applied_in_paise: /*#__PURE__*/ z.number().int().gte(0),
+		applied_out_paise: /*#__PURE__*/ z.number().int().gte(0),
 		outstanding_paise: /*#__PURE__*/ z.number().int()
 	})
 	.passthrough();

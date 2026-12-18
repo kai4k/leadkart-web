@@ -14,7 +14,8 @@ import {
 	fakePurchaseBill,
 	fakePurchaseMaterial,
 	fakePurchaseOrder,
-	fakePurchasePayment
+	fakePurchasePayment,
+	fakeCreatedNumber
 } from '../support/fake/playwright';
 
 /**
@@ -182,7 +183,7 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/goods-receipts`,
 				status: 201,
-				body: { id: GRN_ID, number: 'GRN-0001' }
+				body: fakeCreatedNumber({ id: GRN_ID, number: 'GRN-0001' })
 			},
 			{ method: 'GET', path: `${P}/goods-receipts`, status: 200, body: page0 },
 			{ method: 'GET', path: `${P}/goods-receipts/${GRN_ID}`, status: 200, body: receipt }
@@ -233,7 +234,7 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/bills`,
 				status: 201,
-				body: { id: BILL_ID, number: 'PB-0001' }
+				body: fakeCreatedNumber({ id: BILL_ID, number: 'PB-0001' })
 			},
 			{ method: 'GET', path: `${P}/bills`, status: 200, body: page0 },
 			{
@@ -292,7 +293,7 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/debit-notes`,
 				status: 201,
-				body: { id: NOTE_ID, number: 'DN-0001' }
+				body: fakeCreatedNumber({ id: NOTE_ID, number: 'DN-0001' })
 			},
 			supplierOptions,
 			{ method: 'GET', path: `${P}/bills`, status: 200, body: page0 },
@@ -701,7 +702,7 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/job-work-challans`,
 				status: 201,
-				body: { id: CHALLAN_ID, number: 'JW-0001' }
+				body: fakeCreatedNumber({ id: CHALLAN_ID, number: 'JW-0001' })
 			},
 			{ method: 'GET', path: `${P}/job-work-challans/${CHALLAN_ID}`, status: 200, body: challan }
 		]);
@@ -740,7 +741,7 @@ test.describe('Purchase writes', () => {
 				method: 'POST',
 				path: `${P}/orders`,
 				status: 201,
-				body: { id: ORDER_ID, number: 'PO-0001' }
+				body: fakeCreatedNumber({ id: ORDER_ID, number: 'PO-0001' })
 			},
 			{ method: 'GET', path: `${INV}/products`, status: 200, body: listOf(stockProduct(PRODUCT)) }
 		]);
@@ -841,7 +842,7 @@ test.describe('Purchase lists: filters', () => {
 				method: 'GET',
 				path: `${P}/payables`,
 				status: 200,
-				body: listOf(late, { ...late, id: U(0x32), number: 'PB-0010' })
+				body: listOf(late, fakeCreatedNumber({ ...late, id: U(0x32), number: 'PB-0010' }))
 			},
 			{
 				method: 'GET',
@@ -995,7 +996,7 @@ test.describe('Reorder suggestions and money on account', () => {
 				method: 'POST',
 				path: `${P}/orders`,
 				status: 201,
-				body: { id: ORDER_ID, number: 'PO-0001' }
+				body: fakeCreatedNumber({ id: ORDER_ID, number: 'PO-0001' })
 			},
 			{ method: 'GET', path: `${P}/orders`, status: 200, body: page0 },
 			{ method: 'GET', path: `${P}/orders/${ORDER_ID}`, status: 200, body: order() }
@@ -1031,7 +1032,13 @@ test.describe('Reorder suggestions and money on account', () => {
 		);
 		await registerMocks([
 			{ method: 'GET', path: `${P}/payments`, status: 200, body: page0 },
-			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled }
+			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: settled },
+			{
+				method: 'GET',
+				path: `${P}/credit-applications`,
+				status: 200,
+				body: { items: [], has_more: false }
+			}
 		]);
 		await page.goto(`/purchase/payments/${PAYMENT_ID}`);
 		await expect(page.getByTestId('supplier-payment-detail')).toBeVisible();

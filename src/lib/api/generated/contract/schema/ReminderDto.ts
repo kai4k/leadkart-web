@@ -24,6 +24,9 @@ export const ReminderDto = /*#__PURE__*/ z
 		cancelled_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		cancelled_by_membership_id: /*#__PURE__*/ z.string().uuid().optional(),
 		cancel_reason: /*#__PURE__*/ z.string().optional(),
+		lead_name: /*#__PURE__*/ z.string().optional(),
+		lead_phone_e164: /*#__PURE__*/ z.string().optional(),
+		lead_city: /*#__PURE__*/ z.string().optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true })
 	})
 	.passthrough();

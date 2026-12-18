@@ -1,7 +1,8 @@
 /**
  * How a workbook's kinds link (`docs/import/workbook-v1.md`, "Source key"; the CLI's `links`; conformance design 4.2.2):
  * a product names its contract manufacturer (a supplier), a batch its product and manufacturer, a customer's account
- * the customer of the same key, an open receivable its customer account and an open payable its supplier. From them:
+ * the customer of the same key, an open receivable its customer account, an open payable its supplier and a lead's
+ * follow-up the lead. From them:
  * the keys a dry-run chunk assumes (`assumeKeys`), per kind. Pure.
  */
 import type { SheetRow, WorkbookKindKey } from './sheets.ts';
@@ -23,7 +24,8 @@ export const LINKS: Readonly<Partial<Record<WorkbookKindKey, readonly Link[]>>> 
 	],
 	customer_accounts: [{ member: SOURCE_KEY, kind: 'customers' }],
 	opening_receivables: [{ member: 'party_key', kind: 'customer_accounts' }],
-	opening_payables: [{ member: 'party_key', kind: 'suppliers' }]
+	opening_payables: [{ member: 'party_key', kind: 'suppliers' }],
+	lead_follow_ups: [{ member: 'lead_key', kind: 'leads' }]
 };
 
 export type Keys = Map<WorkbookKindKey, Set<string>>;

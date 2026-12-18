@@ -92,7 +92,7 @@ for (const preset of PRESETS) {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: fakePage(() => fakeLead({ tenant_id: TEST_TENANT_ID }), 25)
+				body: fakePage(() => fakeLead({ tenant_id: TEST_TENANT_ID }), 25, { sort: 'created:desc' })
 			}
 		]);
 		// what Lighthouse will load is the page itself, not an error or a bounce to sign-in

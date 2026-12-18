@@ -10,6 +10,10 @@ import { z } from 'zod';
 import {
 	AssignLeadRequest,
 	AssignLeadResponse,
+	BulkChangeResponse,
+	type BulkAddRemindersRequest as GoBulkRemindersRequest,
+	type BulkChangeStageRequest as GoBulkStageRequest,
+	type BulkChangeTemperatureRequest as GoBulkTemperatureRequest,
 	type CreateReminderRequest,
 	CreateReminderResponse,
 	CreateLeadResponse,
@@ -25,8 +29,10 @@ import {
 	ListRemindersResponse as GoListRemindersResponse,
 	LogCallRequest as GoLogCallRequest,
 	LogCallResponse,
-	type ReminderDto as GoReminderDto
+	ReminderDto as GoReminderDto,
+	type RescheduleReminderRequest as GoRescheduleReminderRequest
 } from '#lib/api/generated/contract/crm.ts';
+import type { ReminderType } from '#lib/utils/reminder-type.ts';
 import { PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 import { mobileField } from '#lib/api/request-schema.ts';
 
@@ -49,28 +55,54 @@ export type MedicineSystem = Exclude<NonNullable<CrmLeadDto['medicine_system']>,
 export type OrderValue = Exclude<NonNullable<CrmLeadDto['order_value']>, ''>;
 export type BuyTimeline = Exclude<NonNullable<CrmLeadDto['buy_timeline']>, ''>;
 
-/** `GET /crm/leads` filters (cursor and page size travel in `CursorParams`). */
+/**
+ * `GET /crm/leads` params (cursor and page size travel in `CursorParams`). A repeatable filter is an array (OR within
+ * one param, AND between params); `product_range` and `dosage_form` match ALL the values named. `name`, `phone` and
+ * `gstin` are searched one at a time. Owners are `owner` (member ids, or `none` for the pool) and `team`; Go refuses
+ * `assignee` and `unassigned` (400 `invalid_filter`).
+ */
 export interface ListLeadsParams {
-	stage?: LeadStage;
-	temperature?: LeadTemperature;
-	/** The leads one member holds, inside the caller's scope (outside it is 403). */
-	assignee?: string;
+	stage?: LeadStage[];
+	temperature?: LeadTemperature[];
+	source?: LeadSource[];
+	city?: string[];
+	district?: string[];
+	/** GST state codes */
+	state?: string[];
+	pincode?: string[];
+	business_type?: BusinessType[];
+	medicine_system?: MedicineSystem[];
+	product_range?: string[];
+	dosage_form?: string[];
+	/** a prefix of the contact's name */
+	name?: string;
+	/** the digits typed: ten are an exact match, fewer a prefix */
+	phone?: string;
+	/** civil dates, `YYYY-MM-DD`, inclusive */
+	created_from?: string;
+	created_to?: string;
+	converted_from?: string;
+	converted_to?: string;
+	last_contacted_from?: string;
+	last_contacted_to?: string;
+	/** the leads last contacted before this date, and the never-contacted */
+	not_contacted_since?: string;
+	follow_up?: 'overdue' | 'today' | 'week' | 'none';
+	has_phone?: boolean;
+	has_gst?: boolean;
+	has_drug_licence?: boolean;
+	/** member ids, or `none` for the unassigned pool */
+	owner?: string[];
+	/** a member: the leads of everyone under them, the member included */
+	team?: string;
 	/** `left`: the handover queue, the leads of members who left. */
 	assignee_status?: 'left';
-	/** The pool, leads nobody holds yet (empty for a caller whose scope lacks the pool; not combinable with `assignee`). */
-	unassigned?: boolean;
-	/** Where the lead came from. */
-	source?: LeadSource;
-	city?: string;
-	pincode?: string;
-	business_type?: BusinessType;
-	medicine_system?: MedicineSystem;
-	/** Partial match on the contact's name (Go: `name`, pg_trgm). */
-	name?: string;
-	/** "The book X left": the leads one handover (or bulk call) moved, by its id (ADR 0077). Not with `unassigned`. */
+	/** "The book X left": the leads one handover (or bulk call) moved, by its id (ADR 0077). Not with `owner=none`. */
 	handover?: string;
 	/** The customers missing this field (a gap `missing_fields` names; "Complete your data" links here). */
 	missing?: CustomerMissingFilter;
+	/** `<key>:<dir>`, one of the list's offered sorts */
+	sort?: string;
 }
 
 /** The customer gaps Go's `missing` filter takes (an import left them out): the customer's gap fields. */
@@ -89,6 +121,40 @@ export type ChangeStageRequest = {
 
 /** The reason is asked by `ReasonConfirmDialog` (required, audited). */
 export type LoseLeadRequest = { reason: string };
+
+// ── Bulk changes (Go 5at) ───────────────────────────────────────────
+
+export const bulkChangeResponseSchema = BulkChangeResponse;
+/** `{ batch_id, changed, skipped: [{ lead_id, code }] }`: the leads that changed and each one that did not, by code. */
+export type BulkChangeResult = z.output<typeof BulkChangeResponse>;
+export type BulkSkipCode = BulkChangeResult['skipped'][number]['code'];
+export type BulkStageRequest = z.input<typeof GoBulkStageRequest>;
+export type BulkTemperatureRequest = z.input<typeof GoBulkTemperatureRequest>;
+export type BulkRemindersRequest = z.input<typeof GoBulkRemindersRequest>;
+
+/** The bulk stage form: the stage, and why when it is lost (Go refuses a lost stage without a reason). */
+const lostNeedsReason = (v: { stage: string; lost_reason?: string }) =>
+	v.stage !== LOST_STAGE || Boolean(v.lost_reason);
+const LOST_STAGE = 'lost';
+export const bulkStageSchema = z
+	.object({
+		// starts empty in the dialog: a stage nobody chose is not sent
+		stage: z
+			.string()
+			.min(1, 'form.required')
+			.pipe(z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost'])),
+		lost_reason: z.string().trim().max(500).optional()
+	})
+	.refine(lostNeedsReason, {
+		path: ['lost_reason'],
+		message: 'form.required'
+	});
+export const bulkTemperatureSchema = z.object({
+	temperature: z
+		.string()
+		.min(1, 'form.required')
+		.pipe(z.enum(['hot', 'warm', 'cold', 'dead']))
+});
 
 // ── Create and edit ─────────────────────────────────────────────────
 
@@ -146,8 +212,8 @@ export const logCallResponseSchema = LogCallResponse;
 // ── Reminders ───────────────────────────────────────────────────────
 
 export type ReminderDto = z.output<typeof GoReminderDto>;
-export type ReminderKind = ReminderDto['type'];
-/** `GET /crm/reminders`: reminders on leads in the caller's scope (filters: assignee, responsible, lead_id, type). */
+export const reminderDtoSchema = GoReminderDto;
+/** `GET /crm/reminders`: reminders on leads in the caller's scope (filters: due, type, owner, team, phone, name, responsible, lead_id). */
 export const listRemindersResponseSchema = GoListRemindersResponse;
 export type ListRemindersResponse = z.output<typeof listRemindersResponseSchema>;
 
@@ -158,6 +224,44 @@ export const createReminderSchema = z.object({
 	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
 	notes: z.string().max(500).optional()
 });
+/** The bulk follow-up form: the same day, time and note, for one owner per lead (Go picks it). */
+export const bulkReminderSchema = createReminderSchema.pick({
+	due_date: true,
+	due_time: true,
+	notes: true
+});
+/**
+ * Go's reminder filters (the list holds the reminders on leads in the caller's scope; every filter only narrows it).
+ * `owner` and `team` name the member a reminder reminds; `owner=none` is refused, and `assignee` is gone.
+ */
+export interface ReminderListParams {
+	/** the business-day bucket: before now, from now to the end of the day, after it */
+	due?: 'overdue' | 'today' | 'upcoming';
+	/** inclusive civil dates (`YYYY-MM-DD`) on the company's day */
+	due_from?: string;
+	due_to?: string;
+	type?: ReminderType[];
+	owner?: string[];
+	team?: string;
+	/** the lead's phone or name as typed (one at a time; more than 500 leads is 422 `search_too_broad`) */
+	phone?: string;
+	name?: string;
+	/** `me`: the reminders that remind the caller, plus a leaver's when the caller is their effective manager. */
+	responsible?: 'me';
+	lead_id?: string;
+	/** `due:asc` (default, overdue first) or `due:desc` */
+	sort?: string;
+}
+
+/** The reschedule form: the new day and time of day (the business clock) and the note. */
+export const rescheduleReminderSchema = z.object({
+	due_date: z.string().min(1, 'form.required'),
+	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
+	notes: z.string().max(500).optional()
+});
+
+/** `POST /crm/reminders/{id}/reschedule`: the new time (RFC 3339) and, when sent, the new note. */
+export type RescheduleReminderRequest = z.output<typeof GoRescheduleReminderRequest>;
 export type CreateReminderRequest = z.output<typeof CreateReminderRequest>;
 export const createReminderResponseSchema = CreateReminderResponse;
 

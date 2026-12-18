@@ -26,6 +26,7 @@ export const ErrorResponse = /*#__PURE__*/ z
 		period: /*#__PURE__*/ z.string().optional(),
 		product_id: /*#__PURE__*/ z.string().uuid().optional(),
 		company_choice_token: /*#__PURE__*/ z.string().optional(),
+		mfa_token: /*#__PURE__*/ z.string().optional(),
 		expires_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
 		companies: /*#__PURE__*/ z.array(CompanyOptionDto).optional(),
 		errors: /*#__PURE__*/ z

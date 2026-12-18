@@ -6,7 +6,6 @@
  */
 import { z } from 'zod';
 import { MissingFieldGap } from './MissingFieldGap';
-import { PaymentDto } from './PaymentDto';
 
 export const OpeningReceivableDto = /*#__PURE__*/ z
 	.object({
@@ -21,8 +20,8 @@ export const OpeningReceivableDto = /*#__PURE__*/ z
 		terms_days: /*#__PURE__*/ z.number().int().gte(0).lte(365),
 		bill_amount_paise: /*#__PURE__*/ z.union([/*#__PURE__*/ z.number(), /*#__PURE__*/ z.null()]),
 		open_paise: /*#__PURE__*/ z.number().int(),
-		received_paise: /*#__PURE__*/ z.number().int(),
-		credit_applied_paise: /*#__PURE__*/ z.number().int().gte(0),
+		applied_in_paise: /*#__PURE__*/ z.number().int().gte(0),
+		applied_out_paise: /*#__PURE__*/ z.number().int().gte(0),
 		outstanding_paise: /*#__PURE__*/ z.number().int(),
 		status: /*#__PURE__*/ z.enum([
 			'paid',
@@ -36,7 +35,6 @@ export const OpeningReceivableDto = /*#__PURE__*/ z
 		bucket: /*#__PURE__*/ z.enum(['not_due', '1-30', '31-60', '61-90', '90+']).optional(),
 		import_id: /*#__PURE__*/ z.string().uuid(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		payments: /*#__PURE__*/ z.array(PaymentDto),
 		missing_fields: /*#__PURE__*/ z.array(MissingFieldGap)
 	})
 	.passthrough();

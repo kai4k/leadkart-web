@@ -22,13 +22,14 @@ export const BOOK_READ_COPY: Record<BookReadFailure, string> = {
 	too_many_rows: 'A sheet has more than 20,000 rows. Split it into smaller workbooks.'
 };
 
-export function refusalText(refusal: BookRefusal): string {
+/** `sheets`: the sheets the book is read by (the v1 workbook's unless a book says otherwise). */
+export function refusalText(refusal: BookRefusal, sheets: readonly string[] = BOOK_SHEETS): string {
 	if (refusal === 'no_read_me')
 		return 'This is not a LeadKart workbook: it has no "Read me" sheet.';
 	if (refusal === 'no_version')
 		return 'The Read me names no workbook version. This importer reads version 1.';
 	if (refusal === 'no_sheets')
-		return `This workbook has no LeadKart sheet. Each sheet keeps its name from the template: ${BOOK_SHEETS.join(', ')}.`;
+		return `This workbook has no LeadKart sheet. Each sheet keeps its name from the template: ${sheets.join(', ')}.`;
 	return `This is a version ${refusal.version} workbook. This importer reads version 1.`;
 }
 

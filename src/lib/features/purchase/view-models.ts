@@ -17,6 +17,7 @@ import type {
 	TableColumn,
 	TableFooterRow
 } from '#lib/components/data/LinesTable.svelte';
+import { telLink, type RowContact } from '#lib/utils/contact-links.ts';
 import { formatBps, formatDate, formatMoney } from '#lib/utils/format.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import { slabFromText } from '#lib/utils/gst-slabs.ts';
@@ -640,6 +641,8 @@ export interface PurchaseRowVm {
 	meta: string;
 	amount?: string;
 	badge: Tone;
+	/** call and WhatsApp the supplier (a row with a number a phone can call) */
+	contact?: RowContact;
 }
 
 const join = (...parts: Array<string | undefined | false>): string =>
@@ -709,7 +712,8 @@ export const supplierRow = (s: SupplierRow): PurchaseRowVm => ({
 	title: s.name,
 	sub: join(KIND_LABEL[s.kind] ?? s.kind, s.gstin, s.phone),
 	meta: s.payment_terms_days ? `${s.payment_terms_days} days` : '',
-	badge: activeTone(s.is_active)
+	badge: activeTone(s.is_active),
+	...(s.phone && telLink(s.phone) ? { contact: { phone: s.phone, name: s.name } } : {})
 });
 
 export const materialRow = (m: MaterialRow): PurchaseRowVm => ({
@@ -990,9 +994,13 @@ export const toPaymentBody = (f: PaymentForm): PaymentBody => ({
 	method: f.method,
 	reference: blank(f.reference),
 	paid_on: f.paid_on,
-	allocations: f.allocations
+	applications: f.allocations
 		.filter((a) => a.amount_rupees > 0)
-		.map((a) => ({ bill_id: a.bill_id, amount_paise: rupeesToPaise(a.amount_rupees) }))
+		.map((a) => ({
+			target_kind: 'bill' as const,
+			target_id: a.bill_id,
+			amount_paise: rupeesToPaise(a.amount_rupees)
+		}))
 });
 
 /**

@@ -235,7 +235,7 @@ describe('the discount against the caller’s limit', () => {
 		// the payments in hand would say 75,800: Go's figure wins (it also counts what the web cannot see)
 		expect(
 			amountDue({ grand_total_paise: 100_800, receivable }, true, [
-				{ kind: 'token', amount_paise: 25_000 }
+				{ kind: 'full', amount_paise: 25_000 }
 			])
 		).toBe(71_300);
 	});
@@ -314,13 +314,13 @@ describe('payments', () => {
 		fakePayment({ id: U(9), order_id: U(1), kind, method: 'upi', amount_paise: amount });
 
 	it('counts receipts in and refunds out', () => {
-		expect(paidTotal([pay('token', 50_000), pay('full', 90_000), pay('refund', 10_000)])).toBe(
+		expect(paidTotal([pay('full', 50_000), pay('full', 90_000), pay('refund', 10_000)])).toBe(
 			130_000
 		);
 	});
 
 	it('before the invoice, says what is still due from the total and the receipts, never less than nothing', () => {
-		expect(amountDue(order(), false, [pay('token', 50_000)])).toBe(97_500);
+		expect(amountDue(order(), false, [pay('full', 50_000)])).toBe(97_500);
 		expect(amountDue(order(), false, [pay('full', 200_000)])).toBe(0);
 		expect(amountDue(order(), false, undefined)).toBeUndefined();
 	});
@@ -339,12 +339,12 @@ describe('payments', () => {
 		expect(amountDue({ ...order(), receivable: receivable(-500) }, true, [])).toBe(0);
 		// Go sends no receivable to a caller who may not read invoices: unknown, never re-computed
 		expect(
-			amountDue({ ...order(), receivable: undefined }, true, [pay('token', 50_000)])
+			amountDue({ ...order(), receivable: undefined }, true, [pay('full', 50_000)])
 		).toBeUndefined();
 	});
 
 	it('names a payment by its kind and its method as people say them', () => {
-		expect(paymentKindLabel('token')).toBe('Token');
+		expect(paymentKindLabel('transfer_out')).toBe('Moved to account');
 		expect(paymentKindLabel('full')).toBe('Payment');
 		expect(paymentKindLabel('refund')).toBe('Refund');
 		expect(paymentMethodLabel('card_offline')).toBe('Card (machine)');

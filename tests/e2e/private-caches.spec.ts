@@ -34,7 +34,7 @@ async function browse(page: Page): Promise<void> {
 		method: 'GET',
 		path: '/api/v1/crm/leads',
 		status: 200,
-		body: { items: [], has_more: false }
+		body: { items: [], has_more: false, sort: 'created:desc' }
 	});
 	await page.evaluate(async () => {
 		await navigator.serviceWorker.ready;

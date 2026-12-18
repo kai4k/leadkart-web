@@ -20,7 +20,8 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 			'dispatched',
 			'in_transit',
 			'delivered',
-			'failed'
+			'failed',
+			'withdrawn'
 		]),
 		carrier_name: /*#__PURE__*/ z.string(),
 		docket_number: /*#__PURE__*/ z.string().optional(),
@@ -44,6 +45,18 @@ export const ConsignmentNoteDto = /*#__PURE__*/ z
 					'order_stock_expired'
 				]),
 				failed_at: /*#__PURE__*/ z.string().datetime({ offset: true })
+			})
+			.passthrough()
+			.optional(),
+		packed_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+		withdrawn_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional(),
+		pending_repack: /*#__PURE__*/ z
+			.object({
+				packed_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
+				carrier_name: /*#__PURE__*/ z.string(),
+				box_count: /*#__PURE__*/ z.number().int().gte(1),
+				weight_grams: /*#__PURE__*/ z.number().int().gte(1),
+				expected_delivery_at: /*#__PURE__*/ z.string().datetime({ offset: true }).optional()
 			})
 			.passthrough()
 			.optional(),

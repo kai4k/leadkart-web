@@ -19,8 +19,12 @@
 		debounceMs?: number;
 		/** The longest search the backend reads; the box takes no more. */
 		maxlength?: number;
+		/** A line under the box (why the typed text is not searched yet): described by the input. */
+		hint?: string;
 	};
-	let { value, onSearch, label, placeholder, debounceMs = 300, maxlength }: Props = $props();
+	let { value, onSearch, label, placeholder, debounceMs = 300, maxlength, hint }: Props = $props();
+	const uid = $props.id();
+	const hintId = `${uid}-hint`;
 
 	let draft = $state('');
 	let timer: ReturnType<typeof setTimeout> | undefined;
@@ -71,9 +75,13 @@
 		{maxlength}
 		enterkeyhint="search"
 		autocomplete="off"
+		aria-describedby={hint ? hintId : undefined}
 		bind:value={draft}
 		{oninput}
 		{onkeydown}
 		class="ps-9"
 	/>
+	{#if hint}
+		<p id={hintId} class="caption text-muted-foreground px-1 pt-1">{hint}</p>
+	{/if}
 </div>

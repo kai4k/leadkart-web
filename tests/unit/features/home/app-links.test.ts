@@ -19,6 +19,11 @@ describe('appLinksOf', () => {
 		);
 	});
 
+	it("leads My reminders' View all to the follow-ups due today, only for a caller who may open Leads", () => {
+		expect(appLinksOf(SALES_EXECUTIVE, false).followUpsToday).toBe('/leads/followups?due=today');
+		expect(appLinksOf(null, false).followUpsToday).toBeUndefined();
+	});
+
 	it('leads a discount and a write-off to their own queue', () => {
 		const links = appLinksOf(caps([], { tier: 'owner' }), false);
 		expect(links.discountApprovals).toBe('/approvals/queue/discounts');

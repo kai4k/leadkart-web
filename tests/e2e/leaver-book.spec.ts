@@ -49,7 +49,8 @@ const leadsOfTheBook = {
 				contact_name: `Mahesh Agarwal ${i + 1}`,
 				assignee_membership_id: TEST_MEMBERSHIP_ID
 			}),
-		2
+		2,
+		{ sort: 'created:desc' }
 	)
 };
 

@@ -10,7 +10,8 @@ import type { Capabilities } from '#lib/features/auth/index.ts';
 
 /**
  * What a Home row or footer can lead to: an app's entry, the approver's queue (the Team app's "To approve"), or the
- * orders list filtered to the packed orders (the invoices to raise: the set Go counts).
+ * orders list filtered to the packed orders (the invoices to raise: the set Go counts), or the Leads app's follow-ups
+ * due today.
  */
 export type HomeLinkKey =
 	| AppKey
@@ -19,6 +20,7 @@ export type HomeLinkKey =
 	| 'writeOffApprovals'
 	| 'emailChangeApprovals'
 	| 'invoicesToRaise'
+	| 'followUpsToday'
 	| PaymentLinkKey
 	| PurchaseLinkKey;
 
@@ -67,6 +69,10 @@ export function appLinksOf(
 	// the invoices to raise are Go's packed orders: the orders list (its own route rule) filtered to that state
 	if (canSee(caps, NAV_ROUTES.orders, inTenantContext)) {
 		links.invoicesToRaise = `${resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders' })}?status=packed`;
+	}
+	// the reminders that remind me, as the follow-ups worklist lists them: today's, under the Leads app's own rule
+	if (canSee(caps, NAV_ROUTES.leads, inTenantContext)) {
+		links.followUpsToday = `${resolve('/(app)/leads/followups/[[id=uuid]]', {})}?due=today`;
 	}
 	// each set of the Payments app is a path of its own (the page's rule is the catalogue's, as for the app entry)
 	if (canSee(caps, NAV_ROUTES.payments, inTenantContext)) {

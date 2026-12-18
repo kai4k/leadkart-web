@@ -5,14 +5,20 @@
  * detail cache (`writes`), re-reads the same key on a 204, and invalidates the lists that show the lead. Nothing
  * here writes `await mutate(); await refetch()` (`check-no-mutate-then-refetch`).
  */
-import { createQuery } from '@tanstack/svelte-query';
+import { createQuery, useQueryClient, type InfiniteData } from '@tanstack/svelte-query';
 import type { LoadTransport } from '#lib/api/client.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import type { Page } from '#lib/api/pagination.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
+import { bulkChangeToast, bulkRequestKey } from './view-models';
+import type { CommandIds } from '#lib/utils/command-ids.ts';
 import type {
+	BulkChangeResult,
+	BulkRemindersRequest,
+	BulkStageRequest,
+	BulkTemperatureRequest,
 	ChangeStageRequest,
 	CreateLeadRequest,
 	CreateReminderRequest,
@@ -22,6 +28,9 @@ import type {
 	LogCallRequest,
 	LoseLeadRequest,
 	ReassignLeadRequest,
+	ReminderDto,
+	ReminderListParams,
+	RescheduleReminderRequest,
 	UpdateLeadRequest
 } from './schemas';
 
@@ -33,6 +42,10 @@ export const leadsKeys = {
 	calls: (id: string) => [...leadsKeys.all, 'calls', id] as const,
 	/** Every reminder read (one lead's pending or closed, or Home's "mine"): one prefix to refresh after a reminder changes. */
 	remindersRoot: () => [...leadsKeys.all, 'reminders'] as const,
+	/** The follow-ups worklist's pages, one entry per set of params. */
+	followUps: (params: ReminderListParams) =>
+		[...leadsKeys.remindersRoot(), 'follow-ups', params] as const,
+	followUpsRoot: () => [...leadsKeys.remindersRoot(), 'follow-ups'] as const,
 	reminders: (id: string) => [...leadsKeys.remindersRoot(), 'lead', id] as const,
 	closedReminders: (id: string) => [...leadsKeys.remindersRoot(), 'closed', id] as const,
 	tasks: (id: string) => [...leadsKeys.all, 'tasks', id] as const,
@@ -58,6 +71,28 @@ export function leadsList(
 	return createInfiniteList<CrmLeadDto>({
 		read: () => leadsListRead(getParams()),
 		enabled
+	});
+}
+
+/** The follow-ups worklist's read: its key and its page read (the list's query, and the first screen the load reads). */
+export const followUpsRead = (params: ReminderListParams, via?: LoadTransport) => ({
+	queryKey: leadsKeys.followUps(params),
+	queryFn: ({ cursor, signal }: { cursor: string | undefined; signal: AbortSignal }) =>
+		api.listFollowUps({ ...params, cursor }, signal, via)
+});
+
+/**
+ * The follow-ups, loaded as the list scrolls. A page may be short or empty and still carry `has_more` (Go filters a
+ * page after it reads it): the list goes on loading and never reads such a page as the end.
+ */
+export function followUpsList(
+	getParams: () => ReminderListParams,
+	enabled: () => boolean = () => true
+): InfiniteList<ReminderDto> {
+	return createInfiniteList<ReminderDto>({
+		read: () => followUpsRead(getParams()),
+		enabled,
+		continuesAfter: () => true
 	});
 }
 
@@ -215,13 +250,81 @@ export function createReminderMutation() {
 	});
 }
 
-/** A reminder is marked sent, or cancelled with a reason (Go has no snooze). Both answer 204: every reminder read is re-read. */
+/**
+ * A reminder is marked sent ("Done"), or cancelled with a reason (Go has no snooze). Both answer 204: every reminder
+ * read is re-read, and the lead's next follow-up with them (its lists and, when the caller names it, its record).
+ */
 export function reminderMutation() {
 	return createResourceMutation({
-		fn: (vars: { id: string; cancel?: { reason: string } }): Promise<void> =>
+		fn: (vars: { id: string; leadId?: string; cancel?: { reason: string } }): Promise<void> =>
 			vars.cancel ? api.cancelReminder(vars.id, vars.cancel.reason) : api.markReminderSent(vars.id),
-		invalidate: () => [leadsKeys.remindersRoot()],
+		invalidate: (vars) => [
+			leadsKeys.remindersRoot(),
+			leadsKeys.lists(),
+			...(vars.leadId ? [leadsKeys.detail(vars.leadId)] : [])
+		],
 		successToast: (vars) => (vars.cancel ? 'Reminder cancelled' : 'Reminder marked sent'),
 		inlineErrors: true
 	});
 }
+
+/** Put a rescheduled reminder where the worklist shows it, so the row moves its time before the re-read lands. */
+const patchFollowUp = (qc: ReturnType<typeof useQueryClient>, row: ReminderDto) =>
+	qc.setQueriesData<InfiniteData<Page<ReminderDto>>>(
+		{ queryKey: leadsKeys.followUpsRoot() },
+		(old) =>
+			old && {
+				...old,
+				pages: old.pages.map((p) => ({
+					...p,
+					items: p.items.map((r) => (r.id === row.id ? row : r))
+				}))
+			}
+	);
+
+/**
+ * Move a pending reminder to a new time (and note). Go answers the reminder as its worklist row (200): it is written
+ * into the open pages as the answer arrives, then the reminder reads and the lead's next follow-up are re-read.
+ */
+export function rescheduleReminderMutation() {
+	const qc = useQueryClient();
+	return createResourceMutation({
+		fn: async (v: { id: string; leadId: string; req: RescheduleReminderRequest }) => {
+			const row = await api.rescheduleReminder(v.id, v.req);
+			if (row) patchFollowUp(qc, row);
+			return row;
+		},
+		invalidate: (v) => [leadsKeys.remindersRoot(), leadsKeys.lists(), leadsKeys.detail(v.leadId)],
+		// a reminder that was done or cancelled meanwhile: the worklist shows what is left
+		invalidateOnError: (_v, err) =>
+			(err as { code?: string }).code === 'reminder_not_pending' ? [leadsKeys.remindersRoot()] : [],
+		successToast: 'Follow-up moved',
+		inlineErrors: true
+	});
+}
+
+// ── Bulk changes on the selected leads ──────────────────────────────
+
+/**
+ * One bulk change: the lists re-read once, one toast naming changed and skipped; a refused call stays in the dialog.
+ * Its command id belongs to the request (`bulkRequestKey`), not to a dialog opening: the same body sent again after a
+ * failure is the same command, and the id is dropped only after a 2xx.
+ */
+function bulkChangeMutation<TReq extends { lead_ids: readonly string[] }>(
+	send: (req: TReq, commandId: string) => Promise<BulkChangeResult>
+) {
+	return createResourceMutation({
+		fn: (v: { req: TReq; commandIds: CommandIds }) =>
+			v.commandIds.run(bulkRequestKey(v.req), (commandId) => send(v.req, commandId)),
+		invalidate: () => [leadsKeys.all],
+		successToast: (_v, data) => bulkChangeToast(data),
+		successToastVariant: (_v, data) => (data.skipped.length > 0 ? 'warning' : 'success'),
+		inlineErrors: true
+	});
+}
+
+export const bulkStageMutation = () => bulkChangeMutation<BulkStageRequest>(api.bulkStage);
+export const bulkTemperatureMutation = () =>
+	bulkChangeMutation<BulkTemperatureRequest>(api.bulkTemperature);
+export const bulkReminderMutation = () =>
+	bulkChangeMutation<BulkRemindersRequest>(api.bulkReminders);

@@ -5,14 +5,21 @@
  * so a browser-chosen id only ever replays that caller's own answer.
  *
  * Forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` (one held row landed again, which Go keys on its
- * own id), and only when the value is a UUID. Every other route keeps
+ * own id), or one of the three bulk changes on leads, and only when the value is a UUID. Every other route keeps
  * dropping it: a replayed 2xx elsewhere (a reactivation, an activation) could show a temporary password twice.
  */
 import { isUuid } from '#lib/utils/uuid.ts';
 
 const COMMAND_ID_HEADER = 'x-command-id';
 
-const BULK_TAILS = ['bulk', 'bulk/retry'];
+const BULK_TAILS = [
+	'bulk',
+	'bulk/retry',
+	// the leads' bulk changes (Go BFF 5at): `reminder-additions` refuses a call without it (400 `command_id_required`)
+	'crm/leads/stage-changes',
+	'crm/leads/temperature-changes',
+	'crm/leads/reminder-additions'
+];
 
 /** The browser's command id to send to Go for this request, or null when it must not be sent. */
 export function forwardedCommandId(method: string, path: string, headers: Headers): string | null {

@@ -18,7 +18,7 @@ import type {
 	MintCreditNoteBody,
 	OrderDto,
 	QuotationDto,
-	RecordPaymentBody,
+	RecordReceiptBody,
 	SetCustomerAccountBody
 } from './schemas';
 
@@ -203,14 +203,6 @@ function orderWrite<V extends { id: string }>(
 	});
 }
 
-export const recordTokenPaymentMutation = () =>
-	orderWrite(
-		(v: { id: string; req: Parameters<typeof api.recordTokenPayment>[1] }) =>
-			api.recordTokenPayment(v.id, v.req),
-		'Token payment recorded',
-		(id) => [ordersKeys.payments(id)]
-	);
-
 export const confirmOrderMutation = () =>
 	orderWrite(
 		(v: { id: string; override_reason?: string }) =>
@@ -275,21 +267,15 @@ export function generateInvoiceMutation() {
 	});
 }
 
-export function recordPaymentMutation() {
+/**
+ * A receipt (the token of an order, or money set against bills): the answer is `{ id, number }`, so the orders (the
+ * token saga moves the order on by event) and what customers owe (the Payments app) are re-read.
+ */
+export function recordReceiptMutation() {
 	return createResourceMutation({
-		fn: (v: { id: string; req: RecordPaymentBody }) => api.recordPayment(v.id, v.req),
-		invalidate: (v) => orderRecords(v.id),
-		successToast: 'Payment recorded',
-		inlineErrors: true
-	});
-}
-
-/** A receipt on an opening receivable: what customers owe (the Payments app's receivables and the opening) is re-read. */
-export function recordOpeningPaymentMutation() {
-	return createResourceMutation({
-		fn: (v: { id: string; req: RecordPaymentBody }) => api.recordOpeningPayment(v.id, v.req),
-		invalidate: () => [queryRoots.payments],
-		successToast: 'Payment recorded',
+		fn: (v: RecordReceiptBody) => api.recordReceipt(v),
+		invalidate: () => [queryRoots.orders, queryRoots.payments],
+		successToast: (_v, r) => (r ? `Receipt ${r.number} recorded` : 'Receipt recorded'),
 		inlineErrors: true
 	});
 }

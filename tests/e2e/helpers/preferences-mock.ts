@@ -14,7 +14,8 @@ function goPreferences(p: Preferences) {
 		dock: p.dock,
 		auto_hide_dock: p.autoHideDock === 'on',
 		density: p.density,
-		transparency: p.transparency
+		transparency: p.transparency,
+		shortcuts: p.shortcuts === 'on'
 	};
 }
 

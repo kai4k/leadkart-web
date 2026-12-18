@@ -7,6 +7,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { BOOK_SHEETS, readBook } from '#lib/features/imports/book/book.ts';
+import { V1_BOOK } from '#lib/features/imports/workbook/sheets.ts';
 import type { RawBook, RawSheet } from '#lib/features/imports/book/raw.ts';
 
 const README = { 'Workbook version': '1', 'Source system': 'MARG' };
@@ -27,6 +28,32 @@ const bookOf = (sheets: RawSheet[], extra: Partial<RawBook> = {}): RawBook => ({
 });
 
 describe('readBook', () => {
+	it('reads a lookup sheet and sends nothing from it', () => {
+		// a book that carries a Team sheet (a lookup: read, never sent) beside its v1 sheets, named by its own spec
+		const spec = { ...V1_BOOK, lookups: [{ sheet: 'Team', columns: ['Name', 'Mobile'] }] };
+		const book = readBook(
+			bookOf([
+				sheet('Suppliers', ['Source key', 'Name'], [{ number: 2, cells: ['S1', 'Zen'] }]),
+				sheet(
+					'Team',
+					['Name', 'Mobile', 'Role'],
+					[
+						{ number: 2, cells: ['Neha Verma', '9812345678', 'Rep'] },
+						{ number: 3, cells: ['', '', ''] }
+					]
+				)
+			]),
+			all,
+			spec
+		);
+		expect('sheets' in book && book.sheets.map((s) => s.name)).toEqual(['Suppliers']);
+		expect('lookups' in book && book.lookups).toEqual([
+			{ sheet: 'Team', rows: [{ Name: 'Neha Verma', Mobile: '9812345678' }] }
+		]);
+		// a lookup is no "other sheet": it is named by the spec, so it is not noted as ignored
+		expect('warnings' in book && book.warnings).toEqual([]);
+	});
+
 	it('asks the worker for the v1 sheets, in link order', () => {
 		expect(BOOK_SHEETS).toEqual(['Suppliers', 'Products', 'Batches', 'Customers', 'Open bills']);
 	});

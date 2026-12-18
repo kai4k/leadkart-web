@@ -10,13 +10,7 @@ export const WorkItemDto = /*#__PURE__*/ z
 	.object({
 		id: /*#__PURE__*/ z.string().uuid(),
 		tenant_id: /*#__PURE__*/ z.string().uuid(),
-		type: /*#__PURE__*/ z.enum([
-			'manual',
-			'callback_reminder',
-			'reorder_reminder',
-			'follow_up',
-			'custom'
-		]),
+		type: /*#__PURE__*/ z.enum(['manual', 'follow_up', 'custom']),
 		priority: /*#__PURE__*/ z.enum(['low', 'medium', 'high', 'urgent']),
 		state: /*#__PURE__*/ z.enum(['pending', 'in_progress', 'completed', 'overdue', 'cancelled']),
 		title: /*#__PURE__*/ z.string(),

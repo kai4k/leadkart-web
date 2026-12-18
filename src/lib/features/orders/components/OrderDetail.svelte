@@ -424,8 +424,10 @@
 		{/snippet}
 
 		<PaymentDialog
-			orderId={order.id}
-			kind={dialog === 'balance' ? 'full' : 'token'}
+			leadId={order.customer_lead_id}
+			target={dialog === 'balance' && order.invoice_id
+				? { kind: 'invoice', invoiceId: order.invoice_id, orderId: order.id }
+				: { kind: 'token', orderId: order.id }}
 			suggested={dialog === 'balance' ? due : undefined}
 			customer={canRecord
 				? { lead_id: order.customer_lead_id, name: order.customer_name }

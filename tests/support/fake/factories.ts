@@ -18,6 +18,9 @@ import {
 	ApprovalDto,
 	CreditNoteDto,
 	WriteOffDto,
+	ApplicationLineDto,
+	CreatedNumberResponse,
+	BulkChangeResponse,
 	CrmLeadDto,
 	CustomerAccountDto,
 	CustomerAccountRowDto,
@@ -358,6 +361,12 @@ export const fakeCreditNote = factory(CreditNoteDto, {
 	refine: creditNoteMoney
 });
 export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
+/** One line of a receipt: the bill it is set against and how much. */
+export const fakeApplicationLine = factory(ApplicationLineDto);
+/** What a create answers (`201 { id, number }`): the new record's id and its number as people say it. */
+export const fakeCreatedNumber = factory(CreatedNumberResponse, {
+	hints: { number: ({ f }) => `DOC-${f.number.int({ min: 1000, max: 9999 })}` }
+});
 
 /**
  * A discount or write-off approval request: a discount names a quotation revision, a write-off an order's invoice; a
@@ -741,6 +750,7 @@ export const fakeWorkItem = factory(WorkItemDto, {
 });
 
 export const fakeHomeSummary = factory(HomeSummary);
+export const fakeBulkChange = factory(BulkChangeResponse);
 
 /** What the company's data misses (`GET /data-completeness`); a test names the fields, the company's gaps and the inbox. */
 export const fakeDataCompleteness = factory(DataCompleteness);
@@ -775,7 +785,8 @@ export interface Page<T> {
 
 /**
  * One keyset page of `n` items (`make(i)` builds item `i`, 0-based): `has_more` and `next_cursor` agree (a cursor
- * exactly when there is more), unless the caller sets them.
+ * exactly when there is more), unless the caller sets them. `sort` is the list's own answer of the order it used: a
+ * list that answers one passes it (`{ sort: 'due:asc' }`); nothing here guesses it for every list.
  */
 export function fakePage<T>(
 	make: (i: number) => T,

@@ -30,7 +30,7 @@ const PERMS = [
 	'identity.users.view'
 ];
 
-const EMPTY_PAGE = { items: [], has_more: false };
+const EMPTY_PAGE = { items: [], has_more: false, sort: 'created:desc' };
 
 /**
  * Collects every CSP violation signal for a page. The DOM listener reports

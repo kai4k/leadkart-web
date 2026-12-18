@@ -6,11 +6,13 @@
  * the caller may write but not read it (ADR 0074), so the lead writes return `CrmLeadDto | null`.
  */
 import { api, type LoadTransport } from '#lib/api/client.ts';
+import { codeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
 import {
 	assignLeadResponseSchema,
+	bulkChangeResponseSchema,
 	createLeadResponseSchema,
 	createLeadSchema,
 	createReminderResponseSchema,
@@ -21,7 +23,12 @@ import {
 	listLeadsResponseSchema,
 	listRemindersResponseSchema,
 	logCallResponseSchema,
+	reminderDtoSchema,
 	type AssignLeadResult,
+	type BulkChangeResult,
+	type BulkRemindersRequest,
+	type BulkStageRequest,
+	type BulkTemperatureRequest,
 	type CallLogDto,
 	type ChangeStageRequest,
 	type CreateLeadRequest,
@@ -35,32 +42,19 @@ import {
 	type LogCallRequest,
 	type ReassignLeadRequest,
 	type ReminderDto,
+	type ReminderListParams,
+	type RescheduleReminderRequest,
 	type UpdateLeadRequest
 } from './schemas';
 
 // ── Reads ───────────────────────────────────────────────────────────
 
-/** The `GET /crm/leads` query: Go's names (`pincode`, `name`, `page_size`). */
-function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
-	return {
-		stage: params.stage,
-		temperature: params.temperature,
-		assignee: params.assignee,
-		assignee_status: params.assignee_status,
-		unassigned: params.unassigned || undefined,
-		source: params.source,
-		city: params.city,
-		pincode: params.pincode,
-		business_type: params.business_type,
-		medicine_system: params.medicine_system,
-		name: params.name,
-		handover: params.handover,
-		missing: params.missing,
-		...cursorQuery(params)
-	};
+/** The `GET /crm/leads` query: Go's names, each filter as the list built it (a repeatable one is an array). */
+function leadsQuery({ cursor, page_size, ...filters }: ListLeadsParams & CursorParams) {
+	return { ...filters, ...cursorQuery({ cursor, page_size }) };
 }
 
-/** One keyset page of leads in the caller's scope (ADR 0075/0076), newest first. */
+/** One keyset page of leads in the caller's scope (ADR 0075/0076), in the order `sort` names. */
 export async function listLeads(
 	params: ListLeadsParams & CursorParams = {},
 	signal?: AbortSignal,
@@ -164,30 +158,46 @@ export function logCall(leadId: string, req: LogCallRequest): Promise<{ call_id:
 
 // ── Reminders ───────────────────────────────────────────────────────
 
-/** Go's reminder filters (the list holds the reminders on leads in the caller's scope). */
-export interface CrossReminderParams {
-	/** `me`: the reminders that remind the caller, plus a leaver's when the caller is their effective manager. */
-	responsible?: 'me';
-	/** Narrows to one member's reminders (outside the scope it just finds nothing). */
-	assignee?: string;
-	lead_id?: string;
-	type?: 'callback' | 'mature_lead' | 'manual';
+export function listReminders(
+	params: ReminderListParams & CursorParams = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<ListRemindersResponse> {
+	const { cursor, page_size, ...filters } = params;
+	return api.get('/v1/crm/reminders', listRemindersResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal,
+		via
+	});
 }
 
-export function listReminders(
-	params: CrossReminderParams & CursorParams = {},
-	signal?: AbortSignal
-): Promise<ListRemindersResponse> {
-	return api.get('/v1/crm/reminders', listRemindersResponseSchema, {
-		query: {
-			responsible: params.responsible,
-			assignee: params.assignee,
-			lead_id: params.lead_id,
-			type: params.type,
-			...cursorQuery(params)
-		},
-		signal
-	});
+/** One keyset page of the follow-ups worklist: each row names its lead (name, phone, city). */
+export async function listFollowUps(
+	params: ReminderListParams & CursorParams = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<Page<ReminderDto>> {
+	return toPage(await listReminders(params, signal, via), 'items');
+}
+
+/**
+ * `POST /crm/reminders/{id}/reschedule`: a pending reminder moves to `due_at` (after now) and, when `notes` is sent,
+ * takes the new note. `200` answers the reminder as its row in the list; `204` is a caller who may not read it back.
+ * A time that has passed is 422 `due_in_past`, put on the time field the form shows it on.
+ */
+export async function rescheduleReminder(
+	id: string,
+	req: RescheduleReminderRequest
+): Promise<ReminderDto | null> {
+	try {
+		return await api.postResource(
+			`/v1/crm/reminders/${seg(id)}/reschedule`,
+			req,
+			reminderDtoSchema
+		);
+	} catch (err) {
+		throw codeOnField(err, 'due_in_past', 'due_time');
+	}
 }
 
 /** One page of the pending reminders of a lead: Go's list with `lead_id` (there is no per-lead reminders read). */
@@ -280,4 +290,29 @@ export async function listLeadReminderAssignments(
 		),
 		'items'
 	);
+}
+
+// ── Bulk changes on the selected leads (Go 5at) ─────────────────────
+
+const bulkCall = (path: string, body: unknown, commandId: string): Promise<BulkChangeResult> =>
+	api.postJson(path, body, bulkChangeResponseSchema, { headers: { 'X-Command-Id': commandId } });
+
+/** Move the leads to a stage (a lost stage carries its reason); each lead is its own change, a lead that cannot move is skipped by code. */
+export function bulkStage(req: BulkStageRequest, commandId: string): Promise<BulkChangeResult> {
+	return bulkCall('/v1/crm/leads/stage-changes', req, commandId);
+}
+
+export function bulkTemperature(
+	req: BulkTemperatureRequest,
+	commandId: string
+): Promise<BulkChangeResult> {
+	return bulkCall('/v1/crm/leads/temperature-changes', req, commandId);
+}
+
+/** One reminder per lead for its owner; Go requires the command id (the same one, sent again, adds nothing twice). */
+export function bulkReminders(
+	req: BulkRemindersRequest,
+	commandId: string
+): Promise<BulkChangeResult> {
+	return bulkCall('/v1/crm/leads/reminder-additions', req, commandId);
 }

@@ -8,13 +8,7 @@ import { z } from 'zod';
 
 export const CreateWorkItemRequest = /*#__PURE__*/ z
 	.object({
-		type: /*#__PURE__*/ z.enum([
-			'manual',
-			'callback_reminder',
-			'reorder_reminder',
-			'follow_up',
-			'custom'
-		]),
+		type: /*#__PURE__*/ z.enum(['manual', 'follow_up', 'custom']),
 		priority: /*#__PURE__*/ z.enum(['low', 'medium', 'high', 'urgent']).optional(),
 		title: /*#__PURE__*/ z.string().min(1).max(200),
 		description: /*#__PURE__*/ z.string().optional(),

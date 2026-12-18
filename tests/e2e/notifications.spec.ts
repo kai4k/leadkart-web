@@ -41,7 +41,7 @@ const leadsList = (items: ReturnType<typeof LEAD>[] = []) => ({
 	method: 'GET' as const,
 	path: '/api/v1/crm/leads',
 	status: 200,
-	body: { items, has_more: false }
+	body: { items, has_more: false, sort: 'created:desc' }
 });
 
 const countReads = async () =>
@@ -83,18 +83,19 @@ test.describe('the bell', () => {
 		await expect(page.getByRole('status').filter({ hasText: 'Notifications' })).toHaveCount(0);
 	});
 
-	test('has no badge with nothing unread, and re-reads the count on navigation once it is stale, never on a timer', async ({
+	test('has no badge with nothing unread, and re-reads the count on navigation once it is stale', async ({
 		page
 	}) => {
 		await signedIn(page, [unreadCount(0), leadsList(), LEAD_OWNER_NAMES]);
 		await expect(bell(page)).toHaveAccessibleName('Notifications');
 		await expect(bell(page).locator('[data-slot="badge"]')).toHaveCount(0);
 		const reads = await countReads();
-		// time passing alone reads nothing, inside the 30 s staleTime or past it
+		// time passing inside the 30 s staleTime reads nothing (the minute's poll is notifications-poll.spec.ts)
 		await page.clock.fastForward(20_000);
-		await page.clock.fastForward(60_000);
 		await page.waitForTimeout(500);
 		expect(await countReads()).toBe(reads);
+		// past the staleTime and short of the minute: stale, and not yet polled
+		await page.clock.fastForward(11_000);
 		// a client-side navigation while it is stale reads it once
 		await page
 			.locator('[data-shell="dock"]')

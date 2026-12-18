@@ -43,7 +43,7 @@ const lead = (n: number, over: Overrides<typeof CrmLeadDto> = {}) =>
 		...over
 	});
 /** A page of leads 1..n, as Go's keyset list answers it. */
-const leads = (n: number) => fakePage((i) => lead(i + 1), n);
+const leads = (n: number) => fakePage((i) => lead(i + 1), n, { sort: 'created:desc' });
 
 const names = {
 	method: 'GET' as const,
@@ -51,7 +51,7 @@ const names = {
 	status: 200,
 	body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
 };
-const empty = { items: [], has_more: false };
+const empty = { items: [], has_more: false, sort: 'created:desc' };
 
 async function open(page: Page, path: string, permissions = MANAGE) {
 	await signInAsTier(page, { tier: 'tenant-user', permissions });
@@ -80,7 +80,7 @@ test.describe('Leads: the list', () => {
 		const list = page.getByTestId('leads-list');
 		await expect(list.getByText('Sunita Jain 1')).toBeVisible();
 		await expect(list.getByText('Neha Verma').first()).toBeVisible();
-		await list.getByRole('link', { name: /Sunita Jain 1/ }).click();
+		await list.getByRole('link', { name: /^Sunita Jain 1/ }).click();
 		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(1)}$`));
 		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
 		// the list stays beside the lead
@@ -142,12 +142,15 @@ test.describe('Leads: the list', () => {
 		]);
 		await open(page, '/leads/all?stage=interested');
 		await expect(page.getByText('No lead matches')).toBeVisible();
+		// the empty state offers to clear what narrowed it
+		await page.getByRole('button', { name: 'Clear filters' }).click();
+		await expect(page).not.toHaveURL(/stage=/);
 		await page.goto('/leads/mine');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByTestId('leads-list')).toBeVisible();
 		const reads = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/leads');
 		expect(reads.some((c) => c.query.includes('stage=interested'))).toBe(true);
-		expect(reads.some((c) => c.query.includes(`assignee=${TEST_MEMBERSHIP_ID}`))).toBe(true);
+		expect(reads.some((c) => c.query.includes(`owner=${TEST_MEMBERSHIP_ID}`))).toBe(true);
 	});
 
 	test('the views follow permissions: no pool and no queue without them, and a typed link is not found', async ({
@@ -494,13 +497,13 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 					method: 'GET',
 					path: '/api/v1/crm/reminders',
 					status: 200,
-					body: fakePage(() => reminder(40), 1)
+					body: fakePage(() => reminder(40), 1, { sort: 'due:asc' })
 				},
 				{
 					method: 'GET',
 					path: `/api/v1/crm/leads/${U(1)}/closed-reminders`,
 					status: 200,
-					body: fakePage(() => reminder(41, { state: 'sent' }), 1)
+					body: fakePage(() => reminder(41, { state: 'sent' }), 1, { sort: 'due:asc' })
 				},
 				{
 					method: 'GET',
@@ -530,7 +533,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			await open(page, '/leads/all?stage=new');
 			await page
 				.getByTestId('leads-list')
-				.getByRole('link', { name: /Sunita Jain 1/ })
+				.getByRole('link', { name: /^Sunita Jain 1/ })
 				.click();
 			const sheet = page.getByRole('dialog', { name: 'Lead' });
 			await expect(sheet.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
@@ -629,7 +632,8 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 							due_at: '2099-01-10T04:30:00Z',
 							lead_id: U(1)
 						}),
-					1
+					1,
+					{ sort: 'due:asc' }
 				)
 			}
 		]);
@@ -664,7 +668,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 		await expect
 			.poll(async () =>
 				(await listMockCalls()).some(
-					(c) => c.path === '/api/v1/crm/leads' && c.query.includes(`assignee=${OTHER}`)
+					(c) => c.path === '/api/v1/crm/leads' && c.query.includes(`owner=${OTHER}`)
 				)
 			)
 			.toBe(true);

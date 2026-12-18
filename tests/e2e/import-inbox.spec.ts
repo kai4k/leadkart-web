@@ -107,6 +107,16 @@ test.describe('Stock: the Import inbox', () => {
 		]);
 	});
 
+	test("the page's title is the section's name: the trail's last crumb and the h1 agree", async ({
+		page
+	}) => {
+		await open(page, '/inventory/import-inbox');
+		await expect(page.getByRole('heading', { level: 1 })).toHaveText('Import inbox');
+		await expect(
+			page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem').last()
+		).toHaveText('Import inbox');
+	});
+
 	test('lists a product to fix and a batch waiting for it', async ({ page }) => {
 		await open(page, '/inventory/import-inbox');
 		const rows = inboxList(page);
