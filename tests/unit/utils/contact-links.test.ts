@@ -35,10 +35,9 @@ describe('contact-links', () => {
 	});
 
 	it("names the person and the company a greeting is sent from, from the caller's capabilities", () => {
+		const who = { first_name: 'Neha', last_name: 'Verma', email: 'neha@acme.test' };
 		const caps = {
-			first_name: 'Neha',
-			last_name: 'Verma',
-			email: 'neha@acme.test',
+			...who,
 			tenant_id: 't1',
 			companies: [
 				{ tenant_id: 't0', company_name: 'Other' },

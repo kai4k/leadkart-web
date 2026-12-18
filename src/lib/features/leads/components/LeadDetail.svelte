@@ -299,6 +299,7 @@
 			<LeadActivity
 				leadId={lead.id}
 				{canManage}
+				canRemind={canManage && lead.stage !== 'lost'}
 				canLogCall={canManage && !isTerminal(lead.stage) && Boolean(lead.phone_e164)}
 				onLogCall={() => (logCall = true)}
 				onSetReminder={() => (reminder = true)}

@@ -3,6 +3,7 @@
  * two views. No async, no state, no imports from other features (the layout, and which Home has a world, live in
  * `home-layout.ts`).
  */
+import { reminderTypeLabel } from '#lib/utils/reminder-type.ts';
 import type { MyReminderDto } from './schemas.ts';
 
 /** The five stones of "Orders this month": Go's order states grouped by what happens to the order next. */
@@ -23,12 +24,6 @@ export function stoneCounts(
 		count: byState.filter((s) => states.includes(s.state)).reduce((sum, s) => sum + s.count, 0)
 	}));
 }
-
-const REMINDER_KIND_LABEL: Record<MyReminderDto['type'], string> = {
-	callback: 'Callback',
-	mature_lead: 'Mature lead',
-	manual: 'Manual'
-};
 
 /** One reminder that reminds me, shaped for its row. */
 export interface MyReminderRow {
@@ -54,7 +49,7 @@ export function myReminderRows(
 	return reminders.map((r) => ({
 		id: r.id,
 		leadId: r.lead_id,
-		kind: REMINDER_KIND_LABEL[r.type],
+		kind: reminderTypeLabel(r.type),
 		notes: r.notes,
 		dueAt: r.due_at,
 		overdue: new Date(r.due_at).getTime() < now.getTime(),

@@ -10,6 +10,7 @@ import { relativeTime } from '#lib/utils/format.ts';
 import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
 import { isDateOnly } from '#lib/utils/date-only.ts';
 import { phoneLabel, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
+import { reminderTypeLabel } from '#lib/utils/reminder-type.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -27,8 +28,7 @@ import {
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
-	type ReminderDto,
-	type ReminderKind
+	type ReminderDto
 } from './schemas';
 
 type LeadSourceValue = CrmLeadDto['source'];
@@ -190,8 +190,10 @@ export function leadRow(
 // ── Views and the list query ────────────────────────────────────────
 
 export type LeadView = 'all' | 'mine' | 'unassigned' | 'handover';
+/** What the section nav lists: the lists of leads (`LeadView`) and the follow-ups worklist, a route of its own. */
+export type LeadNavId = LeadView | 'followups';
 export interface LeadViewDef {
-	id: LeadView;
+	id: LeadNavId;
 	label: string;
 }
 
@@ -209,6 +211,7 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
 	return [
 		{ id: 'all', label: 'All leads' },
 		{ id: 'mine', label: 'My leads' },
+		{ id: 'followups', label: 'Follow-ups' },
 		...(access.readUnassigned ? [{ id: 'unassigned' as const, label: 'Unassigned' }] : []),
 		...(access.readTeamOrAll ? [{ id: 'handover' as const, label: 'Needs a new owner' }] : [])
 	];
@@ -436,12 +439,6 @@ export function callEntry(
 	};
 }
 
-const REMINDER_KIND_LABEL: Record<ReminderKind, string> = {
-	callback: 'Callback',
-	mature_lead: 'Mature lead',
-	manual: 'Manual'
-};
-
 /** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
 export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
 
@@ -486,7 +483,7 @@ export function reminderRow(
 		: nameOf(r.assigned_to_membership_id);
 	return {
 		id: r.id,
-		kind: REMINDER_KIND_LABEL[r.type],
+		kind: reminderTypeLabel(r.type),
 		notes: r.notes,
 		dueAt: r.due_at,
 		overdue: !closed && new Date(r.due_at).getTime() < now.getTime(),

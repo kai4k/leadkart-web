@@ -47,7 +47,7 @@
 	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
 	import { leadBookHandover } from '../handover/config';
 	import type { HandoverLead } from '../handover/schemas';
-	import { leadViewsFor } from '../views';
+	import { leadNavHref, leadViewsFor } from '../views';
 	import { leadsList } from '../queries';
 	import {
 		bookHolders,
@@ -87,7 +87,7 @@
 	const offered = $derived(leadViewsFor(session.canAny));
 	const views = $derived(
 		offered.map((v) => ({
-			href: resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view: v.id }),
+			href: leadNavHref(v.id),
 			label: v.label
 		}))
 	);

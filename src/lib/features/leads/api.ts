@@ -6,6 +6,7 @@
  * the caller may write but not read it (ADR 0074), so the lead writes return `CrmLeadDto | null`.
  */
 import { api, type LoadTransport } from '#lib/api/client.ts';
+import { codeOnField } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import { listWorkItemsResponseSchema, type WorkItem } from '#lib/features/tasks/schemas.ts';
@@ -21,6 +22,7 @@ import {
 	listLeadsResponseSchema,
 	listRemindersResponseSchema,
 	logCallResponseSchema,
+	reminderDtoSchema,
 	type AssignLeadResult,
 	type CallLogDto,
 	type ChangeStageRequest,
@@ -35,6 +37,8 @@ import {
 	type LogCallRequest,
 	type ReassignLeadRequest,
 	type ReminderDto,
+	type ReminderListParams,
+	type RescheduleReminderRequest,
 	type UpdateLeadRequest
 } from './schemas';
 
@@ -149,30 +153,46 @@ export function logCall(leadId: string, req: LogCallRequest): Promise<{ call_id:
 
 // ── Reminders ───────────────────────────────────────────────────────
 
-/** Go's reminder filters (the list holds the reminders on leads in the caller's scope). */
-export interface CrossReminderParams {
-	/** `me`: the reminders that remind the caller, plus a leaver's when the caller is their effective manager. */
-	responsible?: 'me';
-	/** Narrows to one member's reminders (outside the scope it just finds nothing). */
-	assignee?: string;
-	lead_id?: string;
-	type?: 'callback' | 'mature_lead' | 'manual';
+export function listReminders(
+	params: ReminderListParams & CursorParams = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<ListRemindersResponse> {
+	const { cursor, page_size, ...filters } = params;
+	return api.get('/v1/crm/reminders', listRemindersResponseSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal,
+		via
+	});
 }
 
-export function listReminders(
-	params: CrossReminderParams & CursorParams = {},
-	signal?: AbortSignal
-): Promise<ListRemindersResponse> {
-	return api.get('/v1/crm/reminders', listRemindersResponseSchema, {
-		query: {
-			responsible: params.responsible,
-			assignee: params.assignee,
-			lead_id: params.lead_id,
-			type: params.type,
-			...cursorQuery(params)
-		},
-		signal
-	});
+/** One keyset page of the follow-ups worklist: each row names its lead (name, phone, city). */
+export async function listFollowUps(
+	params: ReminderListParams & CursorParams = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<Page<ReminderDto>> {
+	return toPage(await listReminders(params, signal, via), 'items');
+}
+
+/**
+ * `POST /crm/reminders/{id}/reschedule`: a pending reminder moves to `due_at` (after now) and, when `notes` is sent,
+ * takes the new note. `200` answers the reminder as its row in the list; `204` is a caller who may not read it back.
+ * A time that has passed is 422 `due_in_past`, put on the time field the form shows it on.
+ */
+export async function rescheduleReminder(
+	id: string,
+	req: RescheduleReminderRequest
+): Promise<ReminderDto | null> {
+	try {
+		return await api.postResource(
+			`/v1/crm/reminders/${seg(id)}/reschedule`,
+			req,
+			reminderDtoSchema
+		);
+	} catch (err) {
+		throw codeOnField(err, 'due_in_past', 'due_time');
+	}
 }
 
 /** One page of the pending reminders of a lead: Go's list with `lead_id` (there is no per-lead reminders read). */

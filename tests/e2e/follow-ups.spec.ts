@@ -1,0 +1,194 @@
+import { expect, test, type Page } from './helpers/test';
+import { listMockCalls, registerMocks, type MockFixture } from './helpers/mock';
+import { signInAsTier } from './helpers/sign-in';
+import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
+import { FAKE_NOW, fakeLead, fakePage, fakeReminder } from '../support/fake/playwright.ts';
+
+/**
+ * The follow-ups worklist (W3 lists 4, Task 4): Overdue, Today and Upcoming are Go's buckets (`due`), Done removes the
+ * row, Reschedule moves it, a row has a Call link, and a page of no rows that has more is not the end of the list.
+ */
+
+const U = (n: number) => `00000000-0000-4000-8000-0000000009${String(n).padStart(2, '0')}`;
+const DAY = 86_400_000;
+const reminder = (n: number, dueInDays: number, over: Record<string, unknown> = {}) =>
+	fakeReminder({
+		id: U(n),
+		tenant_id: TEST_TENANT_ID,
+		lead_id: U(40 + n),
+		assigned_to_membership_id: TEST_MEMBERSHIP_ID,
+		state: 'pending',
+		type: 'callback',
+		// the browser's clock is pinned at FAKE_NOW: what is overdue is overdue by that clock
+		due_at: new Date(FAKE_NOW + dueInDays * DAY).toISOString(),
+		lead_name: `Lead ${n}`,
+		lead_phone_e164: `+91981234560${n}`,
+		lead_city: 'Indore',
+		notes: undefined,
+		...over
+	});
+const overdue = () => reminder(1, -2);
+const today = () => reminder(2, 0.2);
+const upcoming = () => reminder(3, 3);
+const rows = (items: unknown[]) => ({ items, has_more: false, sort: 'due:asc' });
+const leadOf = (n: number) =>
+	fakeLead({
+		id: U(40 + n),
+		tenant_id: TEST_TENANT_ID,
+		stage: 'contacted',
+		contact_name: `Lead ${n}`,
+		assignee_membership_id: TEST_MEMBERSHIP_ID
+	});
+const REMINDERS = '/api/v1/crm/reminders';
+/** a rep reads the reminders that remind them: the sign-in's own fixture is for this query, so are these */
+const ME = { responsible: 'me' };
+
+async function open(page: Page, path = '/leads/followups', after: MockFixture[] = []) {
+	await signInAsTier(page, {
+		tier: 'tenant-user',
+		permissions: ['crm.leads.read', 'crm.leads.manage']
+	});
+	await registerMocks([
+		{
+			method: 'GET',
+			path: REMINDERS,
+			query: ME,
+			status: 200,
+			body: rows([overdue(), today(), upcoming()])
+		},
+		{
+			method: 'GET',
+			path: REMINDERS,
+			query: { ...ME, due: 'overdue' },
+			status: 200,
+			body: rows([overdue()])
+		},
+		{
+			method: 'GET',
+			path: REMINDERS,
+			query: { ...ME, due: 'today' },
+			status: 200,
+			body: rows([today()])
+		},
+		{
+			method: 'GET',
+			path: REMINDERS,
+			query: { ...ME, due: 'upcoming' },
+			status: 200,
+			body: rows([upcoming()])
+		},
+		{ method: 'GET', path: `/api/v1/crm/leads/${U(41)}`, status: 200, body: leadOf(1) },
+		{
+			method: 'GET',
+			path: `/api/v1/crm/leads/${U(41)}/calls`,
+			status: 200,
+			body: fakePage(() => leadOf(1), 0)
+		},
+		{
+			method: 'GET',
+			path: '/api/v1/users/names',
+			status: 200,
+			body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
+		}
+	]);
+	await registerMocks(after);
+	await page.goto(path);
+	await page.waitForSelector('html[data-hydrated="true"]');
+}
+const row = (page: Page, name: string) =>
+	page.getByTestId('follow-ups-list').getByRole('listitem').filter({ hasText: name });
+const reads = async () =>
+	(await listMockCalls())
+		.filter((c) => c.method === 'GET' && c.path === REMINDERS)
+		.map((c) => new URLSearchParams(c.query));
+
+test.describe('Follow-ups', () => {
+	test('lists what is due and asks Go for the reminders that remind me', async ({ page }) => {
+		await open(page);
+		const list = page.getByTestId('follow-ups-list');
+		for (const n of [1, 2, 3]) await expect(list).toContainText(`Lead ${n}`);
+		await expect.poll(async () => (await reads()).at(-1)?.get('responsible')).toBe('me');
+		// only what is past its time is red, and only the first row is
+		await expect(row(page, 'Lead 1').locator('[class*="destructive"]').first()).toBeVisible();
+		await expect(row(page, 'Lead 3').locator('[class*="destructive"]')).toHaveCount(0);
+	});
+
+	test('Overdue, Today and Upcoming are one filter each, in the URL', async ({ page }) => {
+		for (const [bucket, name, other] of [
+			['overdue', 'Lead 1', 'Lead 2'],
+			['today', 'Lead 2', 'Lead 3'],
+			['upcoming', 'Lead 3', 'Lead 1']
+		] as const) {
+			await open(page, `/leads/followups?due=${bucket}`);
+			const list = page.getByTestId('follow-ups-list');
+			await expect(list).toContainText(name);
+			await expect(list).not.toContainText(other);
+			expect((await reads()).some((q) => q.get('due') === bucket)).toBe(true);
+		}
+	});
+
+	test('a row has Call and WhatsApp links to the lead', async ({ page }) => {
+		await open(page);
+		const r = row(page, 'Lead 1');
+		await expect(r.locator('[data-contact="call"]')).toHaveAttribute('href', 'tel:+919812345601');
+		await expect(r.locator('[data-contact="whatsapp"]')).toHaveAttribute(
+			'href',
+			/^https:\/\/wa\.me\/919812345601/
+		);
+	});
+
+	test('Done removes the row', async ({ page }) => {
+		await open(page);
+		await registerMocks([
+			{ method: 'POST', path: `${REMINDERS}/${U(1)}/sent`, status: 204 },
+			{ method: 'GET', path: REMINDERS, query: ME, status: 200, body: rows([today(), upcoming()]) }
+		]);
+		await row(page, 'Lead 1').getByRole('button', { name: 'Done: Lead 1' }).click();
+		await expect(page.getByTestId('follow-ups-list')).not.toContainText('Lead 1');
+		await expect(page.getByTestId('follow-ups-list')).toContainText('Lead 2');
+	});
+
+	test('Reschedule moves the row to Upcoming', async ({ page }) => {
+		await open(page, '/leads/followups?due=overdue');
+		const moved = reminder(1, 3);
+		await registerMocks([
+			{ method: 'POST', path: `${REMINDERS}/${U(1)}/reschedule`, status: 200, body: moved },
+			{
+				method: 'GET',
+				path: REMINDERS,
+				query: { ...ME, due: 'overdue' },
+				status: 200,
+				body: rows([])
+			}
+		]);
+		await row(page, 'Lead 1').getByRole('button', { name: 'Reschedule: Lead 1' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Reschedule' });
+		await dialog.getByRole('button', { name: 'Tomorrow 10:00' }).click();
+		await dialog.getByRole('button', { name: 'Reschedule', exact: true }).click();
+		await expect(dialog).toBeHidden();
+		const sent = (await listMockCalls()).find((c) => c.path === `${REMINDERS}/${U(1)}/reschedule`);
+		expect(JSON.parse(sent!.body as string).due_at).toMatch(/T04:30:00/);
+		await expect(page.getByTestId('follow-ups-list')).not.toContainText('Lead 1');
+	});
+
+	test('a short page that has more is not the end: it keeps loading', async ({ page }) => {
+		await open(page, '/leads/followups', [
+			{
+				method: 'GET',
+				path: REMINDERS,
+				query: ME,
+				status: 200,
+				body: { items: [], has_more: true, next_cursor: 'c2', sort: 'due:asc' }
+			},
+			{
+				method: 'GET',
+				path: REMINDERS,
+				query: { ...ME, cursor: 'c2' },
+				status: 200,
+				body: rows([upcoming()])
+			}
+		]);
+		await expect(page.getByTestId('follow-ups-list')).toContainText('Lead 3');
+		await expect(page.getByText('Nothing to follow up')).toHaveCount(0);
+	});
+});

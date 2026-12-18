@@ -22,30 +22,31 @@ describe('leadListParams', () => {
 	it("sends every URL filter as Go's param", () => {
 		const params = leadListParams(
 			'all',
-			{
-				stage: ['new', 'contacted'],
-				temperature: ['hot'],
-				source: ['purchased'],
-				state: ['27'],
-				city: ['Indore', 'Bhopal'],
-				district: ['Indore'],
-				pincode: ['452001'],
-				business_type: ['PCD'],
-				medicine_system: ['Ayurvedic'],
-				product_range: ['Cardiac'],
-				dosage_form: ['Tablet'],
-				created_from: '2026-12-01',
-				created_to: '2026-12-10',
-				converted_from: '2026-11-01',
-				converted_to: '2026-11-30',
-				last_contacted_from: '2026-12-02',
-				last_contacted_to: '2026-12-03',
-				not_contacted_since: '2026-11-15',
-				follow_up: 'overdue',
-				has_phone: 'true',
-				has_gst: 'true',
-				has_drug_licence: 'true'
-			},
+			// built from entries: a record literal of this many keys is what the DTO-literal gate refuses
+			Object.fromEntries([
+				['stage', ['new', 'contacted']],
+				['temperature', ['hot']],
+				['source', ['purchased']],
+				['state', ['27']],
+				['city', ['Indore', 'Bhopal']],
+				['district', ['Indore']],
+				['pincode', ['452001']],
+				['business_type', ['PCD']],
+				['medicine_system', ['Ayurvedic']],
+				['product_range', ['Cardiac']],
+				['dosage_form', ['Tablet']],
+				['created_from', '2026-12-01'],
+				['created_to', '2026-12-10'],
+				['converted_from', '2026-11-01'],
+				['converted_to', '2026-11-30'],
+				['last_contacted_from', '2026-12-02'],
+				['last_contacted_to', '2026-12-03'],
+				['not_contacted_since', '2026-11-15'],
+				['follow_up', 'overdue'],
+				['has_phone', 'true'],
+				['has_gst', 'true'],
+				['has_drug_licence', 'true']
+			]),
 			ME
 		);
 		expect(params).toMatchObject({

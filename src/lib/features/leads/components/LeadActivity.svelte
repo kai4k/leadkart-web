@@ -26,12 +26,14 @@
 		leadId: string;
 		/** may set and close reminders */
 		canManage: boolean;
+		/** a lost lead takes no new reminder (409 `lead_terminal`): the button is not offered */
+		canRemind: boolean;
 		/** may log a call: the same, and the lead is still open (a converted or lost lead takes no more calls) */
 		canLogCall: boolean;
 		onLogCall: () => void;
 		onSetReminder: () => void;
 	};
-	let { leadId, canManage, canLogCall, onLogCall, onSetReminder }: Props = $props();
+	let { leadId, canManage, canRemind, canLogCall, onLogCall, onSetReminder }: Props = $props();
 
 	const canSeeTasks = $derived(session.canAny(P.tasksRead));
 	const tab = useUrlTab('activity', ['activity', 'reminders', 'tasks', 'history']);
@@ -83,7 +85,7 @@
 						size="sm"
 						variant="ghost"
 						loading={reminderAction.isPending && reminderAction.variables?.id === row.id}
-						onclick={() => reminderAction.mutate({ id: row.id })}
+						onclick={() => reminderAction.mutate({ id: row.id, leadId })}
 					>
 						Mark sent
 					</Button>
@@ -125,7 +127,7 @@
 
 	<Tabs.Content value="reminders">
 		<div class="stack">
-			{#if canManage}
+			{#if canRemind}
 				<div>
 					<Button size="sm" variant="secondary" onclick={onSetReminder}>
 						<Icon icon={Plus} size="xs" /> Set reminder
@@ -238,7 +240,8 @@
 			notFound: 'This reminder is no longer available.'
 		},
 		onConfirm: async (reason: string) => {
-			if (cancelling) await reminderAction.mutateAsync({ id: cancelling.id, cancel: { reason } });
+			if (cancelling)
+				await reminderAction.mutateAsync({ id: cancelling.id, leadId, cancel: { reason } });
 		}
 	}}
 />

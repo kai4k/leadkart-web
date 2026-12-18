@@ -25,8 +25,10 @@ import {
 	ListRemindersResponse as GoListRemindersResponse,
 	LogCallRequest as GoLogCallRequest,
 	LogCallResponse,
-	type ReminderDto as GoReminderDto
+	ReminderDto as GoReminderDto,
+	type RescheduleReminderRequest as GoRescheduleReminderRequest
 } from '#lib/api/generated/contract/crm.ts';
+import type { ReminderType } from '#lib/utils/reminder-type.ts';
 import { PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 import { mobileField } from '#lib/api/request-schema.ts';
 
@@ -172,8 +174,8 @@ export const logCallResponseSchema = LogCallResponse;
 // ── Reminders ───────────────────────────────────────────────────────
 
 export type ReminderDto = z.output<typeof GoReminderDto>;
-export type ReminderKind = ReminderDto['type'];
-/** `GET /crm/reminders`: reminders on leads in the caller's scope (filters: assignee, responsible, lead_id, type). */
+export const reminderDtoSchema = GoReminderDto;
+/** `GET /crm/reminders`: reminders on leads in the caller's scope (filters: due, type, owner, team, phone, name, responsible, lead_id). */
 export const listRemindersResponseSchema = GoListRemindersResponse;
 export type ListRemindersResponse = z.output<typeof listRemindersResponseSchema>;
 
@@ -184,6 +186,38 @@ export const createReminderSchema = z.object({
 	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
 	notes: z.string().max(500).optional()
 });
+/**
+ * Go's reminder filters (the list holds the reminders on leads in the caller's scope; every filter only narrows it).
+ * `owner` and `team` name the member a reminder reminds; `owner=none` is refused, and `assignee` is gone.
+ */
+export interface ReminderListParams {
+	/** the business-day bucket: before now, from now to the end of the day, after it */
+	due?: 'overdue' | 'today' | 'upcoming';
+	/** inclusive civil dates (`YYYY-MM-DD`) on the company's day */
+	due_from?: string;
+	due_to?: string;
+	type?: ReminderType[];
+	owner?: string[];
+	team?: string;
+	/** the lead's phone or name as typed (one at a time; more than 500 leads is 422 `search_too_broad`) */
+	phone?: string;
+	name?: string;
+	/** `me`: the reminders that remind the caller, plus a leaver's when the caller is their effective manager. */
+	responsible?: 'me';
+	lead_id?: string;
+	/** `due:asc` (default, overdue first) or `due:desc` */
+	sort?: string;
+}
+
+/** The reschedule form: the new day and time of day (the business clock) and the note. */
+export const rescheduleReminderSchema = z.object({
+	due_date: z.string().min(1, 'form.required'),
+	due_time: z.string().regex(/^\d{2}:\d{2}$/, 'form.required'),
+	notes: z.string().max(500).optional()
+});
+
+/** `POST /crm/reminders/{id}/reschedule`: the new time (RFC 3339) and, when sent, the new note. */
+export type RescheduleReminderRequest = z.output<typeof GoRescheduleReminderRequest>;
 export type CreateReminderRequest = z.output<typeof CreateReminderRequest>;
 export const createReminderResponseSchema = CreateReminderResponse;
 

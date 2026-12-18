@@ -114,8 +114,8 @@ describe('a list row', () => {
 describe('the views of the section nav', () => {
 	const none = { readUnassigned: false, readTeamOrAll: false };
 
-	it('gives everyone All and Mine', () => {
-		expect(leadViews(none).map((v) => v.id)).toEqual(['all', 'mine']);
+	it('gives everyone All, Mine and the follow-ups worklist', () => {
+		expect(leadViews(none).map((v) => v.id)).toEqual(['all', 'mine', 'followups']);
 	});
 
 	it('adds the pool for a holder of read_unassigned, and the handover queue for a team or company reader', () => {

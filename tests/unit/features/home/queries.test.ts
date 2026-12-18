@@ -39,7 +39,7 @@ describe("Home's own read of the reminders", () => {
 		});
 
 	it('asks Go for the reminders that remind me, the first page_size of them', async () => {
-		const f = vi.fn().mockResolvedValue(json({ items: [], has_more: false }));
+		const f = vi.fn().mockResolvedValue(json({ items: [], has_more: false, sort: 'due:asc' }));
 		vi.stubGlobal('fetch', f);
 		await getMyReminders(5);
 		const url = new URL(String(f.mock.calls[0]![0]), 'http://x');

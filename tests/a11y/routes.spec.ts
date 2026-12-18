@@ -43,6 +43,7 @@ import {
 	fakeAuditEvent,
 	fakeInvoice,
 	fakeLead,
+	fakeReminder,
 	fakeOpeningReceivable,
 	fakeOpeningPayable,
 	fakeOrder,
@@ -1318,7 +1319,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/crm/leads',
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto('/leads');
@@ -1342,7 +1343,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/crm/leads',
 					status: 200,
-					body: { items: [lead], has_more: false }
+					body: { items: [lead], has_more: false, sort: 'created:desc' }
 				},
 				{ method: 'GET', path: `/api/v1/crm/leads/${id}`, status: 200, body: lead },
 				{
@@ -1353,6 +1354,47 @@ function defineRoutes() {
 				}
 			]);
 			await page.goto(`/leads/all/${id}`);
+			await expect(page.getByTestId('lead-detail')).toBeVisible();
+			await expectClean(page, 'main');
+		});
+
+		test('follow-ups — with a lead open', async ({ page }) => {
+			const id = '00000000-0000-4000-8000-0000000007ab';
+			const lead = fakeLead({ id, stage: 'contacted', city: 'Indore', pincode: '452001' });
+			await signInAsTier(page, TENANT_CRM);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/crm/reminders',
+					status: 200,
+					body: {
+						items: [
+							fakeReminder({
+								lead_id: id,
+								state: 'pending',
+								lead_name: lead.contact_name,
+								lead_phone_e164: '+919812345678'
+							})
+						],
+						has_more: false,
+						sort: 'due:asc'
+					}
+				},
+				{ method: 'GET', path: `/api/v1/crm/leads/${id}`, status: 200, body: lead },
+				{
+					method: 'GET',
+					path: `/api/v1/crm/leads/${id}/calls`,
+					status: 200,
+					body: { items: [], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/users/names',
+					status: 200,
+					body: { names: [] }
+				}
+			]);
+			await page.goto(`/leads/followups/${id}`);
 			await expect(page.getByTestId('lead-detail')).toBeVisible();
 			await expectClean(page, 'main');
 		});

@@ -1,0 +1,206 @@
+<script lang="ts">
+	/**
+	 * The follow-ups worklist, a view of the Leads app (W3 lists 4, Task 4): the reminders due across the leads a person
+	 * may see, soonest first, with the lead beside the list. Route `/leads/followups/{leadId?}`: the open record is the
+	 * lead, so the pane is the lead's own record. A person who reads no team's leads sees the reminders that remind them
+	 * (`responsible=me`); one who may assign can narrow to a member or a team. Filters and sort live in the URL, except
+	 * the members, the team and the typed phone or name (page state, brought back with Back by the page's snapshot).
+	 * Go's pages may be short or empty and still have more: the list goes on loading (`followUpsList`).
+	 */
+	import type { Component, Snippet } from 'svelte';
+	import { resolve } from '$app/paths';
+	import { ListPane, ListToolbar, type FilterBarField } from '#lib/components/data/index.ts';
+	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
+	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { EmptyState } from '#lib/components/ui/index.ts';
+	import { AlarmClock } from '#lib/icons/index.ts';
+	import {
+		createContactText,
+		createPaneSelection,
+		listQuery,
+		type ListState
+	} from '#lib/hooks/index.ts';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { ACTION, P, session } from '#lib/features/auth/index.ts';
+	import {
+		attributionName,
+		memberNamesQuery,
+		nameMemberFilters
+	} from '#lib/features/users/index.ts';
+	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import LeadDetail from '../../components/LeadDetail.svelte';
+	import { followUpsList, reminderMutation } from '../../queries';
+	import { leadSearchParams, searchHint } from '../../search';
+	import { leadNavHref, leadViewsFor } from '../../views';
+	import { FOLLOW_UP_FILTER_FIELDS } from '../list-config';
+	import {
+		followUpListParams,
+		followUpRow,
+		type FollowUpPageFilters,
+		type FollowUpRowVm,
+		type FollowUpUrlFilters
+	} from '../view-models';
+	import FollowUpRow from './FollowUpRow.svelte';
+	// the reschedule dialog, fetched when it is first opened (LazyComponent)
+	const loadRescheduleDialog = () => import('./RescheduleDialog.svelte');
+
+	let {
+		id,
+		credit,
+		listState,
+		memberField
+	}: {
+		/** the open lead (the route's id) */
+		id?: string;
+		/** What the page adds to an open lead's detail: the customer's credit account (the Payments app owns it). */
+		credit?: Snippet<[string]>;
+		listState: ListState<FollowUpUrlFilters, Pick<FollowUpPageFilters, 'owner' | 'team'>>;
+		/** the member field the owner and team filters are picked with (`MemberFilterField`, handed in by the page) */
+		memberField: Component<MemberFieldProps>;
+	} = $props();
+
+	const filters = $derived(listState.filters);
+	const pageFilters = $derived(listState.page);
+	const search = $derived(listState.search);
+
+	const contactText = createContactText();
+	const views = $derived(
+		leadViewsFor(session.canAny).map((v) => ({ href: leadNavHref(v.id), label: v.label }))
+	);
+	const canAct = $derived(session.canAny(...ACTION.leadManage));
+	// who reads no team's leads sees the reminders that remind them
+	const mine = $derived(!session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll));
+	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
+	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
+	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	const fields = $derived<FilterBarField[]>(
+		ownerOffered
+			? [
+					...FOLLOW_UP_FILTER_FIELDS,
+					{
+						key: 'owner',
+						label: 'Owner',
+						type: 'member',
+						member: { component: memberField, multiple: true }
+					},
+					{
+						key: 'team',
+						label: 'Team',
+						type: 'member',
+						member: { component: memberField, multiple: false }
+					}
+				]
+			: FOLLOW_UP_FILTER_FIELDS
+	);
+
+	const followUps = followUpsList(() =>
+		followUpListParams(
+			filters.filters,
+			{ owner: owners.owner, team: owners.team, ...leadSearchParams(search.value) },
+			listState.sort.value,
+			{ mine }
+		)
+	);
+	const names = memberNamesQuery(() => followUps.items.map((r) => r.assigned_to_membership_id));
+	const nameOf = (membershipId: string) => attributionName(names.data ?? new Map(), membershipId);
+
+	const done = reminderMutation();
+	let rescheduling = $state<FollowUpRowVm | null>(null);
+	let filtersOpen = $state(false);
+
+	const listPath = $derived(resolve('/(app)/leads/followups/[[id=uuid]]', {}));
+	const openPath = (leadId: string) =>
+		`${resolve('/(app)/leads/followups/[[id=uuid]]', { id: leadId })}${listQuery()}`;
+	// the open lead is the route's id; opening and closing it are history entries (Back closes it)
+	const selection = createPaneSelection('lead', {
+		id: () => id,
+		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${listQuery()}`)
+	});
+</script>
+
+<svelte:head><title>Follow-ups · Leads · LeadKart</title></svelte:head>
+<PageHeader title="Leads" />
+
+<div data-app-fit>
+	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
+		{#snippet nav()}<SectionNav items={views} label="Lead views" />{/snippet}
+
+		{#snippet list()}
+			<ListPane
+				list={followUps}
+				app="leads"
+				title="Follow-ups"
+				noun="follow-ups"
+				testId="follow-ups-list"
+				rowKey={(r) => r.id}
+				empty={filters.hasActive || (ownerOffered && pageFilters?.hasActive) || search.value !== ''
+					? { title: 'No follow-up matches', description: 'Try a different filter.' }
+					: {
+							title: 'Nothing to follow up',
+							description: 'Follow-ups you set on a lead show up here when they are due.'
+						}}
+			>
+				{#snippet toolbar()}
+					<ListToolbar
+						search={{
+							value: search.value,
+							onSearch: (q) => (search.value = q),
+							label: 'Search follow-ups by lead name or phone',
+							placeholder: 'Search by name or phone',
+							maxlength: SEARCH_MAX,
+							hint: searchHint(search.value)
+						}}
+						{fields}
+						urlFilters={filters}
+						pageFilters={ownerOffered ? pageFilters : undefined}
+						sort={listState.sort}
+						bind:filtersOpen
+					/>
+				{/snippet}
+				{#snippet row(reminder)}
+					{@const r = followUpRow(reminder, nameOf)}
+					<FollowUpRow
+						row={r}
+						href={openPath(r.leadId)}
+						onclick={selection.linkClick(r.leadId)}
+						current={r.leadId === id}
+						whatsappText={contactText.followUp(r.leadName)}
+						{canAct}
+						busy={done.isPending && done.variables?.id === r.id}
+						onDone={() => done.mutate({ id: r.id, leadId: r.leadId })}
+						onReschedule={() => (rescheduling = r)}
+					/>
+				{/snippet}
+			</ListPane>
+		{/snippet}
+
+		{#snippet detail()}
+			{#if id}
+				{#key id}<LeadDetail {id} {credit} />{/key}
+			{:else}
+				<EmptyState
+					icon={AlarmClock}
+					title="Pick a follow-up"
+					description="The lead, its calls and reminders open here."
+				/>
+			{/if}
+		{/snippet}
+	</AppFrame>
+</div>
+
+{#if rescheduling}
+	<LazyComponent
+		load={loadRescheduleDialog}
+		when={rescheduling !== null}
+		onerror={() => (rescheduling = null)}
+		props={{
+			reminder: rescheduling,
+			open: rescheduling !== null,
+			onOpenChange: (o: boolean) => {
+				if (!o) rescheduling = null;
+			}
+		}}
+	/>
+{/if}
