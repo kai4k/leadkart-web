@@ -249,4 +249,27 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('buy-button')).toBeDisabled();
 		await expect(page.getByTestId('buy-block')).not.toBeEmpty();
 	});
+
+	test('paid mode shows the price and keeps Buy off until it opens', async ({ page }) => {
+		const paid = { pricing_mode: 'paid', amount_paisa: 25000, list_price_paisa: 25000 } as const;
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/marketplace/leads',
+				status: 200,
+				body: { ...page2(1), items: [lead(1, { quote: paid })] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/marketplace/leads/${U(1)}`,
+				status: 200,
+				body: { ...detail(1), quote: paid }
+			},
+			walletMock({ mode: 'paid', block: 'paid_mode_unavailable', allowance_total: null })
+		]);
+		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
+		await expect(page.getByTestId('marketplace-list')).toContainText('₹250');
+		await expect(page.getByTestId('buy-button')).toBeDisabled();
+		await expect(page.getByTestId('buy-block')).toContainText('not open yet');
+	});
 });
