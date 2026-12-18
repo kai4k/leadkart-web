@@ -13,7 +13,7 @@ export interface MarketViewDef {
 	anyOf: readonly string[];
 }
 
-export const MARKET_VIEWS: readonly MarketViewDef[] = [
+const MARKET_VIEWS: readonly MarketViewDef[] = [
 	{ id: 'browse', label: 'Browse', anyOf: [P.marketplaceLeadsBrowse] },
 	{ id: 'purchases', label: 'My purchases', anyOf: [P.marketplacePurchasesRead] },
 	{ id: 'wallet', label: 'Wallet', anyOf: [P.marketplaceWalletRead] }
@@ -22,3 +22,12 @@ export const MARKET_VIEWS: readonly MarketViewDef[] = [
 /** The views the caller may open, in the nav's order. */
 export const marketViewsFor = (canAny: (...permissions: string[]) => boolean): MarketViewDef[] =>
 	MARKET_VIEWS.filter((v) => canAny(...v.anyOf));
+
+/** The accessible name of the Marketplace section nav. */
+export const MARKET_NAV_LABEL = 'Marketplace views';
+
+/** The section nav's items: the views the caller may open, each a path of the app. */
+export const marketSectionViews = (
+	canAny: (...permissions: string[]) => boolean
+): Array<{ href: `/marketplace/${MarketView}`; label: string }> =>
+	marketViewsFor(canAny).map((v) => ({ href: `/marketplace/${v.id}` as const, label: v.label }));

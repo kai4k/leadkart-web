@@ -1,0 +1,163 @@
+<script lang="ts">
+	/**
+	 * The Marketplace app: an AppFrame of section nav (the views the caller may read), the storefront's list and the lead
+	 * beside it. The route is `/marketplace/{view}/{id?}`; a lead is a business record, so its id may be in the path. The
+	 * list's filters and sort are in the URL, the typed search is page state (the page owns the list state; its snapshot
+	 * brings the search back on Back). The allowance banner sits above the cards: one sentence on what the pilot gives or
+	 * why buying is closed today.
+	 */
+	import { resolve } from '$app/paths';
+	import { ListPane, ListToolbar } from '#lib/components/data/index.ts';
+	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import { EmptyState } from '#lib/components/ui/index.ts';
+	import { P, session } from '#lib/features/auth/index.ts';
+	import {
+		createPaneSelection,
+		listQuery,
+		type ListState,
+		type PageFiltersBase
+	} from '#lib/hooks/index.ts';
+	import { Store } from '#lib/icons/index.ts';
+	import PageHeader from '#lib/layouts/PageHeader.svelte';
+	import SectionNav from '#lib/layouts/SectionNav.svelte';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import type { MarketplaceUrlFilters } from '../filter-fields';
+	import { browseList, walletQuery } from '../queries';
+	import {
+		browseParams,
+		toLeadCard,
+		toWallet,
+		type LeadCard as LeadCardView
+	} from '../view-models';
+	import { MARKET_NAV_LABEL, marketSectionViews, marketViewsFor, type MarketView } from '../views';
+	import AllowanceBanner from './AllowanceBanner.svelte';
+	import LeadCard from './LeadCard.svelte';
+	import LeadDetail from './LeadDetail.svelte';
+
+	let {
+		view,
+		id,
+		listState
+	}: {
+		view: MarketView;
+		id?: string;
+		listState: ListState<MarketplaceUrlFilters, PageFiltersBase>;
+	} = $props();
+
+	const filters = $derived(listState.filters);
+	const search = $derived(listState.search);
+	const views = $derived(marketSectionViews(session.canAny));
+	// a view this person may not read (a typed link) is not shown: the same answer as a view that does not exist
+	const available = $derived(marketViewsFor(session.canAny).some((v) => v.id === view));
+	const browsing = $derived(available && view === 'browse');
+
+	const leads = browseList(
+		() => browseParams(filters.filters, search.value, listState.sort.value),
+		() => browsing
+	);
+	const wallet = walletQuery(() => browsing && session.canAny(P.marketplaceWalletRead));
+	const walletView = $derived(wallet.data ? toWallet(wallet.data) : null);
+	// Go's own answer for the day: the page's `account_block`, the wallet's when the page has none yet
+	const block = $derived(leads.meta?.block ?? wallet.data?.block ?? null);
+
+	let filtersOpen = $state(false);
+	const listPath = $derived(resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view }));
+	const openPath = (leadId: string) =>
+		`${resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view, id: leadId })}${listQuery()}`;
+	const selection = createPaneSelection('lead', {
+		id: () => id,
+		path: (leadId) => (leadId ? openPath(leadId) : `${listPath}${listQuery()}`)
+	});
+	const now = $derived(new Date());
+	const card = (lead: (typeof leads.items)[number]): LeadCardView => toLeadCard(lead, now);
+
+	function clearFilters() {
+		filters.clearAll();
+		search.value = '';
+	}
+</script>
+
+<svelte:head><title>Marketplace · LeadKart</title></svelte:head>
+<PageHeader
+	title={marketViewsFor(session.canAny).find((v) => v.id === view)?.label ?? 'Marketplace'}
+/>
+
+<div data-app-fit>
+	{#if !available}
+		<EmptyState
+			icon={Store}
+			title="This view isn't available"
+			description="Pick another view of the Marketplace from the list."
+		/>
+	{:else}
+		<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
+			{#snippet nav()}<SectionNav items={views} label={MARKET_NAV_LABEL} />{/snippet}
+
+			{#snippet list()}
+				{#if browsing}
+					<ListPane
+						list={leads}
+						app="marketplace"
+						title="Browse leads"
+						noun="leads"
+						testId="marketplace-list"
+						rowKey={(l) => l.id}
+						empty={filters.hasActive || search.value !== ''
+							? {
+									title: 'No lead matches',
+									description: 'Try a different filter.',
+									clear: clearFilters
+								}
+							: block
+								? {
+										title: 'Nothing to show',
+										description: 'Leads you can buy show up here once your allowance is open.'
+									}
+								: {
+										title: 'No leads on sale right now',
+										description: 'New verified leads appear here as they are approved.'
+									}}
+					>
+						{#snippet toolbar()}
+							<AllowanceBanner wallet={walletView} {block} />
+							<ListToolbar
+								search={{
+									value: search.value,
+									onSearch: (q) => (search.value = q),
+									label: 'Search leads by place',
+									placeholder: 'Search by place',
+									maxlength: SEARCH_MAX
+								}}
+								fields={listState.config.fields}
+								urlFilters={filters}
+								sort={listState.sort}
+								bind:filtersOpen
+							/>
+						{/snippet}
+						{#snippet row(lead)}
+							{@const c = card(lead)}
+							<LeadCard
+								card={c}
+								href={openPath(c.id)}
+								onclick={selection.linkClick(c.id)}
+								current={c.id === id}
+							/>
+						{/snippet}
+					</ListPane>
+				{/if}
+			{/snippet}
+
+			{#snippet detail()}
+				{#if id && browsing}
+					{#key id}<LeadDetail {id} />{/key}
+				{:else}
+					<EmptyState
+						icon={Store}
+						title="Pick a lead"
+						description="Its price, slots and verification history open here."
+					/>
+				{/if}
+			{/snippet}
+		</AppFrame>
+	{/if}
+</div>

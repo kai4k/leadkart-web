@@ -17,6 +17,9 @@ import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
 import {
+	LeadWalletResponse,
+	MarketplaceLeadDetailDto,
+	MarketplaceLeadDto,
 	BulkImportRowResult,
 	BulkLandedRow,
 	SalesTargetHistoryResponse,
@@ -921,6 +924,43 @@ function defineRoutes() {
 			]);
 			await page.goto('/payments/import-inbox');
 			await expect(page.getByTestId('import-inbox-list')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('marketplace — storefront with a lead open', async ({ page }) => {
+			await signInAsTier(page, {
+				tier: 'tenant-user',
+				permissions: ['marketplace.leads.browse', 'marketplace.wallet.read']
+			});
+			const id = '00000000-0000-4000-8000-000000000701';
+			const card = fake(MarketplaceLeadDto, { id, masked_name: 'R*** P***', exclusive: false });
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/marketplace/leads',
+					status: 200,
+					body: {
+						items: [card],
+						has_more: false,
+						sort: 'last_verified_at:desc',
+						account_block: null
+					}
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/marketplace/leads/${id}`,
+					status: 200,
+					body: fake(MarketplaceLeadDetailDto, { ...card, owned: false, purchase: null })
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/lead-wallet',
+					status: 200,
+					body: fake(LeadWalletResponse, { mode: 'complimentary', block: null })
+				}
+			]);
+			await page.goto(`/marketplace/browse/${id}`);
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});

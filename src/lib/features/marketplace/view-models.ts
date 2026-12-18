@@ -25,7 +25,7 @@ import type {
 } from './schemas';
 
 /** What the quote says when the account is complimentary (the owner's pilot: no payment gateway yet). */
-export const FREE_QUOTE_TEXT = 'Free during pilot';
+const FREE_QUOTE_TEXT = 'Free during pilot';
 
 // ── Tier ────────────────────────────────────────────────────────────
 
@@ -46,7 +46,7 @@ export function tierBadge(tier: string): { label: string; tone: BadgeVariant } {
 
 // ── The quote ───────────────────────────────────────────────────────
 
-export interface QuoteText {
+interface QuoteText {
 	/** the account is complimentary: the lead costs nothing now */
 	free: boolean;
 	/** "Free during pilot", or the price in rupees */
@@ -174,7 +174,7 @@ export function toLeadDetail(d: MarketplaceLeadDetail, now: Date = new Date()): 
 
 // ── A purchase ──────────────────────────────────────────────────────
 
-export type PurchaseStateLabel = 'Confirming' | 'Bought' | 'Failed';
+type PurchaseStateLabel = 'Confirming' | 'Bought' | 'Failed';
 
 export interface PurchaseView {
 	id: string;
