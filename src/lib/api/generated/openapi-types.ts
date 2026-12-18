@@ -17,7 +17,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -65,6 +79,13 @@ export interface paths {
 				 *     sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 				 *     counts, the countdown goes on, and on the tenth try it is the `423`. Only a
 				 *     login's own successful sign-in, or that company's admin reset of it, clears its count.
+				 *     A KNOWN browser (a valid `X-Device-Token`, see the header) keeps its own count of wrong
+				 *     passwords, with the same ten and the same 15 minutes: it neither reads nor writes the
+				 *     login's count or lock, so a stranger's wrong guesses lock only browsers that never
+				 *     signed in (`423 account_locked` means "new browsers are paused", not "you are locked
+				 *     out"). A right password clears only the count it was counted on; the unknown browsers'
+				 *     count clears only through an unknown browser's sign-in or the admin reset, which clears
+				 *     the login's own count and every known browser's of that login, never another login's.
 				 *     Every answer of this route costs the same work: at least three password verifies.
 				 */
 				401: {
@@ -294,7 +315,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -400,7 +435,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -550,7 +599,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -638,7 +701,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -762,7 +839,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -819,7 +910,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -885,7 +990,21 @@ export interface paths {
 		post: {
 			parameters: {
 				query?: never;
-				header?: never;
+				header?: {
+					/**
+					 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+					 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+					 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+					 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+					 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+					 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+					 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+					 *     settled password, and only while that password stands (a change, a reset or a temporary password
+					 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+					 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+					 */
+					'X-Device-Token'?: components['parameters']['XDeviceToken'];
+				};
 				path?: never;
 				cookie?: never;
 			};
@@ -42134,6 +42253,13 @@ export interface components {
 			 *     front-end that lost its own gate restores it from here).
 			 */
 			must_change_password: boolean;
+			/**
+			 * @description The known-browser token (ADR 0079 amendment): present only when a full sign-in opened the
+			 *     session (password, second step, company choice), new or the same browser's renewed one
+			 *     (valid 180 days). Absent on a refresh, a company switch, impersonation and step-up. A SECRET:
+			 *     the BFF keeps it in an httpOnly cookie and sends it back as `X-Device-Token`; never log it.
+			 */
+			device_token?: string;
 		};
 		/** @description One company a person may sign in to (ADR 0079). */
 		CompanyOptionDto: {
@@ -49140,6 +49266,19 @@ export interface components {
 		};
 	};
 	parameters: {
+		/**
+		 * @description The known-browser token of the `device_token` an earlier full sign-in of this browser answered (ADR 0079
+		 *     amendment, the OWASP device cookie). The BFF keeps it in an httpOnly cookie and sends it on every
+		 *     sign-in step, on step-up and on the signed-in code routes (`/auth/me/mfa/enrolment`,
+		 *     `/auth/me/mfa/enrolment/confirmation`, `/auth/me/mfa/recovery-codes`) of that browser. A SECRET: never log it, never put it in a URL. A token that is
+		 *     absent, malformed, expired (180 days), signed by another key or minted for another email is an unknown
+		 *     browser: the same answers, the same work, no error of its own. The token alone makes a browser known
+		 *     on no login: the server trusts a browser on a login only after a sign-in proved that login's own,
+		 *     settled password, and only while that password stands (a change, a reset or a temporary password
+		 *     ends it). On a login it is trusted on, the browser counts its wrong passwords and codes on its own
+		 *     row, so a stranger's wrong guesses never lock it; on every other login it counts on the login.
+		 */
+		XDeviceToken: string;
 		/**
 		 * @description Per-caller idempotency key (UUID). When supplied on an authenticated, state-changing
 		 *     request (POST / PUT / PATCH / DELETE) the server replays the original 2xx response

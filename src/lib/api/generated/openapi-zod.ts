@@ -1557,6 +1557,11 @@ account, unknown email, locked account) answers this the same way.
 				name: 'body',
 				type: 'Body',
 				schema: LoginRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
@@ -1589,6 +1594,13 @@ is the &#x60;423&#x60;, never a &#x60;401&#x60; with &#x60;0&#x60;. A person wit
 sends the RIGHT password gets exactly the answer of a wrong one: the attempt
 counts, the countdown goes on, and on the tenth try it is the &#x60;423&#x60;. Only a
 login&#x27;s own successful sign-in, or that company&#x27;s admin reset of it, clears its count.
+A KNOWN browser (a valid &#x60;X-Device-Token&#x60;, see the header) keeps its own count of wrong
+passwords, with the same ten and the same 15 minutes: it neither reads nor writes the
+login&#x27;s count or lock, so a stranger&#x27;s wrong guesses lock only browsers that never
+signed in (&#x60;423 account_locked&#x60; means &quot;new browsers are paused&quot;, not &quot;you are locked
+out&quot;). A right password clears only the count it was counted on; the unknown browsers&#x27;
+count clears only through an unknown browser&#x27;s sign-in or the admin reset, which clears
+the login&#x27;s own count and every known browser&#x27;s of that login, never another login&#x27;s.
 Every answer of this route costs the same work: at least three password verifies.
 `,
 				schema: ErrorResponse
@@ -1794,6 +1806,11 @@ Limited per PERSON, shared with &#x60;POST /api/v1/auth/login/companies&#x60; (s
 				name: 'body',
 				type: 'Body',
 				schema: CompanyChoiceRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
@@ -1899,6 +1916,11 @@ Limited per PERSON (&#x60;rate_limit.mfa&#x60;, default 6/min burst 10).
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: LoginResponse,
@@ -2043,6 +2065,11 @@ without codes. A wrong code is &#x60;401 mfa_code_invalid {attempts_left}&#x60;,
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: MfaEnrolmentConfirmationResponse,
@@ -2292,6 +2319,13 @@ pending one. Confirm with &#x60;.../enrolment/confirmation&#x60;. &#x60;Cache-Co
 captured for replay (the answer is a secret).
 `,
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
 		response: MfaSecretResponse,
 		errors: [
 			{
@@ -2344,6 +2378,11 @@ the session login&#x27;s lockout, and the held factor is untouched. Never captur
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeOnlyRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: RecoveryCodesResponse,
@@ -2398,6 +2437,13 @@ ACTING person (ADR 0078; 2 a minute, burst 20, by default).
 a step-up in the last 5 minutes (&#x60;403 step_up_required&#x60;); no body. Never captured for replay.
 `,
 		requestFormat: 'json',
+		parameters: [
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
+			}
+		],
 		response: RecoveryCodesResponse,
 		errors: [
 			{
@@ -2790,6 +2836,11 @@ token).
 				name: 'body',
 				type: 'Body',
 				schema: MfaCodeOnlyRequest
+			},
+			{
+				name: 'X-Device-Token',
+				type: 'Header',
+				schema: z.string().optional()
 			}
 		],
 		response: StepUpResponse,
