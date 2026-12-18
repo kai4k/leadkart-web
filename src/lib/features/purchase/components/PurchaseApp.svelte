@@ -10,6 +10,7 @@
 	import { goto } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import type { ResolvedPathname } from '$app/types';
+	import { untrack } from 'svelte';
 	import { SvelteURLSearchParams } from 'svelte/reactivity';
 	import {
 		ContactActions,
@@ -91,7 +92,7 @@
 			),
 			{
 				accept: {
-					...filterAccept(filterFields(section, [])),
+					...filterAccept(untrack(() => filterFields(section, []))),
 					...Object.fromEntries(supplierKeys.map((k) => [k, isUuid]))
 				}
 			}
