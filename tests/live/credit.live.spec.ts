@@ -341,7 +341,8 @@ test('customer and supplier credit: figures before and after each step', async (
 			await command('POST', `${O}/receipts/${tokenId}/cancellations`, {
 				reason: `live spec: token entered by mistake (${choice})`,
 				order: choice,
-				...(offered.money ? { money: 'keep_as_advance' } : {})
+				// money goes with cancel_order only (422 errors.money not_allowed otherwise)
+				...(choice === 'cancel_order' && offered.money ? { money: 'keep_as_advance' } : {})
 			});
 			await poll(`the receipt is cancelled (${choice})`, async () => {
 				const r = await receiptOf(tokenId);
