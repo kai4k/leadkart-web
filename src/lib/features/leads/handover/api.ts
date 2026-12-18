@@ -14,7 +14,7 @@ import {
 	type HandoverSummary
 } from './schemas';
 
-/** One cursor page of the leads currently assigned to `assigneeId` (Go's `assignee` filter), in the caller's scope. */
+/** One cursor page of the leads currently assigned to `assigneeId` (Go's `owner` filter), in the caller's scope. */
 export async function listLeadsOf(
 	assigneeId: string,
 	params: CursorParams = {},
@@ -22,7 +22,7 @@ export async function listLeadsOf(
 ): Promise<Page<HandoverLead>> {
 	return toPage(
 		await api.get('/v1/crm/leads', handoverPageSchema, {
-			query: { assignee: assigneeId, ...cursorQuery(params) },
+			query: { owner: [assigneeId], ...cursorQuery(params) },
 			signal
 		}),
 		'items'

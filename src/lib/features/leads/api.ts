@@ -40,27 +40,12 @@ import {
 
 // ── Reads ───────────────────────────────────────────────────────────
 
-/** The `GET /crm/leads` query: Go's names (`pincode`, `name`, `page_size`). */
-function leadsQuery(params: ListLeadsParams & CursorParams = {}) {
-	return {
-		stage: params.stage,
-		temperature: params.temperature,
-		assignee: params.assignee,
-		assignee_status: params.assignee_status,
-		unassigned: params.unassigned || undefined,
-		source: params.source,
-		city: params.city,
-		pincode: params.pincode,
-		business_type: params.business_type,
-		medicine_system: params.medicine_system,
-		name: params.name,
-		handover: params.handover,
-		missing: params.missing,
-		...cursorQuery(params)
-	};
+/** The `GET /crm/leads` query: Go's names, each filter as the list built it (a repeatable one is an array). */
+function leadsQuery({ cursor, page_size, ...filters }: ListLeadsParams & CursorParams) {
+	return { ...filters, ...cursorQuery({ cursor, page_size }) };
 }
 
-/** One keyset page of leads in the caller's scope (ADR 0075/0076), newest first. */
+/** One keyset page of leads in the caller's scope (ADR 0075/0076), in the order `sort` names. */
 export async function listLeads(
 	params: ListLeadsParams & CursorParams = {},
 	signal?: AbortSignal,

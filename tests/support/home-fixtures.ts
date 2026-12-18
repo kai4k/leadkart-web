@@ -539,7 +539,8 @@ export const REP_REMINDERS: ListRemindersResponse = {
 			created_at: at('09:00', '2026-11-21')
 		}
 	],
-	has_more: false
+	has_more: false,
+	sort: 'due:asc'
 };
 
 /** The summary Go would send for a Home (a widget the role cannot see is simply absent). */

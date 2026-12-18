@@ -96,10 +96,13 @@
 {/snippet}
 
 <!-- The header stays above the rows and the rows scroll in a region of their own: a sticky header inside the scroller
-	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). -->
+	 covered the row that scrolled under it (a focused or clicked row landed beneath it; WCAG 2.4.11). An open filter bar
+	 with many fields scrolls inside the header, which never takes more than 60% of the pane, so the rows stay reachable. -->
 
 <section aria-label={title} class="flex h-full min-h-0 flex-col" data-testid={testId}>
-	<header class="bg-card border-border flex shrink-0 flex-col gap-2 border-b p-3">
+	<header
+		class="bg-card border-border flex max-h-[60%] shrink-0 flex-col gap-2 overflow-y-auto border-b p-3"
+	>
 		<div class="flex items-center gap-2">
 			<AppPebble {app} icon={APP_ICONS[app]} size="xs" />
 			<h2

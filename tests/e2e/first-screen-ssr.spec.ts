@@ -239,7 +239,7 @@ test.describe('the server read carries only what the BFF writes', () => {
 			method: 'GET',
 			path: LEADS,
 			status: 200,
-			body: { items: [], has_more: false }
+			body: { items: [], has_more: false, sort: 'created:desc' }
 		});
 		const access = (await context.cookies()).find((c) => c.name === 'lk_access')?.value;
 		expect(access).toBeTruthy();
@@ -350,7 +350,12 @@ test.describe('the server read carries only what the BFF writes', () => {
 		const access = fakeAccessToken({ jti: 'first-screen-renewed' });
 		const refresh = fakeRefreshToken('first-screen-family');
 		await registerMocks([
-			{ method: 'GET', path: LEADS, status: 200, body: { items: [], has_more: false } },
+			{
+				method: 'GET',
+				path: LEADS,
+				status: 200,
+				body: { items: [], has_more: false, sort: 'created:desc' }
+			},
 			{
 				method: 'POST',
 				path: '/api/v1/auth/refresh',

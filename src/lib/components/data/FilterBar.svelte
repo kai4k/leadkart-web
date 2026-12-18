@@ -304,7 +304,7 @@
 
 {#if open}
 	<div class={cn('border-border bg-card stack stack-tight rounded-md border p-4', className)}>
-		<div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+		<div class="grid grid-cols-[repeat(auto-fill,minmax(min(100%,13rem),1fr))] gap-4">
 			{#each fields as field (field.key)}
 				{#if field.type === 'select' && field.options}
 					<Select

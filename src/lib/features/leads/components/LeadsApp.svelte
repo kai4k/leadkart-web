@@ -2,9 +2,10 @@
 	/**
 	 * The Leads app: an AppFrame of section nav (the views a person may read), the list of the open view and the
 	 * lead beside it. The route is `/leads/{view}/{id?}`: the view is a path segment so the section nav can mark it,
-	 * and the open lead keeps its view when it opens. The list is keyset paged; its filters live in the URL, except the
-	 * owner and the name search: a member's id and a contact's name never go into the address bar, so both are page
-	 * state (the owner with a named chip).
+	 * and the open lead keeps its view when it opens. The list is keyset paged; its filters and sort live in the URL, except
+	 * the owners, the team and the typed search: a member's id, a contact's name and a phone never go into the address
+	 * bar, so they are page state (the members with named chips). The page owns the list's state (`createListState`, its
+	 * snapshot brings Back's search and members back).
 	 */
 	import { createNewParam } from '#lib/hooks/use-new-param.svelte.ts';
 	import type { Component, Snippet } from 'svelte';
@@ -20,13 +21,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
-	import {
-		createListSearch,
-		createPaneSelection,
-		createUrlFilters,
-		listQuery,
-		type PageFilters
-	} from '#lib/hooks/index.ts';
+	import { createPaneSelection, listQuery, type ListState } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import {
@@ -39,9 +34,7 @@
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import {
 		LEAD_FILTER_FIELDS,
-		LEAD_URL_ACCEPT,
-		LEAD_URL_FILTERS,
-		type LeadOwnerFilter,
+		type LeadMemberFilters,
 		type LeadUrlFilters
 	} from '../filter-fields';
 	import type { HandoverSelection } from '#lib/components/data/handover-config.ts';
@@ -65,20 +58,22 @@
 		view,
 		id,
 		credit,
-		pageFilters,
+		listState,
 		memberField
 	}: {
 		view: LeadView;
 		id?: string;
 		/** What the page adds to an open lead's detail: the customer's credit account (the Payments app owns it). */
 		credit?: Snippet<[string]>;
-		/** the owner filter: page state the page owns (its snapshot brings it back on Back), never the URL */
-		pageFilters: PageFilters<LeadOwnerFilter>;
-		/** the member field the owner filter is picked with (`MemberFilterField`, handed in by the page) */
+		/** the list's state the page owns (its snapshot brings the search and the members back on Back) */
+		listState: ListState<LeadUrlFilters, LeadMemberFilters>;
+		/** the member field the owner and team filters are picked with (`MemberFilterField`, handed in by the page) */
 		memberField: Component<MemberFieldProps>;
 	} = $props();
 
-	const filters = createUrlFilters<LeadUrlFilters>(LEAD_URL_FILTERS, { accept: LEAD_URL_ACCEPT });
+	const filters = $derived(listState.filters);
+	const pageFilters = $derived(listState.page);
+	const search = $derived(listState.search);
 
 	const me = $derived(session.principal?.membershipId ?? '');
 	const offered = $derived(leadViewsFor(session.canAny));
@@ -96,7 +91,7 @@
 	// is a typeahead over the members Go lets this person assign to (the bar's member field), so it is offered only
 	// with `crm.leads.assign`, and only in a view that does not name its own owner; its chip is named from its id
 	const ownerOffered = $derived(offersOwnerFilter(view, session.canAny(...ACTION.leadAssign)));
-	const owner = $derived(ownerOffered ? pageFilters.values.owner : undefined);
+	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
 	const fields = $derived<FilterBarField[]>(
 		ownerOffered
@@ -105,6 +100,12 @@
 					{
 						key: 'owner',
 						label: 'Owner',
+						type: 'member',
+						member: { component: memberField, multiple: true }
+					},
+					{
+						key: 'team',
+						label: 'Team',
 						type: 'member',
 						member: { component: memberField, multiple: false }
 					}
@@ -143,15 +144,15 @@
 		}>;
 	}> => import('#lib/components/data/HandoverDialog.svelte');
 
-	// the name typed in the search box: page state, never the URL (a contact's name stays out of the address bar)
-	const search = createListSearch();
-
 	const leads = leadsList(
 		() =>
-			leadListParams(view, filters.filters, me, {
-				owner,
-				name: search.value
-			}),
+			leadListParams(
+				view,
+				filters.filters,
+				me,
+				{ owner: owners.owner, team: owners.team, name: search.value },
+				listState.sort.value
+			),
 		() => available
 	);
 	const names = memberNamesQuery(() =>
@@ -201,7 +202,7 @@
 					testId="leads-list"
 					rowKey={(l) => l.id}
 					empty={filters.hasActive ||
-					owner !== undefined ||
+					(ownerOffered && pageFilters?.hasActive) ||
 					bookChip.length > 0 ||
 					search.value !== ''
 						? { title: 'No lead matches', description: 'Try a different filter.' }
@@ -236,6 +237,7 @@
 							{fields}
 							urlFilters={filters}
 							pageFilters={ownerOffered ? pageFilters : undefined}
+							sort={listState.sort}
 							chips={bookChip}
 							bind:filtersOpen
 						/>
@@ -249,7 +251,9 @@
 						>
 							{#snippet title()}{r.title}{/snippet}
 							{#snippet sub()}{r.sub}{/snippet}
-							{#snippet meta()}{r.owner}{/snippet}
+							{#snippet meta()}{[r.owner, r.lastContacted, r.nextFollowUp]
+									.filter(Boolean)
+									.join(' · ')}{/snippet}
 							{#snippet amount()}<Badge variant={r.stageVariant}>{r.stageLabel}</Badge>{/snippet}
 						</ListRow>
 					{/snippet}

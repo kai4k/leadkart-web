@@ -775,7 +775,7 @@ export interface Page<T> {
 
 /**
  * One keyset page of `n` items (`make(i)` builds item `i`, 0-based): `has_more` and `next_cursor` agree (a cursor
- * exactly when there is more), unless the caller sets them.
+ * exactly when there is more), unless the caller sets them. `sort` is the list's answer of the order it used.
  */
 export function fakePage<T>(
 	make: (i: number) => T,
@@ -784,7 +784,8 @@ export function fakePage<T>(
 ): Page<T> {
 	const items = overrides.items ?? Array.from({ length: n }, (_, i) => make(i));
 	const has_more = overrides.has_more ?? false;
-	const page: Page<T> = { ...overrides, items, has_more };
+	// the lists on the shared grammar answer the order they used (`sort`); a list that does not ignores the extra key
+	const page: Page<T> = { sort: 'created:desc', ...overrides, items, has_more };
 	// Go's cursor is opaque to the web: any stable token stands in for it
 	if (!('next_cursor' in overrides)) {
 		if (has_more) page.next_cursor = `after-${items.length}`;

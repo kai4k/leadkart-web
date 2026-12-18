@@ -7,8 +7,9 @@ import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
-import { stateText } from '#lib/utils/gst-states.ts';
-import { phoneLabel } from '#lib/utils/indian-formats.ts';
+import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
+import { isDateOnly } from '#lib/utils/date-only.ts';
+import { phoneLabel, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
 import { journeyStones, type Stone } from '#lib/utils/journey-stones.ts';
 import type { TimelineEntry } from '#lib/utils/timeline-entry.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -141,6 +142,8 @@ export const STATE_NOT_SET = 'State not set';
 export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
 	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
 
+export const NEVER_CONTACTED = 'Never contacted';
+
 export interface LeadRowVm {
 	id: string;
 	title: string;
@@ -153,9 +156,17 @@ export interface LeadRowVm {
 	/** The owner's name, or "Unassigned" for a lead in the pool. */
 	owner: string;
 	createdAt: string;
+	/** "Contacted 2 days ago", or "Never contacted". */
+	lastContacted: string;
+	/** "Follow-up tomorrow" for the lead's next pending reminder; absent when it has none. */
+	nextFollowUp?: string;
 }
 
-export function leadRow(lead: CrmLeadDto, nameOf: (membershipId: string) => string): LeadRowVm {
+export function leadRow(
+	lead: CrmLeadDto,
+	nameOf: (membershipId: string) => string,
+	now: Date = new Date()
+): LeadRowVm {
 	return {
 		id: lead.id,
 		title: lead.contact_name,
@@ -166,7 +177,13 @@ export function leadRow(lead: CrmLeadDto, nameOf: (membershipId: string) => stri
 		temperature: lead.temperature,
 		temperatureLabel: TEMPERATURE_LABEL[lead.temperature],
 		owner: lead.assignee_membership_id ? nameOf(lead.assignee_membership_id) : 'Unassigned',
-		createdAt: lead.created_at
+		createdAt: lead.created_at,
+		lastContacted: lead.last_contacted_at
+			? `Contacted ${relativeTime(lead.last_contacted_at, now)}`
+			: NEVER_CONTACTED,
+		nextFollowUp: lead.next_follow_up_at
+			? `Follow-up ${relativeTime(lead.next_follow_up_at, now)}`
+			: undefined
 	};
 }
 
@@ -198,15 +215,33 @@ export function leadViews(access: LeadViewAccess): LeadViewDef[] {
 }
 
 /**
- * What the filter bar can set (all strings, as they sit in the URL). The owner and the name search are NOT here: a
- * member's id and a contact's name never go into the address bar (CLAUDE.md rule 10), so they are page state, passed
- * to `leadListParams` on their own.
+ * What the filter bar can set, as it sits in the URL (a repeatable filter is a list of strings, the rest one string).
+ * The owner, the team and the typed search are NOT here: a member's id, a name and a phone never go into the address
+ * bar (CLAUDE.md rule 10), so they are page state, passed to `leadListParams` on their own.
  */
 export interface LeadFilterValues {
-	stage?: string;
-	temperature?: string;
-	source?: string;
-	city?: string;
+	stage?: string[];
+	temperature?: string[];
+	source?: string[];
+	state?: string[];
+	city?: string[];
+	district?: string[];
+	pincode?: string[];
+	business_type?: string[];
+	medicine_system?: string[];
+	product_range?: string[];
+	dosage_form?: string[];
+	created_from?: string;
+	created_to?: string;
+	converted_from?: string;
+	converted_to?: string;
+	last_contacted_from?: string;
+	last_contacted_to?: string;
+	not_contacted_since?: string;
+	follow_up?: string;
+	has_phone?: string;
+	has_gst?: string;
+	has_drug_licence?: string;
 	/** the id of a handover or bulk call: "the book X left" (a UUID; anything else is read as absent) */
 	handover?: string;
 	/** a customer gap ("Complete your data"); anything Go does not take is read as absent */
@@ -256,38 +291,101 @@ export const offersOwnerFilter = (view: LeadView, mayAssign: boolean): boolean =
 
 /** The page's own part of the leads query: what is never in the URL. */
 export interface LeadPageFilters {
-	/** the chosen owner's membership id */
-	owner?: string;
+	/** the chosen owners' membership ids */
+	owner?: string[];
+	/** the chosen team lead's membership id */
+	team?: string;
+	/** the digits of a phone typed in the search box (`leadSearchParams`) */
+	phone?: string;
 	/** the contact name typed in the search box */
 	name?: string;
 }
 
+/** The values of `valid` among `values`, once each, as a list; none: absent. */
+const picked = <T extends string>(
+	values: string[] | undefined,
+	valid: (v: string) => v is T
+): T[] | undefined => {
+	const kept = (values ?? []).filter((v, i, all): v is T => valid(v) && all.indexOf(v) === i);
+	return kept.length > 0 ? kept : undefined;
+};
+const oneOf =
+	<T extends string>(options: readonly T[]) =>
+	(v: string): v is T =>
+		(options as readonly string[]).includes(v);
+/** Free-entry values, trimmed, none empty. */
+const typed = (values: string[] | undefined): string[] | undefined => {
+	const kept = (values ?? [])
+		.map((v) => v.trim())
+		.filter((v, i, all) => v !== '' && all.indexOf(v) === i);
+	return kept.length > 0 ? kept : undefined;
+};
+const dateOnly = (v: string | undefined) => (isDateOnly(v) ? v : undefined);
+const yes = (v: string | undefined) => (v === 'true' ? true : undefined);
+
+const STATE_CODES = GST_STATE_OPTIONS.map((o) => o.value as string);
+export const FOLLOW_UP_LABEL: Record<NonNullable<ListLeadsParams['follow_up']>, string> = {
+	overdue: 'Overdue',
+	today: 'Today',
+	week: 'This week',
+	none: 'None'
+};
+
 /**
- * The Go query of a view plus its URL filters and the page's own (the owner, the name). A value that is no option of
- * its field is read as absent; the owner is sent only in a view that does not name its own.
+ * The Go query of a view plus its URL filters, the page's own (owners, team, the typed search) and the sort. A value
+ * that is no option of its field is read as absent, so a hand-edited link never reaches Go as a refusal. Owners are
+ * Go's `owner` and `team`: My leads names the caller, Unassigned is `owner=none` (neither takes a picked owner), the
+ * handover queue is `assignee_status=left`.
  */
 export function leadListParams(
 	view: LeadView,
 	f: LeadFilterValues,
 	myMembershipId: string,
-	{ owner, name }: LeadPageFilters = {}
+	{ owner, team, phone, name }: LeadPageFilters = {},
+	sort?: string
 ): ListLeadsParams {
-	const stage = leadStageSchema.safeParse(f.stage);
-	const temperature = leadTemperatureSchema.safeParse(f.temperature);
+	const ownerParams: Pick<ListLeadsParams, 'owner' | 'team'> =
+		view === 'mine'
+			? { owner: [myMembershipId] }
+			: view === 'unassigned'
+				? { owner: ['none'] }
+				: { owner: typed(owner), team: clean(team) };
 	const params: ListLeadsParams = {
-		stage: stage.success ? stage.data : undefined,
-		temperature: temperature.success ? temperature.data : undefined,
-		assignee: offersOwnerFilter(view, true) ? clean(owner) : undefined,
-		source: keyOf(LEAD_SOURCE_LABEL, f.source),
-		city: clean(f.city),
+		stage: picked(f.stage, oneOf(leadStageSchema.options)),
+		temperature: picked(f.temperature, oneOf(leadTemperatureSchema.options)),
+		source: picked(f.source, oneOf(Object.keys(LEAD_SOURCE_LABEL) as LeadSourceValue[])),
+		state: picked(f.state, oneOf(STATE_CODES)),
+		city: typed(f.city),
+		district: typed(f.district),
+		pincode: typed(f.pincode)?.filter((p) => PIN_PATTERN.test(p)),
+		business_type: picked(f.business_type, oneOf(['PCD', 'ThirdParty'] as const)),
+		medicine_system: picked(f.medicine_system, oneOf(['Allopathic', 'Ayurvedic'] as const)),
+		product_range: typed(f.product_range),
+		dosage_form: typed(f.dosage_form),
+		created_from: dateOnly(f.created_from),
+		created_to: dateOnly(f.created_to),
+		converted_from: dateOnly(f.converted_from),
+		converted_to: dateOnly(f.converted_to),
+		last_contacted_from: dateOnly(f.last_contacted_from),
+		last_contacted_to: dateOnly(f.last_contacted_to),
+		not_contacted_since: dateOnly(f.not_contacted_since),
+		follow_up: keyOf(FOLLOW_UP_LABEL, f.follow_up),
+		has_phone: yes(f.has_phone),
+		has_gst: yes(f.has_gst),
+		has_drug_licence: yes(f.has_drug_licence),
+		...ownerParams,
 		name: clean(name),
+		phone: clean(phone),
 		handover: bookIdOf(view, f.handover),
-		missing: keyOf(CUSTOMER_WORDS, f.missing)
+		missing: keyOf(CUSTOMER_WORDS, f.missing),
+		assignee_status: view === 'handover' ? 'left' : undefined,
+		sort: clean(sort)
 	};
-	if (view === 'mine') params.assignee = myMembershipId;
-	if (view === 'handover') params.assignee_status = 'left';
-	if (view === 'unassigned') params.unassigned = true;
-	return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
+	return Object.fromEntries(
+		Object.entries(params).filter(
+			([, v]) => v !== undefined && !(Array.isArray(v) && v.length === 0)
+		)
+	);
 }
 
 // ── Calls and reminders ─────────────────────────────────────────────

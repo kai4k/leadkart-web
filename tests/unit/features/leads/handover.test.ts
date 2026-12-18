@@ -26,16 +26,18 @@ const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}
 const lead = (n: number) => fakeLead({ id: U(n), contact_name: `Lead ${n}` });
 
 describe('reads', () => {
-	it("a member's leads: GET /crm/leads?assignee= with the cursor, as a Page", async () => {
+	it("a member's leads: GET /crm/leads?owner= with the cursor, as a Page", async () => {
 		const fetchMock = vi
 			.fn()
-			.mockResolvedValue(json({ items: [lead(10)], has_more: true, next_cursor: 'c2' }));
+			.mockResolvedValue(
+				json({ items: [lead(10)], sort: 'created:desc', has_more: true, next_cursor: 'c2' })
+			);
 		vi.stubGlobal('fetch', fetchMock);
 		const page = await listLeadsOf(U(1), { cursor: 'c1', page_size: 50 });
 		const url = new URL(String(fetchMock.mock.calls[0]![0]), 'http://x');
 		expect(url.pathname).toBe('/api/v1/crm/leads');
 		expect(Object.fromEntries(url.searchParams)).toEqual({
-			assignee: U(1),
+			owner: U(1),
 			cursor: 'c1',
 			page_size: '50'
 		});

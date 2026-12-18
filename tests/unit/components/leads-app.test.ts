@@ -75,9 +75,9 @@ vi.mock('$app/state', async () => {
 });
 
 import LeadsApp from '#lib/features/leads/components/LeadsApp.svelte';
-import { LEAD_LIST_KEY, LEAD_PAGE_FILTERS } from '#lib/features/leads/filter-fields.ts';
+import { LEADS_LIST } from '#lib/features/leads/list-config.ts';
 import MemberFieldStub from '../stubs/MemberFieldStub.svelte';
-import { createPageFilters } from '#lib/hooks/use-page-filters.svelte.ts';
+import { createListState } from '#lib/hooks/use-list-state.svelte.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 
 let target: HTMLElement;
@@ -99,7 +99,7 @@ function render(view: string) {
 		target,
 		props: {
 			view: view as never,
-			pageFilters: createPageFilters(LEAD_PAGE_FILTERS, LEAD_LIST_KEY),
+			listState: createListState(LEADS_LIST, () => view),
 			memberField: MemberFieldStub
 		}
 	});
