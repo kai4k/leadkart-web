@@ -188,7 +188,8 @@ export async function leads(page: Page, extra: Record<string, string>) {
 				LEAD('00000000-0000-4000-8000-0000000000c1', 'Lead A'),
 				LEAD('00000000-0000-4000-8000-0000000000c2', 'Lead B')
 			],
-			has_more: false
+			has_more: false,
+			sort: 'created:desc'
 		}
 	});
 	await registerMock(LEAD_OWNER_NAMES);
@@ -228,7 +229,7 @@ export async function openLeadEditSheet(page: Page) {
 	});
 	await page
 		.getByTestId('leads-list')
-		.getByRole('link', { name: /Lead A/ })
+		.getByRole('link', { name: /^Lead A/ })
 		.click();
 	await expect(page.getByTestId('lead-detail')).toBeVisible();
 	await page.getByTestId('lead-detail').getByRole('button', { name: 'Edit', exact: true }).click();

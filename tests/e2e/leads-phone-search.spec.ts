@@ -64,11 +64,11 @@ test('a typed number asks Go by phone, stays out of the URL and sessionStorage, 
 	expect(page.url()).not.toContain('98765');
 	expect(await stored(page)).not.toContain('98765');
 
-	await page.getByRole('link', { name: /Sharma 1\b/ }).click();
+	await page.getByRole('link', { name: /^Sharma 1\b/ }).click();
 	await expect(page).toHaveURL(new RegExp(`/leads/all/${U(1)}`));
 	await page.goBack();
 	await expect(box).toHaveValue(NUMBER);
-	await expect(page.getByRole('link', { name: /Sharma 1\b/ })).toBeVisible();
+	await expect(page.getByRole('link', { name: /^Sharma 1\b/ })).toBeVisible();
 	expect(page.url()).not.toContain('98765');
 	expect(await stored(page)).not.toContain('98765');
 

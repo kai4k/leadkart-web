@@ -270,7 +270,7 @@ test.describe('filtered-layer budget, coarse pointer 390 x 844', () => {
 		await expect(page.getByRole('dialog', { name: 'Look and feel' })).toHaveCount(0);
 		await animationsEnded(page);
 		// New is a menu: milk, no layer
-		const newButton = page.getByRole('button', { name: 'New' });
+		const newButton = page.getByRole('button', { name: 'New', exact: true });
 		if (await newButton.count()) {
 			await newButton.tap();
 			await expect(page.locator('[data-slot="dropdown-menu-content"]')).toBeVisible();

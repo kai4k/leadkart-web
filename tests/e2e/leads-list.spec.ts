@@ -76,7 +76,7 @@ test.describe('Leads: filters and sort', () => {
 			.toBe('next_follow_up:asc');
 		await expect(page.getByTestId('sort-menu')).toContainText('Next follow-up (soonest first)');
 
-		await page.getByRole('link', { name: /Lead number 1/ }).click();
+		await page.getByRole('link', { name: /^Lead number 1/ }).click();
 		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(1)}`));
 		await page.goBack();
 		await expect(page).toHaveURL(/sort=next_follow_up%3Aasc/);

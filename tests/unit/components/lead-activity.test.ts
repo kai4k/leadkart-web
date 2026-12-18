@@ -80,6 +80,7 @@ function render(tab: string) {
 			leadId: 'x',
 			canManage: false,
 			canLogCall: false,
+			canRemind: false,
 			onLogCall: () => {},
 			onSetReminder: () => {}
 		}

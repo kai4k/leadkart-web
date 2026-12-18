@@ -80,7 +80,7 @@ test.describe('Leads: the list', () => {
 		const list = page.getByTestId('leads-list');
 		await expect(list.getByText('Sunita Jain 1')).toBeVisible();
 		await expect(list.getByText('Neha Verma').first()).toBeVisible();
-		await list.getByRole('link', { name: /Sunita Jain 1/ }).click();
+		await list.getByRole('link', { name: /^Sunita Jain 1/ }).click();
 		await expect(page).toHaveURL(new RegExp(`/leads/all/${U(1)}$`));
 		await expect(page.getByTestId('lead-name')).toHaveText('Sunita Jain 1');
 		// the list stays beside the lead
@@ -530,7 +530,7 @@ test.describe('Leads: the writes (RW2-M24)', () => {
 			await open(page, '/leads/all?stage=new');
 			await page
 				.getByTestId('leads-list')
-				.getByRole('link', { name: /Sunita Jain 1/ })
+				.getByRole('link', { name: /^Sunita Jain 1/ })
 				.click();
 			const sheet = page.getByRole('dialog', { name: 'Lead' });
 			await expect(sheet.getByTestId('lead-name')).toHaveText('Sunita Jain 1');

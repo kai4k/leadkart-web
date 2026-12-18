@@ -368,7 +368,8 @@ test.describe('Leaver handover', () => {
 							assignee_membership_id: LEAVER.membership_id
 						})
 					],
-					has_more: false
+					has_more: false,
+					sort: 'created:desc'
 				}
 			},
 			{
@@ -401,7 +402,7 @@ test.describe('Leaver handover', () => {
 			method: 'GET',
 			path: '/api/v1/crm/leads',
 			status: 200,
-			body: { items: [LEAD], has_more: false }
+			body: { items: [LEAD], has_more: false, sort: 'created:desc' }
 		},
 		{
 			method: 'GET',

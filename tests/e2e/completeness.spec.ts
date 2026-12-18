@@ -5,7 +5,7 @@ import { DATA_GAPS } from './helpers/completeness-fixtures';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { CATALOG_LOOKUPS, EMPTY_STOCK_PAGE, stockId, stockProduct } from './helpers/stock-fixtures';
 import { fake } from '../support/fake/index.ts';
-import { fakeLead } from '../support/fake/playwright.ts';
+import { fakeLead, fakePage } from '../support/fake/playwright.ts';
 import { DataCompleteness } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
@@ -112,14 +112,14 @@ test.describe('Complete your data', () => {
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				status: 200,
-				body: { items: [], has_more: false }
+				body: fakePage(() => unowned, 0)
 			},
 			{
 				method: 'GET',
 				path: '/api/v1/crm/leads',
 				query: { missing: 'owner' },
 				status: 200,
-				body: { items: [unowned], has_more: false }
+				body: fakePage(() => unowned, 1)
 			}
 		]);
 		await page.goto('/home/complete-your-data');
@@ -127,7 +127,7 @@ test.describe('Complete your data', () => {
 		const records = page.getByRole('region', { name: 'Your records' });
 		await records.getByRole('link', { name: /2 customers have no owner/ }).click();
 		await expect(page).toHaveURL(/\/leads\/all\?missing=owner/);
-		const row = page.getByTestId('leads-list').getByRole('link', { name: /Shree Medicos/ });
+		const row = page.getByTestId('leads-list').getByRole('link', { name: /^Shree Medicos/ });
 		await expect(row).toContainText('Unassigned');
 		const asked = (await listMockCalls()).filter((c) => c.path === '/api/v1/crm/leads');
 		expect(asked.some((c) => new URLSearchParams(c.query).get('missing') === 'owner')).toBe(true);
