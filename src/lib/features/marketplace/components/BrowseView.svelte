@@ -8,7 +8,10 @@
 	import { resolve } from '$app/paths';
 	import { ListPane, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
-	import { EmptyState } from '#lib/components/ui/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import type { BulkAction } from '#lib/components/data/BulkActionBar.svelte';
+	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
+	import { Button, EmptyState, toast } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import {
 		createPaneSelection,
@@ -16,11 +19,13 @@
 		type ListState,
 		type PageFiltersBase
 	} from '#lib/hooks/index.ts';
-	import { Store } from '#lib/icons/index.ts';
+	import { Icon, ShoppingCart, Store } from '#lib/icons/index.ts';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { createCart } from '../cart.svelte';
 	import type { MarketplaceUrlFilters } from '../filter-fields';
 	import { browseList, walletQuery } from '../queries';
+	import { CART_MAX } from '#lib/utils/marketplace-cart-storage.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import {
 		allowanceBlock,
@@ -64,6 +69,32 @@
 	);
 
 	let filtersOpen = $state(false);
+
+	// the cart: leads ticked in the list go into it through the list's one bulk bar; Checkout buys them (Task 10)
+	const canBuy = $derived(session.canAny(P.marketplaceLeadsPurchase));
+	const cart = createCart(() => session.principal?.tenantId ?? '');
+	const picked = createBulkSelection<{ id: string }>(() => listState.scopeKey);
+	let cartOpen = $state(false);
+	const loadCartSheet = () => import('./CartSheet.svelte');
+	function addPicked() {
+		const { added, left } = cart.add([...picked.selected]);
+		picked.clear();
+		if (left > 0) toast.error(`The cart holds ${CART_MAX} leads at most. ${left} not added.`);
+		else toast.success(`Added ${added} to your cart.`);
+	}
+	const bulkActions = $derived<BulkAction[]>(
+		canBuy
+			? [
+					{
+						id: 'cart',
+						label: 'Add to cart',
+						shortLabel: 'Add to cart',
+						icon: ShoppingCart,
+						onClick: addPicked
+					}
+				]
+			: []
+	);
 	const listPath = $derived(
 		resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view: 'browse' })
 	);
@@ -91,6 +122,8 @@
 			title="Browse leads"
 			noun="leads"
 			testId="marketplace-list"
+			selection={bulkActions.length > 0 ? picked : undefined}
+			{bulkActions}
 			rowKey={(l) => l.id}
 			empty={filters.hasActive || search.value !== ''
 				? {
@@ -108,6 +141,18 @@
 							description: 'New verified leads appear here as they are approved.'
 						}}
 		>
+			{#snippet action()}
+				{#if canBuy}
+					<Button
+						size="sm"
+						variant="secondary"
+						onclick={() => (cartOpen = true)}
+						data-testid="cart-button"
+					>
+						<Icon icon={ShoppingCart} size="xs" /> Cart ({cart.count})
+					</Button>
+				{/if}
+			{/snippet}
 			{#snippet toolbar()}
 				<AllowanceBanner wallet={walletView} {block} />
 				<ListToolbar
@@ -148,3 +193,18 @@
 		{/if}
 	{/snippet}
 </AppFrame>
+
+{#if canBuy}
+	<LazyComponent
+		load={loadCartSheet}
+		when={cartOpen}
+		onerror={() => (cartOpen = false)}
+		props={{
+			open: cartOpen,
+			onOpenChange: (o: boolean) => (cartOpen = o),
+			cart,
+			block,
+			allowanceLeft: wallet.data?.allowance_left ?? null
+		}}
+	/>
+{/if}

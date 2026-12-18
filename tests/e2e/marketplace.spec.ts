@@ -416,3 +416,83 @@ test.describe('Marketplace: the wallet', () => {
 		});
 	}
 });
+
+test.describe('Marketplace: the cart', () => {
+	const BUYER = [...BROWSE, 'marketplace.leads.purchase'];
+	const mocks = () => [
+		{ method: 'GET' as const, path: '/api/v1/marketplace/leads', status: 200, body: page2(3) },
+		...[1, 2, 3].map((n) => ({
+			method: 'GET' as const,
+			path: `/api/v1/marketplace/leads/${U(n)}`,
+			status: 200,
+			body: detail(n)
+		})),
+		walletMock()
+	];
+	const pickTwo = async (page: Page) => {
+		const list = page.getByTestId('marketplace-list');
+		await list.getByRole('checkbox').nth(0).check();
+		await list.getByRole('checkbox').nth(1).check();
+		await page.getByRole('button', { name: 'Add to cart' }).click();
+	};
+
+	test('ticked leads go to the cart, survive a reload, and checkout reports each line', async ({
+		page
+	}) => {
+		await registerMocks([
+			...mocks(),
+			{
+				method: 'POST',
+				path: '/api/v1/marketplace/purchases',
+				status: 409,
+				body: { error: 'lead_sold_out', message: 'raw' }
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/marketplace/purchases',
+				status: 201,
+				times: 1,
+				body: fake(PurchaseDto, { id: U(50), lead_id: U(1), state: 'pending', crm_lead_id: null })
+			}
+		]);
+		await open(page, '/marketplace/browse', BUYER);
+		await pickTwo(page);
+		await expect(page.getByTestId('cart-button')).toContainText('Cart (2)');
+		await page.reload();
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await expect(page.getByTestId('cart-button')).toContainText('Cart (2)');
+		await page.getByTestId('cart-button').click();
+		await expect(page.getByTestId('cart-lines').getByTestId('cart-line')).toHaveCount(2);
+		await page.getByTestId('checkout').click();
+		const result = page.getByTestId('checkout-result');
+		await expect(result).toContainText('1 of 2 requested');
+		await expect(result.getByTestId('cart-line-note').first()).toContainText('Requested');
+	});
+
+	test('an account refusal ends the run and keeps the rest in the cart', async ({ page }) => {
+		await registerMocks([
+			...mocks(),
+			{
+				method: 'POST',
+				path: '/api/v1/marketplace/purchases',
+				status: 409,
+				body: { error: 'daily_cap_reached', message: 'raw' }
+			}
+		]);
+		await open(page, '/marketplace/browse', BUYER);
+		await pickTwo(page);
+		await page.getByTestId('cart-button').click();
+		await page.getByTestId('checkout').click();
+		await expect(page.getByTestId('checkout-result')).toContainText('0 of 2 requested');
+		await expect(page.getByText('Not tried')).toBeVisible();
+		await page.getByRole('button', { name: 'Done' }).click();
+		await expect(page.getByTestId('cart-button')).toContainText('Cart (2)');
+	});
+
+	test('there is no cart without the permission to buy', async ({ page }) => {
+		await registerMocks(mocks());
+		await open(page, '/marketplace/browse', BROWSE);
+		await expect(page.getByTestId('marketplace-list').getByRole('checkbox')).toHaveCount(0);
+		await expect(page.getByTestId('cart-button')).toHaveCount(0);
+	});
+});

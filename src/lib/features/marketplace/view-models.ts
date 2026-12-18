@@ -56,7 +56,7 @@ interface QuoteText {
 }
 
 /** A quote by the caller's account: a complimentary one reads free with the list price beside it. */
-export function quoteText(q: {
+function quoteText(q: {
 	pricing_mode: 'complimentary' | 'paid';
 	amount_paisa: number;
 	list_price_paisa: number;

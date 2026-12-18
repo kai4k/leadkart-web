@@ -8,10 +8,10 @@
 import type { Purchase } from './schemas';
 import { purchaseSettled } from './view-models';
 
-export const WATCH_INTERVAL_MS = 1500;
-export const WATCH_TIMEOUT_MS = 20_000;
+const WATCH_INTERVAL_MS = 1500;
+const WATCH_TIMEOUT_MS = 20_000;
 
-export type WatchState = 'idle' | 'watching' | 'settled' | 'timed-out';
+type WatchState = 'idle' | 'watching' | 'settled' | 'timed-out';
 
 export interface PurchaseWatch {
 	/** the last read of the purchase (the request's own answer first, when the caller may read it) */

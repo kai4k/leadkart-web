@@ -66,6 +66,7 @@ import { exitOperatorScope, scopeChangedElsewhere } from './operator-scope';
 import { navigateHard } from './hard-reset';
 import { RATE_LIMIT_RETRY_SPACING_MS, rateLimitWaitMs } from './rate-limit';
 import { createSessionGuard } from './session-guard';
+import { clearCarts } from '#lib/utils/marketplace-cart-storage.ts';
 import { clearSessionReads } from '#lib/utils/session-reads.ts';
 
 /**
@@ -232,4 +233,5 @@ export function renderQueryClient(): QueryClient {
 export function clearUserBrowserState(): void {
 	browserClient?.clear();
 	clearSessionReads();
+	clearCarts();
 }
