@@ -259,8 +259,8 @@
 							current={r.id === id}
 						>
 							{#snippet title()}{r.title}{/snippet}
-							{#snippet sub()}{r.sub}{/snippet}
-							{#snippet meta()}{[r.owner, r.lastContacted, r.nextFollowUp]
+							<!-- one line under the name, so the name keeps its room beside the badge and the two taps -->
+							{#snippet sub()}{[r.sub, r.owner, r.lastContacted, r.nextFollowUp]
 									.filter(Boolean)
 									.join(' · ')}{/snippet}
 							{#snippet amount()}<Badge variant={r.stageVariant}>{r.stageLabel}</Badge>{/snippet}
