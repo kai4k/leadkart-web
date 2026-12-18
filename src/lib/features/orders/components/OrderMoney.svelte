@@ -17,7 +17,7 @@
 		receiptsList,
 		retryReceiptMutation
 	} from '#lib/features/credit/index.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import type { paymentsQuery } from '../queries';
@@ -55,12 +55,11 @@
 
 	const receipts = receiptsList(() => ({ sort: 'date:desc', order_id: order.id }));
 	const again = retryReceiptMutation();
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(again);
 	async function tryAgain(receiptId: string) {
 		const req = { id: receiptId };
 		try {
-			await again.mutateAsync({ ...req, commandId: ids.idFor(req) });
-			ids.settled();
+			await submit(req);
 		} catch {
 			/* said under the list by the mutation's error */
 		}

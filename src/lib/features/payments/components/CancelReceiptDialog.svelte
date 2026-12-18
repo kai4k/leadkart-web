@@ -20,7 +20,7 @@
 	} from '#lib/features/credit/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { cancelReceiptFormSchema } from '../schemas';
 
@@ -33,7 +33,7 @@
 
 	const cancel = cancelReceiptMutation();
 	useResetOnChange(() => open, cancel);
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(cancel);
 
 	const choices = $derived(receipt.cancel?.order_choices ?? []);
 	const money = $derived(receipt.cancel?.money);
@@ -97,8 +97,7 @@
 					}
 				: {})
 		};
-		await cancel.mutateAsync({ id: receipt.id, body, commandId: ids.idFor(body) });
-		ids.settled();
+		await submit({ id: receipt.id, body });
 	}}
 >
 	{#snippet fields(form)}

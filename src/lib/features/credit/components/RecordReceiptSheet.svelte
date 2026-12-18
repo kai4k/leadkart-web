@@ -25,7 +25,7 @@
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { openChequeHandoff } from '#lib/utils/cheque-handoff.ts';
 	import { toApplications, type SettlementLine } from '#lib/utils/applications.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { openBillsQuery, recordReceiptMutation } from '../queries';
 	import { receiptFormSchema, type RecordReceiptBody } from '../schemas';
@@ -45,7 +45,7 @@
 	const record = recordReceiptMutation();
 	useResetOnChange(() => open, record);
 	// one id per submit: a press sent again after a lost answer records the receipt once, a changed form is a new one
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(record);
 	const picker = createLeadPicker();
 
 	const token = $derived(Boolean(earmarkOrderId));
@@ -146,8 +146,7 @@
 			...(earmarkOrderId ? { order_id: earmarkOrderId } : applicationsOf(v.applications))
 		};
 		try {
-			const made = await record.mutateAsync({ req, commandId: ids.idFor(req) });
-			ids.settled();
+			const made = await submit({ req });
 			if (made) onRecorded?.(made);
 		} catch (e) {
 			// Go names a refused line by its place in what was sent: said on the line of the form it came from

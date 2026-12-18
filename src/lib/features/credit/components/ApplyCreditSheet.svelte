@@ -11,7 +11,7 @@
 	import { FormSheet } from '#lib/components/form/index.ts';
 	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { toApplications } from '#lib/utils/applications.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { applyCreditMutation, openBillsQuery } from '../queries';
@@ -34,7 +34,7 @@
 	const apply = applyCreditMutation(side);
 	useResetOnChange(() => open, apply);
 	// one id per submit: a press sent again after a lost answer applies the credit once, a changed form is a new one
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(apply);
 	// the bills are read while the sheet is open, and never from a copy that aged
 	const owing = openBillsQuery(side, () => (open ? party.id : ''));
 	const schema = applyCreditFormSchema(() => source.availablePaise);
@@ -58,8 +58,7 @@
 			applications: toApplications(v.applications)
 		};
 		try {
-			await apply.mutateAsync({ req, commandId: ids.idFor(req) });
-			ids.settled();
+			await submit({ req });
 		} catch (e) {
 			// Go names a refused line by its place in what was sent: said on the line of the form it came from
 			throw onField(settlementRefusal(e, v.applications, 'applications'), {

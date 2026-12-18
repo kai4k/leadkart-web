@@ -10,7 +10,7 @@
 	import { DatePicker, FormSheet, NumberInput } from '#lib/components/form/index.ts';
 	import PaymentFields from '#lib/components/form/PaymentFields.svelte';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { recordPaymentMutation } from '../queries';
 	import { PAYMENT_METHODS, paymentFormSchema, type PurchaseBillDto } from '../schemas';
 	import { paymentFormInitial, toPaymentBody } from '../view-models';
@@ -31,7 +31,7 @@
 	const record = recordPaymentMutation();
 	useResetOnChange(() => open, record);
 	// one id per submit: a press sent again after a lost answer records the payment once, a changed form is a new one
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(record);
 
 	let supplier = $state('');
 	$effect(() => {
@@ -64,8 +64,7 @@
 	onSubmit={async (v) => {
 		try {
 			const req = toPaymentBody(v);
-			const made = await record.mutateAsync({ req, commandId: ids.idFor(req) });
-			ids.settled();
+			const made = await submit({ req });
 			if (made) onCreated?.(made.id, made.warnings ?? []);
 		} catch (e) {
 			// Go names a refused line by its place in what was sent: said on the line of the form it came from

@@ -10,13 +10,13 @@
 		dismissEffectFormSchema,
 		dismissOrderEffectMutation
 	} from '#lib/features/credit/index.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 
 	type Props = { receiptId: string; open: boolean; onOpenChange: (open: boolean) => void };
 	let { receiptId, open = $bindable(false), onOpenChange }: Props = $props();
 
 	const dismiss = dismissOrderEffectMutation();
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(dismiss);
 </script>
 
 <FormDialog
@@ -34,8 +34,7 @@
 	}}
 	onSubmit={async (v) => {
 		const req = { id: receiptId, reason: v.reason.trim() };
-		await dismiss.mutateAsync({ ...req, commandId: ids.idFor(req) });
-		ids.settled();
+		await submit(req);
 	}}
 >
 	{#snippet fields(form)}

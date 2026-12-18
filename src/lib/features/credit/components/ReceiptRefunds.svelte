@@ -8,7 +8,7 @@
 	import { loadReasonConfirmDialog } from '#lib/components/feedback/lazy.ts';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { Button } from '#lib/components/ui/index.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 	import { undoRefundMutation } from '../queries';
@@ -19,7 +19,7 @@
 	const rows = $derived(refundRows(refunds));
 
 	const undo = undoRefundMutation();
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(undo);
 	let undoing = $state<RefundRow | null>(null);
 	let undoOpen = $state(false);
 	const askUndo = (row: RefundRow) => {
@@ -30,9 +30,7 @@
 	async function confirm(reason: string): Promise<void> {
 		const row = untrack(() => undoing);
 		if (!row) return;
-		const req = { id: row.id, reason };
-		await undo.mutateAsync({ ...req, commandId: ids.idFor(req) });
-		ids.settled();
+		await submit({ id: row.id, reason });
 	}
 </script>
 

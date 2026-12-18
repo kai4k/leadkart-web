@@ -16,7 +16,7 @@
 	import { loadApplyCreditSheet, loadCreditApplications } from '#lib/features/credit/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { SUPPORT_NAME } from '#lib/utils/attribution.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { cancelPaymentMutation, paymentQuery } from '../queries';
 	import type { SupplierPayment } from '../schemas';
@@ -30,7 +30,7 @@
 	const cancelling = createDialogState();
 	const cancel = cancelPaymentMutation();
 	// one id per cancel: pressed again after a lost answer it is carried out once
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(cancel);
 	const mayRecord = $derived(session.canAny(P.purchasePaymentsRecord));
 	const mayRead = $derived(session.canAny(P.purchasePaymentsRead));
 	const facts = (p: SupplierPayment): DescriptionItem[] => [
@@ -55,8 +55,7 @@
 	async function cancelPayment(reason: string) {
 		try {
 			const req = { id, reason };
-			await cancel.mutateAsync({ ...req, commandId: ids.idFor(req) });
-			ids.settled();
+			await submit(req);
 		} catch (e) {
 			if (isApiError(e) && e.code === 'already_cancelled') {
 				toast.info(codeCopy('already_cancelled') ?? 'This was already cancelled.');

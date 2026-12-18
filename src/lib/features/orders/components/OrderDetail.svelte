@@ -38,7 +38,7 @@
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
 	import { Icon, Plus } from '#lib/icons/index.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatDateTime, formatMoney } from '#lib/utils/format.ts';
 	import {
 		completeOrderMutation,
@@ -132,22 +132,25 @@
 	const againToken = retryReceiptMutation();
 	const againStock = retryStockReleaseMutation();
 	const againSettle = retryOrderCancellationMutation();
-	const ids = createCommandIds();
+	const submitToken = createCommandSubmit(againToken);
+	const submitStock = createCommandSubmit(againStock);
+	const submitSettle = createCommandSubmit(againSettle);
 	const retry = $derived.by(() => {
 		const o = detail.data;
 		if (!o || !wait) return undefined;
 		if ((wait === 'token' || wait === 'applying') && o.token?.receipt_id && canRecord)
-			return { mutation: againToken, req: { id: o.token.receipt_id } };
-		if (wait === 'stock' && canManage) return { mutation: againStock, req: { id: o.id } };
-		if (wait === 'settlement' && canManage) return { mutation: againSettle, req: { id: o.id } };
+			return { mutation: againToken, send: submitToken, req: { id: o.token.receipt_id } };
+		if (wait === 'stock' && canManage)
+			return { mutation: againStock, send: submitStock, req: { id: o.id } };
+		if (wait === 'settlement' && canManage)
+			return { mutation: againSettle, send: submitSettle, req: { id: o.id } };
 		return undefined;
 	});
 	async function tryAgain() {
 		const step = retry;
 		if (!step) return;
 		try {
-			await step.mutation.mutateAsync({ ...step.req, commandId: ids.idFor(step.req) });
-			ids.settled();
+			await step.send(step.req);
 		} catch {
 			/* said in the tray */
 		}

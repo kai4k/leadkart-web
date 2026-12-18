@@ -31,7 +31,7 @@
 	import { attributionName, memberNamesQuery } from '#lib/features/users/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { attributedTo } from '#lib/utils/attribution.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { paymentMethodLabel } from '#lib/utils/payment-method.ts';
 
@@ -60,12 +60,12 @@
 	// Try again: the same request under the same id, so a press repeated after a lost answer asks once
 	const again = retryReceiptMutation();
 	const againCancel = retryReceiptCancellationMutation();
-	const ids = createCommandIds();
+	const submitAgain = createCommandSubmit(again);
+	const submitCancel = createCommandSubmit(againCancel);
 	async function tryAgain(cancelled: boolean) {
 		const req = { id };
 		try {
-			await (cancelled ? againCancel : again).mutateAsync({ ...req, commandId: ids.idFor(req) });
-			ids.settled();
+			await (cancelled ? submitCancel : submitAgain)(req);
 		} catch {
 			/* said in the tray */
 		}

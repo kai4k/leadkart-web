@@ -9,7 +9,7 @@
 	import { FormSheet, NumberInput, TextareaField } from '#lib/components/form/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
 	import { refundAdvanceMutation, refundOrderMutation } from '../queries';
@@ -30,13 +30,14 @@
 	useResetOnChange(() => open, advance);
 	useResetOnChange(() => open, order);
 	// one id per submit: a press sent again after a lost answer pays it back once, a changed form is a new one
-	const ids = createCommandIds();
+	const submitAdvance = createCommandSubmit(advance);
+	const submitOrder = createCommandSubmit(order);
 	const schema = refundFormSchema(() => maxPaise);
 
 	// what each kind of source sends: a receipt's refund is dated `refunded_on`, an order's `paid_on` (never
 	// `received_at`: Go takes the day it was paid back, and answers the day's refusals under that name)
 	const sends = {
-		receipt: (req: RefundAdvanceBody) => advance.mutateAsync({ req, commandId: ids.idFor(req) }),
+		receipt: (req: RefundAdvanceBody) => submitAdvance({ req }),
 		order: (req: RefundAdvanceBody) => {
 			const body = {
 				kind: 'refund' as const,
@@ -46,7 +47,7 @@
 				paid_on: req.refunded_on,
 				notes: req.notes
 			};
-			return order.mutateAsync({ req: body, commandId: ids.idFor(body) });
+			return submitOrder({ req: body });
 		}
 	};
 	const initial = () => ({
@@ -77,7 +78,6 @@
 		};
 		try {
 			await sends[from.kind](req);
-			ids.settled();
 		} catch (e) {
 			throw onField(onFieldNames(e, { paid_on: 'refunded_on' }), {
 				exceeds_credit: 'amount_rupees',

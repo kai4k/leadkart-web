@@ -17,7 +17,7 @@
 	import { MONEY_CHOICE_LABEL } from '#lib/features/credit/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
-	import { createCommandIds } from '#lib/utils/command-id.ts';
+	import { createCommandSubmit } from '#lib/api/command-submit.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import { cancelOrderMutation } from '../queries';
 	import { cancelOrderFormSchema, type CancelOrderBody, type OrderDto } from '../schemas';
@@ -33,7 +33,7 @@
 	const cancel = cancelOrderMutation();
 	useResetOnChange(() => open, cancel);
 	// one id per submit: a press sent again after a lost answer cancels once, a changed form is a new command
-	const ids = createCommandIds();
+	const submit = createCommandSubmit(cancel);
 
 	const held = $derived(order.held_money);
 	const options = $derived(
@@ -115,8 +115,7 @@
 		};
 		refusal = undefined;
 		try {
-			await cancel.mutateAsync({ id: order.id, body, commandId: ids.idFor(body) });
-			ids.settled();
+			await submit({ id: order.id, body });
 		} catch (e) {
 			refusal = e;
 			throw said(e);

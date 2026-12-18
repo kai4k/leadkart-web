@@ -9,6 +9,7 @@ import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
 import { whileInProgress } from '#lib/api/in-progress.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	ageingSchema,
@@ -215,7 +216,7 @@ export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPa
 export const recordPayment = (body: PaymentBody, commandId: string): Promise<Created | null> =>
 	whileInProgress(() =>
 		api.postResource('/v1/purchase/payments', body, createdSchema, {
-			headers: { 'X-Command-Id': commandId }
+			headers: commandHeader(commandId)
 		})
 	);
 /** Cancels a wrong supplier payment (kept, with its number): the bills it paid owe again. Answers the payment, or 204. */
@@ -226,7 +227,7 @@ export const cancelPayment = (
 ): Promise<SupplierPayment | null> =>
 	whileInProgress(() =>
 		api.postResource(`/v1/purchase/payments/${seg(id)}/cancellations`, { reason }, paymentSchema, {
-			headers: { 'X-Command-Id': commandId }
+			headers: commandHeader(commandId)
 		})
 	);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
