@@ -30,8 +30,11 @@
 		</p>
 		{#if card}
 			<p class="text-muted-foreground text-meta">
-				{card.place} · {card.quote.free ? 'Free' : card.quote.text}
+				{card.place} · {card.quote.text}
 			</p>
+		{/if}
+		{#if lead.data?.owned}
+			<p class="text-meta" data-testid="cart-line-owned">Already yours</p>
 		{/if}
 		{#if note}<p class="text-meta" data-testid="cart-line-note">{note}</p>{/if}
 	</div>

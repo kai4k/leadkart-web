@@ -5,7 +5,7 @@
  * so a browser-chosen id only ever replays that caller's own answer.
  *
  * Forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` (one held row landed again, which Go keys on its
- * own id), or one of the three bulk changes on leads, and only when the value is a UUID. Every other route keeps
+ * own id), one of the three bulk changes on leads, or a marketplace purchase (`marketplace/purchases`: its answer holds no secret), and only when the value is a UUID. Every other route keeps
  * dropping it: a replayed 2xx elsewhere (a reactivation, an activation) could show a temporary password twice.
  */
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -18,7 +18,9 @@ const BULK_TAILS = [
 	// the leads' bulk changes (Go BFF 5at): `reminder-additions` refuses a call without it (400 `command_id_required`)
 	'crm/leads/stage-changes',
 	'crm/leads/temperature-changes',
-	'crm/leads/reminder-additions'
+	'crm/leads/reminder-additions',
+	// a marketplace purchase (Go BFF 5aw): a retry after a lost answer replays the stored 201, never a second buy
+	'marketplace/purchases'
 ];
 
 /** The browser's command id to send to Go for this request, or null when it must not be sent. */

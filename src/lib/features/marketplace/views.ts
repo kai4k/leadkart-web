@@ -31,3 +31,11 @@ export const marketSectionViews = (
 	canAny: (...permissions: string[]) => boolean
 ): Array<{ href: `/marketplace/${MarketView}`; label: string }> =>
 	marketViewsFor(canAny).map((v) => ({ href: `/marketplace/${v.id}` as const, label: v.label }));
+
+/** Where `/marketplace` lands: the first view the caller may open, else Home. */
+export const firstMarketPath = (
+	canAny: (...permissions: string[]) => boolean
+): `/marketplace/${MarketView}` | '/home' => {
+	const first = marketViewsFor(canAny)[0];
+	return first ? `/marketplace/${first.id}` : '/home';
+};

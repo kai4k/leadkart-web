@@ -32,7 +32,12 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/crm/leads/reminder-additions', 'attacker', null],
 		['GET', 'v1/crm/leads/reminder-additions', UUID, null],
 		['POST', 'v1/crm/leads/reminder-additions/x', UUID, null],
-		['POST', 'v1/crm/leads/bulk-assign', UUID, null]
+		['POST', 'v1/crm/leads/bulk-assign', UUID, null],
+		// a marketplace purchase: a retry after a lost answer replays Go's stored 201, so a lead is never bought twice
+		['POST', 'v1/marketplace/purchases', UUID, UUID],
+		['POST', 'v1/marketplace/purchases', 'attacker', null],
+		['GET', 'v1/marketplace/purchases', UUID, null],
+		['POST', 'v1/marketplace/purchases/p1/retry', UUID, null]
 	])('%s %s with %j: %j', (method, path, value, expected) => {
 		expect(forwardedCommandId(method, path, new Headers({ 'x-command-id': value }))).toBe(expected);
 	});

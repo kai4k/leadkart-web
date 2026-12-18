@@ -65,10 +65,17 @@ describe('browseLeads', () => {
 
 describe('requestPurchase', () => {
 	const id = '3f2504e0-4f89-41d3-9a0c-0305e82c3301';
+	const CMD = '5b0c3f7e-6d0a-4c53-8d57-5f5b1c1c0001';
+
+	it('sends the command id Go replays a lost answer by', async () => {
+		const f = stub(json(fake(PurchaseDto, { id, state: 'pending' }), 201));
+		await requestPurchase({ lead_id: id }, CMD);
+		expect(new Headers(f.mock.calls[0]![1].headers).get('X-Command-Id')).toBe(CMD);
+	});
 
 	it('POSTs the lead and answers the pending purchase', async () => {
 		const f = stub(json(fake(PurchaseDto, { id, state: 'pending' }), 201));
-		const r = await requestPurchase({ lead_id: id });
+		const r = await requestPurchase({ lead_id: id }, CMD);
 		expect(f.mock.calls[0]![0]).toBe('/api/v1/marketplace/purchases');
 		expect(f.mock.calls[0]![1].method).toBe('POST');
 		expect(JSON.parse(f.mock.calls[0]![1].body)).toEqual({ lead_id: id });
@@ -77,12 +84,14 @@ describe('requestPurchase', () => {
 
 	it('a caller who may not read purchases gets the id alone', async () => {
 		stub(json({ id }, 201));
-		await expect(requestPurchase({ lead_id: id })).resolves.toEqual({ id, purchase: null });
+		await expect(requestPurchase({ lead_id: id }, CMD)).resolves.toEqual({ id, purchase: null });
 	});
 
 	it('a refusal is typed by its code, never its message', async () => {
 		stub(json({ error: 'already_owned', message: 'whatever' }, 409));
-		await expect(requestPurchase({ lead_id: id })).rejects.toMatchObject({ code: 'already_owned' });
+		await expect(requestPurchase({ lead_id: id }, CMD)).rejects.toMatchObject({
+			code: 'already_owned'
+		});
 	});
 });
 

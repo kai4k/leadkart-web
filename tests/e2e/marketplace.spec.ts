@@ -84,7 +84,7 @@ test.describe('Marketplace: the storefront', () => {
 		await expect(page).toHaveURL(/\/marketplace\/browse$/);
 		const list = page.getByTestId('marketplace-list');
 		await expect(list.getByText('R*** P*** 2')).toBeVisible();
-		await expect(list.getByTestId('lead-quote').first()).toHaveText('Free');
+		await expect(list.getByTestId('lead-quote').first()).toHaveText('Free during pilot');
 		await expect(page.getByTestId('allowance-banner')).toContainText('38 of 50 left');
 		await list.getByRole('link', { name: /R\*\*\* P\*\*\* 1/ }).click();
 		await expect(page).toHaveURL(new RegExp(`/marketplace/browse/${U(1)}$`));
@@ -120,7 +120,7 @@ test.describe('Marketplace: the storefront', () => {
 		await expect(page.getByTestId('allowance-banner')).toContainText('Free during pilot');
 		await expect(page.getByTestId('allowance-banner')).toContainText(/used|allowance/i);
 		await expect(page.getByTestId('marketplace-list').getByTestId('lead-quote').first()).toHaveText(
-			'Free'
+			'Free during pilot'
 		);
 	});
 
@@ -229,6 +229,25 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('buy-button')).toBeEnabled();
 	});
 
+	test('a lost answer reads Confirming, never a refusal, and Buy cannot be pressed again', async ({
+		page
+	}) => {
+		await registerMocks([
+			...base(),
+			{
+				method: 'POST',
+				path: '/api/v1/marketplace/purchases',
+				status: 409,
+				body: { error: 'purchase_pending', message: 'raw' }
+			}
+		]);
+		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
+		await page.getByTestId('buy-button').click();
+		await page.getByRole('button', { name: 'Buy for free' }).click();
+		await expect(page.getByTestId('purchase-status')).toContainText('Confirming');
+		await expect(page.getByTestId('buy-button')).toBeDisabled();
+	});
+
 	test('Buy is not offered without the permission', async ({ page }) => {
 		await registerMocks(base());
 		await open(page, `/marketplace/browse/${U(1)}`, BROWSE);
@@ -252,7 +271,7 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('buy-block')).not.toBeEmpty();
 	});
 
-	test('paid mode shows the price and keeps Buy off until it opens', async ({ page }) => {
+	test('paid mode shows the exact price; Go decides whether Buy is open', async ({ page }) => {
 		const paid = { pricing_mode: 'paid', amount_paisa: 25000, list_price_paisa: 25000 } as const;
 		await registerMocks([
 			{
@@ -273,6 +292,30 @@ test.describe('Marketplace: buy', () => {
 		await expect(page.getByTestId('marketplace-list')).toContainText('₹250');
 		await expect(page.getByTestId('buy-button')).toBeDisabled();
 		await expect(page.getByTestId('buy-block')).toContainText('not open yet');
+	});
+
+	test('paid mode never blocks by itself: with no block from Go, Buy stays open', async ({
+		page
+	}) => {
+		const paid = { pricing_mode: 'paid', amount_paisa: 49950, list_price_paisa: 49950 } as const;
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/marketplace/leads',
+				status: 200,
+				body: { ...page2(1), items: [lead(1, { quote: paid })] }
+			},
+			{
+				method: 'GET',
+				path: `/api/v1/marketplace/leads/${U(1)}`,
+				status: 200,
+				body: { ...detail(1), quote: paid }
+			},
+			walletMock({ mode: 'paid', block: null, allowance_total: null })
+		]);
+		await open(page, `/marketplace/browse/${U(1)}`, BUYER);
+		await expect(page.getByTestId('marketplace-list')).toContainText('₹499.50');
+		await expect(page.getByTestId('buy-button')).toBeEnabled();
 	});
 });
 
@@ -357,6 +400,31 @@ test.describe('Marketplace: my purchases', () => {
 		await expect(page.getByTestId('retry-purchase')).toBeVisible();
 	});
 
+	test('a failed purchase says so in its title and why', async ({ page }) => {
+		const failed = bought(4, {
+			state: 'failed',
+			failure_code: 'lead_sold_out',
+			crm_lead_id: null,
+			lead: null
+		});
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/marketplace/purchases',
+				status: 200,
+				body: purchasesPage([failed])
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 403,
+				body: { error: 'forbidden', message: 'raw' }
+			}
+		]);
+		await open(page, '/marketplace/purchases', READ);
+		await expect(page.getByTestId('purchases-list')).toContainText('Purchase did not go through');
+	});
+
 	test('no purchases says so', async ({ page }) => {
 		await registerMocks([
 			{ method: 'GET', path: '/api/v1/marketplace/purchases', status: 200, body: purchasesPage([]) }
@@ -393,6 +461,16 @@ test.describe('Marketplace: the wallet', () => {
 		await expect(view.getByText('38 of 50 left').first()).toBeVisible();
 		await expect(view.getByText('Allowance used')).toBeVisible();
 		await expect(view.getByText('Free lead').first()).toBeVisible();
+	});
+
+	test('a complimentary account shows no rupee balance', async ({ page }) => {
+		await registerMocks([
+			walletMock(),
+			{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(1) }
+		]);
+		await open(page, '/marketplace/wallet', READ);
+		await expect(page.getByTestId('wallet-view').getByText('Used today')).toBeVisible();
+		await expect(page.getByTestId('wallet-view').getByText('Right now')).toHaveCount(1);
 	});
 
 	test('an empty statement says so', async ({ page }) => {
@@ -467,6 +545,16 @@ test.describe('Marketplace: the cart', () => {
 		const result = page.getByTestId('checkout-result');
 		await expect(result).toContainText('1 of 2 requested');
 		await expect(result.getByTestId('cart-line-note').first()).toContainText('Requested');
+		// every purchase carries its own idempotency key (a lost answer is retried under it, never bought twice)
+		const sent = (await listMockCalls()).filter(
+			(c) => c.method === 'POST' && c.path === '/api/v1/marketplace/purchases'
+		);
+		expect(sent).toHaveLength(2);
+		for (const c of sent) expect(c['x-command-id']).toMatch(/^[0-9a-f-]{36}$/);
+		expect(new Set(sent.map((c) => c['x-command-id'])).size).toBe(2);
+		// both lines are answered for good (one requested, one sold out): neither stays in the cart
+		await page.getByRole('button', { name: 'Done' }).click();
+		await expect(page.getByTestId('cart-button')).toContainText('Cart (0)');
 	});
 
 	test('an account refusal ends the run and keeps the rest in the cart', async ({ page }) => {

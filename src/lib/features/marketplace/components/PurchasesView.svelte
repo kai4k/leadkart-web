@@ -5,6 +5,7 @@
 	 * state. A purchase is a business record, so its id may be in the path (`/marketplace/purchases/{id}`).
 	 */
 	import { resolve } from '$app/paths';
+	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { ListPane, ListRow, ListToolbar } from '#lib/components/data/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, EmptyState } from '#lib/components/ui/index.ts';
@@ -36,6 +37,8 @@
 	const purchaseRow = (p: (typeof purchases.items)[number]) =>
 		toPurchaseRow(p, (m) => buyerName(m, me, names.data));
 
+	const failureLine = (code: string | null) =>
+		(code ? codeCopy(code) : undefined) ?? 'It did not go through';
 	let filtersOpen = $state(false);
 	const listPath = resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', {
 		view: 'purchases'
@@ -90,8 +93,13 @@
 			{#snippet row(purchase)}
 				{@const r = purchaseRow(purchase)}
 				<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
-					{#snippet title()}{r.lead?.title ?? 'A lead no longer on sale'}{/snippet}
-					{#snippet sub()}{[r.lead?.place, r.boughtAt, r.boughtBy]
+					{#snippet title()}{r.rowTitle}{/snippet}
+					{#snippet sub()}{[
+							r.lead?.place,
+							r.state === 'failed' ? failureLine(r.failureCode) : '',
+							r.boughtAt,
+							r.boughtBy
+						]
 							.filter(Boolean)
 							.join(' · ')}{/snippet}
 					{#snippet amount()}

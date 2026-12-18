@@ -4,7 +4,17 @@
  * answer, and these functions name their inputs one by one so none could come through by accident.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
-import { formatDate, formatMoneyWhole, relativeTime } from '#lib/utils/format.ts';
+import {
+	formatBps,
+	formatDate,
+	formatMoney,
+	formatMoneyWhole,
+	relativeTime
+} from '#lib/utils/format.ts';
+
+/** A price: whole rupees when there are no paise (₹250), exact when there are (₹499.50): a price is never rounded. */
+const rupees = (paisa: number): string =>
+	paisa % 100 === 0 ? formatMoneyWhole(paisa) : formatMoney(paisa);
 import {
 	BUSINESS_TYPE_LABEL,
 	BUY_TIMELINE_LABEL,
@@ -62,8 +72,8 @@ function quoteText(q: {
 	list_price_paisa: number;
 }): QuoteText {
 	return q.pricing_mode === 'complimentary'
-		? { free: true, text: FREE_QUOTE_TEXT, listText: formatMoneyWhole(q.list_price_paisa) }
-		: { free: false, text: formatMoneyWhole(q.amount_paisa) };
+		? { free: true, text: FREE_QUOTE_TEXT, listText: rupees(q.list_price_paisa) }
+		: { free: false, text: rupees(q.amount_paisa) };
 }
 
 // ── The card ────────────────────────────────────────────────────────
@@ -81,6 +91,8 @@ export interface LeadCard {
 	quote: QuoteText;
 	slots: { text: string; bought: number; total: number; left: number };
 	verifiedAgo: string;
+	/** when it was last verified, as words ("17 days ago") */
+	verifiedWhen: string;
 	gstVerified: boolean;
 	/** profile facts as short words: business, medicine system, order value, timeline, licence, GST */
 	chips: string[];
@@ -117,6 +129,7 @@ export function toLeadCard(l: MarketplaceLead, now: Date = new Date()): LeadCard
 		quote: quoteText(l.quote),
 		slots: { text: slotsText(l), bought: l.buyers, total: l.sale_limit, left: l.slots_left },
 		verifiedAgo: `Verified ${relativeTime(l.last_verified_at, now)}`,
+		verifiedWhen: relativeTime(l.last_verified_at, now),
 		gstVerified: l.gst_verified,
 		chips: profileChips(l)
 	};
@@ -160,12 +173,12 @@ export function toLeadDetail(d: MarketplaceLeadDetail, now: Date = new Date()): 
 			outcome: outcomeText(c.outcome)
 		})),
 		breakdown: [
-			{ label: 'Base price', text: formatMoneyWhole(b.base_paisa) },
+			{ label: 'Base price', text: rupees(b.base_paisa) },
 			...(b.volume_discount_bps > 0
-				? [{ label: 'Volume discount', text: `${b.volume_discount_bps / 100}%` }]
+				? [{ label: 'Volume discount', text: formatBps(b.volume_discount_bps) }]
 				: []),
-			{ label: 'List price', text: formatMoneyWhole(b.list_price_paisa), strike: free },
-			{ label: 'You pay', text: free ? FREE_QUOTE_TEXT : formatMoneyWhole(b.amount_paisa) }
+			{ label: 'List price', text: rupees(b.list_price_paisa), strike: free },
+			{ label: 'You pay', text: free ? FREE_QUOTE_TEXT : rupees(b.amount_paisa) }
 		],
 		owned: d.owned,
 		purchase: d.purchase ? toPurchaseView(d.purchase) : null
@@ -213,8 +226,8 @@ export function toPurchaseView(p: Purchase): PurchaseView {
 	const s = PURCHASE_STATE[p.state];
 	const price: QuoteText =
 		p.pricing_mode === 'complimentary'
-			? { free: true, text: 'Free', listText: formatMoneyWhole(p.list_price_paisa) }
-			: { free: false, text: formatMoneyWhole(p.amount_paisa ?? p.list_price_paisa) };
+			? { free: true, text: 'Free', listText: rupees(p.list_price_paisa) }
+			: { free: false, text: rupees(p.amount_paisa ?? p.list_price_paisa) };
 	return {
 		id: p.id,
 		leadId: p.lead_id,
@@ -244,8 +257,16 @@ export function toPurchaseView(p: Purchase): PurchaseView {
 export function toPurchaseRow(
 	p: Purchase,
 	memberName: (membershipId: string) => string
-): PurchaseView & { boughtBy: string } {
-	return { ...toPurchaseView(p), boughtBy: memberName(p.buyer_membership_id) };
+): PurchaseView & { boughtBy: string; rowTitle: string } {
+	const view = toPurchaseView(p);
+	return {
+		...view,
+		boughtBy: memberName(p.buyer_membership_id),
+		// a failed purchase released its slot: the lead is back on sale, so it is not "no longer on sale"
+		rowTitle:
+			view.lead?.title ??
+			(p.state === 'failed' ? 'Purchase did not go through' : 'A lead no longer on sale')
+	};
 }
 
 /** The purchase is settled for the watch: confirmed AND linked into the CRM, or failed. */
@@ -261,6 +282,11 @@ export interface WalletView {
 	endsText: string;
 	capText: string;
 	usedTodayText: string;
+	/** today's use as a number, and the date the allowance ends: the cards' values (their words are the labels) */
+	usedToday: string;
+	endsOn: string;
+	/** the rupee balance is shown under paid mode only */
+	paid: boolean;
 	/** the allowance as a meter: absent when unlimited or paid */
 	meter: { value: number; max: number } | null;
 	balanceText: string;
@@ -269,21 +295,19 @@ export interface WalletView {
 export function toWallet(w: Wallet): WalletView {
 	const complimentary = w.mode === 'complimentary';
 	const total = w.allowance_total;
+	// one number for the words and the meter: what Go says is left
+	const left = total === null ? null : (w.allowance_left ?? Math.max(total - w.allowance_used, 0));
 	return {
 		modeText: complimentary ? FREE_QUOTE_TEXT : 'Paid leads',
-		allowanceText: !complimentary
-			? ''
-			: total === null
-				? 'Unlimited'
-				: `${w.allowance_left ?? Math.max(total - w.allowance_used, 0)} of ${total} left`,
+		allowanceText: !complimentary ? '' : total === null ? 'Unlimited' : `${left} of ${total} left`,
 		endsText: w.ends_on ? `Ends ${formatDate(`${w.ends_on}T00:00:00+05:30`)}` : 'No end date',
 		capText: w.daily_cap === null ? 'No daily limit' : `${w.daily_cap} a day`,
 		usedTodayText: `${w.used_today} used today`,
-		meter:
-			complimentary && total !== null
-				? { value: Math.max(total - w.allowance_used, 0), max: total }
-				: null,
-		balanceText: formatMoneyWhole(w.balance_paisa)
+		usedToday: String(w.used_today),
+		endsOn: w.ends_on ? formatDate(`${w.ends_on}T00:00:00+05:30`) : 'No end date',
+		paid: !complimentary,
+		meter: complimentary && total !== null ? { value: left ?? 0, max: total } : null,
+		balanceText: rupees(w.balance_paisa)
 	};
 }
 
@@ -305,9 +329,9 @@ export function toWalletEntry(e: WalletEntry): WalletEntryRow {
 		at: formatDate(e.at),
 		kindText: e.kind === 'complimentary_use' ? 'Free lead' : 'Purchase',
 		lead: e.lead ? [e.lead.masked_name, e.lead.city].filter((p) => p !== '').join(', ') : '',
-		listPriceText: formatMoneyWhole(e.list_price_paisa),
-		amountText: e.amount_paisa === 0 ? 'Free' : formatMoneyWhole(e.amount_paisa),
-		balanceAfterText: formatMoneyWhole(e.balance_after_paisa),
+		listPriceText: rupees(e.list_price_paisa),
+		amountText: e.amount_paisa === 0 ? 'Free' : rupees(e.amount_paisa),
+		balanceAfterText: rupees(e.balance_after_paisa),
 		allowanceUsedAfter: e.allowance_used_after
 	};
 }
@@ -321,12 +345,11 @@ export function toWalletEntry(e: WalletEntry): WalletEntryRow {
 export function allowanceBlock(
 	w: Pick<
 		Wallet,
-		'mode' | 'block' | 'allowance_left' | 'allowance_total' | 'ends_on' | 'daily_cap' | 'used_today'
+		'block' | 'allowance_left' | 'allowance_total' | 'ends_on' | 'daily_cap' | 'used_today'
 	>,
 	todayIst: string
 ): AccountBlock | null {
 	if (w.block) return w.block;
-	if (w.mode === 'paid') return 'paid_mode_unavailable';
 	if (w.ends_on !== null && w.ends_on < todayIst) return 'entitlement_ended';
 	if (w.allowance_total !== null && (w.allowance_left ?? 1) <= 0) return 'allowance_exhausted';
 	if (w.daily_cap !== null && w.used_today >= w.daily_cap) return 'daily_cap_reached';
@@ -484,7 +507,8 @@ export function purchaseStatus(
 			tone: 'info',
 			text: 'Still confirming. It will appear in My purchases.',
 			crmLeadId: null,
-			busy: false
+			// the timeout changes the sentence, not the fact: the purchase is still pending, so Buy stays off
+			busy: p === null || !purchaseSettled(p as Pick<Purchase, 'state' | 'crm_lead_id'>)
 		};
 	if (p !== null || watch === 'watching')
 		return { tone: 'info', text: 'Confirming…', crmLeadId: null, busy: true };

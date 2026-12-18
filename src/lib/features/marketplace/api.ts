@@ -64,10 +64,16 @@ export interface PurchaseRequested {
 /**
  * `POST /marketplace/purchases`: takes a slot and answers `201` with the purchase PENDING (a body that carries more
  * than its id when the caller may read purchases), `409` with why not (`already_owned`, `lead_sold_out`,
- * `allowance_exhausted`, ...). The caller watches the purchase until it is `confirmed` or `failed`.
+ * `allowance_exhausted`, ...). The caller watches the purchase until it is `confirmed` or `failed`. `commandId` names the intent: the same
+ * request sent again after a lost answer carries the same id, and Go replays the 201 (24 h).
  */
-export async function requestPurchase(body: RequestPurchaseBody): Promise<PurchaseRequested> {
-	const answer = await api.createResource('/v1/marketplace/purchases', body, purchaseSchema);
+export async function requestPurchase(
+	body: RequestPurchaseBody,
+	commandId: string
+): Promise<PurchaseRequested> {
+	const answer = await api.createResource('/v1/marketplace/purchases', body, purchaseSchema, {
+		headers: { 'X-Command-Id': commandId }
+	});
 	if (answer === null) throw new TypeError('POST /v1/marketplace/purchases answered no purchase');
 	return 'state' in answer
 		? { id: answer.id, purchase: answer }

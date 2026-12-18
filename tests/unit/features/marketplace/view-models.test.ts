@@ -227,10 +227,14 @@ describe('the account', () => {
 			);
 			expect(allowanceBlock({ ...base, ends_on: '2026-12-18' }, '2026-12-18')).toBeNull();
 		});
-		it('paid mode not open yet', () => {
-			expect(allowanceBlock({ ...base, mode: 'paid', allowance_total: null }, '2026-12-18')).toBe(
-				'paid_mode_unavailable'
-			);
+		it("paid mode is never blocked by the web: only Go's block or a date says so", () => {
+			expect(allowanceBlock({ ...base, allowance_total: null }, '2026-12-18')).toBeNull();
+			expect(
+				allowanceBlock(
+					{ ...base, allowance_total: null, block: 'paid_mode_unavailable' },
+					'2026-12-18'
+				)
+			).toBe('paid_mode_unavailable');
 		});
 		it('Go names the block first', () => {
 			expect(allowanceBlock({ ...base, block: 'entitlement_ended' }, '2026-12-18')).toBe(
@@ -325,9 +329,78 @@ describe('purchaseStatus: the pane line for a purchase', () => {
 			)
 		).toMatchObject({ tone: 'danger', text: 'why:lead_sold_out', busy: false });
 	});
-	it('says still confirming when the watch ran out of time', () => {
-		expect(purchaseStatus(none, 'timed-out', text)?.text).toBe(
-			'Still confirming. It will appear in My purchases.'
+	it('says still confirming when the watch ran out of time, and keeps Buy off while it is pending', () => {
+		const late = purchaseStatus(none, 'timed-out', text);
+		expect(late?.text).toBe('Still confirming. It will appear in My purchases.');
+		expect(late?.busy).toBe(true);
+	});
+});
+
+describe('what the screens read from the view models (no string surgery in a component)', () => {
+	it('a price is never rounded: paise show, whole rupees do not', () => {
+		expect(
+			toLeadCard(
+				lead({ quote: { pricing_mode: 'paid', amount_paisa: 49950, list_price_paisa: 49950 } }),
+				NOW
+			).quote.text
+		).toBe('₹499.50');
+		expect(
+			toLeadCard(
+				lead({ quote: { pricing_mode: 'paid', amount_paisa: 25000, list_price_paisa: 25000 } }),
+				NOW
+			).quote.text
+		).toBe('₹250');
+	});
+	it('the volume discount reads through the one basis-point formatter', () => {
+		const d = toLeadDetail(
+			marketplaceLeadDetailSchema.parse(
+				fake(MarketplaceLeadDetailDto, {
+					quote_breakdown: {
+						pricing_mode: 'paid',
+						base_paisa: 30000,
+						volume_discount_bps: 1250,
+						list_price_paisa: 26250,
+						amount_paisa: 26250
+					}
+				})
+			),
+			NOW
 		);
+		expect(d.breakdown.find((r) => r.label === 'Volume discount')?.text).toBe('12.5%');
+	});
+	it('the wallet gives its parts, one number for words and meter, and the balance only under paid', () => {
+		const w = toWallet(
+			wallet({
+				mode: 'complimentary',
+				allowance_total: 50,
+				allowance_used: 20,
+				allowance_left: 38,
+				used_today: 2,
+				ends_on: '2027-03-31'
+			})
+		);
+		expect(w.meter).toEqual({ value: 38, max: 50 });
+		expect(w.usedToday).toBe('2');
+		expect(w.endsOn).toMatch(/2027/);
+		expect(w.endsOn).not.toMatch(/^Ends/);
+		expect(w.paid).toBe(false);
+		expect(toWallet(wallet({ mode: 'paid', allowance_total: null })).paid).toBe(true);
+	});
+	it('the card says when it was verified without its label', () => {
+		expect(
+			toLeadCard(lead({ last_verified_at: '2026-12-08T10:00:00+05:30' }), NOW).verifiedWhen
+		).not.toMatch(/^Verified/);
+	});
+	it('a failed purchase is not "a lead no longer on sale": its row says it did not go through', () => {
+		const row = toPurchaseRow(
+			{
+				...purchaseSchema.parse(
+					fake(PurchaseDto, { state: 'failed', failure_code: 'lead_sold_out' })
+				),
+				lead: null
+			},
+			() => 'x'
+		);
+		expect(row.rowTitle).toBe('Purchase did not go through');
 	});
 });

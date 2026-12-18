@@ -7,6 +7,7 @@
 	import { ListToolbar, type DataTableColumn } from '#lib/components/data/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
+	import { LoadingState } from '#lib/components/feedback/index.ts';
 	import { Badge, EmptyState, Progress, StatCard } from '#lib/components/ui/index.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { createListState } from '#lib/hooks/index.ts';
@@ -89,7 +90,9 @@
 	{#snippet list()}
 		<div class="flex flex-col gap-4 p-4" data-testid="wallet-view">
 			<AllowanceBanner {wallet} {block} />
-			{#if wallet}
+			{#if account.isPending}
+				<LoadingState label="Loading your lead account" />
+			{:else if wallet}
 				<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
 					<StatCard
 						label="Allowance left"
@@ -99,12 +102,14 @@
 					/>
 					<StatCard
 						label="Used today"
-						value={wallet.usedTodayText.replace(' used today', '')}
+						value={wallet.usedToday}
 						timeframe="Today"
 						hint={wallet.capText}
 					/>
-					<StatCard label="Ends" value={wallet.endsText.replace(/^Ends /, '')} timeframe="Pilot" />
-					<StatCard label="Balance" value={wallet.balanceText} timeframe="Right now" />
+					<StatCard label="Ends" value={wallet.endsOn} timeframe="Pilot" />
+					{#if wallet.paid}
+						<StatCard label="Balance" value={wallet.balanceText} timeframe="Right now" />
+					{/if}
 				</div>
 				{#if wallet.meter}
 					<Progress

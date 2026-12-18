@@ -15,7 +15,7 @@
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import { createBuyFlow } from '../buy-flow.svelte';
 	import { leadDetailQuery } from '../queries';
-	import { purchaseStatus, toLeadDetail } from '../view-models';
+	import { purchaseSettled, purchaseStatus, toLeadDetail } from '../view-models';
 	import QuoteBreakdown from './QuoteBreakdown.svelte';
 
 	const loadBuyDialog = () => import('./BuyDialog.svelte');
@@ -43,6 +43,11 @@
 	const blockText = $derived(
 		block ? (codeCopy(block) ?? 'Buying is not available right now.') : ''
 	);
+	// a purchase the read finds still going through (the lead reopened later, or a lost answer) is watched from here
+	$effect(() => {
+		const p = detail.data?.purchase;
+		if (p && flow.watch.state === 'idle' && !purchaseSettled(p)) flow.watch.start(p.id, p);
+	});
 	const leadsPath = (crmId: string) =>
 		resolve('/(app)/leads/[view=leadview]/[[id=uuid]]', { view: 'all', id: crmId });
 </script>
@@ -59,7 +64,8 @@
 							failure_code: lead.purchase.failureCode
 						}
 					: null),
-			flow.watch.state,
+			// a lost answer (Go says it is going through) reads as watching until the lead's own purchase is known
+			flow.confirming && flow.watch.state === 'idle' ? 'watching' : flow.watch.state,
 			failureText
 		)}
 		{@const owned = lead.owned || status?.crmLeadId != null}
@@ -98,7 +104,7 @@
 			<DescriptionList
 				items={[
 					{ label: 'Slots', value: lead.slots.text },
-					{ label: 'Verified', value: lead.verifiedAgo.replace(/^Verified /, '') },
+					{ label: 'Verified', value: lead.verifiedWhen },
 					{ label: 'About the buyer', value: lead.chips.join(' · '), span: 2 },
 					{ label: 'Consent recorded', value: lead.consentRecorded ? 'Yes' : 'No' },
 					{ label: 'Note', value: lead.note, span: 2, multiline: true }
