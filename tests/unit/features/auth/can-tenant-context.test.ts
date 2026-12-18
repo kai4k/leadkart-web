@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { can } from '#lib/features/auth/capabilities.ts';
 import { P } from '#lib/features/auth/permissions.ts';
-import { persona } from '../../../support/go-personas.ts';
+import { ImpersonationContextDto } from '#lib/api/generated/openapi-zod.ts';
+import { caps, persona } from '../../../support/go-personas.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 /** Go answers 403 to every crm / orders / inventory READ made in another tenant by a non-super operator. */
 describe('can() in tenant context', () => {
@@ -38,17 +40,11 @@ describe('the marketplace names (tenant plane)', () => {
 	});
 
 	it('purchase is not allowed while impersonating, and never in a scope', () => {
-		const buyer = persona({ grants: [P.marketplaceLeadsPurchase] });
-		expect(can(buyer, P.marketplaceLeadsPurchase)).toBe(true);
-		const session = {
-			...buyer,
-			impersonation: {
-				session_id: '3f2504e0-4f89-41d3-9a0c-0305e82c3301',
-				tenant_display_name: 'Acme'
-			}
-		};
+		const held = [P.marketplaceLeadsPurchase, P.marketplaceLeadsBrowse];
+		expect(can(caps(held), P.marketplaceLeadsPurchase)).toBe(true);
+		const session = caps(held, { impersonation: fake(ImpersonationContextDto) });
 		expect(can(session, P.marketplaceLeadsPurchase)).toBe(false);
-		expect(can(session, P.marketplaceLeadsBrowse)).toBe(false);
+		expect(can(session, P.marketplaceLeadsBrowse)).toBe(true); // a session may browse; only buying is refused
 		const op = persona({
 			isPlatform: true,
 			isSuperUser: true,

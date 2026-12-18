@@ -80,17 +80,19 @@ afterEach(() => {
 describe('tabLayout', () => {
 	it('takes the top four by phonePriority, not by catalogue order', () => {
 		const { tabs: top, more } = tabLayout(ALL);
-		// home 100, leads 90, orders 80, companies 70 | payments 65, stock 60, dispatch 55, team 50, purchase 47, reports 45,
-		// settings 40, people 30
+		// home 100, leads 90, orders 80, companies 70 | payments 65, marketplace 62, stock 60, dispatch 55, team 50,
+		// purchase 47, reports 45, settings 40, supply 35, people 30
 		expect(top.map((a) => a.key)).toEqual(['home', 'leads', 'orders', 'companies']);
 		expect(more.map((a) => a.key)).toEqual([
 			'payments',
+			'marketplace',
 			'stock',
 			'dispatch',
 			'team',
 			'purchase',
 			'reports',
 			'settings',
+			'supply',
 			'people'
 		]);
 	});
@@ -286,15 +288,19 @@ describe('More', () => {
 		const links = [...sheet.querySelectorAll<HTMLAnchorElement>('a[data-app]')];
 		expect(links.map((a) => a.getAttribute('data-app'))).toEqual([
 			'payments',
+			'marketplace',
 			'stock',
 			'dispatch',
 			'team',
 			'purchase',
 			'reports',
 			'settings',
+			'supply',
 			'people'
 		]);
-		expect(links[1]!.getAttribute('aria-current')).toBe('page');
+		expect(
+			links.find((a) => a.getAttribute('data-app') === 'stock')!.getAttribute('aria-current')
+		).toBe('page');
 		for (const a of links) {
 			const app = APPS.find((x) => x.key === a.getAttribute('data-app'))!;
 			expect(a.getAttribute('href')).toBe(appHref(app, CAN_CREATE, false));

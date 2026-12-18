@@ -54,5 +54,9 @@ export const params = defineParams({
 	 * The views of the Targets report (`/reports/targets/quarter`): a section of its nav, so the open member keeps its
 	 * view in the path. "Set targets" is a route of its own (`/reports/targets/set`), guarded by its own permission.
 	 */
-	targetview: oneOf(['month', 'quarter'])
+	targetview: oneOf(['month', 'quarter']),
+	/** The views of the Marketplace app (`/marketplace/browse`): a section of its nav, so an open lead or purchase keeps its view in the path. */
+	marketview: oneOf(['browse', 'purchases', 'wallet']),
+	/** The record views of the Supply app (`/supply/queue`). Tiers and Pilots are folders of their own: they take no id. */
+	supplyview: oneOf(['queue', 'contacts', 'uploads', 'catalogue'])
 });

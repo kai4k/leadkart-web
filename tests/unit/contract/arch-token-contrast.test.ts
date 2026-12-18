@@ -178,6 +178,8 @@ describe('check-token-contrast: the Pebble World role pairs', () => {
 			'stock',
 			'dispatch',
 			'payments',
+			'marketplace',
+			'supply',
 			'reports',
 			'team',
 			'settings',

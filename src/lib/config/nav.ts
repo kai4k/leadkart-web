@@ -32,6 +32,8 @@ export type AppKey =
 	| 'dispatch'
 	| 'purchase'
 	| 'payments'
+	| 'marketplace'
+	| 'supply'
 	| 'reports'
 	| 'team'
 	| 'settings'
@@ -417,6 +419,30 @@ export const NAV_ROUTES = {
 		context: 'own',
 		access: anyOf(P.dispatchRead, P.dispatchManage)
 	},
+	// Marketplace: buy verified leads. One route (`/marketplace/[view]/[[id]]`), so the server guard resolves the app's
+	// root entry (any of its three reads); each view's own permission decides its `SectionNav` tab, and the page's load
+	// refuses a view the caller may not read (Go's gate behind it). Own company only: Go answers a purchase 403 in an
+	// operator scope, and the scope's company is not the operator's to shop for.
+	marketplace: {
+		href: '/marketplace',
+		label: 'Marketplace',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.marketplaceLeadsBrowse, P.marketplacePurchasesRead, P.marketplaceWalletRead)
+	},
+	// Supply: LeadKart staff verify the contacts that become marketplace leads. Platform names only (Go never implies
+	// them to a company), so no company dock holds it; own context, like Marketplace.
+	supply: {
+		href: '/supply',
+		label: 'Supply',
+		section: 'main',
+		context: 'own',
+		access: anyOf(
+			P.platformUnverifiedContactsManage,
+			P.platformMarketplaceCatalogueManage,
+			P.platformLeadEntitlementsManage
+		)
+	},
 	// Purchase: the supplier side. One route (`/purchase/[section]/[[id]]`), so the server guard resolves the app's
 	// root entry (any purchase read); each section below decides its own tab (and the page's own load refuses a
 	// section the caller may not read, with Go's gate behind it). Own company only, like Dispatch.
@@ -726,6 +752,22 @@ export const APPS: readonly App[] = [
 		]
 	},
 	{
+		key: 'marketplace',
+		label: 'Marketplace',
+		context: 'own',
+		routes: ['marketplace'],
+		// between Payments and Stock: Leads and Orders stay above it in a manager's tab bar
+		phonePriority: 62,
+		create: [
+			{
+				label: 'Buy leads',
+				href: '/marketplace/browse',
+				access: anyOf(P.marketplaceLeadsPurchase),
+				context: 'own'
+			}
+		]
+	},
+	{
 		key: 'stock',
 		label: 'Stock',
 		context: 'both',
@@ -834,6 +876,8 @@ export const APPS: readonly App[] = [
 		],
 		phonePriority: 70
 	},
+	// LeadKart staff only, own context: never in a company's dock or an operator's scope
+	{ key: 'supply', label: 'Supply', context: 'own', routes: ['supply'], phonePriority: 35 },
 	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People
 	{
 		key: 'people',

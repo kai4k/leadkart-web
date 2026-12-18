@@ -451,6 +451,8 @@
 			"inventoryImport": "Import",
 			"dispatch": "Dispatch",
 			"purchase": "Purchase",
+			"marketplace": "Marketplace",
+			"supply": "Supply",
 			"purchaseOrders": "Orders",
 			"purchaseReceipts": "Goods in",
 			"purchaseBills": "Bills",

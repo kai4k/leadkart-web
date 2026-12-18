@@ -17,6 +17,7 @@ import {
 	LayoutDashboard,
 	Mail,
 	PackageCheck,
+	PhoneCall,
 	Repeat,
 	RotateCcw,
 	Settings,
@@ -27,6 +28,7 @@ import {
 	Truck,
 	UserCog,
 	Users,
+	Store,
 	UsersRound,
 	type LucideIcon
 } from '#lib/icons/index.ts';
@@ -44,6 +46,8 @@ export const APP_ICONS: Partial<Record<AppKey, LucideIcon>> = {
 	dispatch: Truck,
 	purchase: ShoppingBag,
 	payments: Coins,
+	marketplace: Store,
+	supply: PhoneCall,
 	reports: TrendingUp,
 	team: UserCog,
 	settings: Settings,
@@ -92,6 +96,8 @@ export const NAV_ICONS: Record<NavRouteKey, LucideIcon> = {
 	stockImportInbox: Inbox,
 	inventoryImport: Boxes,
 	dispatch: Truck,
+	marketplace: Store,
+	supply: PhoneCall,
 	purchase: ShoppingBag,
 	purchaseOrders: ClipboardList,
 	purchaseReceipts: PackageCheck,

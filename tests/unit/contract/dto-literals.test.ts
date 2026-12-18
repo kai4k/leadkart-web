@@ -59,7 +59,6 @@ const ALLOWED: Readonly<Record<string, string>> = {
 	'tests/unit/features/company-settings/fixtures.ts':
 		'the curated company-settings policy the settings screens read',
 	'tests/unit/features/inventory/view-models.test.ts': 'the product form values under test',
-	'tests/unit/utils/indian-formats.test.ts': 'an address input to the postal-address check',
 	'tests/unit/utils/password-policy.test.ts': 'password rules whose every field the sentence reads'
 };
 
@@ -78,9 +77,9 @@ describe('hand-written DTO literals in the browser suites', () => {
 	});
 
 	// The list only shrinks (as the arch allow-lists do). The number is pinned, not a ceiling: the commit that drops an
-	// entry lowers it, so the list cannot shrink and then grow back to it unseen. 16 at the final review.
+	// entry lowers it, so the list cannot shrink and then grow back to it unseen. 15 after the 2026-12-18 contract re-pin (the address check's literal no longer matches a DTO shape).
 	it('the allow-list is exactly the pinned size', () => {
-		expect(Object.keys(ALLOWED)).toHaveLength(16);
+		expect(Object.keys(ALLOWED)).toHaveLength(15);
 	});
 
 	// `lenient` hands a body the schema would refuse to the app: right for a unit test about what the web does with it.

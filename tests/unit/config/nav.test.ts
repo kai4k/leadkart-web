@@ -51,6 +51,7 @@ const PURCHASE_PAGES = [
 
 const OWN_ALL_TENANT_PAGES = [
 	'/home',
+	'/marketplace',
 	'/settings/tenant',
 	'/settings/users',
 	'/settings/roles',
@@ -161,6 +162,8 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 			SUPER_USER,
 			[
 				'/home',
+				'/marketplace',
+				'/supply',
 				'/operator/tenants',
 				'/operator/persons',
 				// the People app's second view, offered by its own access rule (SectionNav reads it)

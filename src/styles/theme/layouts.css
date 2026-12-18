@@ -117,11 +117,11 @@
 	--dock-padding: var(--dock-bar-pad-top) var(--dock-bar-pad-inline) var(--dock-bar-pad-bottom);
 	--dock-radius: calc(min(var(--shell-dock-pebble) * 0.45, 1.125rem) + 0.375rem);
 	--dock-item-radius: min(calc(var(--shell-dock-pebble) * 0.45), 1.125rem);
-	/* an item is as wide as its name, and never narrower than "Companies" in Arial (5.39em): every name stays whole in
+	/* an item is as wide as its name, and never narrower than "Marketplace" in Arial (5.8em; "Companies" was 5.39em), so 6em: every name stays whole in
 	   every face; when the apps outrun the bar the list scrolls sideways, with a fade and an arrow at each edge that
 	   has more (owner, 2026-12-04) */
 	--dock-item-w: max-content;
-	--dock-item-min-w: calc(5.5 * var(--text-xs) + 2 * var(--border-thin));
+	--dock-item-min-w: calc(6 * var(--text-xs) + 2 * var(--border-thin));
 	--dock-item-h: 0rem;
 	--dock-item-gap: 0.25rem;
 	--dock-item-pad-top: 0.3125rem;
