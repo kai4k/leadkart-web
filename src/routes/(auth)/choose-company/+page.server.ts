@@ -39,6 +39,7 @@ import {
 	goFailureKey
 } from '#lib/server/form-action.ts';
 import { throwGoRateLimited } from '#lib/server/go-rate-limit.ts';
+import { deviceHeaders, readChoiceRef } from '#lib/server/device.ts';
 import { goAuthFetch, goFetch, readGoError } from '#lib/server/go.ts';
 import { landingAfterSignIn, safeRedirectPath, withNext } from '#lib/server/redirect.ts';
 import {
@@ -129,10 +130,13 @@ export const actions: Actions = {
 		if (!parsed.success) return failForm(422, { formErrorKey: NOT_AVAILABLE });
 		const { membership_id } = parsed.data;
 
+		const choiceRef = readChoiceRef(cookies);
 		const call = await callGoForAction(() =>
 			token !== null
 				? goAuthFetch('/v1/auth/login/company', {
-						body: { company_choice_token: token, membership_id }
+						body: { company_choice_token: token, membership_id },
+						// the email of the password step (parked with the token): its cookie, whatever other tab signed in since
+						headers: deviceHeaders(cookies, choiceRef)
 					})
 				: goFetch(cookies, '/v1/auth/company-switches', {
 						method: 'POST',
@@ -148,7 +152,8 @@ export const actions: Actions = {
 			if (!tokens.success) return failForm(502, { formErrorKey: 'auth.errors.unexpected' });
 			// the same cookies as a sign-in (the operator scope ends with the old session); establishSession also
 			// forgets the parked token, which is used once
-			establishSession(cookies, tokens.data);
+			// sign-in mode: this email's token is stored and the session remembers the email; a switch passes none (no new token)
+			establishSession(cookies, tokens.data, token !== null ? choiceRef : undefined);
 			redirect(303, landingAfterSignIn(tokens.data.must_change_password, nextOf(url)));
 		}
 

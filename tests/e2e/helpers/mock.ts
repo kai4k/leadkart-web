@@ -93,6 +93,8 @@ export async function listMockCalls(): Promise<
 		'x-forwarded-for': string | null;
 		/** Only a bulk chunk or a held-row retry carries one: the BFF forwards an allowlist of headers. */
 		'x-command-id': string | null;
+		/** Go's known-browser header: the cookie of the email being signed in, sent by the BFF (never the browser). */
+		'x-device-token': string | null;
 		at: number;
 	}>
 > {

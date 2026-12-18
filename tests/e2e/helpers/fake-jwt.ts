@@ -137,13 +137,16 @@ export function fakeLoginResponse(claimOverrides: Record<string, unknown> = {}):
 	refresh_token: string;
 	access_token_expires_at: string;
 	token_type: string;
+	device_token: string;
 } {
 	return {
 		access_token: fakeAccessToken(claimOverrides),
 		refresh_token: fakeRefreshToken(),
 		access_token_expires_at: new Date(Date.now() + 3_600_000).toISOString(),
 		token_type: 'Bearer',
-		must_change_password: false
+		must_change_password: false,
+		// a full sign-in answers the known-browser token (F7, BFF_API_CHANGES 5ap)
+		device_token: 'e2e-device-token'
 	};
 }
 

@@ -66,7 +66,10 @@ const MAX_TEXT = 1000;
 
 const SECRETS: ReadonlyArray<[RegExp, string]> = [
 	[/Bearer\s+[\w.~+/-]+=*/gi, 'Bearer [redacted]'],
-	[/((?:__Host-)?lk_[a-z_]+)=[^;\s,]*/gi, '$1=[redacted]'],
+	[/((?:__Host-)?lk_[a-z0-9_]+)=[^;\s,]*/gi, '$1=[redacted]'],
+	// Go's known-browser token (F7), as a header and as a JSON field
+	[/(x-device-token"?\s*[:=]\s*"?)[^\s",;}]+/gi, '$1[redacted]'],
+	[/("?device_token"?\s*[:=]\s*"?)[^\s",;}]+/gi, '$1[redacted]'],
 	// a bare JWT (header.payload.signature, base64url): a token that lost its "Bearer"
 	[/\beyJ[\w-]+\.[\w-]+\.[\w-]*/g, '[jwt]'],
 	// a query string after a URL or a path (`/api/v1/leads?search=…`): it carries what a person searched for

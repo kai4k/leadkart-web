@@ -33,6 +33,7 @@ import {
 	type SigninNotice
 } from '../api/signin-notice.ts';
 import { isProd } from './config';
+import { clearChoiceRef, clearDeviceRef } from './device.ts';
 
 export const ACCESS_COOKIE = (): string => (isProd() ? '__Host-lk_access' : 'lk_access');
 export const REFRESH_COOKIE = 'lk_refresh';
@@ -114,6 +115,8 @@ export function clearAuthCookies(cookies: Cookies): void {
 	cookies.delete(MCP_COOKIE, { path: '/' });
 	clearImpersonation(cookies);
 	clearCompanyChoice(cookies);
+	// which email the session was for goes with it; the browser's device cookie itself stays (device.ts)
+	clearDeviceRef(cookies);
 }
 
 /**
@@ -160,6 +163,7 @@ export function readCompanyChoice(cookies: Cookies): string | null {
  */
 export function clearCompanyChoice(cookies: Cookies): void {
 	cookies.delete(COMPANY_CHOICE_COOKIE, { path: COMPANY_CHOICE_PATH });
+	clearChoiceRef(cookies);
 }
 
 /** Long enough for the redirect to the sign-in page; a notice nobody read does not greet a later visit. */

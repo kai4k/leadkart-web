@@ -40,6 +40,7 @@ import {
 	failOutage,
 	goFailureKey
 } from '#lib/server/form-action.ts';
+import { deviceHashOf, deviceHeaders, setChoiceRef } from '#lib/server/device.ts';
 import { goAuthFetch, readGoError } from '#lib/server/go.ts';
 import { establishSession, tokenPairSchema } from '#lib/server/auth-refresh.ts';
 import { landingAfterSignIn, safeRedirectPath, withNext } from '#lib/server/redirect.ts';
@@ -84,7 +85,14 @@ export const actions: Actions = {
 			return failForm(422, { values, fieldKeys: validationFieldKeys(parsed.error) });
 		}
 
-		const call = await callGoForAction(() => goAuthFetch('/v1/auth/login', { body: parsed.data }));
+		// The known browser (device.ts): this email's cookie rides as X-Device-Token when the browser has one.
+		const deviceHash = deviceHashOf(parsed.data.email);
+		const call = await callGoForAction(() =>
+			goAuthFetch('/v1/auth/login', {
+				body: parsed.data,
+				headers: deviceHeaders(cookies, deviceHash)
+			})
+		);
 		if (!call.ok) return failOutage(call, values);
 		const resp = call.resp;
 
@@ -131,6 +139,8 @@ export const actions: Actions = {
 					return failForm(502, { values, formErrorKey: 'auth.errors.unexpected' });
 				clearAuthCookies(cookies);
 				setCompanyChoice(cookies, choice.data.company_choice_token, choice.data.expires_at);
+				// the choice step sends the same email's cookie (the hash only is parked with the token)
+				setChoiceRef(cookies, deviceHash);
 				const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
 				throw redirect(303, withNext('/choose-company', next));
 			}
@@ -158,7 +168,8 @@ export const actions: Actions = {
 			return failForm(502, { values, formErrorKey: 'auth.errors.unexpected' });
 		}
 		const tokens = parsedTokens.data;
-		establishSession(cookies, tokens);
+		// device_token: stored per email by establishSession, never handed to the browser (this action only redirects)
+		establishSession(cookies, tokens, deviceHash);
 
 		const next = safeRedirectPath(url.searchParams.get('next'), url.origin);
 		// SvelteKit form actions throw redirect() to navigate post-action.

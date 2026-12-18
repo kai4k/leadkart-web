@@ -322,7 +322,7 @@ describe('too many requests and a busy service count down like the lockout, in t
 
 	it('the lockout line says "1 second", not "1 seconds"', () => {
 		remount(failure('auth.errors.accountLocked', 1));
-		expect(target.textContent).toContain('Try again in 1 second.');
+		expect(target.textContent).toContain('Try again in 1 second, or ask');
 	});
 });
 
