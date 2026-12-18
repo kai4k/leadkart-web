@@ -100,6 +100,51 @@ test.describe('Leads: bulk changes', () => {
 		await expect(page.getByRole('checkbox', { name: /Lead number 3/ })).not.toBeChecked();
 	});
 
+	// Go 5bb: a page may be short and have more; the leads on pages that came one after the other are one list, so a
+	// bulk change takes the ticks from both
+	test('ticks made across a short page and the one after it go in one call', async ({ page }) => {
+		await registerMocks([
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: { items: [lead(1), lead(2)], has_more: true, next_cursor: 'c1', sort: 'created:desc' }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				query: { cursor: 'c1' },
+				status: 200,
+				body: { items: [lead(3)], has_more: false, sort: 'created:desc' }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
+			},
+			{
+				method: 'POST',
+				path: '/api/v1/crm/leads/stage-changes',
+				status: 200,
+				body: fakeBulkChange({ changed: 2, skipped: [] })
+			}
+		]);
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		await page.goto('/leads/all');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await tick(page, 1);
+		await expect(page.getByRole('checkbox', { name: /Lead number 3/ })).toBeVisible();
+		await expect(page.getByRole('checkbox', { name: /Lead number 1/ })).toBeChecked();
+		await tick(page, 3);
+		await page.getByRole('button', { name: 'Change stage' }).click();
+		const dialog = page.getByRole('dialog', { name: 'Change stage' });
+		await dialog.getByLabel('Stage').selectOption('interested');
+		await dialog.getByRole('button', { name: 'Change stage' }).click();
+		const [call] = await posts('/api/v1/crm/leads/stage-changes');
+		expect(JSON.parse(call!.body)).toEqual({ lead_ids: [U(1), U(3)], stage: 'interested' });
+	});
+
 	test('a lost stage asks why before it sends', async ({ page }) => {
 		await open(page);
 		await tick(page, 1);

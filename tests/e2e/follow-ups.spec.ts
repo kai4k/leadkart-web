@@ -196,6 +196,49 @@ test.describe('Follow-ups', () => {
 	});
 });
 
+test.describe('Follow-ups: searching (Go 5bb)', () => {
+	// the search for a phone or a name names leads first: a text that names more than Go may seek is still refused, and its copy stays
+	test('a search that names too many leads says to type more', async ({ page }) => {
+		await open(page, '/leads/followups', [
+			{
+				method: 'GET',
+				path: REMINDERS,
+				query: { ...ME, name: 'asha' },
+				status: 400,
+				body: { error: 'search_too_broad', message: 'raw' }
+			}
+		]);
+		await page.getByRole('searchbox').fill('asha');
+		await expect(page.getByText('Type more to narrow it', { exact: false })).toBeVisible();
+	});
+
+	test('a search searches past an empty page that has more, and says nothing matches only at the end', async ({
+		page
+	}) => {
+		await open(page, '/leads/followups', [
+			{
+				method: 'GET',
+				path: REMINDERS,
+				query: { ...ME, name: 'zzz' },
+				status: 200,
+				body: { items: [], has_more: true, next_cursor: 'z1', sort: 'due:asc' }
+			},
+			{
+				method: 'GET',
+				path: REMINDERS,
+				query: { ...ME, name: 'zzz', cursor: 'z1' },
+				status: 200,
+				body: { items: [], has_more: false, sort: 'due:asc' }
+			}
+		]);
+		await page.getByRole('searchbox').fill('zzz');
+		await expect(page.getByText('No follow-up matches')).toBeVisible();
+		expect(
+			(await reads()).filter((q) => q.get('name') === 'zzz').map((q) => q.get('cursor'))
+		).toEqual([null, 'z1']);
+	});
+});
+
 test.describe('Follow-ups: the default view is a visible filter', () => {
 	test("a rep's list says it is the reminders that remind them, and the chip can be removed", async ({
 		page
