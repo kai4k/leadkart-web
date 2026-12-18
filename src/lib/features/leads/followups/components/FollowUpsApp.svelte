@@ -10,7 +10,12 @@
 	import { untrack, type Component, type Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
-	import { ListPane, ListToolbar, type FilterBarField } from '#lib/components/data/index.ts';
+	import {
+		ListPane,
+		ListToolbar,
+		type FilterBarField,
+		type PageFilterChip
+	} from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
@@ -67,8 +72,19 @@
 	const canAct = $derived(session.canAny(...ACTION.leadManage));
 	// who reads no team's leads sees the reminders that remind them; so does one Home's "View all" of My reminders sent
 	// here (page state, never the URL), until they choose whose they want
-	const handedMine = untrack(() => page.state.followUpsResponsible === 'me');
-	const mine = $derived(handedMine || !session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll));
+	// It is a filter like the others: shown as a chip, and removing the chip lifts it.
+	let mine = $state(
+		untrack(
+			() =>
+				page.state.followUpsResponsible === 'me' ||
+				!session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll)
+		)
+	);
+	const mineChips = $derived<PageFilterChip[]>(
+		mine
+			? [{ key: 'responsible', label: 'Responsible', value: 'me', onRemove: () => (mine = false) }]
+			: []
+	);
 	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
@@ -152,6 +168,7 @@
 						{fields}
 						urlFilters={filters}
 						pageFilters={ownerOffered ? pageFilters : undefined}
+						chips={mineChips}
 						sort={listState.sort}
 						bind:filtersOpen
 					/>

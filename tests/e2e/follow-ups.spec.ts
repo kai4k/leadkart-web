@@ -190,6 +190,21 @@ test.describe('Follow-ups', () => {
 	});
 });
 
+test.describe('Follow-ups: the default view is a visible filter', () => {
+	test("a rep's list says it is the reminders that remind them, and the chip can be removed", async ({
+		page
+	}) => {
+		await open(page);
+		await expect(page.getByTestId('follow-ups-list')).toContainText('Lead 1');
+		await registerMocks([{ method: 'GET', path: REMINDERS, status: 200, body: rows([today()]) }]);
+		const chip = page.getByRole('button', { name: /Remove Responsible filter: me/ });
+		await expect(chip).toBeVisible();
+		await chip.click();
+		await expect(chip).toHaveCount(0);
+		await expect.poll(async () => (await reads()).at(-1)?.has('responsible')).toBe(false);
+	});
+});
+
 test.describe('Follow-ups: from Home', () => {
 	test("View all on a manager's My reminders opens the caller's own, as page state: the URL has no member id", async ({
 		page
@@ -217,6 +232,12 @@ test.describe('Follow-ups: from Home', () => {
 		// the card is responsible=me (a leaver's reminders the caller holds included), so View all opens that same set
 		await expect.poll(async () => (await reads()).at(-1)?.get('responsible')).toBe('me');
 		expect((await reads()).at(-1)?.getAll('owner')).toEqual([]);
+		// an active filter shows: the chip names it, and removing it lifts the mode
+		const chip = page.getByRole('button', { name: /Remove Responsible filter: me/ });
+		await expect(chip).toBeVisible();
+		await chip.click();
+		await expect(chip).toHaveCount(0);
+		await expect.poll(async () => (await reads()).at(-1)?.has('responsible')).toBe(false);
 		const url = new URL(page.url());
 		expect(url.pathname).toBe('/leads/followups');
 		expect(url.search).toBe('?due=today');
