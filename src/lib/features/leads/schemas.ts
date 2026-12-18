@@ -133,12 +133,15 @@ export type BulkTemperatureRequest = z.input<typeof GoBulkTemperatureRequest>;
 export type BulkRemindersRequest = z.input<typeof GoBulkRemindersRequest>;
 
 /** The bulk stage form: the stage, and why when it is lost (Go refuses a lost stage without a reason). */
+const lostNeedsReason = (v: { stage: string; lost_reason?: string }) =>
+	v.stage !== LOST_STAGE || Boolean(v.lost_reason);
+const LOST_STAGE = 'lost';
 export const bulkStageSchema = z
 	.object({
 		stage: z.enum(['new', 'contacted', 'interested', 'negotiation', 'converted', 'lost']),
 		lost_reason: z.string().trim().max(500).optional()
 	})
-	.refine((v) => v.stage !== 'lost' || Boolean(v.lost_reason), {
+	.refine(lostNeedsReason, {
 		path: ['lost_reason'],
 		message: 'form.required'
 	});

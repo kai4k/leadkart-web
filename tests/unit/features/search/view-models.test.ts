@@ -13,7 +13,7 @@ describe('pageEntries', () => {
 	const named = (label: string) => entries.filter((e) => e.label === label).map((e) => e.app);
 
 	it('a label several apps use says its app', () => {
-		expect(named('Import inbox')).toEqual(['Payments', 'Stock', 'Purchase']);
+		expect(named('Import inbox')).toEqual(['Leads', 'Payments', 'Stock', 'Purchase']);
 		expect(named('Orders').sort()).toEqual(['Orders', 'Purchase']);
 		expect(named('Payments').sort()).toEqual(['Payments', 'Purchase']);
 	});
