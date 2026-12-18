@@ -13,7 +13,7 @@ import { locationLabel, STATE_NOT_SET } from './view-models';
 import type { CrmLeadDto } from './schemas';
 
 /**
- * Go's `name=` filter takes any text (a contains match), so the typeahead's rule is the one every picker uses:
+ * Go's `name=` filter is the start of the contact's name, any case, so the typeahead's rule is the one every picker uses:
  * asked from two characters, counted as Go counts them, cut at 100 (`serverSearchText`). `withState`: an option says
  * when its lead has no state (the quotation's customer, whose GST is worked out from it; not the cheque's).
  *
