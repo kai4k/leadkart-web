@@ -48,6 +48,8 @@ export interface ViewAllAction {
 	readonly label: string;
 	readonly name: string;
 	readonly link: HomeLinkKey;
+	/** The page state the link opens the list with (never the address): the card's own set, narrowed the way the card is. */
+	readonly state?: Partial<App.PageState>;
 }
 
 /** What a list card ends with: a quiet note on the left, "View all" into the owning app on the right. */
@@ -59,7 +61,12 @@ export interface ViewAll {
 /** A footer as drawn: its link resolved to the address of an app the caller may open. */
 export interface ShownFooter {
 	readonly note?: string;
-	readonly action?: { readonly label: string; readonly name: string; readonly href: string };
+	readonly action?: {
+		readonly label: string;
+		readonly name: string;
+		readonly href: string;
+		readonly state?: Partial<App.PageState>;
+	};
 }
 
 /**
@@ -71,12 +78,13 @@ export function viewAll(
 	t: Translate,
 	link: HomeLinkKey,
 	card: string,
-	total?: { count: number; capped?: boolean }
+	total?: { count: number; capped?: boolean },
+	state?: Partial<App.PageState>
 ): ViewAllAction {
 	const label = total
 		? t('home.viewAllCount', { count: total.count, capped: String(total.capped === true) })
 		: t('home.viewAll');
-	return { label, name: t('home.viewAllName', { label, card }), link };
+	return { label, name: t('home.viewAllName', { label, card }), link, ...(state ? { state } : {}) };
 }
 
 /**
@@ -88,7 +96,12 @@ export function shownFooter(footer: ViewAll | undefined, links: AppLinks): Shown
 	const href = footer.action ? links[footer.action.link] : undefined;
 	const action =
 		footer.action && href
-			? { label: footer.action.label, name: footer.action.name, href }
+			? {
+					label: footer.action.label,
+					name: footer.action.name,
+					href,
+					...(footer.action.state ? { state: footer.action.state } : {})
+				}
 			: undefined;
 	return footer.note || action ? { note: footer.note, action } : undefined;
 }

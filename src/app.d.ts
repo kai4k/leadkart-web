@@ -62,6 +62,11 @@ declare global {
 			 * the address bar (CLAUDE.md rule 10).
 			 */
 			chequeHandoff?: ChequeHandoff;
+			/**
+			 * Home's "View all" of the caller's own reminders opens the follow-ups worklist with the owner filter on the
+			 * caller (`presetOwners`). In the state, never the URL: a member's id stays out of the address bar (rule 10).
+			 */
+			followUpsOwner?: 'me';
 		}
 		// interface Platform {}
 	}

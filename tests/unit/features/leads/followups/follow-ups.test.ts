@@ -4,7 +4,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import { FOLLOW_UP_SORT, FOLLOW_UPS_LIST } from '#lib/features/leads/followups/list-config.ts';
-import { followUpListParams, followUpRow } from '#lib/features/leads/followups/view-models.ts';
+import {
+	followUpListParams,
+	followUpRow,
+	presetOwners
+} from '#lib/features/leads/followups/view-models.ts';
 import { fakeReminder } from '../../../../support/fake/vitest.ts';
 
 const NOW = new Date('2026-12-18T10:00:00+05:30');
@@ -117,5 +121,16 @@ describe('FOLLOW_UPS_LIST', () => {
 	it('offers every reminder type the contract has', () => {
 		const type = FOLLOW_UPS_LIST.fields.find((f) => f.key === 'type');
 		expect(type?.options?.map((o) => o.value)).toEqual(['callback', 'mature_lead', 'manual']);
+	});
+});
+
+describe('presetOwners', () => {
+	it('Home\'s View all hands over "my own": the owner filter starts as the caller, from the page state', () => {
+		expect(presetOwners({ followUpsOwner: 'me' }, MEMBER)).toEqual([MEMBER]);
+	});
+
+	it('is nothing without the hand-over, or without a caller', () => {
+		expect(presetOwners({}, MEMBER)).toBeUndefined();
+		expect(presetOwners({ followUpsOwner: 'me' }, undefined)).toBeUndefined();
 	});
 });

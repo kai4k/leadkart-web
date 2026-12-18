@@ -189,3 +189,37 @@ test.describe('Follow-ups', () => {
 		await expect(page.getByText('Nothing to follow up')).toHaveCount(0);
 	});
 });
+
+test.describe('Follow-ups: from Home', () => {
+	test("View all on a manager's My reminders opens the caller's own, as page state: the URL has no member id", async ({
+		page
+	}) => {
+		await signInAsTier(page, {
+			tier: 'tenant-user',
+			permissions: ['crm.leads.read', 'crm.leads.read_team', 'crm.leads.manage', 'crm.leads.assign']
+		});
+		await registerMocks([
+			{ method: 'GET', path: REMINDERS, status: 200, body: rows([today()]) },
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: TEST_MEMBERSHIP_ID, display_name: 'Neha Verma', status: 'active' }] }
+			}
+		]);
+		await page.goto('/home');
+		await page.waitForSelector('html[data-hydrated="true"]');
+		await page
+			.locator('[data-widget="my_reminders"]')
+			.getByRole('link', { name: /^View all/ })
+			.click();
+		await expect(page.getByTestId('follow-ups-list')).toBeVisible();
+		await expect
+			.poll(async () => (await reads()).at(-1)?.getAll('owner'))
+			.toEqual([TEST_MEMBERSHIP_ID]);
+		const url = new URL(page.url());
+		expect(url.pathname).toBe('/leads/followups');
+		expect(url.search).toBe('?due=today');
+		expect(url.href).not.toContain(TEST_MEMBERSHIP_ID);
+	});
+});

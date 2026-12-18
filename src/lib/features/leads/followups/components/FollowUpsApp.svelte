@@ -7,7 +7,8 @@
 	 * the members, the team and the typed phone or name (page state, brought back with Back by the page's snapshot).
 	 * Go's pages may be short or empty and still have more: the list goes on loading (`followUpsList`).
 	 */
-	import type { Component, Snippet } from 'svelte';
+	import { untrack, type Component, type Snippet } from 'svelte';
+	import { page } from '$app/state';
 	import { resolve } from '$app/paths';
 	import { ListPane, ListToolbar, type FilterBarField } from '#lib/components/data/index.ts';
 	import type { MemberFieldProps } from '#lib/components/data/FilterBar.svelte';
@@ -33,6 +34,7 @@
 	import {
 		followUpListParams,
 		followUpRow,
+		presetOwners,
 		type FollowUpPageFilters,
 		type FollowUpRowVm,
 		type FollowUpUrlFilters
@@ -69,6 +71,16 @@
 	const ownerOffered = $derived(session.canAny(...ACTION.leadAssign));
 	const owners = $derived(ownerOffered ? (pageFilters?.values ?? {}) : {});
 	nameMemberFilters(() => (ownerOffered ? pageFilters : undefined));
+	// opened from Home's "View all" of my own reminders: the owner filter starts as the caller (page state, never the URL),
+	// once, so the person can still clear it
+	$effect(() => {
+		untrack(() => {
+			const preset = presetOwners(page.state, session.principal?.membershipId);
+			if (!preset || !ownerOffered || !pageFilters || pageFilters.hasActive) return;
+			pageFilters.set('owner', preset);
+			for (const id of preset) pageFilters.name(id, 'Me');
+		});
+	});
 	const fields = $derived<FilterBarField[]>(
 		ownerOffered
 			? [
