@@ -36,7 +36,9 @@ test('a reminder is listed with its lead, rescheduled and done', async ({ page }
 			).body
 		);
 		const leadId = String(lead.id);
-		const me = String(asRecord((await call('GET', '/api/v1/auth/me')).body).membership_id);
+		const me = String(
+			asRecord((await call('GET', '/api/v1/auth/me/capabilities')).body).membership_id
+		);
 		const dueAt = new Date(Date.now() + 2 * HOUR).toISOString();
 		const made = asRecord(
 			(
