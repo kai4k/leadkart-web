@@ -28,7 +28,9 @@
 			' · '
 		)}{/snippet}
 	{#snippet amount()}
-		<span class="font-medium" data-testid="lead-quote">{card.quote.text}</span>
+		<span class="font-medium" data-testid="lead-quote">
+			{card.quote.free ? 'Free' : card.quote.text}
+		</span>
 		{#if card.quote.listText}
 			<span class="text-muted-foreground line-through">{card.quote.listText}</span>
 		{/if}

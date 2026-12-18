@@ -122,6 +122,7 @@ export {
 	UserMinus,
 	UserPlus,
 	Users,
+	Wallet,
 	UsersRound,
 	X,
 	XCircle

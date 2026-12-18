@@ -7,6 +7,7 @@ import { fake, type Overrides } from '../support/fake/playwright.ts';
 import {
 	LeadWalletResponse,
 	MarketplaceLeadDetailDto,
+	LeadWalletEntryDto,
 	MarketplaceLeadDto,
 	PurchaseDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
@@ -83,7 +84,7 @@ test.describe('Marketplace: the storefront', () => {
 		await expect(page).toHaveURL(/\/marketplace\/browse$/);
 		const list = page.getByTestId('marketplace-list');
 		await expect(list.getByText('R*** P*** 2')).toBeVisible();
-		await expect(list.getByText('Free during pilot').first()).toBeVisible();
+		await expect(list.getByTestId('lead-quote').first()).toHaveText('Free');
 		await expect(page.getByTestId('allowance-banner')).toContainText('38 of 50 left');
 		await list.getByRole('link', { name: /R\*\*\* P\*\*\* 1/ }).click();
 		await expect(page).toHaveURL(new RegExp(`/marketplace/browse/${U(1)}$`));
@@ -118,9 +119,9 @@ test.describe('Marketplace: the storefront', () => {
 		await open(page, '/marketplace/browse');
 		await expect(page.getByTestId('allowance-banner')).toContainText('Free during pilot');
 		await expect(page.getByTestId('allowance-banner')).toContainText(/used|allowance/i);
-		await expect(
-			page.getByTestId('marketplace-list').getByText('Free during pilot').first()
-		).toBeVisible();
+		await expect(page.getByTestId('marketplace-list').getByTestId('lead-quote').first()).toHaveText(
+			'Free'
+		);
 	});
 
 	test('no leads says so', async ({ page }) => {
@@ -363,4 +364,55 @@ test.describe('Marketplace: my purchases', () => {
 		await open(page, '/marketplace/purchases', READ);
 		await expect(page.getByText('No purchases yet')).toBeVisible();
 	});
+});
+
+test.describe('Marketplace: the wallet', () => {
+	const READ = ['marketplace.wallet.read'];
+	const entry = (n: number, over: Overrides<typeof LeadWalletEntryDto> = {}) =>
+		fake(LeadWalletEntryDto, {
+			id: U(70 + n),
+			kind: 'complimentary_use',
+			amount_paisa: 0,
+			list_price_paisa: 25000,
+			allowance_used_after: 12 + n,
+			...over
+		});
+	const statement = (n: number) => ({
+		items: Array.from({ length: n }, (_, i) => entry(i + 1)),
+		has_more: false,
+		sort: 'at:desc'
+	});
+
+	test('shows the allowance cards and the statement', async ({ page }) => {
+		await registerMocks([
+			walletMock(),
+			{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(3) }
+		]);
+		await open(page, '/marketplace/wallet', READ);
+		const view = page.getByTestId('wallet-view');
+		await expect(view.getByText('38 of 50 left').first()).toBeVisible();
+		await expect(view.getByText('Allowance used')).toBeVisible();
+		await expect(view.getByText('Free lead').first()).toBeVisible();
+	});
+
+	test('an empty statement says so', async ({ page }) => {
+		await registerMocks([
+			walletMock(),
+			{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(0) }
+		]);
+		await open(page, '/marketplace/wallet', READ);
+		await expect(page.getByText('No lead activity yet')).toBeVisible();
+	});
+
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: ${screen.promise}`, async ({ page }) => {
+			await registerMocks([
+				walletMock(),
+				{ method: 'GET', path: '/api/v1/lead-wallet/entries', status: 200, body: statement(8) }
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await open(page, '/marketplace/wallet', READ);
+			await screen.expectScreen(page, page.getByTestId('wallet-view'));
+		});
+	}
 });

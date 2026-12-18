@@ -74,7 +74,8 @@ describe('the lead card', () => {
 		const text = document.body.textContent ?? '';
 		expect(text).toContain('R*** P***');
 		expect(text).toContain('Premium');
-		expect(text).toContain('Free during pilot');
+		expect(text).toContain('Free');
+		expect(text).toContain('₹250');
 		expect(text).toContain('3 of 6 bought');
 	});
 });

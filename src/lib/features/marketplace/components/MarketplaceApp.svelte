@@ -13,6 +13,7 @@
 	import { marketViewsFor, type MarketView } from '../views';
 	import BrowseView from './BrowseView.svelte';
 	import PurchasesView from './PurchasesView.svelte';
+	import WalletView from './WalletView.svelte';
 
 	let {
 		view,
@@ -43,5 +44,7 @@
 		<BrowseView {id} {listState} />
 	{:else if view === 'purchases'}
 		<PurchasesView {id} />
+	{:else}
+		<WalletView />
 	{/if}
 </div>
