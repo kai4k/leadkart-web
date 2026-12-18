@@ -251,6 +251,7 @@
 		"sortBy": "Sort: {label}",
 		"filters": "Filters",
 		"clearAll": "Clear all",
+		"clearFilters": "Clear filters",
 		"layout": "Layout",
 		"layoutList": "List",
 		"layoutRegister": "Register",

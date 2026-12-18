@@ -142,6 +142,9 @@ test.describe('Leads: the list', () => {
 		]);
 		await open(page, '/leads/all?stage=interested');
 		await expect(page.getByText('No lead matches')).toBeVisible();
+		// the empty state offers to clear what narrowed it
+		await page.getByRole('button', { name: 'Clear filters' }).click();
+		await expect(page).not.toHaveURL(/stage=/);
 		await page.goto('/leads/mine');
 		await page.waitForSelector('html[data-hydrated="true"]');
 		await expect(page.getByTestId('leads-list')).toBeVisible();

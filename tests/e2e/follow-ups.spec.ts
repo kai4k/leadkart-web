@@ -205,6 +205,22 @@ test.describe('Follow-ups: the default view is a visible filter', () => {
 	});
 });
 
+test.describe('Follow-ups: an empty list under a filter', () => {
+	test('says no follow-up matches and clears every filter, the Responsible chip included', async ({
+		page
+	}) => {
+		await open(page, '/leads/followups', [
+			{ method: 'GET', path: REMINDERS, query: ME, status: 200, body: rows([]) }
+		]);
+		await expect(page.getByText('No follow-up matches')).toBeVisible();
+		await expect(page.getByText('Nothing to follow up')).toHaveCount(0);
+		await registerMocks([{ method: 'GET', path: REMINDERS, status: 200, body: rows([today()]) }]);
+		await page.getByRole('button', { name: 'Clear filters' }).click();
+		await expect(page.getByRole('button', { name: /Remove Responsible filter/ })).toHaveCount(0);
+		await expect.poll(async () => (await reads()).at(-1)?.has('responsible')).toBe(false);
+	});
+});
+
 test.describe('Follow-ups: from Home', () => {
 	test("View all on a manager's My reminders opens the caller's own, as page state: the URL has no member id", async ({
 		page

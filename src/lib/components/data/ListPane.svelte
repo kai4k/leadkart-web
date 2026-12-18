@@ -33,7 +33,7 @@
 		/** what the rows are, plural, for the error line ("leads") */
 		noun: string;
 		/** shown when the list is empty (a filter that matches nothing, or nothing yet) */
-		empty: { title: string; description: string };
+		empty: { title: string; description: string; clear?: () => void };
 		/** the app's one create action, when the caller may create */
 		action?: Snippet;
 		/** search and filters */

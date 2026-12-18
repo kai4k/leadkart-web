@@ -108,6 +108,14 @@
 			: FOLLOW_UP_FILTER_FIELDS
 	);
 
+	// the empty state's way out: every filter on, the Responsible chip and the typed search too
+	function clearFilters() {
+		filters.clearAll();
+		if (ownerOffered) pageFilters?.clearAll();
+		mine = false;
+		search.value = '';
+	}
+
 	const followUps = followUpsList(() =>
 		followUpListParams(
 			filters.filters,
@@ -148,8 +156,15 @@
 				noun="follow-ups"
 				testId="follow-ups-list"
 				rowKey={(r) => r.id}
-				empty={filters.hasActive || (ownerOffered && pageFilters?.hasActive) || search.value !== ''
-					? { title: 'No follow-up matches', description: 'Try a different filter.' }
+				empty={filters.hasActive ||
+				(ownerOffered && pageFilters?.hasActive) ||
+				mine ||
+				search.value !== ''
+					? {
+							title: 'No follow-up matches',
+							description: 'Try a different filter.',
+							clear: clearFilters
+						}
 					: {
 							title: 'Nothing to follow up',
 							description: 'Follow-ups you set on a lead show up here when they are due.'

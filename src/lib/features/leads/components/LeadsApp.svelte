@@ -145,6 +145,12 @@
 				]
 			: []
 	);
+	// the empty state's way out: every filter on, the typed search too
+	function clearFilters() {
+		filters.clearAll();
+		if (ownerOffered) pageFilters?.clearAll();
+		search.value = '';
+	}
 	const canAssignBook = $derived(Boolean(bookId) && session.canAny(...ACTION.leadAssign));
 	let assigningBook = $state(false);
 	// the book's handover dialog, fetched when first opened: typed by what it is handed here, so the generic dialog
@@ -267,7 +273,11 @@
 					(ownerOffered && pageFilters?.hasActive) ||
 					bookChip.length > 0 ||
 					search.value !== ''
-						? { title: 'No lead matches', description: 'Try a different filter.' }
+						? {
+								title: 'No lead matches',
+								description: 'Try a different filter.',
+								clear: clearFilters
+							}
 						: view === 'handover'
 							? {
 									title: 'Nothing to hand over',
