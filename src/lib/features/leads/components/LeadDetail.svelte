@@ -83,10 +83,16 @@
 	const callReturn = createCallReturn(() => (offerLog = true));
 	$effect(() => () => callReturn.dispose());
 	const contactText = createContactText();
+	// a lead with a follow-up pending is nudged, a lead without one is greeted
+	const chatText = (lead: { contact_name: string; next_follow_up_at?: string }) =>
+		lead.next_follow_up_at
+			? contactText.followUp(lead.contact_name)
+			: contactText.greeting(lead.contact_name);
 	// the record's keys (DetailPane): the same actions as its Edit and Log call buttons, under the same rules
 	const recordKeys = (lead: {
 		stage: Parameters<typeof isTerminal>[0];
 		contact_name: string;
+		next_follow_up_at?: string;
 		phone_e164?: string | null;
 	}) => ({
 		...(telLink(lead.phone_e164)
@@ -96,11 +102,7 @@
 						window.location.href = telLink(lead.phone_e164) ?? '';
 					},
 					w: () =>
-						window.open(
-							waMeLink(contactText.greeting(lead.contact_name), lead.phone_e164),
-							'_blank',
-							'noopener,noreferrer'
-						)
+						window.open(waMeLink(chatText(lead), lead.phone_e164), '_blank', 'noopener,noreferrer')
 				}
 			: {}),
 		...(canManage ? { e: () => (edit = true) } : {}),
@@ -204,7 +206,7 @@
 					size="md"
 					phone={lead.phone_e164}
 					name={lead.contact_name}
-					whatsappText={contactText.greeting(lead.contact_name)}
+					whatsappText={chatText(lead)}
 					onCall={() => callReturn.called()}
 				/>
 				{#if canManage}

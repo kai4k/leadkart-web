@@ -127,14 +127,11 @@ test.describe('Follow-ups', () => {
 		}
 	});
 
-	test('a row has Call and WhatsApp links to the lead', async ({ page }) => {
+	test('a row has a Call link and no chat', async ({ page }) => {
 		await open(page);
 		const r = row(page, 'Lead 1');
 		await expect(r.locator('[data-contact="call"]')).toHaveAttribute('href', 'tel:+919812345601');
-		await expect(r.locator('[data-contact="whatsapp"]')).toHaveAttribute(
-			'href',
-			/^https:\/\/wa\.me\/919812345601/
-		);
+		await expect(r.locator('[data-contact="whatsapp"]')).toHaveCount(0);
 	});
 
 	test('Done removes the row', async ({ page }) => {

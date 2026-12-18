@@ -14,8 +14,6 @@
 		href: string;
 		current: boolean;
 		onclick: (event: MouseEvent) => void;
-		/** the chat's opening text (the caller's own words) */
-		whatsappText: string;
 		/** Done and Reschedule are offered only to a person who may manage leads */
 		canAct: boolean;
 		/** Done is on its way */
@@ -23,14 +21,12 @@
 		onDone: () => void;
 		onReschedule: () => void;
 	};
-	let { row, href, current, onclick, whatsappText, canAct, busy, onDone, onReschedule }: Props =
-		$props();
+	let { row, href, current, onclick, canAct, busy, onDone, onReschedule }: Props = $props();
 </script>
 
 <ListRow {href} {onclick} {current}>
 	{#snippet title()}{row.leadName}{/snippet}
-	{#snippet sub()}{[row.city, row.typeLabel].filter(Boolean).join(' · ')}{/snippet}
-	{#snippet meta()}{[row.notes, row.ownerName].filter(Boolean).join(' · ')}{/snippet}
+	{#snippet sub()}{[row.city, row.typeLabel, row.notes].filter(Boolean).join(' · ')}{/snippet}
 	{#snippet amount()}
 		<Badge variant={row.overdue ? 'danger' : 'neutral'} title={row.dueExact}>
 			<time datetime={row.dueAt}>{row.dueLabel}</time>
@@ -38,7 +34,7 @@
 	{/snippet}
 	{#snippet trailing()}
 		<span class="inline-flex shrink-0 items-center gap-1">
-			<ContactActions phone={row.phone} name={row.leadName} {whatsappText} />
+			<ContactActions phone={row.phone} name={row.leadName} chat={false} />
 			{#if canAct}
 				<Button
 					variant="secondary"

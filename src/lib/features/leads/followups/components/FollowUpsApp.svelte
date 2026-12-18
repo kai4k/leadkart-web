@@ -15,12 +15,7 @@
 	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
 	import { EmptyState } from '#lib/components/ui/index.ts';
 	import { AlarmClock } from '#lib/icons/index.ts';
-	import {
-		createContactText,
-		createPaneSelection,
-		listQuery,
-		type ListState
-	} from '#lib/hooks/index.ts';
+	import { createPaneSelection, listQuery, type ListState } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { ACTION, P, session } from '#lib/features/auth/index.ts';
 	import {
@@ -65,7 +60,6 @@
 	const pageFilters = $derived(listState.page);
 	const search = $derived(listState.search);
 
-	const contactText = createContactText();
 	const views = $derived(
 		leadViewsFor(session.canAny).map((v) => ({ href: leadNavHref(v.id), label: v.label }))
 	);
@@ -166,7 +160,6 @@
 						href={openPath(r.leadId)}
 						onclick={selection.linkClick(r.leadId)}
 						current={r.leadId === id}
-						whatsappText={contactText.followUp(r.leadName)}
 						{canAct}
 						busy={done.isPending && done.variables?.id === r.id}
 						onDone={() => done.mutate({ id: r.id, leadId: r.leadId })}

@@ -16,20 +16,30 @@
 	type Props = {
 		phone: string | null | undefined;
 		name: string;
-		whatsappText: string;
+		whatsappText?: string;
 		size?: 'sm' | 'md';
 		onCall?: () => void;
 		onWhatsapp?: () => void;
+		/** false: the call link alone (a row with no room for the chat; its record offers both) */
+		chat?: boolean;
 	};
-	let { phone, name, whatsappText, size = 'sm', onCall, onWhatsapp }: Props = $props();
+	let {
+		phone,
+		name,
+		whatsappText = '',
+		size = 'sm',
+		onCall,
+		onWhatsapp,
+		chat: withChat = true
+	}: Props = $props();
 
 	const tel = $derived(telLink(phone));
 	// the number `telLink` read (E.164): wa.me wants the country code too, which a typed `98765 43210` lacks
-	const chat = $derived(tel ? waMeLink(whatsappText, tel.slice('tel:'.length)) : null);
+	const chat = $derived(tel && withChat ? waMeLink(whatsappText, tel.slice('tel:'.length)) : null);
 	const buttonSize = $derived(size === 'sm' ? 'icon-sm' : 'sm');
 </script>
 
-{#if tel && chat}
+{#if tel}
 	<span class="inline-flex shrink-0 items-center gap-1" data-slot="contact-actions">
 		<Button
 			variant="secondary"
@@ -42,18 +52,18 @@
 			<Icon icon={Phone} size="xs" />
 			{#if size === 'md'}{$_('contact.call')}{/if}
 		</Button>
-		<Button
-			variant="secondary"
-			size={buttonSize}
-			href={chat}
-			target="_blank"
-			rel="noopener noreferrer"
-			aria-label={$_('contact.chatName', { values: { name } })}
-			data-contact="whatsapp"
-			onclick={() => onWhatsapp?.()}
-		>
-			<Icon icon={MessageCircle} size="xs" />
-			{#if size === 'md'}{$_('contact.chat')}{/if}
-		</Button>
+		{#if chat}<Button
+				variant="secondary"
+				size={buttonSize}
+				href={chat}
+				target="_blank"
+				rel="noopener noreferrer"
+				aria-label={$_('contact.chatName', { values: { name } })}
+				data-contact="whatsapp"
+				onclick={() => onWhatsapp?.()}
+			>
+				<Icon icon={MessageCircle} size="xs" />
+				{#if size === 'md'}{$_('contact.chat')}{/if}
+			</Button>{/if}
 	</span>
 {/if}
