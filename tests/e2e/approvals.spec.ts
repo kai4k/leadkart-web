@@ -148,7 +148,7 @@ test.describe('Approvals: discounts to decide', () => {
 
 	// APR-I7: a refused Approve says why in the pane, in Go's words for the code.
 	for (const [status, code, words] of [
-		[422, 'exceeds_outstanding', 'more than the customer still owes'],
+		[422, 'exceeds_outstanding', 'more than this bill owes'],
 		[403, 'over_your_limit', 'above your own limit'],
 		[409, 'invalid_state_transition', 'has just been decided']
 	] as const) {
@@ -276,6 +276,13 @@ test.describe('Approvals: writing off a balance', () => {
 				path: `/api/v1/orders/orders/${U(30)}/credit-notes`,
 				status: 200,
 				body: { credit_notes: [] }
+			},
+			// an order holds its receipts: none to show here
+			{
+				method: 'GET',
+				path: '/api/v1/orders/receipts',
+				status: 200,
+				body: { items: [], has_more: false, sort: 'date:desc' }
 			},
 			{
 				method: 'GET',
