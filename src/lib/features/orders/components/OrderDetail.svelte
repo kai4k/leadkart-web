@@ -123,13 +123,13 @@
 	const due = $derived(detail.data ? amountDue(detail.data, invoiced, payments.data) : undefined);
 	// an invoice that holds more than it bills: what can be paid back to the customer (Go's figure, never re-computed)
 	const overpaid = $derived(invoiced ? invoiceCredit(detail.data?.receivable) : 0);
-	// while the token is set against the invoice, or the invoice's balance opens, the figure is not final: no balance
-	// receipt, no prefill and no write-off sum from it
-	const dueNow = $derived(wait === 'applying' || wait === 'receivable' ? undefined : due);
 	const canWriteOff = $derived(session.canAny(P.ordersWriteOffsManage));
 
 	// what the order waits for by event, and Try again for the step that has stalled (the step's own permission)
 	const wait = $derived(detail.data ? orderWait(detail.data, canSeeInvoice) : null);
+	// while the token is set against the invoice, or the invoice's balance opens, the figure is not final: no balance
+	// receipt, no prefill and no write-off sum from it
+	const dueNow = $derived(wait === 'applying' || wait === 'receivable' ? undefined : due);
 	const stalled = $derived(detail.data && wait ? orderWaitStalled(detail.data, wait) : false);
 	const againToken = retryReceiptMutation();
 	const againStock = retryStockReleaseMutation();

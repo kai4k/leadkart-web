@@ -60,7 +60,10 @@ function fakeList(items: Bill[], hasNextPage = false): InfiniteList<Bill> {
 		isFetching: false,
 		isFetchingNextPage: false,
 		hasNextPage,
-		truncated: false
+		truncated: false,
+		searching: false,
+		paused: false,
+		keepSearching: () => {}
 	};
 }
 

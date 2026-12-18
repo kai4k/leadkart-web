@@ -145,4 +145,32 @@ describe('createListState', () => {
 		dispose();
 		d2();
 	});
+
+	describe('readBack: the sort Go applied, from a list that has settled', () => {
+		const NO_PAGE_CONFIG: ListConfig<Url, Page> = { ...CONFIG, sort: { options: [NEWEST, NAME] } };
+		const readBackFrom = (list: { isFetching: boolean; meta?: { sort?: string } } | undefined) => {
+			at('http://x/leads/all');
+			const { value, dispose } = inRoot(() => {
+				const made = createListState(NO_PAGE_CONFIG);
+				made.readBack(() => list);
+				return made;
+			});
+			flushSync();
+			const shown = value.sort.value;
+			dispose();
+			return shown;
+		};
+
+		it('shows the order Go answered once the read has settled', () => {
+			expect(readBackFrom({ isFetching: false, meta: { sort: 'name:asc' } })).toBe('name:asc');
+		});
+
+		it('ignores the meta of the last sort while another one is loading', () => {
+			expect(readBackFrom({ isFetching: true, meta: { sort: 'name:asc' } })).toBe('created:desc');
+		});
+
+		it('ignores a list that is not there', () => {
+			expect(readBackFrom(undefined)).toBe('created:desc');
+		});
+	});
 });

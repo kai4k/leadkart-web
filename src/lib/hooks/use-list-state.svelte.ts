@@ -33,6 +33,11 @@ export interface ListState<U extends ListUrlFilters, P extends PageFiltersBase> 
 	readonly page: PageFilters<P> | undefined;
 	readonly sort: ListSort;
 	readonly search: ListSearch;
+	/**
+	 * Shows the order Go applied (the first page's `meta.sort`) when the address did not say, from a read that has
+	 * settled: while another sort loads, the meta is still the last one's. Call it during component setup.
+	 */
+	readBack(list: () => { isFetching: boolean; meta?: { sort?: string } } | undefined): void;
 	/** the bulk selection's scope: filters, page filters and search; not the sort */
 	readonly scopeKey: string;
 	/** SvelteKit's `snapshot` of the list's page: opaque keys only */
@@ -62,12 +67,21 @@ export function createListState<U extends ListUrlFilters, P extends PageFiltersB
 		typeof config.sort === 'function' ? config.sort(view(), page.url.searchParams) : config.sort
 	);
 
+	// kept as an effect of the state, never copied into a page (a stale meta would reset the sort Go just applied)
+	const readBack: ListState<U, P>['readBack'] = (list) => {
+		$effect(() => {
+			const read = list();
+			if (read && !read.isFetching) sort.applied(read.meta?.sort);
+		});
+	};
+
 	return {
 		config,
 		filters,
 		page: pageFilters,
 		sort,
 		search,
+		readBack,
 		get scopeKey() {
 			// each part under its own name: a URL filter called `page` or `q` is never shadowed (the sort is never in the URL
 			// filters, so it stays out of the scope)
