@@ -160,14 +160,16 @@ describe('a supplier’s credit to apply', () => {
 					source_id: ID,
 					number: 'PAY-0007',
 					date: '2026-11-07',
-					available_paise: 50_000
+					available_paise: 50_000,
+					settling: false
 				},
 				{
 					source_kind: 'opening',
 					source_id: SUP,
 					number: '',
 					date: '2026-04-01',
-					available_paise: 30_000
+					available_paise: 30_000,
+					settling: false
 				}
 			],
 			...over

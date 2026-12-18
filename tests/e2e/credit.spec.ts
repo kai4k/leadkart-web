@@ -338,14 +338,16 @@ test.describe('a supplier’s credit to apply', () => {
 							source_id: PAYMENT,
 							number: 'PAY-0007',
 							date: '2026-11-07',
-							available_paise: 500_000
+							available_paise: 500_000,
+							settling: false
 						},
 						{
 							source_kind: 'opening',
 							source_id: U(0xf1),
 							number: '',
 							date: '2026-04-01',
-							available_paise: 300_000
+							available_paise: 300_000,
+							settling: false
 						}
 					]
 				})
