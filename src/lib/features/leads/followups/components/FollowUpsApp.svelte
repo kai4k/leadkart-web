@@ -90,6 +90,14 @@
 		!mineLifted && (handedMine || !session.canAny(P.crmLeadsReadTeam, P.crmLeadsReadAll))
 	);
 	const mineOn = $derived(responsibleMe(owners, mine));
+	function liftMine() {
+		mineLifted = true;
+		if (handedMine)
+			replaceState(`${page.url.pathname}${page.url.search}` as ResolvedPathname, {
+				...page.state,
+				followUpsResponsible: undefined
+			});
+	}
 	const mineChips = $derived<PageFilterChip[]>(
 		mineOn
 			? [
@@ -97,14 +105,7 @@
 						key: 'responsible',
 						label: 'Responsible',
 						value: 'me',
-						onRemove: () => {
-							mineLifted = true;
-							if (handedMine)
-								replaceState(`${page.url.pathname}${page.url.search}` as ResolvedPathname, {
-									...page.state,
-									followUpsResponsible: undefined
-								});
-						}
+						onRemove: liftMine
 					}
 				]
 			: []
@@ -129,11 +130,12 @@
 			: FOLLOW_UP_FILTER_FIELDS
 	);
 
-	// the empty state's way out: every filter on, the Responsible chip and the typed search too
+	// the empty state's way out: every filter the person set, the typed search too; the Responsible chip only when it was
+	// a hand-over (a rep's capability default is not theirs to clear)
 	function clearFilters() {
 		filters.clearAll();
 		if (ownerOffered) pageFilters?.clearAll();
-		mineLifted = true;
+		if (handedMine) liftMine();
 		search.value = '';
 	}
 
@@ -179,7 +181,7 @@
 				rowKey={(r) => r.id}
 				empty={filters.hasActive ||
 				(ownerOffered && pageFilters?.hasActive) ||
-				mineOn ||
+				(handedMine && mineOn) ||
 				search.value !== ''
 					? {
 							title: 'No follow-up matches',

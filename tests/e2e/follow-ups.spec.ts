@@ -212,18 +212,28 @@ test.describe('Follow-ups: the default view is a visible filter', () => {
 });
 
 test.describe('Follow-ups: an empty list under a filter', () => {
-	test('says no follow-up matches and clears every filter, the Responsible chip included', async ({
+	const EMPTY_ME = [
+		{ method: 'GET' as const, path: REMINDERS, query: ME, status: 200, body: rows([]) }
+	];
+
+	test("a rep's default view is not a filter: nothing due reads Nothing to follow up, with no Clear filters", async ({
 		page
 	}) => {
-		await open(page, '/leads/followups', [
-			{ method: 'GET', path: REMINDERS, query: ME, status: 200, body: rows([]) }
-		]);
+		await open(page, '/leads/followups', EMPTY_ME);
+		await expect(page.getByText('Nothing to follow up')).toBeVisible();
+		await expect(page.getByText('No follow-up matches')).toHaveCount(0);
+		await expect(page.getByRole('button', { name: 'Clear filters' })).toHaveCount(0);
+	});
+
+	test('a filter the person set says no follow-up matches and clears it, the default view staying', async ({
+		page
+	}) => {
+		await open(page, '/leads/followups?due=upcoming', EMPTY_ME);
 		await expect(page.getByText('No follow-up matches')).toBeVisible();
-		await expect(page.getByText('Nothing to follow up')).toHaveCount(0);
-		await registerMocks([{ method: 'GET', path: REMINDERS, status: 200, body: rows([today()]) }]);
 		await page.getByRole('button', { name: 'Clear filters' }).click();
-		await expect(page.getByRole('button', { name: /Remove Responsible filter/ })).toHaveCount(0);
-		await expect.poll(async () => (await reads()).at(-1)?.has('responsible')).toBe(false);
+		await expect(page).not.toHaveURL(/due=/);
+		await expect(page.getByText('Nothing to follow up')).toBeVisible();
+		expect((await reads()).at(-1)?.get('responsible')).toBe('me');
 	});
 });
 
