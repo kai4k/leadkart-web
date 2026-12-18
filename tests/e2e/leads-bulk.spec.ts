@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import { fakeBulkChange, fakeLead, fakePage } from '../support/fake/playwright.ts';
 
@@ -115,5 +116,16 @@ test.describe('Leads: bulk changes', () => {
 		const body = JSON.parse(call!.body);
 		expect(body.lead_ids).toEqual([U(1), U(2)]);
 		expect(body.due_at).toBe('2031-01-15T04:30:00.000Z');
+	});
+
+	test('with leads ticked the bar sits in the list and the screen does not scroll', async ({
+		page
+	}) => {
+		const screen = FIT_SCREENS[0]!;
+		await page.setViewportSize({ width: screen.width, height: screen.height });
+		await open(page);
+		await tick(page, 1);
+		await expect(page.getByRole('button', { name: 'Change stage' })).toBeVisible();
+		await expectScreenFits(page, page.getByTestId('leads-list'));
 	});
 });
