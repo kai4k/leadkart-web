@@ -3,7 +3,7 @@
  * not while it is hidden, and an inbox that is open reads its list again when the count rises.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { focusManager, QueryClient, QueryObserver } from '@tanstack/query-core';
+import { focusManager, QueryClient, QueryObserver } from '@tanstack/svelte-query';
 
 const h = vi.hoisted(() => ({
 	qc: undefined as unknown,

@@ -11,8 +11,8 @@
 import { describeError } from '#lib/api/errors.ts';
 import { readBookFile, ReadFileError, writeResultFile } from '../read-file.ts';
 import { landRows } from '../workbook/api.ts';
-import { kindRoute, type WorkbookKindKey } from '../workbook/sheets.ts';
-import { BOOK_SHEETS, readBook, type Book } from './book.ts';
+import { kindRoute, V1_BOOK, type WorkbookKindKey } from '../workbook/sheets.ts';
+import { bookSheetNames, readBook, type Book } from './book.ts';
 import {
 	createBookLanding,
 	createBookRun,
@@ -92,8 +92,8 @@ export function createBookImport(opts: {
 			const mine = new AbortController();
 			reading = mine;
 			try {
-				const raw = await read(file, BOOK_SHEETS, mine.signal);
-				const taken = readBook(raw, may);
+				const raw = await read(file, bookSheetNames(V1_BOOK), mine.signal);
+				const taken = readBook(raw, may, V1_BOOK);
 				if ('refused' in taken) {
 					error = refusalText(taken.refused);
 					return;

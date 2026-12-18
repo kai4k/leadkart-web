@@ -14,7 +14,7 @@ import {
 	type FollowUpUrlFilters
 } from './view-models';
 
-export const FOLLOW_UPS_LIST_KEY = 'crm.follow_ups';
+const FOLLOW_UPS_LIST_KEY = 'crm.follow_ups';
 
 export const FOLLOW_UP_SORT: ListSortSpec = {
 	options: [

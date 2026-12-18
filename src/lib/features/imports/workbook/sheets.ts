@@ -96,6 +96,38 @@ export interface WorkbookSheet {
 /** The information columns every v1 sheet ends with: read, never sent. */
 export const INFO_HEADERS = ['Notes', 'Filled from'] as const;
 
+/**
+ * One sheet of a book as its reader takes it (`book/book.ts`): the sheet's name in the file, the columns it is read by
+ * (the exact headers), the kind its rows land as, and, for a sheet whose rows belong to another's, the column that
+ * names the parent row. The key names the sheet in `WORKBOOK_SHEETS` (a v1 sheet: its routes, its labels).
+ */
+export interface BookSheetSpec {
+	key: WorkbookSheetKey;
+	sheet: string;
+	columns: readonly SheetColumn[];
+	kind: string;
+	linkParent?: { sheet: string; column: string };
+}
+
+/** A sheet a book carries to look things up in (a team list): read, never sent. Its columns are the headers kept. */
+export interface BookLookupSpec {
+	sheet: string;
+	columns: readonly string[];
+}
+
+/**
+ * A workbook's own rules for its reader: the Read me sheet and the labels on it that carry the version and the
+ * cut-over date, the sheets read (in link order) and the lookups. `V1_BOOK` is the importer's v1 workbook.
+ */
+export interface BookSpec {
+	readme: string;
+	versionHeader: string;
+	version: string;
+	cutOverHeader?: string;
+	sheets: readonly BookSheetSpec[];
+	lookups?: readonly BookLookupSpec[];
+}
+
 /** The order a workbook lands its sheets in: a key only names a record of an earlier sheet. */
 export const SHEET_ORDER = [
 	'suppliers',
@@ -656,6 +688,20 @@ export const WORKBOOK_SHEETS: Readonly<Record<WorkbookSheetKey, WorkbookSheet>> 
 			]
 		}
 	}
+};
+
+/** The v1 workbook, as its reader takes it: the Read me, version 1, the cut-over date and the sheets of `SHEET_ORDER`. */
+export const V1_BOOK: BookSpec = {
+	readme: 'Read me',
+	versionHeader: 'Workbook version',
+	version: '1',
+	cutOverHeader: 'Cut-over date',
+	sheets: SHEET_ORDER.map((key) => ({
+		key,
+		sheet: WORKBOOK_SHEETS[key].sheet,
+		columns: WORKBOOK_SHEETS[key].columns,
+		kind: key
+	}))
 };
 
 /**

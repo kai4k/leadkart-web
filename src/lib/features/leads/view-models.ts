@@ -142,7 +142,7 @@ export const STATE_NOT_SET = 'State not set';
 export const leadStateText = (lead: Pick<CrmLeadDto, 'state_code'>): string =>
 	lead.state_code ? stateText(lead.state_code) : STATE_NOT_SET;
 
-export const NEVER_CONTACTED = 'Never contacted';
+const NEVER_CONTACTED = 'Never contacted';
 
 export interface LeadRowVm {
 	id: string;

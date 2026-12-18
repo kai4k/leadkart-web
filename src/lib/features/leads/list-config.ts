@@ -17,7 +17,7 @@ import {
 import { validHandoverId } from './view-models';
 
 /** Go's sorts of the ordinary list, in its order; "Newest first" is the default. */
-export const LEAD_SORT: ListSortSpec = {
+const LEAD_SORT: ListSortSpec = {
 	options: [
 		{ value: 'created:desc', label: 'Newest first' },
 		{ value: 'created:asc', label: 'Oldest first' },

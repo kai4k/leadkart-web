@@ -6,7 +6,7 @@ import type { components } from '#lib/api/generated/index.ts';
 
 export type ReminderType = components['schemas']['ReminderDto']['type'];
 
-export const REMINDER_TYPE_LABEL: Readonly<Record<ReminderType, string>> = {
+const REMINDER_TYPE_LABEL: Readonly<Record<ReminderType, string>> = {
 	callback: 'Callback',
 	mature_lead: 'Mature lead',
 	manual: 'Manual'
