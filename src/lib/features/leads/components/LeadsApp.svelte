@@ -240,7 +240,7 @@
 </script>
 
 <svelte:head><title>Leads · LeadKart</title></svelte:head>
-<PageHeader title="Leads" />
+<PageHeader title={offered.find((v) => v.id === view)?.label ?? 'Leads'} />
 
 <div data-app-fit>
 	{#if !available}

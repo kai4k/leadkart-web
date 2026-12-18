@@ -154,3 +154,26 @@ test.describe('Leads: filters and sort', () => {
 		await expect(page.getByText('Type more to narrow it', { exact: false })).toBeVisible();
 	});
 });
+
+test.describe('Leads: the trail and the title do not repeat', () => {
+	for (const [path, title] of [
+		['/leads/all', 'All leads'],
+		['/leads/followups', 'Follow-ups'],
+		['/leads/import-inbox', 'Import inbox']
+	] as const) {
+		test(`${path}: Leads › ${title}, and the h1 is the last crumb`, async ({ page }) => {
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/imports/inbox',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await open(page, path, [...MANAGE, 'crm.leads.import']);
+			const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' }).getByRole('listitem');
+			await expect(crumbs).toHaveText(['Leads', title]);
+			await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);
+		});
+	}
+});

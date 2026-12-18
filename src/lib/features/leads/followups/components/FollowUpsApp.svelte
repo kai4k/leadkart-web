@@ -127,7 +127,7 @@
 </script>
 
 <svelte:head><title>Follow-ups · Leads · LeadKart</title></svelte:head>
-<PageHeader title="Leads" />
+<PageHeader title="Follow-ups" />
 
 <div data-app-fit>
 	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Lead">
