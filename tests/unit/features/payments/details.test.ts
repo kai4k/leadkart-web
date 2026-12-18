@@ -973,7 +973,7 @@ describe('credit on the customer side of an invoice', () => {
 });
 
 describe('credit on an opening receivable', () => {
-	const opening = (over: Parameters<typeof fakeOpeningReceivable>[0] = {}) =>
+	const fakeOpening = (over: Parameters<typeof fakeOpeningReceivable>[0] = {}) =>
 		fakeOpeningReceivable({
 			id: ID,
 			customer_lead_id: LEAD,
@@ -985,7 +985,7 @@ describe('credit on an opening receivable', () => {
 	});
 
 	it('an on-account receipt offers Apply credit with itself as the source, never Record receipt', async () => {
-		state.opening = opening({
+		state.opening = fakeOpening({
 			kind: 'on_account',
 			status: 'on_account',
 			open_paise: -50_000,
@@ -1002,7 +1002,7 @@ describe('credit on an opening receivable', () => {
 	});
 
 	it('a bill that is owed offers Record receipt and lists what paid it under "Paid by"', async () => {
-		state.opening = opening({
+		state.opening = fakeOpening({
 			kind: 'bill',
 			status: 'overdue',
 			open_paise: 90_000,

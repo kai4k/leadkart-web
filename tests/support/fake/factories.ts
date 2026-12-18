@@ -18,6 +18,13 @@ import {
 	ApprovalDto,
 	CreditNoteDto,
 	ReceiptDto,
+	HeldMoneyDto,
+	CancellationDto,
+	EffectDismissalDto,
+	ChequeInHandDto,
+	OrderTokenDto,
+	CustomerCreditsDto,
+	ApplicationLineDto,
 	ReceiptRowDto,
 	WriteOffDto,
 	CreatedNumberResponse,
@@ -365,6 +372,20 @@ const RECEIPT_HINTS: Hints = {
 };
 export const fakeReceiptRow = factory(ReceiptRowDto, { hints: RECEIPT_HINTS });
 export const fakeReceipt = factory(ReceiptDto, { hints: RECEIPT_HINTS });
+/** What cancelling an order or a receipt would free: the amount, the receipts it sits on and the choices Go offers. */
+export const fakeHeldMoney = factory(HeldMoneyDto);
+/** How a cancelled order's money settles: the test sets the money, the settlement and whether it stalled. */
+export const fakeCancellation = factory(CancellationDto);
+/** Who dismissed a failed order step of a receipt cancel, when and why. */
+export const fakeEffectDismissal = factory(EffectDismissalDto);
+/** A cheque in hand that holds an order's cancel back. */
+export const fakeChequeInHand = factory(ChequeInHandDto);
+/** The token an order holds. */
+export const fakeOrderToken = factory(OrderTokenDto);
+/** A customer's credits still to apply. */
+export const fakeCustomerCredits = factory(CustomerCreditsDto);
+/** One bill a receipt or credit is set against, and how much. */
+export const fakeApplicationLine = factory(ApplicationLineDto);
 export const fakeCreditNote = factory(CreditNoteDto, {
 	hints: { ...DOC('CN'), kind: () => 'credit_note' },
 	refine: creditNoteMoney

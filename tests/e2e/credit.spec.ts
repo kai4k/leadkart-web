@@ -4,6 +4,7 @@ import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import {
+	fakeCreatedNumber,
 	fakeLead,
 	fakeOpeningPayable,
 	fakePage,
@@ -476,7 +477,7 @@ test.describe('a receipt over two bills', () => {
 			method: 'POST',
 			path: `${O}/receipts`,
 			status: 201,
-			body: { id: RECEIPT, number: 'RCT-0007' }
+			body: fakeCreatedNumber({ id: RECEIPT, number: 'RCT-0007' })
 		});
 		await page.goto('/payments/receipts');
 		const sheet = await pickCustomer(page);

@@ -2,7 +2,15 @@ import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { TEST_TENANT_ID } from './helpers/fake-jwt';
-import { fakeOrder, fakeOrderLine, fakeReceipt } from '../support/fake/playwright.ts';
+import {
+	fakeCancellation,
+	fakeChequeInHand,
+	fakeEffectDismissal,
+	fakeHeldMoney,
+	fakeOrder,
+	fakeOrderLine,
+	fakeReceipt
+} from '../support/fake/playwright.ts';
 
 /**
  * What an order and a receipt do about money that moves by event, against the mock Go API: Try again on a step that
@@ -118,13 +126,13 @@ test.describe('Try again', () => {
 	}) => {
 		const stalled = order({
 			state: 'cancelled',
-			cancellation: {
+			cancellation: fakeCancellation({
 				money: 'none',
 				settlement: 'pending',
 				kept_paise: 0,
 				refunded_paise: 0,
 				stalled: true
-			}
+			})
 		});
 		await registerMocks([
 			...orderReads(stalled),
@@ -134,13 +142,13 @@ test.describe('Try again', () => {
 				status: 200,
 				body: order({
 					state: 'cancelled',
-					cancellation: {
+					cancellation: fakeCancellation({
 						money: 'none',
 						settlement: 'settled',
 						kept_paise: 0,
 						refunded_paise: 0,
 						stalled: false
-					}
+					})
 				})
 			}
 		]);
@@ -267,11 +275,11 @@ test.describe('Dismiss a failed step', () => {
 				status: 'failed',
 				reason: 'order_moved_on',
 				order_state: 'packed',
-				dismissal: {
+				dismissal: fakeEffectDismissal({
 					dismissed_at: '2026-12-11T09:00:00Z',
 					reason: 'The customer was told by phone',
 					dismissed_by_support: true
-				}
+				})
 			}
 		});
 		await registerMock({
@@ -317,12 +325,13 @@ test.describe('Dismiss a failed step', () => {
 });
 
 test.describe('cancel an order', () => {
-	const held = (over: Record<string, unknown> = {}) => ({
-		amount_paise: 50_000,
-		receipts: [{ id: RECEIPT, number: 'RCT-0007', amount_paise: 50_000 }],
-		choices: ['keep_as_advance', 'refund'],
-		...over
-	});
+	const held = (over: Record<string, unknown> = {}) =>
+		fakeHeldMoney({
+			amount_paise: 50_000,
+			receipts: [{ id: RECEIPT, number: 'RCT-0007', amount_paise: 50_000 }],
+			choices: ['keep_as_advance', 'refund'],
+			...over
+		});
 
 	test('asks only what Go offers, sends the refund with its day, and nothing is preselected', async ({
 		page
@@ -368,7 +377,14 @@ test.describe('cancel an order', () => {
 				body: {
 					error: 'order_has_cheques_in_hand',
 					message: 'cheques',
-					cheques: [{ id: U(9), number: '004512', amount_paise: 25_000, status: 'in_hand' }]
+					cheques: [
+						fakeChequeInHand({
+							id: U(9),
+							number: '004512',
+							amount_paise: 25_000,
+							status: 'in_hand'
+						})
+					]
 				}
 			}
 		]);
@@ -388,11 +404,11 @@ test.describe('cancel a receipt', () => {
 	}) => {
 		const cancel = {
 			order_choices: ['back_to_quotation', 'cancel_order'],
-			money: {
+			money: fakeHeldMoney({
 				amount_paise: 20_000,
 				receipts: [{ id: U(8), number: 'RCT-0008', amount_paise: 20_000 }],
 				choices: ['keep_as_advance', 'refund']
-			}
+			})
 		};
 		await registerMocks([
 			...receiptReads(receipt({ cancel })),

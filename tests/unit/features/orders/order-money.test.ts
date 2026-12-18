@@ -10,7 +10,7 @@ import {
 	orderWaitText,
 	type OrderWait
 } from '#lib/features/orders/order-money.ts';
-import { fakeOrder } from '../../../support/fake/vitest.ts';
+import { fakeCancellation, fakeOrder, fakeOrderToken } from '../../../support/fake/vitest.ts';
 
 type Order = ReturnType<typeof fakeOrder>;
 const settled = (over: Partial<Order> = {}): Order =>
@@ -24,24 +24,31 @@ const settled = (over: Partial<Order> = {}): Order =>
 		...over
 	});
 const token = (over: Record<string, unknown>) =>
-	({
-		kind: 'receipt',
-		number: 'RCT-1',
-		amount_paise: 1000,
-		applied_paise: 0,
-		applying: false,
-		stalled: false,
-		...over
-	}) as Order['token'];
+	fakeOrderToken(
+		{
+			kind: 'receipt',
+			number: 'RCT-1',
+			amount_paise: 1000,
+			applied_paise: 0,
+			applying: false,
+			stalled: false,
+			...over
+		},
+		// the tables below are built when the file loads, before any test runs
+		{ seed: 'order-money.test: the token' }
+	) as Order['token'];
 const cancellation = (over: Record<string, unknown>) =>
-	({
-		money: 'refund',
-		settlement: 'pending',
-		kept_paise: 0,
-		refunded_paise: 0,
-		stalled: false,
-		...over
-	}) as Order['cancellation'];
+	fakeCancellation(
+		{
+			money: 'refund',
+			settlement: 'pending',
+			kept_paise: 0,
+			refunded_paise: 0,
+			stalled: false,
+			...over
+		},
+		{ seed: 'order-money.test: the cancellation' }
+	) as Order['cancellation'];
 
 describe('orderWait', () => {
 	it.each<[string, Partial<Order>, boolean, OrderWait | null]>([

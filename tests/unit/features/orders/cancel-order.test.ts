@@ -38,16 +38,17 @@ import { createQueryClient } from '#lib/api/query-client.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 import CancelOrderDialog from '#lib/features/orders/components/CancelOrderDialog.svelte';
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
-import type { fakeOrder } from '../../../support/fake/vitest.ts';
+import { fakeChequeInHand, fakeHeldMoney, type fakeOrder } from '../../../support/fake/vitest.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 type Held = NonNullable<ReturnType<typeof fakeOrder>['held_money']>;
-const held = (over: Partial<Held> = {}): Held => ({
-	amount_paise: 50_000,
-	receipts: [{ id: U(5), number: 'RCT-0001', amount_paise: 50_000 }],
-	choices: ['keep_as_advance', 'refund'],
-	...over
-});
+const held = (over: Partial<Held> = {}): Held =>
+	fakeHeldMoney({
+		amount_paise: 50_000,
+		receipts: [{ id: U(5), number: 'RCT-0001', amount_paise: 50_000 }],
+		choices: ['keep_as_advance', 'refund'],
+		...over
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -250,8 +251,13 @@ describe('when Go refuses', () => {
 			refused(409, {
 				error: 'order_has_cheques_in_hand',
 				cheques: [
-					{ id: U(7), number: '004512', amount_paise: 25_000, status: 'in_hand' },
-					{ id: U(8), number: '004513', amount_paise: 10_000, status: 'deposited' }
+					fakeChequeInHand({ id: U(7), number: '004512', amount_paise: 25_000, status: 'in_hand' }),
+					fakeChequeInHand({
+						id: U(8),
+						number: '004513',
+						amount_paise: 10_000,
+						status: 'deposited'
+					})
 				]
 			})
 		);

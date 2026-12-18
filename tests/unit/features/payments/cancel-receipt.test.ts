@@ -7,6 +7,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import type { QueryClient } from '@tanstack/svelte-query';
+import { fakeHeldMoney, fakeReceipt } from '../../../support/fake/vitest.ts';
 
 const h = vi.hoisted(() => ({ qc: undefined as unknown as QueryClient, held: new Set<string>() }));
 vi.mock('@tanstack/svelte-query', async (importOriginal) =>
@@ -39,26 +40,10 @@ import CancelReceiptDialog from '#lib/features/payments/components/CancelReceipt
 import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-type Cancel = {
-	order_choices: string[];
-	money?: {
-		amount_paise: number;
-		receipts: [];
-		choices: string[];
-		blocked_by?: string;
-	};
-};
+type Receipt = ReturnType<typeof fakeReceipt>;
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
-let receipt: {
-	id: string;
-	number: string;
-	amount_paise: number;
-	on_account_paise: number;
-	refunded_paise: number;
-	earmark?: string;
-	cancel?: Cancel;
-};
+let receipt: Receipt;
 
 beforeEach(() => {
 	vi.clearAllMocks();
@@ -66,14 +51,15 @@ beforeEach(() => {
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	h.held = new Set([P.ordersPaymentsRecord]);
 	gw.cancelReceipt.mockResolvedValue(null);
-	receipt = {
+	receipt = fakeReceipt({
 		id: U(1),
 		number: 'RCT-0007',
 		amount_paise: 50_000,
 		on_account_paise: 0,
 		refunded_paise: 0,
+		earmark: 'none',
 		cancel: { order_choices: [] }
-	};
+	});
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -171,7 +157,11 @@ describe('the token of an order', () => {
 	it('asks about the order’s other money only when the order is cancelled, and sends a refund with its day', async () => {
 		receipt.cancel = {
 			order_choices: ['back_to_quotation', 'cancel_order'],
-			money: { amount_paise: 20_000, receipts: [], choices: ['keep_as_advance', 'refund'] }
+			money: fakeHeldMoney({
+				amount_paise: 20_000,
+				receipts: [],
+				choices: ['keep_as_advance', 'refund']
+			})
 		};
 		open();
 		choose('Send the order back to its quotation');
@@ -226,7 +216,12 @@ describe('the token of an order', () => {
 	it('says why the other money cannot be decided yet, from what Go reports', () => {
 		receipt.cancel = {
 			order_choices: ['cancel_order'],
-			money: { amount_paise: 30_000, receipts: [], choices: [], blocked_by: 'cheques_in_hand' }
+			money: fakeHeldMoney({
+				amount_paise: 30_000,
+				receipts: [],
+				choices: [],
+				blocked_by: 'cheques_in_hand'
+			})
 		};
 		open();
 		choose('Cancel the order too');

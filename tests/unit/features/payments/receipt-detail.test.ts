@@ -51,7 +51,7 @@ vi.mock('$app/paths', async () => ({
 
 import { P } from '#lib/features/auth/permissions.ts';
 import ReceiptDetail from '#lib/features/payments/components/ReceiptDetail.svelte';
-import { fakeReceipt } from '../../../support/fake/vitest.ts';
+import { fakeEffectDismissal, fakeReceipt } from '../../../support/fake/vitest.ts';
 
 const ID = '00000000-0000-4000-8000-000000000001';
 const mutation = () => ({
@@ -320,11 +320,11 @@ describe('what a cancelled receipt did to its order', () => {
 		held.receipt = cancelled({
 			status: 'failed',
 			reason: 'order_moved_on',
-			dismissal: {
+			dismissal: fakeEffectDismissal({
 				dismissed_at: '2026-12-02T10:00:00Z',
 				reason: 'Handled by phone with the customer',
 				dismissed_by_support: true
-			}
+			})
 		});
 		render();
 		expect(button('Dismiss')).toBeUndefined();

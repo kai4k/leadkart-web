@@ -15,18 +15,20 @@ vi.mock('$app/paths', async () => ({
 }));
 
 import { P } from '#lib/features/auth/permissions.ts';
+import { fakeCancellation } from '../../../support/fake/vitest.ts';
 import OrderSettlement from '#lib/features/orders/components/OrderSettlement.svelte';
 
 const LEAD = '00000000-0000-4000-8000-000000000003';
 const RECEIPT = '00000000-0000-4000-8000-000000000009';
-const cancellation = (over: Record<string, unknown>) => ({
-	money: 'keep_as_advance',
-	settlement: 'settled',
-	kept_paise: 0,
-	refunded_paise: 0,
-	stalled: false,
-	...over
-});
+const cancellation = (over: Record<string, unknown>) =>
+	fakeCancellation({
+		money: 'keep_as_advance',
+		settlement: 'settled',
+		kept_paise: 0,
+		refunded_paise: 0,
+		stalled: false,
+		...over
+	});
 
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -84,7 +86,8 @@ describe('a cancellation that did not move the money', () => {
 
 describe('a cancellation that failed for a reason the screen has no words for', () => {
 	it('says it could not be done, never that "Go" refused it', () => {
-		const t = show(cancellation({ settlement: 'failed', failure_reason: 'a_new_reason' }));
+		// a reason Go may add later is not in the contract yet: the record is Go's, the reason is overwritten after
+		const t = show({ ...cancellation({ settlement: 'failed' }), failure_reason: 'a_new_reason' });
 		expect(t).toContain('the money did not move: it could not be done.');
 		expect(t).not.toContain('Go');
 	});

@@ -8,6 +8,7 @@ import {
 	fakeChequeLegal,
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
+	fakeCustomerCredits,
 	fakeDepositSlip,
 	fakeLead,
 	fakeOpeningReceivable,
@@ -83,7 +84,7 @@ async function open(page: Page, path: string, permissions = WRITE) {
 			method: 'GET',
 			path: `/api/v1/orders/customers/${U(40)}/credits`,
 			status: 200,
-			body: { credit_to_apply_paise: 0, credits: [] }
+			body: fakeCustomerCredits({ credit_to_apply_paise: 0, credits: [] })
 		},
 		{
 			method: 'GET',

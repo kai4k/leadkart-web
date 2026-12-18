@@ -3,7 +3,7 @@ import {
 	BulkImportOpeningPayableRow,
 	BulkImportSupplierRow
 } from '../../src/lib/api/generated/openapi-zod.ts';
-import { fake } from '../support/fake/playwright.ts';
+import { fake, fakeApplicationLine } from '../support/fake/playwright.ts';
 import { answered, asRecord, retryOptions, type Api } from './api.ts';
 import {
 	cleanup,
@@ -50,6 +50,10 @@ const SETTLE_MS = 60_000;
 const POLL = [500, 1000, 2000];
 const TOKEN = 10_000;
 const today = (): string => new Date().toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+
+/** One bill a receipt or a credit is set against, and how much. */
+const against = (kind: 'invoice' | 'opening', id: string, paise: number) =>
+	fakeApplicationLine({ target_kind: kind, target_id: id, amount_paise: paise });
 
 const created = (answer: { body: unknown }, field = 'id'): string => {
 	const id = asRecord(answer.body)[field];
@@ -252,7 +256,7 @@ test('customer and supplier credit: figures before and after each step', async (
 			party_id: onAccountLead,
 			source_kind: 'receipt',
 			source_id: advanceId,
-			applications: [{ target_kind: 'invoice', target_id: bill.invoiceId, amount_paise: put }]
+			applications: [against('invoice', bill.invoiceId, put)]
 		});
 		expect(await creditOf('customer', onAccountLead)).toBe(credit - put);
 		expect(await outstandingOf(onAccountLead, bill.invoiceId)).toBe(bill.owes - put);
@@ -280,8 +284,8 @@ test('customer and supplier credit: figures before and after each step', async (
 			customer_lead_id: twoBillsLead,
 			amount_paise: first.owes + part,
 			applications: [
-				{ target_kind: 'invoice', target_id: first.invoiceId, amount_paise: first.owes },
-				{ target_kind: 'invoice', target_id: second.invoiceId, amount_paise: part }
+				against('invoice', first.invoiceId, first.owes),
+				against('invoice', second.invoiceId, part)
 			]
 		});
 		expect(await outstandingOf(twoBillsLead, first.invoiceId)).toBe(0);
@@ -410,7 +414,7 @@ test('customer and supplier credit: figures before and after each step', async (
 				method: 'neft',
 				reference: liveName('supplier-payment'),
 				paid_on: today(),
-				applications: [{ target_kind: 'opening', target_id: openingB!.id, amount_paise: 50_000 }]
+				applications: [against('opening', openingB!.id, 50_000)]
 			})
 		);
 		payments.push(paymentId);
