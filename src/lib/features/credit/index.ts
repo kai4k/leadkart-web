@@ -49,6 +49,7 @@ export {
 	orderEffectText,
 	receiptState,
 	MONEY_CHOICE_LABEL,
+	moneyBlockedNote,
 	ORDER_CHOICE_LABEL,
 	ORDER_CHOICE_HINT
 } from './view-models';

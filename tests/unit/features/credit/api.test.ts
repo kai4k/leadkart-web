@@ -96,6 +96,26 @@ describe('open bills', () => {
 		});
 	});
 
+	it('a customer’s invoice of a cancelled order still settling is not offered (Go refuses it: 409 order_settling)', async () => {
+		pages({
+			items: [
+				fakeReceivable({
+					document_id: '00000000-0000-4000-8000-000000000001',
+					outstanding_paise: 4000,
+					settling: true
+				}),
+				fakeReceivable({
+					document_id: '00000000-0000-4000-8000-000000000002',
+					outstanding_paise: 5000,
+					settling: false
+				})
+			],
+			has_more: false
+		});
+		const bills = await listOpenBills('customer', '00000000-0000-4000-8000-0000000000bb');
+		expect(bills.map((b) => b.id.slice(-1))).toEqual(['2']);
+	});
+
 	it('a read that cannot reach the end is a failure, never a shorter list', async () => {
 		const same = { items: [], has_more: true, next_cursor: 'same' };
 		pages(same, same, same);

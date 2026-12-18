@@ -72,6 +72,10 @@ const CODE_KEYS: Record<string, string> = {
 	exceeds_credit: 'form.errors.exceedsCredit',
 	payment_duplicate_reference: 'form.errors.paymentDuplicateReference',
 	target_not_open: 'form.errors.targetNotOpen',
+	// an invoice of a cancelled order still settling, an invoice whose balance is still opening, a bill that is gone
+	order_settling: 'form.errors.orderSettling',
+	receivable_opening: 'form.errors.receivableOpening',
+	credit_target_not_found: 'form.errors.creditTargetNotFound',
 	source_not_credit: 'form.errors.sourceNotCredit',
 	not_same_party: 'form.errors.notSameParty',
 	applied_before_document: 'form.errors.appliedBeforeDocument',

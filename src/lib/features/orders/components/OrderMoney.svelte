@@ -7,6 +7,7 @@
 	 * final. The page owns the dialogs; this section asks for them.
 	 */
 	import { resolve } from '$app/paths';
+	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import QueryState from '#lib/components/feedback/QueryState.svelte';
 	import InfiniteListFooter from '#lib/components/data/InfiniteListFooter.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
@@ -132,6 +133,12 @@
 			{/snippet}
 		</ListRow>
 	{/each}
+
+	<SettlingTray
+		testId="order-receipt-retry"
+		error={again.error}
+		errorFallback="The receipt could not be sent again. Try again."
+	/>
 
 	{#each order.receipt_effects ?? [] as e (e.receipt_id)}
 		<Alert variant="tray" tone="warning" role="note" data-testid="order-receipt-effect">

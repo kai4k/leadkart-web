@@ -13,6 +13,7 @@
 	import {
 		cancelReceiptMutation,
 		MONEY_CHOICE_LABEL,
+		moneyBlockedNote,
 		ORDER_CHOICE_HINT,
 		ORDER_CHOICE_LABEL,
 		type CancelReceiptBody,
@@ -25,7 +26,16 @@
 	import { cancelReceiptFormSchema } from '../schemas';
 
 	type Props = {
-		receipt: Pick<Receipt, 'id' | 'number' | 'amount_paise' | 'earmark' | 'cancel'>;
+		receipt: Pick<
+			Receipt,
+			| 'id'
+			| 'number'
+			| 'amount_paise'
+			| 'on_account_paise'
+			| 'refunded_paise'
+			| 'earmark'
+			| 'cancel'
+		>;
 		open: boolean;
 		onOpenChange: (open: boolean) => void;
 	};
@@ -40,6 +50,7 @@
 	const moneyOptions = $derived(
 		(money?.choices ?? []).map((value) => ({ value, label: MONEY_CHOICE_LABEL[value] }))
 	);
+	const note = $derived(moneyBlockedNote(money?.blocked_by));
 	const canRefund = $derived(session.canAny(P.ordersPaymentsRecord));
 	// the order's other money is asked about only when the order is cancelled too
 	const schema = cancelReceiptFormSchema(
@@ -54,9 +65,13 @@
 		refund_reference: '',
 		refund_day: businessDay(new Date())
 	});
+	// what the invoice owes again is what of the receipt was set against it, not the whole receipt
+	const applied = $derived(
+		receipt.amount_paise - receipt.on_account_paise - receipt.refunded_paise
+	);
 	const what = $derived(
-		receipt.earmark === 'applied'
-			? `The invoice will owe ${formatMoney(receipt.amount_paise)} again. The receipt keeps its number.`
+		receipt.earmark === 'applied' && applied > 0
+			? `The invoice will owe ${formatMoney(applied)} again. The receipt keeps its number.`
 			: 'The bills it paid will owe again. The receipt keeps its number.'
 	);
 </script>
@@ -121,10 +136,11 @@
 					<RadioItem value={c} label={ORDER_CHOICE_LABEL[c]} hint={ORDER_CHOICE_HINT[c]} />
 				{/each}
 			</RadioGroup>
-			{#if form.values.order === 'cancel_order' && money && moneyOptions.length > 0}
+			{#if form.values.order === 'cancel_order' && money && (moneyOptions.length > 0 || note)}
 				<MoneyChoiceFields
 					heading={`${formatMoney(money.amount_paise)} more is on the order`}
 					options={moneyOptions}
+					{note}
 					{canRefund}
 					bind:money={form.values.money}
 					bind:method={form.values.refund_method}

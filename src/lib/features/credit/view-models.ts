@@ -3,6 +3,7 @@
  * rows in Go's log; a person reads one line, the application, struck through once it is undone.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { codeCopy } from '#lib/api/code-copy.ts';
 import { attributedTo } from '#lib/utils/attribution.ts';
 import { formatMoney } from '#lib/utils/format.ts';
 import type {
@@ -176,6 +177,16 @@ export function earmarkText(r: Pick<ReceiptRow, 'earmark' | 'earmark_reason'>): 
 	if (r.earmark === 'released') return r.earmark_reason ? RELEASED[r.earmark_reason] : null;
 	return null;
 }
+
+/** What stops Go deciding an order's other money now (`held_money.blocked_by`), in its own words. */
+export const moneyBlockedNote = (
+	blockedBy: 'cheques_in_hand' | 'receivable_opening' | undefined
+) =>
+	blockedBy === 'cheques_in_hand'
+		? codeCopy('order_has_cheques_in_hand')
+		: blockedBy === 'receivable_opening'
+			? codeCopy('receivable_opening')
+			: undefined;
 
 /** What each choice of an order's money, and of what a cancelled receipt does to its order, is called. */
 export const MONEY_CHOICE_LABEL: Readonly<Record<MoneyChoice, string>> = {

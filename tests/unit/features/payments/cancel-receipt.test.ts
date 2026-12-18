@@ -30,6 +30,7 @@ vi.mock('#lib/features/credit/api.ts', async (importOriginal) => ({
 	...gw
 }));
 
+import { codeCopy } from '#lib/api/code-copy.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createQueryClient } from '#lib/api/query-client.ts';
@@ -40,7 +41,12 @@ import { reactiveProps } from '../../helpers/reactive-props.svelte.ts';
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 type Cancel = {
 	order_choices: string[];
-	money?: { amount_paise: number; receipts: []; choices: string[] };
+	money?: {
+		amount_paise: number;
+		receipts: [];
+		choices: string[];
+		blocked_by?: string;
+	};
 };
 let target: HTMLElement;
 let component: ReturnType<typeof mount> | undefined;
@@ -48,6 +54,8 @@ let receipt: {
 	id: string;
 	number: string;
 	amount_paise: number;
+	on_account_paise: number;
+	refunded_paise: number;
 	earmark?: string;
 	cancel?: Cancel;
 };
@@ -58,7 +66,14 @@ beforeEach(() => {
 	vi.spyOn(h.qc, 'invalidateQueries').mockResolvedValue(undefined);
 	h.held = new Set([P.ordersPaymentsRecord]);
 	gw.cancelReceipt.mockResolvedValue(null);
-	receipt = { id: U(1), number: 'RCT-0007', amount_paise: 50_000, cancel: { order_choices: [] } };
+	receipt = {
+		id: U(1),
+		number: 'RCT-0007',
+		amount_paise: 50_000,
+		on_account_paise: 0,
+		refunded_paise: 0,
+		cancel: { order_choices: [] }
+	};
 	target = document.body.appendChild(document.createElement('div'));
 });
 afterEach(() => {
@@ -108,6 +123,14 @@ describe('a receipt of no order', () => {
 			{ reason: 'Wrong customer' },
 			expect.stringMatching(/^[0-9a-f-]{36}$/)
 		);
+	});
+
+	it('says only what the invoice will owe again: the receipt less what is on account and what was refunded', () => {
+		receipt.earmark = 'applied';
+		receipt.on_account_paise = 20_000;
+		receipt.refunded_paise = 10_000;
+		open();
+		expect(text()).toContain('The invoice will owe ₹200.00 again.');
 	});
 
 	it('names the invoice a token was set against', () => {
@@ -197,6 +220,34 @@ describe('the token of an order', () => {
 		expect(text()).toContain('The order has moved on. Check it and choose again.');
 		expect(document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!.value).toBe(
 			'Wrong customer'
+		);
+	});
+
+	it('says why the other money cannot be decided yet, from what Go reports', () => {
+		receipt.cancel = {
+			order_choices: ['cancel_order'],
+			money: { amount_paise: 30_000, receipts: [], choices: [], blocked_by: 'cheques_in_hand' }
+		};
+		open();
+		choose('Cancel the order too');
+		expect(text()).toContain(codeCopy('order_has_cheques_in_hand'));
+	});
+
+	it('a refusal of the other money reads the receipt and its order again', async () => {
+		gw.cancelReceipt.mockRejectedValueOnce(
+			ApiError.fromResponse(new Response(null, { status: 422 }), {
+				error: 'validation_failed',
+				errors: { money: ['required'] }
+			})
+		);
+		open();
+		reason('Wrong customer');
+		choose('Cancel the order too');
+		submit();
+		await vi.waitFor(() =>
+			expect(h.qc.invalidateQueries).toHaveBeenCalledWith(
+				expect.objectContaining({ queryKey: queryRoots.orders })
+			)
 		);
 	});
 

@@ -5,7 +5,7 @@
  * answer is the source in one of three shapes, which the side's own detail caches read again.
  */
 import { createQuery } from '@tanstack/svelte-query';
-import { ApiError, ConflictError } from '#lib/api/errors.ts';
+import { ApiError, ConflictError, ValidationError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createSettlingQuery } from '#lib/api/settling.ts';
@@ -289,8 +289,13 @@ export const cancelReceiptMutation = () =>
 		writes: ({ id }, receipt) => [[receiptKeys.one(id), receipt]],
 		invalidate: receiptMoved,
 		// Go refused as the receipt or its order moved (a choice no longer offered, cheques in hand): both are read again
+		// (or the money of its order that the dialog did not show: 422 on `money` or `order`)
 		invalidateOnError: ({ id }, error) =>
-			error instanceof ConflictError ? [receiptKeys.one(id), queryRoots.orders] : [],
+			error instanceof ConflictError ||
+			(error instanceof ValidationError &&
+				(error.fields.money !== undefined || error.fields.order !== undefined))
+				? [receiptKeys.one(id), queryRoots.orders]
+				: [],
 		successToast: 'Receipt cancelled',
 		inlineErrors: true
 	});

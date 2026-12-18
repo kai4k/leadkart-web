@@ -8,13 +8,12 @@
 	 */
 	import { resolve } from '$app/paths';
 	import { ConflictError, ValidationError } from '#lib/api/errors.ts';
-	import { codeCopy } from '#lib/api/code-copy.ts';
 	import { FormDialog, TextareaField } from '#lib/components/form/index.ts';
 	import MoneyChoiceFields from '#lib/components/form/MoneyChoiceFields.svelte';
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert } from '#lib/components/ui/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { MONEY_CHOICE_LABEL } from '#lib/features/credit/index.ts';
+	import { MONEY_CHOICE_LABEL, moneyBlockedNote } from '#lib/features/credit/index.ts';
 	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
 	import { businessDay } from '#lib/utils/business-time.ts';
 	import { createCommandSubmit } from '#lib/api/command-submit.ts';
@@ -40,13 +39,7 @@
 		(held?.choices ?? []).map((value) => ({ value, label: MONEY_CHOICE_LABEL[value] }))
 	);
 	// what stops Go deciding the money now, in its own words
-	const note = $derived(
-		held?.blocked_by === 'cheques_in_hand'
-			? codeCopy('order_has_cheques_in_hand')
-			: held?.blocked_by === 'receivable_opening'
-				? codeCopy('receivable_opening')
-				: undefined
-	);
+	const note = $derived(moneyBlockedNote(held?.blocked_by));
 	const canRefund = $derived(session.canAny(P.ordersPaymentsRecord));
 	const schema = cancelOrderFormSchema(() => options.length > 0);
 	const initial = () => ({
@@ -60,6 +53,10 @@
 	// the cheques Go listed when it refused: each opens in the register, by where it stands
 	let refusal = $state<unknown>();
 	useResetOnChange(() => open, { reset: () => (refusal = undefined) });
+	// a caller who may cancel but not read payments is not told of the money; Go asks for its choice all the same
+	const moneyUnseen = $derived(
+		!held && refusal instanceof ValidationError && refusal.fields.money !== undefined
+	);
 	const cheques = $derived(refusal instanceof ConflictError ? (refusal.chequesInHand ?? []) : []);
 	const chequePath = (c: (typeof cheques)[number]) =>
 		resolve('/(app)/payments/[view=paymentview]/[[id=uuid]]', {
@@ -131,6 +128,12 @@
 			bind:value={form.values.reason}
 			error={form.errors.reason}
 		/>
+		{#if moneyUnseen}
+			<Alert variant="tray" tone="warning" role="note" data-testid="cancel-money-unseen">
+				Money is on this order, and you cannot see payments: ask someone who sees payments to cancel
+				it.
+			</Alert>
+		{/if}
 		{#if held}
 			<MoneyChoiceFields
 				heading={heldMoneyHeading(held.amount_paise)}

@@ -108,6 +108,8 @@
 				stalled={r.stalled}
 				canRetry={canRecord}
 				waiting="Changing the order…"
+				error={againCancel.error}
+				errorFallback="The cancellation could not be sent again. Try again."
 			/>
 			{#if r.order_effect && r.order_effect.status !== 'pending'}
 				{@const effect = r.order_effect}

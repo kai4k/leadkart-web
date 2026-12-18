@@ -17,16 +17,24 @@ const toast = vi.hoisted(() => ({ success: vi.fn(), warning: vi.fn(), error: vi.
 vi.mock('#lib/components/ui/index.ts', () => ({ toast }));
 const gw = vi.hoisted(() => ({
 	generateInvoice: vi.fn(),
-	mintCreditNote: vi.fn()
+	mintCreditNote: vi.fn(),
+	retryStockRelease: vi.fn(),
+	retryOrderCancellation: vi.fn()
 }));
 vi.mock('#lib/features/orders/api.ts', () => gw);
 vi.mock('#lib/features/orders/api', () => gw);
 vi.mock('#lib/features/inventory/index.ts', () => ({ listProducts: vi.fn() }));
 
-import { generateInvoiceMutation, mintCreditNoteMutation } from '#lib/features/orders/queries.ts';
+import {
+	generateInvoiceMutation,
+	mintCreditNoteMutation,
+	retryOrderCancellationMutation,
+	retryStockReleaseMutation
+} from '#lib/features/orders/queries.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 import {
 	InvoiceOrderResponse,
+	OrderDto,
 	MintCreditNoteResponse
 } from '../../../../src/lib/api/generated/openapi-zod.ts';
 
@@ -88,5 +96,24 @@ describe.each([
 		expect(toast.success).toHaveBeenCalledWith(committed, undefined);
 		expect(toast.error).not.toHaveBeenCalled();
 		for (const key of OWN_READS) expect(invalidated).toContainEqual(key);
+	});
+});
+
+describe.each([
+	['stock release', () => retryStockReleaseMutation(), gw.retryStockRelease],
+	['order cancellation', () => retryOrderCancellationMutation(), gw.retryOrderCancellation]
+])('Try again on a %s', (_name, make, gwFn) => {
+	const vars = { id: 'o1', commandId: 'c0' };
+
+	it('says it was sent again when Go answers the order', async () => {
+		gwFn.mockResolvedValue(fake(OrderDto, { id: 'o1' }, TABLE));
+		await run(make(), vars);
+		expect(toast.success).toHaveBeenCalledWith('Sent again', undefined);
+	});
+
+	it('says nothing when the step was already done (409 not_pending, the gateway answers null)', async () => {
+		gwFn.mockResolvedValue(null);
+		await run(make(), vars);
+		expect(toast.success).not.toHaveBeenCalled();
 	});
 });

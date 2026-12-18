@@ -517,6 +517,23 @@ describe('what the order waits for by event', () => {
 		expect(section('payments')?.textContent).toContain('RCT-0009 · still waiting since');
 	});
 
+	it('says so when Try again for a waiting receipt is refused', () => {
+		retries.token.error = new Error('refused');
+		q.order = ready(
+			fakeOrder({
+				...order('quotation_approved'),
+				stalled_receipts: [
+					{ receipt_id: U(42), number: 'RCT-0009', earmark: 'pending', waiting_since: stalledAt }
+				]
+			})
+		);
+		render();
+		expect(
+			section('payments')?.querySelector('[data-testid="order-receipt-retry-error"]')
+		).not.toBeNull();
+		retries.token.error = null;
+	});
+
 	it('says a cancelled receipt did not take the order with it, and links the receipt', () => {
 		q.order = ready(
 			fakeOrder({

@@ -34,7 +34,7 @@
 {:else if c && c.settlement === 'failed'}
 	<Alert variant="tray" tone="danger" data-testid="order-settlement-failed">
 		The order is cancelled, but the money did not move{c.failure_reason
-			? `: ${SETTLEMENT_FAILURE_TEXT[c.failure_reason] ?? 'Go refused it'}`
+			? `: ${SETTLEMENT_FAILURE_TEXT[c.failure_reason] ?? 'it could not be done'}`
 			: ''}. Refund it or use it by hand.
 	</Alert>
 	{#if canSeeMoney && session.canAny(P.crmLeadsRead, P.ordersPaymentsRead)}

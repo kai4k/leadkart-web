@@ -209,7 +209,7 @@ export function pricingRulesQuery(enabled: () => boolean) {
 /** An order write: the order is written into its entry (re-read on a 204) and the lists refresh. */
 function orderWrite<V extends { id: string }>(
 	fn: (vars: V) => Promise<OrderDto | null>,
-	successToast: string,
+	successToast: string | ((v: V, order: OrderDto | null) => string),
 	extra: (id: string) => ReadonlyArray<readonly unknown[]> = () => [],
 	/** a form or dialog shows the failure itself; a bare button leaves it to the global toast */
 	inlineErrors = true,
@@ -285,13 +285,13 @@ export interface OrderStepSubmit {
 export const retryOrderCancellationMutation = () =>
 	orderWrite(
 		({ id, commandId }: OrderStepSubmit) => api.retryOrderCancellation(id, commandId),
-		'Sent again'
+		(_v, order) => (order ? 'Sent again' : '')
 	);
 
 export const retryStockReleaseMutation = () =>
 	orderWrite(
 		({ id, commandId }: OrderStepSubmit) => api.retryStockRelease(id, commandId),
-		'Sent again'
+		(_v, order) => (order ? 'Sent again' : '')
 	);
 
 export const completeOrderMutation = () =>

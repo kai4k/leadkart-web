@@ -245,6 +245,21 @@ describe('credit applications', () => {
 		});
 	});
 
+	it('an invoice whose order is still settling says to try again in a moment, not that it cannot be undone', async () => {
+		world.data.applications = [application({ id: id(1) })];
+		world.rejects.reverseApplication = refused(409, { error: 'order_settling' });
+		showList(true);
+		button(document.body, 'Undo')!.click();
+		const dialog = await openDialog();
+		const reason = dialog.querySelector<HTMLTextAreaElement>('textarea')!;
+		reason.value = 'again';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		await until(() => expect(button(dialog, 'Undo')!.disabled).toBe(false));
+		button(dialog, 'Undo')!.click();
+		await until(() => expect(dialog.textContent).toContain('Try again in a moment.'));
+		expect(dialog.textContent).not.toContain('cannot be undone now');
+	});
+
 	it('already_reversed closes the dialog and says it was already undone', async () => {
 		const info = vi.spyOn(toast, 'info').mockImplementation(() => 'x');
 		world.data.applications = [application({ id: id(1) })];

@@ -177,6 +177,20 @@ describe('a token that waits for its order', () => {
 			expect((held.retryCancel as ReturnType<typeof mutation>).mutateAsync).toHaveBeenCalled()
 		);
 	});
+
+	it('says so when Try again for a cancelled receipt is refused', () => {
+		held.receipt = receipt({
+			cancelled_at: '2026-12-01T10:00:00Z',
+			earmark: 'released',
+			stalled: true,
+			order_effect: { status: 'pending' }
+		});
+		(held.retryCancel as ReturnType<typeof mutation>).error = new Error('refused');
+		render();
+		expect(document.querySelector('[data-testid="receipt-effect-error"]')?.textContent).toContain(
+			'could not be sent again'
+		);
+	});
 });
 
 describe('a cancelled receipt', () => {

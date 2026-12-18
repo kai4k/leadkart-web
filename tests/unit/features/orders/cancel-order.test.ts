@@ -221,6 +221,16 @@ describe('when Go refuses', () => {
 		);
 	});
 
+	it('money the caller cannot see asks them to find someone who sees payments', async () => {
+		gw.cancelOrder.mockRejectedValue(
+			refused(422, { error: 'validation_failed', errors: { money: ['required'] } })
+		);
+		open();
+		reason('Customer withdrew');
+		submit();
+		await vi.waitFor(() => expect(text()).toContain('ask someone who sees payments'));
+	});
+
 	it('money that is not allowed any more says no money is on the order, and reads it again', async () => {
 		order.held_money = held();
 		gw.cancelOrder.mockRejectedValue(

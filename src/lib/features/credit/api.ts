@@ -127,7 +127,8 @@ export async function listOpenBills(
 				}),
 			signal
 		);
-		return rows.filter((r) => r.outstanding_paise > 0).map(openBillOfReceivable);
+		// an invoice of a cancelled order whose money is still settling cannot be paid or applied to now (409 `order_settling`)
+		return rows.filter((r) => r.outstanding_paise > 0 && !r.settling).map(openBillOfReceivable);
 	}
 	const rows = await readAll(
 		(cursor) =>

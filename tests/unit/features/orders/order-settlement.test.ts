@@ -82,6 +82,14 @@ describe('a cancellation that did not move the money', () => {
 	});
 });
 
+describe('a cancellation that failed for a reason the screen has no words for', () => {
+	it('says it could not be done, never that "Go" refused it', () => {
+		const t = show(cancellation({ settlement: 'failed', failure_reason: 'a_new_reason' }));
+		expect(t).toContain('the money did not move: it could not be done.');
+		expect(t).not.toContain('Go');
+	});
+});
+
 describe('money the bank returned after settlement', () => {
 	it('warns, and opens the advance it became', () => {
 		const t = show(
