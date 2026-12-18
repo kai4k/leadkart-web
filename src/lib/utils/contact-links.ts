@@ -27,12 +27,6 @@ export interface RowContact {
 	text?: string;
 }
 
-/** The ten digits of an Indian number (`+91…`); null for any other country, or no number. */
-export function nationalDigits(phoneE164: string | null | undefined): string | null {
-	const number = (phoneE164 ?? '').trim().startsWith('+') ? e164(phoneE164) : null;
-	return number?.startsWith('+91') && number.length === 13 ? number.slice(3) : null;
-}
-
 /** `tel:+919876543210` for a number; null when there is none (nothing to call). */
 export function telLink(phone: string | null | undefined): string | null {
 	const number = e164(phone);

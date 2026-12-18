@@ -74,6 +74,10 @@ test('a lead is one tap from a call and a chat; coming back offers to log the ca
 	});
 	const offer = page.getByTestId('log-call-offer');
 	await expect(offer).toBeVisible();
+	// one primary per view: the pane's footer has Log call, so the offer is secondary
+	await expect(offer.getByRole('button', { name: 'Log this call' })).not.toHaveClass(
+		/(^|\s)bg-primary(\s|$)/
+	);
 	await offer.getByRole('button', { name: 'Log this call' }).click();
 	await expect(page.getByRole('dialog', { name: 'Log call' })).toBeVisible();
 });

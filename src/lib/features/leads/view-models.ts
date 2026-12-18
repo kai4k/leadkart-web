@@ -189,6 +189,14 @@ export function leadRow(
 	};
 }
 
+/**
+ * The row's one sub-line: the owner and the next follow-up first (a narrow pane cuts the end of it: the phone is one tap
+ * away on the row), then when the lead was last contacted, then the phone and the place.
+ */
+export const leadRowSub = (
+	r: Pick<LeadRowVm, 'owner' | 'nextFollowUp' | 'lastContacted' | 'sub'>
+): string => [r.owner, r.nextFollowUp, r.lastContacted, r.sub].filter(Boolean).join(' · ');
+
 // ── Views and the list query ────────────────────────────────────────
 
 export type LeadView = 'all' | 'mine' | 'unassigned' | 'handover';

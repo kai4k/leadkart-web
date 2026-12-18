@@ -63,6 +63,7 @@
 		bulkLimitError,
 		leadListParams,
 		leadRow,
+		leadRowSub,
 		offersOwnerFilter,
 		type LeadView
 	} from '../view-models';
@@ -321,9 +322,7 @@
 						>
 							{#snippet title()}{r.title}{/snippet}
 							<!-- one line under the name, so the name keeps its room beside the badge and the two taps -->
-							{#snippet sub()}{[r.sub, r.owner, r.lastContacted, r.nextFollowUp]
-									.filter(Boolean)
-									.join(' · ')}{/snippet}
+							{#snippet sub()}{leadRowSub(r)}{/snippet}
 							{#snippet amount()}<Badge variant={r.stageVariant}>{r.stageLabel}</Badge>{/snippet}
 							{#snippet trailing()}
 								<ContactActions
