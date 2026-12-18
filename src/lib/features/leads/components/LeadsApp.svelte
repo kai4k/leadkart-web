@@ -23,6 +23,7 @@
 	import { Icon, Plus, Users } from '#lib/icons/index.ts';
 	import { createPaneSelection, listQuery, type ListState } from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { leadSearchParams, searchHint } from '../search';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import {
 		attributionName,
@@ -150,7 +151,7 @@
 				view,
 				filters.filters,
 				me,
-				{ owner: owners.owner, team: owners.team, name: search.value },
+				{ owner: owners.owner, team: owners.team, ...leadSearchParams(search.value) },
 				listState.sort.value
 			),
 		() => available
@@ -230,9 +231,10 @@
 							search={{
 								value: search.value,
 								onSearch: (q) => (search.value = q),
-								label: 'Search leads by name',
-								placeholder: 'Search by name',
-								maxlength: SEARCH_MAX
+								label: 'Search leads by name or phone',
+								placeholder: 'Search by name or phone',
+								maxlength: SEARCH_MAX,
+								hint: searchHint(search.value)
 							}}
 							{fields}
 							urlFilters={filters}

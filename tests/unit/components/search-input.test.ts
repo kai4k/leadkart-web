@@ -39,6 +39,19 @@ describe('SearchInput', () => {
 		expect(input().getAttribute('placeholder')).toBe('Email or name');
 	});
 
+	it('says its hint under the box, which the input is described by', () => {
+		render({ hint: 'Type at least 4 digits' });
+		const note = target.querySelector('p');
+		expect(note?.textContent).toBe('Type at least 4 digits');
+		expect(input().getAttribute('aria-describedby')).toBe(note?.id);
+	});
+
+	it('has no hint line and no description without one', () => {
+		render({});
+		expect(target.querySelector('p')).toBeNull();
+		expect(input().hasAttribute('aria-describedby')).toBe(false);
+	});
+
 	it('fires once with the trimmed text after the pause', () => {
 		const onSearch = vi.fn();
 		render({ onSearch });
