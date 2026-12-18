@@ -1,8 +1,15 @@
+import type { Page } from '@playwright/test';
 import { expect, test } from './helpers/test';
 import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { SCREEN_SAMPLES } from './helpers/screens';
 import {
+	fakeLead,
 	fakeOpeningPayable,
+	fakePage,
+	fakeReceipt,
+	fakeReceiptRow,
+	fakeReceivable,
 	fakePayable,
 	fakePurchaseCreditApplication,
 	fakePurchasePayment,
@@ -374,4 +381,218 @@ test.describe('a supplier’s credit to apply', () => {
 				.getByText('Payment PAY-0007 · Sun Pharma · ₹5,000.00 to apply')
 		).toBeVisible();
 	});
+});
+
+// ── The customer side: a receipt over two bills, by keyboard, and the surfaces at every screen ─────────────────────────
+
+const O = '/api/v1/orders';
+const LEAD = U(0xa1);
+const RECEIPT = U(0xa2);
+const CUSTOMER = [
+	'orders.payments.read',
+	'orders.payments.record',
+	'orders.orders.read',
+	'crm.leads.read'
+];
+const invoice = (n: number, outstanding: number, issued: string) =>
+	fakeReceivable({
+		document_id: U(0x700 + n),
+		document_kind: 'invoice',
+		invoice_number: `INV-${n}`,
+		customer_lead_id: LEAD,
+		customer_name: 'Sharma Medicos',
+		issued_at: `${issued}T10:00:00+05:30`,
+		due_on: '2026-12-30',
+		outstanding_paise: outstanding,
+		settling: false
+	});
+const receiptsOf = (...items: unknown[]) => ({ items, has_more: false, sort: 'date:desc' });
+const receiptRow = fakeReceiptRow({
+	id: RECEIPT,
+	number: 'RCT-0007',
+	customer_name: 'Sharma Medicos',
+	amount_paise: 80_000,
+	cancelled_at: undefined
+} as never);
+const receiptDto = fakeReceipt({
+	...receiptRow,
+	customer_lead_id: LEAD,
+	on_account_paise: 80_000,
+	refunded_paise: 0,
+	earmark: 'none',
+	stalled: false,
+	order_effect: null,
+	refunds: [],
+	cancel: { order_choices: [] }
+} as never);
+const customerReads = [
+	{ method: 'GET' as const, path: `${O}/receipts`, status: 200, body: receiptsOf(receiptRow) },
+	{ method: 'GET' as const, path: `${O}/receipts/${RECEIPT}`, status: 200, body: receiptDto },
+	{ method: 'GET' as const, path: `${O}/credit-applications`, status: 200, body: listOf() }
+];
+
+test.describe('a receipt over two bills', () => {
+	const serveCustomer = async () =>
+		registerMocks([
+			{ method: 'GET', path: `${O}/receipts`, status: 200, body: receiptsOf() },
+			{
+				method: 'GET',
+				path: '/api/v1/crm/leads',
+				status: 200,
+				body: fakePage(
+					(i) =>
+						fakeLead({
+							id: LEAD,
+							contact_name: 'Sharma Medicos',
+							phone_e164: `+9198765432${10 + i}`
+						}),
+					1,
+					{
+						sort: 'created:desc'
+					}
+				)
+			},
+			{
+				method: 'GET',
+				path: `${O}/receivables`,
+				query: { customer_lead_id: LEAD },
+				status: 200,
+				body: listOf(invoice(1, 60_000, '2026-11-01'), invoice(2, 50_000, '2026-11-20'))
+			}
+		]);
+	const pickCustomer = async (page: Page) => {
+		await page.getByRole('button', { name: 'Record receipt' }).first().click();
+		const sheet = page.getByRole('dialog', { name: 'Record receipt' });
+		await sheet.getByRole('combobox', { name: /Customer/ }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Sha', { delay: 30 });
+		await page.getByRole('option', { name: /Sharma Medicos/ }).click();
+		return sheet;
+	};
+
+	test('settles oldest first, one bill is edited, the rest stays on account', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: CUSTOMER });
+		await serveCustomer();
+		await registerMock({
+			method: 'POST',
+			path: `${O}/receipts`,
+			status: 201,
+			body: { id: RECEIPT, number: 'RCT-0007' }
+		});
+		await page.goto('/payments/receipts');
+		const sheet = await pickCustomer(page);
+		await sheet.getByLabel('Amount').first().fill('1000');
+		await sheet.getByRole('button', { name: 'Settle oldest first' }).click();
+		const lines = sheet.getByTestId('payment-allocations');
+		await expect(lines.getByRole('spinbutton').nth(0)).toHaveValue('600');
+		await expect(lines.getByRole('spinbutton').nth(1)).toHaveValue('400');
+		await lines.getByRole('spinbutton').nth(1).fill('300');
+		await sheet.getByRole('button', { name: 'Record receipt' }).last().click();
+		await expect(page.getByText('Receipt RCT-0007 recorded')).toBeVisible();
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path === `${O}/receipts`
+		);
+		expect(JSON.parse(sent?.body ?? '{}')).toMatchObject({
+			customer_lead_id: LEAD,
+			amount_paise: 100_000,
+			applications: [
+				{ target_kind: 'invoice', target_id: U(0x701), amount_paise: 60_000 },
+				{ target_kind: 'invoice', target_id: U(0x702), amount_paise: 30_000 }
+			]
+		});
+	});
+
+	test('a refusal on the second bill is said on that bill', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: CUSTOMER });
+		await serveCustomer();
+		await registerMock({
+			method: 'POST',
+			path: `${O}/receipts`,
+			status: 409,
+			body: {
+				error: 'exceeds_outstanding',
+				message: 'more than the bill owes',
+				errors: { 'applications[1].amount_paise': ['exceeds_outstanding'] }
+			}
+		});
+		await page.goto('/payments/receipts');
+		const sheet = await pickCustomer(page);
+		await sheet.getByLabel('Amount').first().fill('1000');
+		await sheet.getByRole('button', { name: 'Settle oldest first' }).click();
+		await sheet.getByRole('button', { name: 'Record receipt' }).last().click();
+		const lines = sheet.getByTestId('payment-allocations');
+		await expect(lines.getByText('That is more than the bill still owes.')).toHaveCount(1);
+		await expect(lines.getByRole('spinbutton').nth(1)).toHaveValue('400');
+	});
+});
+
+test.describe('by keyboard only', () => {
+	test('apply credit: open, settle oldest first, apply', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await registerMocks([
+			{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
+			{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(500_000)) },
+			applicationsOf({ source_id: PAYMENT }),
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) },
+			{ method: 'POST', path: `${P}/credit-applications`, status: 200, body: payment(200_000) }
+		]);
+		await page.goto(`/purchase/payments/${PAYMENT}`);
+		const pane = page.getByTestId('supplier-payment-detail');
+		await pane.getByRole('button', { name: 'Apply credit' }).focus();
+		await page.keyboard.press('Enter');
+		const sheet = page.getByRole('dialog', { name: 'Apply credit' });
+		await expect(sheet).toBeVisible();
+		await sheet.getByRole('button', { name: 'Settle oldest first' }).focus();
+		await page.keyboard.press('Enter');
+		await expect(sheet.getByLabel('Set against this bill')).toHaveValue('3000');
+		await sheet.getByRole('button', { name: 'Apply', exact: true }).focus();
+		await page.keyboard.press('Enter');
+		await expect(sheet).toBeHidden();
+		const sent = (await listMockCalls()).find(
+			(c) => c.method === 'POST' && c.path === `${P}/credit-applications`
+		);
+		expect(JSON.parse(sent?.body ?? '{}').applications).toEqual([
+			{ target_kind: 'bill', target_id: BILL, amount_paise: 300_000 }
+		]);
+	});
+});
+
+test.describe('the surfaces fit', () => {
+	for (const screen of SCREEN_SAMPLES) {
+		test(`${screen.name}: the Receipts view and a receipt with its cancel dialog: ${screen.promise}`, async ({
+			page
+		}) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: CUSTOMER });
+			await registerMocks(customerReads);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await page.goto('/payments/receipts');
+			await screen.expectScreen(page, page.getByTestId('receipts-list'));
+			await page.goto(`/payments/receipts/${RECEIPT}`);
+			await screen.expectScreen(page, page.getByTestId('receipt-detail'));
+			await page
+				.getByTestId('receipt-detail')
+				.getByRole('button', { name: 'Cancel receipt' })
+				.click();
+			await expect(page.getByRole('dialog', { name: 'Cancel RCT-0007' })).toBeVisible();
+			await screen.expectScreen(page, page.getByTestId('receipt-detail'));
+		});
+
+		test(`${screen.name}: a supplier payment with its apply sheet: ${screen.promise}`, async ({
+			page
+		}) => {
+			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+			await registerMocks([
+				{ method: 'GET', path: `${P}/payments/${PAYMENT}`, status: 200, body: payment(500_000) },
+				{ method: 'GET', path: `${P}/payments`, status: 200, body: paymentsOf(payment(500_000)) },
+				applicationsOf({ source_id: PAYMENT }),
+				{ method: 'GET', path: `${P}/payables`, status: 200, body: listOf(owing) }
+			]);
+			await page.setViewportSize({ width: screen.width, height: screen.height });
+			await page.goto(`/purchase/payments/${PAYMENT}`);
+			const pane = page.getByTestId('supplier-payment-detail');
+			await screen.expectScreen(page, pane);
+			await pane.getByRole('button', { name: 'Apply credit' }).click();
+			await expect(page.getByRole('dialog', { name: 'Apply credit' })).toBeVisible();
+			await screen.expectScreen(page, pane);
+		});
+	}
 });

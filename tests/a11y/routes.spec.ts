@@ -37,6 +37,7 @@ import {
 	fakeConsignmentNote,
 	fakeCustomerAccount,
 	fakeCustomerAccountRow,
+	fakeReceipt,
 	fakeReceiptRow,
 	fakeDepositSlip,
 	fakeGstRate,
@@ -1901,6 +1902,112 @@ function defineRoutes() {
 			]);
 			await page.goto(`/orders/orders/${ORDER.id}`);
 			await expect(page.getByTestId('order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('orders — a cancelled order whose money is settling', async ({ page }) => {
+			const cancelled = fakeOrder({
+				id: RECORD(1),
+				tenant_id: TEST_TENANT_ID,
+				state: 'cancelled',
+				items: [LINE],
+				invoice_id: undefined,
+				token: undefined,
+				held_money: undefined,
+				cancellation: {
+					money: 'refund',
+					settlement: 'pending',
+					kept_paise: 0,
+					refunded_paise: 0,
+					stalled: false
+				}
+			} as never);
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/orders',
+					status: 200,
+					body: { items: [cancelled], has_more: false }
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${cancelled.id}`,
+					status: 200,
+					body: cancelled
+				},
+				{
+					method: 'GET',
+					path: `/api/v1/orders/orders/${cancelled.id}/payments`,
+					status: 200,
+					body: { payments: [] }
+				},
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [], has_more: false, sort: 'date:desc' }
+				}
+			]);
+			await page.goto(`/orders/orders/${cancelled.id}`);
+			await expect(page.getByTestId('order-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('payments — a receipt open beside the Receipts list', async ({ page }) => {
+			const row = fakeReceiptRow(
+				{ number: 'RCT-0007', customer_name: 'Sharma Medicos', cancelled_at: undefined },
+				{ seed: 'a11y-payments-receipt' }
+			);
+			const receipt = fakeReceipt(
+				{
+					...row,
+					earmark: 'none',
+					stalled: false,
+					order_effect: null,
+					refunds: [],
+					cancel: { order_choices: [] }
+				} as never,
+				{ seed: 'a11y-payments-receipt-detail' }
+			);
+			await signInAsTier(page, {
+				tier: 'tenant-admin',
+				permissions: ['orders.payments.read', 'orders.payments.record', 'crm.leads.read']
+			});
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/orders/receipts',
+					status: 200,
+					body: { items: [row], has_more: false, sort: 'date:desc' }
+				},
+				{ method: 'GET', path: `/api/v1/orders/receipts/${row.id}`, status: 200, body: receipt },
+				{
+					method: 'GET',
+					path: '/api/v1/orders/credit-applications',
+					status: 200,
+					body: { items: [], has_more: false }
+				}
+			]);
+			await page.goto(`/payments/receipts/${row.id}`);
+			await expect(page.getByTestId('receipt-detail')).toBeVisible();
+			await page.waitForLoadState('networkidle');
+			await expectClean(page, 'main');
+		});
+
+		test('dispatch — the Withdrawn view', async ({ page }) => {
+			await signInAsTier(page, COMMERCE);
+			await registerMocks([
+				{
+					method: 'GET',
+					path: '/api/v1/dispatch/consignment-notes',
+					status: 200,
+					body: { items: [{ ...NOTE, status: 'withdrawn' }], has_more: false }
+				}
+			]);
+			await page.goto('/dispatch/withdrawn');
 			await page.waitForLoadState('networkidle');
 			await expectClean(page, 'main');
 		});
