@@ -1281,8 +1281,6 @@
 			"post:/platform/unverified-contacts/{}/calls": "Logged a verification call",
 			"post:/platform/unverified-contacts/{}/verify": "Verified a contact",
 			"post:/platform/unverified-contacts/{}/reject": "Rejected a contact",
-			"post:/platform/marketplace/leads/{}/purchase": "Bought a marketplace lead",
-			"post:/platform/lead-credits/topup": "Topped up a company's lead credits",
 			"patch:/platform/unverified-contacts/{}": "Edited an unverified contact",
 			"post:/platform/unverified-contacts/{}/do-not-contact": "Marked a contact do-not-contact",
 			"post:/platform/unverified-contacts/{}/do-not-contact/lift": "Lifted a contact's do-not-contact mark",
