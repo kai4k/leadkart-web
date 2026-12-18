@@ -83,17 +83,22 @@
 
 	let { selection, actions, class: className = '', announce = true }: Props = $props();
 
-	// The inline bar is one row and reads its own width against the `--container-bulk-*` steps: the first two actions
-	// are always inline; the third from `bulk-3`, the rest from `bulk-4`. What does not fit is in the More menu, which
-	// goes away once all are inline. ONE source for the buttons and the menu (the menu is portalled out of the bar, so
-	// no CSS container query could drive it).
-	const ALWAYS = 2;
-	const width = createContainerStep(['--container-bulk-3', '--container-bulk-4']);
+	// The inline bar is one row and reads its own width against the `--container-bulk-*` steps: one action is inline
+	// below `bulk-2` (two when there are only two: no More then), two from `bulk-2`, the third from `bulk-3`, the rest
+	// from `bulk-4`. What does not fit is in the More menu, which goes away once all are inline. ONE source for the
+	// buttons and the menu (the menu is portalled out of the bar, so no CSS container query could drive it).
+	const width = createContainerStep([
+		'--container-bulk-2',
+		'--container-bulk-3',
+		'--container-bulk-4'
+	]);
+	const inlineCount = $derived(
+		width.value === 0 ? (actions.length <= 2 ? actions.length : 1) : width.value + 1
+	);
 	const placed = $derived(
 		actions.map((action, index) => ({
 			action,
-			inline:
-				index < ALWAYS || Boolean(action.subActions) || width.value >= (index === ALWAYS ? 1 : 2)
+			inline: index < inlineCount || Boolean(action.subActions)
 		}))
 	);
 	const overflow = $derived(placed.filter((p) => !p.inline).map((p) => p.action));

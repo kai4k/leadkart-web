@@ -106,6 +106,7 @@ describe('BulkActionBar: the confirm dialog belongs to the selection', () => {
 describe('BulkActionBar: one row, the actions that do not fit go under More', () => {
 	// the bar reads its own width against the --container-bulk-* tokens (rem), in one place for the buttons and the menu
 	function renderFour(width: number) {
+		document.documentElement.style.setProperty('--container-bulk-2', '23rem');
 		document.documentElement.style.setProperty('--container-bulk-3', '30.5rem');
 		document.documentElement.style.setProperty('--container-bulk-4', '36rem');
 		document.documentElement.style.fontSize = '16px';
@@ -164,6 +165,12 @@ describe('BulkActionBar: one row, the actions that do not fit go under More', ()
 		const clear = bar.querySelector<HTMLElement>('[data-bulk-clear]')!;
 		expect(clear.getAttribute('aria-label')).toBe('Clear selection');
 		expect(clear.textContent?.trim()).toBe('');
+	});
+
+	it('the narrowest bar (a pane beside the side dock) shows one action inline: nothing overlaps the clear button', async () => {
+		renderFour(340);
+		expect(inline()).toEqual(['Reassign']);
+		expect(await menu()).toEqual(['Change stage', 'Change temperature', 'Add follow-up']);
 	});
 
 	it('a narrow bar shows two actions inline and the other two, and only those, under More', async () => {

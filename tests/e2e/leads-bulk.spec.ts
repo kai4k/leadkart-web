@@ -1,6 +1,7 @@
 import { expect, test, type Page } from './helpers/test';
 import { listMockCalls, registerOutOfContract, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
+import { appOrigin } from './helpers/worker-ports';
 import { expectScreenFits, FIT_SCREENS } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID, TEST_TENANT_ID } from './helpers/fake-jwt';
 import {
@@ -375,6 +376,46 @@ test.describe('Leads: bulk changes', () => {
 		await expect.poll(async () => (await posts('/api/v1/crm/leads/stage-changes')).length).toBe(2);
 		const ids = (await posts('/api/v1/crm/leads/stage-changes')).map((c) => c['x-command-id']);
 		expect(ids[1]).toBe(ids[0]);
+	});
+});
+
+test.describe('Leads: the bulk bar beside the side dock', () => {
+	test('no control overlaps another and the clear button keeps its target size, with the dock on the side', async ({
+		page
+	}) => {
+		const ui = Buffer.from(
+			JSON.stringify({
+				v: 2,
+				mode: 'light',
+				palette: 'iris',
+				dock: 'side',
+				autoHideDock: 'off',
+				density: 'comfortable',
+				transparency: 'glass'
+			})
+		).toString('base64url');
+		await page.context().addCookies([{ name: 'lk_ui', value: ui, url: appOrigin() }]);
+		await open(page);
+		await tick(page, 1);
+		await tick(page, 2);
+		const boxes = await page
+			.locator('[data-slot="bulk-bar"] [data-bulk-action], [data-bulk-more], [data-bulk-clear]')
+			.evaluateAll((els) =>
+				els.map((e) => {
+					const r = e.getBoundingClientRect();
+					return { left: r.left, right: r.right, width: r.width, height: r.height };
+				})
+			);
+		expect(boxes.length).toBeGreaterThanOrEqual(3);
+		const sorted = [...boxes].sort((p, q) => p.left - q.left);
+		for (let i = 1; i < sorted.length; i++) {
+			expect(
+				sorted[i]!.left,
+				'a control starts after the previous one ends'
+			).toBeGreaterThanOrEqual(sorted[i - 1]!.right);
+		}
+		const clear = boxes.at(-1)!;
+		expect(Math.min(clear.width, clear.height)).toBeGreaterThanOrEqual(24);
 	});
 });
 
