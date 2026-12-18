@@ -14,8 +14,8 @@ import {
 	fakePurchaseOrder,
 	fakePurchasePayment,
 	fakePurchaseSupplier,
-	type Overrides,
-	fakeCreatedNumber
+	fakeSupplierCredits,
+	type Overrides
 } from '../support/fake/playwright';
 import type { PurchaseOrder } from '../../src/lib/api/generated/openapi-zod';
 
@@ -113,6 +113,17 @@ const bill = (over: Record<string, unknown> = {}) =>
 		...over
 	});
 
+// a document's detail reads what was set against it: nothing unless a test serves some
+const serveNoApplications = () =>
+	registerMocks([
+		{
+			method: 'GET',
+			path: `${P}/credit-applications`,
+			status: 200,
+			body: { items: [], has_more: false }
+		}
+	]);
+
 async function serveOrder(open = order(), items: unknown[] = [open]) {
 	await registerMocks([
 		{ method: 'GET', path: `${P}/orders`, status: 200, body: { items, has_more: false } },
@@ -157,6 +168,7 @@ test.describe('Purchase', () => {
 
 	test('a draft order is placed in one step, with no approval', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveOrder();
 		await registerMocks([
 			{
@@ -183,6 +195,7 @@ test.describe('Purchase', () => {
 
 	test('cancelling an order asks why and sends the reason', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveOrder(order({ state: 'placed' }));
 		await registerMocks([
 			{
@@ -218,6 +231,7 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveBill(bill({ review: 'needs_review' }));
 		await registerMocks([
 			{
@@ -261,6 +275,7 @@ test.describe('Purchase', () => {
 
 	test('a bill shows its GST by head, what is paid and what is still owing', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveBill(bill({ paid_paise: 40_000 }));
 		await page.goto(`/purchase/bills/${BILL_ID}`);
 		const detail = page.getByTestId('purchase-bill-detail');
@@ -275,6 +290,7 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const made = fakePurchaseSupplier({
 			id: SUPPLIER_ID,
 			name: 'Sun Pharma',
@@ -293,7 +309,15 @@ test.describe('Purchase', () => {
 				path: `${P}/suppliers/${SUPPLIER_ID}/ledger-entries`,
 				status: 200,
 				body: { items: [], has_more: false }
-			}
+			},
+			// a new supplier has no credit and nothing owing
+			{
+				method: 'GET',
+				path: `${P}/suppliers/${SUPPLIER_ID}/credits`,
+				status: 200,
+				body: fakeSupplierCredits({ credit_to_apply_paise: 0, credits: [] })
+			},
+			{ method: 'GET', path: `${P}/payables`, status: 200, body: { items: [], has_more: false } }
 		]);
 		await page.goto('/purchase/suppliers');
 		await page.getByRole('button', { name: 'New supplier' }).first().click();
@@ -318,9 +342,11 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const open = bill();
 		await serveBill(open);
 		const owing = fakePayable({
+			kind: 'bill',
 			id: BILL_ID,
 			number: 'PB-0001',
 			supplier_id: SUPPLIER_ID,
@@ -388,8 +414,10 @@ test.describe('Purchase', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const owing = [
 			fakePayable({
+				kind: 'bill',
 				id: U(0x11),
 				number: 'PB-0002',
 				supplier_id: SUPPLIER_ID,
@@ -401,6 +429,7 @@ test.describe('Purchase', () => {
 				review: 'ok'
 			}),
 			fakePayable({
+				kind: 'opening_bill',
 				id: U(0x12),
 				number: 'PB-0001',
 				supplier_id: SUPPLIER_ID,
@@ -449,7 +478,7 @@ test.describe('Purchase', () => {
 				method: 'GET',
 				path: `${P}/payments`,
 				status: 200,
-				body: { items: [paid], has_more: false }
+				body: { items: [paid], has_more: false, sort: 'date:desc' }
 			},
 			{ method: 'GET', path: `${P}/payments/${PAYMENT_ID}`, status: 200, body: paid },
 			{
@@ -482,10 +511,11 @@ test.describe('Purchase', () => {
 		const body = JSON.parse(sent?.body ?? '{}');
 		expect(body).toMatchObject({ supplier_id: SUPPLIER_ID, amount_paise: 250_000, method: 'cash' });
 		// the oldest bill (due 1 Nov) in full, the rest against the next, whatever order the list showed them in
+		// (the older one is an opening bill of the old books: Go is told so)
 		expect(body.applications).toHaveLength(2);
 		expect(body.applications).toEqual(
 			expect.arrayContaining([
-				{ target_kind: 'bill', target_id: U(0x12), amount_paise: 200_000 },
+				{ target_kind: 'opening', target_id: U(0x12), amount_paise: 200_000 },
 				{ target_kind: 'bill', target_id: U(0x11), amount_paise: 50_000 }
 			])
 		);
@@ -496,6 +526,7 @@ test.describe('Purchase', () => {
 	}) => {
 		await page.emulateMedia({ reducedMotion: 'reduce' });
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		await serveOrder();
 		for (const path of ['/purchase/orders', `/purchase/orders/${ORDER_ID}`]) {
 			await page.goto(path);
@@ -522,6 +553,7 @@ test.describe('Purchase: packing material, returns and job work', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const open = fakePurchaseMaterial({
 			id: MATERIAL_ID,
 			name: 'Carton 10x10',
@@ -570,6 +602,7 @@ test.describe('Purchase: packing material, returns and job work', () => {
 		page
 	}) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+		await serveNoApplications();
 		const open = fakeDebitNote({
 			id: NOTE_ID,
 			number: 'DN-0001',
@@ -690,11 +723,12 @@ test.describe('Purchase: fit', () => {
 			await serveOrder(
 				order({ state: 'placed' }),
 				Array.from({ length: 30 }, (_, i) =>
-					order(fakeCreatedNumber({ id: U(0x100 + i), number: `PO-${1000 + i}` }))
+					fakePurchaseOrder({ ...order(), id: U(0x100 + i), number: `PO-${1000 + i}` })
 				)
 			);
 			await page.setViewportSize({ width: screen.width, height: screen.height });
 			await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGER });
+			await serveNoApplications();
 			await page.goto(`/purchase/orders/${ORDER_ID}`);
 			await screen.expectScreen(page, page.getByTestId('purchase-order-detail'));
 		});

@@ -11,6 +11,8 @@ export const BrowseMarketplaceResponse = /*#__PURE__*/ z
 	.object({
 		items: /*#__PURE__*/ z.array(MarketplaceLeadDto),
 		has_more: /*#__PURE__*/ z.boolean(),
-		next_cursor: /*#__PURE__*/ z.string().optional()
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ z.string(),
+		account_block: /*#__PURE__*/ z.string().nullable()
 	})
 	.passthrough();

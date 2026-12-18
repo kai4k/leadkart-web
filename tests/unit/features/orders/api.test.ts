@@ -14,15 +14,9 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
-	recordReceipt,
 	requestDiscountApproval
 } from '#lib/features/orders/api.ts';
-import {
-	fake,
-	fakeWriteOff,
-	fakeCreatedNumber,
-	fakeApplicationLine
-} from '../../../support/fake/vitest.ts';
+import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
 import {
 	CreatedIdResponse,
 	InvoiceOrderResponse,
@@ -53,7 +47,7 @@ const urlOf = (f: ReturnType<typeof answer>) => String(f.mock.calls[0]![0]);
 const bodyOf = (f: ReturnType<typeof answer>) =>
 	JSON.parse(String((f.mock.calls[0]![1] as RequestInit).body));
 
-describe("an order's child writes (invoice, payment, credit note)", () => {
+describe("an order's child writes (invoice, credit note)", () => {
 	it('answers the invoice envelope, or null on a 204', async () => {
 		answer(fake(InvoiceOrderResponse, { invoice_id: U(5), number_display: 'INV-2041' }));
 		await expect(generateInvoice(U(1))).resolves.toEqual({
@@ -62,39 +56,6 @@ describe("an order's child writes (invoice, payment, credit note)", () => {
 		});
 		answer(null, 204);
 		await expect(generateInvoice(U(1))).resolves.toBeNull();
-	});
-
-	it("records a receipt with Go's body (the token of an order)", async () => {
-		const req = {
-			customer_lead_id: U(2),
-			order_id: U(1),
-			method: 'neft' as const,
-			amount_paise: 90_000,
-			received_on: '2026-12-17'
-		};
-		const f = answer(fakeCreatedNumber({ id: U(6), number: 'RCT-0001' }), 201);
-		await expect(recordReceipt(req)).resolves.toEqual({ id: U(6), number: 'RCT-0001' });
-		expect(urlOf(f)).toContain('/api/v1/orders/receipts');
-		expect(bodyOf(f)).toEqual(req);
-	});
-
-	it('sets a receipt against an opening bill with applications', async () => {
-		const req = {
-			customer_lead_id: U(2),
-			method: 'upi' as const,
-			amount_paise: 20_000,
-			received_on: '2026-12-17',
-			applications: [
-				fakeApplicationLine({
-					target_kind: 'opening' as const,
-					target_id: U(1),
-					amount_paise: 20_000
-				})
-			]
-		};
-		const f = answer(fakeCreatedNumber({ id: U(6), number: 'RCT-0002' }), 201);
-		await recordReceipt(req);
-		expect(bodyOf(f)).toEqual(req);
 	});
 
 	it('mints a credit note by invoice line and taxable value, and reads a 204 as committed (null)', async () => {

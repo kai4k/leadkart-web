@@ -21,11 +21,22 @@
 		ListRow,
 		ListToolbar
 	} from '#lib/components/data/index.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import {
+		loadRecordReceiptSheet,
+		receiptState,
+		receiptsList
+	} from '#lib/features/credit/index.ts';
 	import AppFrame from '#lib/components/layout/AppFrame.svelte';
 	import { Badge, Button, EmptyState } from '#lib/components/ui/index.ts';
 	import { Coins, Icon, Plus } from '#lib/icons/index.ts';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
-	import { createListSearch, createPaneSelection, createUrlFilters } from '#lib/hooks/index.ts';
+	import {
+		createListSearch,
+		createListState,
+		createPaneSelection,
+		createUrlFilters
+	} from '#lib/hooks/index.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { formatMoney } from '#lib/utils/format.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
@@ -35,6 +46,7 @@
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { customerAccountsList } from '#lib/features/orders/index.ts';
 	import { chequesList, depositSlipsList, receivablesList } from '../queries';
+	import { RECEIPTS_LIST } from '../list-config';
 	import { PAYMENT_VIEWS, PAYMENTS_NAV_LABEL, paymentViews } from '../views';
 	import type { PaymentView } from '../schemas';
 	import {
@@ -44,6 +56,8 @@
 		customerRow,
 		dueRow,
 		isChequeView,
+		receiptListParams,
+		receiptRow,
 		receivableListParams,
 		slipRow,
 		type PaymentRowVm
@@ -52,6 +66,7 @@
 	import CustomerDetail from './CustomerDetail.svelte';
 	import DueDetail from './DueDetail.svelte';
 	import OpeningDetail from './OpeningDetail.svelte';
+	import ReceiptDetail from './ReceiptDetail.svelte';
 	import RecordChequeSheet from './RecordChequeSheet.svelte';
 	import SlipDetail from './SlipDetail.svelte';
 	import SlipSheet from './SlipSheet.svelte';
@@ -65,14 +80,17 @@
 	const cheques = $derived(isChequeView(view));
 	const slips = $derived(view === 'slips');
 	const customers = $derived(view === 'customers');
+	const receipts = $derived(view === 'receipts');
 	const canRecordCheque = $derived(session.canAny(P.ordersPaymentsRecord));
 	const canReconcile = $derived(session.canAny(P.ordersChequesReconcile));
 	// "Record cheque" from the New menu (or n) lands here with ?new=1
+	// on the Customers view the same lands on the receipt sheet ("Record receipt" from the New menu), not the cheque's
 	let recording = $state(false);
 	createNewParam(
 		() => (recording = true),
 		() => canRecordCheque
 	);
+	const receipting = $derived(recording && (customers || receipts));
 	let making = $state(false);
 	// the sheet opened for a customer and an invoice by a hand-off in the address; closing it takes the hand-off off
 	const handoff = $derived(canRecordCheque ? readChequeHandoff(page.state) : null);
@@ -99,16 +117,38 @@
 	);
 	const customerLeadId = $derived(customerLink(page.url.searchParams.get('customer_lead_id')));
 	const search = createListSearch();
+	// the Receipts list: its filters, sort and search, from its config (the order Go applied is read back below)
+	const receiptList = createListState(RECEIPTS_LIST);
+	const orderId = $derived(customerLink(page.url.searchParams.get('order_id')));
 
 	const dues = receivablesList(
 		() => receivableListParams(filters.filters, customerLeadId, search.value),
-		() => !cheques && !slips && !customers
+		() => !cheques && !slips && !customers && !receipts
 	);
 	const customerRows = customerAccountsList(() => customers);
 	const chequeRows = chequesList(
 		() => chequeListParams(view, customerLeadId, search.value),
 		() => cheques
 	);
+	const receiptRows = receiptsList(
+		() =>
+			receiptListParams(
+				receiptList.filters.filters,
+				{ customerLeadId, orderId },
+				receiptList.search.value,
+				receiptList.sort.value
+			),
+		() => receipts
+	);
+	// the order Go applied is read back, so the menu shows it when the address did not say
+	receiptList.readBack(() => (receipts ? receiptRows : undefined));
+	const receiptsNarrowed = $derived(
+		receiptList.filters.hasActive || receiptList.search.value !== ''
+	);
+	function clearReceiptFilters() {
+		receiptList.filters.clearAll();
+		receiptList.search.value = '';
+	}
 	const slipRows = depositSlipsList(() => slips && canReconcile);
 
 	let filtersOpen = $state(false);
@@ -130,9 +170,25 @@
 <svelte:head><title>{title} · Payments · LeadKart</title></svelte:head>
 <PageHeader title="Payments" />
 
+{#snippet receiptsToolbar()}
+	<ListToolbar
+		search={{
+			value: receiptList.search.value,
+			onSearch: (q) => (receiptList.search.value = q),
+			label: 'Search by receipt, reference or customer',
+			placeholder: 'Search by receipt, reference or customer',
+			maxlength: SEARCH_MAX
+		}}
+		fields={RECEIPTS_LIST.fields}
+		urlFilters={receiptList.filters}
+		sort={receiptList.sort}
+		bind:filtersOpen
+	/>
+{/snippet}
+
 {#snippet rowOf(r: PaymentRowVm)}
 	<ListRow href={openPath(r.id)} onclick={selection.linkClick(r.id)} current={r.id === id}>
-		{#snippet title()}{r.title}{/snippet}
+		{#snippet title()}{#if r.struck}<s>{r.title}</s>{:else}{r.title}{/if}{/snippet}
 		{#snippet sub()}{r.sub}{/snippet}
 		{#snippet meta()}{r.meta}{/snippet}
 		{#snippet amount()}
@@ -171,7 +227,15 @@
 <div data-app-fit>
 	<AppFrame
 		bind:detailOpen={selection.detailOpen}
-		detailTitle={slips ? 'Deposit slip' : cheques ? 'Cheque' : customers ? 'Customer' : 'Invoice'}
+		detailTitle={slips
+			? 'Deposit slip'
+			: cheques
+				? 'Cheque'
+				: customers
+					? 'Customer'
+					: receipts
+						? 'Receipt'
+						: 'Invoice'}
 	>
 		{#snippet nav()}
 			<SectionNav
@@ -222,6 +286,11 @@
 					}}
 				>
 					{#snippet action()}
+						{#if canRecordCheque}
+							<Button size="sm" variant="secondary" onclick={() => (recording = true)}>
+								<Icon icon={Plus} size="xs" /> Record receipt
+							</Button>
+						{/if}
 						<!-- customers and their open bills from a file (crm.customers.import and orders.customers.import, the page's own rule) -->
 						<ImportAction
 							route={NAV_ROUTES.paymentsImportCustomers}
@@ -231,6 +300,37 @@
 						/>
 					{/snippet}
 					{#snippet row(c)}{@render rowOf(customerRow(c))}{/snippet}
+				</ListPane>
+			{:else if receipts}
+				<ListPane
+					list={receiptRows}
+					app="payments"
+					title="Receipts"
+					noun="receipts"
+					testId="receipts-list"
+					rowKey={(r) => r.id}
+					toolbar={receiptsToolbar}
+					empty={receiptsNarrowed
+						? {
+								title: 'No receipt matches',
+								description: 'Try a different filter.',
+								clear: clearReceiptFilters
+							}
+						: customerLeadId || orderId
+							? { title: 'No receipt here', description: 'Nothing was received for this yet.' }
+							: {
+									title: 'No receipt yet',
+									description: 'Money you record from a customer shows here.'
+								}}
+				>
+					{#snippet action()}
+						{#if canRecordCheque}
+							<Button size="sm" onclick={() => (recording = true)}>
+								<Icon icon={Plus} size="xs" /> Record receipt
+							</Button>
+						{/if}
+					{/snippet}
+					{#snippet row(r)}{@render rowOf(receiptRow(r, receiptState(r)))}{/snippet}
 				</ListPane>
 			{:else if cheques}
 				<ListPane
@@ -285,29 +385,33 @@
 		{#snippet detail()}
 			{#if id}
 				{#key `${view}:${id}`}
-					{#if slips}<SlipDetail {id} />{:else if cheques}<ChequeDetail
+					{#if slips}<SlipDetail {id} />{:else if receipts}<ReceiptDetail
 							{id}
-						/>{:else if customers}<CustomerDetail {id} />{:else if opening}<OpeningDetail
+						/>{:else if cheques}<ChequeDetail {id} />{:else if customers}<CustomerDetail
 							{id}
-						/>{:else}<DueDetail {id} />{/if}
+						/>{:else if opening}<OpeningDetail {id} />{:else}<DueDetail {id} />{/if}
 				{/key}
 			{:else}
 				<EmptyState
 					icon={Coins}
 					title={slips
 						? 'Pick a slip'
-						: cheques
-							? 'Pick a cheque'
-							: customers
-								? 'Pick a customer'
-								: 'Pick an invoice'}
+						: receipts
+							? 'Pick a receipt'
+							: cheques
+								? 'Pick a cheque'
+								: customers
+									? 'Pick a customer'
+									: 'Pick an invoice'}
 					description={slips
 						? 'Its bank account, cheques and total open here.'
-						: cheques
-							? 'Where it is, what it pays and its next step open here.'
-							: customers
-								? 'What they owe, their terms and limit, and their credit hold open here.'
-								: 'What is owed, how late, and what to do next open here.'}
+						: receipts
+							? 'What it paid, what is left on account and what it is set against open here.'
+							: cheques
+								? 'Where it is, what it pays and its next step open here.'
+								: customers
+									? 'What they owe, their terms and limit, and their credit hold open here.'
+									: 'What is owed, how late, and what to do next open here.'}
 				/>
 			{/if}
 		{/snippet}
@@ -315,8 +419,14 @@
 </div>
 
 {#if canRecordCheque}
+	<LazyComponent
+		load={loadRecordReceiptSheet}
+		when={receipting}
+		onerror={() => (recording = false)}
+		props={{ open: receipting, onOpenChange: (o: boolean) => (recording = o) }}
+	/>
 	<RecordChequeSheet
-		open={recording || handoff !== null}
+		open={(recording && !customers && !receipts) || handoff !== null}
 		onOpenChange={recordingChanged}
 		prefill={handoff}
 	/>

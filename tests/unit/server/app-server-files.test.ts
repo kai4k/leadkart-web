@@ -219,7 +219,7 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 			'Is this an upload path (the one table), and its time to first byte: its body streams to Go unbuffered and is never replayed.',
 		'src/lib/server/client-address.ts#setClientAddress': 'Forwards the client address to Go.',
 		'src/lib/server/command-id.ts#forwardedCommandId':
-			"The one browser header forwarded: a bulk import chunk's, held-row retry's or leads bulk change's X-Command-Id (POST, a path ending /bulk, /bulk/retry or crm/leads/{stage-changes,temperature-changes,reminder-additions}, a UUID only); pure, no I/O.",
+			'The one browser header forwarded: X-Command-Id of a bulk import chunk, a held-row retry, a leads bulk change (crm/leads/{stage-changes,temperature-changes,reminder-additions}) or a money write (POST, a path ending /bulk or /bulk/retry, or a receipt, supplier payment, credit application, an import credit confirm, a receipt refund, a receipt or order cancel, an order refund, a refund or application reversal, a supplier payment cancel, a try-again of a receipt, a receipt cancellation, an order cancellation or a stock release, or a dismissal of a failed order step; a UUID only); pure, no I/O.',
 		'src/lib/server/config.ts#config': 'Upstream base URL and timeouts.',
 		'src/lib/server/cookies.ts#ACCESS_COOKIE': 'The Bearer source.',
 		'src/lib/server/cookies.ts#clearImpersonation':
@@ -462,6 +462,10 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// nothing, tested); the revoke, the cookie clearing and the answers are unchanged; no new local import; nothing
 	// logged. Re-read in full after prettier; hash computed from the file (sha256, CRLF normalised).
 	'auth/logout/+server.ts': 'e2013b0fef51262bec9e6f60',
+	// Command-id comment review (2026-12-18, apply-credit web, ruling 5): the whole file re-read (every Go call, cookie and
+	// import). The only change is the comment above forwardedCommandId, which said only bulk import routes forward
+	// x-command-id; it now also names the four money writes the helper allows. No code, import, Go call, cookie or header
+	// changed. Hash computed from the file with a scratch sha256 script (CRLF normalised), not from a failure.
 	// Own-company review (2026-11-26, w5a): x-tenant-scope-reason is now set only when the verified
 	// cookie carries one (null = the caller's own company, which Go asks no reason for); headers still
 	// built from scratch, so a browser value never reaches Go. No new import, call or cookie. Re-read in full.
@@ -556,7 +560,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// changed here: the three login-MFA paths are refused by isTokenEndpoint (proxy.ts, M-1), and deviceHeaders sends a
 	// value only in Go's token spelling (M-3). No new Go call, cookie write or forwarded browser value. Hash by scratch
 	// script, not from a failure.
-	'api/[...path]/+server.ts': '911456822ae7e09c3146c880',
+	// Merge of feat/apply-credit-4-web with web main (2026-12-18), re-read in full: the F7 device-header block (above) and
+	// apply credit 4's command-id comment now live in the one file; its comment names the leads' bulk changes besides the
+	// money writes (forwardedCommandId, pinned callee above, widened by the leads bulk changes). Nothing else changed: no new
+	// Go call, cookie or forwarded browser value. Hash by scratch sha256 script (CRLF normalised), not from a failure.
+	'api/[...path]/+server.ts': 'd84aa51d4c6783514bc93530',
 	// Own-company review (2026-11-26, w5a): POST decides "own" from capabilities.tenant_id (Go's answer
 	// about the verified caller) against the resolved tenant id (sameTenant, pure, new pinned callee);
 	// another company still needs the reason (before the lookup when the slug is not the caller's own,

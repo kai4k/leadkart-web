@@ -5,13 +5,21 @@
  * note and come with their own copy from the code table.
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
+import { formatDate, formatDateTime } from '#lib/utils/format.ts';
 import type { ConsignmentNote, ConsignmentStatus } from './schemas';
 
 // ── The app's views (its section nav) ───────────────────────────────
 
 /** A view of the Dispatch app, by the name in its path (`/dispatch/in-transit`). */
 export type DispatchView =
-	'all' | 'pending' | 'dispatch-failed' | 'dispatched' | 'in-transit' | 'delivered' | 'failed';
+	| 'all'
+	| 'pending'
+	| 'dispatch-failed'
+	| 'dispatched'
+	| 'in-transit'
+	| 'delivered'
+	| 'failed'
+	| 'withdrawn';
 
 /** The section nav, in the order a note walks its statuses; each view is Go's `?status=` (All sends none). */
 export const DISPATCH_VIEWS: ReadonlyArray<{
@@ -25,7 +33,8 @@ export const DISPATCH_VIEWS: ReadonlyArray<{
 	{ id: 'dispatched', label: 'Dispatched', status: 'dispatched' },
 	{ id: 'in-transit', label: 'In transit', status: 'in_transit' },
 	{ id: 'delivered', label: 'Delivered', status: 'delivered' },
-	{ id: 'failed', label: 'Failed', status: 'failed' }
+	{ id: 'failed', label: 'Failed', status: 'failed' },
+	{ id: 'withdrawn', label: 'Withdrawn', status: 'withdrawn' }
 ];
 
 export const dispatchViewStatus = (view: DispatchView): ConsignmentStatus | undefined =>
@@ -53,19 +62,23 @@ export const DISPATCH_EMPTY: Readonly<
 	failed: {
 		title: 'No failed deliveries',
 		description: 'A note the carrier could not deliver is kept here.'
+	},
+	withdrawn: {
+		title: 'No withdrawn notes',
+		description: 'A note is here when its order went back to its quotation before dispatch.'
 	}
 };
 
 const STATUS: Readonly<Record<ConsignmentStatus, { label: string; variant: BadgeVariant }>> = {
 	pending: { label: 'Pending', variant: 'warning' },
+	// the order went back to quotation after its pack: the note waits for the next pack
+	withdrawn: { label: 'Withdrawn', variant: 'neutral' },
 	dispatching: { label: 'Dispatching', variant: 'info' },
 	dispatch_failed: { label: 'Dispatch failed', variant: 'danger' },
 	dispatched: { label: 'Dispatched', variant: 'info' },
 	in_transit: { label: 'In transit', variant: 'info' },
 	delivered: { label: 'Delivered', variant: 'success' },
-	failed: { label: 'Failed', variant: 'danger' },
-	// the order went back to quotation: the note was never dispatched, and the next pack makes it pending again
-	withdrawn: { label: 'Withdrawn', variant: 'neutral' }
+	failed: { label: 'Failed', variant: 'danger' }
 };
 
 export function consignmentStatus(status: ConsignmentStatus): {
@@ -79,17 +92,17 @@ export type TransitionKind = 'dispatch' | 'in_transit' | 'delivered' | 'failed';
 
 /**
  * What a note in `status` may do next (Go): pending and dispatch_failed -> dispatch (the saga settles it) or failed;
- * dispatching -> nothing by hand; dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
+ * dispatching and withdrawn -> nothing by hand (a withdrawn note is pending again at the order's next pack); dispatched -> in_transit, delivered or failed; in_transit -> delivered or failed.
  */
 const NEXT: Readonly<Record<ConsignmentStatus, readonly TransitionKind[]>> = {
 	pending: ['dispatch', 'failed'],
+	withdrawn: [],
 	dispatching: [],
 	dispatch_failed: ['dispatch', 'failed'],
 	dispatched: ['in_transit', 'delivered', 'failed'],
 	in_transit: ['delivered', 'failed'],
 	delivered: [],
-	failed: [],
-	withdrawn: []
+	failed: []
 };
 
 export function nextTransitions(status: ConsignmentStatus): readonly TransitionKind[] {
@@ -193,12 +206,43 @@ export interface StampLine {
 export function stampLines(note: ConsignmentNote): StampLine[] {
 	const lines: Array<StampLine | null> = [
 		{ key: 'created', label: 'Created', at: note.created_at },
+		{ key: 'packed', label: 'Packed', at: note.packed_at },
+		note.withdrawn_at ? { key: 'withdrawn', label: 'Withdrawn', at: note.withdrawn_at } : null,
 		note.dispatched_at ? { key: 'dispatched', label: 'Dispatched', at: note.dispatched_at } : null,
 		note.in_transit_at ? { key: 'in_transit', label: 'In transit', at: note.in_transit_at } : null,
 		note.delivered_at ? { key: 'delivered', label: 'Delivered', at: note.delivered_at } : null,
 		note.failed_at ? { key: 'failed', label: 'Failed', at: note.failed_at } : null
 	];
 	return lines.filter((l): l is StampLine => l !== null);
+}
+
+/**
+ * What a note withdrawn when its order went back to its quotation says: it must not leave, and the order's next pack
+ * opens it again. Null for a note that is not withdrawn.
+ */
+export function withdrawnTray(
+	note: Pick<ConsignmentNote, 'status' | 'withdrawn_at'>
+): string | null {
+	if (note.status !== 'withdrawn') return null;
+	const on = note.withdrawn_at ? ` ${formatDate(note.withdrawn_at)}` : '';
+	return `Withdrawn${on}. Its order went back to its quotation, so it must not leave. Packing the order again opens this note again.`;
+}
+
+/**
+ * The order was packed again while this note was dispatching (`pending_repack`): that second packing, named beside the
+ * first and never in its place. While the dispatch runs it is what the note falls back on; on a dispatched or failed
+ * note it is only a record. Null when there is none.
+ */
+export function repackLine(
+	note: Pick<ConsignmentNote, 'status' | 'pending_repack'>
+): string | null {
+	const r = note.pending_repack;
+	if (!r) return null;
+	const boxes = `${r.box_count} ${r.box_count === 1 ? 'box' : 'boxes'}`;
+	const line = `Packed again at ${formatDateTime(r.packed_at)}: ${boxes}, ${formatWeight(r.weight_grams)}, ${r.carrier_name}.`;
+	return note.status === 'dispatching'
+		? `${line} Used if this dispatch does not go through.`
+		: line;
 }
 
 /** Weight as people read it: grams under a kilo, else kilograms to two places. */

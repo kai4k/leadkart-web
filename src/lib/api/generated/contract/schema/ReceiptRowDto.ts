@@ -27,6 +27,7 @@ export const ReceiptRowDto = /*#__PURE__*/ z
 		reference: /*#__PURE__*/ z.string(),
 		received_on: /*#__PURE__*/ z.string(),
 		order_id: /*#__PURE__*/ z.string().uuid().optional(),
+		order_number: /*#__PURE__*/ z.string().optional(),
 		earmark: /*#__PURE__*/ z.enum(['none', 'pending', 'held', 'applied', 'released']),
 		earmark_reason: /*#__PURE__*/ z
 			.enum([

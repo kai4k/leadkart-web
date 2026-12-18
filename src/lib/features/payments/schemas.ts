@@ -111,6 +111,7 @@ export type ReturnReason = (typeof RETURN_REASONS)[number];
 export type PaymentView =
 	| 'due'
 	| 'customers'
+	| 'receipts'
 	| 'to-deposit'
 	| 'post-dated'
 	| 'stale'
@@ -223,3 +224,25 @@ export const noticeFormSchema = z.object({
 	sent_on: z.string().min(1, 'form.required'),
 	served_on: z.string().optional()
 });
+
+/**
+ * What the cancel-receipt dialog asks: why, and (only while Go offers them) what its order does and, when the order is
+ * cancelled with other money on it, what happens to that money. `askOrder` / `askMoney` are read when it is checked, so a
+ * choice Go began to offer after the screen was drawn is required from then on; nothing is preselected.
+ */
+export const cancelReceiptFormSchema = (askOrder: () => boolean, askMoney: () => boolean) =>
+	z
+		.object({
+			reason: z.string().trim().min(1, 'form.required').max(500, 'form.tooLong'),
+			order: z.string(),
+			money: z.string(),
+			refund_method: z.string(),
+			refund_reference: z.string().max(100, 'form.tooLong'),
+			refund_day: z.string()
+		})
+		.superRefine((v, ctx) => {
+			if (askOrder() && v.order === '')
+				ctx.addIssue({ code: 'custom', path: ['order'], message: 'form.errors.chooseOrder' });
+			if (askOrder() && v.order === 'cancel_order' && askMoney() && v.money === '')
+				ctx.addIssue({ code: 'custom', path: ['money'], message: 'form.errors.chooseMoney' });
+		});

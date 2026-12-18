@@ -7,13 +7,9 @@
  */
 import type { z } from 'zod';
 import { api } from '#lib/api/client.ts';
-import {
-	cursorQuery,
-	nextCursor,
-	toPage,
-	type CursorParams,
-	type Page
-} from '#lib/api/pagination.ts';
+import { whileInProgress } from '#lib/api/in-progress.ts';
+import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
+import { commandHeader } from '#lib/utils/command-id.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	ageingSchema,
@@ -36,9 +32,7 @@ import {
 	orderSchema,
 	payablePageSchema,
 	paymentPageSchema,
-	applicationPageSchema,
 	paymentSchema,
-	type PaymentApplication,
 	receiptPageSchema,
 	receiptSchema,
 	reorderSchema,
@@ -76,6 +70,8 @@ import {
 	type PayableRow,
 	type PaymentBody,
 	type PaymentRow,
+	type PaymentsMeta,
+	type PaymentsParams,
 	type PurchaseBillDto,
 	type PurchaseOrderDto,
 	type ReceiptBody,
@@ -202,39 +198,38 @@ export const acceptVariance = (id: string): Promise<PurchaseBillDto | null> =>
 
 // ── Payments and payables ───────────────────────────────────────────
 
-export const listPayments = (p: Params = {}, s?: AbortSignal): Promise<Page<PaymentRow>> =>
-	listPage('/v1/purchase/payments', paymentPageSchema, p, s);
+/** The payments in the sort asked (`purchase.supplier_payments`); the first page says the sort Go applied. */
+export async function listPayments(
+	params: PaymentsParams & CursorParams = {},
+	signal?: AbortSignal
+): Promise<Page<PaymentRow, PaymentsMeta>> {
+	const { cursor, page_size, ...filters } = params;
+	const body = await api.get('/v1/purchase/payments', paymentPageSchema, {
+		query: { ...filters, ...cursorQuery({ cursor, page_size }) },
+		signal
+	});
+	return { ...toPage<'items', PaymentRow, PaymentsMeta>(body, 'items'), meta: { sort: body.sort } };
+}
 export const getPayment = (id: string, signal?: AbortSignal): Promise<SupplierPayment> =>
 	api.get(`/v1/purchase/payments/${seg(id)}`, paymentSchema, { signal });
-/** The most pages one payment's applications are read over (a payment set against more is a warning sign, not a list). */
-const APPLICATION_PAGES_MAX = 20;
-const APPLICATION_PAGE_SIZE = 200;
-
-/**
- * The bills and opening payables a payment was set against (and any reversal of them), newest first. Every page is read
- * (`next_cursor` is followed, bounded), so a payment set against many bills shows all of them.
- */
-export async function listPaymentApplications(
-	paymentId: string,
-	signal?: AbortSignal
-): Promise<PaymentApplication[]> {
-	const items: PaymentApplication[] = [];
-	let cursor: string | undefined;
-	for (let n = 0; n < APPLICATION_PAGES_MAX; n++) {
-		const page = await listPage(
-			'/v1/purchase/credit-applications',
-			applicationPageSchema,
-			{ source_id: paymentId, page_size: APPLICATION_PAGE_SIZE, cursor },
-			signal
-		);
-		items.push(...page.items);
-		cursor = nextCursor(page);
-		if (!cursor) break;
-	}
-	return items;
-}
-export const recordPayment = (body: PaymentBody): Promise<Created | null> =>
-	api.postResource('/v1/purchase/payments', body, createdSchema);
+/** A supplier payment; `commandId` makes a resend of the same submit record it once (`utils/command-id.ts`). */
+export const recordPayment = (body: PaymentBody, commandId: string): Promise<Created | null> =>
+	whileInProgress(() =>
+		api.postResource('/v1/purchase/payments', body, createdSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
+/** Cancels a wrong supplier payment (kept, with its number): the bills it paid owe again. Answers the payment, or 204. */
+export const cancelPayment = (
+	id: string,
+	reason: string,
+	commandId: string
+): Promise<SupplierPayment | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/purchase/payments/${seg(id)}/cancellations`, { reason }, paymentSchema, {
+			headers: commandHeader(commandId)
+		})
+	);
 export const listPayables = (p: Params = {}, s?: AbortSignal): Promise<Page<PayableRow>> =>
 	listPage('/v1/purchase/payables', payablePageSchema, p, s);
 export const payablesAgeing = (signal?: AbortSignal): Promise<Ageing> =>

@@ -14,7 +14,8 @@ export const CustomerCreditsDto = /*#__PURE__*/ z.object({
 			source_id: /*#__PURE__*/ z.string().uuid(),
 			number: /*#__PURE__*/ z.string(),
 			date: /*#__PURE__*/ z.string(),
-			available_paise: /*#__PURE__*/ z.number().int().gte(1)
+			available_paise: /*#__PURE__*/ z.number().int().gte(1),
+			settling: /*#__PURE__*/ z.boolean()
 		})
 	)
 });

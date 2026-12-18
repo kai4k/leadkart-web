@@ -93,7 +93,9 @@ export function markInTransitMutation() {
 		fn: (id: string) => api.markInTransit(id),
 		writes: (id, note) => transitionCache.writes(id, note),
 		invalidate: (_id, note) => transitionCache.invalidate(note),
-		successToast: 'Marked in transit'
+		successToast: 'Marked in transit',
+		// a note withdrawn meanwhile (409 invalid_status_transition): the screen reads it again and offers nothing
+		invalidateOnError: (id) => [dispatchKeys.detail(id)]
 	});
 }
 
@@ -102,7 +104,8 @@ export function markDeliveredMutation() {
 		fn: (id: string) => api.markDelivered(id),
 		writes: (id, note) => transitionCache.writes(id, note),
 		invalidate: (_id, note) => transitionCache.invalidate(note),
-		successToast: 'Marked delivered'
+		successToast: 'Marked delivered',
+		invalidateOnError: (id) => [dispatchKeys.detail(id)]
 	});
 }
 
@@ -112,6 +115,7 @@ export function markFailedMutation() {
 		writes: ({ id }, note) => transitionCache.writes(id, note),
 		invalidate: (_vars, note) => transitionCache.invalidate(note),
 		successToast: 'Marked failed',
+		invalidateOnError: ({ id }) => [dispatchKeys.detail(id)],
 		inlineErrors: true
 	});
 }

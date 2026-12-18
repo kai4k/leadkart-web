@@ -160,7 +160,6 @@ const CODES = [
 	'email_change_request_not_found',
 	'invalid_email_change_request_id',
 	// an on-account entry of the old books is a credit: no payment or allocation is ever set against it (lane OA, 409)
-	'on_account_not_payable',
 	// Inventory (inventory/ports/dto.go: ErrCodeInsufficientStock, ErrCodeBatchExpired, ErrCodeProductHasStock)
 	'already_exists',
 	'product_sku_taken_by_inactive',
@@ -208,6 +207,45 @@ const CODES = [
 	'not_requester',
 	'approval_invalid',
 	'exceeds_outstanding',
+	// apply credit (5ad, 5ae, 5af): money set against bills, undone, cancelled; an order's money and waits
+	'exceeds_credit',
+	// an import's credits applied for every party (5ah)
+	'nothing_to_apply',
+	'import_not_found',
+	'target_not_open',
+	'credit_target_not_found',
+	'credit_source_not_found',
+	'credit_application_not_found',
+	'payment_duplicate_reference',
+	'reference_too_long',
+	'reference_invalid_characters',
+	'notes_too_long',
+	'bill_not_found',
+	'opening_payable_not_found',
+	'payment_not_found',
+	'debit_note_not_found',
+	'receipt_not_found',
+	'invalid_credit_application',
+	'invalid_payment',
+	'invalid_id',
+	'source_not_credit',
+	'not_same_party',
+	'applied_before_document',
+	'already_reversed',
+	'reversal_not_reversible',
+	'already_cancelled',
+	'receipt_token_pending',
+	'receipt_refunded',
+	'order_choice_not_allowed',
+	'order_has_cheques_in_hand',
+	'order_transfer_not_returned',
+	'order_settling',
+	'receivable_opening',
+	'order_not_awaiting_token',
+	'order_stock_release_pending',
+	'order_token_withdrawn',
+	'order_not_packed',
+	'cheque_order_cancelled',
 	'no_invoice',
 	'write_off_limit_reached',
 	'write_off_outlived',
@@ -258,7 +296,9 @@ const SHARED_KEYS: ReadonlyArray<readonly [string, string]> = [
 	['temporary_password_expired', 'auth.errors.temporaryPasswordExpired'],
 	// the same command id sent with another body (Go 422): the first one was already carried out; nothing changed now.
 	// The code has a dot, which a locale key cannot carry, so its line is flat under errors.code
-	['idempotency.key_reuse', 'errors.code.idempotency_key_reuse']
+	['idempotency.key_reuse', 'errors.code.idempotency_key_reuse'],
+	// the same command id is still being carried out by an earlier request (Go 409, `Retry-After`): the web asks again by itself
+	['idempotency.in_progress', 'errors.code.idempotency_in_progress']
 ];
 
 /**

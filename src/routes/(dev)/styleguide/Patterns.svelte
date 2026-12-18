@@ -40,6 +40,19 @@
 	import { OwnerField, TextField } from '#lib/components/form/index.ts';
 	import { DataTable } from '#lib/components/data/data-table/index.ts';
 	import { ChangedElsewhere, LoadingState } from '#lib/components/feedback/index.ts';
+	import OpenBillsSettlement from '#lib/components/form/OpenBillsSettlement.svelte';
+	import { setQueryClientContext } from '@tanstack/svelte-query';
+	import { renderQueryClient } from '#lib/api/query-client.ts';
+	import {
+		ApplicationRows,
+		ApplyCreditSheet,
+		CreditToApply,
+		ReceiptRefunds,
+		RecordReceiptSheet,
+		RecordRefundSheet
+	} from '#lib/features/credit/app.ts';
+	import { creditKey } from '#lib/features/credit/index.ts';
+	import type { ApplicationRow } from '#lib/features/credit/view-models.ts';
 	import MissingFieldsTray from '#lib/components/feedback/MissingFieldsTray.svelte';
 	import SettlingTray from '#lib/components/feedback/SettlingTray.svelte';
 	import MissingFieldNote from '#lib/components/feedback/MissingFieldNote.svelte';
@@ -285,6 +298,107 @@
 	];
 
 	let handoverOpen = $state(false);
+	let applyOpen = $state(false);
+	let receiptOpen = $state(false);
+	let refundOpen = $state(false);
+	const refundsOfReceipt = [
+		{
+			id: 'rf-1',
+			number: 'RFD-0001',
+			amount_paise: 150_000,
+			method: 'neft' as const,
+			reference: 'UTR 4471',
+			refunded_on: '2026-12-10',
+			reversed_by_id: 'rf-2'
+		},
+		{
+			id: 'rf-2',
+			amount_paise: 150_000,
+			method: 'neft' as const,
+			reference: 'UTR 4471',
+			refunded_on: '2026-12-11',
+			reverses_id: 'rf-1',
+			reason: 'Paid to the wrong account'
+		},
+		{
+			id: 'rf-3',
+			number: 'RFD-0002',
+			amount_paise: 50_000,
+			method: 'upi' as const,
+			reference: '',
+			refunded_on: '2026-12-12'
+		}
+	];
+	// the credit pieces read and write through a client: the catalogue has its own, seeded with the answer a query would get
+	const catalogueClient = renderQueryClient();
+	setQueryClientContext(catalogueClient);
+	catalogueClient.setQueryData(creditKey('supplier', 'credits', 'sample-supplier'), {
+		credit_to_apply_paise: 8_000_000,
+		credits: [
+			{
+				source_kind: 'payment',
+				source_id: 'p1',
+				number: 'PAY-0007',
+				date: '2026-11-07',
+				available_paise: 5_000_000
+			},
+			{
+				source_kind: 'opening',
+				source_id: 'o1',
+				number: '',
+				date: '2026-04-01',
+				available_paise: 3_000_000
+			}
+		]
+	});
+	const creditRows: ApplicationRow[] = [
+		{
+			id: 'a1',
+			source: { kind: 'payment', id: 'p1', label: 'Payment PAY-0007' },
+			target: { kind: 'bill', id: 'b1', label: 'Bill PB-0007' },
+			amountPaise: 3_000_000,
+			appliedOn: '2026-12-05',
+			by: 'Asha Rao'
+		},
+		{
+			id: 'a2',
+			source: { kind: 'payment', id: 'p1', label: 'Payment PAY-0007' },
+			target: { kind: 'opening', id: 'b2', label: 'Opening balance OB-0001' },
+			amountPaise: 1_000_000,
+			appliedOn: '2026-12-02',
+			by: 'LeadKart support',
+			undone: { on: '2026-12-03', reason: 'Set against the wrong bill', by: 'Asha Rao' }
+		}
+	];
+	let settleLines = $state([
+		{ kind: 'bill' as const, id: 'b1', amount_rupees: 0 },
+		{ kind: 'opening' as const, id: 'b2', amount_rupees: 0 }
+	]);
+	const openBills = {
+		data: [
+			{
+				id: 'b1',
+				kind: 'bill' as const,
+				number: 'PB-0007',
+				reference: 'INV-88',
+				due_on: '2026-12-05',
+				bill_date: '2026-11-05',
+				outstanding_paise: 3_000_000
+			},
+			{
+				id: 'b2',
+				kind: 'opening' as const,
+				number: 'OB-0001',
+				due_on: '2026-12-20',
+				bill_date: '2026-04-01',
+				outstanding_paise: 1_250_000
+			}
+		],
+		isPending: false,
+		isError: false,
+		error: null,
+		refetch: () => Promise.resolve()
+	};
 	// PickTable: a fake one-page list, acting on what is ticked or on all
 	let picked = $state('Nothing picked yet');
 	const pickRows = [
@@ -903,6 +1017,92 @@
 			}}
 			caps={null}
 			inTenantContext={false}
+		/>
+	</div>
+
+	{@render row(
+		'OpenBillsSettlement',
+		"The one editor of the bills a payment settles, on either side: every open bill with the rupees put against it, Settle oldest first by Go's rule (at most 100 bills at a time), and what is left on account or beyond the amount."
+	)}
+	<div class="max-w-xl">
+		<OpenBillsSettlement
+			owing={openBills}
+			bind:lines={settleLines}
+			amountPaise={4_000_000}
+			name="applications"
+			emptyText="No bill is owing."
+		/>
+	</div>
+
+	{@render row(
+		'ApplyCreditSheet',
+		"Set one credit (a payment, an opening credit, a return; a customer's receipt) against the bills of the same party: the open bills in the one settlement editor, Settle oldest first, and Apply. Opening it reads the bills of the party, so here it asks the catalogue's own server."
+	)}
+	<Button variant="secondary" onclick={() => (applyOpen = true)}>Open the sheet</Button>
+	<ApplyCreditSheet
+		side="supplier"
+		bind:open={applyOpen}
+		onOpenChange={(o) => (applyOpen = o)}
+		party={{ id: 'sup-1', name: 'Alpha Labs' }}
+		source={{ kind: 'payment', id: 'p1', number: 'PAY-0007', availablePaise: 5_000_000 }}
+	/>
+
+	{@render row(
+		'RecordReceiptSheet',
+		"The one way to record a customer's money: a token for an order, or a receipt set against open invoices and opening bills (oldest first, or by hand), what is left kept on account; a cheque hands over to the register. Opening it reads the customer's bills, so here it asks the catalogue's own server."
+	)}
+	<Button variant="secondary" onclick={() => (receiptOpen = true)}>Open the sheet</Button>
+	<RecordReceiptSheet
+		bind:open={receiptOpen}
+		onOpenChange={(o) => (receiptOpen = o)}
+		customer={{ lead_id: 'cust-1', name: 'Sharma Medicals' }}
+	/>
+
+	{@render row(
+		'RecordRefundSheet',
+		"Money paid back to a customer: what is on a receipt's account, or what an overpaid invoice holds (sent to its order). The amount starts at the most that can be paid back; Go refuses the rest on the amount, the day or in the banner."
+	)}
+	<Button variant="secondary" onclick={() => (refundOpen = true)}>Open the sheet</Button>
+	<RecordRefundSheet
+		bind:open={refundOpen}
+		onOpenChange={(o) => (refundOpen = o)}
+		from={{ kind: 'receipt', id: 'rcpt-1' }}
+		customerName="Sharma Medicals"
+		maxPaise={250_000}
+	/>
+
+	{@render row(
+		'ReceiptRefunds',
+		'The money paid back from a receipt: number, day, method and amount; an undone refund is struck through with its day and reason; a live one offers Undo to whoever may record payments.'
+	)}
+	<div class="max-w-xl">
+		<ReceiptRefunds refunds={refundsOfReceipt} canUndo />
+	</div>
+
+	{@render row(
+		'ApplicationRows',
+		'What was set against what, on a payment, an opening credit, a return or a bill: the other document as a link, the amount, the day and who did it; an undone one is struck through with its day and reason.'
+	)}
+	<div class="max-w-xl">
+		<ApplicationRows side="supplier" rows={creditRows} shows="target" canUndo onUndo={() => {}} />
+	</div>
+
+	{@render row(
+		'CreditToApply',
+		'The credit a supplier or customer holds and has not applied, one row per credit with what is left and Apply credit; a warning when a bill is overdue; nothing at zero.'
+	)}
+	<div class="grid max-w-3xl grid-cols-1 gap-4 md:grid-cols-2">
+		<CreditToApply
+			side="supplier"
+			party={{ id: 'sample-supplier', name: 'Alpha Labs' }}
+			overdue={false}
+			canApply
+		/>
+		<CreditToApply
+			side="supplier"
+			party={{ id: 'sample-supplier', name: 'Alpha Labs' }}
+			overdue
+			canApply
 		/>
 	</div>
 

@@ -11,6 +11,7 @@ export const ListReceiptsResponse = /*#__PURE__*/ z
 	.object({
 		items: /*#__PURE__*/ z.array(ReceiptRowDto),
 		has_more: /*#__PURE__*/ z.boolean(),
-		next_cursor: /*#__PURE__*/ z.string().optional()
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ z.string()
 	})
 	.passthrough();

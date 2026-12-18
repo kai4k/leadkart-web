@@ -29,7 +29,6 @@ import {
 } from '#lib/features/purchase/schemas.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 import {
-	allocateOldestFirst,
 	billLinesFromReceipt,
 	canRetrySettling,
 	creditTone,
@@ -137,12 +136,15 @@ describe('gateway', () => {
 			invoice_total_paise: 560,
 			lines: [{ grn_id: U(3), grn_line_no: 1, qty: 5 }]
 		});
-		await recordPayment({
-			supplier_id: U(1),
-			amount_paise: 100,
-			method: 'upi',
-			paid_on: '2026-11-30'
-		});
+		await recordPayment(
+			{
+				supplier_id: U(1),
+				amount_paise: 100,
+				method: 'upi',
+				paid_on: '2026-11-30'
+			},
+			U(9)
+		);
 		await acceptVariance(U(7));
 		expect(call(f, 0).url.pathname).toBe('/api/v1/purchase/bills');
 		expect(call(f, 1).url.pathname).toBe('/api/v1/purchase/payments');
@@ -428,14 +430,17 @@ describe('forms to bodies: rupees to paise, blank to absent', () => {
 			method: 'neft',
 			reference: '',
 			paid_on: '2026-11-30',
-			allocations: [
-				{ bill_id: U(7), amount_rupees: 600 },
-				{ bill_id: U(8), amount_rupees: 0 }
+			applications: [
+				{ id: U(7), kind: 'bill', amount_rupees: 600 },
+				{ id: U(8), kind: 'bill', amount_rupees: 0 },
+				{ id: U(9), kind: 'opening', amount_rupees: 250 }
 			]
 		});
 		expect(body.amount_paise).toBe(100_000);
+		// an opening bill is sent as an opening, a bill as a bill, only lines with an amount, in order
 		expect(body.applications).toEqual([
-			{ target_kind: 'bill', target_id: U(7), amount_paise: 60_000 }
+			{ target_kind: 'bill', target_id: U(7), amount_paise: 60_000 },
+			{ target_kind: 'opening', target_id: U(9), amount_paise: 25_000 }
 		]);
 		expect(body.reference).toBeUndefined();
 	});
@@ -514,19 +519,6 @@ describe('starting a document from another', () => {
 		const lines = billLinesFromReceipt(grn);
 		expect(lines).toHaveLength(1);
 		expect(lines[0]).toMatchObject({ grn_id: U(3), grn_line_no: 2, qty: 30, rate_rupees: 5 });
-	});
-
-	it('settling oldest first fills the earliest due bill before the next, and leaves the rest on account', () => {
-		const split = allocateOldestFirst(150_000, [
-			{ id: 'late', due_on: '2026-12-20', outstanding_paise: 100_000 },
-			{ id: 'early', due_on: '2026-11-01', outstanding_paise: 100_000 }
-		]);
-		expect(split.get('early')).toBe(100_000);
-		expect(split.get('late')).toBe(50_000);
-		const over = allocateOldestFirst(500_000, [
-			{ id: 'a', due_on: '2026-11-01', outstanding_paise: 100_000 }
-		]);
-		expect(over.get('a')).toBe(100_000);
 	});
 });
 

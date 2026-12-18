@@ -253,6 +253,40 @@ test.describe('Dispatch', () => {
 		expect(JSON.parse(sent!.body)).toEqual({ docket_number: 'DKT-2' });
 	});
 
+	test('a withdrawn note has its own view, says why it must not leave and offers no step', async ({
+		page
+	}) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
+		await serve(note({ status: 'withdrawn', withdrawn_at: '2026-12-10T09:00:00Z' }));
+		await page.goto(`/dispatch/withdrawn/${NOTE_ID}`);
+		const detail = page.getByTestId('consignment-note-detail');
+		await expect(detail.getByTestId('dispatch-withdrawn')).toContainText(
+			'Its order went back to its quotation, so it must not leave.'
+		);
+		await expect(detail.getByTestId('consignment-timeline').getByText('Withdrawn')).toBeVisible();
+		await expect(detail.getByRole('button')).toHaveCount(0);
+		const calls = await listMockCalls();
+		expect(calls.some((c) => c.path === LIST && c.query?.includes('status=withdrawn'))).toBe(true);
+	});
+
+	test('a dispatching note names the packing that waits on it', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
+		await serve(
+			note({
+				status: 'dispatching',
+				docket_number: 'DKT-1',
+				pending_repack: Object.assign(
+					{ packed_at: '2026-12-11T10:30:00Z', carrier_name: 'Gati' },
+					{ box_count: 2, weight_grams: 8000 }
+				)
+			})
+		);
+		await page.goto(`/dispatch/all/${NOTE_ID}`);
+		await expect(page.getByTestId('dispatch-repack')).toContainText(
+			'2 boxes, 8 kg, Gati. Used if this dispatch does not go through.'
+		);
+	});
+
 	test('a stalled dispatch offers Try again', async ({ page }) => {
 		await signInAsTier(page, { tier: 'tenant-admin', permissions: MANAGE });
 		await serve(

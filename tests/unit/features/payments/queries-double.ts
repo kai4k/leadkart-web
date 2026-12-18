@@ -16,7 +16,7 @@ export interface DoubleState {
 	others: unknown[] | undefined;
 	toDeposit: unknown;
 	/** the rows of each list the app asks for, and the params it asked with */
-	rows: Record<'receivables' | 'cheques' | 'slips' | 'customers', unknown[]>;
+	rows: Record<'receivables' | 'cheques' | 'slips' | 'customers' | 'receipts', unknown[]>;
 	asked: Array<{ list: string; params?: unknown; enabled: boolean }>;
 }
 
@@ -30,7 +30,7 @@ const fresh = (): DoubleState => ({
 	tokens: [],
 	others: [],
 	toDeposit: { items: [], more: false },
-	rows: { receivables: [], cheques: [], slips: [], customers: [] },
+	rows: { receivables: [], cheques: [], slips: [], customers: [], receipts: [] },
 	asked: []
 });
 export const state: DoubleState = fresh();
@@ -95,7 +95,7 @@ const ofCustomer = (key: 'dues' | 'tokens' | 'others') => (getLead: () => string
 	}
 });
 const listOf =
-	(name: 'receivables' | 'cheques' | 'slips' | 'customers') =>
+	(name: 'receivables' | 'cheques' | 'slips' | 'customers' | 'receipts') =>
 	(getParams?: () => unknown, enabled: () => boolean = () => true) => {
 		state.asked.push({
 			list: name,
@@ -142,6 +142,9 @@ export const queriesDouble = {
 	chequesList: listOf('cheques'),
 	depositSlipsList: (enabled: () => boolean = () => true) => listOf('slips')(undefined, enabled),
 	/** the Orders hook the Customers section reads (`orders/index.ts`), answered from the same state */
+	/** the Credit hook the Receipts section reads (`credit/index.ts`), answered from the same state */
+	receiptsList: (getParams?: () => unknown, enabled: () => boolean = () => true) =>
+		listOf('receipts')(getParams, enabled),
 	customerAccountsList: (enabled: () => boolean = () => true) =>
 		listOf('customers')(undefined, enabled),
 	logReminderMutation: () => muts.logReminder,

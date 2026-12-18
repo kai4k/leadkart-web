@@ -36,7 +36,6 @@ import {
 	PurchaseOrderPage,
 	type PurchaseOrderRequest,
 	PurchasePayablePage,
-	PurchaseCreditApplicationPage,
 	PurchasePayment,
 	PurchasePaymentPage,
 	type PurchasePaymentRequest,
@@ -46,6 +45,8 @@ import {
 	type PurchaseSupplierRequest
 } from '#lib/api/generated/contract/purchase.ts';
 import { requiredText } from '#lib/api/request-schema.ts';
+import { MAX_APPLICATIONS } from '#lib/utils/settle.ts';
+import { rupeesToPaise } from '#lib/utils/money.ts';
 import { expiryMonthEnd } from '#lib/utils/expiry-month.ts';
 
 // ── Records and pages (Go's schemas) ────────────────────────────────
@@ -84,9 +85,6 @@ export type PurchaseBillDto = z.output<typeof PurchaseBill>;
 export const billPageSchema = PurchaseBillPage;
 export type BillRow = z.output<typeof PurchaseBillPage>['items'][number];
 
-/** Where a payment went: the credit applications it is the source of (the payment no longer carries them). */
-export const applicationPageSchema = PurchaseCreditApplicationPage;
-export type PaymentApplication = z.output<typeof PurchaseCreditApplicationPage>['items'][number];
 export const paymentSchema = PurchasePayment;
 export type SupplierPayment = z.output<typeof PurchasePayment>;
 export const paymentPageSchema = PurchasePaymentPage;
@@ -349,15 +347,39 @@ export const billFormSchema = z.object({
 	lines: z.array(billLineFormSchema).min(1, 'form.required')
 });
 
-export const paymentFormSchema = z.object({
-	supplier_id: z.string().min(1, 'form.required'),
-	amount_rupees: z.number().positive('form.required').max(100_000_000),
-	method: z.enum(PAYMENT_METHODS),
-	reference: z.string().trim().max(100),
-	paid_on: requiredDate,
-	/** bill id -> rupees against it; left empty, the amount waits on account */
-	allocations: z.array(z.object({ bill_id: z.string().min(1), amount_rupees: rupees }))
-});
+export const paymentFormSchema = z
+	.object({
+		supplier_id: z.string().min(1, 'form.required'),
+		amount_rupees: z.number().positive('form.required').max(100_000_000),
+		method: z.enum(PAYMENT_METHODS),
+		reference: z.string().trim().max(100),
+		paid_on: requiredDate,
+		/** the bills the payment settles, rupees against each; left empty, the amount waits on account */
+		// each line is a bill, or an opening bill (what was owed before LeadKart): Go says which in `target_kind`
+		applications: z.array(
+			z.object({
+				kind: z.enum(['bill', 'opening']),
+				id: z.string().min(1),
+				amount_rupees: rupees
+			})
+		)
+	})
+	.superRefine((v, ctx) => {
+		const taking = v.applications.filter((a) => a.amount_rupees > 0);
+		const put = taking.reduce((sum, a) => sum + rupeesToPaise(a.amount_rupees), 0);
+		if (put > rupeesToPaise(v.amount_rupees))
+			ctx.addIssue({
+				code: 'custom',
+				path: ['applications'],
+				message: 'purchase.errors.beyondAmount'
+			});
+		else if (taking.length > MAX_APPLICATIONS)
+			ctx.addIssue({
+				code: 'custom',
+				path: ['applications'],
+				message: 'purchase.errors.tooManyBills'
+			});
+	});
 export type PaymentForm = z.output<typeof paymentFormSchema>;
 
 /**
@@ -438,3 +460,21 @@ export const challanReceiptFormSchema = z.object({
 	fg_qty: z.number().int().min(0).max(100_000_000),
 	lines: z.array(challanReceiptLineFormSchema).min(1)
 });
+
+/** The query of the Supplier payments list: Go's names, a repeatable one an array (`purchase.supplier_payments`). */
+export interface PaymentsParams {
+	sort?: string;
+	status?: string[];
+	method?: string[];
+	paid_from?: string;
+	paid_to?: string;
+	supplier_id?: string;
+	/** a payment number as printed, a reference or the start of a supplier's name: 2 to 100 characters */
+	q?: string;
+}
+
+/** What the first page of payments carries beside its rows. */
+export interface PaymentsMeta {
+	/** the sort Go applied: shown when it differs from the address's */
+	sort: string;
+}

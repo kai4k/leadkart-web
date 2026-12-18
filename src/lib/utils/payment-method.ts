@@ -9,7 +9,8 @@ const LABEL: Readonly<Record<string, string>> = {
 	imps: 'IMPS',
 	cheque: 'Cheque',
 	cash: 'Cash',
-	card_offline: 'Card (machine)'
+	card_offline: 'Card (machine)',
+	order_transfer: 'Kept from a cancelled order'
 };
 
 export const paymentMethodLabel = (method: string): string => LABEL[method] ?? method;

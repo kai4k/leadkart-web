@@ -4,7 +4,12 @@
  */
 import { execFileSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
-import { checkI18nKeys, REGISTRY, stripComments } from '../../../scripts/arch/check-i18n-keys.mjs';
+import {
+	checkI18nKeys,
+	listKeysOf,
+	REGISTRY,
+	stripComments
+} from '../../../scripts/arch/check-i18n-keys.mjs';
 
 const en = { common: { save: 'Save', close: 'Close' }, nav: { items: { team: 'Team' } } };
 const read = () => '';
@@ -111,5 +116,35 @@ describe('the real repository', () => {
 			encoding: 'utf8'
 		});
 		expect(out).toContain('✓ check-i18n-keys');
+	});
+});
+
+describe('check-i18n-keys: the list keys of the contract are not message keys', () => {
+	const enOrders = { ...en, orders: { title: 'Orders' } };
+	const withKeys = (files: Record<string, string>, listKeys: Set<string>) =>
+		checkI18nKeys({ files: new Map(Object.entries(files)), en: enOrders, read, listKeys }).problems;
+	const CONFIG = (key: string) => ({ 'list-config.ts': `export const L = { key: '${key}' };` });
+
+	it('reads exactly the x-list-key values of the spec', () => {
+		const yaml = `paths:\n  /a:\n    get:\n      x-list-key: orders.receipts\n  /b:\n    get:\n      x-list-key: purchase.supplier_payments\n      description: x-list-key mentioned in prose\n`;
+		expect([...listKeysOf(yaml)].sort()).toEqual(['orders.receipts', 'purchase.supplier_payments']);
+	});
+
+	it('does not flag a Go list key', () => {
+		expect(withKeys(CONFIG('orders.receipts'), new Set(['orders.receipts']))).toEqual([]);
+	});
+
+	it('still flags a near miss of a list key', () => {
+		const p = withKeys(CONFIG('orders.receiptz'), new Set(['orders.receipts']));
+		expect(p[0]).toContain('missing key "orders.receiptz"');
+	});
+
+	it('still flags a real missing message key', () => {
+		const p = withKeys({ 'a.svelte': `{$_('orders.nope')}` }, new Set(['orders.receipts']));
+		expect(p[0]).toContain('missing key "orders.nope"');
+	});
+
+	it('fails loudly when the spec has no list keys', () => {
+		expect(() => listKeysOf('paths: {}')).toThrow(/x-list-key/);
 	});
 });

@@ -103,3 +103,17 @@ describe('a dispatch answered 409 (dispatch_in_progress, a note that moved meanw
 		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
 	});
 });
+
+describe('a step pressed on a note withdrawn meanwhile (409 invalid_status_transition)', () => {
+	it.each([
+		['in transit', () => markInTransitMutation(), gw.markInTransit, 'n1'],
+		['delivered', () => markDeliveredMutation(), gw.markDelivered, 'n1'],
+		['failed', () => markFailedMutation(), gw.markFailed, { id: 'n1', reason: 'Shop shut' }]
+	])('%s reads the note again, which then offers nothing', async (_name, make, gwFn, vars) => {
+		gwFn.mockRejectedValue(new ConflictError(undefined, undefined, 'invalid_status_transition'));
+		await (make() as unknown as MutationObserver<unknown, Error, never>)
+			.mutate(vars as never)
+			.catch(() => undefined);
+		expect(invalidated).toContainEqual(['dispatch', 'detail', 'n1']);
+	});
+});

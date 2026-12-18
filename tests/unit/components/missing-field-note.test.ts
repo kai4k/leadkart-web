@@ -77,7 +77,7 @@ describe('MissingFieldNote batch', () => {
 		});
 		flushSync();
 		const link = target.querySelector<HTMLAnchorElement>('[data-testid="missing-field"] a');
-		expect(link?.textContent).toBe('Open the medicines');
+		expect(link?.textContent?.trim()).toBe('Open the medicines');
 		expect(link?.getAttribute('href')).toBe('/inventory/medicines?missing=batch.batch_number');
 	});
 });

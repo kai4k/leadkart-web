@@ -11,6 +11,8 @@ export const ListUnverifiedContactsResponse = /*#__PURE__*/ z
 	.object({
 		items: /*#__PURE__*/ z.array(UnverifiedContactDto),
 		has_more: /*#__PURE__*/ z.boolean(),
-		next_cursor: /*#__PURE__*/ z.string().optional()
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ z.string(),
+		view: /*#__PURE__*/ z.enum(['browse', 'name', 'number'])
 	})
 	.passthrough();

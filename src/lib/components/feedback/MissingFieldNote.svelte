@@ -1,4 +1,5 @@
 <script lang="ts" module>
+	import { Button } from '#lib/components/ui/index.ts';
 	import { MissingFieldError, type MissingField } from '#lib/api/errors.ts';
 
 	/** A form that shows this note says the refusal here: no banner and no field line beside it (`FormSheet` `says`). */
@@ -50,7 +51,7 @@
 	<p class="body-sm" role="alert" data-testid="missing-field">
 		{describeMissing(missing)}.
 		{#if opens}
-			<a class="link" {href}>{LABEL[missing.kind]}</a>
+			<Button variant="link" size="sm" {href}>{LABEL[missing.kind]}</Button>
 		{:else if missing.kind === 'company'}
 			Ask an administrator to add it to the company profile.
 		{/if}

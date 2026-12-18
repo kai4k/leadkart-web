@@ -15,6 +15,9 @@ export const UnverifiedContactDto = /*#__PURE__*/ z
 		city: /*#__PURE__*/ z.string().optional(),
 		state_geo: /*#__PURE__*/ z.string().optional(),
 		created_at: /*#__PURE__*/ z.string().datetime({ offset: true }),
-		created_by_membership_id: /*#__PURE__*/ z.string().uuid()
+		created_by_membership_id: /*#__PURE__*/ z.string().uuid(),
+		do_not_contact: /*#__PURE__*/ z.boolean(),
+		callback_at: /*#__PURE__*/ z.string().datetime({ offset: true }).nullable(),
+		callback_end_at: /*#__PURE__*/ z.string().datetime({ offset: true }).nullable()
 	})
 	.passthrough();

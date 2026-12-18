@@ -9,6 +9,7 @@ import { assumedKeys } from '#lib/features/imports/requests.ts';
 import { takenValue } from '#lib/features/imports/taken.ts';
 import type { DraftRow, RowVerdict } from '#lib/features/imports/types.ts';
 import { workbookImportKind, type WorkbookRow } from '#lib/features/imports/workbook/kind.ts';
+import { creditImportsOf, derivedId } from '#lib/features/imports/workbook/land.ts';
 import { planKinds } from '#lib/features/imports/workbook/plan.ts';
 import { routeSheetRows } from '#lib/features/imports/workbook/route.ts';
 import { routeCarries, WORKBOOK_SHEETS } from '#lib/features/imports/workbook/sheets.ts';
@@ -210,5 +211,20 @@ describe('the answered marker is never a member a kind carries', () => {
 			for (const leg of legs)
 				for (const { row } of leg.rows) expect(row).not.toHaveProperty('answered');
 		}
+	});
+});
+
+describe('the credit imports of a landed sheet', () => {
+	it('names both sides of an open-bills file, the payables under the derived id', () => {
+		const id = '11111111-1111-4111-8111-111111111111';
+		expect(creditImportsOf('open_bills', id)).toEqual([
+			{ side: 'customer', importId: id },
+			{ side: 'supplier', importId: derivedId(id, 'opening_payables') }
+		]);
+	});
+
+	it('names none for any other sheet', () => {
+		for (const key of ['suppliers', 'products', 'batches', 'customers'] as const)
+			expect(creditImportsOf(key, 'x')).toEqual([]);
 	});
 });

@@ -19,7 +19,10 @@ function fakeList(
 		isFetching: false,
 		isFetchingNextPage: false,
 		hasNextPage: over.hasNextPage ?? false,
-		truncated: false
+		truncated: false,
+		searching: false,
+		paused: false,
+		keepSearching: () => {}
 	};
 }
 

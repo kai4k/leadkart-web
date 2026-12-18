@@ -17,8 +17,16 @@ import {
 	ConsignmentNoteDto,
 	ApprovalDto,
 	CreditNoteDto,
-	WriteOffDto,
+	ReceiptDto,
+	HeldMoneyDto,
+	CancellationDto,
+	EffectDismissalDto,
+	ChequeInHandDto,
+	OrderTokenDto,
+	CustomerCreditsDto,
 	ApplicationLineDto,
+	ReceiptRowDto,
+	WriteOffDto,
 	CreatedNumberResponse,
 	BulkChangeResponse,
 	CrmLeadDto,
@@ -47,6 +55,8 @@ import {
 	PurchaseBill,
 	PurchaseChallan,
 	PurchaseDebitNote,
+	PurchaseCreditApplication,
+	PurchaseSupplierCredits,
 	PurchaseGoodsReceipt,
 	PurchaseMaterial,
 	PurchaseOrder,
@@ -356,13 +366,31 @@ const creditNoteMoney: Refine<Rec> = (v, c) => {
 		v.taxable_value_paise + v.cgst_paise + v.sgst_paise + v.igst_paise + v.round_off_paise
 	);
 };
+/** A receipt as the list reads it, and as its record reads it (with what cancelling it would ask). */
+const RECEIPT_HINTS: Hints = {
+	number: ({ f }) => `RCT-${f.number.int({ min: 1000, max: 9999 })}`
+};
+export const fakeReceiptRow = factory(ReceiptRowDto, { hints: RECEIPT_HINTS });
+export const fakeReceipt = factory(ReceiptDto, { hints: RECEIPT_HINTS });
+/** What cancelling an order or a receipt would free: the amount, the receipts it sits on and the choices Go offers. */
+export const fakeHeldMoney = factory(HeldMoneyDto);
+/** How a cancelled order's money settles: the test sets the money, the settlement and whether it stalled. */
+export const fakeCancellation = factory(CancellationDto);
+/** Who dismissed a failed order step of a receipt cancel, when and why. */
+export const fakeEffectDismissal = factory(EffectDismissalDto);
+/** A cheque in hand that holds an order's cancel back. */
+export const fakeChequeInHand = factory(ChequeInHandDto);
+/** The token an order holds. */
+export const fakeOrderToken = factory(OrderTokenDto);
+/** A customer's credits still to apply. */
+export const fakeCustomerCredits = factory(CustomerCreditsDto);
+/** One bill a receipt or credit is set against, and how much. */
+export const fakeApplicationLine = factory(ApplicationLineDto);
 export const fakeCreditNote = factory(CreditNoteDto, {
 	hints: { ...DOC('CN'), kind: () => 'credit_note' },
 	refine: creditNoteMoney
 });
 export const fakeWriteOff = factory(WriteOffDto, { hints: DOC('WO') });
-/** One line of a receipt: the bill it is set against and how much. */
-export const fakeApplicationLine = factory(ApplicationLineDto);
 /** What a create answers (`201 { id, number }`): the new record's id and its number as people say it. */
 export const fakeCreatedNumber = factory(CreatedNumberResponse, {
 	hints: { number: ({ f }) => `DOC-${f.number.int({ min: 1000, max: 9999 })}` }
@@ -562,6 +590,8 @@ export const fakeDebitNote = factory(PurchaseDebitNote, {
 });
 export const fakeChallan = factory(PurchaseChallan, { include: ['purpose'] });
 export const fakePayable = factory(PurchasePayableRow);
+export const fakePurchaseCreditApplication = factory(PurchaseCreditApplication);
+export const fakeSupplierCredits = factory(PurchaseSupplierCredits);
 
 export const fakeTenant = factory(TenantDto, {
 	include: [

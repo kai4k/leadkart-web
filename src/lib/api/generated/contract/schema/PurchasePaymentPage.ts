@@ -5,6 +5,7 @@
  * Split from openapi-zod.ts by scripts/split-contract.mjs.
  */
 import { z } from 'zod';
+import { ListSort } from './ListSort';
 
 export const PurchasePaymentPage = /*#__PURE__*/ z
 	.object({
@@ -26,6 +27,7 @@ export const PurchasePaymentPage = /*#__PURE__*/ z
 				.passthrough()
 		),
 		has_more: /*#__PURE__*/ z.boolean(),
-		next_cursor: /*#__PURE__*/ z.string().optional()
+		next_cursor: /*#__PURE__*/ z.string().optional(),
+		sort: /*#__PURE__*/ ListSort.regex(/^[a-z][a-z0-9_]*(:(asc|desc))?$/)
 	})
 	.passthrough();

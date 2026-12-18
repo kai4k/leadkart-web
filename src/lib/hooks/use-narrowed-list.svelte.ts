@@ -64,6 +64,13 @@ export function narrowList<T, M = unknown>(
 		},
 		get truncated() {
 			return list.truncated;
-		}
+		},
+		get searching() {
+			return list.searching;
+		},
+		get paused() {
+			return list.paused;
+		},
+		keepSearching: () => list.keepSearching()
 	};
 }
