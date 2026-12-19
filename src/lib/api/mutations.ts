@@ -51,7 +51,7 @@ export const INLINE_ERRORS_META = { skipErrorToast: true } as const;
  * `INLINE_ERRORS_META` of a consumer that also asks for the second factor itself (`createStepUp`): its
  * `step_up_required` opens no page-level prompt on top of its own field. Any other inline form raises it.
  */
-export const OWN_STEP_UP_META = { ...INLINE_ERRORS_META, ownStepUp: true } as const;
+const OWN_STEP_UP_META = { ...INLINE_ERRORS_META, ownStepUp: true } as const;
 
 export interface ResourceMutationOptions<TVars, TData> {
 	fn: (vars: TVars) => Promise<TData>;
