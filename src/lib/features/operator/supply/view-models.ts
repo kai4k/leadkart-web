@@ -11,7 +11,7 @@ import {
 } from '#lib/utils/lead-profile-labels.ts';
 import { formatDate, formatDateTime, formatMoneyWhole, plural } from '#lib/utils/format.ts';
 import { paiseToRupees, rupeesToPaise } from '#lib/utils/money.ts';
-import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
 import type { SupplyView } from './views';
 import type {
 	ApproveUploadBody,
@@ -22,6 +22,7 @@ import type {
 	LeadBuyer,
 	SetTierBody,
 	Entitlement,
+	PilotListParams,
 	SetEntitlementBody,
 	SetEntitlementValues,
 	CallOutcome,
@@ -536,6 +537,22 @@ export const editTierBody = (v: {
 	base_price_paisa: rupeesToPaise(Number(v.base_price.trim())),
 	reason: v.reason.trim()
 });
+
+export function pilotListParams(
+	f: { mode?: string[]; ended?: string },
+	search?: string,
+	sort?: string
+): PilotListParams {
+	const out: PilotListParams = {
+		mode: f.mode?.length ? (f.mode as PilotListParams['mode']) : undefined,
+		ended: f.ended === 'true' ? true : undefined,
+		q: serverSearchText(search ?? ''),
+		sort: sort || undefined
+	};
+	return Object.fromEntries(
+		Object.entries(out).filter(([, v]) => v !== undefined)
+	) as PilotListParams;
+}
 
 export const toPilotRow = (e: Entitlement) => ({
 	name: e.company_name,

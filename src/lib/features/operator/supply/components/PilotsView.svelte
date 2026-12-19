@@ -7,25 +7,25 @@
 	import { session } from '#lib/features/auth/index.ts';
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
 	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
-	import { createListSort } from '#lib/hooks/index.ts';
+	import { createListState } from '#lib/hooks/index.ts';
 	import { Truck } from '#lib/icons/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { SEARCH_MAX, serverSearchText } from '#lib/utils/search-text.ts';
-	import { SUPPLY_PILOTS_SORT } from '../list-config';
+	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
+	import { SUPPLY_PILOTS_LIST } from '../list-config';
 	import { pilotsList } from '../queries';
 	import type { Entitlement } from '../schemas';
-	import { pilotEntry, toPilotRow } from '../view-models';
+	import { pilotEntry, pilotListParams, toPilotRow } from '../view-models';
 	import { canReadPilots, SUPPLY_NAV_LABEL, supplySectionViews } from '../views';
 
 	const readable = $derived(canReadPilots(session.canAny));
 	const views = $derived(supplySectionViews(session.canAny));
-	const sort = createListSort(SUPPLY_PILOTS_SORT);
-	let search = $state('');
+	const listState = createListState(SUPPLY_PILOTS_LIST);
+	const filters = $derived(listState.filters);
+	const search = $derived(listState.search);
 	const pilots = pilotsList(
-		() => sort.value,
-		() => canReadPilots(session.canAny),
-		() => serverSearchText(search)
+		() => pilotListParams(filters.filters, search.value, listState.sort.value),
+		() => canReadPilots(session.canAny)
 	);
 	const enter = createEnterScope();
 
@@ -80,13 +80,15 @@
 				<div class="flex flex-col gap-4 p-4" data-testid="pilots-view">
 					<ListToolbar
 						search={{
-							value: search,
-							onSearch: (q) => (search = q),
+							value: search.value,
+							onSearch: (q) => (search.value = q),
 							label: 'Search companies by name',
 							placeholder: 'Company name',
 							maxlength: SEARCH_MAX
 						}}
-						{sort}
+						fields={listState.config.fields}
+						urlFilters={filters}
+						sort={listState.sort}
 					/>
 					<DataTable
 						{columns}
@@ -97,11 +99,11 @@
 						caption="Pilots"
 					>
 						{#snippet empty()}
-							{#if search}
+							{#if filters.hasActive || search.value}
 								<EmptyState
 									icon={Truck}
 									title="No company matches"
-									description="Try a different name."
+									description="Try a different filter or name."
 								/>
 							{:else}
 								<EmptyState

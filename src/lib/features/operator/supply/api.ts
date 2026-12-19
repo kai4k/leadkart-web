@@ -11,6 +11,7 @@ import {
 	entitlementListSchema,
 	entitlementSchema,
 	type Entitlement,
+	type PilotListParams,
 	type SetEntitlementBody,
 	tierSchema,
 	type CatalogueDetail,
@@ -201,13 +202,13 @@ export function approveUpload(id: string, body: ApproveUploadBody): Promise<Cont
 }
 
 export async function listEntitlements(
-	{ sort, q, cursor }: { sort?: string; q?: string } & CursorParams = {},
+	{ sort, q, mode, ended, cursor }: PilotListParams & CursorParams = {},
 	signal?: AbortSignal,
 	via?: LoadTransport
 ): Promise<Page<Entitlement>> {
 	return toPage(
 		await api.get(ENTITLEMENTS, entitlementListSchema, {
-			query: { sort, q, ...cursorQuery({ cursor }) },
+			query: { sort, q, mode, ended, ...cursorQuery({ cursor }) },
 			signal,
 			via
 		}),

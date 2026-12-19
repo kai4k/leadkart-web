@@ -9,7 +9,11 @@ import {
 	CONTACT_FILTER_FIELDS,
 	CONTACT_URL_ACCEPT,
 	CONTACT_URL_FILTERS,
-	type ContactUrlFilters
+	type ContactUrlFilters,
+	PILOT_FILTER_FIELDS,
+	PILOT_URL_ACCEPT,
+	PILOT_URL_FILTERS,
+	type PilotUrlFilters
 } from './filter-fields';
 
 const BY_ADDED: ListSortSpec['options'] = [
@@ -47,6 +51,14 @@ export const SUPPLY_PILOTS_SORT: ListSortSpec = {
 		{ value: 'ends_on:asc', label: 'Ending soonest' },
 		{ value: 'company_name:asc', label: 'Name' }
 	]
+};
+
+export const SUPPLY_PILOTS_LIST: ListConfig<PilotUrlFilters> = {
+	key: 'platform.lead_entitlements',
+	fields: PILOT_FILTER_FIELDS,
+	url: PILOT_URL_FILTERS,
+	accept: PILOT_URL_ACCEPT,
+	sort: SUPPLY_PILOTS_SORT
 };
 
 export const SUPPLY_CATALOGUE_SORT: ListSortSpec = {

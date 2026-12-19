@@ -117,6 +117,13 @@ export type ContactListParams = {
 	page_size?: number;
 };
 
+export type PilotListParams = {
+	mode?: ('paid' | 'complimentary')[];
+	ended?: boolean;
+	q?: string;
+	sort?: string;
+};
+
 export type CatalogueListParams = {
 	listing_state?: string[];
 	availability?: string[];

@@ -315,7 +315,10 @@ const ALLOWED_URL_FILTERS = new Set([
 	'verified_via',
 	'gst_verified',
 	'verified_from',
-	'verified_to'
+	'verified_to',
+	'city',
+	'mode',
+	'ended'
 ]);
 
 describe('no person, member or company id in a query string', () => {

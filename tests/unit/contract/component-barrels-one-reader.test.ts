@@ -89,6 +89,15 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			DEV
 		]
 	},
+	'form:TimeField': {
+		file: 'form/TimeField.svelte',
+		// a callback's time: lead reminders and follow-ups, and a supply verification call
+		readers: ['src/lib/features/leads/**', 'src/lib/features/operator/supply/**', DEV]
+	},
+	'form:PickList': {
+		file: 'form/PickList.svelte',
+		readers: ['src/lib/features/leads/**', DEV] // picking a distribution's members
+	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
 	// the register layout of a list: the catalogue until the accounts lists adopt it (W3 lists plans 4 and 6)
 	'data:ListRegister': { file: 'data/ListRegister.svelte', readers: [DEV] },

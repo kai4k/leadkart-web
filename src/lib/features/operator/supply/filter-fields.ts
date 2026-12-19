@@ -36,6 +36,7 @@ export const CONTACT_FILTER_FIELDS: FilterBarField[] = [
 		// Go matches the state's NAME as typed on the contact, not its GST code
 		options: GST_STATE_OPTIONS.map((s) => ({ value: s.label, label: s.label }))
 	},
+	{ key: 'city', label: 'City', type: 'text' },
 	{ key: 'created', label: 'Added', type: 'date-range' }
 ];
 
@@ -43,11 +44,37 @@ export const CONTACT_URL_FILTERS: UrlFiltersSchema<ContactUrlFilters> = {
 	state: { type: 'string[]', label: 'Status' },
 	callback_due: { type: 'string', label: 'Callback due' },
 	state_geo: { type: 'string', label: 'State' },
+	city: { type: 'string', label: 'City' },
 	created_from: { type: 'string', label: 'Added from' },
 	created_to: { type: 'string', label: 'Added to' }
 };
 
 export const CONTACT_URL_ACCEPT: UrlFilterAccept = filterAccept(CONTACT_FILTER_FIELDS);
+
+export type PilotUrlFilters = {
+	mode?: string[];
+	ended?: string;
+};
+
+export const PILOT_FILTER_FIELDS: FilterBarField[] = [
+	{
+		key: 'mode',
+		label: 'Buys',
+		type: 'multi-select',
+		options: [
+			{ value: 'complimentary', label: 'Free' },
+			{ value: 'paid', label: 'Paid' }
+		]
+	},
+	{ key: 'ended', label: 'End date passed', type: 'boolean' }
+];
+
+export const PILOT_URL_FILTERS: UrlFiltersSchema<PilotUrlFilters> = {
+	mode: { type: 'string[]', label: 'Buys' },
+	ended: { type: 'string', label: 'End date passed' }
+};
+
+export const PILOT_URL_ACCEPT: UrlFilterAccept = filterAccept(PILOT_FILTER_FIELDS);
 
 export type CatalogueUrlFilters = {
 	listing_state?: string[];

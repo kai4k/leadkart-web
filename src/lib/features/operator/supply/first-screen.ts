@@ -9,7 +9,9 @@ import {
 	CATALOGUE_URL_ACCEPT,
 	CATALOGUE_URL_FILTERS,
 	CONTACT_URL_ACCEPT,
-	CONTACT_URL_FILTERS
+	CONTACT_URL_FILTERS,
+	PILOT_URL_ACCEPT,
+	PILOT_URL_FILTERS
 } from './filter-fields';
 import {
 	SUPPLY_CATALOGUE_SORT,
@@ -19,7 +21,7 @@ import {
 	SUPPLY_UPLOADS_SORT
 } from './list-config';
 import { catalogueRead, contactsRead, pilotsRead, tiersRead, uploadsRead } from './queries';
-import { catalogueListParams, contactListParams } from './view-models';
+import { catalogueListParams, contactListParams, pilotListParams } from './view-models';
 import { canReadPilots, canReadTiers, type SupplyView } from './views';
 
 type Caps = Capabilities | null | undefined;
@@ -72,5 +74,6 @@ export function pilotsFirstScreen({
 }: FirstScreenContext<{ capabilities?: Caps; inTenantContext?: boolean }>): Seed[] {
 	const may = canReadPilots((...p) => canAny(data.capabilities, p, data.inTenantContext === true));
 	const sort = readListSort(SUPPLY_PILOTS_SORT, url.searchParams);
-	return may ? [seedList(pilotsRead(sort, via))] : [];
+	const picked = readUrlFilters(PILOT_URL_FILTERS, url.searchParams, { accept: PILOT_URL_ACCEPT });
+	return may ? [seedList(pilotsRead(pilotListParams(picked, undefined, sort), via))] : [];
 }

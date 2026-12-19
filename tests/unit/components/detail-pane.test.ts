@@ -116,8 +116,9 @@ describe('detail panes use the one DetailPane', () => {
 				f
 			)
 		);
-		// 13: Purchase's OrderDetail is the eleventh (Orders has its own); Supply adds the last two
-		expect(panes).toHaveLength(13);
+		// 15: ConsignmentNote, Product, leads Lead, marketplace Lead, Person, CatalogueLead, Contact, Upload, Company,
+		// Order, Quotation, PermissionRequest, Purchase's Order (Orders has its own), Role and Member
+		expect(panes).toHaveLength(15);
 		const without = panes.filter((f) => !readFileSync(f, 'utf8').includes('<DetailPane'));
 		expect(without).toEqual([]);
 	});
