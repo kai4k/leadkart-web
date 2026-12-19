@@ -130,6 +130,15 @@ describe('check-i18n-keys: the list keys of the contract are not message keys', 
 		expect([...listKeysOf(yaml)].sort()).toEqual(['orders.receipts', 'purchase.supplier_payments']);
 	});
 
+	it('reads the web-only lists the contract declares, and nothing else from that line', () => {
+		const yaml = `x-web-only-lists: [targets.targets, notifications.inbox]\npaths:\n  /a:\n    get:\n      x-list-key: orders.receipts\n`;
+		expect([...listKeysOf(yaml)].sort()).toEqual([
+			'notifications.inbox',
+			'orders.receipts',
+			'targets.targets'
+		]);
+	});
+
 	it('does not flag a Go list key', () => {
 		expect(withKeys(CONFIG('orders.receipts'), new Set(['orders.receipts']))).toEqual([]);
 	});

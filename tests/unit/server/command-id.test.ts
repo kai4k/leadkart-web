@@ -2,7 +2,7 @@
  * The one browser header the proxy ever forwards: `X-Command-Id`, the idempotency key of a bulk import chunk or of a
  * money write. Go replays a stored 2xx for a repeated id, so it is forwarded ONLY on a POST to a path ending `/bulk` or
  * `/bulk/retry`, one of the leads' bulk changes (`/crm/leads/stage-changes`, `/temperature-changes`,
- * `/reminder-additions`), or one of the money writes (receipts, supplier payments, credit applications), and only when it
+ * `/reminder-additions`), the medicines' bulk `/deactivations` and `/reactivations`, or one of the money writes (receipts, supplier payments, credit applications), and only when it
  * is a UUID; every other route keeps dropping it (a replayed answer elsewhere could show a temporary password twice).
  */
 import { describe, expect, it } from 'vitest';
@@ -12,6 +12,12 @@ const UUID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
 
 describe('forwardedCommandId', () => {
 	it.each([
+		['POST', 'v1/marketplace/checkouts', UUID, UUID],
+		['POST', 'v1/marketplace/checkouts/x', UUID, null],
+		['PUT', 'v1/crm/distribution-rules', UUID, UUID],
+		['PUT', 'v1/crm/distribution-rules', 'attacker', null],
+		['POST', 'v1/crm/distribution-rules', UUID, null],
+		['PUT', 'v1/marketplace/checkouts', UUID, null],
 		['POST', 'v1/users/bulk', UUID, UUID],
 		['POST', 'v1/users/bulk', UUID.toUpperCase(), UUID.toUpperCase()],
 		['POST', 'v1/users/bulk', 'attacker', null],
@@ -27,6 +33,9 @@ describe('forwardedCommandId', () => {
 		['PUT', 'v1/users/bulk', UUID, null],
 		['GET', 'v1/users/bulk', UUID, null],
 		['POST', 'v1/users/u1/reactivate', UUID, null],
+		['POST', `v1/platform/unverified-contacts/${UUID}/calls`, UUID, UUID],
+		['POST', 'v1/platform/unverified-contacts/c1/calls', UUID, null],
+		['POST', `v1/platform/unverified-contacts/${UUID}/verify`, UUID, null],
 		['POST', 'v1/orders/receipts', UUID, UUID],
 		['POST', 'v1/purchase/payments', UUID, UUID],
 		['POST', 'v1/orders/credit-applications', UUID, UUID],
@@ -91,7 +100,18 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/crm/leads/reminder-additions', 'attacker', null],
 		['GET', 'v1/crm/leads/reminder-additions', UUID, null],
 		['POST', 'v1/crm/leads/reminder-additions/x', UUID, null],
-		['POST', 'v1/crm/leads/bulk-assign', UUID, null]
+		['POST', 'v1/crm/leads/bulk-assign', UUID, null],
+		['POST', 'v1/inventory/products/deactivations', UUID, UUID],
+		['POST', 'v1/inventory/products/reactivations', UUID, UUID],
+		['POST', `v1/inventory/products/${UUID}/reactivate`, UUID, null],
+		['GET', 'v1/inventory/products/deactivations', UUID, null],
+		['POST', 'v1/dispatch/consignment-notes/dispatches', UUID, UUID],
+		['GET', 'v1/dispatch/consignment-notes/dispatches', UUID, null],
+		// a marketplace purchase: a retry after a lost answer replays Go's stored 201, so a lead is never bought twice
+		['POST', 'v1/marketplace/purchases', UUID, UUID],
+		['POST', 'v1/marketplace/purchases', 'attacker', null],
+		['GET', 'v1/marketplace/purchases', UUID, null],
+		['POST', 'v1/marketplace/purchases/p1/retry', UUID, null]
 	])('%s %s with %j: %j', (method, path, value, expected) => {
 		expect(forwardedCommandId(method, path, new Headers({ 'x-command-id': value }))).toBe(expected);
 	});

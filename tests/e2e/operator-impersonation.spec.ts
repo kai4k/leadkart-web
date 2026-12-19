@@ -283,8 +283,8 @@ test.describe('Impersonation — positive', () => {
 		await impersonateBetaMeds(page);
 		const lead = '00000000-0000-4000-8000-0000000000f1';
 		const csrf = (await page.context().cookies()).find((c) => c.name === 'lk_csrf')?.value ?? '';
-		const resp = await page.request.post(`/api/v1/platform/marketplace/leads/${lead}/purchase`, {
-			data: {},
+		const resp = await page.request.post('/api/v1/marketplace/purchases', {
+			data: { lead_id: lead },
 			headers: {
 				'x-csrf-token': csrf,
 				[SCOPE_CONTEXT_HEADER]: await currentFingerprint(page.context())
@@ -292,7 +292,9 @@ test.describe('Impersonation — positive', () => {
 		});
 		expect(resp.status()).toBe(403);
 		expect(await resp.json()).toMatchObject({ error: 'impersonation_not_allowed' });
-		const [purchase] = (await listMockCalls()).filter((c) => c.path.endsWith('/purchase'));
+		const [purchase] = (await listMockCalls()).filter((c) =>
+			c.path.endsWith('/marketplace/purchases')
+		);
 		expect(actor(purchase!.authorization)).toEqual({ tenant: TARGET.id, session: SESSION });
 	});
 

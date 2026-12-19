@@ -96,18 +96,18 @@ describe('bearerFor: the one route table (exhaustive)', () => {
 		['GET', 'v1/search', 'impersonation'],
 		['POST', 'v1/tenants', 'impersonation'],
 		['POST', 'v1/tenants/3f2504e0-4f89-41d3-9a0c-0305e82c3301/suspend', 'impersonation'],
-		// the tenant plane under /platform (the caller's own company's marketplace and credits), every method: the two
-		// reads stay open to a session, and the purchase goes out as the company too, so Go refuses it (row 66) instead
-		// of buying a lead read on the company's page into the operator's home company
-		['GET', 'v1/platform/marketplace/leads', 'impersonation'],
-		['GET', 'v1/platform/marketplace/leads/l1', 'impersonation'],
-		['POST', 'v1/platform/marketplace/leads/l1/purchase', 'impersonation'],
-		['GET', 'v1/platform/lead-credits/balance', 'impersonation'],
-		['POST', 'v1/platform/lead-credits/balance', 'impersonation'],
-		// ... and nothing else under /platform: the operator's own token (the top-up credits a NAMED company)
-		['POST', 'v1/platform/lead-credits/topup', 'own'],
-		['GET', 'v1/platform/marketplace', 'own'],
-		['GET', 'v1/platform/lead-credits/balance/x', 'own'],
+		// the marketplace and the lead wallet are the tenant plane now (Go moved them out of /platform): the company's token,
+		// the purchase too, so Go refuses it to a session instead of buying into the operator's home company
+		['GET', 'v1/marketplace/leads', 'impersonation'],
+		['GET', 'v1/marketplace/leads/l1', 'impersonation'],
+		['POST', 'v1/marketplace/purchases', 'impersonation'],
+		['POST', 'v1/marketplace/purchases/p1/retry', 'impersonation'],
+		['GET', 'v1/lead-wallet', 'impersonation'],
+		['GET', 'v1/lead-wallet/entries', 'impersonation'],
+		// every platform path goes out as the operator, whatever it names
+		['GET', 'v1/platform/anything', 'own'],
+		['GET', 'v1/platform/lead-entitlements', 'own'],
+		['PUT', 'v1/platform/lead-entitlements/t1', 'own'],
 		['GET', 'v1/platform/tenants', 'own'],
 		['GET', 'v1/platform/impersonation/sessions', 'own'],
 		['POST', 'v1/platform/impersonation/sessions', 'own'],

@@ -17,6 +17,7 @@
 		OneTimeSecret,
 		PagedList,
 		Pagination,
+		PaneHeader,
 		StatusChips,
 		StatusListRow,
 		type DataTableColumn,
@@ -758,6 +759,16 @@
 				row={pagedRow}
 			/>
 		{/each}
+	</div>
+
+	{@render row(
+		'PaneHeader',
+		"The head of an app's list pane (ListPane, the targets list and grid): the app's pebble, the heading and its action, then what stays above the rows."
+	)}
+	<div class="border-border rounded-control max-w-md overflow-hidden border">
+		<PaneHeader app="leads" title="Leads">
+			{#snippet action()}<Button size="sm">Add lead</Button>{/snippet}
+		</PaneHeader>
 	</div>
 
 	{@render row('LinkedRecords')}

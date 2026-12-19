@@ -32,6 +32,10 @@ export type AppKey =
 	| 'dispatch'
 	| 'purchase'
 	| 'payments'
+	| 'marketplace'
+	| 'supply'
+	| 'supplyUpload'
+	| 'supplyPilots'
 	| 'reports'
 	| 'team'
 	| 'settings'
@@ -51,6 +55,8 @@ export interface NavRoute {
 	readonly section: NavSectionId;
 	readonly context: NavContext;
 	readonly access: AccessRule;
+	/** A second rule that opens the entry too. */
+	readonly orAccess?: AccessRule;
 	/** Guards a sub-tree but is not rendered in navigation. */
 	readonly hidden?: true;
 }
@@ -182,6 +188,14 @@ export const NAV_ROUTES = {
 		access: anyOf(P.platformTenantsView, P.platformTenantsManage)
 	},
 
+	scopeMarketplace: {
+		href: '/operator/scope/marketplace',
+		label: 'Marketplace',
+		section: 'tenantContext',
+		context: 'scope',
+		access: allOf(P.platformLeadEntitlementsManage, P.platformTenantsView)
+	},
+
 	// Administration of the caller's own tenant.
 	tenantSettings: {
 		href: '/settings/tenant',
@@ -283,6 +297,14 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(IMPORT.leads)
+	},
+	// Go: GET /crm/distribution-rules takes either permission; only the manage one may PUT (the page reads for the other).
+	leadsRules: {
+		href: '/leads/rules',
+		label: 'Rules',
+		section: 'crm',
+		context: 'own',
+		access: anyOf(P.crmDistributionRulesManage, P.crmLeadsAssign)
 	},
 	// Go: POST /crm/leads/bulk and /crm/follow-ups/bulk need crm.leads.import: the leads workbook import page.
 	leadsImport: {
@@ -416,6 +438,44 @@ export const NAV_ROUTES = {
 		section: 'crm',
 		context: 'own',
 		access: anyOf(P.dispatchRead, P.dispatchManage)
+	},
+	// Marketplace: buy verified leads. One route (`/marketplace/[view]/[[id]]`), so the server guard resolves the app's
+	// root entry (any of its three reads); each view's own permission decides its `SectionNav` tab, and the page's load
+	// refuses a view the caller may not read (Go's gate behind it). Own company only: Go answers a purchase 403 in an
+	// operator scope, and the scope's company is not the operator's to shop for.
+	marketplace: {
+		href: '/marketplace',
+		label: 'Marketplace',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.marketplaceLeadsBrowse, P.marketplacePurchasesRead, P.marketplaceWalletRead)
+	},
+	// Supply: LeadKart staff verify the contacts that become marketplace leads. Platform names only (Go never implies
+	// them to a company), so no company dock holds it; own context, like Marketplace.
+	supply: {
+		href: '/supply',
+		label: 'Supply',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.platformUnverifiedContactsManage, P.platformMarketplaceCatalogueManage),
+		// Pilots opens companies, so it takes both permissions
+		orAccess: allOf(P.platformLeadEntitlementsManage, P.platformTenantsView)
+	},
+	supplyPilots: {
+		href: '/supply/pilots',
+		label: 'Pilots',
+		section: 'main',
+		context: 'own',
+		access: allOf(P.platformLeadEntitlementsManage, P.platformTenantsView),
+		hidden: true
+	},
+	supplyUpload: {
+		href: '/supply/upload',
+		label: 'Upload contacts',
+		section: 'main',
+		context: 'own',
+		access: anyOf(P.platformUnverifiedContactsManage),
+		hidden: true
 	},
 	// Purchase: the supplier side. One route (`/purchase/[section]/[[id]]`), so the server guard resolves the app's
 	// root entry (any purchase read); each section below decides its own tab (and the page's own load refuses a
@@ -572,11 +632,12 @@ export function contextMatches(
  */
 export function meetsAccess(
 	caps: Caps,
-	route: { readonly access: AccessRule },
+	route: { readonly access: AccessRule; readonly orAccess?: AccessRule },
 	inTenantContext = false
 ): boolean {
 	if (!caps) return false;
-	const { access } = route;
+	const { access, orAccess } = route;
+	if (orAccess && meetsAccess(caps, { access: orAccess }, inTenantContext)) return true;
 	if (access.kind === 'authenticated') return true;
 	if (access.kind === 'all')
 		return access.permissions.every((permission) => can(caps, permission, inTenantContext));
@@ -686,7 +747,7 @@ export const APPS: readonly App[] = [
 		key: 'leads',
 		label: 'Leads',
 		context: 'both',
-		routes: ['leads', 'leadsImport', 'leadsImportInbox'],
+		routes: ['leads', 'leadsImport', 'leadsImportInbox', 'leadsRules'],
 		phonePriority: 90,
 		// each create is the app's own button's rule (LeadsApp: ACTION.leadManage), landing with ?new=1 (createNewParam)
 		create: [{ label: 'New lead', href: '/leads/all?new=1', access: anyOf(...ACTION.leadManage) }]
@@ -727,6 +788,22 @@ export const APPS: readonly App[] = [
 				label: 'Record cheque',
 				href: '/payments/post-dated?new=1',
 				access: anyOf(P.ordersPaymentsRecord)
+			}
+		]
+	},
+	{
+		key: 'marketplace',
+		label: 'Marketplace',
+		context: 'own',
+		routes: ['marketplace'],
+		// between Payments and Stock: Leads and Orders stay above it in a manager's tab bar
+		phonePriority: 62,
+		create: [
+			{
+				label: 'Buy leads',
+				href: '/marketplace/browse',
+				access: anyOf(P.marketplaceLeadsPurchase),
+				context: 'own'
 			}
 		]
 	},
@@ -835,9 +912,18 @@ export const APPS: readonly App[] = [
 			'scopeRoles',
 			'scopeActivity',
 			'scopeSettings',
+			'scopeMarketplace',
 			'platformAudit'
 		],
 		phonePriority: 70
+	},
+	// LeadKart staff only, own context: never in a company's dock or an operator's scope
+	{
+		key: 'supply',
+		label: 'Supply',
+		context: 'own',
+		routes: ['supply', 'supplyUpload', 'supplyPilots'],
+		phonePriority: 35
 	},
 	// own: inside a company the dock is Home, Companies, Leads, Orders, Stock (spec 6.5), not People
 	{

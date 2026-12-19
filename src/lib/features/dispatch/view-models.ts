@@ -6,7 +6,8 @@
  */
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import { formatDate, formatDateTime } from '#lib/utils/format.ts';
-import type { ConsignmentNote, ConsignmentStatus } from './schemas';
+import { serverSearchText } from '#lib/utils/search-text.ts';
+import type { ConsignmentNote, ConsignmentStatus, ListNotesParams } from './schemas';
 
 // ── The app's views (its section nav) ───────────────────────────────
 
@@ -249,3 +250,79 @@ export function repackLine(
 export function formatWeight(grams: number): string {
 	return grams < 1000 ? `${grams} g` : `${(grams / 1000).toFixed(2).replace(/\.?0+$/, '')} kg`;
 }
+
+// ── The list's query ────────────────────────────────────────────────
+
+/** What the URL holds for the notes list (the status is the view's). */
+export type DispatchUrlFilters = {
+	carrier?: string[];
+	failure_reason?: string[];
+	created_from?: string;
+	created_to?: string;
+	dispatched_from?: string;
+	dispatched_to?: string;
+};
+
+/** Page state: the order's lead owner and team, never the URL. */
+export type DispatchPageFilters = { owner?: string[]; team?: string };
+
+/** Go searches a docket or a customer's name from its start, from three characters. */
+const SEARCH_FROM = 3;
+
+/** A docket carries digits; a customer's name does not. */
+export function noteSearchParams(typed: string): Pick<ListNotesParams, 'docket' | 'customer'> {
+	const text = serverSearchText(typed, SEARCH_FROM);
+	if (!text) return {};
+	return /\d/.test(text) ? { docket: text } : { customer: text };
+}
+
+const entries = (values: string[] | undefined): string[] | undefined => {
+	const kept = values?.map((v) => v.trim()).filter(Boolean);
+	return kept?.length ? kept : undefined;
+};
+
+/** The query of a view: its status, the bar's filters, the owners, the typed text and the sort. Unset is not sent. */
+export function dispatchListParams(
+	view: DispatchView,
+	url: DispatchUrlFilters,
+	{ owner, team }: DispatchPageFilters = {},
+	typed = '',
+	sort?: string
+): ListNotesParams {
+	const params: ListNotesParams = {
+		status: dispatchViewStatus(view),
+		carrier: entries(url.carrier),
+		failure_reason: entries(url.failure_reason),
+		created_from: url.created_from,
+		created_to: url.created_to,
+		dispatched_from: url.dispatched_from,
+		dispatched_to: url.dispatched_to,
+		owner: entries(owner),
+		team: team || undefined,
+		...noteSearchParams(typed),
+		sort
+	};
+	return Object.fromEntries(Object.entries(params).filter(([, v]) => v !== undefined));
+}
+
+export const DISPATCH_NO_MATCH = {
+	title: 'No consignment notes match',
+	description: 'Change the filters or the search to see more.'
+};
+
+/** An empty result, saying which of the two fields the typed text was searched in (Go reads one at a time). */
+export function noteNoMatch(typed: string): typeof DISPATCH_NO_MATCH {
+	const { docket, customer } = noteSearchParams(typed);
+	const searched = docket
+		? `Searched docket numbers starting with “${docket}”: text with a digit is read as a docket.`
+		: customer
+			? `Searched customer names starting with “${customer}”: add a digit to search dockets.`
+			: undefined;
+	return searched ? { ...DISPATCH_NO_MATCH, description: searched } : DISPATCH_NO_MATCH;
+}
+
+/** Why typed text is not searched yet; nothing once it is, or with nothing typed. */
+export const noteSearchHint = (typed: string): string | undefined =>
+	typed.trim() && !serverSearchText(typed, SEARCH_FROM)
+		? 'Type 3 characters or more to search'
+		: undefined;

@@ -53,12 +53,17 @@ const bodyOf = (f: ReturnType<typeof answer>) => JSON.parse(String(initOf(f).bod
 
 describe('products', () => {
 	it('lists with Go names: status, search, category, low_stock, expiring_within_days, page_size', async () => {
-		const f = answer({ items: [product()], has_more: true, next_cursor: 'abc_-1' });
+		const f = answer({
+			items: [product()],
+			has_more: true,
+			next_cursor: 'abc_-1',
+			sort: 'created:desc'
+		});
 		const page = await listProducts({
 			status: 'active',
 			search: 'para',
-			category: 'Analgesic',
-			dosage_form: 'Tablet',
+			category: ['Analgesic'],
+			dosage_form: ['Tablet'],
 			low_stock: true,
 			expiring_within_days: 90,
 			cursor: 'cur_1',
@@ -81,7 +86,7 @@ describe('products', () => {
 	});
 
 	it('low_stock false is not sent (Go: absent is no filter)', async () => {
-		const f = answer({ items: [], has_more: false });
+		const f = answer({ items: [], has_more: false, sort: 'created:desc' });
 		await listProducts({ low_stock: false });
 		expect(urlOf(f)).toBe('/api/v1/inventory/products');
 	});

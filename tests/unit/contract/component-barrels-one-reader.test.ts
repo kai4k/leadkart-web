@@ -73,6 +73,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	'form:Switch': {
 		file: 'form/Switch.svelte',
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/company-settings/**',
 			'src/lib/features/tenant/**',
 			'src/lib/features/purchase/**',
@@ -110,9 +111,21 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 			DEV
 		]
 	},
+	'form:TimeField': {
+		file: 'form/TimeField.svelte',
+		// a callback's time: lead reminders and follow-ups, and a supply verification call
+		readers: ['src/lib/features/leads/**', 'src/lib/features/operator/supply/**', DEV]
+	},
+	'form:PickList': {
+		file: 'form/PickList.svelte',
+		readers: ['src/lib/features/leads/**', DEV] // picking a distribution's members
+	},
 	'data:IdentityCell': { file: 'data/IdentityCell.svelte', readers: [DEV] },
-	// the register layout of a list: the catalogue until the accounts lists adopt it (W3 lists plans 4 and 6)
-	'data:ListRegister': { file: 'data/ListRegister.svelte', readers: [DEV] },
+	// the register layout of a list: Stock's medicines, batches and movements (W3 lists plan 6), and the catalogue
+	'data:ListRegister': {
+		file: 'data/ListRegister.svelte',
+		readers: ['src/lib/features/inventory/**', DEV]
+	},
 	'data:EditableCell': {
 		file: 'data/EditableCell.svelte',
 		readers: ['src/lib/features/imports/**', DEV] // the import wizard's Review step
@@ -153,6 +166,7 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 		file: 'data/ImportAction.svelte',
 		// the apps with an import page: Team, Stock, Payments, Purchase, Leads; and company settings (Import a workbook)
 		readers: [
+			'src/lib/features/operator/supply/**',
 			'src/lib/features/users/**',
 			'src/lib/features/inventory/**',
 			'src/lib/features/payments/**',

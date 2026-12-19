@@ -1,8 +1,14 @@
 <script lang="ts">
-	import { StockApp } from '#lib/features/inventory/app.ts';
+	import { BatchRegister, MovementRegister, StockApp } from '#lib/features/inventory/app.ts';
 	import type { PageProps } from './$types';
 
 	let { params }: PageProps = $props();
 </script>
 
-<StockApp view={params.view} id={params.id} />
+{#if params.view === 'batches'}
+	<BatchRegister id={params.id} />
+{:else if params.view === 'movements'}
+	<MovementRegister id={params.id} />
+{:else}
+	<StockApp view={params.view} id={params.id} />
+{/if}

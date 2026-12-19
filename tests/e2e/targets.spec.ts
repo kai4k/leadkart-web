@@ -3,7 +3,7 @@ import { listMockCalls, registerMock, registerMocks } from './helpers/mock';
 import { signInAsTier } from './helpers/sign-in';
 import { SCREEN_SAMPLES } from './helpers/screens';
 import { TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
-import { FAKE_NOW, fake, type Overrides } from '../support/fake/playwright';
+import { FAKE_NOW, fake, fakeMemberHit, type Overrides } from '../support/fake/playwright';
 import {
 	SalesTargetHistoryResponse,
 	SalesTargetNode,
@@ -364,6 +364,68 @@ test.describe('Targets', () => {
 		});
 		await page.goto('/reports/targets/month');
 		await expect(page.getByText('No targets yet')).toBeVisible();
+	});
+
+	test('the toolbar narrows the tree by band, name and team, and sorts it', async ({ page }) => {
+		await signInAsTier(page, { tier: 'tenant-user', permissions: MANAGE });
+		await registerMocks([
+			{ method: 'GET', path: BOARD, status: 200, body: board() },
+			{
+				method: 'GET',
+				path: '/api/v1/users/names',
+				status: 200,
+				body: { names: [{ id: BINA, display_name: 'Bina Shah', status: 'active' }] }
+			},
+			{
+				method: 'GET',
+				path: '/api/v1/users/search',
+				status: 200,
+				body: { members: [fakeMemberHit({ membership_id: BINA, display_name: 'Bina Shah' })] }
+			}
+		]);
+		await page.goto('/reports/targets/month');
+		await expect(page.locator('html[data-hydrated="true"]')).toBeAttached();
+		const list = page.getByTestId('targets-list');
+		const rows = list.locator('li[data-testid^="target-row-"]');
+		await expect(rows).toHaveCount(3);
+
+		await list.getByRole('button', { name: /^Sort/ }).click();
+		await page.getByRole('menuitemradio', { name: 'Name A to Z' }).click();
+		await expect(rows.first()).toContainText('Asha Rao');
+
+		await list.getByRole('button', { name: 'Filters' }).click();
+		await list.getByLabel('Achievement').selectOption({ label: 'Target met' });
+		await expect(page).toHaveURL(/band=above/);
+		await expect(
+			list.getByRole('heading', { name: 'No targets match these filters' })
+		).toBeVisible();
+		await list.getByRole('button', { name: 'Clear filters' }).click();
+		await expect(page).not.toHaveURL(/band=/);
+		await expect(rows).toHaveCount(3);
+
+		await list.getByRole('searchbox', { name: 'Search targets by name' }).fill('bina');
+		await expect(rows).toHaveCount(1);
+		await list.getByRole('searchbox', { name: 'Search targets by name' }).fill('');
+		await expect(rows).toHaveCount(3);
+
+		await list.getByRole('combobox', { name: 'Team' }).click();
+		await page.getByRole('combobox', { name: /filter/i }).pressSequentially('Bina', { delay: 20 });
+		await page.getByRole('option', { name: /Bina Shah/ }).click();
+		await expect(rows).toHaveCount(1);
+		await expect(page).not.toHaveURL(new RegExp(BINA));
+
+		// the search and the team stay out of the URL: Back from another page brings them back
+		const search = list.getByRole('searchbox', { name: 'Search targets by name' });
+		await search.fill('zzz');
+		await expect(rows).toHaveCount(0); // the box has handed its text to the list
+		await page.getByRole('link', { name: 'Set targets' }).click();
+		await expect(page.getByTestId('set-targets')).toBeVisible();
+		await page.goBack();
+		await expect(search).toHaveValue('zzz');
+		await expect(rows).toHaveCount(0);
+		await search.fill('');
+		await expect(rows).toHaveCount(1); // the team alone
+		await expect(rows).toContainText('Bina Shah');
 	});
 
 	for (const screen of SCREEN_SAMPLES) {

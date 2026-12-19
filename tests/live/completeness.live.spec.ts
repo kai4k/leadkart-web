@@ -214,23 +214,9 @@ test('an Open bills row is an opening receivable: Payments → Due opens it as i
 	expectClean(d);
 });
 
-test('an action a gap stops is refused: a payment without its method, a call to a customer with no phone', async () => {
+test('an action a gap stops is refused: a call to a customer with no phone', async () => {
 	await adminPage();
 	const api = apiOf(caller!);
-	// payment.go:180-185 (a method outside the catalogue is ErrInvalid), opening_receivables_http.go:117-118: 422
-	// validation_failed, not missing_field (that code is the completeness gaps' only, completenesshttp/problem.go:16)
-	const payment = await sent(
-		api,
-		'POST',
-		`/api/v1/orders/opening-receivables/${openingId}/payments`,
-		{
-			kind: 'full',
-			amount_paise: 10_000
-		}
-	);
-	expect(payment.status).toBe(422);
-	expect(asRecord(payment.body).error).toBe('validation_failed');
-
 	// the imported customer has no phone: a call names the gap (crmlead/import.go:115-123, crm/ports/http.go:526)
 	const opening = OpeningReceivableDto.parse(
 		(

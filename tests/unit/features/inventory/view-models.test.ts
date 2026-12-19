@@ -80,8 +80,8 @@ describe('views and the list query', () => {
 
 	it('search and category go to Go trimmed; blanks and a hand-typed unknown key are absent', () => {
 		expect(
-			productListParams('medicines', { category: 'Analgesic', dosage_form: ' ' }, '  para ')
-		).toEqual({ status: 'active', search: 'para', category: 'Analgesic' });
+			productListParams('medicines', { category: ['Analgesic'], dosage_form: [' '] }, '  para ')
+		).toEqual({ status: 'active', search: 'para', category: ['Analgesic'] });
 	});
 
 	it('the search is page state: a `q` in the URL is not read, and a text Go would refuse is not sent', () => {

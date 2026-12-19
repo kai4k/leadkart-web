@@ -47,6 +47,9 @@ export type ApiErrorBody = Partial<Omit<GoErrorResponse, 'errors' | 'holder_name
 	max_bytes?: number;
 	/** 422 `missing_field` (Go's completeness problem): the record and the field the action needs; parsed before use. */
 	missing?: unknown;
+	/** 409 `contact_duplicate`: the record that already holds the number. */
+	holder_kind?: unknown;
+	holder_id?: unknown;
 };
 
 /** What a 409 `credit_hold` says: why the confirm stopped and the customer's position at that moment. */
@@ -248,7 +251,8 @@ export class ApiError extends Error {
 						code === 'credit_hold' ? creditHoldOf(body) : undefined,
 						twinRowOf(body),
 						flattenFieldErrors(body?.errors),
-						code === 'order_has_cheques_in_hand' ? chequesOf(body) : undefined
+						code === 'order_has_cheques_in_hand' ? chequesOf(body) : undefined,
+						numberHolderOf(body)
 					);
 				}
 				break;
@@ -620,6 +624,16 @@ export class NotFoundError extends ApiError {
 	}
 }
 
+/** Who holds a mobile number another contact was saved with. */
+export interface NumberHolder {
+	kind: 'contact' | 'lead';
+	id: string;
+}
+
+/** The record a `contact_duplicate` refusal names, if the error is one. */
+export const heldNumberOf = (err: unknown): NumberHolder | undefined =>
+	err instanceof ConflictError ? err.numberHolder : undefined;
+
 /** 409 — conflict (slug taken, duplicate record, etc.). */
 export class ConflictError extends ApiError {
 	declare readonly status: 409;
@@ -639,6 +653,8 @@ export class ConflictError extends ApiError {
 	readonly fields: Record<string, string>;
 	/** 409 `order_has_cheques_in_hand`: the cheques still with the company; undefined for any other conflict. */
 	readonly chequesInHand: readonly ChequeInHand[] | undefined;
+	/** 409 `contact_duplicate`: the contact or lead that already holds the number; else undefined. */
+	readonly numberHolder: NumberHolder | undefined;
 
 	constructor(
 		copy?: string,
@@ -649,7 +665,8 @@ export class ConflictError extends ApiError {
 		creditHold?: CreditHold,
 		twinRowId?: string,
 		fields: Record<string, string> = {},
-		chequesInHand?: readonly ChequeInHand[]
+		chequesInHand?: readonly ChequeInHand[],
+		numberHolder?: NumberHolder
 	) {
 		super(409, traceId);
 		this.name = 'ConflictError';
@@ -661,6 +678,7 @@ export class ConflictError extends ApiError {
 		this.twinRowId = twinRowId;
 		this.fields = fields;
 		this.chequesInHand = chequesInHand;
+		this.numberHolder = numberHolder;
 		this.message = copy ?? CONFLICT_COPY;
 	}
 }
@@ -686,6 +704,14 @@ function twinRowOf(body: ApiErrorBody | null): string | undefined {
 function existingLeadOf(body: ApiErrorBody | null): string | undefined {
 	const id = body?.existing_lead_id;
 	return typeof id === 'string' && isUuid(id) ? id : undefined;
+}
+
+/** The holder a `contact_duplicate` body names: a known kind and a real id, else dropped. */
+function numberHolderOf(body: ApiErrorBody | null): NumberHolder | undefined {
+	const { holder_kind: kind, holder_id: id } = body ?? {};
+	if ((kind !== 'contact' && kind !== 'lead') || typeof id !== 'string' || !isUuid(id))
+		return undefined;
+	return { kind, id };
 }
 
 const CREDIT_REASONS: ReadonlySet<string> = new Set(['over_limit', 'overdue', 'on_hold']);

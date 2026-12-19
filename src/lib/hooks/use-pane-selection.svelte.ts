@@ -123,8 +123,8 @@ export function paneEntryClick(
 	};
 }
 
-/** The params the open record owns, never the list: its tab (`useUrlTab`). */
-const DETAIL_PARAMS: readonly string[] = [URL_TAB_PARAM];
+/** The params the open record owns, never the list: its tab (`useUrlTab`) and the batch a register row opened. */
+const DETAIL_PARAMS: readonly string[] = [URL_TAB_PARAM, 'batch'];
 
 /**
  * The list's own query string (`?a=1`, or `''`): `search` (the current URL's by default) without the params the

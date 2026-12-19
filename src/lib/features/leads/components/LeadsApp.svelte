@@ -145,12 +145,6 @@
 				]
 			: []
 	);
-	// the empty state's way out: every filter on, the typed search too
-	function clearFilters() {
-		filters.clearAll();
-		if (ownerOffered) pageFilters?.clearAll();
-		search.value = '';
-	}
 	const canAssignBook = $derived(Boolean(bookId) && session.canAny(...ACTION.leadAssign));
 	let assigningBook = $state(false);
 	// the book's handover dialog, fetched when first opened: typed by what it is handed here, so the generic dialog
@@ -177,20 +171,18 @@
 		() => available
 	);
 	// the ticked leads (cleared when the filters or the search change) and the bulk change being asked for
-	const picked = createBulkSelection<{ id: string }>(() => listState.scopeKey);
+	const picked = createBulkSelection<{ id: string }>(
+		() => listState.scopeKey,
+		() => leads.items
+	);
 	let bulk = $state<LeadBulkKind>();
 	// the ids of the bulk commands live with the list, so a dialog closed and opened again with the same request sends the same command
 	const commandIds = createCommandIds();
 	const pickedIds = $derived([...picked.selected]);
-	// a lead that left the list (reassigned away, or gone) is no longer ticked
-	$effect(() => {
-		const here = new Set(leads.items.map((l) => l.id));
-		for (const id of picked.selected) if (!here.has(id)) picked.toggle(id);
-	});
 	const openBulk = (kind: LeadBulkKind) => {
 		const refused = bulkLimitError(
 			picked.count,
-			kind === 'reassign' ? BULK_REASSIGN_LIMIT : BULK_CHANGE_LIMIT
+			kind === 'reassign' || kind === 'distribute' ? BULK_REASSIGN_LIMIT : BULK_CHANGE_LIMIT
 		);
 		if (refused) toast.error(refused);
 		else bulk = kind;
@@ -199,7 +191,8 @@
 		leadBulkActions(
 			{
 				manage: session.canAny(...ACTION.leadManage),
-				assign: session.canAny(...ACTION.leadAssign)
+				assign: session.canAny(...ACTION.leadAssign),
+				distribute: view === 'unassigned'
 			},
 			openBulk
 		)
@@ -211,6 +204,7 @@
 	const loadBulkStage = () => import('./BulkStageDialog.svelte');
 	const loadBulkTemperature = () => import('./BulkTemperatureDialog.svelte');
 	const loadBulkReminder = () => import('./BulkReminderDialog.svelte');
+	const loadDistribute = () => import('./DistributeDialog.svelte');
 	const loadLeadHandover = (): Promise<{
 		default: Component<{
 			open: boolean;
@@ -276,7 +270,7 @@
 						? {
 								title: 'No lead matches',
 								description: 'Try a different filter.',
-								clear: clearFilters
+								clear: listState.clear
 							}
 						: view === 'handover'
 							? {
@@ -414,6 +408,21 @@
 		open: bulk === 'follow-up',
 		onOpenChange: closeBulk,
 		onDone: bulkDone
+	}}
+/>
+<LazyComponent
+	load={loadDistribute}
+	when={bulk === 'distribute'}
+	onerror={() => (bulk = undefined)}
+	props={{
+		open: bulk === 'distribute',
+		onOpenChange: closeBulk,
+		ids: pickedIds,
+		rows: leads.items,
+		onDone: (left: string[]) => {
+			picked.clear();
+			for (const id of left) picked.toggle(id);
+		}
 	}}
 />
 <LazyComponent

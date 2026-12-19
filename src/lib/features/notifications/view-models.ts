@@ -6,13 +6,15 @@
 import type { LucideIcon } from '#lib/icons/index.ts';
 import { businessDay, BUSINESS_ZONE } from '#lib/utils/business-time.ts';
 import { BUSINESS_LOCALE } from '#lib/utils/format.ts';
-import { categoryEntry, type NoticePane } from './categories.ts';
+import { categoryEntry, type NoticeGroup, type NoticePane } from './categories.ts';
 import type { NotificationDto } from './schemas.ts';
 
 export interface InboxRow {
 	id: string;
 	icon: LucideIcon;
 	categoryKey: string;
+	/** The kind the inbox filters it under; null for a category this build does not know. */
+	group: NoticeGroup | null;
 	title: string;
 	body: string | null;
 	/** "2:30 pm", in the business zone. */
@@ -46,6 +48,7 @@ function toRow(n: NotificationDto): InboxRow {
 		id: n.id,
 		icon: entry.icon,
 		categoryKey: entry.labelKey,
+		group: entry.group,
 		title: n.title,
 		body: n.body?.trim() ? n.body : null,
 		time: timeFmt.format(new Date(n.created_at)),

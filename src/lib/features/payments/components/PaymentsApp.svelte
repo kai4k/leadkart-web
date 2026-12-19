@@ -145,10 +145,6 @@
 	const receiptsNarrowed = $derived(
 		receiptList.filters.hasActive || receiptList.search.value !== ''
 	);
-	function clearReceiptFilters() {
-		receiptList.filters.clearAll();
-		receiptList.search.value = '';
-	}
 	const slipRows = depositSlipsList(() => slips && canReconcile);
 
 	let filtersOpen = $state(false);
@@ -314,7 +310,7 @@
 						? {
 								title: 'No receipt matches',
 								description: 'Try a different filter.',
-								clear: clearReceiptFilters
+								clear: receiptList.clear
 							}
 						: customerLeadId || orderId
 							? { title: 'No receipt here', description: 'Nothing was received for this yet.' }

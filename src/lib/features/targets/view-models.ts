@@ -236,3 +236,50 @@ export function nodeLines(node: TargetNode): LineEdit[] {
 /** The months an Owner or Administrator may reopen (with a reason): the twelve before this one, newest first. */
 export const pastMonths = (cal: TargetCalendar): Period[] =>
 	Array.from({ length: 12 }, (_, i) => addMonths(cal.thisMonth, -(i + 1)));
+
+export type TargetBand = 'below' | 'on_track' | 'above';
+
+/**
+ * Below 80 %, on track from 80 %, met from the full target; a row with no target is in no band. The raw amounts
+ * decide: a rounded percent would call 99.6 % met.
+ */
+export function achievementBand(achieved: number, target: number | null): TargetBand | null {
+	if (target === null || target <= 0) return null;
+	if (achieved >= target) return 'above';
+	return achieved * 100 >= target * 80 ? 'on_track' : 'below';
+}
+
+/**
+ * The rows the list shows, from Go's pre-order tree. A team is that member and everyone under them, indented from the
+ * member. A band, a search or another sort breaks the tree apart, so those rows are flat (depth 0).
+ */
+export function targetList(
+	nodes: readonly TargetNode[],
+	by: { team: string | undefined; band: string | undefined; search: string; sort: string }
+): { node: TargetNode; depth: number }[] {
+	let scope = nodes;
+	if (by.team) {
+		const from = nodes.findIndex((n) => n.membership_id === by.team);
+		const root = nodes[from];
+		if (!root) return [];
+		const next = nodes.findIndex((n, i) => i > from && n.depth <= root.depth);
+		scope = nodes.slice(from, next === -1 ? undefined : next);
+	}
+	const base = scope[0]?.depth ?? 0;
+	const term = by.search.trim().toLowerCase();
+	// the share of the target, -1 without one (those sort last)
+	const ratio = (n: TargetNode) =>
+		n.team_target_paise ? n.team_achieved_paise / n.team_target_paise : -1;
+	const flat = Boolean(by.band || term) || by.sort !== 'team:asc';
+	const kept = scope.filter(
+		(n) =>
+			(!by.band || achievementBand(n.team_achieved_paise, n.team_target_paise) === by.band) &&
+			(!term || n.name.toLowerCase().includes(term))
+	);
+	const byName = (a: TargetNode, b: TargetNode) => a.name.localeCompare(b.name);
+	if (by.sort === 'name:asc') kept.sort(byName);
+	if (by.sort === 'achievement:desc') {
+		kept.sort((a, b) => ratio(b) - ratio(a) || byName(a, b));
+	}
+	return kept.map((node) => ({ node, depth: flat ? 0 : node.depth - base }));
+}

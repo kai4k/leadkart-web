@@ -114,16 +114,13 @@ function pathDoorRefusal(pathname, headers) {
 	return { error: 'tenant_scope_reason_required', message: 'X-Tenant-Scope-Reason is required' };
 }
 
-/** The two tenant-plane reads under `/platform` that stay open to an impersonation session (BFF_API_CHANGES 3, row 66). */
-const OPEN_PLATFORM_READS = new Set([
-	'/api/v1/platform/marketplace/leads',
-	'/api/v1/platform/lead-credits/balance'
-]);
+/** The marketplace purchase routes: Go refuses them to an impersonation session (BFF_API_CHANGES 5au, 5aw). */
+const PURCHASE_ROUTE = /^\/api\/v1\/marketplace\/purchases(?:\/[^/]+\/retry)?$/;
 
 /**
  * Go's limits on an impersonation session's token (ADR 0045, BFF_API_CHANGES 3, rows 35 and 66), before any handler:
  * once its session ended every route answers 401 `stale_token` with the Bearer challenge; while it lives,
- * `/platform/*` answers 403 `impersonation_not_allowed` but for the two open reads. Returns the refusal, or null.
+ * `/platform/*` and the marketplace purchase answer 403 `impersonation_not_allowed`. Returns the refusal, or null.
  */
 function impersonationRefusal(method, pathname, claims) {
 	if (!claims?.act) return null;
@@ -135,7 +132,7 @@ function impersonationRefusal(method, pathname, claims) {
 		};
 	}
 	const platform = pathname.startsWith('/api/v1/platform/');
-	if (platform && !(method === 'GET' && OPEN_PLATFORM_READS.has(pathname))) {
+	if (platform || (method === 'POST' && PURCHASE_ROUTE.test(pathname))) {
 		return {
 			status: 403,
 			body: {

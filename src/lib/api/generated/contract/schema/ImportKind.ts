@@ -16,5 +16,6 @@ export const ImportKind = /*#__PURE__*/ z.enum([
 	'lead_follow_ups',
 	'customer_accounts',
 	'opening_receivables',
-	'opening_payables'
+	'opening_payables',
+	'platform_contacts'
 ]);

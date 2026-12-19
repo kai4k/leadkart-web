@@ -60,6 +60,14 @@ const CODE_KEYS: Record<string, string> = {
 	// list already has, any case (`errors.label`)
 	in_future: 'form.errors.dateInFuture',
 	duplicate: 'form.errors.duplicate',
+	// distribution rules (`errors{"rules[0].members": [...]}`)
+	not_a_member: 'form.errors.notAMember',
+	territory_needs_an_area: 'form.errors.territoryArea',
+	invalid_pincode_prefix: 'form.errors.pincodePrefix',
+	invalid_district: 'form.errors.district',
+	invalid_state: 'form.errors.state',
+	too_many: 'form.errors.tooMany',
+	out_of_range: 'form.errors.outOfRange',
 	// a line or a customer whose record misses a field the action needs (a product without an HSN, a customer without a
 	// state): the form names the record and the field above the fields (`MissingFieldError.missing`)
 	missing_field: 'form.errors.missingField',

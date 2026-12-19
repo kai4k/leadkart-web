@@ -46,9 +46,12 @@ export function filtersScopeKey(
  *   the selection is cleared: a bulk action must not run on rows the person can no longer see (tick
  *   Ravi, search "asha" or press Next, Deactivate would hit Ravi). The sort order is not part of it.
  *   Pass it from a component; without it the selection is only cleared by the caller.
+ * @param getShownRows the rows the list shows now. A ticked row that is no longer among them (a bulk change, a
+ *   dispatch, a re-read took it off the list) is unticked, so the count never includes a row the person cannot see.
  */
 export function createBulkSelection<TItem extends SelectableItem>(
-	getScopeKey?: () => string
+	getScopeKey?: () => string,
+	getShownRows?: () => ReadonlyArray<SelectableItem>
 ): BulkSelection<TItem> {
 	const selected = new SvelteSet<string>();
 
@@ -58,6 +61,13 @@ export function createBulkSelection<TItem extends SelectableItem>(
 			const key = getScopeKey();
 			if (seen !== undefined && key !== seen) selected.clear();
 			seen = key;
+		});
+	}
+
+	if (getShownRows) {
+		$effect(() => {
+			const shown = new SvelteSet(getShownRows().map((row) => row.id));
+			for (const id of selected) if (!shown.has(id)) selected.delete(id);
 		});
 	}
 

@@ -11,7 +11,7 @@
 	import { reminderDueAt } from '../../view-models';
 	import { rescheduleReminderMutation } from '../../queries';
 	import { rescheduleReminderSchema } from '../../schemas';
-	import ReminderTimeField from '../../components/ReminderTimeField.svelte';
+	import TimeField from '#lib/components/form/TimeField.svelte';
 	import { quickPicks, tomorrowOf } from '../reschedule';
 	import type { FollowUpRowVm } from '../view-models';
 
@@ -77,7 +77,7 @@
 				required
 				error={form.errors.due_date}
 			/>
-			<ReminderTimeField
+			<TimeField
 				label="New due time"
 				bind:value={form.values.due_time}
 				error={form.errors.due_time}

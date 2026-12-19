@@ -440,6 +440,32 @@ test.describe('the inbox', () => {
 		await expect(inbox(page).getByText("Couldn't load your notifications")).toBeVisible();
 		await expect(inbox(page).getByRole('button', { name: 'Try again' })).toBeVisible();
 	});
+
+	test('the kind chips narrow the loaded notices, by keyboard too, and read nothing more', async ({
+		page
+	}) => {
+		await signedIn(page, [
+			unreadCount(2),
+			inboxPage([
+				notice(1, { category: 'lead_assigned', title: 'A new lead was assigned to you' }),
+				notice(2, { category: 'stock_expiring', title: 'Stock is expiring' })
+			])
+		]);
+		await bell(page).click();
+		const chips = inbox(page).getByRole('group', { name: 'Filter notifications by kind' });
+		const rows = inbox(page).getByRole('listitem');
+		await expect(rows).toHaveCount(2);
+		const reads = await listReads();
+		await chips.getByText('Stock').click();
+		await expect(rows).toHaveCount(1);
+		await expect(rows).toContainText('Stock is expiring');
+		// back to All from the keyboard: the chips are one tab stop, arrows move between them
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('ArrowLeft');
+		await page.keyboard.press('Space');
+		await expect(rows).toHaveCount(2);
+		expect(await listReads()).toBe(reads);
+	});
 });
 
 // the overlay is its own surface: it fits the viewport below the floor too, where the page behind may scroll
@@ -451,6 +477,8 @@ for (const screen of [...FIT_SCREENS, ...SHORT_SCREENS]) {
 		const many = Array.from({ length: 14 }, (_, i) =>
 			notice(i + 1, {
 				title: `Notice number ${i + 1} with a title long enough to need its room`,
+				// two kinds, so the filter chips take their row too
+				category: i % 2 ? 'stock_expiring' : 'lead_assigned',
 				created_at: ago(i * 5)
 			})
 		);

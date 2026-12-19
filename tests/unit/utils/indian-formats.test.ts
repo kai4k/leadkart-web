@@ -118,15 +118,15 @@ describe('GSTIN and PAN together (tenant_test.go)', () => {
 	});
 });
 
-const address = (over: Record<string, string> = {}) => ({
+const FORM_ADDRESS = {
 	street: '123 MG Road, Block A',
 	city: 'Bangalore',
 	district: 'Bangalore Urban',
 	state: 'Karnataka',
 	state_code: 'KA',
-	pincode: '560001',
-	...over
-});
+	pincode: '560001'
+};
+const address = (over: Record<string, string> = {}) => ({ ...FORM_ADDRESS, ...over });
 describe('the postal address (postaladdress_test.go)', () => {
 	it('the accepted address passes', () => expect(checkAddress(address())).toEqual({}));
 	it.each([

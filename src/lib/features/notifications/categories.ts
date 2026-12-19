@@ -1,6 +1,7 @@
 /**
  * What each notification category looks like and where it goes: ONE table, `CATEGORIES`, keyed by Go's category
- * (the generated enum). A new category from Go is one entry here (its icon, its label key in `en.json`); `Record<
+ * (the generated enum). A new category from Go is one entry here (its icon, its label key in `en.json`, the kind the
+ * inbox filters it under); `Record<
  * KnownCategory, ...>` makes the compiler ask for it the moment the contract is regenerated.
  *
  * Where a notice opens is Go's structured `target` ({ kind, id? }, INB-C2), mapped to this app's route by
@@ -39,16 +40,30 @@ import {
 	UserCheck,
 	UserPlus,
 	Users,
+	Wallet,
 	type LucideIcon
 } from '#lib/icons/index.ts';
 import { MEMBER_PANE } from '#lib/features/users/index.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import type { KnownCategory, NotificationDto } from './schemas.ts';
 
+/** The kinds the inbox filters by, in chip order, each with its chip's i18n key. */
+export const NOTICE_GROUPS = {
+	sales: 'notifications.filter.sales',
+	work: 'notifications.filter.work',
+	stock: 'notifications.filter.stock',
+	money: 'notifications.filter.money',
+	account: 'notifications.filter.account'
+} as const;
+
+export type NoticeGroup = keyof typeof NOTICE_GROUPS;
+
 export interface CategoryEntry {
 	icon: LucideIcon;
 	/** i18n key of the category's short name ("New lead"). */
 	labelKey: string;
+	/** The kind the inbox filters it under, or null when this build does not know it (shown under All only). */
+	group: NoticeGroup | null;
 	/** The page the notice opens, or null when this build has no page for it. */
 	href: (n: NotificationDto) => string | null;
 	/** The record the page opens as page state (a member in Team), or null: never in the URL. */
@@ -110,6 +125,9 @@ const TARGET_LINKS: Readonly<Record<TargetKind, (t: Target, n: NotificationDto) 
 		},
 		work_item: () => null,
 		tasks: () => null,
+		// a marketplace notice (an allowance alert): the wallet, where the allowance and its charges show
+		marketplace: () =>
+			resolve('/(app)/marketplace/[view=marketview]/[[id=uuid]]', { view: 'wallet' }),
 		order: (t) =>
 			resolve('/(app)/orders/[kind=orderkind]/[[id=uuid]]', { kind: 'orders', id: recordId(t) }),
 		// an invoice falling due, or overdue: its row in the Payments app's Due list
@@ -178,43 +196,54 @@ const targetPane = (n: NotificationDto): NoticePane | null => {
 	return id ? { key: MEMBER_PANE, id } : null;
 };
 
-/** Every category opens the page its target names; only the icon and the name differ. */
-const entry = (icon: LucideIcon, labelKey: string): CategoryEntry => ({
+/** Every category opens the page its target names; only the icon, the name and the kind differ. */
+const entry = (icon: LucideIcon, labelKey: string, group: NoticeGroup): CategoryEntry => ({
 	icon,
 	labelKey,
+	group,
 	href: targetHref,
 	pane: targetPane
 });
 
 export const CATEGORIES: Record<KnownCategory, CategoryEntry> = {
-	lead_assigned: entry(UserPlus, 'notifications.category.lead_assigned'),
-	lead_converted: entry(UserCheck, 'notifications.category.lead_converted'),
-	order_confirmed: entry(ShoppingCart, 'notifications.category.order_confirmed'),
-	order_delivered: entry(PackageCheck, 'notifications.category.order_delivered'),
-	work_item_assigned: entry(ListTodo, 'notifications.category.work_item_assigned'),
-	work_item_overdue: entry(Clock, 'notifications.category.work_item_overdue'),
-	stock_expiring: entry(TriangleAlert, 'notifications.category.stock_expiring'),
-	stock_below_reorder: entry(Boxes, 'notifications.category.stock_below_reorder'),
-	reminder: entry(AlarmClock, 'notifications.category.reminder'),
-	member_handover: entry(ArrowLeftRight, 'notifications.category.member_handover'),
-	target_set: entry(TrendingUp, 'notifications.category.target_set'),
-	approval_requested: entry(Inbox, 'notifications.category.approval_requested'),
-	approval_decided: entry(CircleCheck, 'notifications.category.approval_decided'),
-	invoice_due_soon: entry(Calendar, 'notifications.category.invoice_due_soon'),
-	invoice_overdue: entry(Receipt, 'notifications.category.invoice_overdue'),
-	cheque_bounced: entry(Ban, 'notifications.category.cheque_bounced'),
-	purchase_order_overdue: entry(ShoppingBag, 'notifications.category.purchase_order_overdue'),
-	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due'),
-	email_change: entry(Mail, 'notifications.category.email_change'),
-	members_added: entry(Users, 'notifications.category.members_added'),
-	member_signed_in_elsewhere: entry(LogIn, 'notifications.category.member_signed_in_elsewhere'),
-	account_security: entry(ShieldCheck, 'notifications.category.account_security')
+	lead_assigned: entry(UserPlus, 'notifications.category.lead_assigned', 'sales'),
+	lead_converted: entry(UserCheck, 'notifications.category.lead_converted', 'sales'),
+	order_confirmed: entry(ShoppingCart, 'notifications.category.order_confirmed', 'sales'),
+	order_delivered: entry(PackageCheck, 'notifications.category.order_delivered', 'sales'),
+	work_item_assigned: entry(ListTodo, 'notifications.category.work_item_assigned', 'work'),
+	work_item_overdue: entry(Clock, 'notifications.category.work_item_overdue', 'work'),
+	stock_expiring: entry(TriangleAlert, 'notifications.category.stock_expiring', 'stock'),
+	stock_below_reorder: entry(Boxes, 'notifications.category.stock_below_reorder', 'stock'),
+	reminder: entry(AlarmClock, 'notifications.category.reminder', 'work'),
+	member_handover: entry(ArrowLeftRight, 'notifications.category.member_handover', 'work'),
+	target_set: entry(TrendingUp, 'notifications.category.target_set', 'sales'),
+	approval_requested: entry(Inbox, 'notifications.category.approval_requested', 'work'),
+	approval_decided: entry(CircleCheck, 'notifications.category.approval_decided', 'work'),
+	invoice_due_soon: entry(Calendar, 'notifications.category.invoice_due_soon', 'money'),
+	invoice_overdue: entry(Receipt, 'notifications.category.invoice_overdue', 'money'),
+	cheque_bounced: entry(Ban, 'notifications.category.cheque_bounced', 'money'),
+	purchase_order_overdue: entry(
+		ShoppingBag,
+		'notifications.category.purchase_order_overdue',
+		'stock'
+	),
+	purchase_bill_due: entry(FileText, 'notifications.category.purchase_bill_due', 'money'),
+	email_change: entry(Mail, 'notifications.category.email_change', 'account'),
+	members_added: entry(Users, 'notifications.category.members_added', 'account'),
+	marketplace_allowance: entry(Wallet, 'notifications.category.marketplace_allowance', 'sales'),
+	member_signed_in_elsewhere: entry(
+		LogIn,
+		'notifications.category.member_signed_in_elsewhere',
+		'account'
+	),
+	account_security: entry(ShieldCheck, 'notifications.category.account_security', 'account')
 };
 
 /** A category this build does not know: a bell, a generic name, no link. */
 const GENERIC: CategoryEntry = {
 	icon: Bell,
 	labelKey: 'notifications.category.other',
+	group: null,
 	href: () => null,
 	pane: () => null
 };

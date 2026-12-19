@@ -14,8 +14,8 @@
 	import { Select, TextField } from '#lib/components/form/index.ts';
 	import { DataTable, type DataTableColumn } from '#lib/components/data/data-table/index.ts';
 	import MoneyCell from '#lib/components/data/MoneyCell.svelte';
-	import { Alert, AppPebble, Button, ConfirmDialog, EmptyState } from '#lib/components/ui/index.ts';
-	import { APP_ICONS } from '#lib/config/nav-icons.ts';
+	import PaneHeader from '#lib/components/data/PaneHeader.svelte';
+	import { Alert, Button, ConfirmDialog, EmptyState } from '#lib/components/ui/index.ts';
 	import { ApiError, ConflictError, describeError } from '#lib/api/errors.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { TrendingUp } from '#lib/icons/index.ts';
@@ -172,45 +172,47 @@
 	class="flex h-full min-h-0 flex-col"
 	data-testid="set-targets"
 >
-	<header class="bg-card border-border flex shrink-0 flex-wrap items-center gap-2 border-b p-3">
-		<AppPebble app="reports" icon={APP_ICONS.reports} size="xs" />
-		<h2 class="h6 min-w-0 flex-1 truncate">
-			{$_('targets.set.heading', { values: { month: formatPeriodLong(chosen) } })}
-		</h2>
-		{#each [thisMonth, addMonths(thisMonth, 1)] as option (option)}
+	<PaneHeader
+		app="reports"
+		title={$_('targets.set.heading', { values: { month: formatPeriodLong(chosen) } })}
+		wrap
+	>
+		{#snippet action()}
+			{#each [thisMonth, addMonths(thisMonth, 1)] as option (option)}
+				<Button
+					size="sm"
+					variant={option === chosen ? 'primary' : 'secondary'}
+					aria-pressed={option === chosen}
+					onclick={() => pick(option)}
+				>
+					{formatPeriodLong(option)}
+				</Button>
+			{/each}
+			{#if mayEditPast}
+				<div class="w-44">
+					<Select
+						label={$_('targets.set.earlier')}
+						srLabel
+						placeholder={$_('targets.set.earlier')}
+						options={pastMonths(calendar).map((m) => ({ value: m, label: formatPeriodLong(m) }))}
+						value={past ? chosen : ''}
+						onchange={(e) => pick(e.currentTarget.value)}
+					/>
+				</div>
+			{/if}
+			<Button size="sm" variant="secondary" disabled={!last.data} onclick={copyLastMonth}>
+				{$_('targets.set.copy')}
+			</Button>
 			<Button
 				size="sm"
-				variant={option === chosen ? 'primary' : 'secondary'}
-				aria-pressed={option === chosen}
-				onclick={() => pick(option)}
+				variant="secondary"
+				disabled={rows.length === 0}
+				onclick={() => spreadSheet.show()}
 			>
-				{formatPeriodLong(option)}
+				{$_('targets.set.spread')}
 			</Button>
-		{/each}
-		{#if mayEditPast}
-			<div class="w-44">
-				<Select
-					label={$_('targets.set.earlier')}
-					srLabel
-					placeholder={$_('targets.set.earlier')}
-					options={pastMonths(calendar).map((m) => ({ value: m, label: formatPeriodLong(m) }))}
-					value={past ? chosen : ''}
-					onchange={(e) => pick(e.currentTarget.value)}
-				/>
-			</div>
-		{/if}
-		<Button size="sm" variant="secondary" disabled={!last.data} onclick={copyLastMonth}>
-			{$_('targets.set.copy')}
-		</Button>
-		<Button
-			size="sm"
-			variant="secondary"
-			disabled={rows.length === 0}
-			onclick={() => spreadSheet.show()}
-		>
-			{$_('targets.set.spread')}
-		</Button>
-	</header>
+		{/snippet}
+	</PaneHeader>
 
 	{#if past}
 		<div class="border-border shrink-0 border-b p-3">

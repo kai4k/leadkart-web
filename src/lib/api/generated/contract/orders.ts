@@ -56,7 +56,7 @@ export { BulkImportOpeningReceivablesRequest } from './schema/BulkImportOpeningR
 export { ApplicationLineDto } from './schema/ApplicationLineDto';
 export { RecordReceiptRequest } from './schema/RecordReceiptRequest';
 export { CreatedNumberResponse } from './schema/CreatedNumberResponse';
-export { sort__8 } from './schema/sort__8';
+export { sort__11 } from './schema/sort__11';
 export { ReceiptRowDto } from './schema/ReceiptRowDto';
 export { ListReceiptsResponse } from './schema/ListReceiptsResponse';
 export { EffectDismissalDto } from './schema/EffectDismissalDto';

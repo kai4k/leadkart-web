@@ -3,13 +3,14 @@
  * remaining }`, not a lead, so every lead read is re-read afterwards (rule 11 has nothing to write into).
  */
 import { createQuery } from '@tanstack/svelte-query';
+import { describeError } from '#lib/api/errors.ts';
 import { createResourceMutation } from '#lib/api/mutations.ts';
 import { invalidateIfMoved, transferNamed } from '#lib/api/bulk-transfer.ts';
 import type { HandoverVars } from '#lib/components/data/handover-config.ts';
 import { queryRoots } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import * as api from './api';
-import { bulkAssignAll, bulkAssignBook } from './service';
+import { bulkAssignAll, bulkAssignBook, distribute } from './service';
 import type { BulkAssignResult, HandoverLead } from './schemas';
 
 const handoverKeys = {
@@ -83,6 +84,17 @@ export function bulkAssignMutation() {
 		invalidate: () => [queryRoots.crmLeads, queryRoots.tasks],
 		// batches that ran before an error stay moved: re-read what is on screen
 		invalidateOnError: invalidateIfMoved([queryRoots.crmLeads, queryRoots.tasks]),
+		successToast: '',
+		inlineErrors: true
+	});
+}
+
+/** Hand the selected unassigned leads out over several members (one `bulk-assign` write each): the lists re-read. */
+export function distributeMutation() {
+	return createResourceMutation({
+		fn: (vars: { ids: readonly string[]; members: readonly string[]; reason: string }) =>
+			distribute(vars.ids, vars.members, vars.reason, describeError),
+		invalidate: () => [queryRoots.crmLeads, queryRoots.tasks],
 		successToast: '',
 		inlineErrors: true
 	});

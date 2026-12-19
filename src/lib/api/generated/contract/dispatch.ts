@@ -6,9 +6,13 @@
  */
 export { CompanyOptionDto } from './schema/CompanyOptionDto';
 export { ErrorResponse } from './schema/ErrorResponse';
+export { ListSort } from './schema/ListSort';
+export { sort__8 } from './schema/sort__8';
 export { CreateConsignmentNoteRequest } from './schema/CreateConsignmentNoteRequest';
 export { CreateConsignmentNoteResponse } from './schema/CreateConsignmentNoteResponse';
 export { ConsignmentNoteDto } from './schema/ConsignmentNoteDto';
 export { ListConsignmentNotesResponse } from './schema/ListConsignmentNotesResponse';
+export { BulkDispatchRequest } from './schema/BulkDispatchRequest';
+export { BulkDispatchResponse } from './schema/BulkDispatchResponse';
 export { MarkDispatchedRequest } from './schema/MarkDispatchedRequest';
 export { MarkFailedRequest } from './schema/MarkFailedRequest';

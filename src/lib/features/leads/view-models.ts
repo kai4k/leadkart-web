@@ -2,11 +2,18 @@
  * Pure view-model helpers for the leads screens: DTO in, render-ready shape out. No fetch, no DOM, no stores.
  * Names arrive as a lookup (`nameOf`), never fetched here.
  */
+import { bulkRequestKey as requestKey, bulkSummary, bulkToast } from '#lib/utils/bulk.ts';
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
 import { businessInstant } from '#lib/utils/business-time.ts';
 import { relativeTime } from '#lib/utils/format.ts';
+import {
+	BUSINESS_TYPE_LABEL,
+	BUY_TIMELINE_LABEL,
+	MEDICINE_SYSTEM_LABEL,
+	ORDER_VALUE_LABEL
+} from '#lib/utils/lead-profile-labels.ts';
 import { GST_STATE_OPTIONS, stateText } from '#lib/utils/gst-states.ts';
 import { isDateOnly } from '#lib/utils/date-only.ts';
 import { phoneLabel, PIN_PATTERN } from '#lib/utils/indian-formats.ts';
@@ -20,13 +27,9 @@ import {
 	leadTemperatureSchema,
 	type BulkChangeResult,
 	type BulkSkipCode,
-	type BusinessType,
-	type BuyTimeline,
 	type CallLogDto,
 	type CallOutcome,
 	type CrmLeadDto,
-	type MedicineSystem,
-	type OrderValue,
 	type LeadStage,
 	type LeadTemperature,
 	type ListLeadsParams,
@@ -87,26 +90,7 @@ export const TEMPERATURES = leadTemperatureSchema.options;
 
 // ── Profile labels (Go's enums) ─────────────────────────────────────
 
-export const BUSINESS_TYPE_LABEL: Readonly<Record<BusinessType, string>> = {
-	PCD: 'PCD',
-	ThirdParty: 'Third-party'
-};
-export const MEDICINE_SYSTEM_LABEL: Readonly<Record<MedicineSystem, string>> = {
-	Allopathic: 'Allopathic',
-	Ayurvedic: 'Ayurvedic'
-};
-const ORDER_VALUE_LABEL: Readonly<Record<OrderValue, string>> = {
-	Below5000: 'Below ₹5,000',
-	Upto25000: 'Up to ₹25,000',
-	Upto50000: 'Up to ₹50,000',
-	Above50000: 'Above ₹50,000'
-};
-const BUY_TIMELINE_LABEL: Readonly<Record<BuyTimeline, string>> = {
-	WithinWeek: 'Within a week',
-	Within15Days: 'Within 15 days',
-	WithinMonth: 'Within a month'
-};
-
+export { BUSINESS_TYPE_LABEL, MEDICINE_SYSTEM_LABEL };
 /** A profile value in words; Go's `''` ("not given") or nothing is no value. */
 const labelOf = <K extends string>(labels: Readonly<Record<K, string>>, v: K | '' | undefined) =>
 	v ? labels[v] : undefined;
@@ -452,21 +436,6 @@ export function callEntry(
 /** The picked day and slot (`2026-11-28`, `09:30`) in India (the business clock), as the RFC 3339 instant Go stores. */
 export const reminderDueAt = (date: string, time: string): string => businessInstant(date, time);
 
-/** The half-hour slots of a working day a reminder can be set for. */
-export const REMINDER_TIMES: ReadonlyArray<{ value: string; label: string }> = Array.from(
-	{ length: 24 },
-	(_, i) => {
-		const minutes = 8 * 60 + i * 30;
-		const h = Math.floor(minutes / 60);
-		const m = minutes % 60;
-		const value = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
-		return {
-			value,
-			label: `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h < 12 ? 'am' : 'pm'}`
-		};
-	}
-);
-
 export interface ReminderRowVm {
 	id: string;
 	kind: string;
@@ -521,10 +490,7 @@ export function bulkLimitError(count: number, limit: number): string | undefined
 
 /** "26 changed, 4 skipped": what a bulk change did; the skipped part is left out when none was. */
 export function bulkChangeSummary(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
-	const skipped = result.skipped.length;
-	return skipped === 0
-		? `${result.changed} changed`
-		: `${result.changed} changed, ${skipped} skipped`;
+	return bulkSummary(result.changed, result.skipped.length);
 }
 
 const SKIP_REASON: Record<BulkSkipCode, string> = {
@@ -539,20 +505,11 @@ export const skipReason = (code: BulkSkipCode): string => SKIP_REASON[code];
 
 /** The toast of a bulk change: the summary, and when some leads were skipped, how many for each reason. */
 export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
-	const counts = new Map<BulkSkipCode, number>();
-	for (const s of result.skipped) counts.set(s.code, (counts.get(s.code) ?? 0) + 1);
-	const why = [...counts].map(([code, n]) => `${n} ${skipReason(code).toLowerCase()}`).join(', ');
-	return why ? `${bulkChangeSummary(result)} (${why})` : bulkChangeSummary(result);
+	return bulkToast(result.changed, result.skipped, skipReason);
 }
 
-/**
- * The key of one bulk request, for its command id: the same leads (in any order) with the same fields are the same
- * request; Go refuses one id with two bodies, and wants a retry of the same body to carry the same id.
- */
+/** The key of one bulk request, for its command id: the leads (in any order) and the fields sent with them. */
 export function bulkRequestKey<T extends { lead_ids: readonly string[] }>(req: T): string {
 	const { lead_ids, ...fields } = req;
-	return JSON.stringify([
-		[...lead_ids].sort(),
-		Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1))
-	]);
+	return requestKey(lead_ids, fields);
 }

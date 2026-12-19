@@ -7,5 +7,8 @@
 import { z } from 'zod';
 
 export const RequestPurchaseBody = /*#__PURE__*/ z
-	.object({ lead_id: /*#__PURE__*/ z.string().uuid() })
+	.object({
+		lead_id: /*#__PURE__*/ z.string().uuid(),
+		assign_to_membership_id: /*#__PURE__*/ z.string().uuid().optional()
+	})
 	.passthrough();

@@ -192,7 +192,7 @@ export const NOT_KEYS = {
 const SPEC = 'src/lib/api/generated/openapi.yaml';
 
 /**
- * Every `x-list-key: <key>` of the contract. A list config's `key` is exactly this string, and its first segment can be
+ * Every `x-list-key: <key>` of the contract, plus its `x-web-only-lists` (lists with no Go list route, ADR 0089). A list config's `key` is exactly this string, and its first segment can be
  * an en.json namespace (`orders`, `purchase`), so the gate would read it as a message key: these exact strings, from
  * the contract and never written by hand, are not keys. A spec with none is a read gone wrong: it fails loudly.
  * @param {string} yaml
@@ -201,6 +201,8 @@ const SPEC = 'src/lib/api/generated/openapi.yaml';
 export function listKeysOf(yaml) {
 	const keys = new Set([...yaml.matchAll(/^\s*x-list-key:\s*(\S+)\s*$/gm)].map((m) => m[1]));
 	if (keys.size === 0) throw new Error(`no x-list-key in ${SPEC}: the contract could not be read`);
+	const webOnly = /^x-web-only-lists:\s*\[([^\]\n]*)\]\s*$/m.exec(yaml)?.[1] ?? '';
+	for (const key of webOnly.split(',')) if (key.trim()) keys.add(key.trim());
 	return keys;
 }
 
