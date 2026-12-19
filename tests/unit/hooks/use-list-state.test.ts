@@ -174,3 +174,34 @@ describe('createListState', () => {
 		});
 	});
 });
+
+describe('clear and prune (the empty state and the bulk selection of a list)', () => {
+	it('clear drops the URL filters, the page filters and the typed search', () => {
+		at('http://x/leads/all?stage=new');
+		const { value: list, dispose } = inRoot(() => createListState(CONFIG, () => 'all'));
+		list.page!.set('owner', 'm-1');
+		list.search.value = 'asha';
+		list.clear();
+		expect(state.page.url.searchParams.get('stage')).toBeNull();
+		expect(list.page!.values.owner).toBeUndefined();
+		expect(list.search.value).toBe('');
+		dispose();
+	});
+
+	it('a ticked row that left the list is unticked; the others stay ticked', () => {
+		const shown = createReactiveUrlPage(new URL('http://x/?ids=a,b'));
+		const { value: picked, dispose } = inRoot(() =>
+			createBulkSelection(undefined, () =>
+				(shown.url.searchParams.get('ids') ?? '').split(',').map((id) => ({ id }))
+			)
+		);
+		picked.toggle('a');
+		picked.toggle('b');
+		flushSync();
+		expect(picked.count).toBe(2);
+		shown.url = new URL('http://x/?ids=b,c');
+		flushSync();
+		expect([...picked.selected]).toEqual(['b']);
+		dispose();
+	});
+});

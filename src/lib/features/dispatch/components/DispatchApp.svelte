@@ -97,21 +97,14 @@
 	const filtered = $derived(
 		listState.filters.hasActive || (owners?.chips.length ?? 0) > 0 || listState.search.value !== ''
 	);
-	const clearFilters = () => {
-		listState.filters.clearAll();
-		owners?.clearAll();
-		listState.search.value = '';
-	};
 
 	// the ticked notes (cleared when the view, filters or search change); the command ids live with the list
-	const picked = createBulkSelection<{ id: string }>(() => `${view}|${listState.scopeKey}`);
+	const picked = createBulkSelection<{ id: string }>(
+		() => `${view}|${listState.scopeKey}`,
+		() => notes.items
+	);
 	const commandIds = createCommandIds();
 	const bulk = bulkDispatchMutation();
-	// a note that left the list is no longer ticked
-	$effect(() => {
-		const here = new Set(notes.items.map((n) => n.id));
-		for (const ticked of picked.selected) if (!here.has(ticked)) picked.toggle(ticked);
-	});
 	// the notes the sheet asks a docket for, taken as it opens so a refetch cannot change the form under the reader
 	let sheetNotes = $state.raw<ConsignmentNote[]>([]);
 	let dispatching = $state(false);
@@ -153,7 +146,7 @@
 				noun="consignment notes"
 				testId="consignment-notes-list"
 				rowKey={(n) => n.id}
-				empty={filtered ? { ...DISPATCH_NO_MATCH, clear: clearFilters } : DISPATCH_EMPTY[view]}
+				empty={filtered ? { ...DISPATCH_NO_MATCH, clear: listState.clear } : DISPATCH_EMPTY[view]}
 				selection={bulkActions.length > 0 ? picked : undefined}
 				{bulkActions}
 			>

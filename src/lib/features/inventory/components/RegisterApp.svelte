@@ -90,10 +90,6 @@
 	};
 
 	const filtered = $derived(listState.filters.hasActive || listState.search.value !== '');
-	const clearFilters = () => {
-		listState.filters.clearAll();
-		listState.search.value = '';
-	};
 </script>
 
 {#snippet detailPane()}
@@ -137,7 +133,7 @@
 				{noun}
 				testId="{view}-list"
 				rowKey={(item) => item.id}
-				empty={filtered ? { ...noMatch, clear: clearFilters } : empty}
+				empty={filtered ? { ...noMatch, clear: listState.clear } : empty}
 				register={register ? registerTable : undefined}
 			>
 				{#snippet toolbar()}

@@ -78,20 +78,14 @@
 	);
 	listState.readBack(() => products);
 	const filtered = $derived(listState.filters.hasActive || listState.search.value !== '');
-	const clearFilters = () => {
-		listState.filters.clearAll();
-		listState.search.value = '';
-	};
 
 	// the ticked medicines (cleared when the view, filters or search change); the command ids live with the list
-	const picked = createBulkSelection<{ id: string }>(() => `${view}|${listState.scopeKey}`);
+	const picked = createBulkSelection<{ id: string }>(
+		() => `${view}|${listState.scopeKey}`,
+		() => products.items
+	);
 	const commandIds = createCommandIds();
 	const bulk = bulkProductsMutation();
-	// a medicine that left the list is no longer ticked
-	$effect(() => {
-		const here = new Set(products.items.map((p) => p.id));
-		for (const ticked of picked.selected) if (!here.has(ticked)) picked.toggle(ticked);
-	});
 	const runBulk = async (kind: ProductBulkKind) => {
 		const refused = selectionLimitError(picked.count, PRODUCT_BULK_LIMIT);
 		if (refused) return void toast.error(refused);
@@ -170,7 +164,7 @@
 				noun="medicines"
 				testId="products-list"
 				rowKey={(p) => p.id}
-				empty={filtered ? { ...STOCK_NO_MATCH, clear: clearFilters } : STOCK_EMPTY[view]}
+				empty={filtered ? { ...STOCK_NO_MATCH, clear: listState.clear } : STOCK_EMPTY[view]}
 				selection={bulkActions.length > 0 && !register ? picked : undefined}
 				{bulkActions}
 				register={register ? registerTable : undefined}
