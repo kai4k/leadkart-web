@@ -12,7 +12,6 @@ import { DEFAULT_UPSTREAM_TIMEOUT_MS } from '../../src/lib/api/timeouts';
 /** Past the BFF's time to first byte: only a proxy that stops that clock at the headers lets the file through. */
 const FIRST_CHUNK_MS = DEFAULT_UPSTREAM_TIMEOUT_MS + 2000;
 const CHUNKS = ['table,challan_no\n', '4,JW-1\n', '4,JW-2\n'];
-const XLSX = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
 
 async function askForTable4(page: Page) {
 	await signInAsTier(page, { tier: 'tenant-admin', permissions: ['purchase.jobwork.read'] });
@@ -40,38 +39,34 @@ async function askForTable4(page: Page) {
 	await page.getByRole('button', { name: 'Download table 4 (CSV)' }).click();
 }
 
-const streamed = (type: string, name: string) => ({
+const STREAMED = {
 	method: 'GET' as const,
 	path: '/api/v1/purchase/job-work-returns',
 	query: { format: 'csv' },
 	status: 200,
-	headers: { 'content-type': type, 'content-disposition': `attachment; filename="${name}"` },
+	headers: {
+		'content-type': 'text/csv',
+		'content-disposition': 'attachment; filename="export.csv"'
+	},
 	chunks: CHUNKS,
 	firstChunkDelayMs: FIRST_CHUNK_MS,
 	chunkDelayMs: 1000
-});
+};
 
 test.describe('a streamed export', () => {
-	for (const [type, name] of [
-		[XLSX, 'export.xlsx'],
-		['text/csv', 'export.csv']
-	] as const) {
-		test(`whose body starts after ${FIRST_CHUNK_MS / 1000} s is saved whole (${name})`, async ({
-			page
-		}) => {
-			test.slow();
-			await registerMock(streamed(type, name));
-			const download = page.waitForEvent('download', { timeout: 30_000 });
-			await askForTable4(page);
-			const file = await download;
-			expect(file.suggestedFilename()).toBe(name);
-			expect(await readFile(await file.path(), 'utf8')).toBe(CHUNKS.join(''));
-		});
-	}
+	test(`whose body starts after ${FIRST_CHUNK_MS / 1000} s is saved whole`, async ({ page }) => {
+		test.slow();
+		await registerMock(STREAMED);
+		const download = page.waitForEvent('download', { timeout: 30_000 });
+		await askForTable4(page);
+		const file = await download;
+		expect(file.suggestedFilename()).toBe('export.csv');
+		expect(await readFile(await file.path(), 'utf8')).toBe(CHUNKS.join(''));
+	});
 
 	test('cut off half way saves nothing and says so', async ({ page }) => {
 		await registerMock({
-			...streamed('text/csv', 'export.csv'),
+			...STREAMED,
 			firstChunkDelayMs: 0,
 			chunkDelayMs: 100,
 			abortAfterChunks: 2

@@ -36,7 +36,7 @@ export interface MockFixture {
 	headers?: Record<string, string>;
 	/**
 	 * A file instead of `body` (CSV, XLSX): `text` sent as is, or `chunks` streamed, each after its delay, with the
-	 * headers out at once. The fixture names its own non-JSON `content-type` in `headers`.
+	 * headers out at once. Only on a 2xx whose `content-type` (named in `headers`) the Go route declares.
 	 */
 	text?: string;
 	chunks?: string[];

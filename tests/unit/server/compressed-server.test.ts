@@ -26,6 +26,12 @@ function handler(req: IncomingMessage, res: ServerResponse, next: () => void): v
 		answer(200, { 'content-type': 'application/json', 'content-length': '11' }, '{"ok":true}');
 	else if (req.url === '/_app/app.js')
 		answer(200, { 'content-type': 'text/javascript', 'content-encoding': 'br' }, Buffer.from('x'));
+	else if (req.url === '/api/export.xlsx')
+		answer(
+			200,
+			{ 'content-type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' },
+			PAGE
+		);
 	else if (req.url === '/raw')
 		answer(200, { 'content-type': 'text/html', 'cache-control': 'no-transform' }, PAGE);
 	else next();
@@ -85,6 +91,12 @@ describe('the production server', () => {
 		expect(asset.headers['content-encoding']).toBe('br');
 		expect(asset.body.toString()).toBe('x');
 		expect((await get('/raw', 'br')).headers['content-encoding']).toBeUndefined();
+	});
+
+	it('leaves a spreadsheet as it is: its bytes are a zip already', async () => {
+		const res = await get('/api/export.xlsx', 'gzip, deflate, br');
+		expect(res.headers['content-encoding']).toBeUndefined();
+		expect(res.body.toString()).toBe(PAGE);
 	});
 
 	it('answers 404 for what the handler passes on', async () => {

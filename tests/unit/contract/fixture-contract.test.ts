@@ -4,6 +4,7 @@ import {
 	SPEC_OVERRIDES,
 	UNVALIDATED_PATHS,
 	assertFixtures,
+	fileTypeError,
 	findEndpoint,
 	validateFixture
 } from '../../e2e/helpers/contract.ts';
@@ -229,6 +230,74 @@ describe('validateFixture', () => {
 				fx({ method: 'GET', path: '/api/v1/ghost', status: 200, body: {} })
 			])
 		).toThrow(/GET \/api\/v1\/ghost \[200\]/);
+	});
+});
+
+describe('validateFixture: a file answer is only what Go declares for that status', () => {
+	const csv = (over: Partial<MockFixture>) =>
+		validateFixture(
+			fx({
+				method: 'GET',
+				path: '/api/v1/purchase/job-work-returns',
+				status: 200,
+				text: 'a',
+				headers: { 'content-type': 'text/csv; charset=utf-8' },
+				...over
+			})
+		);
+
+	it('accepts the declared type, parameters and all, as text or as chunks', () => {
+		expect(csv({})).toBeNull();
+		expect(csv({ text: undefined, chunks: [{ text: 'a' }] })).toBeNull();
+	});
+
+	it('refuses a non-JSON type the route does not declare', () => {
+		const xlsx = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+		expect(csv({ headers: { 'content-type': xlsx } })).toMatch(/does not declare/);
+	});
+
+	it('refuses a file on a JSON-only route', () => {
+		expect(
+			csv({
+				path: '/api/v1/purchase/job-work-balances',
+				headers: { 'content-type': 'text/html' }
+			})
+		).toMatch(/does not declare text\/html/);
+	});
+
+	it('refuses a file on a mutation that answers 204', () => {
+		expect(
+			validateFixture(
+				fx({
+					method: 'POST',
+					path: '/api/v1/auth/logout',
+					status: 204,
+					text: 'a',
+					headers: { 'content-type': 'text/plain' }
+				})
+			)
+		).toMatch(/does not declare/);
+	});
+
+	it('refuses a file on an error status, with or without a body', () => {
+		expect(csv({ status: 403, body: { error: 'forbidden' } })).toMatch(/error status|body/);
+		expect(csv({ status: 403 })).toMatch(/only a 2xx/);
+		expect(csv({ status: 500 })).toMatch(/only a 2xx/);
+		expect(csv({ status: 302 })).toMatch(/only a 2xx/);
+	});
+
+	it('refuses `body` beside a file, and `text` beside `chunks`', () => {
+		expect(csv({ body: {} })).toMatch(/cannot also have a `body`/);
+		expect(csv({ chunks: [{ text: 'b' }] })).toMatch(/both `text` and `chunks`/);
+	});
+
+	it('allows a JSON file only on an export route that declares it (`format=json`)', () => {
+		const declared = ['application/json', 'text/csv'];
+		expect(fileTypeError('/api/v1/leads/export', declared, 'application/json')).toBeNull();
+		expect(fileTypeError('/api/v1/leads/export', ['text/csv'], 'application/json')).toMatch(
+			/does not declare/
+		);
+		expect(fileTypeError('/api/v1/leads', declared, 'application/json')).toMatch(/non-JSON/);
 	});
 });
 
