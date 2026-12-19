@@ -155,10 +155,15 @@ export function createQueryClient(): QueryClient {
 			// `tenant_not_found` (entering a company that does not exist) is about no record on screen: no re-read.
 			if (error instanceof NotFoundError && error.code !== 'tenant_not_found')
 				void client.invalidateQueries({ refetchType: 'active' });
+			const observed = observers.has(mutation);
+			// A write after the step-up window: the banner asks for the code (no toast on top of it), for an
+			// inline form too, unless that form asks itself.
+			if (error instanceof StepUpRequiredError) {
+				if (!(mutation.meta?.ownStepUp === true && observed)) stepUpSignalOf(client).raise();
+				return;
+			}
 			// Inline errors: the observing component shows it (see the header).
-			if (mutation.meta?.skipErrorToast === true && observers.has(mutation)) return;
-			// A write after the step-up window: the banner asks for the code (no toast on top of it).
-			if (error instanceof StepUpRequiredError) return stepUpSignalOf(client).raise();
+			if (mutation.meta?.skipErrorToast === true && observed) return;
 			toast.error(describeError(error));
 		}
 	});

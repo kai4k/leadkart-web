@@ -98,7 +98,7 @@ export function resetPersonMfaMutation() {
 		writes: ({ id }, person) => [[peopleKeys.detail(id), person]],
 		invalidate: () => [],
 		successToast: 'Two-step sign-in reset',
-		inlineErrors: true
+		ownStepUp: true
 	});
 }
 

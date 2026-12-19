@@ -69,14 +69,15 @@
 		throw refusal;
 	}
 
-	async function prove(): Promise<readonly string[]> {
+	async function prove(): Promise<readonly string[] | undefined> {
 		const typed = normaliseCode(code);
 		if (typed?.kind !== 'totp') refuse($_('auth.errors.mfaCodeFormat'));
 		codeError = null;
 		try {
 			return (await confirm.mutateAsync(typed.code)).recovery_codes;
 		} catch (refusal) {
-			if (refusal instanceof StepUpRequiredError) stepUp.require();
+			// the window lapsed while the key was on screen: the code field comes back, and says so itself
+			if (refusal instanceof StepUpRequiredError) return void stepUp.require();
 			if (!(refusal instanceof ApiError) || refusal.code !== 'mfa_code_invalid') throw refusal;
 			code = '';
 			const attempts = refusal.attemptsLeft ?? 0;

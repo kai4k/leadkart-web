@@ -17,7 +17,7 @@ export interface EnterScopeVariables {
 export function enterScopeMutation() {
 	return createContextChangeMutation(
 		(qc, { request, landing }: EnterScopeVariables) => enterTenantContext(qc, request, landing),
-		{ inline: true }
+		{ ownStepUp: true }
 	);
 }
 

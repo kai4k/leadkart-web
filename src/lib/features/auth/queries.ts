@@ -54,7 +54,7 @@ export function regenerateRecoveryCodesMutation() {
 	return createResourceMutation({
 		fn: () => api.regenerateRecoveryCodes(),
 		invalidate: () => [mfaKey],
-		inlineErrors: true,
+		ownStepUp: true,
 		gcTime: 0
 	});
 }
@@ -63,7 +63,7 @@ export function startAuthenticatorMutation() {
 	return createResourceMutation({
 		fn: () => api.startAuthenticator(),
 		invalidate: () => [],
-		inlineErrors: true,
+		ownStepUp: true,
 		gcTime: 0
 	});
 }
@@ -72,7 +72,7 @@ export function confirmAuthenticatorMutation() {
 	return createResourceMutation({
 		fn: (code: string) => api.confirmAuthenticator(code),
 		invalidate: () => [mfaKey],
-		inlineErrors: true,
+		ownStepUp: true,
 		gcTime: 0
 	});
 }

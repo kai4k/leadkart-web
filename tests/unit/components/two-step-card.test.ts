@@ -41,6 +41,7 @@ vi.mock('#lib/api/capabilities-refresh.ts', () => ({
 }));
 
 import { createQueryClient } from '#lib/api/query-client.ts';
+import { ApiError } from '#lib/api/errors.ts';
 import { formatDate } from '#lib/utils/format.ts';
 import TwoStepCard from '#lib/features/auth/components/TwoStepCard.svelte';
 import en from '../../../src/lib/i18n/locales/en.json';
@@ -154,5 +155,27 @@ describe('TwoStepCard', () => {
 		await vi.waitFor(() =>
 			expect(document.querySelectorAll('ul[aria-label="Recovery codes"] li')).toHaveLength(10)
 		);
+	});
+
+	it('a step-up lapsing at the new key shows only the code field, no error banner', async () => {
+		auth.startAuthenticator.mockResolvedValue(
+			fake(MfaSecretResponse, { secret: 'JBSWY3DPEHPK3PXP', otpauth_uri: 'otpauth://totp/x' })
+		);
+		auth.confirmAuthenticator.mockRejectedValue(
+			ApiError.fromResponse(new Response(null, { status: 403 }), { error: 'step_up_required' })
+		);
+		open();
+		press(en.account.security.twoStep.replace);
+		await vi.waitFor(() => expect(field('step_up_code')).not.toBeNull(), { timeout: 5000 });
+		fill('step_up_code', '123456');
+		submit();
+		await vi.waitFor(() => expect(field('code')).not.toBeNull());
+		fill('code', '654321');
+		submit();
+		await vi.waitFor(() => expect(auth.confirmAuthenticator).toHaveBeenCalled());
+		await new Promise((r) => setTimeout(r, 0));
+		flushSync();
+		expect(field('step_up_code')).not.toBeNull();
+		expect(document.querySelector('[role="alert"]')).toBeNull();
 	});
 });

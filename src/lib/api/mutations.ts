@@ -47,6 +47,12 @@ import { refreshCapabilities } from './capabilities-refresh.ts';
  */
 export const INLINE_ERRORS_META = { skipErrorToast: true } as const;
 
+/**
+ * `INLINE_ERRORS_META` of a consumer that also asks for the second factor itself (`createStepUp`): its
+ * `step_up_required` opens no page-level prompt on top of its own field. Any other inline form raises it.
+ */
+export const OWN_STEP_UP_META = { ...INLINE_ERRORS_META, ownStepUp: true } as const;
+
 export interface ResourceMutationOptions<TVars, TData> {
 	fn: (vars: TVars) => Promise<TData>;
 	invalidate: (vars: TVars, data: TData) => readonly QueryKey[];
@@ -67,6 +73,8 @@ export interface ResourceMutationOptions<TVars, TData> {
 	/** `warning` for a partial success; defaults to `success`. */
 	successToastVariant?: (vars: TVars, data: TData) => 'success' | 'warning';
 	inlineErrors?: boolean;
+	/** Inline errors, and the consumer asks for the second factor itself (`OWN_STEP_UP_META`). */
+	ownStepUp?: boolean;
 	onSuccess?: (vars: TVars, data: TData) => void | Promise<void>;
 	/** Adds an Undo button to the success toast (needs `successToast`). */
 	undo?: (vars: TVars, data: TData) => void | Promise<void>;
@@ -94,7 +102,7 @@ export function resourceMutationOptions<TVars, TData>(
 		mutationKey: o.mutationKey,
 		...(o.gcTime !== undefined && { gcTime: o.gcTime }),
 		mutationFn: o.fn,
-		meta: o.inlineErrors ? INLINE_ERRORS_META : undefined,
+		meta: o.ownStepUp ? OWN_STEP_UP_META : o.inlineErrors ? INLINE_ERRORS_META : undefined,
 		onError: async (error: Error, vars: TVars) => {
 			await Promise.all(
 				(o.invalidateOnError?.(vars, error) ?? []).map((queryKey) =>
@@ -163,18 +171,19 @@ export function createResourceMutation<TVars, TData = void>(
 export function contextChangeMutationOptions<TVars>(
 	qc: QueryClient,
 	change: (qc: QueryClient, vars: TVars) => Promise<void>,
-	opts: { inline?: boolean } = {}
+	opts: { inline?: boolean; ownStepUp?: boolean } = {}
 ) {
+	const meta = opts.ownStepUp ? OWN_STEP_UP_META : opts.inline ? INLINE_ERRORS_META : undefined;
 	return {
 		mutationFn: (vars: TVars) => change(qc, vars),
-		...(opts.inline ? { meta: INLINE_ERRORS_META } : {})
+		...(meta ? { meta } : {})
 	};
 }
 
 /** `contextChangeMutationOptions` as a mutation of the component's query client. */
 export function createContextChangeMutation<TVars = void>(
 	change: (qc: QueryClient, vars: TVars) => Promise<void>,
-	opts: { inline?: boolean } = {}
+	opts: { inline?: boolean; ownStepUp?: boolean } = {}
 ) {
 	const qc = useQueryClient();
 	return createMutation<void, Error, TVars>(() => contextChangeMutationOptions(qc, change, opts));
