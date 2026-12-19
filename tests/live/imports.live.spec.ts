@@ -49,6 +49,7 @@ import {
 	type LandingAnswer
 } from './import-flows.ts';
 import {
+	SHEET_ORDER,
 	WORKBOOK_SHEETS,
 	type WorkbookKindKey
 } from '../../src/lib/features/imports/workbook/sheets.ts';
@@ -427,7 +428,7 @@ test('a whole v1 workbook through Settings → Import a workbook: every sheet la
 	const commits = await importWorkbook(page, book);
 
 	const run = page.getByRole('table', { name: 'What each sheet became' });
-	for (const sheet of Object.values(WORKBOOK_SHEETS)) {
+	for (const sheet of SHEET_ORDER.map((key) => WORKBOOK_SHEETS[key])) {
 		// every kind the sheet lands as answered its own commit (Customers: customers and accounts; Open bills:
 		// receivables and payables), and a row's answer is the worst of its kinds' (route.ts mergeLanded)
 		const rows = new Map<string, LandingAnswer['results'][number]>();
