@@ -9,7 +9,8 @@
 	import ListRow from '#lib/components/data/ListRow.svelte';
 	import { Alert, Badge, Button, DescriptionList } from '#lib/components/ui/index.ts';
 	import { resolve } from '$app/paths';
-	import { DocumentActions } from '#lib/features/documents/app.ts';
+	import LazyComponent from '#lib/components/layout/LazyComponent.svelte';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
 	import { describeError } from '#lib/api/errors.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
@@ -77,11 +78,14 @@
 		</DetailPane>
 
 		{#snippet slipFooter()}
-			<DocumentActions
-				source={{ kind: 'deposit-slip', id }}
-				title="Deposit slip"
-				number={s.number_display}
-				canShare={false}
+			<LazyComponent
+				load={loadDocumentActions}
+				props={{
+					source: { kind: 'deposit-slip', id },
+					title: 'Deposit slip',
+					number: s.number_display,
+					canShare: false
+				}}
 			/>
 			{#if canReconcile && s.state === 'draft'}
 				<Button variant="ghost" onclick={() => (dialog = 'cheques')}>Change cheques</Button>

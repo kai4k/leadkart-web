@@ -14,7 +14,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { DocumentActions } from '#lib/features/documents/app.ts';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import { challanQuery } from '../queries';
@@ -93,11 +93,14 @@
 		</DetailPane>
 
 		{#snippet challanFooter()}
-			<DocumentActions
-				source={{ kind: 'job-work-challan', id }}
-				title="Job-work challan"
-				number={c.number}
-				canShare
+			<LazyComponent
+				load={loadDocumentActions}
+				props={{
+					source: { kind: 'job-work-challan', id },
+					title: 'Job-work challan',
+					number: c.number,
+					canShare: true
+				}}
 			/>
 			{#if mayManage && c.state === 'open'}
 				<Button onclick={() => receive.show()}>Receive from job worker</Button>

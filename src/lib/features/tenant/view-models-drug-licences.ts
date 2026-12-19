@@ -1,5 +1,4 @@
 /** Pure shapes of the drug licence list and its form. */
-import { onField } from '#lib/api/on-field.ts';
 import { formatDate } from '#lib/utils/format.ts';
 import type { DrugLicence, DrugLicenceBody, drugLicenceFormSchema } from './schemas';
 import type { z } from 'zod';
@@ -51,7 +50,3 @@ export function drugLicenceBody(v: z.output<typeof drugLicenceFormSchema>): Drug
 	const { valid_to, ...rest } = v;
 	return valid_to ? { ...rest, valid_to } : rest;
 }
-
-/** A number another licence has is said on the number; every other refusal is left as it is. */
-export const drugLicenceRefusal = (err: unknown): unknown =>
-	onField(err, { drug_licence_duplicate: 'number' });

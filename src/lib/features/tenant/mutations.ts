@@ -4,7 +4,7 @@ import { queryRoots } from '#lib/api/query-keys.ts';
 import * as api from './api';
 import { drugLicencesKey } from './queries';
 import type { DrugLicenceBody } from './schemas';
-import { drugLicenceRefusal } from './view-models-drug-licences';
+import { drugLicenceRefusal } from './refusal';
 
 /** A licence also answers what the company's data misses. */
 const touched = (tenantId: string) => [drugLicencesKey(tenantId), queryRoots.completeness];

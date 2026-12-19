@@ -18,7 +18,7 @@
 	} from '#lib/components/ui/index.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
 	import { P, session } from '#lib/features/auth/index.ts';
-	import { DocumentActions } from '#lib/features/documents/app.ts';
+	import { loadDocumentActions } from '#lib/features/documents/index.ts';
 	import { createDialogState } from '#lib/hooks/index.ts';
 	import { formatDate, formatMoney } from '#lib/utils/format.ts';
 	import {
@@ -121,11 +121,14 @@
 					<Button variant="ghost" onclick={() => cancelling.show()}>Cancel order</Button>
 				{/if}
 				{#if printable}
-					<DocumentActions
-						source={{ kind: 'purchase-order', id }}
-						title="Purchase order"
-						number={o.number}
-						canShare
+					<LazyComponent
+						load={loadDocumentActions}
+						props={{
+							source: { kind: 'purchase-order', id },
+							title: 'Purchase order',
+							number: o.number,
+							canShare: true
+						}}
 					/>
 				{/if}
 			</span>
