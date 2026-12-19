@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { _ } from 'svelte-i18n';
 	import { Card } from '#lib/components/ui/index.ts';
-	import { ChangePasswordForm } from '#lib/features/auth/account.ts';
+	import { ChangePasswordForm, TwoStepCard } from '#lib/features/auth/account.ts';
 	import { session } from '#lib/features/auth/index.ts';
 	import { EmailChangePanel } from '#lib/features/email-change-requests/panel.ts';
 	import type { ActionData } from './$types';
@@ -9,13 +9,12 @@
 	/**
 	 * /settings/account/security — the password form action (changePassword) and the member's own email change request.
 	 * An impersonation session and an operator inside a company cannot ask for either change (Go refuses it), so the
-	 * email card is not drawn there.
+	 * email card is not drawn there. The second factor is the person's own: an impersonation session is refused it too.
 	 */
 	let { form }: { form: ActionData } = $props();
 
-	const mayRequestEmail = $derived(
-		session.capabilities?.impersonation === undefined && !session.inTenantContext
-	);
+	const impersonating = $derived(session.capabilities?.impersonation !== undefined);
+	const mayRequestEmail = $derived(!impersonating && !session.inTenantContext);
 </script>
 
 <svelte:head>
@@ -37,6 +36,10 @@
 			<ChangePasswordForm form={form ?? undefined} />
 		</Card.Content>
 	</Card.Root>
+
+	{#if !impersonating}
+		<TwoStepCard />
+	{/if}
 
 	{#if mayRequestEmail}
 		<Card.Root>

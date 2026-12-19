@@ -431,6 +431,7 @@ export function caps(
 			must_change_password: false,
 			// one company unless a test is about several (Switch company shows from two)
 			companies: [],
+			mfa: { required: false, enrolled: false, step_up_at: null },
 			...overrides
 		},
 		{ seed: 'persona-capabilities' }

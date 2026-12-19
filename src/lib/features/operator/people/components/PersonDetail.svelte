@@ -6,6 +6,8 @@
 	 * entry (a reason first, except for the operator's own company).
 	 */
 	import { createDialogState } from '#lib/hooks/index.ts';
+	import { useResetOnChange } from '#lib/hooks/use-reset-on-change.svelte.ts';
+	import StepUpField from '#lib/components/form/StepUpField.svelte';
 	import {
 		Alert,
 		Badge,
@@ -22,12 +24,14 @@
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
 	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { ArrowRight, Pause, Play, Icon, Building2 } from '#lib/icons/index.ts';
+	import ReasonConfirmDialog from '#lib/components/feedback/ReasonConfirmDialog.svelte';
+	import { ArrowRight, Pause, Play, RotateCcw, Icon, Building2 } from '#lib/icons/index.ts';
 	import {
 		personDetailQuery,
 		personMembershipsQuery,
 		personRecovery,
-		liftGlobalSuspensionMutation
+		liftGlobalSuspensionMutation,
+		resetPersonMfaMutation
 	} from '../queries';
 	import { AccountRecoveryActions } from '#lib/features/account-recovery/index.ts';
 	import {
@@ -36,9 +40,10 @@
 		personLifecycleKey,
 		canGloballySuspend,
 		canLiftSuspension,
-		resetCompanies
+		resetCompanies,
+		isStaffPerson
 	} from '../view-models';
-	import { P, session, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
+	import { createStepUp, P, session, USER_STATUS_OPTIONS } from '#lib/features/auth/index.ts';
 	import type { PersonDto } from '../types';
 	import GlobalSuspendDialog from './GlobalSuspendDialog.svelte';
 
@@ -46,6 +51,11 @@
 	let { personId }: Props = $props();
 
 	const suspendDialog = createDialogState<PersonDto>();
+	const mfaDialog = createDialogState<PersonDto>();
+	const mfaReset = resetPersonMfaMutation();
+	// Go asks the operator's own code first when their step-up window has lapsed (`step_up_required`)
+	const stepUp = createStepUp();
+	useResetOnChange(() => mfaDialog.open, stepUp);
 
 	const query = personDetailQuery(() => personId);
 	// created once, asked only once the person exists (a 404 person has no memberships to fetch)
@@ -62,6 +72,20 @@
 	const canRecover = (p: PersonDto): boolean =>
 		canManage &&
 		p.is_active &&
+		p.id !== session.principal?.personId &&
+		session.capabilities?.impersonation === undefined;
+
+	// another staff member's factor is a super user's only; until the companies say who is staff, only a super user is offered it
+	const mayTouchFactor = $derived(
+		session.capabilities?.is_super_user === true ||
+			(membershipsQuery.isSuccess && !isStaffPerson(memberships, session.principal?.tenantId))
+	);
+
+	// a staff member who lost their phone: the same right, never one's own, and only when there is a factor to reset
+	const canResetMfa = (p: PersonDto): boolean =>
+		canManage &&
+		mayTouchFactor &&
+		p.mfa_enrolled &&
 		p.id !== session.principal?.personId &&
 		session.capabilities?.impersonation === undefined;
 
@@ -82,7 +106,8 @@
 		{@const lifecycle = personLifecycle(personLifecycleKey(p))}
 		<DetailPane
 			testId="person-detail"
-			footer={canManage && (canGloballySuspend(p) || canLiftSuspension(p) || canRecover(p))
+			footer={canManage &&
+			(canGloballySuspend(p) || canLiftSuspension(p) || canRecover(p) || canResetMfa(p))
 				? actions
 				: undefined}
 		>
@@ -174,6 +199,11 @@
 					target={personRecovery}
 				/>
 			{/if}
+			{#if canResetMfa(p)}
+				<Button variant="ghost" onclick={() => mfaDialog.show(p)}>
+					<Icon icon={RotateCcw} size="sm" /> Reset two-step sign-in
+				</Button>
+			{/if}
 			{#if canGloballySuspend(p)}
 				<Button variant="ghost" onclick={() => suspendDialog.show(p)}>
 					<Icon icon={Pause} size="sm" /> Globally suspend
@@ -192,4 +222,32 @@
 	person={suspendDialog.target}
 	onOpenChange={suspendDialog.onOpenChange}
 />
+<ReasonConfirmDialog
+	bind:open={mfaDialog.open}
+	onOpenChange={mfaDialog.onOpenChange}
+	title="Reset two-step sign-in"
+	description={`${mfaDialog.target ? personDisplayName(mfaDialog.target) : 'This person'} signs in with their password and sets up an authenticator again.`}
+	confirmLabel="Reset two-step sign-in"
+	variant="danger"
+	reasonMaxLength={500}
+	messages={{
+		failed: 'Two-step sign-in was not reset. Try again.',
+		forbidden: "You cannot reset this person's two-step sign-in.",
+		notFound: 'This person is no longer available to you.',
+		conflict: 'This person has no two-step sign-in to reset.'
+	}}
+	says={stepUp.says}
+	onConfirm={async (reason) => {
+		const person = mfaDialog.target;
+		if (!person) return;
+		await stepUp.watch(async () => {
+			if (stepUp.needed) await stepUp.submit(stepUp.code);
+			await mfaReset.mutateAsync({ id: person.id, reason });
+		});
+	}}
+>
+	{#snippet extra()}
+		<StepUpField {stepUp} />
+	{/snippet}
+</ReasonConfirmDialog>
 <EnterScopeDialog entry={enter} />

@@ -75,7 +75,8 @@ const sessionState = vi.hoisted(() => ({
 }));
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	session: sessionState
+	session: sessionState,
+	...(await import('../stubs/step-up-stub.ts'))
 }));
 vi.mock('#lib/features/search/queries.ts', () => ({
 	omniSearchQuery: () => ({ data: undefined, isPending: false })

@@ -163,6 +163,9 @@ export function parseRetryAfter(value: string | null): number | undefined {
 	return Math.min(Math.max(0, Math.ceil((at - Date.now()) / 1000)), MAX_RETRY_AFTER_SECONDS);
 }
 
+/** Go's refusal of a call that needs a fresh second factor. */
+export const STEP_UP_REQUIRED_CODE = 'step_up_required';
+
 export class ApiError extends Error {
 	readonly status: number | undefined;
 	readonly traceId: string | undefined;
@@ -171,6 +174,8 @@ export class ApiError extends Error {
 	retryAfterSeconds: number | undefined;
 	/** The words a code's copy names (`{slip}` of `cheque_on_open_slip`), read from the body; none for most codes. */
 	copyValues: Record<string, string> | undefined;
+	/** Tries left of a wrong second-factor code (`mfa_code_invalid`). */
+	attemptsLeft: number | undefined;
 
 	constructor(status?: number, traceId?: string, code?: string) {
 		super('An unexpected error occurred.');
@@ -222,7 +227,10 @@ export class ApiError extends Error {
 				err = new AuthError(401, traceId, text);
 				break;
 			case 403:
-				err = new AuthError(403, traceId, text);
+				err =
+					code === STEP_UP_REQUIRED_CODE
+						? new StepUpRequiredError(traceId, text)
+						: new AuthError(403, traceId, text);
 				break;
 			case 404:
 				err = new NotFoundError(response.url || 'unknown resource', traceId, text);
@@ -257,6 +265,8 @@ export class ApiError extends Error {
 				}
 		}
 		if (code) err.code = code;
+		const left: unknown = body?.attempts_left;
+		if (Number.isSafeInteger(left)) err.attemptsLeft = left as number;
 		err.copyValues = copyValues;
 		// A 400 (tenant_scope_conflict, invalid_search_include) speaks the fixed copy too; Go's text
 		// stays in `ValidationError.detail`.
@@ -573,6 +583,14 @@ export class AuthError extends ApiError {
 		this.name = 'AuthError';
 		this.detail = detail;
 		this.message = status === 401 ? SIGN_IN_COPY : FORBIDDEN_COPY;
+	}
+}
+
+/** 403 `step_up_required`: the call needs the second factor confirmed again, then it works. */
+export class StepUpRequiredError extends AuthError {
+	constructor(traceId?: string, detail?: string) {
+		super(403, traceId, detail);
+		this.name = 'StepUpRequiredError';
 	}
 }
 

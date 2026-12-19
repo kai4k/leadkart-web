@@ -15,6 +15,9 @@
  * layout and /auth/logout all need to receive it. It used to be scoped to
  * /auth/refresh, a path with no route, so the browser never sent it.
  *
+ * lk_mfa (Path=/signin, httpOnly, SameSite=Strict) holds Go's sign-in challenge between the password and the second
+ * factor; never a token the browser reads. lk_mfa_ref beside it binds that step to the email's device token.
+ *
  * lk_imp (`__Host-lk_imp` in production) holds the scoped token of the operator's impersonation session
  * (ADR 0045), written and read by `impersonation.ts`. It rides on the operator's session, so it ends with it.
  *
@@ -33,7 +36,7 @@ import {
 	type SigninNotice
 } from '../api/signin-notice.ts';
 import { isProd } from './config';
-import { clearChoiceRef, clearDeviceRef } from './device.ts';
+import { clearChoiceRef, clearDeviceRef, clearMfaRef } from './device.ts';
 
 export const ACCESS_COOKIE = (): string => (isProd() ? '__Host-lk_access' : 'lk_access');
 export const REFRESH_COOKIE = 'lk_refresh';
@@ -67,6 +70,17 @@ const REFRESH_MAX_AGE = 14 * 24 * 3600;
 /** Path used before 2026-11; cleared on logout so stale cookies disappear. */
 const LEGACY_REFRESH_PATH = '/auth/refresh';
 
+/** The access cookie alone: a step-up replaces the access token and keeps the session's refresh and CSRF. */
+export function setAccessCookie(cookies: Cookies, access: string): void {
+	cookies.set(ACCESS_COOKIE(), access, {
+		path: '/',
+		httpOnly: true,
+		secure: isProd(),
+		sameSite: 'strict',
+		maxAge: ACCESS_MAX_AGE
+	});
+}
+
 export function setAuthCookies(
 	cookies: Cookies,
 	access: string,
@@ -75,13 +89,7 @@ export function setAuthCookies(
 ): void {
 	const secure = isProd();
 
-	cookies.set(ACCESS_COOKIE(), access, {
-		path: '/',
-		httpOnly: true,
-		secure,
-		sameSite: 'strict',
-		maxAge: ACCESS_MAX_AGE
-	});
+	setAccessCookie(cookies, access);
 	// Path=/ so the proxy, the (app) layout and /auth/logout all receive it.
 	cookies.set(REFRESH_COOKIE, refresh, {
 		path: '/',
@@ -117,6 +125,7 @@ export function clearAuthCookies(cookies: Cookies): void {
 	clearCompanyChoice(cookies);
 	// which email the session was for goes with it; the browser's device cookie itself stays (device.ts)
 	clearDeviceRef(cookies);
+	clearMfaChallenge(cookies);
 }
 
 /**
@@ -133,6 +142,59 @@ export function clearImpersonation(cookies: Cookies): void {
  * (the company names are read from Go on every picker load), httpOnly (no script reads it), and only the picker
  * receives it.
  */
+/**
+ * The second factor between the password and the session: Go's opaque `mfa_token` in the httpOnly `lk_mfa` cookie, on
+ * the sign-in paths only. After an enrolment the same cookie says where the person goes next (`done:<path>`), so a
+ * reload of the setup page says the recovery codes were shown once instead of showing them again.
+ */
+const MFA_COOKIE = 'lk_mfa';
+const MFA_PATH = '/signin';
+const MFA_MAX_AGE = 300;
+const MFA_DONE_PREFIX = 'done:';
+const MFA_DONE_NEXT = ['/choose-company', '/must-change-password', '/home'] as const;
+export type MfaDoneNext = (typeof MFA_DONE_NEXT)[number];
+
+const setMfaCookie = (cookies: Cookies, value: string, maxAge: number): void => {
+	cookies.set(MFA_COOKIE, value, {
+		path: MFA_PATH,
+		httpOnly: true,
+		secure: isProd(),
+		sameSite: 'strict',
+		maxAge
+	});
+};
+
+/** Seconds until Go's `expires_at`, within 1..300 (an unreadable time gets the full lifetime). */
+function secondsUntil(expiresAt: string): number {
+	const left = Math.floor((Date.parse(expiresAt) - Date.now()) / 1000);
+	return Number.isFinite(left) ? Math.min(MFA_MAX_AGE, Math.max(1, left)) : MFA_MAX_AGE;
+}
+
+export function setMfaChallenge(cookies: Cookies, token: string, expiresAt: string): void {
+	setMfaCookie(cookies, token, secondsUntil(expiresAt));
+}
+
+/** The parked challenge token, or null (none, or the enrolment is already done). */
+export function readMfaChallenge(cookies: Cookies): string | null {
+	const value = cookies.get(MFA_COOKIE);
+	return value && !value.startsWith(MFA_DONE_PREFIX) ? value : null;
+}
+
+export function setMfaDone(cookies: Cookies, next: MfaDoneNext): void {
+	setMfaCookie(cookies, `${MFA_DONE_PREFIX}${next}`, MFA_MAX_AGE);
+}
+
+/** Where an enrolment that just finished leads, or null. Only a path from the fixed list is read back. */
+export function readMfaDone(cookies: Cookies): MfaDoneNext | null {
+	const value = cookies.get(MFA_COOKIE);
+	return MFA_DONE_NEXT.find((next) => value === `${MFA_DONE_PREFIX}${next}`) ?? null;
+}
+
+export function clearMfaChallenge(cookies: Cookies): void {
+	cookies.delete(MFA_COOKIE, { path: MFA_PATH });
+	clearMfaRef(cookies);
+}
+
 export const COMPANY_CHOICE_COOKIE = 'lk_company_choice';
 const COMPANY_CHOICE_PATH = '/choose-company';
 /** Go's lifetime of a choice token: the cookie never outlives it. */

@@ -2,7 +2,18 @@ import { expect, test, type Page } from './helpers/test';
 import { signInAsTier } from './helpers/sign-in';
 import { expectCookiesGone } from './helpers/cookies';
 import { resetMock, registerMock, listMockCalls } from './helpers/mock';
-import { fakeSessionDto, fakeUserDto, TEST_MEMBERSHIP_ID } from './helpers/fake-jwt';
+import { fake } from '../support/fake/playwright';
+import {
+	MeMfaResponse,
+	RecoveryCodesResponse,
+	StepUpResponse
+} from '../../src/lib/api/generated/contract/auth.ts';
+import {
+	fakeAccessToken,
+	fakeSessionDto,
+	fakeUserDto,
+	TEST_MEMBERSHIP_ID
+} from './helpers/fake-jwt';
 
 /**
  * Account self-service e2e — /settings/account/{profile,security,sessions,activity}
@@ -348,5 +359,53 @@ test.describe('Account profile: the member’s own mobile', () => {
 					.map((c) => JSON.parse(c.body).mobile)
 			)
 			.toEqual(['+919876500002']);
+	});
+});
+
+test.describe('Account security — two-step sign-in', () => {
+	test.beforeEach(async () => {
+		await resetMock();
+	});
+
+	test('codes left, then a new set after confirming with a code', async ({ page }) => {
+		await signInForAccount(page);
+		await registerMock({
+			method: 'GET',
+			path: '/api/v1/auth/me/mfa',
+			status: 200,
+			body: fake(MeMfaResponse, {
+				required: true,
+				enrolled: true,
+				confirmed_at: '2026-11-02T09:30:00Z',
+				recovery_codes_left: 2
+			})
+		});
+		await registerMock({
+			method: 'POST',
+			path: '/api/v1/auth/step-up',
+			status: 200,
+			body: fake(StepUpResponse, {
+				access_token: fakeAccessToken(),
+				access_token_expires_at: new Date(Date.now() + 900_000).toISOString()
+			})
+		});
+		await registerMock({
+			method: 'POST',
+			path: '/api/v1/auth/me/mfa/recovery-codes',
+			status: 200,
+			body: fake(RecoveryCodesResponse, {
+				recovery_codes: Array.from({ length: 10 }, (_, i) => `aaaaa-bbbb${'234567abcd'[i]}`)
+			})
+		});
+
+		await page.goto('/settings/account/security');
+		await expect(page.getByText('2 recovery codes left')).toBeVisible();
+		await page.getByRole('button', { name: 'New recovery codes' }).click();
+		const dialog = page.getByRole('dialog', { name: 'New recovery codes' });
+		await dialog.getByRole('textbox').fill('123456');
+		await dialog.getByRole('button', { name: 'Make new codes' }).click();
+		await expect(
+			dialog.getByRole('list', { name: 'Recovery codes' }).getByRole('listitem')
+		).toHaveCount(10);
 	});
 });

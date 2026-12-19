@@ -18,6 +18,7 @@ import { DATA_GAPS } from '../e2e/helpers/completeness-fixtures';
 import { ago, inboxPage, notice, unreadCount } from '../e2e/helpers/notification-fixtures';
 import { ACME, enterAcme, giveScopeReason } from '../e2e/helpers/enter-scope';
 import { parkCompanyChoice } from '../e2e/helpers/company-choice';
+import { parkMfaChallenge } from '../e2e/helpers/mfa';
 import { NO_LEAVER_REPORTS } from '../e2e/helpers/member-reads';
 import { settingsFixture } from '../unit/features/company-settings/fixtures';
 import { calendarAt } from '../../src/lib/features/targets/view-models';
@@ -179,7 +180,7 @@ const COMPANIES = {
  *   because there's no shell to scope around.
  *
  * Coverage:
- *   - 5 unauthenticated routes, and the 3 legal pages
+ *   - 7 unauthenticated routes, and the 3 legal pages
  *   - Home: the staff Home, the owner's campus (and widgets only) and the field rep's next visit
  *   - 9 settings routes
  *   - 3 operator routes (Companies with a company open, People with a search and a person open)
@@ -306,6 +307,15 @@ function defineRoutes() {
 			await page.goto('/signin');
 			await expectClean(page);
 		});
+
+		// the second step of a sign-in: a challenge parked, as the password step leaves it
+		for (const path of ['/signin/verify', '/signin/setup']) {
+			test(path, async ({ page, context }) => {
+				await parkMfaChallenge(context);
+				await page.goto(path);
+				await expectClean(page);
+			});
+		}
 
 		// the legal pages ((public): anyone may read them, signed in or not)
 		for (const path of ['/privacy', '/terms', '/grievance']) {

@@ -281,6 +281,11 @@ const CODES = [
 	// authn/session_policy.go: every route but change-password and capabilities while the flag is set
 	'password_change_required',
 	'service_busy',
+	// two-step sign-in (staff second factor)
+	'mfa_code_invalid',
+	'mfa_challenge_expired',
+	'mfa_not_offered',
+	'step_up_required',
 	'session_not_found',
 	'current_session_unknown',
 	'overrides_changed',

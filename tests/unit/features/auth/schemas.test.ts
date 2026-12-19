@@ -6,14 +6,19 @@
  */
 import { describe, expect, it } from 'vitest';
 import { fake, fakeMember } from '../../../support/fake/vitest.ts';
-import { CapabilitiesDto, SessionDto } from '../../../../src/lib/api/generated/openapi-zod.ts';
+import {
+	CapabilitiesDto,
+	RecoveryCodesResponse,
+	SessionDto
+} from '../../../../src/lib/api/generated/openapi-zod.ts';
 import {
 	capabilitiesSchema,
 	changePasswordSchema,
 	userDtoSchema,
 	sessionDtoSchema,
 	listSessionsResponseSchema,
-	updateProfileRequestSchema
+	updateProfileRequestSchema,
+	recoveryCodesSchema
 } from '#lib/features/auth/schemas.ts';
 
 const UUID = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -125,5 +130,15 @@ describe('userDtoSchema (generated UserDto)', () => {
 
 	it("rejects status 'pending' (Go sends active | inactive)", () => {
 		expect(userDtoSchema.safeParse({ ...base(), status: 'pending' }).success).toBe(false);
+	});
+});
+
+describe('recoveryCodesSchema', () => {
+	it('Replace authenticator: the confirmation schema refuses a body carrying a token', () => {
+		const body = fake(RecoveryCodesResponse, {
+			recovery_codes: Array.from({ length: 10 }, (_, i) => `code-${i}`)
+		});
+		expect(recoveryCodesSchema.safeParse(body).success).toBe(true);
+		expect(recoveryCodesSchema.safeParse({ ...body, access_token: 'x' }).success).toBe(false);
 	});
 });

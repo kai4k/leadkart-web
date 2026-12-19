@@ -6,6 +6,10 @@ import {
 	type CompanyOptionDto,
 	ErrorResponse,
 	LoginRequest,
+	MeMfaResponse,
+	MfaEnrolmentConfirmationResponse,
+	MfaSecretResponse,
+	RecoveryCodesResponse,
 	SwitchCompanyRequest
 } from '#lib/api/generated/contract/auth.ts';
 import {
@@ -53,6 +57,26 @@ export const companyChoiceRequiredSchema = ErrorResponse.pick({
 	company_choice_token: true,
 	expires_at: true
 }).required();
+
+/**
+ * The login's `403 mfa_required` / `mfa_enrolment_required` body: Go's opaque challenge token and its expiry.
+ */
+export const mfaChallengeSchema = ErrorResponse.pick({
+	mfa_token: true,
+	expires_at: true
+}).required();
+
+/** `POST /v1/auth/login/mfa/enrolment`: the secret to type or scan. */
+export const mfaSecretSchema = MfaSecretResponse;
+
+/** `POST .../mfa/enrolment/confirmation`: the codes, and the session or the company choice. The BFF consumes it. */
+export const mfaEnrolmentConfirmationSchema = MfaEnrolmentConfirmationResponse;
+
+/** `GET /v1/auth/me/mfa`: the caller's own second factor. */
+export const mfaStatusSchema = MeMfaResponse;
+
+/** The ten codes of a confirmed authenticator or a new set. Strict: an answer carrying a token is refused. */
+export const recoveryCodesSchema = RecoveryCodesResponse.strict();
 
 /** `POST /v1/auth/login/companies`: the offered companies still open (may be empty) and the token's expiry. */
 export const companyChoiceListSchema = CompanyChoiceListResponse;

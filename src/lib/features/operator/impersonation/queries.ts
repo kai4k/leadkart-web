@@ -24,7 +24,7 @@ export function impersonationSessionsQuery(held: () => boolean) {
 
 /** The dialog shows a refusal itself (no toast while it observes). */
 export function startImpersonationMutation() {
-	return createContextChangeMutation(startImpersonating, { inline: true });
+	return createContextChangeMutation(startImpersonating, { ownStepUp: true });
 }
 
 /** The banner shows a refusal itself, beside the button that tries again. */
