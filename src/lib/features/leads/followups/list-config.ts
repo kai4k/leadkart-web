@@ -7,6 +7,7 @@ import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
 import type { PageFiltersSchema, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import { REMINDER_TYPES, reminderTypeLabel } from '#lib/utils/reminder-type.ts';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 import {
 	DUE_BUCKETS,
 	DUE_LABEL,
@@ -30,7 +31,7 @@ export const FOLLOW_UP_FILTER_FIELDS: FilterBarField[] = [
 		type: 'select',
 		options: DUE_BUCKETS.map((b) => ({ value: b, label: DUE_LABEL[b] }))
 	},
-	{ key: 'due_range', label: 'Due between', type: 'date-range' },
+	{ key: 'due_range', label: 'Due between', type: 'date-range', presets: DAY_PRESETS },
 	{
 		key: 'type',
 		label: 'Type',

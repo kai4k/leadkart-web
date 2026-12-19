@@ -7,6 +7,7 @@ import { filterAccept, type FilterBarField } from '#lib/components/data/index.ts
 import type { ListConfig, ListSortSpec } from '#lib/components/data/list-config.ts';
 import type { PageFiltersSchema, UrlFiltersSchema } from '#lib/hooks/index.ts';
 import type { DispatchPageFilters, DispatchUrlFilters } from './view-models';
+import { DAY_PRESETS } from '#lib/utils/period-presets.ts';
 
 const SORT: ListSortSpec = {
 	options: [
@@ -19,8 +20,8 @@ const SORT: ListSortSpec = {
 export const DISPATCH_FILTER_FIELDS: FilterBarField[] = [
 	{ key: 'carrier', label: 'Courier', type: 'multi-select', freeEntry: true },
 	{ key: 'failure_reason', label: 'Failure reason', type: 'multi-select', freeEntry: true },
-	{ key: 'created', label: 'Created', type: 'date-range' },
-	{ key: 'dispatched', label: 'Dispatched', type: 'date-range' }
+	{ key: 'created', label: 'Created', type: 'date-range', presets: DAY_PRESETS },
+	{ key: 'dispatched', label: 'Dispatched', type: 'date-range', presets: DAY_PRESETS }
 ];
 
 const URL_FILTERS: UrlFiltersSchema<DispatchUrlFilters> = {

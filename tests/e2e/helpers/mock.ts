@@ -34,6 +34,16 @@ export interface MockFixture {
 	status: number;
 	body?: unknown;
 	headers?: Record<string, string>;
+	/**
+	 * A file instead of `body` (CSV, XLSX): `text` sent as is, or `chunks` streamed, each after its delay, with the
+	 * headers out at once. Only on a 2xx whose `content-type` (named in `headers`) the Go route declares.
+	 */
+	text?: string;
+	chunks?: string[];
+	firstChunkDelayMs?: number;
+	chunkDelayMs?: number;
+	/** Destroy the socket after this many chunks: a stream cut after its headers. */
+	abortAfterChunks?: number;
 	/** Serve this fixture for its first N hits only, then fall back to the previous one. */
 	times?: number;
 	/**

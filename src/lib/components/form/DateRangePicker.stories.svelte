@@ -42,3 +42,12 @@
 		<DateRangePicker label="Activity window" value={RANGE} error="Range cannot exceed 90 days." />
 	</div>
 </Story>
+
+<Story name="With named periods">
+	<div class="w-80">
+		<DateRangePicker
+			label="Return period"
+			presets={['this-quarter', 'last-quarter', 'this-fy', 'last-fy']}
+		/>
+	</div>
+</Story>
