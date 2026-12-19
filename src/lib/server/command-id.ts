@@ -21,7 +21,9 @@ const BULK_TAILS = [
 	'crm/leads/reminder-additions',
 	// the medicines' bulk deactivate and reactivate (Go 5bn): the replayed answer is a count and the skipped ids
 	'inventory/products/deactivations',
-	'inventory/products/reactivations'
+	'inventory/products/reactivations',
+	// many consignment notes marked dispatched at once (Go 5bp)
+	'dispatch/consignment-notes/dispatches'
 ];
 
 /** The money writes that carry a command id, whole paths: a receipt, a supplier payment, a credit applied, an import credit confirm, a refund. */

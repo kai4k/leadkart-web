@@ -95,7 +95,9 @@ describe('forwardedCommandId', () => {
 		['POST', 'v1/inventory/products/deactivations', UUID, UUID],
 		['POST', 'v1/inventory/products/reactivations', UUID, UUID],
 		['POST', `v1/inventory/products/${UUID}/reactivate`, UUID, null],
-		['GET', 'v1/inventory/products/deactivations', UUID, null]
+		['GET', 'v1/inventory/products/deactivations', UUID, null],
+		['POST', 'v1/dispatch/consignment-notes/dispatches', UUID, UUID],
+		['GET', 'v1/dispatch/consignment-notes/dispatches', UUID, null]
 	])('%s %s with %j: %j', (method, path, value, expected) => {
 		expect(forwardedCommandId(method, path, new Headers({ 'x-command-id': value }))).toBe(expected);
 	});
