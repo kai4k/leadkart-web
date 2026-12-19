@@ -83,7 +83,9 @@
 		type OrderActionKey
 	} from '../advance';
 	import { creditOverrideText, creditReasonLine } from '../credit-copy';
+	import { stockTray } from '../stock.ts';
 	import AdvanceTray from './AdvanceTray.svelte';
+	import StockTray from './StockTray.svelte';
 	import CreditHoldTray from './CreditHoldTray.svelte';
 	import CreditNoteSheet from './CreditNoteSheet.svelte';
 	import DispatchGateTray from './DispatchGateTray.svelte';
@@ -303,6 +305,7 @@
 		{@const next = nextOrderAction(order)}
 		{@const advance = advanceTray(order)}
 		{@const gate = dispatchGateTray(order)}
+		{@const stock = stockTray(order)}
 		{@const stones = orderStones(order)}
 		{@const more = orderActions(order.state)}
 		<DetailPane
@@ -359,6 +362,9 @@
 						? order.token?.receipt_id
 						: undefined}
 				/>
+			{/if}
+			{#if stock}
+				<StockTray vm={stock} orderId={order.id} canRetry={canManage} />
 			{/if}
 			{#if gate}
 				<DispatchGateTray line={gate} />

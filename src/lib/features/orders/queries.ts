@@ -249,10 +249,26 @@ export const confirmOrderMutation = () =>
 		(error) => isApiError(error) && CONFIRM_BEHIND.has(error.code ?? '')
 	);
 
+/** The stock is not held after all: the order is read again, and its stock tray says why. */
+const stockNotHeld = (error: Error) => isApiError(error) && error.code === 'order_stock_not_held';
+
 export const packOrderMutation = () =>
 	orderWrite(
 		(v: { id: string; req: Parameters<typeof api.packOrder>[1] }) => api.packOrder(v.id, v.req),
-		'Order packed'
+		'Order packed',
+		undefined,
+		true,
+		stockNotHeld
+	);
+
+export const retryStockReservationMutation = () =>
+	orderWrite(
+		({ id, commandId }: OrderStepSubmit) => api.retryStockReservation(id, commandId),
+		(_v, order) => (order ? 'Sent again' : ''),
+		undefined,
+		true,
+		// someone else tried it first
+		(error) => isApiError(error) && error.code === 'order_stock_not_short'
 	);
 
 /** An order to cancel, what it sends (the reason, and the money's choice when Go offered one) and the id of its submit. */
@@ -332,6 +348,7 @@ export function generateInvoiceMutation() {
 	return createResourceMutation({
 		fn: (v: { id: string }) => api.generateInvoice(v.id),
 		invalidate: (v) => orderRecords(v.id),
+		invalidateOnError: (v, error) => (stockNotHeld(error) ? [ordersKeys.order(v.id)] : []),
 		successToast: (_v, r) => issued('Invoice', r),
 		// a refusal is said on the order itself (a record the invoice needs misses a field: the note names it)
 		inlineErrors: true

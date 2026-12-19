@@ -298,3 +298,11 @@ export const retryStockRelease = (id: string, commandId: string): Promise<OrderD
 			})
 		)
 	);
+
+/** A short (or stalled) order's stock, asked of Inventory again (`orders.orders.manage`). */
+export const retryStockReservation = (id: string, commandId: string): Promise<OrderDto | null> =>
+	whileInProgress(() =>
+		api.postResource(`/v1/orders/orders/${seg(id)}/stock-reservations`, {}, orderSchema, {
+			headers: commandHeader(commandId)
+		})
+	);

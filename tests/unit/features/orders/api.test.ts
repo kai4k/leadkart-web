@@ -15,7 +15,8 @@ import {
 	mintCreditNote,
 	packOrder,
 	postWriteOff,
-	requestDiscountApproval
+	requestDiscountApproval,
+	retryStockReservation
 } from '#lib/features/orders/api.ts';
 import type { ApiError } from '#lib/api/errors.ts';
 import { fake, fakeWriteOff } from '../../../support/fake/vitest.ts';
@@ -163,5 +164,13 @@ describe('a confirm refused for a short advance', () => {
 		answer({ error: 'advance_not_met', required_paise: 50_000, paid_paise: 10_000 }, 409);
 		const e = await confirmOrder(U(1)).catch((x: unknown) => x);
 		expect((e as ApiError).copyValues).toMatchObject({ required: '₹500.00', paid: '₹100.00' });
+	});
+});
+
+describe('a stock reservation tried again', () => {
+	it('posts to the order with the command id', async () => {
+		const f = answer(null, 204);
+		await retryStockReservation(U(1), 'c0');
+		expect(urlOf(f)).toContain(`/v1/orders/orders/${U(1)}/stock-reservations`);
 	});
 });

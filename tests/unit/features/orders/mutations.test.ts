@@ -19,6 +19,8 @@ const gw = vi.hoisted(() => ({
 	generateInvoice: vi.fn(),
 	mintCreditNote: vi.fn(),
 	retryStockRelease: vi.fn(),
+	retryStockReservation: vi.fn(),
+	packOrder: vi.fn(),
 	retryOrderCancellation: vi.fn(),
 	confirmOrder: vi.fn()
 }));
@@ -31,7 +33,9 @@ import {
 	generateInvoiceMutation,
 	mintCreditNoteMutation,
 	retryOrderCancellationMutation,
-	retryStockReleaseMutation
+	retryStockReleaseMutation,
+	retryStockReservationMutation,
+	packOrderMutation
 } from '#lib/features/orders/queries.ts';
 import { ApiError } from '#lib/api/errors.ts';
 import { fake } from '../../../support/fake/vitest.ts';
@@ -104,6 +108,7 @@ describe.each([
 
 describe.each([
 	['stock release', () => retryStockReleaseMutation(), gw.retryStockRelease],
+	['stock reservation', () => retryStockReservationMutation(), gw.retryStockReservation],
 	['order cancellation', () => retryOrderCancellationMutation(), gw.retryOrderCancellation]
 ])('Try again on a %s', (_name, make, gwFn) => {
 	const vars = { id: 'o1', commandId: 'c0' };
@@ -133,4 +138,24 @@ describe('confirm refused because the order moved behind the screen', () => {
 			expect(toast.error).not.toHaveBeenCalled();
 		}
 	);
+});
+
+const conflict = (code: string) =>
+	ApiError.fromResponse(new Response(null, { status: 409 }), { error: code });
+
+describe('a write refused because the stock is not what the screen shows', () => {
+	it.each([
+		[
+			'retry',
+			() => retryStockReservationMutation(),
+			gw.retryStockReservation,
+			'order_stock_not_short'
+		],
+		['pack', () => packOrderMutation(), gw.packOrder, 'order_stock_not_held'],
+		['invoice', () => generateInvoiceMutation(), gw.generateInvoice, 'order_stock_not_held']
+	])('%s: the order is read again', async (_name, make, gwFn, code) => {
+		gwFn.mockRejectedValue(conflict(code));
+		await run(make(), { id: 'o1', commandId: 'c0', req: {} }).catch(() => {});
+		expect(invalidated).toContainEqual(['orders', 'order', 'o1']);
+	});
 });

@@ -54,7 +54,7 @@ const retries = vi.hoisted(() => {
 		mutateAsync: vi.fn(async () => {}),
 		reset: () => {}
 	});
-	return { token: step(), stock: step(), cancel: step(), confirm: step(), step };
+	return { token: step(), stock: step(), reserve: step(), cancel: step(), confirm: step(), step };
 });
 const mutation = vi.hoisted(() => () => ({
 	isPending: false,
@@ -78,6 +78,7 @@ vi.mock('#lib/features/orders/queries.ts', () => ({
 	generateInvoiceMutation: () => ({ ...mutation(), error: q.invoiceError }),
 	cancelOrderMutation: mutation,
 	retryStockReleaseMutation: () => retries.stock,
+	retryStockReservationMutation: () => retries.reserve,
 	retryOrderCancellationMutation: () => retries.cancel,
 	packOrderMutation: mutation,
 	mintCreditNoteMutation: mutation
@@ -146,7 +147,7 @@ beforeEach(() => {
 	q.paymentsEnabled = [];
 	q.invoiceError = null;
 	receipts.items = [];
-	for (const r of [retries.token, retries.stock, retries.cancel, retries.confirm])
+	for (const r of [retries.token, retries.stock, retries.reserve, retries.cancel, retries.confirm])
 		r.mutateAsync.mockClear();
 	target = document.body.appendChild(document.createElement('div'));
 });
@@ -704,5 +705,67 @@ describe('the advance and the dispatch gate', () => {
 		);
 		render();
 		expect(target.querySelector('[data-testid="dispatch-gate-tray"]')).not.toBeNull();
+	});
+});
+
+describe('the stock of an order', () => {
+	const withStock = (over: Record<string, unknown>) =>
+		fakeOrder({
+			...order('confirmed'),
+			stock_state: 'short',
+			stock: { state: 'short', stalled: false, shortfalls: [], ...over } as never
+		});
+	const tray = () => target.querySelector('[data-testid="stock-tray"]');
+	const again = () =>
+		[...(tray()?.querySelectorAll('button') ?? [])].find(
+			(b) => b.textContent?.trim() === 'Try again'
+		);
+
+	it('says what is short and tries again', async () => {
+		held.set.add(P.ordersOrdersManage);
+		q.order = ready(
+			withStock({
+				shortfalls: [
+					{
+						product_id: U(50),
+						sku: 'PCM-650',
+						description: 'Paracetamol 650',
+						requested_quantity: 20,
+						available_quantity: 5
+					}
+				]
+			})
+		);
+		render();
+		expect(tray()?.textContent).toContain('Stock is short');
+		expect(tray()?.textContent).toContain('5 of 20 in stock');
+		again()!.click();
+		await vi.waitFor(() =>
+			expect(retries.reserve.mutateAsync).toHaveBeenCalledWith({
+				id: U(10),
+				commandId: expect.any(String)
+			})
+		);
+	});
+
+	it('offers no try again to a reader', () => {
+		q.order = ready(withStock({}));
+		render();
+		expect(tray()).not.toBeNull();
+		expect(again()).toBeUndefined();
+	});
+
+	it('says it is reserving, and offers try again only once it stalled', () => {
+		held.set.add(P.ordersOrdersManage);
+		q.order = ready(withStock({ state: 'awaiting' }));
+		render();
+		expect(tray()?.textContent).toContain('Reserving stock…');
+		expect(again()).toBeUndefined();
+	});
+
+	it('shows no stock tray for a held order', () => {
+		q.order = ready(withStock({ state: 'held' }));
+		render();
+		expect(tray()).toBeNull();
 	});
 });
