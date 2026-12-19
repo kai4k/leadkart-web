@@ -113,6 +113,23 @@ describe('the production server', () => {
 		await expect(get('/api/cut.csv', 'br')).rejects.toThrow(/aborted/);
 	});
 
+	it('sends each part of a file at once: Firefox calls a cut one with no bytes a lost connection', async () => {
+		await get('/nothing'); // starts the server
+		const { port } = server!.address() as AddressInfo;
+		const headers = { 'accept-encoding': 'br' };
+		const received = await new Promise<number>((resolve, reject) =>
+			http
+				.get({ port, host: '127.0.0.1', path: '/api/cut.csv', headers }, (res) => {
+					let bytes = 0;
+					res.on('data', (chunk: Buffer) => (bytes += chunk.length));
+					res.on('error', () => {}); // the cut itself
+					res.on('close', () => resolve(bytes));
+				})
+				.on('error', reject)
+		);
+		expect(received).toBeGreaterThan(0);
+	});
+
 	it('answers 404 for what the handler passes on', async () => {
 		expect((await get('/nothing', 'br')).status).toBe(404);
 	});

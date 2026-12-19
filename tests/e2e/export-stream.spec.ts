@@ -64,7 +64,13 @@ test.describe('a streamed export', () => {
 		expect(await readFile(await file.path(), 'utf8')).toBe(CHUNKS.join(''));
 	});
 
-	test('cut off half way saves nothing and says so', async ({ page }) => {
+	test('cut off half way saves nothing and says so', async ({ page, browserName }) => {
+		// Playwright's WebKit on Windows (curl) reads a chunked body closed before its end as complete, from any
+		// server; CI's Linux WebKit runs this.
+		test.skip(
+			browserName === 'webkit' && process.platform === 'win32',
+			'WebKit/Windows engine quirk'
+		);
 		await registerMock({
 			...STREAMED,
 			firstChunkDelayMs: 0,
