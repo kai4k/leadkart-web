@@ -11,7 +11,11 @@ import { bulkDispatch, listConsignmentNotes } from '#lib/features/dispatch/api.t
 import { DISPATCH_BULK_LIMIT, dispatchBulkActions } from '#lib/features/dispatch/bulk-actions.ts';
 import { DISPATCH_LIST } from '#lib/features/dispatch/list-config.ts';
 import { bulkDispatchSchema } from '#lib/features/dispatch/schemas.ts';
-import { dispatchListParams, noteSearchParams } from '#lib/features/dispatch/view-models.ts';
+import {
+	dispatchListParams,
+	noteNoMatch,
+	noteSearchParams
+} from '#lib/features/dispatch/view-models.ts';
 
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const json = (body: unknown) =>
@@ -87,6 +91,13 @@ describe('the list query', () => {
 		expect(noteSearchParams('Gupta')).toEqual({ customer: 'Gupta' });
 		expect(noteSearchParams('Gu')).toEqual({});
 		expect(noteSearchParams('  ')).toEqual({});
+	});
+
+	it('an empty result says which field the typed text was searched in', () => {
+		expect(noteNoMatch('vx9').description).toContain('docket numbers starting with “vx9”');
+		expect(noteNoMatch(' Gupta ').description).toContain('customer names starting with “Gupta”');
+		expect(noteNoMatch('Gu').description).toBe('Change the filters or the search to see more.');
+		expect(noteNoMatch('').title).toBe('No consignment notes match');
 	});
 
 	it('the gateway sends repeated values and reads back the sort Go applied', async () => {

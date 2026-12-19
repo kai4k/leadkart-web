@@ -126,13 +126,14 @@ export function productListParams(
 	}
 	const search = searchable(typed) ? present(typed) : undefined;
 	const hsn = present(filters.hsn);
-	const days = Number(filters.expiring_within_days);
+	const days = present(filters.expiring_within_days);
 	if (search) params.search = search;
 	if (hsn) params.hsn = hsn;
 	if (filters.out_of_stock === 'true') params.out_of_stock = true;
 	if (filters.quarantined === 'true') params.quarantined = true;
 	if (filters.own_brand === 'true') params.own_brand = true;
-	if (days) params.expiring_within_days = days;
+	// 0 is a filter Go takes (it expires today or has expired), so only an empty value is unset
+	if (days && Number.isFinite(Number(days))) params.expiring_within_days = Number(days);
 	if (filters.missing && isProductMissingFilter(filters.missing)) params.missing = filters.missing;
 	if (view === 'low') params.low_stock = true;
 	if (view === 'expiring') params.expiring_within_days = EXPIRING_SOON_DAYS;

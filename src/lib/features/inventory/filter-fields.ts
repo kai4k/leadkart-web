@@ -5,6 +5,7 @@
 import type { FilterBarField, FilterBarOption } from '#lib/components/data/index.ts';
 import { isUuid } from '#lib/utils/uuid.ts';
 import { goText, isProductMissingFilter, PRODUCT_MISSING_FILTERS } from './view-models';
+import type { StockView } from './views';
 
 /** The choices read when the bar is opened. */
 export type MedicineFilterRefs = {
@@ -19,9 +20,10 @@ const byId = (rows: readonly { id: string; label: string }[] = []): FilterBarOpt
 export function productFilterFields({
 	categories = [],
 	schedules,
-	gstRates
-}: MedicineFilterRefs = {}): FilterBarField[] {
-	return [
+	gstRates,
+	view
+}: MedicineFilterRefs & { view?: StockView } = {}): FilterBarField[] {
+	const fields: FilterBarField[] = [
 		{
 			key: 'category',
 			label: 'Category',
@@ -35,14 +37,21 @@ export function productFilterFields({
 			freeEntry: true,
 			placeholder: 'Tablet, Syrup'
 		},
-		{ key: 'manufacturer', label: 'Maker', type: 'multi-select', freeEntry: true },
+		// Go matches a maker's whole name, not its start
+		{ key: 'manufacturer', label: 'Maker (full name)', type: 'multi-select', freeEntry: true },
 		{ key: 'schedule', label: 'Schedule', type: 'multi-select', options: byId(schedules) },
 		{ key: 'gst_rate', label: 'GST rate', type: 'multi-select', options: byId(gstRates) },
 		{ key: 'hsn', label: 'HSN starts with', type: 'text' },
 		{ key: 'out_of_stock', label: 'Out of stock', type: 'boolean' },
 		{ key: 'quarantined', label: 'Stock held back', type: 'boolean' },
 		{ key: 'own_brand', label: 'Own brand', type: 'boolean' },
-		{ key: 'expiring_within_days', label: 'Expiring within (days)', type: 'number', max: 36500 },
+		{
+			key: 'expiring_within_days',
+			label: 'Expiring within (days)',
+			type: 'number',
+			min: 0,
+			max: 36500
+		},
 		{
 			key: 'missing',
 			label: 'Missing',
@@ -50,7 +59,16 @@ export function productFilterFields({
 			options: [...PRODUCT_MISSING_FILTERS]
 		}
 	];
+	// a view that sets one of these itself does not offer it: the choice would be ignored
+	const overridden = view && OVERRIDDEN[view];
+	return fields.filter((f) => f.key !== overridden);
 }
+
+/** The filter each view decides for itself (`productListParams`). */
+const OVERRIDDEN: Partial<Record<StockView, string>> = {
+	expiring: 'expiring_within_days',
+	held: 'quarantined'
+};
 
 const isTrue = (value: string) => value === 'true';
 
@@ -68,7 +86,6 @@ export const productFilterAccept = {
 	out_of_stock: isTrue,
 	quarantined: isTrue,
 	own_brand: isTrue,
-	expiring_within_days: (value: string) =>
-		/^\d+$/.test(value) && Number(value) >= 1 && Number(value) <= 36500,
+	expiring_within_days: (value: string) => /^\d+$/.test(value) && Number(value) <= 36500,
 	missing: isProductMissingFilter
 };

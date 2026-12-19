@@ -36,7 +36,7 @@
 	import type { ConsignmentNote } from '../schemas';
 	import {
 		DISPATCH_EMPTY,
-		DISPATCH_NO_MATCH,
+		noteNoMatch,
 		DISPATCH_VIEWS,
 		dispatchListParams,
 		noteRow,
@@ -146,7 +146,9 @@
 				noun="consignment notes"
 				testId="consignment-notes-list"
 				rowKey={(n) => n.id}
-				empty={filtered ? { ...DISPATCH_NO_MATCH, clear: listState.clear } : DISPATCH_EMPTY[view]}
+				empty={filtered
+					? { ...noteNoMatch(listState.search.value), clear: listState.clear }
+					: DISPATCH_EMPTY[view]}
 				selection={bulkActions.length > 0 ? picked : undefined}
 				{bulkActions}
 			>

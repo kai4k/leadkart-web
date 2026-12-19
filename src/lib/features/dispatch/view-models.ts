@@ -310,6 +310,17 @@ export const DISPATCH_NO_MATCH = {
 	description: 'Change the filters or the search to see more.'
 };
 
+/** An empty result, saying which of the two fields the typed text was searched in (Go reads one at a time). */
+export function noteNoMatch(typed: string): typeof DISPATCH_NO_MATCH {
+	const { docket, customer } = noteSearchParams(typed);
+	const searched = docket
+		? `Searched docket numbers starting with “${docket}”: text with a digit is read as a docket.`
+		: customer
+			? `Searched customer names starting with “${customer}”: add a digit to search dockets.`
+			: undefined;
+	return searched ? { ...DISPATCH_NO_MATCH, description: searched } : DISPATCH_NO_MATCH;
+}
+
 /** Why typed text is not searched yet; nothing once it is, or with nothing typed. */
 export const noteSearchHint = (typed: string): string | undefined =>
 	typed.trim() && !serverSearchText(typed, SEARCH_FROM)

@@ -66,6 +66,7 @@
 	const gstRates = activeGstRatesQuery(() => filtersOpen);
 	const fields = $derived(
 		productFilterFields({
+			view,
 			categories: categories.data,
 			schedules: schedules.data?.items.filter((s) => s.active),
 			gstRates: gstRates.data?.items
