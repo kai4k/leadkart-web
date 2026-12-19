@@ -16,39 +16,40 @@
 	import { Icon, Package, Plus } from '#lib/icons/index.ts';
 	import ImportAction from '#lib/components/data/ImportAction.svelte';
 	import {
-		createListSearch,
+		createListLayout,
+		createListState,
 		createPaneSelection,
-		createUrlFilters,
 		listQuery
 	} from '#lib/hooks/index.ts';
+	import { toast } from 'svelte-sonner';
+	import ListRegister from '#lib/components/data/ListRegister.svelte';
+	import { activeGstRatesQuery } from '#lib/features/company-settings/index.ts';
+	import { createBulkSelection } from '#lib/hooks/use-bulk-selection.svelte.ts';
+	import { keepSkipped, selectionLimitError } from '#lib/utils/bulk.ts';
+	import { createCommandIds } from '#lib/utils/command-ids.ts';
 	import { SEARCH_MAX } from '#lib/utils/search-text.ts';
 	import { NAV_ROUTES } from '#lib/config/nav.ts';
 	import { ACTION, session } from '#lib/features/auth/index.ts';
 	import PageHeader from '#lib/layouts/PageHeader.svelte';
 	import SectionNav from '#lib/layouts/SectionNav.svelte';
-	import { productFilterAccept, productFilterFields } from '../filter-fields';
-	import { categoriesQuery, productsList } from '../queries';
-	import { STOCK_NAV_LABEL, STOCK_VIEWS, stockViews, type StockView } from '../views';
+	import { medicineBulkActions, PRODUCT_BULK_LIMIT, type ProductBulkKind } from '../bulk-actions';
+	import { productFilterFields } from '../filter-fields';
+	import { MEDICINES_LIST } from '../list-config';
 	import {
-		productListParams,
-		productRow,
-		STOCK_EMPTY,
-		STOCK_NO_MATCH,
-		type ProductUrlFilters
-	} from '../view-models';
+		bulkProductsMutation,
+		categoriesQuery,
+		productsList,
+		scheduleClassesQuery
+	} from '../queries';
+	import { STOCK_NAV_LABEL, STOCK_VIEWS, stockViews, type StockView } from '../views';
+	import { productListParams, productRow, STOCK_EMPTY, STOCK_NO_MATCH } from '../view-models';
 	import ProductCreateSheet from './ProductCreateSheet.svelte';
 	import ProductDetail from './ProductDetail.svelte';
 
 	let { view, id }: { view: StockView; id?: string } = $props();
 
-	const filters = createUrlFilters<ProductUrlFilters>(
-		{
-			category: { type: 'string', label: 'Category' },
-			dosage_form: { type: 'string', label: 'Dosage form' },
-			missing: { type: 'string', label: 'Missing' }
-		},
-		{ accept: productFilterAccept }
-	);
+	const listState = createListState(MEDICINES_LIST, () => view);
+	const layout = createListLayout((MEDICINES_LIST.register ?? []).map((c) => c.id));
 
 	let filtersOpen = $state(false);
 	const canAdd = $derived(session.canAny(...ACTION.catalogManage));
@@ -59,13 +60,54 @@
 		() => canAdd
 	);
 
-	// the category names are read once the filter bar is opened
+	// the categories, schedules and GST rates are read once the filter bar is opened
 	const categories = categoriesQuery(() => filtersOpen);
-	const fields = $derived(productFilterFields(categories.data ?? []));
+	const schedules = scheduleClassesQuery(() => filtersOpen);
+	const gstRates = activeGstRatesQuery(() => filtersOpen);
+	const fields = $derived(
+		productFilterFields({
+			categories: categories.data,
+			schedules: schedules.data?.items.filter((s) => s.active),
+			gstRates: gstRates.data?.items
+		})
+	);
 
-	// the SKU or name typed in the search box: page state, never the URL (as Team, Leads and Orders keep theirs)
-	const search = createListSearch();
-	const products = productsList(() => productListParams(view, filters.filters, search.value));
+	// the SKU or name typed in the search box is page state (listState.search), never the URL
+	const products = productsList(() =>
+		productListParams(view, listState.filters.filters, listState.search.value, listState.sort.value)
+	);
+	listState.readBack(() => products);
+	const filtered = $derived(listState.filters.hasActive || listState.search.value !== '');
+	const clearFilters = () => {
+		listState.filters.clearAll();
+		listState.search.value = '';
+	};
+
+	// the ticked medicines (cleared when the view, filters or search change); the command ids live with the list
+	const picked = createBulkSelection<{ id: string }>(() => `${view}|${listState.scopeKey}`);
+	const commandIds = createCommandIds();
+	const bulk = bulkProductsMutation();
+	// a medicine that left the list is no longer ticked
+	$effect(() => {
+		const here = new Set(products.items.map((p) => p.id));
+		for (const ticked of picked.selected) if (!here.has(ticked)) picked.toggle(ticked);
+	});
+	const runBulk = async (kind: ProductBulkKind) => {
+		const refused = selectionLimitError(picked.count, PRODUCT_BULK_LIMIT);
+		if (refused) return void toast.error(refused);
+		// a failure is toasted by the mutation and the ticks stay for another try
+		const result = await bulk
+			.mutateAsync({ kind, ids: [...picked.selected], commandIds })
+			.catch(() => undefined);
+		if (result) keepSkipped(picked, result.skipped, (s) => s.product_id);
+	};
+	const bulkActions = $derived(
+		medicineBulkActions({ manage: session.canAny(...ACTION.catalogManage), view }, runBulk)
+	);
+	const register = $derived(layout.value === 'register');
+	// the register takes the whole width until a medicine is open
+	const showDetail = $derived(!register || Boolean(id));
+
 	const now = new Date();
 
 	const title = $derived(STOCK_VIEWS.find((v) => v.id === view)?.label ?? 'Medicines');
@@ -81,11 +123,40 @@
 	});
 </script>
 
+{#snippet detailPane()}
+	{#if id}
+		{#key id}<ProductDetail {id} />{/key}
+	{:else}
+		<EmptyState
+			icon={Package}
+			title="Pick a medicine"
+			description="Its stock, batches and ledger open here."
+		/>
+	{/if}
+{/snippet}
+
+{#snippet registerTable()}
+	<ListRegister
+		list={products}
+		columns={MEDICINES_LIST.register ?? []}
+		sort={listState.sort}
+		visibleColumns={layout.columns}
+		onColumnsChange={(ids) => (layout.columns = ids)}
+		rowHref={(p) => openPath(p.id)}
+		noun="medicines"
+		caption={title}
+	/>
+{/snippet}
+
 <svelte:head><title>Stock · LeadKart</title></svelte:head>
 <PageHeader title="Stock" />
 
-<div data-app-fit>
-	<AppFrame bind:detailOpen={selection.detailOpen} detailTitle="Medicine">
+<div data-app-fit {@attach layout.attach}>
+	<AppFrame
+		bind:detailOpen={selection.detailOpen}
+		detailTitle="Medicine"
+		detail={showDetail ? detailPane : undefined}
+	>
 		{#snippet nav()}<SectionNav
 				items={stockViews(session.capabilities, session.inTenantContext)}
 				label={STOCK_NAV_LABEL}
@@ -99,7 +170,10 @@
 				noun="medicines"
 				testId="products-list"
 				rowKey={(p) => p.id}
-				empty={filters.hasActive || search.value !== '' ? STOCK_NO_MATCH : STOCK_EMPTY[view]}
+				empty={filtered ? { ...STOCK_NO_MATCH, clear: clearFilters } : STOCK_EMPTY[view]}
+				selection={bulkActions.length > 0 && !register ? picked : undefined}
+				{bulkActions}
+				register={register ? registerTable : undefined}
 			>
 				{#snippet action()}
 					<!-- medicines and batches from a file (Go's inventory.catalog.import, the import page's own rule) -->
@@ -118,14 +192,16 @@
 				{#snippet toolbar()}
 					<ListToolbar
 						search={{
-							value: search.value,
-							onSearch: (q) => (search.value = q),
+							value: listState.search.value,
+							onSearch: (q) => (listState.search.value = q),
 							label: 'Search medicines',
 							placeholder: 'Search by SKU or name',
 							maxlength: SEARCH_MAX
 						}}
 						{fields}
-						urlFilters={filters}
+						urlFilters={listState.filters}
+						sort={listState.sort}
+						layout={layout.toggle}
 						bind:filtersOpen
 					/>
 				{/snippet}
@@ -143,18 +219,6 @@
 					</ListRow>
 				{/snippet}
 			</ListPane>
-		{/snippet}
-
-		{#snippet detail()}
-			{#if id}
-				{#key id}<ProductDetail {id} />{/key}
-			{:else}
-				<EmptyState
-					icon={Package}
-					title="Pick a medicine"
-					description="Its stock, batches and ledger open here."
-				/>
-			{/if}
 		{/snippet}
 	</AppFrame>
 </div>

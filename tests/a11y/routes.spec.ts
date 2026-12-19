@@ -2326,7 +2326,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/inventory/products',
 					status: 200,
-					body: { items: [], has_more: false }
+					body: { items: [], has_more: false, sort: 'created:desc' }
 				}
 			]);
 			await page.goto('/inventory');
@@ -2342,7 +2342,7 @@ function defineRoutes() {
 					method: 'GET',
 					path: '/api/v1/inventory/products',
 					status: 200,
-					body: { items: [STOCK_PRODUCT], has_more: false }
+					body: { items: [STOCK_PRODUCT], has_more: false, sort: 'created:desc' }
 				},
 				{
 					method: 'GET',

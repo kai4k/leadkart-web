@@ -21,12 +21,14 @@ import {
 	listMovementsResponseSchema,
 	listProductMovementsResponseSchema,
 	listProductsResponseSchema,
+	bulkProductsResponseSchema,
 	batchSchema,
 	productCategoriesResponseSchema,
 	productSchema,
 	scheduleClassesSchema,
 	type AddBatchBody,
 	type Batch,
+	type BulkProductsResult,
 	type CreateProductBody,
 	type FillBatchBody,
 	type ListProductsParams,
@@ -40,40 +42,24 @@ import {
 
 // ── Products ────────────────────────────────────────────────────────
 
-/** One keyset page of products, newest first, narrowed by the filters Go reads (`status`, search, stock). */
+/** One keyset page of products, narrowed and sorted by Go; the answer says which sort it used. */
 export async function listProducts(
 	params: ListProductsParams = {},
 	signal?: AbortSignal
-): Promise<Page<Product>> {
-	const {
-		status,
-		search,
-		category,
-		dosage_form,
-		manufacturer,
-		low_stock,
-		quarantined,
-		expiring_within_days,
-		missing
-	} = params;
-	return toPage(
-		await api.get('/v1/inventory/products', listProductsResponseSchema, {
-			query: {
-				status,
-				search,
-				category,
-				dosage_form,
-				manufacturer,
-				low_stock: low_stock ? 'true' : undefined,
-				quarantined: quarantined ? 'true' : undefined,
-				expiring_within_days,
-				missing,
-				...cursorQuery(params)
-			},
-			signal
-		}),
-		'items'
-	);
+): Promise<Page<Product, { sort?: string }>> {
+	const { low_stock, quarantined, out_of_stock, own_brand, cursor, page_size, ...filters } = params;
+	const res = await api.get('/v1/inventory/products', listProductsResponseSchema, {
+		query: {
+			...filters,
+			low_stock: low_stock ? 'true' : undefined,
+			quarantined: quarantined ? 'true' : undefined,
+			out_of_stock: out_of_stock ? 'true' : undefined,
+			own_brand: own_brand ? 'true' : undefined,
+			...cursorQuery({ cursor, page_size })
+		},
+		signal
+	});
+	return { ...toPage(res, 'items'), meta: { sort: res.sort } };
 }
 
 export function getProduct(id: string, signal?: AbortSignal): Promise<Product> {
@@ -97,6 +83,17 @@ export function deactivateProduct(id: string): Promise<Product | null> {
 export function reactivateProduct(id: string): Promise<Product | null> {
 	return api.postResource(`/v1/inventory/products/${seg(id)}/reactivate`, {}, productSchema);
 }
+
+/** Deactivate or reactivate many medicines at once; each is its own change, one that cannot is skipped by code. */
+const bulkProducts =
+	(path: string) =>
+	(ids: string[], commandId: string): Promise<BulkProductsResult> =>
+		api.postJson(path, { product_ids: ids }, bulkProductsResponseSchema, {
+			headers: { 'X-Command-Id': commandId }
+		});
+
+export const deactivateProducts = bulkProducts('/v1/inventory/products/deactivations');
+export const reactivateProducts = bulkProducts('/v1/inventory/products/reactivations');
 
 // ── Batches ─────────────────────────────────────────────────────────
 

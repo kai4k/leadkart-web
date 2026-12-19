@@ -312,7 +312,12 @@ test.describe('Stock: the Import inbox', () => {
 
 	test('without inventory.catalog.import Stock shows no Import inbox view', async ({ page }) => {
 		await registerMocks([
-			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: page_() }
+			{
+				method: 'GET',
+				path: '/api/v1/inventory/products',
+				status: 200,
+				body: { ...page_(), sort: 'created:desc' }
+			}
 		]);
 		await open(page, '/inventory', ['inventory.catalog.read']);
 		const views = page.getByRole('navigation', { name: 'Stock views' });

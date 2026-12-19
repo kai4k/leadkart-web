@@ -48,7 +48,11 @@ test.describe('Complete your data', () => {
 				path: '/api/v1/inventory/products',
 				query: { missing: 'hsn_code' },
 				status: 200,
-				body: { items: [stockProduct(1, { hsn_code: null })], has_more: false }
+				body: {
+					items: [stockProduct(1, { hsn_code: null })],
+					has_more: false,
+					sort: 'created:desc'
+				}
 			},
 			{ method: 'GET', path: '/api/v1/inventory/products', status: 200, body: EMPTY_STOCK_PAGE }
 		]);
@@ -155,7 +159,7 @@ test.describe('Complete your data', () => {
 				method: 'GET',
 				path: '/api/v1/inventory/products',
 				status: 200,
-				body: { items: [product], has_more: false }
+				body: { items: [product], has_more: false, sort: 'created:desc' }
 			},
 			...CATALOG_LOOKUPS
 		]);

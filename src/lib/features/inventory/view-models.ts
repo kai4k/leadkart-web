@@ -70,8 +70,17 @@ export const STOCK_NO_MATCH = {
  * medicine's name) never goes into the address bar, so it is page state, passed to `productListParams` on its own.
  */
 export type ProductUrlFilters = {
-	category?: string;
-	dosage_form?: string;
+	category?: string[];
+	dosage_form?: string[];
+	manufacturer?: string[];
+	/** schedule class and GST rate ids */
+	schedule?: string[];
+	gst_rate?: string[];
+	hsn?: string;
+	out_of_stock?: string;
+	quarantined?: string;
+	own_brand?: string;
+	expiring_within_days?: string;
 	/** a gap an import left (a "Complete your data" line opens the list on it) */
 	missing?: string;
 };
@@ -97,26 +106,38 @@ export const goText =
 const present = (text: string | undefined): string | undefined => text?.trim() || undefined;
 const searchable = goText(SEARCH_MAX);
 
+/** The repeatable filters, each a list of values Go matches any of. */
+const LIST_FILTERS = ['category', 'dosage_form', 'manufacturer', 'schedule', 'gst_rate'] as const;
+
 /**
- * The Go list query of a view: its status and stock filters, then the filters the person chose and the text typed
- * in the search box (page state; a text Go would refuse is not sent).
+ * The Go list query of a view: the filters the person chose, then the view's own status and stock filters (a view
+ * wins over the URL), the text typed in the search box (page state; a text Go would refuse is not sent) and the sort.
  */
 export function productListParams(
 	view: StockView,
 	filters: ProductUrlFilters,
-	typed = ''
+	typed = '',
+	sort?: string
 ): ListProductsParams {
 	const params: ListProductsParams = { status: view === 'inactive' ? 'inactive' : 'active' };
+	for (const key of LIST_FILTERS) {
+		const values = (filters[key] ?? []).map((v) => v.trim()).filter(Boolean);
+		if (values.length > 0) params[key] = values;
+	}
+	const search = searchable(typed) ? present(typed) : undefined;
+	const hsn = present(filters.hsn);
+	const days = Number(filters.expiring_within_days);
+	if (search) params.search = search;
+	if (hsn) params.hsn = hsn;
+	if (filters.out_of_stock === 'true') params.out_of_stock = true;
+	if (filters.quarantined === 'true') params.quarantined = true;
+	if (filters.own_brand === 'true') params.own_brand = true;
+	if (days) params.expiring_within_days = days;
+	if (filters.missing && isProductMissingFilter(filters.missing)) params.missing = filters.missing;
 	if (view === 'low') params.low_stock = true;
 	if (view === 'expiring') params.expiring_within_days = EXPIRING_SOON_DAYS;
 	if (view === 'held') params.quarantined = true;
-	const search = searchable(typed) ? present(typed) : undefined;
-	const category = present(filters.category);
-	const dosageForm = present(filters.dosage_form);
-	if (search) params.search = search;
-	if (category) params.category = category;
-	if (dosageForm) params.dosage_form = dosageForm;
-	if (filters.missing && isProductMissingFilter(filters.missing)) params.missing = filters.missing;
+	if (sort) params.sort = sort;
 	return params;
 }
 

@@ -5,7 +5,7 @@
  * tenant, session, method and path), so a browser-chosen id only ever replays that caller's own answer.
  *
  * Forwarded ONLY on a POST to a path ending `/bulk` or `/bulk/retry` (one held row landed again, which Go keys on its
- * own id), one of the three bulk changes on leads, or to one of MONEY_WRITES, and only when the value is a UUID. Every other route keeps dropping it: a replayed
+ * own id), one of the bulk changes on leads or medicines, or to one of MONEY_WRITES, and only when the value is a UUID. Every other route keeps dropping it: a replayed
  * 2xx elsewhere (a reactivation, an activation) could show a temporary password twice.
  */
 import { isUuid } from '#lib/utils/uuid.ts';
@@ -18,7 +18,10 @@ const BULK_TAILS = [
 	// the leads' bulk changes (Go BFF 5at): `reminder-additions` refuses a call without it (400 `command_id_required`)
 	'crm/leads/stage-changes',
 	'crm/leads/temperature-changes',
-	'crm/leads/reminder-additions'
+	'crm/leads/reminder-additions',
+	// the medicines' bulk deactivate and reactivate (Go 5bn): the replayed answer is a count and the skipped ids
+	'inventory/products/deactivations',
+	'inventory/products/reactivations'
 ];
 
 /** The money writes that carry a command id, whole paths: a receipt, a supplier payment, a credit applied, an import credit confirm, a refund. */

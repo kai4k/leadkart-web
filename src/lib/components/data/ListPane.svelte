@@ -51,6 +51,11 @@
 		selection?: BulkSelection<{ id: string }>;
 		/** every bulk action of the list: an entry of the feature's `bulk-actions.ts` array, never a bar of its own */
 		bulkActions?: BulkAction[];
+		/**
+		 * The register layout, in the rows' place while there are rows (`ListRegister`): loading, failed and empty stay
+		 * the rows' own states.
+		 */
+		register?: Snippet;
 	};
 	let {
 		list,
@@ -65,7 +70,8 @@
 		testId,
 		heading = $bindable(null),
 		selection,
-		bulkActions = []
+		bulkActions = [],
+		register
 	}: Props = $props();
 
 	// the list's keys (config/shortcuts.ts, 'lists'), the one list keyboard (createKeyboardListNav, APG roving
@@ -145,15 +151,19 @@
 		{/if}
 	</header>
 
-	<!-- svelte-ignore a11y_no_static_element_interactions (the rows' own links and buttons take the focus; this only walks it) -->
-	<div
-		data-part="rows"
-		data-roving-root
-		class="min-h-0 flex-1 overflow-y-auto"
-		onkeydown={nav.handleKey}
-		onfocusin={nav.onFocusIn}
-		onfocusout={nav.onFocusOut}
-	>
-		<PagedList {list} {noun} {empty} row={paneRow} {rowKey} inset skeletons={4} />
-	</div>
+	{#if register && list.items.length > 0}
+		<div class="min-h-0 flex-1 overflow-y-auto p-3">{@render register()}</div>
+	{:else}
+		<!-- svelte-ignore a11y_no_static_element_interactions (the rows' own links and buttons take the focus; this only walks it) -->
+		<div
+			data-part="rows"
+			data-roving-root
+			class="min-h-0 flex-1 overflow-y-auto"
+			onkeydown={nav.handleKey}
+			onfocusin={nav.onFocusIn}
+			onfocusout={nav.onFocusOut}
+		>
+			<PagedList {list} {noun} {empty} row={paneRow} {rowKey} inset skeletons={4} />
+		</div>
+	{/if}
 </section>

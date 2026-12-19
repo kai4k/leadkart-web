@@ -12,7 +12,10 @@ import { createResourceMutation } from '#lib/api/mutations.ts';
 import { queryRoots, sharedKeys } from '#lib/api/query-keys.ts';
 import { createInfiniteList, type InfiniteList } from '#lib/hooks/index.ts';
 import { searchReady } from '#lib/utils/search-text.ts';
+import { bulkRequestKey, bulkToast } from '#lib/utils/bulk.ts';
+import type { CommandIds } from '#lib/utils/command-ids.ts';
 import * as api from './api';
+import type { ProductBulkKind } from './bulk-actions';
 import type {
 	AddBatchBody,
 	Batch,
@@ -48,8 +51,10 @@ const REFERENCE_STALE_MS = 10 * 60 * 1000;
 // ── Reads ───────────────────────────────────────────────────────────
 
 /** Every page of the products a view and its filters name, loaded as the list scrolls. */
-export function productsList(getParams: () => ListProductsParams): InfiniteList<Product> {
-	return createInfiniteList<Product>({
+export function productsList(
+	getParams: () => ListProductsParams
+): InfiniteList<Product, { sort?: string }> {
+	return createInfiniteList<Product, { sort?: string }>({
 		read: () => ({
 			queryKey: keys.list(getParams()),
 			queryFn: ({ cursor, signal }) => api.listProducts({ ...getParams(), cursor }, signal)
@@ -191,6 +196,41 @@ export const deactivateProductMutation = () =>
 
 export const reactivateProductMutation = () =>
 	productWrite((v: { id: string }) => api.reactivateProduct(v.id), 'Medicine made active', false);
+
+const BULK_PRODUCTS = {
+	deactivate: {
+		send: (ids: string[], id: string) => api.deactivateProducts(ids, id),
+		done: 'deactivated'
+	},
+	reactivate: {
+		send: (ids: string[], id: string) => api.reactivateProducts(ids, id),
+		done: 'reactivated'
+	}
+};
+const BULK_SKIP_REASON = {
+	product_not_found: 'Not found',
+	unchanged: 'Already done',
+	internal_error: 'Failed, try again'
+};
+
+/** Many medicines at once: their pages, the lists and "Complete your data" are all re-read. */
+export function bulkProductsMutation() {
+	return createResourceMutation({
+		fn: (v: { kind: ProductBulkKind; ids: string[]; commandIds: CommandIds }) =>
+			v.commandIds.run(bulkRequestKey(v.ids, { kind: v.kind }), (commandId) =>
+				BULK_PRODUCTS[v.kind].send(v.ids, commandId)
+			),
+		invalidate: () => [keys.lists(), sharedKeys.products(), queryRoots.completeness],
+		successToast: (v, data) =>
+			bulkToast(
+				data.changed,
+				data.skipped,
+				(code) => BULK_SKIP_REASON[code],
+				BULK_PRODUCTS[v.kind].done
+			),
+		successToastVariant: (_v, data) => (data.skipped.length > 0 ? 'warning' : 'success')
+	});
+}
 
 /** A new batch changes the product's batches, totals and ledger; its lists show the totals. */
 export function addBatchMutation() {

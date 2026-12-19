@@ -2,6 +2,7 @@
  * Pure view-model helpers for the leads screens: DTO in, render-ready shape out. No fetch, no DOM, no stores.
  * Names arrive as a lookup (`nameOf`), never fetched here.
  */
+import { bulkRequestKey as requestKey, bulkSummary, bulkToast } from '#lib/utils/bulk.ts';
 import { CUSTOMER_WORDS } from '#lib/components/feedback/customer-words.ts';
 import type { BadgeVariant } from '#lib/components/ui/badge/index.ts';
 import type { TimelineItemAccent } from '#lib/components/ui/index.ts';
@@ -521,10 +522,7 @@ export function bulkLimitError(count: number, limit: number): string | undefined
 
 /** "26 changed, 4 skipped": what a bulk change did; the skipped part is left out when none was. */
 export function bulkChangeSummary(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
-	const skipped = result.skipped.length;
-	return skipped === 0
-		? `${result.changed} changed`
-		: `${result.changed} changed, ${skipped} skipped`;
+	return bulkSummary(result.changed, result.skipped.length);
 }
 
 const SKIP_REASON: Record<BulkSkipCode, string> = {
@@ -539,20 +537,11 @@ export const skipReason = (code: BulkSkipCode): string => SKIP_REASON[code];
 
 /** The toast of a bulk change: the summary, and when some leads were skipped, how many for each reason. */
 export function bulkChangeToast(result: Pick<BulkChangeResult, 'changed' | 'skipped'>): string {
-	const counts = new Map<BulkSkipCode, number>();
-	for (const s of result.skipped) counts.set(s.code, (counts.get(s.code) ?? 0) + 1);
-	const why = [...counts].map(([code, n]) => `${n} ${skipReason(code).toLowerCase()}`).join(', ');
-	return why ? `${bulkChangeSummary(result)} (${why})` : bulkChangeSummary(result);
+	return bulkToast(result.changed, result.skipped, skipReason);
 }
 
-/**
- * The key of one bulk request, for its command id: the same leads (in any order) with the same fields are the same
- * request; Go refuses one id with two bodies, and wants a retry of the same body to carry the same id.
- */
+/** The key of one bulk request, for its command id: the leads (in any order) and the fields sent with them. */
 export function bulkRequestKey<T extends { lead_ids: readonly string[] }>(req: T): string {
 	const { lead_ids, ...fields } = req;
-	return JSON.stringify([
-		[...lead_ids].sort(),
-		Object.entries(fields).sort(([a], [b]) => (a < b ? -1 : 1))
-	]);
+	return requestKey(lead_ids, fields);
 }

@@ -113,4 +113,4 @@ export function stockMovement(
 	);
 }
 
-export const EMPTY_STOCK_PAGE = { items: [], has_more: false };
+export const EMPTY_STOCK_PAGE = { items: [], has_more: false, sort: 'created:desc' };
