@@ -8,9 +8,15 @@
  * into a page would leave the Super Admin's real password (apps, scope) or a staff person's in it. Nothing here is
  * traced. The one sign-in still typed into the form is auth.live.spec.ts's, which tests that form, as its staff person.
  *
+ * A person with a second factor is sent on to `/signin/verify`: the next code is posted there with the cookies the
+ * first answer set.
+ *
  * No Playwright import (a unit test pins that: tests/unit/live/mint.test.ts). A refusal names the status, never a body
  * or the password.
  */
+
+import { mfaSecretFor } from './enrolment.ts';
+import { nextTotp } from './totp.ts';
 
 /** One cookie of a Playwright storage state. */
 export interface StoredCookie {
@@ -102,36 +108,60 @@ export async function mintSession(
 	baseURL: string,
 	credentials: { email: string; password: string },
 	headers: Readonly<Record<string, string>>,
-	send: typeof fetch = fetch
+	send: typeof fetch = fetch,
+	code: (email: string) => Promise<string> = (email) => nextTotp(mfaSecretFor(email))
 ): Promise<StorageState> {
 	const origin = new URL(baseURL).origin;
-	const response = await send(`${origin}/signin`, {
-		method: 'POST',
-		headers: {
-			...headers,
-			'content-type': 'application/x-www-form-urlencoded',
-			accept: 'text/html',
-			origin
-		},
-		body: new URLSearchParams({
-			email: credentials.email,
-			password: credentials.password
-		}).toString(),
-		redirect: 'manual',
-		signal: AbortSignal.timeout(SIGN_IN_WAIT_MS)
+	const post = async (to: string, form: Record<string, string>, cookie?: string) => {
+		const answer = await send(`${origin}${to}`, {
+			method: 'POST',
+			headers: {
+				...headers,
+				'content-type': 'application/x-www-form-urlencoded',
+				accept: 'text/html',
+				origin,
+				...(cookie ? { cookie } : {})
+			},
+			body: new URLSearchParams(form).toString(),
+			redirect: 'manual',
+			signal: AbortSignal.timeout(SIGN_IN_WAIT_MS)
+		});
+		await answer.body?.cancel().catch(() => undefined);
+		const location = answer.headers.get('location') ?? '';
+		return {
+			response: answer,
+			path: location === '' ? '' : new URL(location, origin).pathname
+		};
+	};
+	const host = new URL(origin).hostname;
+	let { response, path } = await post('/signin', {
+		email: credentials.email,
+		password: credentials.password
 	});
-	await response.body?.cancel().catch(() => undefined);
-	const location = response.headers.get('location') ?? '';
-	const path = location === '' ? '' : new URL(location, origin).pathname;
+	const carried: StoredCookie[] = [];
+	if (response.status === 303 && path === '/signin/verify') {
+		carried.push(...cookiesFromSetCookie(response.headers.getSetCookie(), host));
+		const cookie = carried.map((c) => `${c.name}=${c.value}`).join('; ');
+		const verify = async () =>
+			post('/signin/verify', { code: await code(credentials.email) }, cookie);
+		({ response, path } = await verify());
+		// 400: a step another process of the run already used; the next one is fresh
+		if (response.status === 400) ({ response, path } = await verify());
+	}
 	const mustChange = path.startsWith('/must-change-password');
-	if (response.status !== 303 || path === '/signin' || mustChange) {
+	if (response.status !== 303 || path.startsWith('/signin') || mustChange) {
 		const where = path ? ` to ${path}` : '';
 		const why = mustChange ? ': it must change its password first' : '';
 		throw new Error(
 			`the sign-in of ${credentials.email} answered ${response.status}${where}${why}`
 		);
 	}
-	const cookies = cookiesFromSetCookie(response.headers.getSetCookie(), new URL(origin).hostname);
+	const set = cookiesFromSetCookie(response.headers.getSetCookie(), host);
+	// the device cookie of the first answer stays with the browser; the challenge's own cookies are over
+	const kept = carried.filter(
+		(c) => !/(^|-)lk_mfa/.test(c.name) && !set.some((s) => s.name === c.name)
+	);
+	const cookies = [...kept, ...set];
 	if (!cookies.some((c) => /(^|-)lk_access$/.test(c.name)))
 		throw new Error(
 			`the sign-in of ${credentials.email} answered ${response.status} but set no session cookie`

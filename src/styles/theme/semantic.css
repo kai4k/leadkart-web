@@ -167,6 +167,9 @@
 	--app-accent: var(--app-home);
 	/* the glyph on an app icon: white on every app colour, 3:1 (the gate measures each) */
 	--app-glyph: oklch(1 0 0);
+	/* a QR code is read by a camera: dark on light in both modes, so these two never follow the theme */
+	--qr-paper: oklch(1 0 0);
+	--qr-ink: oklch(0 0 0);
 	/* the K of the mark on a pebble (BrandMark tone="pebble"; the L is the white glyph): a mid step of the second piece,
 	   >= 1.6:1 against the pebble (--app-home) and >= 1.5:1 against the white L, in every palette (the gate) */
 	--brand-pebble-capsule: var(--brand-2-500);

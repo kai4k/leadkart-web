@@ -6,7 +6,14 @@
  * No Playwright import: plain HTTP through `Api` (api.ts), unit-tested in tests/unit/live/enrolment.test.ts against a
  * model of Go. A refusal names the call and the status, never a body or a password (`answered`).
  */
-import { answered, asRecord, retryOptions, type Api, type RetryOptions } from './api.ts';
+import {
+	answered,
+	asRecord,
+	retryOptions,
+	type Api,
+	type ApiAnswer,
+	type RetryOptions
+} from './api.ts';
 import { cleanup } from './diagnostics.ts';
 import {
 	FILE_PERSON,
@@ -18,6 +25,7 @@ import {
 	type StaffRole,
 	type StaffRoster
 } from './people.ts';
+import { nextTotp } from './totp.ts';
 
 /**
  * The level of the suite's roles in the platform company. Go's levels run 1 (the most authority) to 99
@@ -37,8 +45,11 @@ const ANY_RUN_STAFF =
  */
 const LEFTOVER_AGE_MS = 2 * 3_600_000;
 
-/** The setup's options: the retry rule, and the clock the leftover sweep reads (a unit test sets it). */
-export type SetupOptions = RetryOptions & { now?: () => number };
+/** The retry rule, and where a second-factor code comes from (a unit test sets it, so it never waits 30 s). */
+export type SignInOptions = RetryOptions & { totp?: (secret: string) => Promise<string> };
+
+/** The setup's options: also the clock the leftover sweep reads (a unit test sets it). */
+export type SetupOptions = SignInOptions & { now?: () => number };
 
 /** When the run of a suite staff email started (its `yyyymmddHHMMss` stamp, UTC), or null for any other email. */
 function runStartedAt(email: string): number | null {
@@ -58,28 +69,184 @@ export interface GoSession {
 /** `connect(token)` is Go's API as that token's person; `connect()` is anonymous (the sign-in). */
 export type Connect = (token?: string) => Api;
 
-/** Sign in at Go (`POST /auth/login`). */
+/*
+ * The second factors this run enrolled. They live only in the run's environment (the global setup sets them before the
+ * workers start, which inherit it): never a file, never a log line.
+ */
+const MFA_ENV = /^LK_LIVE_MFA_\d+$/;
+
+interface SecondFactor {
+	email: string;
+	secret: string;
+	recoveryCodes: string[];
+}
+
+const factors = (): Array<[string, SecondFactor]> =>
+	Object.entries(process.env)
+		.filter(([key]) => MFA_ENV.test(key))
+		.map(([key, value]) => [key, JSON.parse(value!) as SecondFactor]);
+
+const factorOf = (email: string) => factors().find(([, f]) => f.email === email);
+
+function keepFactor(factor: SecondFactor): void {
+	const key = factorOf(factor.email)?.[0] ?? `LK_LIVE_MFA_${factors().length}`;
+	process.env[key] = JSON.stringify(factor);
+}
+
+/** Whether this run enrolled that person. */
+export const hasSecondFactor = (email: string): boolean => factorOf(email) !== undefined;
+
+/** One of the recovery codes kept at enrolment (each works once). Throws like `mfaSecretFor`. */
+export function recoveryCodeFor(email: string): string {
+	const code = factorOf(email)?.[1].recoveryCodes[0];
+	if (!code) throw new Error(`${email} has no recovery code this run kept`);
+	return code;
+}
+
+/** The person's TOTP secret. Throws naming the email, never a secret. */
+export function mfaSecretFor(email: string): string {
+	const found = factorOf(email);
+	if (!found)
+		throw new Error(
+			`${email} has a second factor this run did not enrol, so it has no code for it (reset it, or run on a fresh Go database)`
+		);
+	return found[1].secret;
+}
+
+/** One call that carries a code; a step another process of the run already used is tried once more with the next. */
+async function withCode(
+	api: Api,
+	path: string,
+	secret: string,
+	body: Record<string, string>,
+	options: SignInOptions
+): Promise<ApiAnswer> {
+	const totp = options.totp ?? nextTotp;
+	const opts = retryOptions(options);
+	let reused = false;
+	const watch: Api = async (method, to, sent) => {
+		const answer = await api(method, to, sent);
+		reused = asRecord(answer.body).error === 'mfa_code_invalid';
+		return answer;
+	};
+	const send = async () =>
+		answered(watch, 'POST', path, { ...body, code: await totp(secret) }, opts);
+	try {
+		return await send();
+	} catch (err) {
+		if (!reused) throw err;
+		return send();
+	}
+}
+
+/** Step the session up (`POST /auth/step-up`): the same session with the new access token. */
+export async function stepUp(
+	connect: Connect,
+	session: GoSession,
+	secret: string,
+	options: SignInOptions = {}
+): Promise<GoSession> {
+	const answer = await withCode(
+		connect(session.access),
+		'/api/v1/auth/step-up',
+		secret,
+		{},
+		options
+	);
+	const access = asRecord(answer.body).access_token;
+	if (typeof access !== 'string') throw new Error('POST /api/v1/auth/step-up answered no token');
+	return { ...session, access };
+}
+
+/** Enrol at the sign-in's challenge: answers the confirmation's session, and keeps the secret and recovery codes. */
+async function enrolSecondFactor(
+	connect: Connect,
+	email: string,
+	mfaToken: string,
+	options: SignInOptions
+): Promise<unknown> {
+	const opts = retryOptions(options);
+	const path = '/api/v1/auth/login/mfa/enrolment';
+	const factor = asRecord(
+		(await answered(connect(), 'POST', path, { mfa_token: mfaToken }, opts)).body
+	);
+	if (typeof factor.secret !== 'string') throw new Error(`POST ${path} answered no secret`);
+	const confirmed = asRecord(
+		(
+			await withCode(
+				connect(),
+				`${path}/confirmation`,
+				factor.secret,
+				{ mfa_token: mfaToken },
+				options
+			)
+		).body
+	);
+	const codes = Array.isArray(confirmed.recovery_codes) ? confirmed.recovery_codes : [];
+	keepFactor({ email, secret: factor.secret, recoveryCodes: codes.map(String) });
+	return confirmed.session;
+}
+
+/**
+ * Sign in at Go (`POST /auth/login`), with the second factor when Go asks for one: enrolling on
+ * `mfa_enrolment_required`, typing the next code on `mfa_required`. A session that passed a second factor is stepped up
+ * at once, so its scoped calls pass Go's gate (not one that must first change its password: it makes no scoped call).
+ */
 export async function signInToGo(
 	connect: Connect,
 	email: string,
 	password: string,
-	options: RetryOptions = {}
+	options: SignInOptions = {}
 ): Promise<GoSession> {
+	const api = connect();
+	let challenge: Record<string, unknown> | undefined;
+	// a second-factor challenge is an answer to act on, not a refusal
+	const login: Api = async (method, path, body) => {
+		const answer = await api(method, path, body);
+		const refusal = asRecord(answer.body);
+		if (
+			answer.status !== 403 ||
+			(refusal.error !== 'mfa_required' && refusal.error !== 'mfa_enrolment_required')
+		)
+			return answer;
+		challenge = refusal;
+		return { status: 200, body: null };
+	};
 	const answer = await answered(
-		connect(),
+		login,
 		'POST',
 		'/api/v1/auth/login',
 		{ email, password, device_label: 'live suite setup' },
 		retryOptions(options)
 	);
-	const body = asRecord(answer.body);
+	let tokens: unknown = answer.body;
+	if (challenge) {
+		const mfaToken = challenge.mfa_token;
+		if (typeof mfaToken !== 'string')
+			throw new Error('POST /api/v1/auth/login answered no mfa_token');
+		tokens =
+			challenge.error === 'mfa_enrolment_required'
+				? await enrolSecondFactor(connect, email, mfaToken, options)
+				: (
+						await withCode(
+							connect(),
+							'/api/v1/auth/login/mfa',
+							mfaSecretFor(email),
+							{ mfa_token: mfaToken },
+							options
+						)
+					).body;
+	}
+	const body = asRecord(tokens);
 	if (typeof body.access_token !== 'string' || typeof body.refresh_token !== 'string')
 		throw new Error('POST /api/v1/auth/login answered no tokens');
-	return {
+	const session: GoSession = {
 		access: body.access_token,
 		refresh: body.refresh_token,
 		mustChangePassword: body.must_change_password === true
 	};
+	if (!challenge || session.mustChangePassword) return session;
+	return stepUp(connect, session, mfaSecretFor(email), options);
 }
 
 /** End a session at Go (`POST /auth/logout`, idempotent). */
@@ -250,7 +417,7 @@ export async function enrolStaff(
 	admin: Api,
 	key: string,
 	roleId: string,
-	options: RetryOptions = {}
+	options: SignInOptions = {}
 ): Promise<StaffPerson> {
 	const opts = retryOptions(options);
 	const email = staffEmail(key);
@@ -318,7 +485,7 @@ export async function retireRoster(
 	connect: Connect,
 	credentials: { email: string; password: string },
 	roster: StaffRoster,
-	options: RetryOptions = {}
+	options: SignInOptions = {}
 ): Promise<void> {
 	const people = Object.entries(roster);
 	if (people.length === 0) return;

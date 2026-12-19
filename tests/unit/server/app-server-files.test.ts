@@ -63,6 +63,10 @@ const UNGUARDED: Record<string, string> = {
 		'The root of the guard chain: it loads the capabilities every section guard reads through parent(), and sends a signed-out user to /signin.',
 	'(auth)/signin/+page.server.ts':
 		'Sign-in: runs before a session exists; Go enforces credentials.',
+	'(auth)/signin/verify/+page.server.ts':
+		'The second factor at sign-in: before a session exists; Go checks the parked challenge and the code.',
+	'(auth)/signin/setup/+page.server.ts':
+		'Enrolling the second factor at sign-in: before a session exists; Go checks the parked challenge and the first code.',
 	'(auth)/choose-company/+page.server.ts':
 		"Chooses the company after the password or switches it: before a session exists, or with one; Go checks the token and the membership. No page binding in switch mode: Go refuses a membership that is not the caller's (422 not_yours).",
 	'(dev)/+layout.server.ts':
@@ -107,39 +111,69 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 	},
 	'(auth)/signin/+page.server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch': 'The login call: the only call this page makes to Go.',
-		'src/lib/server/go.ts#readGoError':
-			'Reads the body of a refused login: its code (tenant_suspended, tenant_not_active, account_suspended, service_busy) and the attempts_left of a wrong password.',
-		'src/lib/server/form-action.ts#goFailureKey':
-			'The key of the busy line when Go sent no Retry-After.',
-		'src/lib/server/auth-refresh.ts#establishSession':
-			'Sets the session cookies from the login answer.',
-		'src/lib/server/auth-refresh.ts#tokenPairSchema': 'Validates the login answer.',
 		'src/lib/server/cookies.ts#takeSigninNotice':
 			'The load reads the one-word sign-in notice once and deletes it (a name from a fixed list; no Go call).',
+		'src/lib/server/cookies.ts#clearCompanyChoice':
+			'The load drops any parked company choice: arriving at sign-in abandons it (review I-3; no Go call).',
+		'src/lib/server/cookies.ts#clearMfaChallenge':
+			'The load drops a half-finished second factor the same way (no Go call).',
 		'src/lib/server/auth-errors.ts#validationFieldKeys': 'Maps Go field errors to form keys.',
-		'src/lib/server/auth-errors.ts#signInRefusalKey':
-			"The sentence of Go's after-the-password 403s (company or person suspended, temporary password expired, sign-in switched off).",
 		'src/lib/server/device.ts#deviceHashOf':
 			"The first 16 hex of SHA-256 of the form's lowercased email: which email's device cookie this sign-in uses (pure; no I/O).",
 		'src/lib/server/device.ts#deviceHeaders':
 			"The login call's X-Device-Token: this email's httpOnly device cookie, none when the browser has none (a cookie read, no Go call).",
-		'src/lib/server/device.ts#setChoiceRef':
-			"403 company_choice_required: parks the email hash (not the address) beside the choice token, so the choice sends the same email's device cookie.",
-		'src/lib/server/cookies.ts#setCompanyChoice':
-			"Parks Go's opaque company-choice token (403 company_choice_required) in the httpOnly picker cookie.",
-		'src/lib/server/cookies.ts#clearAuthCookies':
-			'403 company_choice_required: a session already in the browser ends (as a 200 would replace it) before the choice is parked, so it never sits beside that session (review I-3).',
-		'src/lib/server/cookies.ts#clearCompanyChoice':
-			'The load drops any parked company choice: arriving at sign-in abandons it (review I-3; no Go call).',
 		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
 		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
-		'src/lib/server/form-action.ts#failFromStatus': 'Form failure helper.',
 		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
 		'src/lib/server/redirect.ts#safeRedirectPath': 'Validates the `next` redirect target.',
-		'src/lib/server/redirect.ts#withNext':
-			'Carries the validated `next` on to the company picker: pure string building.',
-		'src/lib/server/redirect.ts#landingAfterSignIn':
-			'The forced password change first, else `next`: pure, the one landing rule after a login answer.'
+		'src/lib/server/signin-continuation.ts#continueSignIn':
+			"Maps the login answer: opens the session, or parks Go's opaque company-choice or second-factor token and redirects, or fails the form (no Go call)."
+	},
+	'(auth)/signin/verify/+page.server.ts': {
+		'src/lib/server/proxy.ts#goAuthFetch':
+			'The one call: POST /v1/auth/login/mfa with the parked token and the code.',
+		'src/lib/server/cookies.ts#readMfaChallenge':
+			'The parked challenge token (httpOnly cookie); none: back to sign-in.',
+		'src/lib/server/device.ts#readMfaRef':
+			'The email hash parked with the challenge (a cookie read, trusted only when its MAC covers this token).',
+		'src/lib/server/device.ts#deviceHeaders':
+			"X-Device-Token from that email's httpOnly device cookie, never the browser's value.",
+		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
+		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
+		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
+		'src/lib/server/redirect.ts#safeRedirectPath': 'Validates the `next` redirect target.',
+		'src/lib/server/signin-continuation.ts#continueSignIn':
+			"Maps Go's answer as sign-in does; 401 mfa_challenge_expired restarts sign-in."
+	},
+	'(auth)/signin/setup/+page.server.ts': {
+		'src/lib/server/proxy.ts#goAuthFetch':
+			'Two calls: the enrolment (the load) and its confirmation (the action), both with the parked token.',
+		'src/lib/server/go.ts#readGoError': "A refused enrolment's code.",
+		'src/lib/server/cookies.ts#readMfaChallenge': 'The parked challenge token (httpOnly cookie).',
+		'src/lib/server/cookies.ts#readMfaDone':
+			'The marker a finished enrolment leaves, so a reload says the codes were shown once.',
+		'src/lib/server/cookies.ts#setMfaDone': 'Leaves that marker (a fixed list of next paths).',
+		'src/lib/server/cookies.ts#clearMfaChallenge': 'The challenge is used once.',
+		'src/lib/server/cookies.ts#clearAuthCookies':
+			'A company choice: a session already in the browser ends before the choice is parked.',
+		'src/lib/server/cookies.ts#setCompanyChoice':
+			"Parks Go's opaque company-choice token in the httpOnly picker cookie.",
+		'src/lib/server/auth-refresh.ts#establishSession':
+			'Writes the session cookies from the confirmation answer; the tokens never reach the page.',
+		'src/lib/server/auth-refresh.ts#tokenPairSchema': 'Validates that session.',
+		'src/lib/server/device.ts#readMfaRef': 'The email hash parked with the challenge.',
+		'src/lib/server/device.ts#deviceHeaders':
+			"The confirmation's X-Device-Token from that email's httpOnly device cookie.",
+		'src/lib/server/device.ts#setChoiceRef':
+			'Parks the email hash beside a company-choice token, as sign-in does.',
+		'src/lib/server/form-action.ts#callGoForAction': 'Runs the Go call with outage handling.',
+		'src/lib/server/form-action.ts#failForm': 'Form failure helper.',
+		'src/lib/server/form-action.ts#failOutage': 'Form failure helper.',
+		'src/lib/server/form-action.ts#goFailureKey': "Go's refusal in the form's words.",
+		'src/lib/server/signin-continuation.ts#restartSignIn':
+			'The challenge expired: cleared, notice set, back to sign-in.',
+		'src/lib/server/signin-continuation.ts#refuseSignIn':
+			'A refused confirmation is answered as a refused sign-in step.'
 	},
 	'(auth)/choose-company/+page.server.ts': {
 		'src/lib/server/proxy.ts#goAuthFetch':
@@ -320,9 +354,15 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 		'src/lib/api/scope-header.ts': 'Only the SCOPE_DEPENDENCY constant and the operator path test.'
 	},
 	'(auth)/signin/+page.server.ts': {
-		'src/lib/api/errors.ts': 'Error code constants and classes: no I/O.',
+		'src/lib/features/auth/schemas.ts': 'The Zod schema of the login form: no I/O.'
+	},
+	'(auth)/signin/verify/+page.server.ts': {
+		'src/lib/features/auth/mfa.ts': 'The code shapes (authenticator or recovery code): pure.'
+	},
+	'(auth)/signin/setup/+page.server.ts': {
+		'src/lib/features/auth/mfa.ts': 'The code shapes: pure.',
 		'src/lib/features/auth/schemas.ts':
-			'Zod schemas of the login form and answer, and the 403 company-choice body: no I/O.'
+			'Zod schemas of the secret and the confirmation answer: no I/O.'
 	},
 	'(auth)/choose-company/+page.server.ts': {
 		'src/lib/api/errors.ts': 'parseRetryAfter only (the 429 countdown): no I/O.',
@@ -415,7 +455,23 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	// setChoiceRef(cookies, deviceHash, token), which now writes lk_company_choice_ref as `<hash>.<HMAC(hash, token)>`
 	// (the BFF's cookie secret, its own label), so a hash planted by script is never trusted at the picker. Go call,
 	// other cookies, imports and callees unchanged; nothing logged. Hash by scratch sha256 script, not from a failure.
-	'(auth)/signin/+page.server.ts': '90c18ebfd85d95fb5d5781ca',
+	// Second factor review (2026-12-19, PL-WebB Task 5), read in full. The one Go call is unchanged (goAuthFetch POST
+	// /v1/auth/login with the email's X-Device-Token). Its answer is now mapped by signin-continuation.ts
+	// (continueSignIn: same branches, plus 403 mfa_required / mfa_enrolment_required, which parks lk_mfa and
+	// lk_mfa_ref and drops a session already in the browser). The load now also calls clearMfaChallenge. Nothing
+	// logged; no password or code in any returned value. Hash by scratch sha256 script, not from a failure.
+	'(auth)/signin/+page.server.ts': '26d1f9a394b82001cb705478',
+	// New (2026-12-19, PL-WebB Task 5), read in full. load: redirect to /signin without lk_mfa; no call. Action:
+	// one Go call, POST /v1/auth/login/mfa {mfa_token, code} with X-Device-Token from the parked email's cookie;
+	// cookies only through continueSignIn (session on 200, choice on company_choice_required, restart on 401
+	// mfa_challenge_expired). The code is never returned to the page and nothing is logged.
+	'(auth)/signin/verify/+page.server.ts': 'e694d9f92dad4e149b8816fb',
+	// New (2026-12-19, PL-WebB Task 5), read in full. load (no-store): POST /v1/auth/login/mfa/enrolment {mfa_token},
+	// the secret and otpauth URI go to the page (they are what it shows). Action `confirm`: POST
+	// .../enrolment/confirmation {mfa_token, code} with X-Device-Token; the session is written by establishSession
+	// (or the company choice parked) and only the recovery codes and the next path are returned: no token reaches
+	// the page. Nothing logged.
+	'(auth)/signin/setup/+page.server.ts': '6dc486452ad417952a57ecdd',
 	// New (2026-12-07, ADR 0079, BFF_API_CHANGES 5m parts 2 and 3), read in full. Go calls: load, sign-in mode POST
 	// /v1/auth/login/companies (goAuthFetch, the parked token in the body); load, switch mode GET capabilities
 	// (loadCapabilities); action, sign-in mode POST /v1/auth/login/company (goAuthFetch, token + membership_id);

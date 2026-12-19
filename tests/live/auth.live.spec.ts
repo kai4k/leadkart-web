@@ -16,6 +16,7 @@ import {
 	signIn,
 	test
 } from './helpers.ts';
+import { hasSecondFactor, recoveryCodeFor } from './enrolment.ts';
 import { addMember, asOwnPersonInCompany, switchOffMember, hydrated } from './flows.ts';
 import { inOwnContext } from './session.ts';
 
@@ -80,7 +81,8 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	// keeps it, so the person is the file's staff person (a per-run password, switched off at teardown), never the Super
 	// Admin (tests/unit/live/mint.test.ts pins both)
 	const { email, password } = fileCredentials(import.meta.filename);
-	await signIn(page, email, password);
+	// where Go requires a second factor of staff (CI), the password alone lands on /signin/verify
+	expect(await signIn(page, email, password)).toBe(hasSecondFactor(email));
 	await page.waitForURL(/\/home$/);
 	await hydrated(page);
 	expect((await context.cookies()).map((c) => c.name)).toEqual(
@@ -113,6 +115,21 @@ test('sign in, sign out: the cookies go and a protected route sends you back to 
 	await page.goto('/home');
 	await page.waitForURL(/\/signin/);
 	await expect(page.getByRole('button', { name: /sign in/i })).toBeVisible();
+	expectClean(diag);
+});
+
+// the test above signs in with a TOTP; this is the other way past the second step
+test('a recovery code passes the second step of a sign-in', async ({ page, diag }) => {
+	const { email, password } = fileCredentials(import.meta.filename);
+	test.skip(!hasSecondFactor(email), 'Go asks this person for no second factor');
+	await page.goto('/signin');
+	await hydrated(page);
+	await submitSignIn(page, email, password);
+	await page.waitForURL(/\/signin\/verify$/);
+	await page.getByRole('button', { name: /recovery code/i }).click();
+	await page.getByRole('textbox', { name: /code/i }).fill(recoveryCodeFor(email));
+	await page.getByRole('button', { name: 'Verify', exact: true }).click();
+	await page.waitForURL(/\/home$/);
 	expectClean(diag);
 });
 

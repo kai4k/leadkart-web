@@ -18,10 +18,12 @@ function jar(values: Record<string, string> = {}) {
 }
 const run = (cookies: ReturnType<typeof jar>) =>
 	(load as (e: never) => unknown)({ cookies } as never) as { notice: string | null };
-/** What one visit deletes besides the notice: the parked company choice, always. */
+/** What one visit deletes besides the notice: the parked company choice and second factor, always. */
 const CHOICE_DELETES = [
 	['lk_company_choice', { path: '/choose-company' }],
-	['lk_company_choice_ref', { path: '/choose-company' }]
+	['lk_company_choice_ref', { path: '/choose-company' }],
+	['lk_mfa', { path: '/signin' }],
+	['lk_mfa_ref', { path: '/signin' }]
 ];
 const NOTICE_DELETE = ['lk_signin_notice', { path: '/signin' }];
 

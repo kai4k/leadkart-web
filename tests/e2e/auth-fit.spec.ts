@@ -1,5 +1,6 @@
 import { expect, test, type BrowserContext, type Page } from './helpers/test';
 import { parkCompanyChoice } from './helpers/company-choice';
+import { parkMfaChallenge } from './helpers/mfa';
 import { resetMock } from './helpers/mock';
 import { FIT_SCREENS, SHORT_SCREENS } from './helpers/screens';
 
@@ -19,7 +20,8 @@ const ROUTES: ReadonlyArray<{
 	setup?: (context: BrowserContext) => Promise<void>;
 }> = [
 	{ name: 'signin', path: '/signin' },
-	{ name: 'choose-company', path: '/choose-company', setup: parkCompanyChoice }
+	{ name: 'choose-company', path: '/choose-company', setup: parkCompanyChoice },
+	{ name: 'signin/verify', path: '/signin/verify', setup: parkMfaChallenge }
 ];
 
 /** Below the promise: widths and heights the frame still has to survive, with vertical scroll allowed. */

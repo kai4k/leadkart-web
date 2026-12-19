@@ -60,6 +60,7 @@
 	import LazyPage from '#lib/components/layout/LazyPage.svelte';
 	import HandoverDialog from '#lib/components/data/HandoverDialog.svelte';
 	import { HandoverTray } from '#lib/features/users/app.ts';
+	import { MfaCodeField, QrCode, RecoveryCodes } from '#lib/features/auth/app.ts';
 	import PickTable from '#lib/components/data/PickTable.svelte';
 	import LinesTable from '#lib/components/data/LinesTable.svelte';
 	import type { HandoverConfig } from '#lib/components/data/handover-config.ts';
@@ -717,6 +718,16 @@
 			Shown only now. Give it to Asha Verma by phone, then close this. It cannot be shown again, and
 			it works for 24 hours.
 		</OneTimeSecret>
+	</div>
+
+	{@render row(
+		'QrCode, MfaCodeField, RecoveryCodes',
+		'Two-step sign-in: the code to scan (dark on light in both modes), the field a code is typed into, and the recovery codes shown once with Copy and Download.'
+	)}
+	<div class="stack max-w-(--size-auth-card)">
+		<QrCode value="otpauth://totp/LeadKart:asha?secret=JBSWY3DPEHPK3PXP" label="Sample code" />
+		<MfaCodeField allowRecovery />
+		<RecoveryCodes codes={['k7m2p-9qrsa', 'b3n4c-5d6ef', 'h2j3k-4m5np', 'q6r7s-2t3uv']} />
 	</div>
 
 	{@render row(
