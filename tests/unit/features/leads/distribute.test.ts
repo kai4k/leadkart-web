@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '#lib/api/errors.ts';
+import { BulkAssignLeadsResponse } from '#lib/api/generated/openapi-zod.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 import { leadBulkActions } from '#lib/features/leads/bulk-actions.ts';
 import { distribute, notMoved, splitEvenly } from '#lib/features/leads/handover/service.ts';
 import { distributionSummary } from '#lib/features/leads/handover/view-models.ts';
@@ -7,7 +9,11 @@ import type { BulkAssignResult } from '#lib/features/leads/handover/schemas.ts';
 
 const ids = (n: number) => Array.from({ length: n }, (_, i) => `lead-${i + 1}`);
 const done = (assigned: number, skipped: BulkAssignResult['skipped'] = []): BulkAssignResult => ({
-	batch_id: 'batch',
+	// The split's ids here are readable stand-ins, not UUIDs, so only the batch comes from the generator.
+	...fake(BulkAssignLeadsResponse, {
+		batch_id: '00000000-0000-4000-8000-000000000001',
+		skipped: []
+	}),
 	assigned,
 	skipped,
 	remaining: 0

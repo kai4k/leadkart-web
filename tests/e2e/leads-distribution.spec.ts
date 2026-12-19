@@ -7,15 +7,19 @@ import { DistributionRulesDto } from '#lib/api/generated/contract/crm.ts';
 
 /** Distribution rules (2.11): the page only; Go's contract is proven in `tests/live`. */
 
-const RULES = fake(DistributionRulesDto, {
-	rules: [],
-	cap_open_leads: null,
-	fallback_membership_id: null,
-	first_call_hours: null,
-	updated_at: null,
-	updated_by_membership_id: null,
-	version: 0
-});
+const RULES = fake(
+	DistributionRulesDto,
+	{
+		rules: [],
+		cap_open_leads: null,
+		fallback_membership_id: null,
+		first_call_hours: null,
+		updated_at: null,
+		updated_by_membership_id: null,
+		version: 0
+	},
+	{ seed: 1 }
+);
 
 async function admin(page: Page, permissions: string[]) {
 	await signInAsTier(page, {
@@ -26,7 +30,7 @@ async function admin(page: Page, permissions: string[]) {
 	});
 	await registerMocks([
 		{ method: 'GET', path: '/api/v1/crm/distribution-rules', status: 200, body: RULES },
-		{ method: 'PUT', path: '/api/v1/crm/distribution-rules', status: 204, body: null }
+		{ method: 'PUT', path: '/api/v1/crm/distribution-rules', status: 204 }
 	]);
 }
 

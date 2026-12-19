@@ -6,6 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 import { addMessages, init } from 'svelte-i18n';
 import en from '#lib/i18n/locales/en.json';
+import { DistributionRuleDto } from '#lib/api/generated/openapi-zod.ts';
+import { fake } from '../../../support/fake/vitest.ts';
 
 const state = vi.hoisted(() => ({
 	held: new Set<string>(),
@@ -56,7 +58,10 @@ vi.mock('#lib/features/users/index.ts', () => ({
 }));
 
 import DistributionRules from '#lib/features/leads/distribution/components/DistributionRules.svelte';
-import { distributionRulesSchema } from '#lib/features/leads/distribution/schemas.ts';
+import {
+	distributionRulesSchema,
+	rulesFormSchema
+} from '#lib/features/leads/distribution/schemas.ts';
 import { P } from '#lib/features/auth/permissions.ts';
 
 addMessages('en', en);
@@ -102,6 +107,36 @@ const button = (name: string) =>
 	[...document.querySelectorAll('button')].find(
 		(b) => (b.getAttribute('aria-label') ?? b.textContent ?? '').trim() === name
 	);
+
+describe('a rule', () => {
+	it('takes at most 50 people, as Go does', () => {
+		const rule = (n: number) => ({
+			rules: [
+				{
+					...fake(DistributionRuleDto, {
+						kind: 'round_robin',
+						pincode_prefixes: [],
+						districts: [],
+						states: [],
+						members: Array.from(
+							{ length: n },
+							(_, i) => `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`
+						)
+					}),
+					key: 1
+				}
+			],
+			cap_open_leads: null,
+			fallback_membership_id: '',
+			first_call_hours: null,
+			reason: 'Cover the new area'
+		});
+		expect(rulesFormSchema.safeParse(rule(50)).success).toBe(true);
+		expect(rulesFormSchema.safeParse(rule(51)).error?.issues).toMatchObject([
+			{ path: ['rules[0].members'], message: 'form.errors.tooMany' }
+		]);
+	});
+});
 
 describe('distribution rules', () => {
 	it('rules save in order', async () => {

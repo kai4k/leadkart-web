@@ -9,7 +9,8 @@ import {
 	MarketplaceLeadDetailDto,
 	LeadWalletEntryDto,
 	MarketplaceLeadDto,
-	PurchaseDto
+	PurchaseDto,
+	QuoteDto
 } from '../../src/lib/api/generated/openapi-zod.ts';
 
 /**
@@ -19,7 +20,11 @@ import {
 
 const U = (n: number) => `00000000-0000-4000-8000-0000000007${String(n).padStart(2, '0')}`;
 const BROWSE = ['marketplace.leads.browse', 'marketplace.wallet.read'];
-const FREE = { pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 25000 } as const;
+const FREE = fake(
+	QuoteDto,
+	{ pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 25000 },
+	{ seed: 1 }
+);
 
 const lead = (n: number, over: Overrides<typeof MarketplaceLeadDto> = {}) =>
 	fake(MarketplaceLeadDto, {
@@ -272,7 +277,11 @@ test.describe('Marketplace: buy', () => {
 	});
 
 	test('paid mode shows the exact price; Go decides whether Buy is open', async ({ page }) => {
-		const paid = { pricing_mode: 'paid', amount_paisa: 25000, list_price_paisa: 25000 } as const;
+		const paid = fake(QuoteDto, {
+			pricing_mode: 'paid',
+			amount_paisa: 25000,
+			list_price_paisa: 25000
+		});
 		await registerMocks([
 			{
 				method: 'GET',
@@ -297,7 +306,11 @@ test.describe('Marketplace: buy', () => {
 	test('paid mode never blocks by itself: with no block from Go, Buy stays open', async ({
 		page
 	}) => {
-		const paid = { pricing_mode: 'paid', amount_paisa: 49950, list_price_paisa: 49950 } as const;
+		const paid = fake(QuoteDto, {
+			pricing_mode: 'paid',
+			amount_paisa: 49950,
+			list_price_paisa: 49950
+		});
 		await registerMocks([
 			{
 				method: 'GET',
@@ -322,7 +335,7 @@ test.describe('Marketplace: buy', () => {
 test.describe('Marketplace: my purchases', () => {
 	const READ = ['marketplace.purchases.read', 'marketplace.leads.browse', 'crm.leads.read'];
 	const OTHER = '00000000-0000-4000-8000-000000000b02';
-	const bought = (n: number, over: Overrides<typeof PurchaseDto> = {}) =>
+	const fakeBought = (n: number, over: Overrides<typeof PurchaseDto> = {}) =>
 		fake(PurchaseDto, {
 			id: U(60 + n),
 			lead_id: U(n),
@@ -335,7 +348,7 @@ test.describe('Marketplace: my purchases', () => {
 			buyer_membership_id: n === 1 ? TEST_MEMBERSHIP_ID : OTHER,
 			...over
 		});
-	const purchasesPage = (items: ReturnType<typeof bought>[]) => ({
+	const purchasesPage = (items: ReturnType<typeof fakeBought>[]) => ({
 		items,
 		has_more: false,
 		sort: 'purchased_at:desc'
@@ -344,13 +357,13 @@ test.describe('Marketplace: my purchases', () => {
 	test('lists purchases with who bought, and opens one with its lead in Leads', async ({
 		page
 	}) => {
-		const one = bought(1, { crm_lead_id: U(91) });
+		const one = fakeBought(1, { crm_lead_id: U(91) });
 		await registerMocks([
 			{
 				method: 'GET',
 				path: '/api/v1/marketplace/purchases',
 				status: 200,
-				body: purchasesPage([one, bought(2, { crm_lead_id: U(92), crm_linked_existing: true })])
+				body: purchasesPage([one, fakeBought(2, { crm_lead_id: U(92), crm_linked_existing: true })])
 			},
 			{ method: 'GET', path: `/api/v1/marketplace/purchases/${one.id}`, status: 200, body: one },
 			{
@@ -375,7 +388,7 @@ test.describe('Marketplace: my purchases', () => {
 	});
 
 	test('a stalled purchase offers Try again', async ({ page }) => {
-		const stuck = bought(3, { state: 'pending', crm_lead_id: null, stalled: true });
+		const stuck = fakeBought(3, { state: 'pending', crm_lead_id: null, stalled: true });
 		await registerMocks([
 			{
 				method: 'GET',
@@ -401,7 +414,7 @@ test.describe('Marketplace: my purchases', () => {
 	});
 
 	test('a failed purchase says so in its title and why', async ({ page }) => {
-		const failed = bought(4, {
+		const failed = fakeBought(4, {
 			state: 'failed',
 			failure_code: 'lead_sold_out',
 			crm_lead_id: null,

@@ -31,15 +31,17 @@ import {
 import { fake } from '../../../support/fake/vitest.ts';
 
 const NOW = new Date('2026-12-18T10:00:00+05:30');
-const lead = (over: Parameters<typeof fake<typeof MarketplaceLeadDto>>[1] = {}) =>
+const fakeLead = (over: Parameters<typeof fake<typeof MarketplaceLeadDto>>[1] = {}) =>
 	marketplaceLeadSchema.parse(fake(MarketplaceLeadDto, over));
-const wallet = (over: Parameters<typeof fake<typeof LeadWalletResponse>>[1] = {}) =>
+const fakeWallet = (over: Parameters<typeof fake<typeof LeadWalletResponse>>[1] = {}) =>
 	walletSchema.parse(fake(LeadWalletResponse, over));
 
 describe('toLeadCard', () => {
 	it('shows Free during pilot with the list price beside it', () => {
 		const c = toLeadCard(
-			lead({ quote: { pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 50000 } }),
+			fakeLead({
+				quote: { pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 50000 }
+			}),
 			NOW
 		);
 		expect(c.quote).toEqual({ free: true, text: 'Free during pilot', listText: '₹500' });
@@ -47,7 +49,7 @@ describe('toLeadCard', () => {
 
 	it('shows the price of a paid quote', () => {
 		const c = toLeadCard(
-			lead({ quote: { pricing_mode: 'paid', amount_paisa: 75000, list_price_paisa: 75000 } }),
+			fakeLead({ quote: { pricing_mode: 'paid', amount_paisa: 75000, list_price_paisa: 75000 } }),
 			NOW
 		);
 		expect(c.quote).toEqual({ free: false, text: '₹750' });
@@ -57,13 +59,13 @@ describe('toLeadCard', () => {
 		expect(slotsText({ exclusive: false, buyers: 3, sale_limit: 6 })).toBe('3 of 6 bought');
 		expect(slotsText({ exclusive: true, buyers: 0, sale_limit: 1 })).toBe('Exclusive');
 		expect(
-			toLeadCard(lead({ exclusive: false, buyers: 3, sale_limit: 6, slots_left: 3 }), NOW).slots
+			toLeadCard(fakeLead({ exclusive: false, buyers: 3, sale_limit: 6, slots_left: 3 }), NOW).slots
 		).toMatchObject({ text: '3 of 6 bought', bought: 3, total: 6, left: 3 });
 	});
 
 	it('names the place without repeating the city as the district, and masks the pincode', () => {
 		const c = toLeadCard(
-			lead({ city: 'Pune', district: 'Pune', state: 'Maharashtra', pincode_masked: '411***' }),
+			fakeLead({ city: 'Pune', district: 'Pune', state: 'Maharashtra', pincode_masked: '411***' }),
 			NOW
 		);
 		expect(c).toMatchObject({ place: 'Pune', state: 'Maharashtra', pincode: '411***' });
@@ -76,7 +78,11 @@ describe('toLeadCard', () => {
 
 	it('shares the Leads wording for the profile', () => {
 		const c = toLeadCard(
-			lead({ business_type: 'ThirdParty', medicine_system: 'Ayurvedic', order_value: 'Upto25000' }),
+			fakeLead({
+				business_type: 'ThirdParty',
+				medicine_system: 'Ayurvedic',
+				order_value: 'Upto25000'
+			}),
 			NOW
 		);
 		expect(c.chips).toEqual(expect.arrayContaining(['Third-party', 'Ayurvedic', 'Up to ₹25,000']));
@@ -113,14 +119,14 @@ describe('toLeadDetail', () => {
 });
 
 describe('purchases', () => {
-	const p = (over: Parameters<typeof fake<typeof PurchaseDto>>[1] = {}) =>
+	const fakePurchase = (over: Parameters<typeof fake<typeof PurchaseDto>>[1] = {}) =>
 		purchaseSchema.parse(fake(PurchaseDto, over));
 
 	it('Confirming, Bought and Failed', () => {
 		const name = () => 'Asha';
-		expect(toPurchaseRow(p({ state: 'pending' }), name).stateLabel).toBe('Confirming');
-		expect(toPurchaseRow(p({ state: 'confirmed' }), name).stateLabel).toBe('Bought');
-		expect(toPurchaseRow(p({ state: 'failed', lead: null }), name)).toMatchObject({
+		expect(toPurchaseRow(fakePurchase({ state: 'pending' }), name).stateLabel).toBe('Confirming');
+		expect(toPurchaseRow(fakePurchase({ state: 'confirmed' }), name).stateLabel).toBe('Bought');
+		expect(toPurchaseRow(fakePurchase({ state: 'failed', lead: null }), name)).toMatchObject({
 			stateLabel: 'Failed',
 			lead: null
 		});
@@ -128,7 +134,7 @@ describe('purchases', () => {
 
 	it('a free purchase shows the list price beside it', () => {
 		const row = toPurchaseRow(
-			p({ pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 50000 }),
+			fakePurchase({ pricing_mode: 'complimentary', amount_paisa: 0, list_price_paisa: 50000 }),
 			() => 'You'
 		);
 		expect(row.price).toEqual({ free: true, text: 'Free', listText: '₹500' });
@@ -146,7 +152,7 @@ describe('purchases', () => {
 describe('the account', () => {
 	it('toWallet: unlimited and fixed', () => {
 		const fixed = toWallet(
-			wallet({
+			fakeWallet({
 				mode: 'complimentary',
 				allowance_total: 50,
 				allowance_used: 12,
@@ -164,7 +170,7 @@ describe('the account', () => {
 		});
 		expect(fixed.endsText).toMatch(/^Ends .*2027/);
 		const open = toWallet(
-			wallet({
+			fakeWallet({
 				mode: 'complimentary',
 				allowance_total: null,
 				allowance_left: null,
@@ -198,46 +204,49 @@ describe('the account', () => {
 	});
 
 	describe('allowanceBlock', () => {
-		const base = {
-			mode: 'complimentary' as const,
-			block: null,
-			allowance_total: 50,
-			allowance_left: 38,
-			ends_on: '2027-03-31',
-			daily_cap: 5,
-			used_today: 1
-		};
+		const fakeBase = () =>
+			fakeWallet({
+				mode: 'complimentary',
+				block: null,
+				allowance_total: 50,
+				allowance_left: 38,
+				ends_on: '2027-03-31',
+				daily_cap: 5,
+				used_today: 1
+			});
 		it('is null when nothing blocks', () => {
-			expect(allowanceBlock(base, '2026-12-18')).toBeNull();
+			expect(allowanceBlock(fakeBase(), '2026-12-18')).toBeNull();
 		});
 		it('allowance blocks buying when used up', () => {
-			expect(allowanceBlock({ ...base, allowance_left: 0 }, '2026-12-18')).toBe(
+			expect(allowanceBlock({ ...fakeBase(), allowance_left: 0 }, '2026-12-18')).toBe(
 				'allowance_exhausted'
 			);
 		});
 		it('daily cap resets at IST midnight: Go answers the day, the web trusts a block it names', () => {
-			expect(allowanceBlock({ ...base, used_today: 5 }, '2026-12-18')).toBe('daily_cap_reached');
+			expect(allowanceBlock({ ...fakeBase(), used_today: 5 }, '2026-12-18')).toBe(
+				'daily_cap_reached'
+			);
 			expect(
-				allowanceBlock({ ...base, block: 'daily_cap_reached', used_today: 5 }, '2026-12-19')
+				allowanceBlock({ ...fakeBase(), block: 'daily_cap_reached', used_today: 5 }, '2026-12-19')
 			).toBe('daily_cap_reached');
 		});
 		it('ended allowance', () => {
-			expect(allowanceBlock({ ...base, ends_on: '2026-12-17' }, '2026-12-18')).toBe(
+			expect(allowanceBlock({ ...fakeBase(), ends_on: '2026-12-17' }, '2026-12-18')).toBe(
 				'entitlement_ended'
 			);
-			expect(allowanceBlock({ ...base, ends_on: '2026-12-18' }, '2026-12-18')).toBeNull();
+			expect(allowanceBlock({ ...fakeBase(), ends_on: '2026-12-18' }, '2026-12-18')).toBeNull();
 		});
 		it("paid mode is never blocked by the web: only Go's block or a date says so", () => {
-			expect(allowanceBlock({ ...base, allowance_total: null }, '2026-12-18')).toBeNull();
+			expect(allowanceBlock({ ...fakeBase(), allowance_total: null }, '2026-12-18')).toBeNull();
 			expect(
 				allowanceBlock(
-					{ ...base, allowance_total: null, block: 'paid_mode_unavailable' },
+					{ ...fakeBase(), allowance_total: null, block: 'paid_mode_unavailable' },
 					'2026-12-18'
 				)
 			).toBe('paid_mode_unavailable');
 		});
 		it('Go names the block first', () => {
-			expect(allowanceBlock({ ...base, block: 'entitlement_ended' }, '2026-12-18')).toBe(
+			expect(allowanceBlock({ ...fakeBase(), block: 'entitlement_ended' }, '2026-12-18')).toBe(
 				'entitlement_ended'
 			);
 		});
@@ -246,20 +255,17 @@ describe('the account', () => {
 
 describe('the lists send what Go reads', () => {
 	it('browseParams: multi-value filters as lists, slots_min and the price bounds as numbers', () => {
-		const p = browseParams(
-			{
-				state: ['Maharashtra', 'Gujarat', ' '],
-				pincode_prefix: ['411', 'abc'],
-				tier: ['premium'],
-				exclusive: 'true',
-				has_gst: 'false',
-				price_max: '75000',
-				slots_min: '2',
-				verified_within_days: '30'
-			},
-			'pune',
-			'price:asc'
-		);
+		const FORM_FILTERS = {
+			state: ['Maharashtra', 'Gujarat', ' '],
+			pincode_prefix: ['411', 'abc'],
+			tier: ['premium'],
+			exclusive: 'true',
+			has_gst: 'false',
+			price_max: '75000',
+			slots_min: '2',
+			verified_within_days: '30'
+		};
+		const p = browseParams(FORM_FILTERS, 'pune', 'price:asc');
 		expect(p).toEqual({
 			state: ['Maharashtra', 'Gujarat'],
 			pincode_prefix: ['411'],
@@ -340,13 +346,13 @@ describe('what the screens read from the view models (no string surgery in a com
 	it('a price is never rounded: paise show, whole rupees do not', () => {
 		expect(
 			toLeadCard(
-				lead({ quote: { pricing_mode: 'paid', amount_paisa: 49950, list_price_paisa: 49950 } }),
+				fakeLead({ quote: { pricing_mode: 'paid', amount_paisa: 49950, list_price_paisa: 49950 } }),
 				NOW
 			).quote.text
 		).toBe('₹499.50');
 		expect(
 			toLeadCard(
-				lead({ quote: { pricing_mode: 'paid', amount_paisa: 25000, list_price_paisa: 25000 } }),
+				fakeLead({ quote: { pricing_mode: 'paid', amount_paisa: 25000, list_price_paisa: 25000 } }),
 				NOW
 			).quote.text
 		).toBe('₹250');
@@ -370,7 +376,7 @@ describe('what the screens read from the view models (no string surgery in a com
 	});
 	it('the wallet gives its parts, one number for words and meter, and the balance only under paid', () => {
 		const w = toWallet(
-			wallet({
+			fakeWallet({
 				mode: 'complimentary',
 				allowance_total: 50,
 				allowance_used: 20,
@@ -384,11 +390,11 @@ describe('what the screens read from the view models (no string surgery in a com
 		expect(w.endsOn).toMatch(/2027/);
 		expect(w.endsOn).not.toMatch(/^Ends/);
 		expect(w.paid).toBe(false);
-		expect(toWallet(wallet({ mode: 'paid', allowance_total: null })).paid).toBe(true);
+		expect(toWallet(fakeWallet({ mode: 'paid', allowance_total: null })).paid).toBe(true);
 	});
 	it('the card says when it was verified without its label', () => {
 		expect(
-			toLeadCard(lead({ last_verified_at: '2026-12-08T10:00:00+05:30' }), NOW).verifiedWhen
+			toLeadCard(fakeLead({ last_verified_at: '2026-12-08T10:00:00+05:30' }), NOW).verifiedWhen
 		).not.toMatch(/^Verified/);
 	});
 	it('a failed purchase is not "a lead no longer on sale": its row says it did not go through', () => {

@@ -14,15 +14,16 @@ import {
 import { toLeadCard } from '#lib/features/marketplace/view-models.ts';
 import { fake } from '../../../support/fake/vitest.ts';
 
-const PII = {
-	contact_name: 'Ramesh Kumar',
-	mobile_e164: '+919876543210',
-	email: 'ramesh@example.in',
-	gst_number: '27ABCDE1234F1Z5',
-	pan_number: 'ABCDE1234F',
-	street: '12 Market Road',
-	pincode: '411001'
-};
+/** The private keys Go never puts on a browse answer, with values the screen must never show. */
+const PII: Record<string, string> = Object.fromEntries([
+	['contact_name', 'Ramesh Kumar'],
+	['mobile_e164', '+919876543210'],
+	['email', 'ramesh@example.in'],
+	['gst_number', '27ABCDE1234F1Z5'],
+	['pan_number', 'ABCDE1234F'],
+	['street', '12 Market Road'],
+	['pincode', '411001']
+]);
 
 describe('the storefront answer', () => {
 	it('an unknown additive field parses and is dropped', () => {
