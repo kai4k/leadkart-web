@@ -90,6 +90,18 @@ export function liftGlobalSuspension(personId: string): Promise<PersonDto | null
 }
 
 /**
+ * Turn a staff member's second factor off so they can set it up again (`platform.users.manage`, a reason for audit).
+ * The person as `GET` returns it, or `null` on 204.
+ */
+export function resetPersonMfa(personId: string, reason: string): Promise<PersonDto | null> {
+	return api.postResource(
+		`/v1/platform/persons/${seg(personId)}/mfa-resets`,
+		{ reason },
+		personDtoSchema
+	);
+}
+
+/**
  * LeadKart staff change a person's sign-in email (ADR 0078, `platform.users.manage`): the person as `GET` returns it,
  * or `null` on 204 (the caller may not read it).
  */

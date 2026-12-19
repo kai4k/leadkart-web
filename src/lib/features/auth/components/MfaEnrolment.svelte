@@ -3,7 +3,6 @@
 	import { resolve } from '$app/paths';
 	import type { ActionResult } from '$app/forms';
 	import { announceContextChange } from '#lib/api/operator-scope.ts';
-	import { OneTimeSecret } from '#lib/components/data/index.ts';
 	import ActionForm from '#lib/components/form/ActionForm.svelte';
 	import { Alert, AuthCard } from '#lib/components/ui/index.ts';
 	import { Button } from '#lib/components/ui/button/index.ts';
@@ -11,7 +10,7 @@
 	import type { ActionData, PageData } from '../../../../routes/(auth)/signin/setup/$types';
 	import { createMfaAnswer, type MfaAnswer } from '../mfa-answer.svelte.ts';
 	import MfaCodeField from '#lib/components/form/MfaCodeField.svelte';
-	import QrCode from './QrCode.svelte';
+	import MfaSecretKey from './MfaSecretKey.svelte';
 	import RecoveryCodes from './RecoveryCodes.svelte';
 
 	/**
@@ -33,9 +32,6 @@
 		'/must-change-password': () => resolve('/(app)/must-change-password'),
 		'/choose-company': () => resolve('/(auth)/choose-company')
 	} as const;
-
-	/** The key in fours, the way it is typed into an app. */
-	const grouped = (secret: string): string => secret.match(/.{1,4}/g)?.join(' ') ?? secret;
 
 	function onResult(result: ActionResult) {
 		// the first code opened a session: the other tabs reload instead of collecting 409s
@@ -60,14 +56,7 @@
 {:else}
 	<AuthCard title={$_('auth.mfa.setup.title')} subtitle={$_('auth.mfa.setup.subtitle')}>
 		{#if data.state === 'enrol'}
-			<QrCode value={data.otpauthUri} label={$_('auth.mfa.setup.qrLabel')} />
-			<OneTimeSecret
-				value={data.secret}
-				display={grouped(data.secret)}
-				label={$_('auth.mfa.setup.secretLabel')}
-				copyLabel={$_('auth.mfa.setup.copySecret')}
-				testId="mfa-secret"
-			/>
+			<MfaSecretKey secret={data.secret} otpauthUri={data.otpauthUri} />
 			<ActionForm
 				id="mfa-setup-form"
 				action="?/confirm"

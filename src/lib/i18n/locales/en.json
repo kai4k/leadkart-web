@@ -169,6 +169,29 @@
 			"email": {
 				"title": "Sign-in email",
 				"description": "LeadKart sends no email, so an address changes only when an admin approves your request or edits it for you."
+			},
+			"twoStep": {
+				"title": "Two-step sign-in",
+				"description": "A code from your authenticator app, asked for after your password.",
+				"loadFailed": "Two-step sign-in could not be loaded. Refresh the page to try again.",
+				"setUpOn": "Set up on {date}",
+				"codesLeft": "{count, plural, one {# recovery code left} other {# recovery codes left}}",
+				"notSetUp": "Your account needs two-step sign-in. You set it up the next time you sign in.",
+				"newCodes": "New recovery codes",
+				"replace": "Replace authenticator",
+				"dialog": {
+					"codes": {
+						"title": "New recovery codes",
+						"description": "Your old codes stop working as soon as the new ones are made.",
+						"submit": "Make new codes"
+					},
+					"replace": {
+						"title": "Replace authenticator",
+						"description": "Your current authenticator keeps working until a code from the new one is accepted.",
+						"submit": "Continue",
+						"prove": "Use this authenticator"
+					}
+				}
 			}
 		}
 	},

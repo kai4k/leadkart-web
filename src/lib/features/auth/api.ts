@@ -24,6 +24,9 @@ import {
 	userDtoSchema,
 	listSessionsResponseSchema,
 	revokeOtherSessionsResponseSchema,
+	mfaStatusSchema,
+	mfaSecretSchema,
+	recoveryCodesSchema,
 	type capabilitiesSchema
 } from './schemas';
 import type { UserDto, SessionDto } from './types';
@@ -57,6 +60,26 @@ export async function logout(): Promise<void> {
 /** Confirm the second factor of this session (POST /api/auth/step-up, which keeps the new token in the cookie). */
 export async function stepUp(code: string): Promise<void> {
 	await api.postResource('/auth/step-up', { code }, z.null());
+}
+
+/** The caller's own second factor. */
+export function mfaStatus(signal?: AbortSignal) {
+	return api.get('/v1/auth/me/mfa', mfaStatusSchema, { signal });
+}
+
+/** Ten new recovery codes; the old ones stop working. Needs a confirmed second factor within 5 minutes. */
+export function regenerateRecoveryCodes() {
+	return api.postJson('/v1/auth/me/mfa/recovery-codes', undefined, recoveryCodesSchema);
+}
+
+/** A new authenticator key; the old one works until a code from this one is proved. Needs a step-up. */
+export function startAuthenticator() {
+	return api.postJson('/v1/auth/me/mfa/enrolment', undefined, mfaSecretSchema);
+}
+
+/** Prove the new key: it replaces the old one and answers ten recovery codes. */
+export function confirmAuthenticator(code: string) {
+	return api.postJson('/v1/auth/me/mfa/enrolment/confirmation', { code }, recoveryCodesSchema);
 }
 
 /**

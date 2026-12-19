@@ -22,12 +22,14 @@
 	import { createEnterScope } from '#lib/features/operator/scope/index.ts';
 	import { EnterScopeDialog } from '#lib/features/operator/scope/app.ts';
 	import { QueryState } from '#lib/components/feedback/index.ts';
-	import { ArrowRight, Pause, Play, Icon, Building2 } from '#lib/icons/index.ts';
+	import ReasonConfirmDialog from '#lib/components/feedback/ReasonConfirmDialog.svelte';
+	import { ArrowRight, Pause, Play, RotateCcw, Icon, Building2 } from '#lib/icons/index.ts';
 	import {
 		personDetailQuery,
 		personMembershipsQuery,
 		personRecovery,
-		liftGlobalSuspensionMutation
+		liftGlobalSuspensionMutation,
+		resetPersonMfaMutation
 	} from '../queries';
 	import { AccountRecoveryActions } from '#lib/features/account-recovery/index.ts';
 	import {
@@ -46,6 +48,8 @@
 	let { personId }: Props = $props();
 
 	const suspendDialog = createDialogState<PersonDto>();
+	const mfaDialog = createDialogState<PersonDto>();
+	const mfaReset = resetPersonMfaMutation();
 
 	const query = personDetailQuery(() => personId);
 	// created once, asked only once the person exists (a 404 person has no memberships to fetch)
@@ -62,6 +66,13 @@
 	const canRecover = (p: PersonDto): boolean =>
 		canManage &&
 		p.is_active &&
+		p.id !== session.principal?.personId &&
+		session.capabilities?.impersonation === undefined;
+
+	// a staff member who lost their phone: the same right, never one's own, and only when there is a factor to reset
+	const canResetMfa = (p: PersonDto): boolean =>
+		canManage &&
+		p.mfa_enrolled &&
 		p.id !== session.principal?.personId &&
 		session.capabilities?.impersonation === undefined;
 
@@ -82,7 +93,8 @@
 		{@const lifecycle = personLifecycle(personLifecycleKey(p))}
 		<DetailPane
 			testId="person-detail"
-			footer={canManage && (canGloballySuspend(p) || canLiftSuspension(p) || canRecover(p))
+			footer={canManage &&
+			(canGloballySuspend(p) || canLiftSuspension(p) || canRecover(p) || canResetMfa(p))
 				? actions
 				: undefined}
 		>
@@ -174,6 +186,11 @@
 					target={personRecovery}
 				/>
 			{/if}
+			{#if canResetMfa(p)}
+				<Button variant="ghost" onclick={() => mfaDialog.show(p)}>
+					<Icon icon={RotateCcw} size="sm" /> Reset two-step sign-in
+				</Button>
+			{/if}
 			{#if canGloballySuspend(p)}
 				<Button variant="ghost" onclick={() => suspendDialog.show(p)}>
 					<Icon icon={Pause} size="sm" /> Globally suspend
@@ -191,5 +208,24 @@
 	bind:open={suspendDialog.open}
 	person={suspendDialog.target}
 	onOpenChange={suspendDialog.onOpenChange}
+/>
+<ReasonConfirmDialog
+	bind:open={mfaDialog.open}
+	onOpenChange={mfaDialog.onOpenChange}
+	title="Reset two-step sign-in"
+	description={`${mfaDialog.target ? personDisplayName(mfaDialog.target) : 'This person'} signs in with their password and sets up an authenticator again.`}
+	confirmLabel="Reset two-step sign-in"
+	variant="danger"
+	reasonMaxLength={500}
+	messages={{
+		failed: 'Two-step sign-in was not reset. Try again.',
+		forbidden: "You cannot reset this person's two-step sign-in.",
+		notFound: 'This person is no longer available to you.',
+		conflict: 'This person has no two-step sign-in to reset.'
+	}}
+	onConfirm={async (reason) => {
+		const person = mfaDialog.target;
+		if (person) await mfaReset.mutateAsync({ id: person.id, reason });
+	}}
 />
 <EnterScopeDialog entry={enter} />

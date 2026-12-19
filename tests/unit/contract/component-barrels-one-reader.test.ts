@@ -40,8 +40,13 @@ const BY_FILE: Readonly<Record<string, { file: string; readers: readonly string[
 	},
 	'form:StepUpField': {
 		file: 'form/StepUpField.svelte',
-		// entering a company, impersonating, and the shell's own "Confirm it's you"
-		readers: ['src/lib/features/operator/**', 'src/lib/layouts/StepUpDialog.svelte', DEV]
+		// entering a company, impersonating, the shell's own "Confirm it's you", and changing one's own second factor
+		readers: [
+			'src/lib/features/auth/components/TwoStepDialog.svelte',
+			'src/lib/features/operator/**',
+			'src/lib/layouts/StepUpDialog.svelte',
+			DEV
+		]
 	},
 	'form:ActionForm': {
 		file: 'form/ActionForm.svelte',

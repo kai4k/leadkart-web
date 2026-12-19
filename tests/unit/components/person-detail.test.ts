@@ -7,7 +7,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { flushSync, mount, unmount } from 'svelte';
 
 // the memberships answer: `ok` (default), still `pending`, or `failed`
-const m = vi.hoisted(() => ({ state: 'ok' as 'ok' | 'pending' | 'failed' }));
+const m = vi.hoisted(() => ({
+	state: 'ok' as 'ok' | 'pending' | 'failed',
+	me: 'someone-else',
+	reset: vi.fn()
+}));
 const U = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 vi.mock('#lib/features/operator/people/queries.ts', () => ({
 	personDetailQuery: () => ({
@@ -17,7 +21,8 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 			first_name: 'Asha',
 			last_name: 'Rao',
 			is_active: true,
-			is_globally_suspended: false
+			is_globally_suspended: false,
+			mfa_enrolled: true
 		},
 		isPending: false,
 		isError: false,
@@ -44,6 +49,7 @@ vi.mock('#lib/features/operator/people/queries.ts', () => ({
 					}
 	}),
 	liftGlobalSuspensionMutation: () => ({ isPending: false, mutate: vi.fn() }),
+	resetPersonMfaMutation: () => ({ isPending: false, mutateAsync: m.reset }),
 	personRecovery: {
 		change: vi.fn(),
 		reset: vi.fn(),
@@ -58,7 +64,13 @@ vi.mock('#lib/features/account-recovery/queries.ts', () => ({
 // LeadKart staff with platform.users.manage, looking at someone else: the credential actions are offered
 vi.mock('#lib/features/auth/index.ts', async (importOriginal) => ({
 	...(await importOriginal<Record<string, unknown>>()),
-	session: { can: () => true, principal: { personId: 'someone-else' }, capabilities: {} }
+	session: {
+		can: () => true,
+		get principal() {
+			return { personId: m.me };
+		},
+		capabilities: {}
+	}
 }));
 vi.mock('#lib/features/operator/scope/index.ts', () => ({
 	createEnterScope: () => ({ entering: null, start: () => true, dialog: { open: false } })
@@ -97,6 +109,8 @@ function open() {
 }
 beforeEach(() => {
 	m.state = 'ok';
+	m.me = 'someone-else';
+	m.reset.mockReset().mockResolvedValue(null);
 	target = document.body.appendChild(document.createElement('div'));
 	open();
 });
@@ -147,5 +161,37 @@ describe('PersonDetail password reset (review M-1)', () => {
 		open();
 		expect(reset()?.disabled).toBe(true);
 		expect(document.body.textContent).toContain('the password reset is held');
+	});
+});
+
+describe('PersonDetail two-step sign-in reset', () => {
+	const action = () =>
+		[...document.querySelectorAll<HTMLButtonElement>('button')].find((b) =>
+			b.textContent?.includes('Reset two-step sign-in')
+		);
+
+	it('Reset two-step sign-in needs a reason and refetches the person', async () => {
+		action()!.click();
+		flushSync();
+		const confirm = () =>
+			[...document.querySelectorAll<HTMLButtonElement>('[role="alertdialog"] button')].find(
+				(b) => b.textContent?.trim() === 'Reset two-step sign-in'
+			)!;
+		expect(confirm().disabled).toBe(true);
+		const reason = document.querySelector<HTMLTextAreaElement>('textarea[name="reason"]')!;
+		reason.value = 'Lost their phone, ticket 4412';
+		reason.dispatchEvent(new Event('input', { bubbles: true }));
+		flushSync();
+		confirm().click();
+		await vi.waitFor(() =>
+			expect(m.reset).toHaveBeenCalledWith({ id: U(1), reason: 'Lost their phone, ticket 4412' })
+		);
+	});
+
+	it('the reset action is hidden on oneself', () => {
+		expect(action()).toBeDefined();
+		m.me = U(1);
+		open();
+		expect(action()).toBeUndefined();
 	});
 });

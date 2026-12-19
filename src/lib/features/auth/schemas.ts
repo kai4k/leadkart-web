@@ -6,8 +6,10 @@ import {
 	type CompanyOptionDto,
 	ErrorResponse,
 	LoginRequest,
+	MeMfaResponse,
 	MfaEnrolmentConfirmationResponse,
 	MfaSecretResponse,
+	RecoveryCodesResponse,
 	SwitchCompanyRequest
 } from '#lib/api/generated/contract/auth.ts';
 import {
@@ -69,6 +71,12 @@ export const mfaSecretSchema = MfaSecretResponse;
 
 /** `POST .../mfa/enrolment/confirmation`: the codes, and the session or the company choice. The BFF consumes it. */
 export const mfaEnrolmentConfirmationSchema = MfaEnrolmentConfirmationResponse;
+
+/** `GET /v1/auth/me/mfa`: the caller's own second factor. */
+export const mfaStatusSchema = MeMfaResponse;
+
+/** The ten codes of a confirmed authenticator or a new set. Strict: an answer carrying a token is refused. */
+export const recoveryCodesSchema = RecoveryCodesResponse.strict();
 
 /** `POST /v1/auth/login/companies`: the offered companies still open (may be empty) and the token's expiry. */
 export const companyChoiceListSchema = CompanyChoiceListResponse;
