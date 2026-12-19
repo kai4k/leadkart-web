@@ -195,6 +195,7 @@ describe('visibleNav: capability set × tenant context → entries', () => {
 				'/operator/scope/roles',
 				'/operator/scope/activity',
 				'/operator/scope/settings',
+				'/operator/scope/marketplace',
 				'/leads',
 				'/orders',
 				'/payments',

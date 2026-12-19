@@ -16,6 +16,10 @@ const SUPPLY_VIEWS: readonly SupplyViewDef[] = [
 	{ id: 'catalogue', label: 'Catalogue', anyOf: [P.platformMarketplaceCatalogueManage] }
 ];
 
+/** Pilots is a page of its own too: the companies buying marketplace leads free. */
+export const canReadPilots = (canAny: (...permissions: string[]) => boolean): boolean =>
+	canAny(P.platformLeadEntitlementsManage);
+
 /** Tiers is a page of its own (it takes no id). A verifier reads it, to know what a tier sells as. */
 const TIERS_ANY_OF = [
 	P.platformMarketplaceCatalogueManage,
@@ -33,13 +37,15 @@ export const supplyViewsFor = (canAny: (...permissions: string[]) => boolean): S
 
 export const SUPPLY_NAV_LABEL = 'Supply views';
 
+export type SupplyPath = `/supply/${SupplyView | 'tiers' | 'pilots'}`;
+
 export const supplySectionViews = (
 	canAny: (...permissions: string[]) => boolean
-): Array<{ href: `/supply/${SupplyView | 'tiers'}`; label: string }> => [
+): Array<{ href: SupplyPath; label: string }> => [
 	...supplyViewsFor(canAny).map((v) => ({ href: `/supply/${v.id}` as const, label: v.label })),
-	...(canReadTiers(canAny) ? [{ href: '/supply/tiers' as const, label: 'Tiers' }] : [])
+	...(canReadTiers(canAny) ? [{ href: '/supply/tiers' as const, label: 'Tiers' }] : []),
+	...(canReadPilots(canAny) ? [{ href: '/supply/pilots' as const, label: 'Pilots' }] : [])
 ];
 
-export const firstSupplyPath = (
-	canAny: (...permissions: string[]) => boolean
-): `/supply/${SupplyView | 'tiers'}` => supplySectionViews(canAny)[0]?.href ?? '/supply/queue';
+export const firstSupplyPath = (canAny: (...permissions: string[]) => boolean): SupplyPath =>
+	supplySectionViews(canAny)[0]?.href ?? '/supply/queue';

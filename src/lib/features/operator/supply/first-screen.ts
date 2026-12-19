@@ -14,12 +14,13 @@ import {
 import {
 	SUPPLY_CATALOGUE_SORT,
 	SUPPLY_CONTACTS_SORT,
+	SUPPLY_PILOTS_SORT,
 	SUPPLY_QUEUE_SORT,
 	SUPPLY_UPLOADS_SORT
 } from './list-config';
-import { catalogueRead, contactsRead, tiersRead, uploadsRead } from './queries';
+import { catalogueRead, contactsRead, pilotsRead, tiersRead, uploadsRead } from './queries';
 import { catalogueListParams, contactListParams } from './view-models';
-import { canReadTiers, type SupplyView } from './views';
+import { canReadPilots, canReadTiers, type SupplyView } from './views';
 
 type Caps = Capabilities | null | undefined;
 
@@ -62,4 +63,14 @@ export function tiersFirstScreen({
 }: FirstScreenContext<{ capabilities?: Caps; inTenantContext?: boolean }>): Seed[] {
 	const may = canReadTiers((...p) => canAny(data.capabilities, p, data.inTenantContext === true));
 	return may ? [seedQuery(tiersRead(via))] : [];
+}
+
+export function pilotsFirstScreen({
+	data,
+	url,
+	via
+}: FirstScreenContext<{ capabilities?: Caps; inTenantContext?: boolean }>): Seed[] {
+	const may = canReadPilots((...p) => canAny(data.capabilities, p, data.inTenantContext === true));
+	const sort = readListSort(SUPPLY_PILOTS_SORT, url.searchParams);
+	return may ? [seedList(pilotsRead(sort, via))] : [];
 }

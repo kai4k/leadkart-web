@@ -10,7 +10,8 @@ import type {
 	ContactCall,
 	ContactListParams,
 	ContactRow,
-	ContactUpload
+	ContactUpload,
+	Entitlement
 } from './schemas';
 
 export const supplyKeys = {
@@ -25,7 +26,10 @@ export const supplyKeys = {
 	listing: (id: string) => [...supplyKeys.all, 'listing', id] as const,
 	uploadsRoot: () => [...supplyKeys.all, 'uploads'] as const,
 	uploads: (sort: string | undefined) => [...supplyKeys.uploadsRoot(), sort ?? ''] as const,
-	upload: (id: string) => [...supplyKeys.all, 'upload', id] as const
+	upload: (id: string) => [...supplyKeys.all, 'upload', id] as const,
+	pilotsRoot: () => [...supplyKeys.all, 'pilots'] as const,
+	pilots: (sort: string | undefined) => [...supplyKeys.pilotsRoot(), sort ?? ''] as const,
+	entitlement: (tenantId: string) => [...supplyKeys.all, 'entitlement', tenantId] as const
 };
 
 type PageRead = { cursor: string | undefined; signal: AbortSignal };
@@ -102,5 +106,24 @@ export function listingQuery(getId: () => string) {
 	return createQuery(() => ({
 		queryKey: supplyKeys.listing(getId()),
 		queryFn: ({ signal }) => api.getListing(getId(), signal)
+	}));
+}
+
+export const pilotsRead = (sort: string | undefined, via?: LoadTransport) => ({
+	queryKey: supplyKeys.pilots(sort),
+	queryFn: ({ cursor, signal }: PageRead) => api.listEntitlements({ sort, cursor }, signal, via)
+});
+
+export function pilotsList(
+	getSort: () => string | undefined,
+	enabled: () => boolean
+): InfiniteList<Entitlement> {
+	return createInfiniteList<Entitlement>({ read: () => pilotsRead(getSort()), enabled });
+}
+
+export function entitlementQuery(getTenantId: () => string) {
+	return createQuery(() => ({
+		queryKey: supplyKeys.entitlement(getTenantId()),
+		queryFn: ({ signal }) => api.getEntitlement(getTenantId(), signal)
 	}));
 }

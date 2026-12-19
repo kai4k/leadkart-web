@@ -24,6 +24,9 @@ import {
 	ContactUploadStateCountsDto,
 	ListContactUploadsResponse,
 	DoNotContactDto,
+	EntitlementDto,
+	ListEntitlementsResponse,
+	type SetEntitlementRequest,
 	ListContactCallsResponse,
 	ListUnverifiedContactsResponse,
 	LogVerificationCallResponse,
@@ -246,3 +249,36 @@ export const contactFormSchema = z.object({
 });
 export type ContactFormValues = z.input<typeof contactFormSchema>;
 export type ContactFormBody = z.output<typeof contactFormSchema>;
+
+/** One company's free allowance to buy marketplace leads; `slug` is how staff enter its scope. */
+export const entitlementSchema = EntitlementDto.strip();
+export type Entitlement = z.output<typeof entitlementSchema>;
+export const entitlementListSchema = ListEntitlementsResponse.extend({
+	items: z.array(entitlementSchema)
+}).strip();
+
+export type SetEntitlementBody = z.input<typeof SetEntitlementRequest>;
+
+const COUNT_MAX = 1_000_000;
+const count = z.number().int().min(1).max(COUNT_MAX).nullable();
+
+const LIMITED = 'limited' as string;
+
+export const setEntitlementSchema = z
+	.object({
+		mode: z.enum(['complimentary', 'paid']),
+		allowance: z.enum(['limited', 'unlimited']),
+		allowance_total: count,
+		ends_on: z.string(),
+		daily_cap: count,
+		reason: z
+			.string()
+			.max(500)
+			.refine((v) => v.trim().length > 0, 'form.required')
+	})
+	.refine((v) => v.allowance !== LIMITED || v.allowance_total !== null, {
+		path: ['allowance_total'],
+		message: 'form.required',
+		when: () => true
+	});
+export type SetEntitlementValues = z.infer<typeof setEntitlementSchema>;

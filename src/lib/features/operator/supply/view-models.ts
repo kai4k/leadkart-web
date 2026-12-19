@@ -21,6 +21,9 @@ import type {
 	EditListingBody,
 	LeadBuyer,
 	SetTierBody,
+	Entitlement,
+	SetEntitlementBody,
+	SetEntitlementValues,
 	CallOutcome,
 	ContactFormValues,
 	ContactCall,
@@ -534,3 +537,51 @@ export const editTierBody = (v: {
 	base_price_paisa: rupeesToPaise(Number(v.base_price.trim())),
 	reason: v.reason.trim()
 });
+
+export const toPilotRow = (e: Entitlement) => ({
+	name: e.company_name,
+	mode: e.mode === 'complimentary' ? 'Free' : 'Paid',
+	used: String(e.allowance_used),
+	left: e.allowance_left === null ? 'Unlimited' : String(e.allowance_left),
+	endsOn: e.ends_on === null ? 'No end date' : formatDate(e.ends_on),
+	dailyCap: e.daily_cap === null ? 'No cap' : String(e.daily_cap),
+	usedToday: String(e.used_today)
+});
+
+/** A pilot row opens the company's Marketplace page inside its scope, entered by slug. */
+export const pilotEntry = (
+	e: Pick<Entitlement, 'slug' | 'company_name'>
+): [{ slug: string; display_name: string }, 'operator/scope/marketplace'] => [
+	{ slug: e.slug, display_name: e.company_name },
+	'operator/scope/marketplace'
+];
+
+/** The write replaces the whole entitlement, so the form starts from what the company has. */
+export const entitlementValues = (e: Entitlement | null): SetEntitlementValues => ({
+	mode: e?.mode ?? 'complimentary',
+	allowance: e && e.allowance_total === null ? 'unlimited' : 'limited',
+	allowance_total: e?.allowance_total ?? null,
+	ends_on: e?.ends_on ?? '',
+	daily_cap: e?.daily_cap ?? null,
+	reason: ''
+});
+
+export const entitlementBody = (values: SetEntitlementValues): SetEntitlementBody => ({
+	mode: values.mode,
+	allowance_total: values.allowance === 'unlimited' ? null : values.allowance_total,
+	ends_on: values.ends_on === '' ? null : values.ends_on,
+	daily_cap: values.daily_cap,
+	reason: values.reason.trim()
+});
+
+export const entitlementFacts = (e: Entitlement) => {
+	const row = toPilotRow(e);
+	return [
+		{ label: 'Buys', value: row.mode },
+		{ label: 'Leads used', value: row.used },
+		{ label: 'Leads left', value: row.left },
+		{ label: 'Ends on', value: row.endsOn },
+		{ label: 'Daily cap', value: row.dailyCap },
+		{ label: 'Used today', value: row.usedToday }
+	];
+};

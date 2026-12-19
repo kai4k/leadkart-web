@@ -41,6 +41,14 @@ export const SUPPLY_UPLOADS_SORT: ListSortSpec = {
 	]
 };
 
+export const SUPPLY_PILOTS_SORT: ListSortSpec = {
+	options: [
+		{ value: 'allowance_used:desc', label: 'Most used' },
+		{ value: 'ends_on:asc', label: 'Ending soonest' },
+		{ value: 'company_name:asc', label: 'Name' }
+	]
+};
+
 export const SUPPLY_CATALOGUE_SORT: ListSortSpec = {
 	options: [
 		{ value: 'last_verified_at:desc', label: 'Newest' },

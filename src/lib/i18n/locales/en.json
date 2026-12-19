@@ -441,6 +441,7 @@
 			"scopeRoles": "Roles",
 			"scopeActivity": "Activity",
 			"scopeSettings": "Settings",
+			"scopeMarketplace": "Marketplace",
 			"tenantSettings": "Tenant Settings",
 			"tenantRules": "Business rules",
 			"tenantBankAccounts": "Bank accounts",

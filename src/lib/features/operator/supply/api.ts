@@ -1,11 +1,16 @@
 /** Gateway for the Supply console (`/v1/platform/*`, platform permissions; never a company scope). */
 import { api, type LoadTransport } from '#lib/api/client.ts';
+import { NotFoundError } from '#lib/api/errors.ts';
 import { cursorQuery, toPage, type CursorParams, type Page } from '#lib/api/pagination.ts';
 import { seg } from '#lib/utils/path-segment.ts';
 import {
 	callListResponseSchema,
 	catalogueDetailSchema,
 	catalogueListResponseSchema,
+	entitlementListSchema,
+	entitlementSchema,
+	type Entitlement,
+	type SetEntitlementBody,
 	tierSchema,
 	type CatalogueDetail,
 	type CatalogueLead,
@@ -35,6 +40,8 @@ import {
 
 const CONTACTS = '/v1/platform/unverified-contacts';
 const contactPath = (id: string) => `${CONTACTS}/${seg(id)}`;
+const ENTITLEMENTS = '/v1/platform/lead-entitlements';
+const entitlementPath = (tenantId: string) => `${ENTITLEMENTS}/${seg(tenantId)}`;
 const UPLOADS = '/v1/platform/contact-uploads';
 const uploadPath = (id: string) => `${UPLOADS}/${seg(id)}`;
 
@@ -187,4 +194,37 @@ export function getUpload(
 /** Verifies every contact of the upload still waiting; Go does it one contact at a time, after it answers. */
 export function approveUpload(id: string, body: ApproveUploadBody): Promise<ContactUpload | null> {
 	return api.postResource(`${uploadPath(id)}/approvals`, body, uploadSchema);
+}
+
+export async function listEntitlements(
+	{ sort, cursor }: { sort?: string } & CursorParams = {},
+	signal?: AbortSignal,
+	via?: LoadTransport
+): Promise<Page<Entitlement>> {
+	return toPage(
+		await api.get(ENTITLEMENTS, entitlementListSchema, {
+			query: { sort, ...cursorQuery({ cursor }) },
+			signal,
+			via
+		}),
+		'items'
+	);
+}
+
+/** A company that has no marketplace account yet reads as `null`: the first write creates it. */
+export async function getEntitlement(
+	tenantId: string,
+	signal?: AbortSignal
+): Promise<Entitlement | null> {
+	try {
+		return await api.get(entitlementPath(tenantId), entitlementSchema, { signal });
+	} catch (error) {
+		if (error instanceof NotFoundError && error.code === 'tenant_not_found') return null;
+		throw error;
+	}
+}
+
+/** Sent inside the company's scope only: the BFF adds the company and the operator's reason. */
+export function setEntitlement(tenantId: string, body: SetEntitlementBody) {
+	return api.putResource(entitlementPath(tenantId), body, entitlementSchema);
 }

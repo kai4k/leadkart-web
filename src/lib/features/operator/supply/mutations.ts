@@ -11,6 +11,7 @@ import type {
 	EditListingBody,
 	ReverifyBody,
 	SetTierBody,
+	SetEntitlementBody,
 	ContactDetail,
 	ContactFormBody,
 	LogCallBody,
@@ -104,5 +105,13 @@ export const setTierMutation = (code: () => string) =>
 	createResourceMutation({
 		fn: (body: SetTierBody) => api.setTier(code(), body),
 		invalidate: () => [supplyKeys.tiers()],
+		inlineErrors: true
+	});
+
+export const setEntitlementMutation = (tenantId: () => string) =>
+	createResourceMutation({
+		fn: (body: SetEntitlementBody) => api.setEntitlement(tenantId(), body),
+		writes: (_vars, answer) => (answer ? [[supplyKeys.entitlement(tenantId()), answer]] : []),
+		invalidate: () => [supplyKeys.pilotsRoot(), supplyKeys.entitlement(tenantId())],
 		inlineErrors: true
 	});

@@ -185,6 +185,14 @@ export const NAV_ROUTES = {
 		access: anyOf(P.platformTenantsView, P.platformTenantsManage)
 	},
 
+	scopeMarketplace: {
+		href: '/operator/scope/marketplace',
+		label: 'Marketplace',
+		section: 'tenantContext',
+		context: 'scope',
+		access: anyOf(P.platformLeadEntitlementsManage)
+	},
+
 	// Administration of the caller's own tenant.
 	tenantSettings: {
 		href: '/settings/tenant',
@@ -886,6 +894,7 @@ export const APPS: readonly App[] = [
 			'scopeRoles',
 			'scopeActivity',
 			'scopeSettings',
+			'scopeMarketplace',
 			'platformAudit'
 		],
 		phonePriority: 70
