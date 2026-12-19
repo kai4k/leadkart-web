@@ -13,18 +13,18 @@ import { goFetch } from '#lib/server/go.ts';
 import { plainPage } from '#lib/server/plain-page.ts';
 import { pageShowsContext } from '#lib/server/scope-context.ts';
 import { readOperatorScope } from '#lib/server/scope.ts';
+import { isUuid } from '#lib/utils/uuid.ts';
 
-const UUID = '([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})';
-const DOCUMENT = new RegExp(`^documents/(${DOCUMENT_KINDS.join('|')})/${UUID}$`);
-const FILE = new RegExp(`^files/${UUID}/content$`);
+const DOCUMENT = new RegExp(`^documents/(${DOCUMENT_KINDS.join('|')})/([^/]+)$`);
+const FILE = /^files\/([^/]+)\/content$/;
 const PARAMS = { variant: ['print', 'share'], disposition: ['inline', 'attachment'] };
 
 /** Go's path for the address, or null for anything that is not exactly one of the two shapes. */
 function goPath(path: string, search: URLSearchParams): string | null {
 	const file = FILE.exec(path);
-	if (file) return `/v1/files/${file[1]}/contents`;
+	if (file && isUuid(file[1])) return `/v1/files/${file[1]}/contents`;
 	const document = DOCUMENT.exec(path);
-	if (!document) return null;
+	if (!document || !isUuid(document[2])) return null;
 	const query = new URLSearchParams();
 	for (const [name, allowed] of Object.entries(PARAMS)) {
 		const value = search.get(name);

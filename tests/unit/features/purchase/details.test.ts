@@ -167,11 +167,16 @@ describe('purchase order', () => {
 		expect(button(root, 'Cancel order')).toBeUndefined();
 	});
 
-	it('a placed order prints the archived PDF, never the browser page', () => {
+	it('a placed order prints the archived PDF, never the browser page', async () => {
 		world.data.order = order('placed');
 		hold();
 		const root = mountIn(OrderDetail, { id: ID });
-		const print = root.querySelector('[data-testid="document-actions"] a[target="_blank"]')!;
+		// the actions are a lazy chunk
+		const print = await vi.waitFor(() => {
+			const a = root.querySelector('[data-testid="document-actions"] a[target="_blank"]');
+			expect(a).not.toBeNull();
+			return a!;
+		});
 		expect(print.textContent).toContain('Print');
 		expect(print.getAttribute('href')).toContain(`documents/purchase-order/${ID}`);
 	});
