@@ -76,7 +76,7 @@ for (const vp of VIEWPORTS) {
 						method: 'GET',
 						path: '/api/v1/inventory/products',
 						status: 200,
-						body: { items: [], has_more: false }
+						body: { items: [], has_more: false, sort: 'created:desc' }
 					}
 				]
 			});
