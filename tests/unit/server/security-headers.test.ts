@@ -28,6 +28,17 @@ describe('applySecurityHeaders', () => {
 		expect(res.headers.get('x-frame-options')).toBe('DENY');
 	});
 
+	it('keeps a referrer-policy the route set itself, and only that header', () => {
+		const res = applySecurityHeaders(
+			new Response('x', {
+				headers: { 'referrer-policy': 'no-referrer', 'x-frame-options': 'ALLOWALL' }
+			}),
+			false
+		);
+		expect(res.headers.get('referrer-policy')).toBe('no-referrer');
+		expect(res.headers.get('x-frame-options')).toBe('DENY');
+	});
+
 	it('survives immutable headers (Response.redirect) by rebuilding the response', () => {
 		const original = Response.redirect('http://x/y', 302);
 		const res = applySecurityHeaders(original, false);

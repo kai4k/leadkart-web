@@ -67,6 +67,8 @@ const MAX_TEXT = 1000;
 const SECRETS: ReadonlyArray<[RegExp, string]> = [
 	[/Bearer\s+[\w.~+/-]+=*/gi, 'Bearer [redacted]'],
 	[/((?:__Host-)?lk_[a-z0-9_]+)=[^;\s,]*/gi, '$1=[redacted]'],
+	// a share-link token: whoever has it reads the document
+	[/(\/(?:d|shared-documents)\/)[\w-]{20,}/g, '$1[redacted]'],
 	// Go's known-browser token (F7), as a header and as a JSON field
 	[/(x-device-token"?\s*[:=]\s*"?)[^\s",;}]+/gi, '$1[redacted]'],
 	[/("?device_token"?\s*[:=]\s*"?)[^\s",;}]+/gi, '$1[redacted]'],

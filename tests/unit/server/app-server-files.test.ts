@@ -82,7 +82,9 @@ const UNGUARDED: Record<string, string> = {
 	'api/client-errors/+server.ts':
 		'Browser error intake: no session or cookie needed (the sign-in and legal pages break too), no Go call, no cookie read or written; its own ordered checks (same origin and a JSON body, 30 a minute per client and 300 in all, the body within its caps) before one log line, proven by client-errors-endpoint.test.ts.',
 	'open/[...path]/+server.ts':
-		'Streams a document PDF or a stored image for a link or an <img>: its own ordered checks (session, Sec-Fetch-Site, scope fingerprint from the ctx parameter) before goFetch; proven by open-route.test.ts.'
+		'Streams a document PDF or a stored image for a link or an <img>: its own ordered checks (session, Sec-Fetch-Site, scope fingerprint from the ctx parameter) before goFetch; proven by open-route.test.ts.',
+	'd/[token]/+server.ts':
+		"Public shared document: no session, no cookie; streams Go's PDF for a token; proven by shared-document.test.ts."
 };
 
 /**
@@ -363,6 +365,13 @@ const UNGUARDED_CALLEES: Record<string, Record<string, string>> = {
 		'src/lib/server/scope-context.ts#pageShowsContext':
 			'The ctx parameter must name the context the cookies name now.',
 		'src/lib/server/scope.ts#readOperatorScope': 'The operator scope that fingerprint covers.'
+	},
+	'd/[token]/+server.ts': {
+		'src/lib/server/client-address.ts#setClientAddress':
+			'Forwards the client address: Go rate-limits the public route by it.',
+		'src/lib/server/config.ts#config': 'Upstream base URL and timeout.',
+		'src/lib/server/plain-page.ts#plainPage': 'The fixed one-line HTML of a refusal.',
+		'src/lib/server/proxy.ts#upstreamTimeout': 'Gives up on a silent Go; pure.'
 	}
 };
 
@@ -415,7 +424,9 @@ const UNGUARDED_LOCAL_IMPORTS: Record<string, Record<string, string>> = {
 	'api/client-errors/+server.ts': {},
 	'open/[...path]/+server.ts': {
 		'src/lib/features/documents/types.ts': 'The list of document kinds: pure data.'
-	}
+	},
+	// no local value import: everything it uses is under src/lib/server and pinned above
+	'd/[token]/+server.ts': {}
 };
 
 /**
@@ -716,7 +727,11 @@ const UNGUARDED_REVIEWED: Record<string, string> = {
 	'api/client-errors/+server.ts': '83185ad195fd7c44f12a1e56',
 	// New (W1 documents): GET only; two path shapes, else 404 without a call; session, Sec-Fetch-Site and the ctx
 	// fingerprint checked before the one goFetch; no cookie written; no-store. Read in full after prettier.
-	'open/[...path]/+server.ts': '0b64645a1cda9136b0c949aa'
+	'open/[...path]/+server.ts': '0b64645a1cda9136b0c949aa',
+	// New (W1 documents, public share link): GET only; the token shape is checked before any call; plain fetch to
+	// config.GO_API_URL with x-forwarded-for only; no cookie read or written; no-store, noindex, no-referrer.
+	// Read in full after prettier.
+	'd/[token]/+server.ts': '5d52a8da53f5310922c70657'
 };
 
 /**

@@ -24,7 +24,10 @@ export function withHtmlNoStore(headers: Headers): Headers {
 }
 
 function stamp(headers: Headers, prod: boolean): void {
-	for (const [name, value] of Object.entries(securityHeaders(prod))) headers.set(name, value);
+	for (const [name, value] of Object.entries(securityHeaders(prod))) {
+		// A route may tighten the referrer policy (the share link sends none); every other header is fixed here.
+		if (name !== 'referrer-policy' || !headers.has(name)) headers.set(name, value);
+	}
 	withHtmlNoStore(headers);
 }
 

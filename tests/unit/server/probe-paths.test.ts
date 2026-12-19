@@ -67,6 +67,14 @@ async function request(
 	return { res, resolve, fetch };
 }
 
+describe('the public share link', () => {
+	it('never refreshes a session on /d/', async () => {
+		const { resolve, fetch } = await request(`/d/${'a'.repeat(43)}`, '/d/[token]');
+		expect(resolve).toHaveBeenCalled();
+		expect(fetch).not.toHaveBeenCalled();
+	});
+});
+
 describe('probe paths are a plain 404 before the session or the app is touched', () => {
 	it.each([
 		'/apple-touch-icon-precomposed.png',

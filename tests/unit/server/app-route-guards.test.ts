@@ -226,6 +226,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant',
 				'/settings/tenant/activity',
 				'/settings/tenant/contact',
+				'/settings/tenant/licences',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
 				// no business rules: the bundle has no company_settings.read (Go's commerce-settings gate)
@@ -247,6 +248,7 @@ describe('guard matrix: explicit expectations (independent of nav.ts)', () => {
 				'/settings/tenant',
 				'/settings/tenant/activity',
 				'/settings/tenant/contact',
+				'/settings/tenant/licences',
 				'/settings/tenant/preferences',
 				'/settings/tenant/profile',
 				// Go's C5-2: platform.tenants.view carries company_settings.read (read, never write), so the business

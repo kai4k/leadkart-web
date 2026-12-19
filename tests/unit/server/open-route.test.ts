@@ -66,7 +66,7 @@ describe('GET /open/…', () => {
 	});
 
 	it.each([
-		`documents/invoice-x/${  id}`,
+		`documents/invoice-x/${id}`,
 		'documents/purchase-order/not-an-id',
 		`documents/purchase-order/${id}/share-links`,
 		`files/${id}`,
