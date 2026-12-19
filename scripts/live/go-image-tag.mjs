@@ -13,7 +13,12 @@ import { pathToFileURL } from 'node:url';
 
 const SOURCE = 'src/lib/api/generated/SOURCE.json';
 
-/** True when the command exits 0. */
+/**
+ * True when the command exits 0.
+ *
+ * @param {string} command
+ * @param {string[]} args
+ */
 function succeeds(command, args) {
 	try {
 		execFileSync(command, args, { stdio: 'ignore' });
@@ -23,6 +28,10 @@ function succeeds(command, args) {
 	}
 }
 
+/**
+ * @param {string[]} args
+ * @returns {number} the exit code
+ */
 export function main(
 	args,
 	{
